@@ -207,8 +207,16 @@ fn app(who: &Who) -> Router {
         tenancy: crate::workspace_ports::tenancy_membership(),
         platform_db: crate::workspace_ports::platform_db(),
     });
-    let workspace = workspace_routes().route("/members", get(role_probe)).layer(
-        middleware::from_fn_with_state(
+    let onboarding = oxy_api_tenancy::onboarding::OnboardingState {
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        profile: <oxy_app_core::sub_states::ServeProfile as axum::extract::FromRef<_>>::from_ref(
+            &state,
+        ),
+        platform: state.platform_db.clone(),
+    };
+    let workspace = workspace_routes(onboarding)
+        .route("/members", get(role_probe))
+        .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                 crate::workspace_request_state::from_app_state(&state),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
@@ -229,9 +237,8 @@ fn app(who: &Who) -> Router {
                 crate::ide_forwarder::IdeProxyForwarder::shared(),
             ),
             workspace_middleware,
-        ),
-    );
-    signed_in(Router::new().nest("/{workspace_id}", workspace), who).with_state(state)
+        ));
+    signed_in(Router::new().nest("/{workspace_id}", workspace), who)
 }
 
 /// `router` as authentication leaves `who`'s request: the principal

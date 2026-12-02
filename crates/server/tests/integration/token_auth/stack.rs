@@ -13,6 +13,7 @@
 //! Tokens are minted with `personal::create`, the function the HTTP API calls,
 //! so a test states the reach it is about in one line.
 
+use axum::extract::FromRef;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Router, middleware};
@@ -40,7 +41,6 @@ use super::{Fixture, call};
 /// over its own state (domain S1): built from a bare `AppState` as the mount
 /// builds it from the real one, then lifted into the tree.
 fn documents_routes() -> Router<oxy_app_core::AppState> {
-    use axum::extract::FromRef;
     let state = oxy_server::router::bare_app_state();
     oxy_api_documents::routes(
         &oxy_server::agentic_surface::detached_drivers(),
@@ -96,6 +96,30 @@ fn concrete_api_surfaces(platform: &oxy_server_authz::PlatformDatabase) -> Route
         .merge(oxy_api_admin::routes(platform))
 }
 
+/// The api seam's surfaces `oxy-server` builds over its state
+/// (`state_seams`): tenancy's onboarding and the notifications inbox, from the
+/// same bare state `flat_api_surface` serves the rest over.
+fn state_built_api_surfaces() -> Router {
+    let state = oxy_server::router::bare_app_state();
+    oxy_api_tenancy::onboarding::routes(oxy_api_tenancy::onboarding::OnboardingState {
+        compile_host: oxy_compile::CompileHost::from_ref(&state),
+        profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
+        platform: state.platform_db.clone(),
+    })
+    .merge(oxy_api_notifications::routes(
+        oxy_app_core::sub_states::SemanticCaches::from_ref(&state),
+    ))
+}
+
+/// Signing in, built over the state as `state_seams` builds it.
+fn identity_public_routes() -> Router {
+    let state = oxy_server::router::bare_app_state();
+    oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
+        profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
+        observability: oxy_app_core::sub_states::ObservabilityHandle::from_ref(&state),
+    })
+}
+
 /// The flat tree as `oxy-server` serves it: `oxy-app`'s global routes plus the
 /// surfaces its `api` and `public` seams merge in and its staff-console sections
 /// — the same crates, in the same order, as `api_seam_routes` and
@@ -106,16 +130,15 @@ pub(crate) fn flat_api() -> Router {
     // S1), lifted into the tree once.
     let api_seam = concrete_api_surfaces(&platform)
         .with_state(())
-        .merge(oxy_api_tenancy::onboarding::routes(&platform))
+        .merge(state_built_api_surfaces().with_state(()))
         .merge(documents_routes())
-        .merge(oxy_api_notifications::routes())
         .merge(
             oxy_api_custom_apps::routes(&platform)
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         );
     let public_seam = oxy_api_frontline::public_routes()
         .with_state(())
-        .merge(oxy_api_identity::public_routes())
+        .merge(identity_public_routes().with_state(()))
         .merge(custom_apps_public_routes());
     oxy_server::router::flat_api_surface(
         api_seam,

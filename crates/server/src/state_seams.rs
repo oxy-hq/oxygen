@@ -22,7 +22,7 @@
 
 use axum::extract::FromRef;
 use oxy_app_core::seams::AdminNest;
-use oxy_app_core::sub_states::AgenticHandle;
+use oxy_app_core::sub_states::{AgenticHandle, ObservabilityHandle, SemanticCaches, ServeProfile};
 use oxy_compile::CompileHost;
 use oxy_server_authz::PlatformDatabase;
 
@@ -36,6 +36,8 @@ pub type StateNests = fn(&AppState) -> Vec<AdminNest>;
 
 /// The builders, by the seam their router merges into.
 pub struct StateSeams {
+    /// Merged with `SurfaceSeams::api`, at the protected-tree root.
+    pub api: &'static [StateRoutes],
     /// Merged with `SurfaceSeams::workspace`, inside `/{workspace_id}`, before
     /// the workspace middleware.
     pub workspace: &'static [StateRoutes],
@@ -54,6 +56,9 @@ pub struct StateSeams {
 /// `surface_seams()`, in the PR that makes its router concrete over its own
 /// state.
 pub const STATE_SEAMS: StateSeams = StateSeams {
+    // Tenancy's onboarding (a GitHub import queues a compile) and the
+    // notifications inbox (a function action reads the preagg cache).
+    api: &[tenancy_onboarding_routes, notifications_routes],
     workspace: &[
         // The semantic explorer, the SQL execute, the revision reads and the
         // pre-aggregation status and rebuild.
@@ -61,11 +66,16 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
         metric_monitoring_workspace_routes,
         previews_workspace_routes,
         eval_workspace_routes,
+        tenancy_onboarding_workspace_routes,
+        workspace_config_workspace_routes,
+        workspaces_workspace_routes,
     ],
     previews: &[previews_routes],
     // The GitHub App's webhook receiver hands a verified push to the
     // `CompileHost`.
-    public: &[github_public_routes],
+    // ...and signing in, whose `/auth/config` reports how this process was
+    // started.
+    public: &[github_public_routes, identity_public_routes],
     // The anomaly inbox, and the SQL execute and the semantic compile and
     // execute, for standalone apps.
     external: &[metric_monitoring_external_routes, semantic_external_routes],
@@ -146,6 +156,7 @@ fn github_public_routes(state: &AppState) -> axum::Router<AppState> {
 /// The seam routers [`StateSeams::merged_into`] adds to: the ones
 /// `SurfaceSeams` carried in.
 pub struct SeamRouters {
+    pub api: axum::Router<AppState>,
     pub workspace: axum::Router<AppState>,
     pub previews: axum::Router<AppState>,
     pub public: axum::Router<AppState>,
@@ -166,6 +177,7 @@ impl StateSeams {
         let mut admin_nests = seams.admin_nests;
         admin_nests.extend(self.admin_nests.iter().flat_map(|build| build(state)));
         SeamRouters {
+            api: merged(seams.api, self.api),
             workspace: merged(seams.workspace, self.workspace),
             previews: merged(seams.previews, self.previews),
             public: merged(seams.public, self.public),
@@ -187,6 +199,7 @@ pub(crate) fn with_state_routes(
     let built = STATE_SEAMS.merged_into(
         state,
         SeamRouters {
+            api: take(&mut seams.api.routes),
             workspace: take(&mut seams.workspace.routes),
             previews: take(&mut seams.previews.routes),
             public: take(&mut seams.public.routes),
@@ -194,10 +207,64 @@ pub(crate) fn with_state_routes(
             admin_nests: std::mem::take(&mut seams.admin_nests),
         },
     );
+    seams.api.routes = built.api;
     seams.workspace.routes = built.workspace;
     seams.previews.routes = built.previews;
     seams.public.routes = built.public;
     seams.external = built.external;
     seams.admin_nests = built.admin_nests;
     seams
+}
+
+/// `oxy-api-tenancy`'s onboarding state: the compile ports a GitHub import
+/// queues through, the serve profile, and the platform database port its
+/// guards and `org_middleware` read through.
+fn onboarding_state(state: &AppState) -> oxy_api_tenancy::onboarding::OnboardingState {
+    oxy_api_tenancy::onboarding::OnboardingState {
+        compile_host: CompileHost::from_ref(state),
+        profile: ServeProfile::from_ref(state),
+        platform: PlatformDatabase::from_ref(state),
+    }
+}
+
+fn tenancy_onboarding_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_tenancy::onboarding::routes(onboarding_state(state)).with_state(())
+}
+
+fn tenancy_onboarding_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_tenancy::onboarding::workspace_routes(onboarding_state(state)).with_state(())
+}
+
+fn notifications_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_notifications::routes(SemanticCaches::from_ref(state)).with_state(())
+}
+
+fn identity_public_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
+        profile: ServeProfile::from_ref(state),
+        observability: ObservabilityHandle::from_ref(state),
+    })
+    .with_state(())
+}
+
+/// `oxy-api-workspace-config`'s state: the platform database port its
+/// `WorkspaceAdmin` guards read through and the local DuckDB pool.
+fn workspace_config_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_workspace_config::workspace_routes(oxy_api_workspace_config::WorkspaceConfigState {
+        platform: PlatformDatabase::from_ref(state),
+        local_duckdb: state.local_duckdb,
+    })
+    .with_state(())
+}
+
+/// `oxy-api-workspaces`' state: the serve profile `/meta` reads, and the
+/// authority port and platform database `FactoryAccess` and the guards read
+/// through.
+fn workspaces_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_workspaces::workspace_routes(oxy_api_workspaces::WorkspacesState {
+        profile: ServeProfile::from_ref(state),
+        authz: state.authz.clone(),
+        platform: PlatformDatabase::from_ref(state),
+    })
+    .with_state(())
 }

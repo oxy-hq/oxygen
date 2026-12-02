@@ -127,9 +127,9 @@ type SeamRouter = axum::Router<router::AppState>;
 fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
     concrete_api_surfaces(platform)
         .with_state(())
-        .merge(oxy_api_tenancy::onboarding::routes(platform))
+        // Tenancy's onboarding and the notifications inbox are built over the
+        // state: `state_seams`.
         // `oxy-api-documents` needs the driver ports: `driver_seams`.
-        .merge(oxy_api_notifications::routes())
         // The environment planes writes pin a semantic branch through a port
         // this crate implements (a surface may not depend on another). The
         // staff console's "Test notifications" reads an app's kinds through a
@@ -175,7 +175,7 @@ fn concrete_api_surfaces(platform: &oxy_server_authz::PlatformDatabase) -> axum:
 fn public_seam_routes() -> SeamRouter {
     core_routes::public_routes()
         .merge(oxy_api_frontline::public_routes().with_state(()))
-        .merge(oxy_api_identity::public_routes())
+        // Signing in is built over the state: `state_seams`.
         // The custom-app public tree: health, logs, webhooks, the shell and
         // events. Its data plane and one-shot ask
         // (`oxy-api-custom-apps-agent`, domain CA3) and Slack's webhooks need
@@ -195,8 +195,11 @@ fn public_seam_routes() -> SeamRouter {
 /// the platform database port, as [`api_seam_routes`] takes it: the state of
 /// the surfaces concrete over it (domain S1).
 fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
-    oxy_api_tenancy::onboarding::workspace_routes()
-        .merge(oxy_api_tenancy::workspace_routes().with_state(()))
+    // Tenancy's onboarding, the workspace's configured resources
+    // (`oxy-api-workspace-config`) and its meta, members and lockdown
+    // (`oxy-api-workspaces`) are built over the state: `state_seams`.
+    oxy_api_tenancy::workspace_routes()
+        .with_state(())
         // Airway's leases and the schedules' fires need the driver ports:
         // `driver_seams`.
         .merge(oxy_api_custom_apps::workspace_routes())
@@ -205,10 +208,8 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
         // Metric monitoring, the staging compile (`oxy-api-previews`) and the
         // eval runs are built over the state: `state_seams`.
         .merge(oxy_api_observability::workspace_routes())
-        .merge(oxy_api_workspace_config::workspace_routes())
         .merge(oxy_api_identity::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_threads::workspace_routes(platform.clone()).with_state(()))
-        .merge(oxy_api_workspaces::workspace_routes())
     // The semantic surface is built over the state too: `state_seams`.
 }
 

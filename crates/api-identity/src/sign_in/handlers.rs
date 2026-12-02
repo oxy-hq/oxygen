@@ -11,7 +11,7 @@ use oxy_auth::session_key::{self, Purpose};
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use oxy_app_core::sub_states::{ObservabilityHandle, ServeProfile};
 use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
 
 use oxy_app_core::session::{
@@ -115,7 +115,8 @@ pub async fn issue_oauth_state() -> Result<Json<OAuthStateResponse>, StatusCode>
 }
 
 pub async fn get_config(
-    State(app_state): State<AppState>,
+    State(profile): State<ServeProfile>,
+    State(observability): State<ObservabilityHandle>,
     peer: super::PeerAddr,
 ) -> Result<Json<AuthConfigResponse>, StatusCode> {
     let auth_config = oxy_config::oxy::get_oxy_config()
@@ -135,26 +136,26 @@ pub async fn get_config(
         .and_then(|auth| auth.magic_link.as_ref())
         .is_some();
 
-    let auth_enabled = (has_google || has_okta || has_magic_link) && !app_state.mode.is_local();
+    let auth_enabled = (has_google || has_okta || has_magic_link) && !profile.mode.is_local();
 
     let github_client_id = std::env::var("GITHUB_CLIENT_ID").ok();
 
-    let observability_enabled = app_state.observability().is_some();
+    let observability_enabled = observability.store().is_some();
     // Per-caller, not process-wide: an off-box peer that the dev-login route
     // 404s must not be told from here that a bypass exists. See
     // `dev_login::dev_login_reachable_by`.
     let dev_login = super::dev_login_reachable_by(peer.0);
 
-    if !auth_enabled || app_state.internal {
+    if !auth_enabled || profile.internal {
         return Ok(Json(AuthConfigResponse {
             auth_enabled: false,
             google: None,
             okta: None,
             magic_link: None,
-            enterprise: app_state.enterprise,
+            enterprise: profile.enterprise,
             observability_enabled,
             github: github_client_id.map(|client_id| GitHubAuthConfig { client_id }),
-            mode: app_state.mode.label(),
+            mode: profile.mode.label(),
             dev_login,
         }));
     }
@@ -176,10 +177,10 @@ pub async fn get_config(
         google: google_client_id.map(|client_id| GoogleConfig { client_id }),
         okta: okta_config,
         magic_link: if has_magic_link { Some(true) } else { None },
-        enterprise: app_state.enterprise,
+        enterprise: profile.enterprise,
         observability_enabled,
         github: github_client_id.map(|client_id| GitHubAuthConfig { client_id }),
-        mode: app_state.mode.label(),
+        mode: profile.mode.label(),
         dev_login,
     };
 

@@ -226,7 +226,11 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
         HeaderValue::from_str(credential).expect("header"),
     );
     let response: Response = actions::run(
-        State(state()),
+        State(
+            <oxy_app_core::sub_states::SemanticCaches as axum::extract::FromRef<_>>::from_ref(
+                &state(),
+            ),
+        ),
         // The runtime the composition root hands `oxy-app`: the real one, over the
         // same data-plane executor production uses.
         Some(axum::Extension(std::sync::Arc::new(

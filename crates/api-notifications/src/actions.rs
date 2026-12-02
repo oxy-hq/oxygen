@@ -33,9 +33,9 @@ use super::action_call::{FunctionCall, Outcome, invoke};
 use super::catalog::model::valid_segment;
 use super::catalog::platform::oxygen;
 use super::inbox_view::Links;
-use oxy_app_core::AppState;
 use oxy_app_core::function_seam::FunctionRuntime;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_app_core::sub_states::SemanticCaches;
 
 /// What tapping an action does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,7 +84,7 @@ impl IntoResponse for Refused {
 /// `POST /api/notifications/{id}/actions/{action_id}`
 #[instrument(skip_all, fields(id = %id, action = %action_id))]
 pub async fn run(
-    State(state): State<AppState>,
+    State(caches): State<SemanticCaches>,
     runtime: Option<Extension<std::sync::Arc<dyn FunctionRuntime>>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path((id, action_id)): Path<(Uuid, String)>,
@@ -109,8 +109,8 @@ pub async fn run(
         Plan::Open { url } => json!({ "ok": true, "result": null, "url": url }),
         Plan::Function(call) => {
             let preagg = PreaggCacheCtx {
-                cache: state.preagg_cache.clone(),
-                renewal_threshold_secs: state.preagg_renewal_threshold_secs,
+                cache: caches.preagg_cache.clone(),
+                renewal_threshold_secs: caches.preagg_renewal_threshold_secs,
             };
             // No runtime on this server (a composition that mounted none): the
             // function did not run, which is what a failed action says.

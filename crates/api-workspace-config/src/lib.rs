@@ -53,9 +53,10 @@ pub mod secrets;
 pub mod sync;
 
 use axum::Router;
+use axum::extract::FromRef;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_workspace_runtime::runtime_host::LocalDuckDb;
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`. The two
 /// nests are as `oxy-app` nested them, so each prefix answers exactly what it
@@ -66,7 +67,37 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 /// under `/integrations` until 2026-11-21. The check and both connects take
 /// `WorkspaceAdmin` in their signatures (see
 /// [`integrations::quickbooks::oauth::authorize`]).
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): [`WorkspaceConfigState`], applied
+/// here, so the router never names `AppState`. `oxy-server` builds it from its
+/// `AppState` at the mount (`state_seams`).
+pub fn workspace_routes(state: WorkspaceConfigState) -> Router {
+    surface_workspace_routes().with_state(state)
+}
+
+/// The router state of [`workspace_routes`]: the platform database the
+/// `WorkspaceAdmin` guards read their facts through, and the local DuckDB pool
+/// the database inspection reads through (`WithLocalDuckDb`).
+#[derive(Clone)]
+pub struct WorkspaceConfigState {
+    pub platform: oxy_server_authz::PlatformDatabase,
+    pub local_duckdb: &'static dyn LocalDuckDb,
+}
+
+impl FromRef<WorkspaceConfigState> for oxy_server_authz::PlatformDatabase {
+    fn from_ref(state: &WorkspaceConfigState) -> Self {
+        state.platform.clone()
+    }
+}
+
+impl FromRef<WorkspaceConfigState> for &'static dyn LocalDuckDb {
+    fn from_ref(state: &WorkspaceConfigState) -> Self {
+        state.local_duckdb
+    }
+}
+
+/// [`workspace_routes`] before its state is applied.
+fn surface_workspace_routes() -> Router<WorkspaceConfigState> {
     Router::new()
         .nest("/databases", database_routes())
         .nest("/secrets", secret_routes())
@@ -85,7 +116,7 @@ pub fn workspace_routes() -> Router<AppState> {
 /// paths are spelled as they were in `oxy-app` (`crate::integrations::…`, the
 /// same module path in this crate), which keeps the route catalog's `handler`
 /// field byte-identical.
-fn integration_connect_routes() -> Router<AppState> {
+fn integration_connect_routes() -> Router<WorkspaceConfigState> {
     Router::new()
         .route(
             "/integrations/quickbooks/authorize",
@@ -120,7 +151,7 @@ pub fn public_routes() -> Router {
         )
 }
 
-fn database_routes() -> Router<AppState> {
+fn database_routes() -> Router<WorkspaceConfigState> {
     Router::new()
         // The list degrades to `datasets: null` without a working copy, and the
         // launcher readiness check calls it on every page load.
@@ -141,7 +172,7 @@ fn database_routes() -> Router<AppState> {
 }
 
 /// Each handler enforces `WorkspaceAdmin` via its extractor signature.
-fn secret_routes() -> Router<AppState> {
+fn secret_routes() -> Router<WorkspaceConfigState> {
     Router::new()
         .route("/", get(secrets::list_secrets).post(secrets::create_secret))
         .route("/bulk", post(secrets::bulk_create_secrets))
@@ -332,26 +363,22 @@ mod tests {
         }
     }
 
+    /// The workspace routes' state, as `oxy-server` builds it: the platform
+    /// database port and the local DuckDB pool.
+    fn test_state() -> WorkspaceConfigState {
+        WorkspaceConfigState {
+            platform: crate::workspace_ports::platform_db(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        }
+    }
+
     /// A declaration with no route behind it (or a route moved without its
     /// declaration) leaves the two lists disagreeing. TRACE, which no route
     /// here takes, answers 405 from a mounted path and 404 from an unmounted
     /// one, without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = workspace_routes(test_state());
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,
@@ -388,22 +415,8 @@ mod tests {
                 }
             };
             let router = Router::new()
-                .nest("/{workspace_id}", workspace_routes())
-                .layer(middleware::from_fn(inject))
-                .with_state(oxy_app_core::app_state::bare_app_state(
-                    oxy_app_core::app_state::BareAppStateParts {
-                        authz: oxy_server_authz::enforcer(),
-                        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                        compile_dispatcher: crate::no_compiles::factory(),
-                        monitoring: crate::no_monitoring::adapters(),
-                        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                        workspace_opener: crate::workspace_ports::workspace_opener(),
-                        local_duckdb: crate::workspace_ports::local_duckdb(),
-                        feature_flags: crate::workspace_ports::feature_flags(),
-                        tenancy: crate::workspace_ports::tenancy_membership(),
-                        platform_db: crate::workspace_ports::platform_db(),
-                    },
-                ));
+                .nest("/{workspace_id}", workspace_routes(test_state()))
+                .layer(middleware::from_fn(inject));
             let status = router
                 .oneshot(
                     Request::builder()
@@ -482,12 +495,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

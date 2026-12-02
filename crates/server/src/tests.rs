@@ -59,6 +59,7 @@ fn the_seams_compose_without_conflict() {
     let composed = crate::state_seams::STATE_SEAMS.merged_into(
         &state,
         crate::state_seams::SeamRouters {
+            api: api_seam_routes(&crate::workspace_ports::platform_db()).merge(built.api),
             workspace: workspace_seam_routes(&crate::workspace_ports::platform_db())
                 .merge(built.workspace),
             previews: axum::Router::new(),
@@ -67,7 +68,6 @@ fn the_seams_compose_without_conflict() {
             admin_nests: oxy_api_admin::admin_nests(),
         },
     );
-    let _ = api_seam_routes(&crate::workspace_ports::platform_db()).merge(built.api);
     let _ = composed;
 }
 

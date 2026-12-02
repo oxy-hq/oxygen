@@ -39,6 +39,7 @@ pub mod workspace_oxy_access;
 pub mod workspaces;
 
 use axum::Router;
+use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, put};
 use oxy_app_core::AppState;
@@ -118,7 +119,45 @@ const ROUTE_ROLES: &[RouteRoleDecl] = &[
 /// lockdown (the default is access-granted); only a REAL org officer may do
 /// either. No comment sits directly above a `.route(`: the route catalog would
 /// read one as the route's note, and these routes had none.
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): [`WorkspacesState`], applied here,
+/// so the router never names `AppState`. `oxy-server` builds it from its
+/// `AppState` at the mount (`state_seams`).
+pub fn workspace_routes(state: WorkspacesState) -> Router {
+    surface_workspace_routes().with_state(state)
+}
+
+/// The router state of [`workspace_routes`]: the serve profile `/meta` answers
+/// local mode and the storage key from, the authority port and platform
+/// database `FactoryAccess` decides through, and the platform database the
+/// `OrgAdmin` and `WorkspaceAdmin` guards read their facts through.
+#[derive(Clone)]
+pub struct WorkspacesState {
+    pub profile: oxy_app_core::sub_states::ServeProfile,
+    pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub platform: oxy_server_authz::PlatformDatabase,
+}
+
+impl FromRef<WorkspacesState> for oxy_app_core::sub_states::ServeProfile {
+    fn from_ref(state: &WorkspacesState) -> Self {
+        state.profile.clone()
+    }
+}
+
+impl FromRef<WorkspacesState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+    fn from_ref(state: &WorkspacesState) -> Self {
+        state.authz.clone()
+    }
+}
+
+impl FromRef<WorkspacesState> for oxy_server_authz::PlatformDatabase {
+    fn from_ref(state: &WorkspacesState) -> Self {
+        state.platform.clone()
+    }
+}
+
+/// [`workspace_routes`] before its state is applied.
+fn surface_workspace_routes() -> Router<WorkspacesState> {
     Router::new()
         .route("/meta", get(workspaces::get_workspace_meta))
         .route("/members", get(workspace_members::list_workspace_members))
@@ -136,7 +175,7 @@ pub fn workspace_routes() -> Router<AppState> {
         .nest("/app-integrations", app_integration_routes())
 }
 
-fn app_integration_routes() -> Router<AppState> {
+fn app_integration_routes() -> Router<WorkspacesState> {
     Router::new().route("/", get(apps::list_apps))
 }
 

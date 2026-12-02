@@ -164,8 +164,8 @@ fn persisted_data_routes_are_declared_fleet_ok() {
 /// without running a handler.
 #[tokio::test]
 async fn every_workspace_route_is_mounted() {
-    let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_app_core::app_state::BareAppStateParts {
+    let state =
+        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: crate::no_compiles::factory(),
@@ -176,8 +176,12 @@ async fn every_workspace_route_is_mounted() {
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
-        },
-    ));
+        });
+    let router = workspace_routes(WorkspacesState {
+        profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
+        authz: state.authz.clone(),
+        platform: state.platform_db.clone(),
+    });
     for uri in WORKSPACE_MOUNTED {
         assert_eq!(
             trace(&router, uri).await,

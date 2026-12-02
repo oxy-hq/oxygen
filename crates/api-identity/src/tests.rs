@@ -57,7 +57,10 @@ async fn every_declared_path_is_mounted() {
         .merge(session_routes())
         .merge(Router::new().nest("/orgs/{org_id}", org_api_access_routes()))
         .with_state(crate::workspace_ports::platform_db());
-    let public = public_routes().with_state(state);
+    let public = public_routes(IdentityPublicState {
+        profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
+        observability: oxy_app_core::sub_states::ObservabilityHandle::from_ref(&state),
+    });
     let workspace = workspace_routes(crate::workspace_ports::platform_db());
     for (seam, router, decls) in [
         ("api", api, route_roles()),

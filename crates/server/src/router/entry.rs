@@ -215,6 +215,7 @@ pub async fn api_router_with_state(
     // ...and the state seams' (`crate::state_seams`), built from the state
     // itself, before any seam is layered or nested.
     let crate::state_seams::SeamRouters {
+        api: extra_api_routes,
         workspace: extra_workspace_routes,
         previews: preview_routes,
         public: extra_public_routes,
@@ -223,6 +224,7 @@ pub async fn api_router_with_state(
     } = crate::state_seams::STATE_SEAMS.merged_into(
         &app_state,
         crate::state_seams::SeamRouters {
+            api: extra_api_routes,
             workspace: extra_workspace_routes,
             previews: preview_routes,
             public: extra_public_routes,
@@ -450,6 +452,7 @@ pub async fn internal_api_router(
     // The state seams' routers too (`crate::state_seams`). The internal
     // router mounts no external tree, so theirs is dropped.
     let crate::state_seams::SeamRouters {
+        api: extra_api_routes,
         workspace: extra_workspace_routes,
         previews: preview_routes,
         public: extra_public_routes,
@@ -458,6 +461,7 @@ pub async fn internal_api_router(
     } = crate::state_seams::STATE_SEAMS.merged_into(
         &app_state,
         crate::state_seams::SeamRouters {
+            api: extra_api_routes,
             workspace: extra_workspace_routes,
             previews: preview_routes,
             public: extra_public_routes,

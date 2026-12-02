@@ -10,7 +10,7 @@ use oxy_platform::secrets::secret_manager::SecretManagerService;
 use tracing::error;
 
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy_app_core::AppState;
+use oxy_app_core::sub_states::ServeProfile;
 use oxy_server_authz::role_guards::{OrgWorkspaceProvisioner, WorkspaceAdmin};
 use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
 
@@ -118,7 +118,7 @@ pub async fn setup_github(
 /// the workspace's config.yml. Runs behind workspace_middleware so access to the
 /// workspace is already verified.
 pub async fn onboarding_readiness(
-    State(app_state): State<AppState>,
+    State(profile): State<ServeProfile>,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Json<ReadinessResponse> {
@@ -132,7 +132,7 @@ pub async fn onboarding_readiness(
     // `github_setup` shares so the two checks can't drift.
     let config_manager = &workspace_manager.config_manager;
     let db_secret_manager = SecretManagerService::new(workspace_id);
-    let is_local = app_state.mode.is_local();
+    let is_local = profile.mode.is_local();
 
     // Deduplicate by var name — two models sharing a key_var only surface once.
     let mut seen = std::collections::HashSet::new();
@@ -207,7 +207,7 @@ pub async fn test_llm_key(
 /// GET /{workspace_id}/onboarding/github-setup — return the setup work needed
 /// before a GitHub-imported workspace can be queried. See `GithubSetupResponse`.
 pub async fn github_setup(
-    State(app_state): State<AppState>,
+    State(profile): State<ServeProfile>,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
@@ -218,7 +218,7 @@ pub async fn github_setup(
     let db_secret_manager = SecretManagerService::new(workspace_id);
     // Local mode uses the workspace's SecretsManager (DB + env fallback) so
     // keys set in .env are treated as present, matching runtime behaviour.
-    let is_local = app_state.mode.is_local();
+    let is_local = profile.mode.is_local();
 
     // ── LLM keys ──────────────────────────────────────────────────────────────
     // Deduplicate by var name — two models sharing a key_var only surface once.
@@ -310,8 +310,9 @@ pub async fn upload_warehouse_files(
     // `dataset` pointed at it, which is `WorkspaceAdmin`: an Editor who could
     // upload could never use the files. Same guard as that step.
     _: WorkspaceAdmin,
-    // `ReadOnly`, not `<WorkingCopy>`: this crate builds a `Router<AppState>`
-    // and the working-copy extractor resolves only from `IdeState`.
+    // `ReadOnly`, not `<WorkingCopy>`: this crate's router is concrete over
+    // `OnboardingState` and the working-copy extractor resolves only from
+    // `IdeState`.
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,

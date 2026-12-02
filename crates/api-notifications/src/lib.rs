@@ -131,8 +131,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{get, patch, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::{NotificationsSeam, TaskSeam};
+use oxy_app_core::sub_states::SemanticCaches;
 use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -147,7 +147,19 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 /// nothing on node-local disk, so every one is FleetOk ([`route_roles`]). A
 /// badge that stops updating during a deploy is a badge nobody trusts
 /// afterwards.
-pub fn routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): the node's semantic caches, whose
+/// Layer-1 pre-aggregation cache a notification's function action runs
+/// `ctx.semantic` through, applied here, so the router never names
+/// `AppState`. `oxy-server` builds it from its `AppState` at the mount
+/// (`state_seams`).
+pub fn routes(caches: SemanticCaches) -> Router {
+    surface_routes().with_state(caches)
+}
+
+/// [`routes`] before its state is applied: what the tests build without a
+/// state value.
+fn surface_routes() -> Router<SemanticCaches> {
     Router::new()
         .route("/notifications", get(inbox::list))
         // The badge: Oxy's database only, never an org's store.
@@ -347,7 +359,7 @@ mod surface_tests {
     /// axum checks for route conflicts eagerly as a router is built.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes();
+        let _ = surface_routes();
     }
 
     /// Every mounted path is declared, and nothing is declared that is not

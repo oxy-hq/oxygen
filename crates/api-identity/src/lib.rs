@@ -74,10 +74,11 @@ pub mod user;
 pub mod user_tokens;
 
 use axum::Router;
+use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::{AdminSection, GlobalTickSeam, TickPass};
+use oxy_app_core::sub_states::{ObservabilityHandle, ServeProfile};
 use oxy_authz::Action;
 use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
@@ -286,8 +287,36 @@ fn org_api_access_routes() -> Router<PlatformDatabase> {
 /// The unauthenticated half, beside the other `/auth/*` handshakes: each holds
 /// no credential yet, or carries its own (a one-time code, a ticket, a JWT, a
 /// leak report).
-pub fn public_routes() -> Router<AppState> {
-    sign_in_public_routes().merge(token_public_routes())
+///
+/// Concrete over its own state (domain S1): [`IdentityPublicState`], what
+/// `/auth/config` reads to tell the login page how this process was started,
+/// applied here, so the router never names `AppState`. `oxy-server` builds it
+/// from its `AppState` at the mount (`state_seams`).
+pub fn public_routes(state: IdentityPublicState) -> Router {
+    sign_in_public_routes()
+        .merge(token_public_routes())
+        .with_state(state)
+}
+
+/// The router state of [`public_routes`]: the serve profile (mode, internal
+/// and enterprise flags) and the observability store, which `/auth/config`
+/// reports. Every other public handler reads only the request.
+#[derive(Clone)]
+pub struct IdentityPublicState {
+    pub profile: ServeProfile,
+    pub observability: ObservabilityHandle,
+}
+
+impl FromRef<IdentityPublicState> for ServeProfile {
+    fn from_ref(state: &IdentityPublicState) -> Self {
+        state.profile.clone()
+    }
+}
+
+impl FromRef<IdentityPublicState> for ObservabilityHandle {
+    fn from_ref(state: &IdentityPublicState) -> Self {
+        state.observability.clone()
+    }
 }
 
 /// Signing in, from `build_public_routes`: the providers, the magic link, the
@@ -300,7 +329,7 @@ pub fn public_routes() -> Router<AppState> {
 /// staff roster on a debug build for a loopback caller — and only ever issues
 /// a session for an address on it. The three rungs and why they differ:
 /// `sign_in::dev_login`.
-fn sign_in_public_routes() -> Router<AppState> {
+fn sign_in_public_routes() -> Router<IdentityPublicState> {
     Router::new()
         .route("/auth/mobile/exchange", post(sign_in::mobile::exchange))
         .route("/auth/mobile/refresh", post(sign_in::mobile::refresh))
@@ -324,7 +353,7 @@ fn sign_in_public_routes() -> Router<AppState> {
 }
 
 /// The personal-token handshakes.
-fn token_public_routes() -> Router<AppState> {
+fn token_public_routes() -> Router<IdentityPublicState> {
     Router::new()
         // `oxyc login`'s CLI half: redeem the one-time code.
         .route("/auth/cli/exchange", post(cli_login::exchange))

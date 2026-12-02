@@ -10,6 +10,7 @@ use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use oxy::{config::ConfigBuilder, github::default_git_client};
 use oxy_app_core::AppState;
+use oxy_app_core::sub_states::ServeProfile;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_origin::{OnMissing, Origin};
 use oxy_git::GitClient;
@@ -58,7 +59,7 @@ pub fn workspace_repository_facts(
 /// the *surface* is what unblocks the frontend; splitting the *bodies* can wait
 /// until the old route is retired.
 pub async fn get_workspace_meta(
-    state: State<AppState>,
+    state: State<ServeProfile>,
     user: AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     project: Extension<entity::workspaces::Model>,
@@ -181,7 +182,7 @@ fn strip_url_userinfo(url: &str) -> String {
     tag = "Workspaces"
 )]
 pub async fn get_workspace(
-    State(app_state): State<AppState>,
+    State(profile): State<ServeProfile>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(project): Extension<entity::workspaces::Model>,
@@ -194,7 +195,7 @@ pub async fn get_workspace(
     // Local-mode short-circuit: when there is no resolvable config.yml,
     // skip the normal path (which 500s on path: None) and return the
     // "setup required" shape so the FE renders the bootstrap dialog.
-    if app_state.mode.is_local() {
+    if profile.mode.is_local() {
         let config_exists = match &project.path {
             Some(p) => tokio::fs::try_exists(std::path::Path::new(p).join("config.yml"))
                 .await
@@ -206,7 +207,7 @@ pub async fn get_workspace(
             // it here keeps the storage_key stable across the bootstrap → ready
             // transition (the workspace path resolves to the same dir post-setup).
             let storage_key =
-                compute_workspace_storage_key(workspace_id, Some(app_state.startup_cwd.as_path()));
+                compute_workspace_storage_key(workspace_id, Some(profile.startup_cwd.as_path()));
             return Ok(build_workspace_details_response_for_uninitialized_local(
                 workspace_id,
                 &project.name,
@@ -220,10 +221,7 @@ pub async fn get_workspace(
         .await
         .map_err(IntoResponse::into_response)?;
 
-    let local_path_for_key = app_state
-        .mode
-        .is_local()
-        .then_some(workspace_root.as_path());
+    let local_path_for_key = profile.mode.is_local().then_some(workspace_root.as_path());
     let storage_key = compute_workspace_storage_key(workspace_id, local_path_for_key);
 
     // A missing working copy is "not ready yet" only when THIS instance owns the
@@ -231,13 +229,13 @@ pub async fn get_workspace(
     // is false there in normal operation; answering 503 would turn a benign
     // degraded page into an unusable one.
     let missing_copy_is_transient =
-        !app_state.mode.is_local() && oxy_app_core::pods::role_manifest::process_is_fs_writable();
+        !profile.mode.is_local() && oxy_app_core::pods::role_manifest::process_is_fs_writable();
 
     build_workspace_details_response(
         workspace_id,
         &project.name,
         &workspace_root,
-        app_state.mode.is_local(),
+        profile.mode.is_local(),
         missing_copy_is_transient,
         role_str,
         storage_key,
