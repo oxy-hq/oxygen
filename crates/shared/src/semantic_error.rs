@@ -1,6 +1,9 @@
-//! The semantic layer's error type. Owned here, not by `oxy-semantic`, so the
-//! bottom crate (`oxy-shared`) never depends on a domain crate to name it in
-//! `OxyError`; `oxy-semantic` re-exports it. See `internal-docs/domain-boundaries.md` L1.
+//! The semantic layer's error type as `OxyError` carries it. Owned here, not by
+//! `oxy-semantic`, so the bottom crate never depends on another to name it in
+//! `OxyError` (`internal-docs/domain-boundaries.md` L1). Since domain V3
+//! `oxy-semantic` holds its own copy rather than re-exporting this one (a kernel
+//! contract names no other kernel crate); its tests pin the two to the same
+//! messages.
 
 use std::fmt;
 use thiserror::Error;

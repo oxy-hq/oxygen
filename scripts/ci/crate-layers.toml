@@ -80,7 +80,7 @@ exclude = ["workspace-hack"]
 # contracts-authz (the authorization driver port). Every domain names them, so
 # at T1 each use was a domain -> infra line; here they are vocabulary the
 # domains share. They still name a kernel crate each, which T0 forbids: those
-# seven edges are `[tier_edges]`' `# V3` backlog until the V3 folds flatten
+# edges are `[tier_edges]`' `# V3` backlog until the V3 folds flatten
 # them (DOMAIN-DESIGN §17).
 t0 = [
   "agentic-core", "agentic-semantic", "contracts-authz", "entity", "oxy-airlayer-compat",
@@ -191,7 +191,7 @@ t4 = ["oxy-server"]
 #
 # `# V3`, the one exception to "never add" (user decision A, 2026-12-02): the
 # four contracts went to T0 in domain T0, and each still names a kernel crate.
-# Listing those seven edges let the re-tier land before they are cut. Nothing
+# Listing those edges (seven at the re-tier) let it land before they are cut. Nothing
 # else may be added: a new kernel -> kernel edge still fails. The list reaches
 # 0 when the V3 folds land (DOMAIN-DESIGN §17.4): agentic-semantic and
 # oxy-semantic fold into oxy-airlayer-compat, contracts-authz goes flat, and
@@ -204,7 +204,6 @@ allowed = [
   "oxy-config -> oxy-airlayer-compat",       # V3
   "oxy-config -> oxy-shared",                # V3
   "oxy-semantic -> oxy-airlayer-compat",     # V3
-  "oxy-semantic -> oxy-shared",              # V3
 ]
 
 [domain_edges]

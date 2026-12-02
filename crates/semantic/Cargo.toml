@@ -10,7 +10,6 @@ exclude.workspace = true
 
 [dependencies]
 oxy-airlayer-compat = { workspace = true }
-oxy-shared = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -22,6 +21,9 @@ tracing = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The oracle for `SemanticLayerError`'s messages (errors_tests.rs); not a
+# normal dependency, since a kernel contract names no other kernel crate.
+oxy-shared = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]
