@@ -22,8 +22,8 @@ use agentic_runtime::entity::run;
 use crate::airway_run::StartAirwayRequest;
 use crate::automation_run::{StartAutomationRequest, start_automation_run};
 
-/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
-pub use agentic_ports::retry::RetryError;
+/// `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1), re-exported at its old path.
+pub use agentic_runtime::retry::RetryError;
 
 /// Clone `run_id` into a fresh run. Returns the new `run_id`.
 ///

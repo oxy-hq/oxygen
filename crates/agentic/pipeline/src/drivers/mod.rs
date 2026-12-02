@@ -1,5 +1,5 @@
 //! [`PipelineDrivers`]: the one production implementation of the driver ports
-//! in `agentic_ports::drivers` (depth agentic-4, B1).
+//! in `agentic_runtime::drivers` (depth agentic-4, B1).
 //!
 //! Every method delegates to the function a surface calls today and changes
 //! nothing about it: the same arguments, the same errors (mirrored where the
@@ -18,7 +18,7 @@ mod schedules;
 
 use std::sync::Arc;
 
-use agentic_ports::drivers::AgenticDrivers;
+use agentic_runtime::drivers::AgenticDrivers;
 use agentic_runtime::router::TaskRouter;
 use agentic_runtime::state::RuntimeState;
 use sea_orm::DatabaseConnection;

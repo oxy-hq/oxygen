@@ -341,7 +341,7 @@ impl<D: DomainEvents + serde::de::DeserializeOwned> Event<D> {
     /// `(event_type, payload)` row.
     ///
     /// For a caller that receives serialized rows across a port
-    /// (`agentic_ports::drivers::HeadlessRequest`) and still wants its domain's
+    /// (`agentic_runtime::drivers::HeadlessRequest`) and still wants its domain's
     /// typed events. [`CoreEvent`] is tried first, then `D`. That order is safe
     /// because the two enums share no tag name, so a row matches at most one of
     /// them. When neither matches, the error is `D`'s, because a domain caller is

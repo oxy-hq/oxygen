@@ -30,7 +30,7 @@ const PIECES: [(&str, &str); 3] = [
         "ConnectorProvider",
     ),
     (
-        include_str!("../../../semantic/src/workspace.rs"),
+        include_str!("../../../../infrastructure/semantic/src/workspace_semantic/workspace.rs"),
         "SemanticWorkspace",
     ),
     (

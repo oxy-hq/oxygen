@@ -37,7 +37,6 @@ agentic-connector = { workspace = true }
 agentic-core = { workspace = true }
 # The airway driver port the Airway sample starts on and the platform and
 # resolver traits (depth agentic-4 B4; no agentic-pipeline).
-agentic-ports = { workspace = true }
 agentic-runtime = { workspace = true }
 async-trait = { workspace = true }
 axum = { workspace = true }

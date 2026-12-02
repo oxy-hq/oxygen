@@ -75,7 +75,7 @@ const FLEET: RouteRole = RouteRole::FleetOk;
 /// here, so the router never names `AppState`. `oxy-server` copies it out of
 /// its `AppState` at the mount (`driver_seams`).
 pub fn public_routes(
-    drivers: &agentic_ports::drivers::AgenticDrivers,
+    drivers: &agentic_runtime::drivers::AgenticDrivers,
     state: SlackWebhookState,
 ) -> Router {
     Router::new()

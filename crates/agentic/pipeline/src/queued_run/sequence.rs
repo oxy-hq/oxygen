@@ -3,21 +3,21 @@
 //! hands a started pipeline to the worker.
 //!
 //! The sequence itself — admission, the stamp, the heartbeat, the [`Settled`]
-//! report — is `agentic_ports::queued_run`'s since depth agentic-4 (B0); see
+//! report — is `agentic_runtime::queued_run`'s since depth agentic-4 (B0); see
 //! its docs for the rule it enforces (a run's pipeline starts at most once).
 
 use std::future::Future;
 use std::sync::Arc;
 
 use agentic_core::hub_task::spawn_with_hub;
-use agentic_ports::queued_run::{Settled, heartbeat};
 use agentic_runtime::entity::run;
+use agentic_runtime::queued_run::{Settled, heartbeat};
 use agentic_runtime::worker::ExecutingTask;
 use sea_orm::DatabaseConnection;
 
 use super::AnalyticsExecutionStamp;
 
-/// One claimed attempt, start to report: `agentic_ports::queued_run::attempt`
+/// One claimed attempt, start to report: `agentic_runtime::queued_run::attempt`
 /// on the analytics domain's execution stamp ([`AnalyticsExecutionStamp`]).
 /// The signature every executor already calls.
 pub async fn attempt<P, Prep, PrepFut, Start, StartFut>(
@@ -32,7 +32,7 @@ where
     Start: FnOnce(P, heartbeat::Beating) -> StartFut,
     StartFut: Future<Output = ExecutingTask>,
 {
-    agentic_ports::queued_run::attempt(
+    agentic_runtime::queued_run::attempt(
         db,
         Arc::new(AnalyticsExecutionStamp),
         run_id,

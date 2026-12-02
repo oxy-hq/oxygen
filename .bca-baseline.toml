@@ -2059,19 +2059,19 @@ metric = "abc"
 value = 44.395945760846224
 
 [[entry]]
-path = "crates/agentic/ports/src/app_function_queue.rs"
+path = "crates/agentic/runtime/src/app_function_queue.rs"
 qualified = "enqueue_app_function_job"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/agentic/ports/src/app_function_queue.rs"
+path = "crates/agentic/runtime/src/app_function_queue.rs"
 qualified = "enqueue_app_function_job_in"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/agentic/ports/src/automation_seed.rs"
+path = "crates/agentic/runtime/src/automation_seed.rs"
 qualified = "seed_automation_run_as"
 metric = "nargs"
 value = 6.0

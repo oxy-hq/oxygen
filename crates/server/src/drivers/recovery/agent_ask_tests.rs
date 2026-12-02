@@ -59,7 +59,7 @@ fn the_driver_registry_executes_queued_chat_runs() {
             &crate::router::test_agentic_state(),
         ),
     );
-    let kind = agentic_ports::queued_run::CHAT_RUN_KIND;
+    let kind = agentic_runtime::queued_run::CHAT_RUN_KIND;
     assert!(
         registry.get(kind).is_some(),
         "`build_custom_task_registry` does not register {kind}"

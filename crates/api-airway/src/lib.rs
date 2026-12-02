@@ -111,7 +111,7 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// applied here, so the router never names `AppState`; `oxy-server` hands it
 /// over from its `AppState` at the mount.
 pub fn routes(
-    drivers: &agentic_ports::drivers::AgenticDrivers,
+    drivers: &agentic_runtime::drivers::AgenticDrivers,
     platform: oxy_server_authz::PlatformDatabase,
 ) -> Router {
     Router::new()

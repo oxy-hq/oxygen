@@ -27,7 +27,7 @@ oxy-shared = { workspace = true }    # OxyError, fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-analytics = { workspace = true }
 agentic-core = { workspace = true }
-agentic-ports = { workspace = true }     # the run's headless driver port + PlatformContext
+agentic-runtime = { workspace = true }    # the run's headless driver port + PlatformContext
 
 async-trait = { workspace = true }
 axum = { workspace = true }
@@ -62,12 +62,10 @@ agentic-connector = { workspace = true, features = ["duckdb"] }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }
-# `no_compiles`, the test-only compile dispatcher factory (depth E3).
-agentic-runtime = { workspace = true }
 # The run host `slack_webhook_events` hands the handler (depth E3).
 oxy-compile-runtime = { workspace = true }
 # The detached driver ports that run host carries (depth agentic-4, B2): a
-# dev-dependency only, the crate's own code names agentic-ports.
+# dev-dependency only, the crate's own code names the ports in agentic-runtime.
 agentic-pipeline = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }

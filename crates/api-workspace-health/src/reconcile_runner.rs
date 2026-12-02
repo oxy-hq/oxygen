@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_analytics::MetricTreeRunner;
-use agentic_ports::platform::ProjectContext;
+use agentic_runtime::platform::ProjectContext;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 

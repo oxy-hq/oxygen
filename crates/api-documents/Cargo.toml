@@ -21,7 +21,7 @@ oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }   # Caller + the OrgAdmin guard
 oxy-workspace-runtime = { workspace = true } # build_project_context (the ask agent)
 oxy-shared = { workspace = true }         # OxyError + fleet_role::RouteRoleDecl
-agentic-ports = { workspace = true }      # the ask's headless answer (`AnalyticsRuns`) + PlatformContext
+agentic-runtime = { workspace = true }    # the ask's headless answer (`AnalyticsRuns`) + PlatformContext
 entity = { workspace = true }
 
 async-trait = { workspace = true }
@@ -44,7 +44,6 @@ oxy-platform = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
-agentic-runtime = { workspace = true }       # the harness runs the runtime migrator
 agentic-pipeline = { workspace = true }      # the harness runs the domains' migrators
 migration = { workspace = true }
 airhouse = { workspace = true }

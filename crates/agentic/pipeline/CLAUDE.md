@@ -1,6 +1,6 @@
 # agentic-pipeline
 
-Starting and driving agentic pipelines. This is the **composition** (T3 since depth agentic-4 C1) — the only crate that knows about all domains, and **only `oxy-server` depends on it** (tests may dev-depend). It holds the executor dispatch, recovery, the schedule ticks, the event registry and `drivers::PipelineDrivers`, the one implementation of the driver ports in `agentic-ports`. Surfaces (`agentic-http`, the `oxy-api-*` crates) never import it: they take `AgenticDrivers` as a required argument. The layering rule: `internal-docs/backend-architecture.md`, "Dependency Direction".
+Starting and driving agentic pipelines. This is the **composition** (T3 since depth agentic-4 C1) — the only crate that knows about all domains, and **only `oxy-server` depends on it** (tests may dev-depend). It holds the executor dispatch, recovery, the schedule ticks, the event registry and `drivers::PipelineDrivers`, the one implementation of the driver ports in `agentic_runtime::drivers`. Surfaces (`agentic-http`, the `oxy-api-*` crates) never import it: they take `AgenticDrivers` as a required argument. The layering rule: `internal-docs/backend-architecture.md`, "Dependency Direction".
 
 ## Key Types
 
@@ -35,7 +35,7 @@ started_pipeline.drive(db, state, answer_rx, cancel_rx).await;
 | `get_thread_history()` | Runtime query + analytics extension join |
 | `get_analytics_extension[s]()` | Extension table queries |
 | `run_agentic_eval()` | Headless pipeline execution for eval/testing |
-| `drivers::PipelineDrivers` | The one implementation of the driver ports in `agentic_ports::drivers` (`AnalyticsRuns`, `AutomationRuns`, `AirwayRuns`, `ScheduleFire`; depth agentic-4 B1). Each method delegates to the function in this table, unchanged; `oxy-server` builds it from its `AgenticState` (`agentic_surface`) and hands it to the surfaces as a required argument. A new operation a surface needs goes on a port **and** here |
+| `drivers::PipelineDrivers` | The one implementation of the driver ports in `agentic_runtime::drivers` (`AnalyticsRuns`, `AutomationRuns`, `AirwayRuns`, `ScheduleFire`; depth agentic-4 B1). Each method delegates to the function in this table, unchanged; `oxy-server` builds it from its `AgenticState` (`agentic_surface`) and hands it to the surfaces as a required argument. A new operation a surface needs goes on a port **and** here |
 | `queued_run::attempt()` | A queued analytics run's claim-safe start (admission, the execution stamp, the heartbeat, `Settled`): its pipeline starts at most once. Every executor of a queued run (the custom-app ask, the chat run) goes through it |
 | `bi_queries` | The adapters behind automation's BI ports (`agentic_automation::ports`): `OmniApiQueries` over `omni`, `LookerApiQueries` over `oxy-looker`, each building its client per call. `step_ports()` is what every step runner here hands `run_automation_step` (domain phase, wave D), with the rollup reads below |
 | `rollup_reads` | The adapters behind the two domains' rollup ports over `agentic_connector::rollup`: analytics' `RollupReader` (`DuckDbRollupReader`; `rollups()` pairs it with the platform's `PreaggContext` for every analytics run started here) and automation's `RollupReads` (`DuckDbRollupReads`, in `step_ports()`). Each read runs on a blocking thread with the caller's hub (domain R6) |
@@ -72,9 +72,9 @@ state goes through three traits declared in [`platform`]:
 
 | Trait | Purpose |
 | ------- | --------- |
-| `platform::ProjectContext` | `resolve_connector`, `resolve_model`, `resolve_secret`, … Since depth E6 it is four pieces, each in the crate that owns its types: `agentic_connector::ProjectConnectors`, `agentic_llm::ModelResolver`, `agentic_semantic::MetricWorkspace`, `agentic_runtime::project_host::ProjectHost`. A host implements the pieces and gets `ProjectContext` from the forwarding blanket impl, in `agentic-ports` (`crates/agentic/ports/src/platform/project_context.rs`) since depth agentic-4 A1 and re-exported here (`project_forwarding_tests`, still in this crate, checks every method is forwarded); a test fake implements `ProjectContext` directly. A new method goes on the piece that owns its types **and** gets a forwarder |
+| `platform::ProjectContext` | `resolve_connector`, `resolve_model`, `resolve_secret`, … Since depth E6 it is four pieces, each in the crate that owns its types: `agentic_core::connector::ProjectConnectors`, `agentic_core::llm::ModelResolver`, `oxy_airlayer_compat::workspace_semantic::MetricWorkspace`, `agentic_runtime::project_host::ProjectHost`. A host implements the pieces and gets `ProjectContext` from the forwarding blanket impl, in `agentic-runtime` (`crates/agentic/runtime/src/platform/project_context.rs`) since domain R5 and re-exported here (`project_forwarding_tests`, still in this crate, checks every method is forwarded); a test fake implements `ProjectContext` directly. A new method goes on the piece that owns its types **and** gets a forwarder |
 | `platform::ThreadOwnerLookup` | `thread_owner(thread_id)` — used by HTTP for auth. Defined in `agentic_runtime::agentic_state` beside `AgenticState`, which holds it; re-exported here |
-| `platform::PlatformContext` | `agentic_ports::platform::PlatformContext`, re-exported: `ProjectContext` plus the three workspace pieces (`ConnectorProvider`, `SemanticWorkspace`, `WorkspaceHost`). Automation's `WorkspaceContext` is **not** a supertrait since depth agentic-4 A1, so `dyn PlatformContext` does not upcast to it: pass `workspace_of(&platform)` (an `Arc<dyn WorkspaceContext>`) or `&PlatformAsWorkspace(&*platform)` (a `&dyn WorkspaceContext`). `PlatformAsWorkspace` forwards every piece method (`as_workspace_tests`). |
+| `platform::PlatformContext` | `agentic_runtime::platform::PlatformContext`, re-exported: `ProjectContext` plus the three workspace pieces (`ConnectorProvider`, `SemanticWorkspace`, `WorkspaceHost`). Automation's `WorkspaceContext` is **not** a supertrait since depth agentic-4 A1, so `dyn PlatformContext` does not upcast to it: pass `workspace_of(&platform)` (an `Arc<dyn WorkspaceContext>`) or `&PlatformAsWorkspace(&*platform)` (a `&dyn WorkspaceContext`). `PlatformAsWorkspace` forwards every piece method (`as_workspace_tests`). |
 
 Adapters live in the host. For Oxy they live in
 [`oxy-workspace-runtime`](../../workspace-runtime/) — `OxyProjectContext`
@@ -124,9 +124,9 @@ wires adapters (`internal-docs/backend-architecture.md`, the onion line).
   touches `src/`. The helper is generic precisely so that `oxy-test-utils`, a
   platform crate that `oxy` and `oxy-server` also dev-depend on, needs no
   `agentic-*` dependency of its own.
-- Only `oxy-server` imports `agentic-pipeline`; a surface names a driver port in `agentic-ports` (the tier check refuses a T3 → T3 edge).
-- Re-exports the domain types `oxy-server` needs (the `pub use` block in `src/lib.rs`: `AnalyticsRunMeta`, `AnalyticsMigrator`, `AnalyticsMetricSink`, `SharedMetricSink`, the automation migrator). `ThinkingMode` is `agentic-ports`'.
-- **Old-path re-exports of what moved to `agentic-ports` (depth agentic-4 A1–B1)** stay only where a crate in the workspace still names them (mostly this crate's and the surfaces' integration tests, and `oxy-server`); C1 deleted the rest or narrowed them to this crate's own imports. Name a moved item at its `agentic_ports` path in new code.
+- Only `oxy-server` imports `agentic-pipeline`; a surface names a driver port in `agentic_runtime::drivers` (the tier check refuses a T3 → T3 edge).
+- Re-exports the domain types `oxy-server` needs (the `pub use` block in `src/lib.rs`: `AnalyticsRunMeta`, `AnalyticsMigrator`, `AnalyticsMetricSink`, `SharedMetricSink`, the automation migrator). `ThinkingMode` is the kernel's (`agentic_core::thinking_mode`, re-exported by the runtime).
+- **Old-path re-exports of what moved to `agentic-ports` (depth agentic-4 A1–B1), and on to `agentic-runtime` when that crate dissolved (domain R5),** stay only where a crate in the workspace still names them (mostly this crate's and the surfaces' integration tests, and `oxy-server`). Name a moved item at its `agentic_runtime` path in new code.
 
 ## Testing
 

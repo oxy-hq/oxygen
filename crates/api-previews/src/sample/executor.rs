@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
-use agentic_ports::airway::preview::{PreviewSampleRequest, SampleWindow};
-use agentic_ports::drivers::AirwayRuns;
-use agentic_ports::platform::PlatformContext;
+use agentic_runtime::airway::preview::{PreviewSampleRequest, SampleWindow};
+use agentic_runtime::drivers::AirwayRuns;
+use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, EntityTrait};

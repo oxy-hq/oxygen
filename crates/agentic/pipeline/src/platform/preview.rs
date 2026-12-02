@@ -20,12 +20,12 @@ use super::PlatformContext;
 /// What an automation's `airway` step does inside a preview run, and the
 /// preview a platform is driving: `agentic-runtime`'s since depth E6,
 /// re-exported here at their old path.
-pub use agentic_ports::platform::{AirwayStepMode, PreviewScope};
+pub use agentic_runtime::platform::{AirwayStepMode, PreviewScope};
 
 /// Picks the platform a root run is driven with, and the resolver for hosts
-/// with no previews: `agentic-ports`' since depth agentic-4 (A1), re-exported
+/// with no previews: `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (A1), re-exported
 /// here at their old path.
-pub use agentic_ports::platform::{IdentityResolver, RunPlatformResolver};
+pub use agentic_runtime::platform::{IdentityResolver, RunPlatformResolver};
 
 /// The platform `root` is driven with, or `None` when the resolver could not
 /// say — logged here so each recovery loop skips the root the same way.

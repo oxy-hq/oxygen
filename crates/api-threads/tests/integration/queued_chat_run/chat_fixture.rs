@@ -38,7 +38,7 @@ pub(crate) fn executor(db: &DatabaseConnection) -> ChatRunExecutor {
 /// pipeline through the port.
 pub(crate) fn analytics(
     db: &DatabaseConnection,
-) -> std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns> {
+) -> std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns> {
     agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
         agentic_pipeline::drivers::PipelineDeps {
             db: db.clone(),

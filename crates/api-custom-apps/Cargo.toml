@@ -88,10 +88,6 @@ airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", 
 sqlparser = { workspace = true, features = ["visitor"] }
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
-# The agentic ports: the app-function task and queue, function schedules and
-# the one-shot completer (the ask's driver ports went with the agent piece,
-# domain CA3).
-agentic-ports = { workspace = true }
 # `AirwayPipelineSpec`: the admin data-flow view reads each compiled pipeline
 # the way the worker does.
 agentic-airway = { workspace = true }

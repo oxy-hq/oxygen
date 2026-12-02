@@ -7,13 +7,16 @@ G5b, and `oxy` is a dev-dependency only), `entity` and the `oxy_config` types
 into the agentic port traits, all of which sit below the facade:
 
 - the three pieces of `agentic_automation::WorkspaceContext`
-  (`agentic_connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`,
+  (`agentic_core::connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`
+  (`oxy_airlayer_compat::workspace_semantic`'s since domain R5),
   `agentic_core::workspace_host::WorkspaceHost`; depth E7, kernel since R1), which
   automation's blanket impl turns into a `WorkspaceContext`, so `src/` never
   names agentic-automation;
-- the four pieces of `agentic_pipeline::platform::ProjectContext` (`agentic-ports`' since depth agentic-4 A1, re-exported there)
-  (`ProjectConnectors`, `ModelResolver`, `MetricWorkspace`, `ProjectHost`;
-  depth E6 2/5), which the ports crate's blanket impl turns into a `ProjectContext`.
+- the four pieces of `agentic_runtime::platform::ProjectContext` (in `agentic-ports`
+  from depth agentic-4 A1, in `agentic-runtime` since domain R5; re-exported by
+  `agentic_pipeline::platform`) (`ProjectConnectors`, `ModelResolver`,
+  `MetricWorkspace`, `ProjectHost`; depth E6 2/5), which the runtime's blanket impl
+  (`crates/agentic/runtime/src/platform/project_context.rs`) turns into a `ProjectContext`.
   This crate states every piece method.
 
 `src/` does not depend on `agentic-pipeline` since depth E6 (5/5); only the

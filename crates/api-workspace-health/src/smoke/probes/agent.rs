@@ -21,9 +21,9 @@
 
 use std::sync::Arc;
 
-use agentic_ports::drivers::{HeadlessMode, HeadlessRequest};
-use agentic_ports::errors::HeadlessError;
-use agentic_ports::platform::PlatformContext;
+use agentic_runtime::drivers::{HeadlessMode, HeadlessRequest};
+use agentic_runtime::errors::HeadlessError;
+use agentic_runtime::platform::PlatformContext;
 
 use super::ProbeFailure;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;

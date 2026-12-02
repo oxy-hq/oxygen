@@ -2,7 +2,7 @@
 //!
 //! `ProjectContext` keeps a default for most methods (for the test fakes that
 //! implement it directly). A forwarder missing from the blanket impl in
-//! `agentic_ports::platform::project_context` would therefore still compile, and a host that implements the four
+//! `agentic_runtime::platform::project_context` would therefore still compile, and a host that implements the four
 //! pieces (depth E6) would silently get the trait's default instead of its own
 //! override: a held request would stop reporting `is_workspace_preview`, and
 //! the pipeline would build it an automation runner. This test makes that a
@@ -11,9 +11,10 @@
 
 use std::collections::BTreeSet;
 
-/// The trait and its blanket impl, in `agentic-ports` since depth agentic-4
-/// (A1). The check stays here, beside the fakes and hosts it protects.
-const SRC: &str = include_str!("../../../ports/src/platform/project_context.rs");
+/// The trait and its blanket impl, in `agentic-runtime` since domain R5 (in
+/// `agentic-ports` from depth agentic-4 A1). The check stays here, beside the
+/// fakes and hosts it protects.
+const SRC: &str = include_str!("../../../runtime/src/platform/project_context.rs");
 
 /// The pieces, and the one method whose piece method has another name: the
 /// revision rebuild, which hands back the host's own type.

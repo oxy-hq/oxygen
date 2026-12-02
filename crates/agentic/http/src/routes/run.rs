@@ -16,11 +16,13 @@ use serde::Deserialize;
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
-use agentic_ports::drivers::{AutoAcceptInputProvider, DriveArgs, ResumeAnalytics, StartAnalytics};
-use agentic_ports::errors::PipelineError;
-use agentic_ports::platform::PlatformContext;
-use agentic_ports::queued_answer::{QueuedAnswer, close_if_undriven, queue_answer};
-use agentic_ports::queued_run::{ChatAdmission, ChatStart, QueueChatError, started_on_the_queue};
+use agentic_runtime::drivers::{
+    AutoAcceptInputProvider, DriveArgs, ResumeAnalytics, StartAnalytics,
+};
+use agentic_runtime::errors::PipelineError;
+use agentic_runtime::platform::PlatformContext;
+use agentic_runtime::queued_answer::{QueuedAnswer, close_if_undriven, queue_answer};
+use agentic_runtime::queued_run::{ChatAdmission, ChatStart, QueueChatError, started_on_the_queue};
 use agentic_runtime::requester::Requester;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
@@ -219,7 +221,7 @@ async fn create_run_on(
     // A plain chat is started on the queue: seeded here, driven by whichever
     // driver claims it, so this replica may go away without taking the run
     // with it. Which starts qualify, and why the rest stay here:
-    // `agentic_ports::queued_run::ChatAdmission`. Only where the host queues
+    // `agentic_runtime::queued_run::ChatAdmission`. Only where the host queues
     // starts (`AgenticState::queued_starts`); elsewhere every chat is driven here.
     let admission = ChatAdmission {
         auto_accept: body.auto_accept,
@@ -830,7 +832,7 @@ async fn answer_run_on(
     // A chat that records its requester is continued through the queue: its
     // driver, wherever it was, is gone or parked it, and a driver on any pod
     // resumes it from its checkpoint as the requester
-    // (`agentic_ports::queued_answer`). Anything else — a preview's, a chat
+    // (`agentic_runtime::queued_answer`). Anything else — a preview's, a chat
     // from before the record — is rebuilt and driven here, as before.
     //
     // Only for a run already on the queue, or where the host queues starts

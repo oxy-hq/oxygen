@@ -168,7 +168,6 @@ agentic-http = { workspace = true }
 agentic-pipeline = { workspace = true }
 # `AgenticDrivers`, which this root builds and hands to the surfaces (depth
 # agentic-4, B1).
-agentic-ports = { workspace = true }
 # (`import`, the demo seed's data-file load, is `oxy-commands`' since domain
 # G-root-a moved the seed there.)
 airhouse = { workspace = true, features = ["sql-rules", "preview-sql"] }

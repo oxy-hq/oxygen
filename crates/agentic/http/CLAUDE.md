@@ -1,6 +1,6 @@
 # agentic-http
 
-Axum HTTP routes for the agentic pipeline. This is the **transport layer** — thin handlers that map HTTP requests to the driver ports (`agentic_ports::drivers`) and `agentic-runtime` operations. It does not depend on `agentic-pipeline` (depth agentic-4, B5): `oxy-server` builds the one implementation of the ports and hands it to the routers.
+Axum HTTP routes for the agentic pipeline. This is the **transport layer** — thin handlers that map HTTP requests to the driver ports (`agentic_runtime::drivers`) and `agentic-runtime` operations. It does not depend on `agentic-pipeline` (depth agentic-4, B5): `oxy-server` builds the one implementation of the ports and hands it to the routers.
 
 ## Routes
 
@@ -18,7 +18,7 @@ Axum HTTP routes for the agentic pipeline. This is the **transport layer** — t
 
 ```
 agentic-http depends on:
-  agentic-ports     (the driver ports + domain-free run vocabulary — the ONLY domain entry point)
+  agentic-runtime   (the driver ports + domain-free run vocabulary — the ONLY domain entry point)
   agentic-runtime   (CRUD/state — domain-agnostic)
   oxy-auth          (AuthenticatedUserExtractor — the only oxy-* import)
 ```
@@ -26,14 +26,14 @@ agentic-http depends on:
 **Zero `oxy::*` imports.** The host app opens its SeaORM `DatabaseConnection`
 once at startup and passes it to `agentic_pipeline::state::new_agentic_state`.
 Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
-(`agentic_ports::platform`) from the app's `workspace_middleware`.
+(`agentic_runtime::platform`) from the app's `workspace_middleware`.
 
 **Zero direct imports of:** pipeline, analytics, automation, airway, connector, llm, core, entity.
 
 ## Rules
 
 - **Never import domain crates or `agentic-pipeline`.** A start, resume, retry, drive or
-  analytics/automation/airway read goes through a driver port (`agentic_ports::drivers::AgenticDrivers`).
+  analytics/automation/airway read goes through a driver port (`agentic_runtime::drivers::AgenticDrivers`).
   Both this crate and the pipeline are T3, so the tier check refuses the edge.
 - **The drivers are a required router argument**: `router(state, drivers)`,
   `automation_router(state, drivers)`, `airway_router(state, drivers)`. A handler that needs them
@@ -45,7 +45,7 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
   status and terminal event as before. `workspace-runtime`'s `analytics_start_failure_sse` pins
   each pre-loop failure kind.
 - **No `oxy::*` imports today.** Host-project state comes via `Extension<Arc<dyn PlatformContext>>`
-  (`agentic_ports::platform`); the DB connection lives on `AgenticState::db`. The tiers would
+  (`agentic_runtime::platform`); the DB connection lives on `AgenticState::db`. The tiers would
   permit `oxy` here (this crate is T3, `oxy` T2), but `oxy` is the config adapter, and
   `oxy-server` wires it.
 - **Never import `entity` crate.** Thread ownership queries go through `AgenticState::thread_owner` (`ThreadOwnerLookup`).

@@ -24,7 +24,7 @@ entity = { workspace = true }              # WorkspaceRole on the queued payload
 agentic-analytics = { workspace = true }
 agentic-connector = { workspace = true }
 agentic-core = { workspace = true }
-agentic-ports = { workspace = true }      # the eval's headless run + memory merge (`AnalyticsRuns`), one-shot judge, platform
+agentic-llm = { workspace = true }         # the one-shot judge
 agentic-runtime = { workspace = true }     # the run row, the queue, the task executor
 
 anyhow = { workspace = true }

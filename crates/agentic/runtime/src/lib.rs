@@ -34,25 +34,60 @@
 /// [`agentic_state::AgenticState`], the state the host shares with every
 /// agentic route, and the [`agentic_state::ThreadOwnerLookup`] port it holds.
 pub mod agentic_state;
+/// Airway run vocabulary: leases, run summaries, backfill ranges, preview
+/// samples and resets (domain R5, from `agentic-ports`).
+pub mod airway;
+/// Queue an app function's run (domain R5, from `agentic-ports`).
+pub mod app_function_queue;
+/// [`automation_request::StartAutomationRequest`] (domain R5, from `agentic-ports`).
+pub mod automation_request;
 /// An automation run's `source_type`, its error and its ref validator.
 pub mod automation_run;
+/// Seed a queued automation run (domain R5, from `agentic-ports`).
+pub mod automation_seed;
 pub mod compile_dispatch;
 pub mod cron;
+/// Which runs a node drives (domain R5, from `agentic-ports`).
+pub mod drive_policy;
+/// The driver ports a surface starts and reads runs through, and
+/// [`drivers::AgenticDrivers`] (domain R5, from `agentic-ports`).
+pub mod drivers;
+/// The errors a run start answers with (domain R5, from `agentic-ports`).
+pub mod errors;
+/// An eval run's memory (domain R5, from `agentic-ports`).
+pub mod eval_memory;
+/// Queue a custom app's scheduled function (domain R5, from `agentic-ports`).
+pub mod function_schedule;
 pub mod lifecycle;
 pub mod migration;
 /// [`monitor_scan::MonitorScanPort`], the host port a workspace anomaly scan runs through.
 pub mod monitor_scan;
 pub mod orchestrator;
+/// The platform handle a run is given: [`platform::ProjectContext`],
+/// [`platform::PlatformContext`] and [`platform::RunPlatformResolver`]
+/// (domain R5, from `agentic-ports`).
+pub mod platform;
 /// The workspace-preview Airway sample's task kind and sandbox source.
 pub mod preview_sample;
 /// [`project_host::ProjectHost`], the host piece of the facade's
 /// `ProjectContext` (depth E6).
 pub mod project_host;
+/// Queue a suspended run's answer (domain R5, from `agentic-ports`).
+pub mod queued_answer;
+/// A queued analytics attempt's claim-safe sequence, and a queued chat's
+/// vocabulary (domain R5, from `agentic-ports`).
+pub mod queued_run;
 pub mod react;
+/// Why a retry was refused (domain R5, from `agentic-ports`).
+pub mod retry;
+/// Who started a run, on its metadata (domain R5, from `agentic-ports`).
+pub mod run_metadata;
 /// [`run_queue::DurableRunQueue`], the kernel `RunQueue` port over the run and
 /// task-queue tables (domain R2).
 pub mod run_queue;
 pub mod schedules;
+/// [`usage::LlmUsageReport`] (domain R5, from `agentic-ports`).
+pub mod usage;
 
 // ── The runtime vocabulary, in `agentic-core` since domain R1 ──────────────
 //
@@ -65,6 +100,11 @@ pub use agentic_core::{
     airway_request, customer_runs, preagg_event, preview_names, preview_scope, requester,
     step_review, workspace_host,
 };
+
+// The run vocabulary that came out of `agentic-ports` when it dissolved
+// (domain R5) and needs nothing of this crate: the kernel's, re-exported here
+// so a caller that may name only this crate (`agentic-http`) still reaches it.
+pub use agentic_core::{app_function_task, automation_runs, schedule_fire, thinking_mode};
 
 // ── Back-compat top-level paths ────────────────────────────────────────────
 //

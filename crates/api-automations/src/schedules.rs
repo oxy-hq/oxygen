@@ -11,7 +11,7 @@
 //!
 //! **A custom app's non-production function schedules are not the tenant's.**
 //! A `function` row whose ref names an environment (`<app_id>/<env>/<fn>`,
-//! `agentic_ports::function_schedule`) belongs to staff's switch on that
+//! `agentic_runtime::function_schedule`) belongs to staff's switch on that
 //! environment (environments design §4.5): `list` leaves it out, a read,
 //! update, delete, run-now or backfill by its id answers `404` as an id in
 //! another workspace does, and create and update refuse a `function` ref
@@ -28,15 +28,15 @@ use axum::{
 use serde::Serialize;
 use uuid::Uuid;
 
-use agentic_ports::drivers::ScheduleFire;
-use agentic_ports::function_schedule::FunctionScheduleRef;
-use agentic_ports::platform::PlatformContext;
-use agentic_ports::schedule_fire::{BackfillRequest, BackfillResult};
 use agentic_runtime::agentic_state::AgenticState;
+use agentic_runtime::drivers::ScheduleFire;
 use agentic_runtime::entity::schedule;
+use agentic_runtime::function_schedule::FunctionScheduleRef;
 use agentic_runtime::lifecycle::crud::runs::{
     insert_run_with_schedule, update_run_done, update_run_failed,
 };
+use agentic_runtime::platform::PlatformContext;
+use agentic_runtime::schedule_fire::{BackfillRequest, BackfillResult};
 use agentic_runtime::schedules::{
     ScheduleError, ScheduleInput, create_schedule, delete_schedule, get_schedule, list_schedules,
     record_fire_success, update_schedule,

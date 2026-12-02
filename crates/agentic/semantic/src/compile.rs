@@ -23,7 +23,10 @@ use oxy_airlayer_compat::{request_dialect, substitute_params};
 use crate::config::{SemanticFilterType, SemanticQueryConfig, TimeGranularity};
 use crate::error::SemanticError;
 use crate::refresh_key_cache::RefreshKeyCache;
-use crate::rollup_manifests::RollupManifests;
+
+/// The rollup short-circuit's context: `oxy_airlayer_compat::workspace_semantic`'s
+/// since domain R5, re-exported at its old path.
+pub use oxy_airlayer_compat::workspace_semantic::{BlobConfig, PreaggContext};
 
 pub use crate::engine_compile::{compile_request_with_engine, compile_with_engine};
 
@@ -95,84 +98,14 @@ impl PreaggSource {
     }
 }
 
-/// What a DuckDB connection needs to read this workspace's rollups from the
-/// blob store: the bucket, and the endpoint details `httpfs` wants.
-///
-/// Credentials are deliberately absent — the connection uses the pod's own
-/// credential chain (see `agentic_connector::rollup`), so nothing secret travels
-/// through the compile path.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct BlobConfig {
-    pub bucket: String,
-    pub region: Option<String>,
-    pub endpoint_url: Option<String>,
-}
-
-/// Everything the rollup short-circuit needs, in one value.
-///
-/// Bundled rather than passed as four positional arguments because they are
-/// one decision — "may this query be served from a rollup, and how do I find
-/// one?" — and because the pieces were previously easy to mismatch: the cache
-/// key in particular used to be a *path*, which a caller with a materialised
-/// scan path in scope could (and did) supply by mistake.
-#[derive(Clone)]
-pub struct PreaggContext {
-    /// The cache key. Not a path: the request path resolves `?branch=` to a
-    /// `.worktrees/<branch>` checkout while the rebuild cycle runs against the
-    /// default-branch root, so a path-derived key sent reader and writer to
-    /// two different directories and every rollup read as uncached on a
-    /// feature branch.
-    pub workspace_id: uuid::Uuid,
-    /// Layer-1 in-process refresh-key cache, shared with the rebuild worker.
-    pub cache: Arc<RwLock<RefreshKeyCache>>,
-    /// This node's rollup cache: the manifest and the local Parquet probe.
-    /// Required: a context with a rollup tier always has somewhere to read
-    /// it from, and a manifest it cannot find means the warehouse.
-    pub manifests: Arc<dyn RollupManifests>,
-    pub renewal_threshold_secs: u64,
-    /// Where to read a rollup this node did not build. `None` → local disk
-    /// only, which is correct for a single-node deployment and for any
-    /// deployment with no blob bucket configured.
-    pub blob: Option<BlobConfig>,
-    /// Decline a rollup [`check_and_seed_freshness`] does not call fresh,
-    /// instead of serving it while the rebuild catches up.
-    ///
-    /// **Know what the gate measures.** It is a *cold-cache* guard, not a lag
-    /// detector: "fresh" means this rollup's refresh key was checked within
-    /// `renewal_threshold_secs` and still matches the manifest's value. It
-    /// cannot see how far behind the rollup's own `preagg_cycle` is — a cache
-    /// hit seeded from that same manifest agrees with it by construction. So
-    /// `true` declines on a cold or expired entry (including the first look of
-    /// any process, which seeds it) and on a manifest the rebuild has moved
-    /// under a live entry; it does not decline a rollup that is uniformly and
-    /// quietly behind. Widening it to real lag means comparing the manifest's
-    /// `build_date` against the rollup's refresh interval, which this context
-    /// does not carry.
-    ///
-    /// `false` — the read-surface posture — is right for a chart or a chat
-    /// answer: a rollup a few minutes behind beats a warehouse scan, the
-    /// **Pre-aggregated** badge says where the number came from, and the
-    /// seeding this check does is what triggers the rebuild.
-    ///
-    /// `true` is for the surfaces that turn a number into an *assertion about
-    /// the data* rather than a display of it — the anomaly scan and its
-    /// explain. A rollup whose newest buckets are missing or partial reads as
-    /// a drop, `persist_scan` writes that to the Insights Inbox, and an
-    /// unhealthy transition pages Slack. `.monitor.yml`'s `freshness` horizon
-    /// guards *warehouse* lag and knows nothing about rollup lag, so the cheap
-    /// guard is worth having — it costs those paths a warehouse scan on the
-    /// ticks where the cache cannot vouch for the rollup at all.
-    pub require_fresh: bool,
-}
-
-impl PreaggContext {
-    /// Prefix every one of this workspace's rollup objects lives under.
-    /// Mirrors `oxy_preagg::blob`, which writes them under the cache key
-    /// `oxy_shared::state_dir::airlayer_cache_key`, the workspace id;
-    /// `oxy_workspace_runtime::preagg_context`'s tests hold the two equal.
-    fn blob_key(&self, file_name: &str) -> String {
-        format!("runtime/preagg/{}/{}", self.workspace_id, file_name)
-    }
+/// Prefix every one of this workspace's rollup objects lives under.
+/// Mirrors `oxy_preagg::blob`, which writes them under the cache key
+/// `oxy_shared::state_dir::airlayer_cache_key`, the workspace id;
+/// `oxy_workspace_runtime::preagg_context`'s tests hold the two equal. A free
+/// function since domain R5, when [`PreaggContext`] moved to
+/// `oxy_airlayer_compat::workspace_semantic`.
+fn blob_key(preagg: &PreaggContext, file_name: &str) -> String {
+    format!("runtime/preagg/{}/{}", preagg.workspace_id, file_name)
 }
 
 // Public API
@@ -402,7 +335,7 @@ fn resolve_source(preagg: &PreaggContext, file_name: &str) -> Option<PreaggSourc
         // of this field — a log line, the `PreaggHandle` JSON that crosses the
         // builder boundary, a future HEAD request — got doubled quotes. Escape
         // where it is interpolated into SQL, and only there.
-        uri: format!("s3://{}/{}", config.bucket, preagg.blob_key(file_name)),
+        uri: format!("s3://{}/{}", config.bucket, blob_key(preagg, file_name)),
         config,
     })
 }
@@ -1039,7 +972,7 @@ mod tests {
         let workspace_id = uuid::Uuid::from_u128(42);
         let preagg = ctx(workspace_id, Some(blob_config()));
         assert_eq!(
-            preagg.blob_key("orders__deadbeef.parquet"),
+            blob_key(&preagg, "orders__deadbeef.parquet"),
             format!("runtime/preagg/{workspace_id}/orders__deadbeef.parquet")
         );
     }

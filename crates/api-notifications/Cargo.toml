@@ -33,7 +33,6 @@ oxy-shared = { workspace = true }          # fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }     # the task executors, the run observers
-agentic-ports = { workspace = true }       # STARTED_BY_KEY
 
 async-trait = { workspace = true }
 axum = { workspace = true }

@@ -1,8 +1,9 @@
 //! The surfaces whose routes need the driver ports (depth agentic-4, B2).
 //!
 //! `SurfaceSeams` (`oxy-app-core`) carries routers the composition builds in
-//! `main`, before any `AgenticState` exists, and app-core may not name
-//! `agentic-ports`. So a surface whose handlers start or read agentic runs
+//! `main`, before any `AgenticState` exists, so it cannot carry the driver
+//! ports (`agentic_runtime::drivers::AgenticDrivers`), which are built from
+//! that state. So a surface whose handlers start or read agentic runs
 //! hands this root a **builder** instead: `fn(&AgenticDrivers) -> Router`, here,
 //! and the router assembly (`router::entry`) calls it once the drivers exist,
 //! merging the result into the same seam the router used to arrive on. Path,
@@ -18,7 +19,7 @@
 //! here, built from `AppState` at the mount, and returns a router with it
 //! applied. The builders of surfaces still over `AppState` ignore it.
 
-use agentic_ports::drivers::AgenticDrivers;
+use agentic_runtime::drivers::AgenticDrivers;
 use axum::extract::FromRef;
 
 use crate::router::AppState;

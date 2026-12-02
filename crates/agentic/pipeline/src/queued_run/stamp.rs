@@ -1,11 +1,11 @@
 //! [`AnalyticsExecutionStamp`]: the analytics domain's execution stamp as the
-//! `agentic_ports::queued_run::ExecutionStamp` port.
+//! `agentic_runtime::queued_run::ExecutionStamp` port.
 //!
 //! The statements and the table stay in `agentic_analytics::extension`; this
 //! adapter only forwards to them and maps the domain's row into the port's
 //! [`RunExecution`] (depth agentic-4, B0).
 
-use agentic_ports::queued_run::{ExecutionStamp, RunExecution};
+use agentic_runtime::queued_run::{ExecutionStamp, RunExecution};
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, DbErr};
 

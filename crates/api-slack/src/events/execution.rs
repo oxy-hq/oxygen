@@ -69,7 +69,7 @@ pub struct SlackRunRequest {
 pub struct SlackRunHost {
     pub preagg: PreaggCacheCtx,
     pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
-    pub analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
+    pub analytics: std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>,
 }
 
 // Public API
@@ -248,7 +248,7 @@ async fn run_agentic_for_slack(
             .with_preagg(&preagg.preagg.parts())
             .with_org(org_id),
     );
-    let platform: Arc<dyn agentic_ports::platform::PlatformContext> = project_ctx;
+    let platform: Arc<dyn agentic_runtime::platform::PlatformContext> = project_ctx;
 
     // Renderer channel: bridge writes AnswerStream items; renderer drains
     // them into the SlackRenderResult (body markdown + queued charts + SQL).

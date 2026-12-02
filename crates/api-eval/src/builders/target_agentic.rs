@@ -22,8 +22,8 @@ use std::time::Instant;
 
 use agentic_analytics::AnalyticsEvent;
 use agentic_core::events::{CoreEvent, Event as AgenticEvent};
-use agentic_ports::drivers::{EventRow, HeadlessMode, HeadlessRequest};
-use agentic_ports::eval_memory::EvalMemory;
+use agentic_runtime::drivers::{EventRow, HeadlessMode, HeadlessRequest};
+use agentic_runtime::eval_memory::EvalMemory;
 use oxy::exec_types::{RunObserved, TargetOutput};
 use oxy_shared::errors::OxyError;
 use tokio::sync::mpsc;
@@ -46,7 +46,7 @@ pub(super) async fn run_target(
     if run.reads_working_copy() {
         check_target_in_working_copy(&*run.workspace, &input.config_path).await?;
     }
-    let platform: Arc<dyn agentic_ports::platform::PlatformContext> = run.project_ctx();
+    let platform: Arc<dyn agentic_runtime::platform::PlatformContext> = run.project_ctx();
 
     // Capture token usage straight off the agentic event stream — no
     // `EventKind::Usage` round-trip, no `UsageAccumulatorHandler`, no writer.

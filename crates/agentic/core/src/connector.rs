@@ -34,11 +34,19 @@ use crate::result::{
 };
 use redact::redact_credentials;
 
+/// [`config::ConnectorConfig`], which database a connector reaches (domain R5,
+/// from `agentic-connector`, which re-exports it at its old path).
+pub mod config;
+/// [`project::ProjectConnectors`], the connector piece of the platform handle
+/// (domain R5, from `agentic-connector`).
+pub mod project;
 pub mod provider;
 mod redact;
 pub mod string_literal;
 pub mod transaction;
 
+pub use config::ConnectorConfig;
+pub use project::ProjectConnectors;
 pub use provider::ConnectorProvider;
 pub use string_literal::StringLiteral;
 pub use transaction::{SqlTransaction, TxParams};

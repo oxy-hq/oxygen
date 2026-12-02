@@ -13,7 +13,6 @@
 
 use agentic_core::hub_task::spawn_blocking_with_hub;
 
-pub mod config;
 /// The contract (`agentic_core::connector`, since domain wave R3) at its old
 /// path, plus the Arrow extension.
 pub mod connector;
@@ -22,12 +21,10 @@ pub mod connector;
 pub mod join_keys;
 /// The local-directory DuckDB pool port (depth G5b).
 pub mod local_duckdb;
-/// [`project::ProjectConnectors`], the connector piece of the facade's
-/// `ProjectContext` (depth E6).
-pub mod project;
 pub mod telemetry;
-/// In the kernel since domain wave R3; re-exported at their old paths.
-pub use agentic_core::connector::{provider, string_literal, transaction};
+/// In the kernel since domain wave R3 (`config` and `project` since R5);
+/// re-exported at their old paths.
+pub use agentic_core::connector::{config, project, provider, string_literal, transaction};
 
 /// `agentic_core::connector`'s copy of `oxy_shared::redact` against the original.
 #[cfg(test)]

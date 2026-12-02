@@ -27,7 +27,7 @@ impl SlackWebhookState {
     /// ceiling), and the analytics driver port.
     pub fn run_host(
         &self,
-        analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
+        analytics: std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>,
     ) -> SlackRunHost {
         let ports = &self.runtime;
         SlackRunHost {

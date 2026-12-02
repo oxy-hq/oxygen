@@ -32,7 +32,6 @@ agentic-runtime = { workspace = true }
 # (`queued_run::attempt`) and the analytics driver port they start and merge
 # through (depth agentic-4 B3; no agentic-pipeline), and the task vocabulary
 # (`TaskAssignment`, `TaskSpec`, `TaskOutcome`).
-agentic-ports = { workspace = true }
 agentic-core = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }

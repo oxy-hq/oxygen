@@ -5,7 +5,7 @@
 //! these lived in `oxy-app`, so they inherit the standard auth stack from
 //! `apply_middleware` rather than reproducing it.
 
-use agentic_ports::drivers::AgenticDrivers;
+use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;

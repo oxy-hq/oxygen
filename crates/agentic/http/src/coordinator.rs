@@ -11,9 +11,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_ports::platform::PlatformContext;
-use agentic_ports::retry::RetryError;
-use agentic_ports::usage::{LlmUsageReport, usage_report_for_run, usage_reports_for_runs};
+use agentic_runtime::platform::PlatformContext;
+use agentic_runtime::retry::RetryError;
+use agentic_runtime::usage::LlmUsageReport;
 use axum::{
     Json,
     extract::{Extension, Path, State},
@@ -388,6 +388,7 @@ pub async fn list_active_runs(
 // ── GET /coordinator/runs ────────────────────────────────────────────────────
 
 pub async fn list_runs(
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(state): Extension<Arc<AgenticState>>,
     Path(workspace_id): Path<uuid::Uuid>,
     axum::extract::Query(query): axum::extract::Query<ListRunsQuery>,
@@ -448,7 +449,7 @@ pub async fn list_runs(
     // page. The query's HAVING clause drops runs without llm events, so
     // automation / airway runs are silently absent from the map.
     let run_ids: Vec<String> = runs.iter().map(|r| r.id.clone()).collect();
-    let usage_reports = match usage_reports_for_runs(&db, &run_ids).await {
+    let usage_reports = match drivers.analytics.usage_reports(&run_ids).await {
         Ok(m) => m,
         Err(e) => {
             tracing::warn!(error = %e, "usage_reports_for_runs failed; cost column will be empty");
@@ -582,6 +583,7 @@ pub struct TaskTreeResponse {
 }
 
 pub async fn get_run_tree(
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Path(WorkspaceRunPath {
         workspace_id,
         id: run_id,
@@ -702,7 +704,7 @@ pub async fn get_run_tree(
     // failed lookup leaves the field unset rather than failing the
     // whole request. Only the root carries these — sub-runs roll up.
     if let Some(root) = nodes.iter_mut().find(|n| n.run_id == run_id) {
-        match usage_report_for_run(&db, &run_id).await {
+        match drivers.analytics.usage_report(&run_id).await {
             Ok(Some(report)) => root.llm_usage = Some(report),
             Ok(None) => {}
             Err(e) => tracing::warn!(%run_id, error = %e, "usage_report_for_run failed"),

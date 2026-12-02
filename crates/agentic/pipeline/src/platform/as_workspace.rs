@@ -1,7 +1,7 @@
 //! [`PlatformAsWorkspace`]: a platform handle as automation's
 //! [`WorkspaceContext`].
 //!
-//! [`PlatformContext`] lives in `agentic-ports` and names no domain crate, so
+//! [`PlatformContext`] lives in `agentic-runtime` and names no domain crate, so
 //! automation's [`WorkspaceContext`] is not its supertrait (depth agentic-4,
 //! A1), and `dyn PlatformContext` no longer upcasts to `dyn WorkspaceContext`.
 //! It does not need to: `WorkspaceContext` is exactly the three workspace

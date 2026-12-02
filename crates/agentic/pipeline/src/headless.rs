@@ -43,9 +43,9 @@ pub(crate) enum EventDestination {
 }
 
 /// The headless run's errors and its clarifying-question prefix:
-/// `agentic-ports`' since depth agentic-4 (A2), re-exported here at their old
+/// `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (A2), re-exported here at their old
 /// path.
-pub use agentic_ports::errors::{CLARIFYING_QUESTION_PREFIX, HeadlessError};
+pub use agentic_runtime::errors::{CLARIFYING_QUESTION_PREFIX, HeadlessError};
 
 /// Run an agentic analytics agent headlessly and return its answer text.
 ///

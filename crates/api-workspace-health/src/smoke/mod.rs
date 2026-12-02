@@ -36,7 +36,7 @@ pub struct LiveSmokeRunner {
 }
 
 /// The analytics driver port `oxy-server` hands the health eval's executor.
-pub type Analytics = std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>;
+pub type Analytics = std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>;
 
 impl LiveSmokeRunner {
     pub fn from_env() -> Self {

@@ -45,8 +45,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use agentic_ports::airway::AirwayLease as Lease;
-use agentic_ports::drivers::AirwayRuns;
+use agentic_runtime::airway::AirwayLease as Lease;
+use agentic_runtime::drivers::AirwayRuns;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 
 /// One lease as the routes answer it.

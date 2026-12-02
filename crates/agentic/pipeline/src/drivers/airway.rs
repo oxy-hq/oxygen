@@ -1,19 +1,19 @@
 //! `AirwayRuns` over `crate::{airway_run, airway_request, backfill}` and the
 //! executor's resets and preview sample, with the domain's reset types mapped
-//! into `agentic_ports::airway::reset`'s mirrors.
+//! into `agentic_runtime::airway::reset`'s mirrors.
 
 use std::sync::Arc;
 
 use agentic_airway::preview::{PreviewSample, SampleWindow};
 use agentic_airway::reset::CursorResetRefusal;
-use agentic_ports::airway::backfill::{BackfillRangeInfo, CoverageReport};
-use agentic_ports::airway::preview::PreviewSampleRequest;
-use agentic_ports::airway::reset::{
+use agentic_runtime::airway::backfill::{BackfillRangeInfo, CoverageReport};
+use agentic_runtime::airway::preview::PreviewSampleRequest;
+use agentic_runtime::airway::reset::{
     ClearedCursors, CursorRefusal, CursorScope, ResetCursorsError, ResetSchemaError,
 };
-use agentic_ports::airway::{AirwayLease, AirwayRunError, AirwayRunSummary};
-use agentic_ports::drivers::{AirwayRuns, CreateBackfillRange, StartAirway};
+use agentic_runtime::airway::{AirwayLease, AirwayRunError, AirwayRunSummary};
 use agentic_runtime::airway_request::StartAirwayRequest;
+use agentic_runtime::drivers::{AirwayRuns, CreateBackfillRange, StartAirway};
 use agentic_runtime::worker::ExecutingTask;
 use async_trait::async_trait;
 use sea_orm::DbErr;

@@ -9,6 +9,9 @@ authors.workspace = true
 
 [dependencies]
 agentic-core = { workspace = true }
+# The workspace's semantic contract the platform handle names as pieces
+# (`workspace_semantic`, domain R5), and its metric-tree and anomaly ports.
+oxy-airlayer-compat = { workspace = true }
 sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
 oxy-migration-tolerance = { workspace = true }

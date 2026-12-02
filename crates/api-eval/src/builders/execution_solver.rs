@@ -5,7 +5,7 @@
 use std::{collections::HashMap, time::Duration};
 
 use agentic_connector::DatabaseConnector;
-use agentic_ports::platform::ProjectContext;
+use agentic_runtime::platform::ProjectContext;
 use futures::stream::StreamExt;
 
 use oxy::exec_types::{ProgressType, TargetOutput};
@@ -313,8 +313,8 @@ pub(super) async fn run_execution_solver(
     let conn = resolve_conn(&project_ctx, &solver.database).await?;
     // Same judge-model resolution as the correctness solver: `judge_model`,
     // else the project default; resolved once, fails fast before grading.
-    let judge = agentic_ports::one_shot::prepare_one_shot(
-        &*project_ctx,
+    let judge = super::answer_judge::prepare_judge(
+        &project_ctx,
         solver.model_ref.as_deref(),
         "eval-answer-judge",
     )

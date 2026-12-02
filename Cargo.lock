@@ -367,7 +367,6 @@ dependencies = [
 name = "agentic-http"
 version = "0.5.162"
 dependencies = [
- "agentic-ports",
  "agentic-runtime",
  "async-stream",
  "async-trait",
@@ -406,6 +405,7 @@ dependencies = [
  "tokio-stream",
  "tracing",
  "tracing-subscriber",
+ "uuid",
  "wiremock",
  "workspace-hack",
 ]
@@ -420,7 +420,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-llm",
- "agentic-ports",
  "agentic-runtime",
  "agentic-semantic",
  "airway",
@@ -452,33 +451,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "agentic-ports"
-version = "0.5.162"
-dependencies = [
- "agentic-connector",
- "agentic-core",
- "agentic-llm",
- "agentic-runtime",
- "agentic-semantic",
- "async-trait",
- "chrono",
- "chrono-tz 0.10.4",
- "futures",
- "oxy-airlayer-compat",
- "oxy-shared",
- "sea-orm",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
- "wiremock",
- "workspace-hack",
-]
-
-[[package]]
 name = "agentic-runtime"
 version = "0.5.31"
 dependencies = [
@@ -490,6 +462,7 @@ dependencies = [
  "croner",
  "dashmap",
  "futures",
+ "oxy-airlayer-compat",
  "oxy-migration-tolerance",
  "oxy-test-utils",
  "rustls 0.23.46",
@@ -9458,7 +9431,6 @@ dependencies = [
  "agentic-airway",
  "agentic-connector",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -9505,7 +9477,6 @@ version = "0.5.162"
 dependencies = [
  "agentic-connector",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -9631,7 +9602,6 @@ dependencies = [
  "agentic-http",
  "agentic-llm",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "agentic-semantic",
  "airhouse",
@@ -9730,7 +9700,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "agentic-semantic",
  "async-stream",
@@ -9806,7 +9775,6 @@ name = "oxy-api-documents"
 version = "0.5.162"
 dependencies = [
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -9845,8 +9813,8 @@ dependencies = [
  "agentic-analytics",
  "agentic-connector",
  "agentic-core",
+ "agentic-llm",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "anyhow",
  "async-trait",
@@ -9894,7 +9862,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10164,7 +10131,6 @@ dependencies = [
  "agentic-core",
  "agentic-http",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10299,7 +10265,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10399,7 +10364,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "async-trait",
  "axum",
@@ -10509,7 +10473,6 @@ dependencies = [
  "agentic-core",
  "agentic-http",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "arrow 58.4.2",
@@ -10618,7 +10581,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10718,7 +10680,6 @@ dependencies = [
  "agentic-core",
  "agentic-llm",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "agentic-semantic",
  "airhouse",
@@ -10919,7 +10880,6 @@ name = "oxy-commands"
 version = "0.5.162"
 dependencies = [
  "agentic-analytics",
- "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -11510,7 +11470,6 @@ dependencies = [
  "agentic-core",
  "agentic-http",
  "agentic-pipeline",
- "agentic-ports",
  "agentic-runtime",
  "agentic-semantic",
  "airhouse",

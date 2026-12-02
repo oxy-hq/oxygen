@@ -55,7 +55,7 @@ async fn holders(db: &DatabaseConnection, ws: Uuid) -> Vec<(String, String)> {
 
 /// The airway driver port over `db`, as `oxy-server` builds it over its
 /// `AgenticState` (depth agentic-4 B4): production's `PipelineDrivers`.
-fn airway(db: &DatabaseConnection) -> std::sync::Arc<dyn agentic_ports::drivers::AirwayRuns> {
+fn airway(db: &DatabaseConnection) -> std::sync::Arc<dyn agentic_runtime::drivers::AirwayRuns> {
     agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
         agentic_pipeline::drivers::PipelineDeps {
             db: db.clone(),

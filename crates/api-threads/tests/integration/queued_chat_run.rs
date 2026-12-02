@@ -213,7 +213,7 @@ async fn a_queued_chat_whose_start_fails_through_the_port_closes_with_a_terminal
 /// executor over the port, until `run_id` is no longer `running`; its row.
 async fn drive_by_latency_passes(f: &Fixture, run_id: &str) -> agentic_runtime::entity::run::Model {
     use agentic_pipeline::platform::IdentityResolver;
-    use agentic_ports::queued_run::CHAT_RUN_KIND;
+    use agentic_runtime::queued_run::CHAT_RUN_KIND;
     use agentic_runtime::state::RuntimeState;
     use agentic_runtime::worker::CustomTaskRegistry;
 
@@ -264,9 +264,9 @@ async fn drive_by_latency_passes(f: &Fixture, run_id: &str) -> agentic_runtime::
 /// default human-input provider.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_claimed_chat_starts_with_what_the_handler_started_it_with() {
-    use agentic_ports::drivers::RecordedRuntime;
-    use agentic_ports::queued_run::ChatStart;
-    use agentic_ports::thinking_mode::ThinkingMode;
+    use agentic_runtime::drivers::RecordedRuntime;
+    use agentic_runtime::queued_run::ChatStart;
+    use agentic_runtime::thinking_mode::ThinkingMode;
     use oxy_api_threads::chat_run::chat_start;
 
     let workspace_id = Uuid::new_v4();

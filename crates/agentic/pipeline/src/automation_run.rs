@@ -36,16 +36,16 @@ use crate::platform::PlatformContext;
 /// The error type and the ref validator live in `agentic-runtime`, so the
 /// preview queue (`oxy-previews`) seeds its preview automation run with them
 /// without depending on this crate. The error is re-exported here at its old
-/// path; the validator is used by `agentic_ports::automation_request`.
+/// path; the validator is used by `agentic_runtime::automation_request`.
 pub use agentic_runtime::automation_run::AutomationRunError;
 
-/// The request: `agentic-ports`' since depth agentic-4 (A2), re-exported here
+/// The request: `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (A2), re-exported here
 /// at its old path.
-pub use agentic_ports::automation_request::StartAutomationRequest;
+pub use agentic_runtime::automation_request::StartAutomationRequest;
 
-// A run's snapshot and its history row: `agentic-ports`' since depth
+// A run's snapshot and its history row: `agentic-runtime`'s (by way of `agentic-ports`) since depth
 // agentic-4 (B1).
-use agentic_ports::automation_runs::{AutomationRunSnapshot, AutomationRunSummary};
+use agentic_runtime::automation_runs::{AutomationRunSnapshot, AutomationRunSummary};
 
 /// Host-side adapter for executing a single agent invocation
 /// synchronously inside the inline automation runner.
@@ -806,7 +806,7 @@ async fn run_delegated_step(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agentic_ports::automation_request::{
+    use agentic_runtime::automation_request::{
         MAX_INVALIDATE_ITERATION_ENTRIES, MAX_INVALIDATE_STEPS,
     };
 

@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use agentic_ports::drive_policy::DrivePolicy;
 use agentic_runtime::agentic_state::AgenticState;
+use agentic_runtime::drive_policy::DrivePolicy;
 use agentic_runtime::state::RuntimeState;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
@@ -1068,7 +1068,7 @@ async fn tick_cloud(
     // trade is not obviously worth it, and this comment exists so the next
     // reader can make it deliberately rather than discover the gap.
     let all_pending = pending.clone();
-    let (pending, declined) = agentic_ports::drive_policy::partition_drivable(pending, policy);
+    let (pending, declined) = agentic_runtime::drive_policy::partition_drivable(pending, policy);
     if !declined.is_empty() {
         tracing::debug!(
             target: "recovery",

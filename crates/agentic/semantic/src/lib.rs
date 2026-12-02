@@ -15,19 +15,17 @@ pub mod compile;
 pub mod config;
 mod engine_compile;
 pub mod error;
-/// [`metric_sink::AnalyticsMetricSink`], the port a run records its metric
-/// usage through (depth E6, from `agentic-analytics`).
-pub mod metric_sink;
-/// [`metric_workspace::MetricWorkspace`], the metric piece of the facade's
-/// `ProjectContext` (depth E6).
-pub mod metric_workspace;
 #[cfg(test)]
 mod preagg_equivalence_tests;
-pub mod refresh_key_cache;
 pub mod rollup_manifests;
 /// A copy of `oxy_shared::duckdb_s3::escape_string` (domain R6 part 2).
 pub mod sql_escape;
-pub mod workspace;
+/// The workspace's semantic contract (`metric_sink`, `metric_workspace`,
+/// `refresh_key_cache`, `workspace`): `oxy_airlayer_compat::workspace_semantic`'s
+/// since domain R5, re-exported at the old module paths.
+pub use oxy_airlayer_compat::workspace_semantic::{
+    metric_sink, metric_workspace, refresh_key_cache, workspace,
+};
 
 pub use compile::{
     BlobConfig, CompiledQuery, PreaggContext, PreaggSource, compile_with_engine,

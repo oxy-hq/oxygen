@@ -23,7 +23,6 @@ agentic-llm = { workspace = true }
 agentic-runtime = { workspace = true }
 # The platform handle (`ProjectContext`, `PlatformContext`), re-exported at
 # `platform::*` (depth agentic-4, A1).
-agentic-ports = { workspace = true }
 # `MetricWorkspace`, the metric piece the `ProjectContext` blanket impl
 # forwards to (depth E6).
 agentic-semantic = { workspace = true }

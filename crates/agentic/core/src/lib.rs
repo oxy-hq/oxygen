@@ -23,6 +23,15 @@
 /// and [`airway_request::ResolvedPipelineDestination`] (domain R1, from
 /// `agentic-runtime`, which re-exports this and the other vocabulary modules).
 pub mod airway_request;
+/// [`airway_reset::ResetSchemaError`] and the cursor-reset vocabulary an airway
+/// reset answers with (domain R5, from `agentic-ports`).
+pub mod airway_reset;
+/// [`app_function_task::AppFunctionTask`], the payload of a queued app-function
+/// run (domain R5, from `agentic-ports`).
+pub mod app_function_task;
+/// [`automation_runs`], the automation run records a driver reads back (domain
+/// R5, from `agentic-ports`).
+pub mod automation_runs;
 pub mod back_target;
 /// The warehouse connector contract (domain wave R3); backends in `agentic-connector`.
 pub mod connector;
@@ -50,12 +59,18 @@ pub mod requester;
 pub mod result;
 /// [`run_queue::RunQueue`], the port a domain queues its own run through (domain R2).
 pub mod run_queue;
+/// [`schedule_fire`], a schedule's fire-now and backfill requests (domain R5,
+/// from `agentic-ports`).
+pub mod schedule_fire;
 pub mod solver;
 pub mod state;
 /// [`step_review::HttpReview`] and [`step_review::SqlReview`], a host's
 /// answers about a step's side effect before it runs.
 pub mod step_review;
 pub mod subrun;
+/// [`thinking_mode::ThinkingMode`], a run's thinking preset (domain R5, from
+/// `agentic-ports`).
+pub mod thinking_mode;
 pub mod tools;
 pub mod transport;
 pub mod ui_stream;

@@ -12,8 +12,8 @@
 use std::collections::HashMap;
 
 use agentic_core::delegation::TaskPolicy;
-use agentic_ports::app_function_queue::enqueue_app_function_task_at;
-use agentic_ports::app_function_task::AppFunctionTask;
+use agentic_runtime::app_function_queue::enqueue_app_function_task_at;
+use agentic_runtime::app_function_task::AppFunctionTask;
 use agentic_runtime::schedules::ScheduleError;
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_event_deliveries as deliveries, app_functions, apps};

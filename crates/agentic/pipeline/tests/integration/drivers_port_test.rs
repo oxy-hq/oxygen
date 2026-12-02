@@ -1,4 +1,4 @@
-//! The driver ports (`agentic_ports::drivers`) over `PipelineDrivers`
+//! The driver ports (`agentic_runtime::drivers`) over `PipelineDrivers`
 //! (depth agentic-4, B1): a start through the port keeps the start's drop
 //! guarantee, every mirrored error says what pipeline's says, and an analytics
 //! event survives the trip through its row.
@@ -15,8 +15,8 @@ use agentic_analytics::AnalyticsEvent;
 use agentic_core::events::Event;
 use agentic_pipeline::drivers::{PipelineDeps, PipelineDrivers};
 use agentic_pipeline::executor::ResetCursorsError;
-use agentic_ports::drivers::{AgenticDrivers, StartAnalytics};
 use agentic_runtime::crud;
+use agentic_runtime::drivers::{AgenticDrivers, StartAnalytics};
 use agentic_runtime::state::RuntimeState;
 use sea_orm::DatabaseConnection;
 use tokio::sync::Notify;
@@ -103,7 +103,7 @@ async fn a_start_dropped_partway_through_the_port_fails_its_run() {
 /// writes the same body and the same terminal SSE `error`.
 #[test]
 fn every_mirrored_error_displays_as_pipelines() {
-    type Port = agentic_ports::airway::reset::ResetCursorsError;
+    type Port = agentic_runtime::airway::reset::ResetCursorsError;
 
     let refusals = vec![
         CursorResetRefusal::WouldDuplicate(NonConvergentTable {
@@ -161,10 +161,10 @@ fn every_mirrored_error_displays_as_pipelines() {
     // is the `airway: {e}` it was with the error inside.
     let domain = agentic_airway::AirwayError::Other("bad spec".into());
     let expected = format!("airway: {domain}");
-    let carried = agentic_ports::airway::AirwayRunError::Airway(domain.to_string());
+    let carried = agentic_runtime::airway::AirwayRunError::Airway(domain.to_string());
     assert_eq!(carried.to_string(), expected);
     assert_eq!(
-        agentic_ports::retry::RetryError::AirwayNotServable(carried).to_string(),
+        agentic_runtime::retry::RetryError::AirwayNotServable(carried).to_string(),
         expected
     );
 
@@ -172,7 +172,7 @@ fn every_mirrored_error_displays_as_pipelines() {
     // whose text is that string.
     let answer = "agent agents/a.agentic.yml failed to answer: no model";
     assert_eq!(
-        agentic_ports::errors::HeadlessError::Run(answer.into()).to_string(),
+        agentic_runtime::errors::HeadlessError::Run(answer.into()).to_string(),
         answer
     );
 }

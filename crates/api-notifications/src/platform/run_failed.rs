@@ -228,7 +228,7 @@ async fn recipients(
     let starter = row
         .metadata
         .as_ref()
-        .and_then(|m| m.get(agentic_ports::run_metadata::STARTED_BY_KEY))
+        .and_then(|m| m.get(agentic_runtime::run_metadata::STARTED_BY_KEY))
         .and_then(|v| v.as_str())
         .and_then(|s| Uuid::parse_str(s).ok());
     if let Some(user) = starter

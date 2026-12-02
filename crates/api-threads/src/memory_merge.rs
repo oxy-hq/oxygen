@@ -1,5 +1,5 @@
 //! `MemoryMergeExecutor`: runs `react_memory_merge` tasks
-//! (`agentic_ports::queued_run::memory_merge`) on the worker fleet.
+//! (`agentic_runtime::queued_run::memory_merge`) on the worker fleet.
 //!
 //! One executor per process, holding a `db` handle and the analytics driver
 //! port the merge runs through (`AnalyticsRuns::memory_merge`, depth
@@ -14,8 +14,8 @@
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use std::sync::Arc;
 
-use agentic_ports::drivers::AnalyticsRuns;
-use agentic_ports::queued_run::memory_merge::{
+use agentic_runtime::drivers::AnalyticsRuns;
+use agentic_runtime::queued_run::memory_merge::{
     MEMORY_MERGE_KIND, MemoryMergeRequest, MergeOutcome,
 };
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};

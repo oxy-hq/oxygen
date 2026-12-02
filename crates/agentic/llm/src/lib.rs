@@ -56,6 +56,12 @@ pub use openai_compat::OpenAiCompatProvider;
 mod client;
 pub use client::LlmClient;
 
+mod model_client;
+pub use model_client::build_llm_client;
+
+/// A workspace's model for one completion (domain R5, from `agentic-ports`).
+pub mod one_shot;
+
 pub mod engine;
 pub use engine::LlmEngine;
 

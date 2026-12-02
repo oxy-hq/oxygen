@@ -32,11 +32,11 @@ use tokio_util::sync::CancellationToken;
 use crate::backfill::{BackfillSummary, drive_backfill_range, resume_backfill_range};
 use crate::platform::PlatformContext;
 
-/// The task and its kind: `agentic-ports`' since depth agentic-4 (B1). They
+/// The task and its kind: `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1). They
 /// name no airway table. The kind stays re-exported at its old path, which
 /// `oxy-server`'s drive policy names.
-pub use agentic_ports::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
-use agentic_ports::airway::backfill::BackfillRangeTask;
+pub use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
+use agentic_runtime::airway::backfill::BackfillRangeTask;
 
 /// The worker side: drive the range on `platform` (the run's workspace) and
 /// end the run with the tally, or with the reason the drive could not start.

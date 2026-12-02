@@ -38,9 +38,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_ports::drivers::{AutomationRuns, InlineAutomation};
-use agentic_ports::platform::PlatformContext;
 use agentic_runtime::automation_run::AutomationRunError;
+use agentic_runtime::drivers::{AutomationRuns, InlineAutomation};
+use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use entity::customer_app_procedure_runs as proc_run;

@@ -14,7 +14,7 @@ use chrono::Utc;
 // `oxy-server` hands `crate::public_routes` (depth agentic-4, B2): a closure,
 // not an `Extension`. The body is `handle_interactivity`.
 pub fn handle_interactivity_with(
-    analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
+    analytics: std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>,
 ) -> impl Fn(HeaderMap, State<SlackWebhookState>, Bytes) -> crate::webhooks::events::WebhookFuture
 + Clone
 + Send
@@ -31,7 +31,7 @@ pub fn handle_interactivity_with(
 }
 
 pub async fn handle_interactivity(
-    analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
+    analytics: std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>,
     headers: HeaderMap,
     State(state): State<SlackWebhookState>,
     body: Bytes,

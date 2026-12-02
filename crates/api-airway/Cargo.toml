@@ -26,7 +26,7 @@ oxy-shared = { workspace = true }
 agentic-airway = { workspace = true }
 # The single-flight lease reads and releases (`leases`), through the airway
 # driver port (depth agentic-4 B4; no agentic-pipeline).
-agentic-ports = { workspace = true }
+agentic-runtime = { workspace = true }
 entity = { workspace = true }
 oxy-auth = { workspace = true }
 sea-orm = { workspace = true }
@@ -71,7 +71,6 @@ oxy-platform = { workspace = true }
 # migrator from here; nothing in `src/` needs it since `oxy airway` left.
 # `migration` is for the integration group's per-test harness below.
 migration = { workspace = true }
-agentic-runtime = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # as `oxy-api-automations`' does, so it needs that harness's dependencies too.

@@ -74,7 +74,7 @@ fn state(t: &Tenant) -> AppState {
 /// The analytics driver port over `state`'s own `AgenticState`, as
 /// `oxy-server` builds it (`agentic_surface::drivers_for`): the start, its
 /// drive and the run's registration share one database and runtime state.
-fn analytics_of(state: &AppState) -> Arc<dyn agentic_ports::drivers::AnalyticsRuns> {
+fn analytics_of(state: &AppState) -> Arc<dyn agentic_runtime::drivers::AnalyticsRuns> {
     let agentic = state.agentic_state.clone().expect("agentic state");
     agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
         agentic_pipeline::drivers::PipelineDeps {

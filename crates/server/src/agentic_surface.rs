@@ -1,6 +1,6 @@
 //! The agentic driver ports as `oxy-server` hands them out (depth agentic-4, B1).
 //!
-//! `agentic_ports::drivers::AgenticDrivers` is how a surface starts and reads
+//! `agentic_runtime::drivers::AgenticDrivers` is how a surface starts and reads
 //! agentic runs without depending on `agentic-pipeline`. It is built **here
 //! only**, from the process's `AgenticState`, so a drive through a port reaches
 //! the same database, `RuntimeState` and task router as everything else in the
@@ -20,7 +20,7 @@
 //!   (`drivers::recovery::build_custom_task_registry`) with the surfaces' task
 //!   seams, so no worker's registry can be built without them. A seam builds
 //!   its executor from `oxy_app_core::seams::TaskDeps`, which must not name
-//!   `agentic-ports`, so an executor that needs the drivers is registered by
+//!   `agentic-runtime`, so an executor that needs the drivers is registered by
 //!   this root instead (`drivers::driver_tasks`: the health eval and the eval
 //!   run since B2; the chat run, the memory merge and the custom-app ask since
 //!   B3; the custom-app procedure run and the preview sample since B4).
@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use agentic_http::AgenticState;
 use agentic_pipeline::drivers::PipelineDrivers;
-use agentic_ports::drivers::AgenticDrivers;
+use agentic_runtime::drivers::AgenticDrivers;
 use oxy_app_core::seams::TaskSeam;
 
 /// The driver ports over `agentic-pipeline`, on `state`'s database, runtime

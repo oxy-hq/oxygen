@@ -126,7 +126,7 @@ pub async fn cancel_ask(
         return StatusCode::NO_CONTENT.into_response();
     }
     if let Err(e) =
-        agentic_ports::queued_answer::close_if_undriven(db, &run_id, CANCELLED_BY_USER).await
+        agentic_runtime::queued_answer::close_if_undriven(db, &run_id, CANCELLED_BY_USER).await
     {
         error!(run_id = %run_id, error = %e, "cancel: closing an undriven run failed");
         return err(StatusCode::INTERNAL_SERVER_ERROR, "cancel failed");

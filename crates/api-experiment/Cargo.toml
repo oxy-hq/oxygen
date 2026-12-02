@@ -28,7 +28,6 @@ oxy-shared = { workspace = true }           # OxyError + fleet_role::RouteRoleDe
 entity = { workspace = true }
 agentic-core = { workspace = true }         # TaskSpec::Custom
 agentic-runtime = { workspace = true }      # TaskExecutor, the queue
-agentic-ports = { workspace = true }        # ProjectContext, the automation seed and its request
 
 async-trait = { workspace = true }
 axum = { workspace = true }

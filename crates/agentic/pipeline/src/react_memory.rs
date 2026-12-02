@@ -1,8 +1,8 @@
-//! Memory for the eval harness's react runs: [`EvalMemory`], `agentic-ports`'
+//! Memory for the eval harness's react runs: [`EvalMemory`], `agentic-runtime`'s
 //! since depth agentic-4 (B1) and re-exported here. Its tests stay here: they
 //! drive the pipeline's react run.
 
-pub use agentic_ports::eval_memory::EvalMemory;
+pub use agentic_runtime::eval_memory::EvalMemory;
 
 #[cfg(test)]
 mod tests {

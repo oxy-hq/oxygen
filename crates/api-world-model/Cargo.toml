@@ -38,7 +38,7 @@ agentic-connector = { workspace = true }  # `WorkspaceWarehouse` holds the platf
 async-trait = { workspace = true }
 sentry = { workspace = true }            # the cohort twin carries the request's hub onto the blocking pool
 agentic-llm = { workspace = true }
-agentic-ports = { workspace = true }      # PlatformContext, the LLM proxy's handle
+agentic-runtime = { workspace = true }    # PlatformContext, the LLM proxy's handle
 async-stream = { workspace = true }
 axum = { workspace = true }
 # The Toast webhook's signature check (`toast_webhook`, out of oxy-app 2026-11-15).
@@ -73,7 +73,6 @@ agentic-pipeline = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
-agentic-runtime = { workspace = true }   # the harness runs the runtime migrator
 migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }

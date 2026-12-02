@@ -269,7 +269,7 @@ fn fsm_input_still_comes_from_llm_start() {
 fn a_suspended_run_answers_with_its_question() {
     let asked = Err(format!(
         "{}Which region?",
-        agentic_ports::errors::CLARIFYING_QUESTION_PREFIX
+        agentic_runtime::errors::CLARIFYING_QUESTION_PREFIX
     ));
     let (text, question) = answer_or_question(asked).unwrap();
     assert_eq!(text, "Which region?");

@@ -17,7 +17,7 @@
 //! not answers the same `202` and goes on streaming. See `wait`.
 //!
 //! Pipeline integration: both paths build from `pipeline::ask_pipeline`, the
-//! start the analytics driver port takes (`agentic_ports::drivers::
+//! start the analytics driver port takes (`agentic_runtime::drivers::
 //! AnalyticsRuns::start`, depth agentic-4 B3), which is
 //! `agentic_pipeline::PipelineBuilder` — the SAME entry point the workspace
 //! `/runs` route uses for the IDE's analytics surface. So verified-query
@@ -29,8 +29,8 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use agentic_ports::drivers::AnalyticsRuns;
-use agentic_ports::platform::PlatformContext;
+use agentic_runtime::drivers::AnalyticsRuns;
+use agentic_runtime::platform::PlatformContext;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};

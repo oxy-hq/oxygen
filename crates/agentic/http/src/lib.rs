@@ -21,7 +21,7 @@
 //!
 //! This crate names no domain and not `agentic-pipeline`. A handler that
 //! starts, resumes, retries or reads a run calls a driver port in
-//! `agentic_ports::drivers` ([`AgenticDrivers`]), which the router takes as a
+//! `agentic_runtime::drivers` ([`AgenticDrivers`]), which the router takes as a
 //! required argument and hands to the handler as `State<AgenticRoutes>`.
 //! Every port error comes back unchanged, so each maps to the status, and a
 //! stream on the run to the terminal event, it did before.
@@ -68,7 +68,7 @@ pub async fn cleanup_stale_runs(
     Ok(count)
 }
 
-use agentic_ports::drivers::AgenticDrivers;
+use agentic_runtime::drivers::AgenticDrivers;
 use axum::{
     Router,
     routing::{get, patch, post},

@@ -22,11 +22,10 @@ oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
 # The schedule CRUD and the run rows a manual fire writes (`agentic-runtime`),
 # and the schedule-fire driver port a run-now or a backfill seeds through
-# (`agentic-ports`, depth agentic-4 B4; no agentic-pipeline). The schedule
+# (`agentic-runtime` since domain R5; no agentic-pipeline). The schedule
 # handlers left `agentic-http` for oxy-app because they need `WorkspaceAdmin`;
 # they still take the `AgenticState` extension oxy-server layers over the
 # workspace seam, which they name through `agentic-runtime`.
-agentic-ports = { workspace = true }
 agentic-runtime = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }

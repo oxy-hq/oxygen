@@ -4,9 +4,9 @@
 //! `drivers::driver_tasks`; `PipelineTaskExecutor` delegates the kind here.
 //!
 //! Since depth agentic-4 (B3) it starts the chat through the analytics driver
-//! port (`agentic_ports::drivers::AnalyticsRuns`), a required field, instead
+//! port (`agentic_runtime::drivers::AnalyticsRuns`), a required field, instead
 //! of `agentic-pipeline`: the claim-safe sequence is
-//! `agentic_ports::queued_run::attempt` on the port's execution stamp, the
+//! `agentic_runtime::queued_run::attempt` on the port's execution stamp, the
 //! start is awaited in this attempt's future, and a started run is handed to
 //! the worker by `StartedRun::beside_the_pipeline`.
 //!
@@ -22,7 +22,7 @@
 //! It is the handler's drive by construction where it can be, and says where
 //! it cannot:
 //!
-//! * **The pipeline is the handler's.** `agentic_ports::queued_run::ChatStart`
+//! * **The pipeline is the handler's.** `agentic_runtime::queued_run::ChatStart`
 //!   is the one description both build from ([`chat_start`]): the thread travels, the thinking
 //!   mode travels, and no human-input provider is installed over the default,
 //!   so the agent can still stop to ask its user a question. (`TaskSpec::Agent`,
@@ -42,10 +42,12 @@
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
-use agentic_ports::drivers::{AnalyticsRuns, RecordedRuntime, StartAnalytics};
-use agentic_ports::platform::PlatformContext;
-use agentic_ports::queued_run::{CHAT_RUN_KIND, ChatStart, Settled, admission, attempt, heartbeat};
+use agentic_runtime::drivers::{AnalyticsRuns, RecordedRuntime, StartAnalytics};
 use agentic_runtime::entity::run;
+use agentic_runtime::platform::PlatformContext;
+use agentic_runtime::queued_run::{
+    CHAT_RUN_KIND, ChatStart, Settled, admission, attempt, heartbeat,
+};
 use agentic_runtime::requester::Requester;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
@@ -202,7 +204,7 @@ mod tests {
 
     #[test]
     fn only_a_queued_chat_is_accepted() {
-        assert!(accept(&agentic_ports::queued_run::chat_run_spec()).is_ok());
+        assert!(accept(&agentic_runtime::queued_run::chat_run_spec()).is_ok());
         let ask = TaskSpec::Custom {
             kind: "custom_app_agent_ask".into(),
             payload: serde_json::json!({}),

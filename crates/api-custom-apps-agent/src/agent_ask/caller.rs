@@ -32,7 +32,7 @@
 
 use std::sync::Arc;
 
-use agentic_ports::platform::{PlatformContext, RunPlatformResolver};
+use agentic_runtime::platform::{PlatformContext, RunPlatformResolver};
 use async_trait::async_trait;
 use entity::prelude::Workspaces;
 use sea_orm::{DatabaseConnection, EntityTrait};

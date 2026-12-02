@@ -11,8 +11,8 @@
 use axum::http::{HeaderValue, StatusCode, header::RETRY_AFTER};
 use axum::response::{IntoResponse, Response};
 
-use agentic_ports::airway::AirwayRunError;
-use agentic_ports::airway::reset::{ResetCursorsError, ResetSchemaError};
+use agentic_runtime::airway::AirwayRunError;
+use agentic_runtime::airway::reset::{ResetCursorsError, ResetSchemaError};
 
 /// Response header naming *why* a pipeline ref was not servable here.
 ///
@@ -53,7 +53,7 @@ impl NotServable {
 /// condition, and hand-written copies across routes and another crate are that
 /// many places for one number to drift.
 fn retry_after() -> HeaderValue {
-    HeaderValue::from(agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS)
+    HeaderValue::from(agentic_runtime::airway::AIRWAY_UNAVAILABLE_RETRY_SECS)
 }
 
 impl IntoResponse for NotServable {
@@ -144,7 +144,7 @@ mod tests {
             assert_eq!(code_of(&response), Some(code));
             assert_eq!(
                 response.headers().get(RETRY_AFTER).unwrap(),
-                &agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS.to_string(),
+                &agentic_runtime::airway::AIRWAY_UNAVAILABLE_RETRY_SECS.to_string(),
                 "the route and the executor must agree on when to ask again"
             );
         }

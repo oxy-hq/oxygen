@@ -5,16 +5,17 @@ use std::sync::Arc;
 
 use agentic_analytics::AnalyticsEvent;
 use agentic_core::events::Event;
-use agentic_ports::drivers::{
+use agentic_runtime::drivers::{
     AnalyticsRunRecord, AnalyticsRuns, DriveArgs, EventRow, HeadlessMode, HeadlessRequest,
     InsertRun, RecordedRuntime, ResumeAnalytics, StartAnalytics, StartedRun, ThreadHistoryTurn,
 };
-use agentic_ports::errors::{HeadlessError, PipelineError, PipelineStartError};
-use agentic_ports::queued_run::heartbeat::Beating;
-use agentic_ports::queued_run::memory_merge::{MemoryMergeRequest, MergeOutcome};
-use agentic_ports::queued_run::{ChatStart, ExecutionStamp, QueueChatError, QueuedAnalyticsRun};
-use agentic_ports::retry::RetryError;
+use agentic_runtime::errors::{HeadlessError, PipelineError, PipelineStartError};
+use agentic_runtime::queued_run::heartbeat::Beating;
+use agentic_runtime::queued_run::memory_merge::{MemoryMergeRequest, MergeOutcome};
+use agentic_runtime::queued_run::{ChatStart, ExecutionStamp, QueueChatError, QueuedAnalyticsRun};
 use agentic_runtime::react::MergeReport;
+use agentic_runtime::retry::RetryError;
+use agentic_runtime::usage::LlmUsageReport;
 use agentic_runtime::worker::ExecutingTask;
 use async_trait::async_trait;
 use futures::future::BoxFuture;
@@ -311,5 +312,16 @@ impl AnalyticsRuns for PipelineDrivers {
         limit: u64,
     ) -> Result<Vec<ThreadHistoryTurn>, DbErr> {
         crate::get_thread_history(self.db(), thread_id, limit).await
+    }
+
+    async fn usage_report(&self, run_id: &str) -> Result<Option<LlmUsageReport>, DbErr> {
+        crate::usage::usage_report_for_run(self.db(), run_id).await
+    }
+
+    async fn usage_reports(
+        &self,
+        run_ids: &[String],
+    ) -> Result<std::collections::HashMap<String, LlmUsageReport>, DbErr> {
+        crate::usage::usage_reports_for_runs(self.db(), run_ids).await
     }
 }

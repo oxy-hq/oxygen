@@ -59,7 +59,7 @@ impl Observer {
 /// The question a run stopped on, from the error text a headless run returns
 /// when it suspends; `None` for any other failure.
 pub(super) fn clarifying_question(error: &str) -> Option<&str> {
-    error.strip_prefix(agentic_ports::errors::CLARIFYING_QUESTION_PREFIX)
+    error.strip_prefix(agentic_runtime::errors::CLARIFYING_QUESTION_PREFIX)
 }
 
 #[cfg(test)]
@@ -160,7 +160,7 @@ mod tests {
     fn reads_the_question_off_a_suspended_run_error() {
         let err = format!(
             "{}Which region?",
-            agentic_ports::errors::CLARIFYING_QUESTION_PREFIX
+            agentic_runtime::errors::CLARIFYING_QUESTION_PREFIX
         );
         assert_eq!(clarifying_question(&err), Some("Which region?"));
         assert_eq!(clarifying_question("max iterations exceeded"), None);

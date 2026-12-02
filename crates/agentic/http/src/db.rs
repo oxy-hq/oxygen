@@ -2,7 +2,7 @@
 //!
 //! Pure re-exports from `agentic_runtime::crud` (domain-agnostic). The
 //! analytics run records (`analytics_run_extensions`) are read and written
-//! through the analytics driver port (`agentic_ports::drivers::AnalyticsRuns`)
+//! through the analytics driver port (`agentic_runtime::drivers::AnalyticsRuns`)
 //! since depth agentic-4 B5, so nothing here names `agentic-pipeline`.
 
 pub use agentic_runtime::crud::{

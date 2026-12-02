@@ -16,7 +16,7 @@
 //! retires a run carrying the preview stamp at its stamp check, before any
 //! executor. Moving it would mean rebuilding the hold on the driver.
 //!
-//! Both go through the analytics driver port (`agentic_ports::drivers::
+//! Both go through the analytics driver port (`agentic_runtime::drivers::
 //! AnalyticsRuns`, depth agentic-4 B3): the queue's check and seed, and the
 //! staging start, awaited in the request's future (so a dropped request drops
 //! the start, and its guard fails the run), then driven on a spawn as before.
@@ -30,10 +30,10 @@
 
 use std::sync::Arc;
 
-use agentic_ports::drivers::{AnalyticsRuns, DriveArgs};
-use agentic_ports::errors::PipelineError;
-use agentic_ports::platform::PlatformContext;
-use agentic_ports::queued_run::QueuedAnalyticsRun;
+use agentic_runtime::drivers::{AnalyticsRuns, DriveArgs};
+use agentic_runtime::errors::PipelineError;
+use agentic_runtime::platform::PlatformContext;
+use agentic_runtime::queued_run::QueuedAnalyticsRun;
 use axum::http::StatusCode;
 use axum::response::Response;
 use sentry::SentryFutureExt;

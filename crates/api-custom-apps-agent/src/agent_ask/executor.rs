@@ -47,11 +47,11 @@ use tracing::Instrument;
 use super::caller::CallerContextError;
 use super::pipeline::ask_pipeline;
 use super::task::{self, QueuedAsk};
-use agentic_ports::drivers::{AnalyticsRuns, RecordedRuntime};
-use agentic_ports::queued_run::{self as queued_analytics, Settled, admission, heartbeat};
+use agentic_runtime::drivers::{AnalyticsRuns, RecordedRuntime};
+use agentic_runtime::queued_run::{self as queued_analytics, Settled, admission, heartbeat};
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
-pub use agentic_ports::queued_run::INTERRUPTED_MESSAGE;
+pub use agentic_runtime::queued_run::INTERRUPTED_MESSAGE;
 
 pub struct AgentAskExecutor {
     pub db: DatabaseConnection,

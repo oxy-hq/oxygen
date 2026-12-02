@@ -31,7 +31,7 @@
 //! depth E6): the run's pipeline starts at most once.
 //!
 //! Since depth agentic-4 (B0) that sequence, and the queued chat's
-//! vocabulary, are `agentic_ports::queued_run`'s, re-exported here at their
+//! vocabulary, are `agentic_runtime::queued_run`'s, re-exported here at their
 //! old paths. The stamp the sequence takes a run with is the analytics
 //! domain's, so ports takes it as the `ExecutionStamp` port and
 //! [`AnalyticsExecutionStamp`] is its implementation. [`attempt`] here is
@@ -42,8 +42,8 @@ pub mod memory_merge;
 mod sequence;
 mod stamp;
 
-pub(crate) use agentic_ports::queued_run::recorded_runtime;
-pub use agentic_ports::queued_run::{
+pub(crate) use agentic_runtime::queued_run::recorded_runtime;
+pub use agentic_runtime::queued_run::{
     CHAT_RUN_KIND, ChatStart, INTERRUPTED_MESSAGE, QueuedAnalyticsRun, chat_run_spec,
 };
 pub use sequence::{attempt, beside_the_pipeline};
@@ -117,9 +117,9 @@ pub async fn check_analytics_agent(
 }
 
 /// Which starts go on the queue, and the queue reads and close a transport
-/// makes: `agentic-ports`' since depth agentic-4 (B1), re-exported at their old
+/// makes: `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1), re-exported at their old
 /// paths. They read the runtime's queue and run rows only.
-pub use agentic_ports::queued_run::{
+pub use agentic_runtime::queued_run::{
     AutomationAdmission, ChatAdmission, QueueChatError, close_if_never_claimed, held_by_the_queue,
 };
 
@@ -159,7 +159,7 @@ pub async fn queue_chat(
 
 /// The pipeline builder for a queued chat. The caller adds what differs
 /// between the two drives: the request names no run (the insert is the
-/// start's); a driver adds `existing_run`. `ChatStart` is `agentic-ports`'
+/// start's); a driver adds `existing_run`. `ChatStart` is `agentic-runtime`'s
 /// since depth agentic-4 (B0), so this is a function here rather than its
 /// method.
 pub fn chat_builder(

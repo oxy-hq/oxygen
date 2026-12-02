@@ -1,9 +1,9 @@
 //! The event a settled attempt writes is one the analytics stream processor
-//! ends a stream on. Here rather than beside `Settled` in `agentic-ports`:
+//! ends a stream on. Here rather than beside `Settled` in `agentic-runtime`:
 //! it reads the pipeline's event registry. The rest of `Settled`'s tests moved
 //! with it (depth agentic-4, B0).
 
-use agentic_ports::queued_run::Settled;
+use agentic_runtime::queued_run::Settled;
 
 /// The bundle reads the run's event log through the analytics stream
 /// processor and closes its stream on `error` (`oxy-api-custom-apps`' `agent_run_stream`). The

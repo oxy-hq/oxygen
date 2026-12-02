@@ -26,7 +26,6 @@ dev-tools = ["dep:oxy-authz", "dep:clap"]
 # `drivers`: the global driver's loops, the startup pass and the shutdown hooks.
 agentic-runtime = { workspace = true }
 # `DrivePolicy` and the backfill kind the drive policy names.
-agentic-ports = { workspace = true }
 async-trait = { workspace = true }
 oxy-app-core = { workspace = true }
 oxy-workspace-runtime = { workspace = true }

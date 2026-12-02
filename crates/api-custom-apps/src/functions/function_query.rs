@@ -69,7 +69,7 @@ pub struct DataPlaneQueryExecutor {
     host: oxy_workspace_runtime::runtime_host::RuntimeHost,
     /// The airway driver port a function's Airway seed starts on (depth
     /// agentic-4 B4b), carried by every function context it builds.
-    airway: Arc<dyn agentic_ports::drivers::AirwayRuns>,
+    airway: Arc<dyn agentic_runtime::drivers::AirwayRuns>,
 }
 
 impl DataPlaneQueryExecutor {
@@ -77,7 +77,7 @@ impl DataPlaneQueryExecutor {
     /// passes its own, the airway port over its `AgenticState`).
     pub fn new(
         host: oxy_workspace_runtime::runtime_host::RuntimeHost,
-        airway: Arc<dyn agentic_ports::drivers::AirwayRuns>,
+        airway: Arc<dyn agentic_runtime::drivers::AirwayRuns>,
     ) -> Self {
         Self { host, airway }
     }

@@ -24,16 +24,15 @@ call between domains is shaped, is stated once in
 | Layer | Crates | May depend on | Must NOT depend on |
 | ------- | -------- | --------------- | ------------------- |
 | **Core** | `agentic-core` | External only (serde, tokio) | Any `agentic-*` crate |
-| **Runtime** | `agentic-runtime` | `core` | analytics, workflow, connector, llm, pipeline, http |
+| **Runtime** | `agentic-runtime` | `core`, `oxy-airlayer-compat` (the semantic contract the platform handle names, domain R5) | analytics, workflow, connector, llm, pipeline, http |
 | **Infrastructure** | `agentic-connector`, `agentic-llm` | `core`, `oxy-shared` (the bottom platform crate), `oxy-http` (kernel: the one `reqwest` client) | analytics, workflow, runtime, pipeline, http |
 | **Domains** | `agentic-analytics`, `agentic-automation`, `agentic-airway` | `core`, `runtime`, `connector`, `llm`, `semantic` | Each other, ports, pipeline, http |
 | **Pipeline** (the composition, T3) | `agentic-pipeline` | All agentic crates but `http` | `http`; and no crate but `oxy-server` may depend on it (tests aside). Takes no `oxy` today |
-| **Ports** (T2) | `agentic-ports` | `core`, `runtime`, `connector`, `llm`, `semantic`, `oxy-shared`, `oxy-airlayer-compat` | analytics, automation, airway, pipeline, http |
-| **HTTP** | `agentic-http` | `ports` (the driver ports, since depth agentic-4 B5), `runtime`, `oxy-auth` | pipeline, analytics, automation, airway, connector, llm, core, entity |
+| **HTTP** | `agentic-http` | `runtime` (the driver ports and the platform handle, since domain R5), `oxy-auth` | pipeline, analytics, automation, airway, connector, llm, core, entity |
 
 Core, runtime, infrastructure, the domains and the ports never take `oxy`, the config
 adapter (T2 since depth G6): inner tiers take ports from `oxy-config` (or
-`agentic-ports`), and `oxy-server` or a surface wires the adapter. The tiers enforce it;
+`agentic-runtime`), and `oxy-server` or a surface wires the adapter. The tiers enforce it;
 there is no separate name rule. The pipeline and the transport (T3) take no `oxy` today,
 though the tiers would permit it.
 
@@ -98,7 +97,7 @@ For a quick FSM-style domain that fits the analytics shape:
 2. Add `start_pipeline()` returning `runtime::lifecycle::handle::PipelineHandle`
 3. Register event handler via `event_handler()` returning `DomainHandler`
 4. (Optional) Add extension table with own migrator
-5. Wire into `agentic-pipeline`: add to `PipelineBuilder` + `ErasedHandle` + `build_event_registry()`. If a surface starts it, add the operation to a driver port in `agentic-ports` and implement it in `PipelineDrivers`
+5. Wire into `agentic-pipeline`: add to `PipelineBuilder` + `ErasedHandle` + `build_event_registry()`. If a surface starts it, add the operation to a driver port in `agentic_runtime::drivers` and implement it in `PipelineDrivers`
 6. **No changes needed** to `runtime`, `core`, or `http`
 
 For a heavier integration (queue-driven, multi-step, like `agentic-automation` —
@@ -114,4 +113,4 @@ lifecycle/orchestrator API surface, and a step-by-step checklist.
 - **Cross-domain references are loose** — plain UUID columns, no FK constraints. Application-level cleanup.
 - **Events are serialized as `(event_type, payload JSON)`** — the `EventRegistry` handles domain-specific deserialization at read time via registered `RowProcessor` callbacks.
 - **Spawn through `agentic_core::hub_task`, never bare `tokio::spawn` / `spawn_blocking`** — `spawn_with_hub`, `spawn_blocking_with_hub`, or `bind_current_hub` on a future handed to a `JoinSet` (`agentic_runtime::hub_task` from `agentic-http`). A bare spawn drops the Sentry hub, and with it the custom-app tag that keeps a tenant's errors out of Sentry; `oxy-guards`' `every_agentic_spawn_carries_a_hub` (`sentry_hub_scan`) fails the build on one. Only a boot-time loop with no request hub to inherit, or a task that outlives the request that started it (a memoized connection's driver), goes in its allowlist.
-- **A host crate names runtime vocabulary at its `agentic_runtime` path, not through `agentic-ports` or `agentic-http`.** `AgenticState`, `AutomationRunError` and the run-stream rules (`lifecycle::run_stream::{terminal_event_for_status, poll_after}`) are runtime types; a host (`oxy-api-*`, `oxy-custom-apps`) that needs only them depends on `agentic-runtime`, a T1 crate, and keeps a sideways or upward `[tier_edges]` line out of `scripts/ci/crate-layers.toml`. Entering agentic *behaviour* — starting, resuming or reading a run — goes through a driver port in `agentic-ports` (`AgenticDrivers`, a required argument `oxy-server` passes); only `oxy-server` depends on `agentic-pipeline`.
+- **A host crate names runtime vocabulary at its `agentic_runtime` path, not through `agentic-http`.** `AgenticState`, `AutomationRunError` and the run-stream rules (`lifecycle::run_stream::{terminal_event_for_status, poll_after}`) are runtime types; a host (`oxy-api-*`, `oxy-custom-apps`) that needs only them depends on `agentic-runtime`, a T1 crate, and keeps a sideways or upward `[tier_edges]` line out of `scripts/ci/crate-layers.toml`. Entering agentic *behaviour* — starting, resuming or reading a run — goes through a driver port in `agentic_runtime::drivers` (`AgenticDrivers`, a required argument `oxy-server` passes); only `oxy-server` depends on `agentic-pipeline`.

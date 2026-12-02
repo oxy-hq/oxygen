@@ -42,6 +42,7 @@ mod one_door_guard;
 mod params;
 pub mod predict_dialect;
 pub mod rollup_liveness;
+pub mod workspace_semantic;
 
 pub use engine_cache::{EngineKey, LayerSource, SemanticEngineCache, dialect_fingerprint};
 pub use layer_cache::{LayerKey, SemanticLayerCache};

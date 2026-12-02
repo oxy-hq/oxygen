@@ -1,7 +1,7 @@
 //! The task kinds whose executors need the driver ports (depth agentic-4, B2).
 //!
 //! A surface's `TaskSeam` builds its executor from `oxy_app_core::seams::TaskDeps`,
-//! which cannot carry `AgenticDrivers` (app-core may not name `agentic-ports`).
+//! which cannot carry `AgenticDrivers` (app-core may not name `agentic-runtime`'s driver ports).
 //! So an executor that runs agents is registered here, by this root, from the
 //! same deps plus the drivers `build_custom_task_registry` is handed
 //! (`agentic_surface::CustomTasks`). Each kind is therefore registered on every
@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use agentic_ports::drivers::AgenticDrivers;
+use agentic_runtime::drivers::AgenticDrivers;
 use agentic_runtime::worker::CustomTaskRegistry;
 use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_app_core::seams::{SurfaceSeams, TaskDeps, TaskSeam};
@@ -175,10 +175,10 @@ fn register_agent_runs(
     );
     // A queued chat run (`/analytics`, depth agentic-4 B3): started through
     // the analytics port, as the requester the run records, never as this
-    // driver, and at most once (`agentic_ports::queued_run::attempt` on the
+    // driver, and at most once (`agentic_runtime::queued_run::attempt` on the
     // port's execution stamp).
     reg.register(
-        agentic_ports::queued_run::CHAT_RUN_KIND,
+        agentic_runtime::queued_run::CHAT_RUN_KIND,
         Arc::new(oxy_api_threads::chat_run::ChatRunExecutor {
             db: deps.db.clone(),
             host: host(deps),
@@ -187,7 +187,7 @@ fn register_agent_runs(
     );
     // A served chat's memory merge, as the run's requester (B3).
     reg.register(
-        agentic_ports::queued_run::memory_merge::MEMORY_MERGE_KIND,
+        agentic_runtime::queued_run::memory_merge::MEMORY_MERGE_KIND,
         Arc::new(oxy_api_threads::memory_merge::MemoryMergeExecutor {
             db: deps.db.clone(),
             host: host(deps),
@@ -220,8 +220,8 @@ mod tests {
             [
                 oxy_api_workspace_health::executor::HEALTH_EVAL_KIND,
                 oxy_api_eval::runs::executor::EVAL_RUN_KIND,
-                agentic_ports::queued_run::CHAT_RUN_KIND,
-                agentic_ports::queued_run::memory_merge::MEMORY_MERGE_KIND,
+                agentic_runtime::queued_run::CHAT_RUN_KIND,
+                agentic_runtime::queued_run::memory_merge::MEMORY_MERGE_KIND,
                 oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND,
                 oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND,
                 oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,

@@ -7,9 +7,9 @@
 //! two cannot filter on different rules. The predicate itself is
 //! `agentic_pipeline::recovery::may_drive`.
 
-use agentic_ports::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
-use agentic_ports::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS};
+use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
 use agentic_runtime::coordinator::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
+use agentic_runtime::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS};
 
 use oxy_app_core::pods::role_manifest::{Role, current_process_role};
 

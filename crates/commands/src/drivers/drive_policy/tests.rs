@@ -2,11 +2,11 @@ use super::{
     FACTORY_ONLY_KINDS, IDE_DEFER_AIRWAY_ENV, IDE_DEFER_QUEUE_WORK_ENV, IdeDeferral,
     drive_policy_for,
 };
-use agentic_ports::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
-use agentic_ports::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS, may_drive};
+use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
 use agentic_runtime::coordinator::{
     AIRWAY_SOURCE_TYPE, COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE,
 };
+use agentic_runtime::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS, may_drive};
 use oxy_app_core::pods::role_manifest::Role;
 
 const NEITHER: IdeDeferral = IdeDeferral {

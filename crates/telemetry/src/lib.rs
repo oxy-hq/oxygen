@@ -139,9 +139,20 @@ mod sentry_filter_f2_pins_tests;
 #[cfg(test)]
 mod sentry_filter_r1_pins_tests;
 
+// Sentry pins for domain R5's move (`agentic-ports` dissolved into
+// `agentic-runtime`, `agentic-core` and `agentic-llm`; the semantic contract
+// into `oxy-airlayer-compat`), kept out of the over-budget `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_r5_pins_tests;
+
+// Domain R5's guard: the contracts that left a data-plane prefix log nothing.
+#[cfg(test)]
+mod sentry_filter_r5_no_log_guard_tests;
+
 // Sentry pins for depth agentic-4 A1's move (the platform handle out of
-// `agentic_pipeline::platform` into `agentic_ports::platform`), kept out of the
-// over-budget `sentry_filter.rs`.
+// `agentic_pipeline::platform` into `agentic_ports::platform`, since dissolved
+// into `agentic_runtime::platform` by domain R5), kept out of the over-budget
+// `sentry_filter.rs`.
 #[cfg(test)]
 mod sentry_filter_agentic4_pins_tests;
 

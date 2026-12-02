@@ -46,11 +46,11 @@ pub use agentic_runtime::schedules::{
 };
 
 // The HTTP layer's CRUD and the daemons' seeds (`agentic_runtime::schedules`)
-// and the custom-app function queue (`agentic_ports::app_function_queue`),
+// and the custom-app function queue (`agentic_runtime::app_function_queue`),
 // since depth agentic-4 (A2). The ones a crate in the workspace still names
 // here stay re-exported at their old paths; the rest are this module's own
 // imports (C1).
-pub use agentic_ports::app_function_queue::{
+pub use agentic_runtime::app_function_queue::{
     enqueue_app_function_job, enqueue_app_function_job_in,
 };
 use agentic_runtime::schedules::start_health_eval_run;
@@ -821,10 +821,10 @@ async fn fire_schedule(
 //     so date-aware downstream logic can use the intended fire time
 //     rather than `now()`.
 
-// A schedule backfill's request and result: `agentic-ports`' since depth
+// A schedule backfill's request and result: `agentic-runtime`'s (by way of `agentic-ports`) since depth
 // agentic-4 (B1). The request stays re-exported at its old path.
-pub use agentic_ports::schedule_fire::BackfillRequest;
-use agentic_ports::schedule_fire::BackfillResult;
+pub use agentic_runtime::schedule_fire::BackfillRequest;
+use agentic_runtime::schedule_fire::BackfillResult;
 
 /// Maximum number of slots a single backfill request may seed. Bounds the
 /// blast radius — if an operator requested a year of a 1-minute cron we'd

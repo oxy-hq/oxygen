@@ -53,7 +53,7 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 /// router never names `AppState`; `oxy-server` hands it over from its
 /// `AppState` at the mount.
 pub fn workspace_routes(
-    drivers: &agentic_ports::drivers::AgenticDrivers,
+    drivers: &agentic_runtime::drivers::AgenticDrivers,
     platform: oxy_server_authz::PlatformDatabase,
 ) -> Router {
     Router::new()
@@ -72,7 +72,7 @@ pub fn workspace_routes(
 }
 
 fn schedule_routes(
-    drivers: &agentic_ports::drivers::AgenticDrivers,
+    drivers: &agentic_runtime::drivers::AgenticDrivers,
 ) -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route("/", get(schedules::list).post(schedules::create))

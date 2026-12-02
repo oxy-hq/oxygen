@@ -10,8 +10,8 @@
 //! neither it nor the answer is put on the inference span, and a failure is
 //! reported by its class, never by the provider's words.
 
+use agentic_llm::one_shot::{OneShotCompleter, OneShotImageError};
 use agentic_llm::{ImageInput, ImageLimits, ImageRequest};
-use agentic_ports::one_shot::{OneShotCompleter, OneShotImageError};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -129,7 +129,8 @@ pub async fn of_workspace(
     let ctx = oxy_workspace_runtime::driver_ctx::build_workspace_ctx(workspace_id, db, host)
         .await
         .ok_or_else(|| "the app's workspace could not be loaded to read its model".to_string())?;
-    let completer = agentic_ports::one_shot::prepare_one_shot(&*ctx, None, AGENT_NAME)
+    let workspace_id = agentic_runtime::platform::ProjectContext::workspace_id(&*ctx);
+    let completer = agentic_llm::one_shot::prepare_one_shot(&*ctx, workspace_id, None, AGENT_NAME)
         .await
         .map_err(|_| "the app's workspace has no default model configured".to_string())?;
     Ok(WorkspaceModel(completer))

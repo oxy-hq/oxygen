@@ -358,7 +358,7 @@ const WORKSPACE_PIECES: [(&str, &str, usize); 3] = [
         2,
     ),
     (
-        "../agentic/semantic/src/workspace.rs",
+        "../infrastructure/semantic/src/workspace_semantic/workspace.rs",
         "pub trait SemanticWorkspace",
         8,
     ),
@@ -370,7 +370,7 @@ const WORKSPACE_PIECES: [(&str, &str, usize); 3] = [
 ];
 const PROJECT_PIECES: [(&str, &str, usize); 4] = [
     (
-        "../agentic/connector/src/project.rs",
+        "../agentic/core/src/connector/project.rs",
         "pub trait ProjectConnectors",
         3,
     ),
@@ -380,7 +380,7 @@ const PROJECT_PIECES: [(&str, &str, usize); 4] = [
         1,
     ),
     (
-        "../agentic/semantic/src/metric_workspace.rs",
+        "../infrastructure/semantic/src/workspace_semantic/metric_workspace.rs",
         "pub trait MetricWorkspace",
         4,
     ),
@@ -449,7 +449,7 @@ fn every_trait_method_is_overridden() {
         "WorkspaceContext and its three pieces differ"
     );
     let mut whole = fn_names(&block_after(
-        &read_crate_file("../agentic/ports/src/platform/project_context.rs"),
+        &read_crate_file("../agentic/runtime/src/platform/project_context.rs"),
         "pub trait ProjectContext",
     ));
     assert!(whole.len() >= 26, "ProjectContext scan: {whole:?}");

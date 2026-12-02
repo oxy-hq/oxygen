@@ -47,7 +47,7 @@ pub mod custom_apps_gates;
 pub mod custom_apps_threads;
 pub mod data_plane;
 
-use agentic_ports::drivers::AgenticDrivers;
+use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;

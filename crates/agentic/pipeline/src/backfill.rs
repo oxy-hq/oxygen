@@ -40,9 +40,9 @@ use crate::airway_run::{
 use crate::platform::PlatformContext;
 use crate::{AIRWAY_SOURCE_TYPE, TaskScope, airway_event_handler};
 
-// A chunk's granularity and the chunking itself: `agentic-ports`' since depth
+// A chunk's granularity and the chunking itself: `agentic-runtime`'s (by way of `agentic-ports`) since depth
 // agentic-4 (B1).
-use agentic_ports::airway::backfill::{Chunk, ChunkGranularity, enumerate_chunks};
+use agentic_runtime::airway::backfill::{Chunk, ChunkGranularity, enumerate_chunks};
 
 // ── Chunked-backfill orchestration ─────────────────────────────────────────
 //
@@ -1300,9 +1300,9 @@ pub async fn resume_backfill_range(
     Ok(summary)
 }
 
-// The coverage report: `agentic-ports`' since depth agentic-4 (B1),
+// The coverage report: `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1),
 // imported here.
-use agentic_ports::airway::backfill::{CoverageChunk, CoverageReport, CoverageSummary};
+use agentic_runtime::airway::backfill::{CoverageChunk, CoverageReport, CoverageSummary};
 
 /// Roll a set of checkpoint rows up into a `CoverageReport`.
 fn build_coverage(
@@ -1389,8 +1389,8 @@ pub async fn load_range_coverage(
     Ok(build_coverage(range.pipeline_ref, Some(range_id), rows))
 }
 
-// `agentic-ports`' since depth agentic-4 (B1).
-use agentic_ports::airway::backfill::BackfillRangeInfo;
+// `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1).
+use agentic_runtime::airway::backfill::BackfillRangeInfo;
 
 /// List a pipeline's backfill ranges (newest first) with each range's chunk
 /// tally — the source for the ranges gantt. One checkpoint scan, grouped by

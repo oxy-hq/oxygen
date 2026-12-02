@@ -256,7 +256,7 @@ pub(crate) async fn trigger(
         .as_ref()
         .and_then(function_task_policy);
     let mut task =
-        agentic_ports::app_function_task::AppFunctionTask::new(app_id.to_string(), function_name);
+        agentic_runtime::app_function_task::AppFunctionTask::new(app_id.to_string(), function_name);
     task.trigger = Some(asked.trigger.as_str().to_string());
     task.input = input.filter(|v| !v.is_null());
     task.traceparent = oxy_telemetry::propagation::current_traceparent();
@@ -266,7 +266,7 @@ pub(crate) async fn trigger(
     // "never started" to a booting server's cleanup, which fails it.
     let enqueue_err = |e: sea_orm::DbErr| TriggerError::Enqueue(format!("{e:?}"));
     let txn = db.begin().await.map_err(enqueue_err)?;
-    let run_id = agentic_ports::app_function_queue::enqueue_app_function_task(
+    let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(
         &txn,
         app.project_id,
         policy,
