@@ -108,6 +108,12 @@ pub struct AppState {
     /// Required like the other ports; the host wires `oxy-feature-flags`'
     /// adapter (`crates/server/src/workspace_ports.rs`).
     pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
+    /// The metric-usage port (`oxy_shared::metric_usage::MetricUsage`, domain
+    /// S3 B1), which every `RuntimeHost` an API crate builds carries: where an
+    /// analytics run records its measures and dimensions. Required like the
+    /// other ports; the host wires `oxy-observability`'s adapter
+    /// (`crates/server/src/workspace_ports.rs`).
+    pub metric_usage: &'static dyn oxy_shared::metric_usage::MetricUsage,
     /// The tenancy membership port (`oxy_shared::domain::tenancy`, domain K6):
     /// what a domain asks "is this person in this org, and as what" through,
     /// instead of reading `org_members` itself. Required like the compile
@@ -200,6 +206,7 @@ pub struct BareAppStateParts {
     pub workspace_opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
     pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
+    pub metric_usage: &'static dyn oxy_shared::metric_usage::MetricUsage,
     pub tenancy: std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
     pub platform_db: PlatformDatabase,
 }
@@ -219,6 +226,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         workspace_opener,
         local_duckdb,
         feature_flags,
+        metric_usage,
         tenancy,
         platform_db,
     } = parts;
@@ -241,6 +249,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         workspace_opener,
         local_duckdb,
         feature_flags,
+        metric_usage,
         tenancy,
         platform_db,
     }
@@ -290,6 +299,7 @@ mod tests {
             workspace_opener: workspace_ports::workspace_opener(),
             local_duckdb: workspace_ports::local_duckdb(),
             feature_flags: workspace_ports::feature_flags(),
+            metric_usage: workspace_ports::metric_usage(),
             tenancy: workspace_ports::tenancy_membership(),
             platform_db: workspace_ports::platform_db(),
         };

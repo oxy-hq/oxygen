@@ -29,19 +29,24 @@ pub async fn effective_workspace_path(
     workspace_row: &entity::workspaces::Model,
     branch: Option<&str>,
 ) -> Result<PathBuf, OxyError> {
-    let root = workspace_row
-        .path
-        .clone()
-        .map(PathBuf::from)
-        .ok_or_else(|| {
-            OxyError::ConfigurationError(format!(
-                "Workspace {} has no path configured",
-                workspace_row.id
-            ))
-        })?;
+    effective_path(workspace_row.id, workspace_row.path.as_deref(), branch).await
+}
+
+/// [`effective_workspace_path`] over the two fields of the row it reads: the
+/// workspace id and its root `path`. What `oxy`'s `WorkspaceOpener` answers
+/// `working_copy_path` with, so a crate that only holds the port resolves the
+/// same path (domain S3 B1).
+pub async fn effective_path(
+    workspace_id: uuid::Uuid,
+    root: Option<&str>,
+    branch: Option<&str>,
+) -> Result<PathBuf, OxyError> {
+    let root = root.map(PathBuf::from).ok_or_else(|| {
+        OxyError::ConfigurationError(format!("Workspace {workspace_id} has no path configured"))
+    })?;
 
     let Some(branch) = branch.map(str::trim).filter(|b| !b.is_empty()) else {
-        oxy_shared::workspace_fs_probe::note_workspace_path_resolved(Some(workspace_row.id), &root);
+        oxy_shared::workspace_fs_probe::note_workspace_path_resolved(Some(workspace_id), &root);
         return Ok(root);
     };
 
@@ -55,7 +60,7 @@ pub async fn effective_workspace_path(
         CliGitClient::new().validate_branch_name(branch)?;
         branch_checkout(root, branch).await
     };
-    oxy_shared::workspace_fs_probe::note_workspace_path_resolved(Some(workspace_row.id), &resolved);
+    oxy_shared::workspace_fs_probe::note_workspace_path_resolved(Some(workspace_id), &resolved);
     Ok(resolved)
 }
 

@@ -31,6 +31,23 @@ fn every_route_is_declared_fleet_ok_exactly_once() {
     }
 }
 
+/// The bare router state the public half is built from, over the real ports.
+fn bare_state() -> oxy_app_core::AppState {
+    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+        authz: oxy_server_authz::enforcer(),
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
+        feature_flags: crate::workspace_ports::feature_flags(),
+        metric_usage: crate::workspace_ports::metric_usage(),
+        tenancy: crate::workspace_ports::tenancy_membership(),
+        platform_db: crate::workspace_ports::platform_db(),
+    })
+}
+
 /// A declaration with no route behind it, or a route moved without its
 /// declaration, would leave the two lists disagreeing. Each declared path is
 /// mounted: TRACE, which no route here takes, answers 405 from a mounted path
@@ -38,19 +55,7 @@ fn every_route_is_declared_fleet_ok_exactly_once() {
 /// answer first.
 #[tokio::test]
 async fn every_declared_path_is_mounted() {
-    let state =
-        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        });
+    let state = bare_state();
     // The api and workspace halves are concrete over the platform database
     // port (domain S1); the public half is still over `AppState`.
     let api = token_routes()

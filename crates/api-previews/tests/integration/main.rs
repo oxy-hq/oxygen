@@ -55,6 +55,7 @@ pub(crate) fn harness_run_resolver(
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
+                metric_usage: crate::workspace_ports::metric_usage(),
             },
         ),
     )
@@ -104,6 +105,7 @@ fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
             workspace_opener: workspace_ports::workspace_opener(),
             local_duckdb: workspace_ports::local_duckdb(),
             feature_flags: workspace_ports::feature_flags(),
+            metric_usage: workspace_ports::metric_usage(),
         },
     )
 }

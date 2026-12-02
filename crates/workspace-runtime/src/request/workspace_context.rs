@@ -11,9 +11,9 @@ use chrono::Utc;
 use entity::workspace_members::WorkspaceRole;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::{
-    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError, OpenedWorkspace,
+    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError,
+    OpenedWorkspace, WorkingCopyPath, WorkingCopyPathError,
 };
-use oxy_git::workspace_path::effective_workspace_path;
 use oxy_platform::db::establish_connection;
 use oxy_shared::fleet_role::NeedsRecompileMarker;
 use sea_orm::EntityTrait;
@@ -875,10 +875,13 @@ pub use super::host_state::{
 /// copy is a conflict with the workspace's state (the checkout moved since the
 /// caller read it), not a malformed request; everything else stays a `400`.
 /// (In `api::workspaces::detached` until 2026-11-16; its one caller is here.)
-fn unresolved_branch_status(branch: Option<&str>) -> StatusCode {
-    match branch.map(str::trim) {
-        Some(b) if oxy_git::is_detached_label(b) => StatusCode::CONFLICT,
-        _ => StatusCode::BAD_REQUEST,
+/// Whether the value has the label's shape is the opener's to say
+/// ([`WorkingCopyPathError::names_detached_head`]): the label is `oxy-git`'s.
+fn unresolved_branch_status(e: &WorkingCopyPathError) -> StatusCode {
+    if e.names_detached_head {
+        StatusCode::CONFLICT
+    } else {
+        StatusCode::BAD_REQUEST
     }
 }
 
@@ -897,13 +900,20 @@ async fn try_attach_workspace_manager(
     semantic_engine_cache: std::sync::Arc<oxy_airlayer_compat::SemanticEngineCache>,
     request: &mut Request<axum::body::Body>,
 ) -> Result<(), StatusCode> {
-    // Branch name is validated inside `effective_workspace_path`. The helper
+    // Branch name is validated inside `effective_workspace_path`, behind the
+    // host's opener (`WorkspaceOpener::working_copy_path`). The helper
     // rejects ".." / leading "-" / non-allowed chars via OxyError::RuntimeError —
     // we map that to 400 before the string reaches any shell-out downstream.
     // The one value that is not a branch name, the detached-HEAD label, is
     // resolved there too (to the root working copy); a label the working copy
     // no longer matches answers 409 rather than 400.
-    let effective_path = effective_workspace_path(workspace_row, branch_name)
+    let effective_path = host
+        .workspace_opener()
+        .working_copy_path(WorkingCopyPath {
+            workspace_id: workspace_row.id,
+            root: workspace_row.path.as_deref(),
+            branch: branch_name,
+        })
         .await
         .map_err(|e| {
             tracing::warn!(
@@ -911,7 +921,7 @@ async fn try_attach_workspace_manager(
                 workspace_id,
                 e
             );
-            unresolved_branch_status(branch_name)
+            unresolved_branch_status(&e)
         })?;
 
     // Compile-boundary fast path: when the workspace has a promoted revision,

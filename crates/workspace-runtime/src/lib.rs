@@ -12,7 +12,7 @@
 //! - [`airhouse_pool`]: the process-wide Airhouse connection pool, its
 //!   credential expiry, the live-connection ceiling and the backpressure retry.
 //! - [`app_airhouse`]: `ctx.airhouse`, the app-identity Airhouse connector.
-//! - [`metric_sink`]: the analytics metric sink over the observability store.
+//! - [`metric_sink`]: the analytics metric sink over the host's `MetricUsage` port.
 //! - [`string_literal`]: one SQL string literal per warehouse dialect.
 //! - [`thread_owner`]: the threads-table adapter for `ThreadOwnerLookup`.
 //! - [`runtime_artifact`]: the S3 read-through mirror for result parquet and

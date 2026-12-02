@@ -262,6 +262,7 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
+                metric_usage: crate::workspace_ports::metric_usage(),
             },
         ),
         // Production's port over the fixture's database (depth agentic-4 B4).

@@ -57,6 +57,7 @@ oxy-git = { workspace = true } # github_token_for_namespace
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `no_compiles` (test-utils harness, `#[path]`-included by the tests) and the
 # shared harness: the refusing `CompileDispatcher`. The shipped code queues the
 # CLI approval notice through the run queue its router state carries (domain

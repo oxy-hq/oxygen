@@ -250,6 +250,7 @@ fn task_host(deps: &TaskDeps<'_>) -> oxy_workspace_runtime::runtime_host::Runtim
             workspace_opener: deps.workspace_opener.clone(),
             local_duckdb: deps.local_duckdb,
             feature_flags: deps.feature_flags,
+            metric_usage: deps.metric_usage,
         },
     )
 }

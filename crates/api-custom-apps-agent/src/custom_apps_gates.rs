@@ -114,6 +114,7 @@ pub fn runtime_host(state: &RuntimePorts) -> RuntimeHost {
         workspace_opener: state.workspace_opener.clone(),
         local_duckdb: state.local_duckdb,
         feature_flags: state.feature_flags,
+        metric_usage: state.metric_usage,
     })
 }
 

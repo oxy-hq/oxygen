@@ -55,9 +55,6 @@ oxy-config = { workspace = true }
 # the broker and provisioner the production platform port
 # (`oxy_platform::ProcessPlatformDb`), as oxy-server does.
 oxy-platform = { workspace = true }
-# `gate_response` (the custom-app gates' refusals), named at its home since
-# depth E10 rather than through `oxy-app-core`'s re-export.
-oxy-host-dispatch = { workspace = true }
 # `request`: the authorization port the workspace middleware enforces through
 # (`AuthzEnforcer`, the caller it carries, the token-ceiling caps and
 # `EffectiveWorkspaceRole`), held on `AppState.authz` (C4b, 2026-11-28).
@@ -69,12 +66,9 @@ oxy-authz = { workspace = true }
 oxy-auth = { workspace = true }
 # `blob_store`: the runtime-artifact S3 mirror.
 oxy-compile = { workspace = true }
-# `request::workspace_context`: a detached-HEAD branch label is refused.
-oxy-git = { workspace = true }
 # `metric_tree_*`: the semantic engine, the layer and the metric-tree ops, and
 # the `MetricTreeRunner` and `AnomalyStore` ports it fills.
 oxy-airlayer-compat = { workspace = true }
-oxy-observability = { workspace = true }
 # `resolver`: the read-only analyst connection a `type: oltp` database
 # translates to (`connector`).
 oxy-oltp = { workspace = true }
@@ -118,6 +112,20 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (domain S3 B1): `metric_sink` hands a run's metric usage to the
+# host's kernel `MetricUsage` port; the `#[path]`-included workspace ports wire
+# `oxy_observability::metric_usage::port()`, as oxy-server does.
+oxy-observability = { workspace = true }
+# Tests only (domain S3 B1): `custom_apps_gates` renders the gate chain's
+# `{ message, code? }` refusal itself and takes the gate's caller from the
+# kernel (`oxy_shared::gated_caller`); its test pins the envelope to
+# `oxy_host_dispatch::gate_response`'s, byte for byte.
+oxy-host-dispatch = { workspace = true }
+# Tests only (domain S3 B1): `src/` resolves a `(workspace, branch)` working
+# copy through the host's `WorkspaceOpener::working_copy_path`, which `oxy`
+# implements over `oxy_git::workspace_path`. `compile_reconcile` names the
+# GitHub branch-head errors.
+oxy-git = { workspace = true }
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).
 oxy-tenancy = { workspace = true }

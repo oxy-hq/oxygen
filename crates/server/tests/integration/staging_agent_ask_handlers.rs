@@ -66,6 +66,7 @@ fn state(t: &Tenant) -> AppState {
         workspace_opener: crate::workspace_ports::workspace_opener(),
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
+        metric_usage: crate::workspace_ports::metric_usage(),
         tenancy: crate::workspace_ports::tenancy_membership(),
         platform_db: crate::workspace_ports::platform_db(),
     }

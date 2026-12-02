@@ -263,6 +263,7 @@ pub(super) fn build_custom_task_registry(
         workspace_opener: &workspace_opener,
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
+        metric_usage: crate::workspace_ports::metric_usage(),
         run_queue: &run_queue,
     };
     for seam in tasks.seams.iter() {

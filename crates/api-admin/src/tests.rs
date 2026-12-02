@@ -176,6 +176,7 @@ async fn the_routing_manifest_is_mounted_in_its_own_section() {
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
+            metric_usage: crate::workspace_ports::metric_usage(),
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
         });
@@ -317,6 +318,7 @@ async fn assume_role_is_never_behind_the_staff_door() {
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
+            metric_usage: crate::workspace_ports::metric_usage(),
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
         });

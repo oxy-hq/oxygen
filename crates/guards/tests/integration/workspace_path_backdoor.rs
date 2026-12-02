@@ -103,20 +103,29 @@ fn resolves_a_workspace_path(src: &str) -> bool {
     // caller reach the path unseen and leave its allowlist entry looking stale.
     let imports_adapter =
         src.contains("oxy::adapters::workspace") || src.contains("oxy_git::workspace_path");
-    let db_resolver = ["resolve_workspace_path(", "effective_workspace_path("]
-        .iter()
-        .any(|call| {
-            src.contains(call)
-                && (imports_adapter
-                    || src.contains(&format!("workspace::{call}"))
-                    || src.contains(&format!("workspace_path::{call}")))
-        })
-        && !src.contains("pub async fn effective_workspace_path(");
+    let db_resolver = [
+        "resolve_workspace_path(",
+        "effective_workspace_path(",
+        "effective_path(",
+    ]
+    .iter()
+    .any(|call| {
+        src.contains(call)
+            && (imports_adapter
+                || src.contains(&format!("workspace::{call}"))
+                || src.contains(&format!("workspace_path::{call}")))
+    }) && !src.contains("pub async fn effective_workspace_path(");
+
+    // The same resolver behind the workspace opener's port (domain S3 B1):
+    // `WorkspaceOpener::working_copy_path`, which `oxy` answers with
+    // `effective_workspace_path`. A crate that holds only the port reaches the
+    // path through it, so it is the same door.
+    let opener_port = src.contains("working_copy_path(");
 
     // The state dir: a different door to the same class of node-local path.
     let state_dir = src.contains("state_dir::get_state_dir()");
 
-    db_resolver || state_dir
+    db_resolver || opener_port || state_dir
 }
 
 #[test]

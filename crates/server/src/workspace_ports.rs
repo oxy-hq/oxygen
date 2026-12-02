@@ -1,7 +1,8 @@
 //! The workspace ports the composition root wires (depth G5b, wave G): what
-//! opens a workspace, the process's local-directory DuckDB pool, and the
-//! feature-flags port (domain K7). `AppState`, `TaskDeps` and every
-//! `RuntimeHost` carry all three as required values; this module is their one
+//! opens a workspace, the process's local-directory DuckDB pool, the
+//! feature-flags port (domain K7) and the metric-usage port (domain S3 B1).
+//! `AppState`, `TaskDeps` and every `RuntimeHost` carry all four as required
+//! values; this module is their one
 //! production implementation. Beside them, the tenancy membership port
 //! `AppState` carries (domain K6), and the platform database port its
 //! authorization guards read through (domain wave D).
@@ -47,6 +48,14 @@ impl agentic_connector::LocalDuckDb for OxyLocalDuckDb {
 /// their flags through it; nothing below the surfaces names the adapter.
 pub fn feature_flags() -> &'static dyn oxy_shared::feature_flags::FeatureFlags {
     oxy_feature_flags::port()
+}
+
+/// The metric-usage port ([`oxy_shared::metric_usage::MetricUsage`], domain
+/// S3 B1): `oxy-observability`'s adapter over the process's registered store,
+/// read at call time. Every `RuntimeHost` and `AppState` carry it; the
+/// workspace runtime hands it to an analytics run as its metric sink.
+pub fn metric_usage() -> &'static dyn oxy_shared::metric_usage::MetricUsage {
+    oxy_observability::metric_usage::port()
 }
 
 /// The tenancy membership port (`oxy_shared::domain::tenancy`): `oxy-tenancy`'s

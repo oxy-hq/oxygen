@@ -61,6 +61,7 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
 # takes. Tests only since domain wave S6: `src/` asks through the host's ports
 # (`oxy_compile::CompileHost`), which oxy-server wires.

@@ -138,7 +138,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                 Arc::new(
                     oxy_api_custom_apps::custom_apps_build_checks::ai::executor::BuildChecksAiExecutor {
                         db: deps.db.clone(),
-                        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts { compile: deps.compile_host.clone(), dispatcher: deps.compile_dispatcher.clone(), monitoring: deps.monitoring.clone(), revisions: deps.compiled_revisions.clone(), pool_ceiling: oxy_app_core::config::BootConfig::current().airhouse_pool.ceiling(), workspace_opener: deps.workspace_opener.clone(), local_duckdb: deps.local_duckdb, feature_flags: deps.feature_flags, }),
+                        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts { compile: deps.compile_host.clone(), dispatcher: deps.compile_dispatcher.clone(), monitoring: deps.monitoring.clone(), revisions: deps.compiled_revisions.clone(), pool_ceiling: oxy_app_core::config::BootConfig::current().airhouse_pool.ceiling(), workspace_opener: deps.workspace_opener.clone(), local_duckdb: deps.local_duckdb, feature_flags: deps.feature_flags, metric_usage: deps.metric_usage, }),
                     },
                 )
             },

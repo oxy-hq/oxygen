@@ -238,9 +238,6 @@ allowed = [
   "oxy-workspace-runtime -> oxy-auth",          # S3
   "oxy-workspace-runtime -> oxy-compile",       # S3
   "oxy-workspace-runtime -> oxy-config",        # S3
-  "oxy-workspace-runtime -> oxy-git",           # S3
-  "oxy-workspace-runtime -> oxy-host-dispatch", # S3
-  "oxy-workspace-runtime -> oxy-observability", # S3
   "oxy-workspace-runtime -> oxy-oltp",          # S3
   "oxy-workspace-runtime -> oxy-platform",      # S3
   "oxy-world-model -> agentic-semantic",        # T0

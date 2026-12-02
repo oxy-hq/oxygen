@@ -34,6 +34,9 @@ pub use oxy_config::workspace_source::WorkspaceOpener;
 /// Re-exported so a surface that builds a host names the feature-flags port
 /// through the runtime (domain K7).
 pub use oxy_shared::feature_flags::FeatureFlags;
+/// Re-exported so a surface that builds a host names the metric-usage port
+/// through the runtime (domain S3 B1).
+pub use oxy_shared::metric_usage::MetricUsage;
 
 use crate::connector::ConnectPorts;
 
@@ -68,6 +71,10 @@ pub struct RuntimeHost {
     /// (`react_runtime`, `react_memory`; domain K7). `oxy-feature-flags`'
     /// adapter in production (`crates/server/src/workspace_ports.rs`).
     feature_flags: &'static dyn FeatureFlags,
+    /// Where a context's analytics runs record their metric usage (domain S3
+    /// B1); `oxy_observability::metric_usage`'s port in production
+    /// (`crates/server/src/workspace_ports.rs`).
+    metric_usage: &'static dyn MetricUsage,
 }
 
 /// Every port a [`RuntimeHost`] carries, by name: [`RuntimeHost::new`]'s one
@@ -84,6 +91,7 @@ pub struct RuntimeHostParts {
     pub workspace_opener: Arc<dyn WorkspaceOpener>,
     pub local_duckdb: &'static dyn LocalDuckDb,
     pub feature_flags: &'static dyn FeatureFlags,
+    pub metric_usage: &'static dyn MetricUsage,
 }
 
 impl RuntimeHost {
@@ -97,6 +105,7 @@ impl RuntimeHost {
             workspace_opener,
             local_duckdb,
             feature_flags,
+            metric_usage,
         } = parts;
         Self {
             compile,
@@ -107,12 +116,18 @@ impl RuntimeHost {
             workspace_opener,
             local_duckdb,
             feature_flags,
+            metric_usage,
         }
     }
 
     /// The feature-flags port this host's contexts read their flags through.
     pub fn feature_flags(&self) -> &'static dyn FeatureFlags {
         self.feature_flags
+    }
+
+    /// The metric-usage port this host's contexts hand their analytics runs.
+    pub fn metric_usage(&self) -> &'static dyn MetricUsage {
+        self.metric_usage
     }
 
     /// What opens a workspace where a context has none yet.

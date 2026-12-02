@@ -93,6 +93,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
+            metric_usage: crate::workspace_ports::metric_usage(),
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
         }));
@@ -138,6 +139,7 @@ fn guarded_api() -> Router {
                     workspace_opener: crate::workspace_ports::workspace_opener(),
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
                     tenancy: crate::workspace_ports::tenancy_membership(),
                     platform_db: crate::workspace_ports::platform_db(),
                 },

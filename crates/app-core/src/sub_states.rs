@@ -51,6 +51,7 @@ pub struct RuntimePorts {
     pub workspace_opener: Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
     pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
+    pub metric_usage: &'static dyn oxy_shared::metric_usage::MetricUsage,
 }
 
 impl FromRef<AppState> for RuntimePorts {
@@ -63,6 +64,7 @@ impl FromRef<AppState> for RuntimePorts {
             workspace_opener: state.workspace_opener.clone(),
             local_duckdb: state.local_duckdb,
             feature_flags: state.feature_flags,
+            metric_usage: state.metric_usage,
         }
     }
 }

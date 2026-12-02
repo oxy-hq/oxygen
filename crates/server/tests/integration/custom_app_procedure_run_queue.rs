@@ -104,20 +104,7 @@ async fn a_queued_run_is_finished_by_a_driver_that_never_saw_the_request() {
         .await
         .unwrap_or_else(|_| panic!("the guest passes the gate"));
     let handler_context = gate
-        .build_project_context(&oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ))
+        .build_project_context(&handler_state())
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
     assert_eq!(handler_context.subject(), Some(f.t.guest_id));
@@ -478,4 +465,22 @@ async fn a_permanent_miss_is_not_answered_with_a_retry_and_queues_no_compile() {
         before,
         "neither answer queues a compile"
     );
+}
+
+/// The state the handler's own context is built over: the ports a replica's
+/// `AppState` carries.
+fn handler_state() -> oxy_app_core::AppState {
+    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+        authz: oxy_server_authz::enforcer(),
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
+        feature_flags: crate::workspace_ports::feature_flags(),
+        metric_usage: crate::workspace_ports::metric_usage(),
+        tenancy: crate::workspace_ports::tenancy_membership(),
+        platform_db: crate::workspace_ports::platform_db(),
+    })
 }

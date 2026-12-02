@@ -10,20 +10,25 @@ use oxy::config::{ReadOnly, WorkingCopy};
 
 /// A stale label is a conflict with the workspace's state; a value that is not
 /// a label at all is still a bad request. (Moved from
-/// `api::workspaces::detached_tests` with the function, 2026-11-16.)
+/// `api::workspaces::detached_tests` with the function, 2026-11-16.) Since
+/// domain S3 B1 the label's shape is read by the opener behind
+/// `WorkspaceOpener::working_copy_path`, whose refusal says so: `oxy`'s
+/// `only_a_well_formed_label_names_the_detached_head` drives the values, and
+/// this the status each refusal answers.
 #[test]
 fn only_a_well_formed_label_is_a_conflict() {
+    let refusal = |names_detached_head| WorkingCopyPathError {
+        names_detached_head,
+        error: oxy_shared::errors::OxyError::RuntimeError("refused".into()),
+    };
     assert_eq!(
-        unresolved_branch_status(Some("HEAD@abc1234")),
+        unresolved_branch_status(&refusal(true)),
         StatusCode::CONFLICT
     );
-    for value in [Some("HEAD@../../etc"), Some("has@symbol"), Some(""), None] {
-        assert_eq!(
-            unresolved_branch_status(value),
-            StatusCode::BAD_REQUEST,
-            "{value:?}"
-        );
-    }
+    assert_eq!(
+        unresolved_branch_status(&refusal(false)),
+        StatusCode::BAD_REQUEST
+    );
 }
 
 /// EVERY middleware that publishes a workspace manager must publish BOTH
@@ -174,6 +179,7 @@ async fn read_only_resolves_without_the_disk_manager() {
                     workspace_opener: crate::workspace_ports::workspace_opener(),
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
                     tenancy: crate::workspace_ports::tenancy_membership(),
                     platform_db: crate::workspace_ports::platform_db(),
                 }

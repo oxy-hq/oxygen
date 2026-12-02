@@ -16,6 +16,7 @@ pub(crate) mod flush_queue;
 pub mod global;
 pub mod heartbeat;
 pub mod layer;
+pub mod metric_usage;
 pub mod scope;
 pub mod store;
 pub mod telemetry;

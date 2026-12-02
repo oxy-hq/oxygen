@@ -71,6 +71,7 @@ agentic-pipeline = { workspace = true }
 # name the loader, the flag store and the membership port.
 oxy = { workspace = true }
 oxy-feature-flags = { workspace = true }
+oxy-observability = { workspace = true }  # the metric-usage port (domain S3 B1)
 oxy-tenancy = { workspace = true }
 tempfile = { workspace = true }
 # The in-source DB tests' harness (`oxy_test_utils::db`).

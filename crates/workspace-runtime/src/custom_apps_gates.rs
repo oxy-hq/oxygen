@@ -57,9 +57,8 @@ use std::borrow::Cow;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use oxy_config::workspace_source::{
-    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError,
+    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError, WorkingCopyPath,
 };
-use oxy_git::workspace_path::effective_workspace_path;
 use serde::Deserialize;
 use tracing::error;
 use uuid::Uuid;
@@ -70,8 +69,10 @@ use crate::runtime_host::RuntimeHost;
 /// What the custom-app gate admitted a request as, as plain fields. Built in
 /// one place, `oxy_custom_apps::gate::CustomAppContext::gated`, by the surface
 /// that ran the gate; everything here that needs the gate's answer takes this,
-/// and nothing here needs `oxy-custom-apps`.
-pub use oxy_host_dispatch::gate_response::GatedCaller;
+/// and nothing here needs `oxy-custom-apps`. The kernel's type at the
+/// workspace row, the same type `oxy_host_dispatch::gate_response` names
+/// (domain S3 B1).
+pub type GatedCaller<'a> = oxy_shared::gated_caller::GatedCaller<'a, entity::workspaces::Model>;
 
 /// What the workspace runtime adds to a [`GatedCaller`]: the project context
 /// built from its workspace. A trait because the type lives below
@@ -111,7 +112,31 @@ impl GatedCallerExt for GatedCaller<'_> {
     }
 }
 
-use oxy_host_dispatch::gate_response::{err, err_with_code};
+/// The `{ message, code? }` refusal envelope the custom-app gate chain answers
+/// with, byte for byte `oxy_host_dispatch::gate_response`'s (a test pins it), so
+/// a client renders every refusal the same way. Owned here since domain S3 B1,
+/// which is what lets this crate drop `oxy-host-dispatch`.
+#[derive(serde::Serialize)]
+struct GateErr {
+    message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    code: Option<&'static str>,
+}
+
+/// `status` with a `{ "message": … }` body.
+fn err(status: StatusCode, msg: impl Into<String>) -> Response {
+    gate_err(status, msg.into(), None)
+}
+
+/// `status` with a `{ "message": …, "code": … }` body.
+fn err_with_code(status: StatusCode, msg: impl Into<String>, code: &'static str) -> Response {
+    gate_err(status, msg.into(), Some(code))
+}
+
+fn gate_err(status: StatusCode, message: String, code: Option<&'static str>) -> Response {
+    use axum::response::IntoResponse;
+    (status, axum::Json(GateErr { message, code })).into_response()
+}
 
 /// Parse a custom-app endpoint's JSON body, enforcing the
 /// `"v": 1` versioning convention.
@@ -324,7 +349,7 @@ async fn build_project_context_inner(
     } else {
         host.resolve_request_revision(project_id, branch_opt).await
     };
-    let effective_path = context_root(workspace, project_id, branch_opt).await?;
+    let effective_path = context_root(workspace, project_id, branch_opt, host).await?;
     // The project-scoped DB secrets manager (DB-first, env fallback) so
     // custom-app requests — including procedure-run automations — can read the
     // project's UI-managed secrets: the ClickHouse connection (CLICKHOUSE_HOST
@@ -408,14 +433,15 @@ fn open_refusal(e: OpenWorkspaceError) -> Response {
 /// (`server::invocation_placement`); the `/api/projects/*` data plane is
 /// not, and answers with that error.
 ///
-/// So that pod does not go through `effective_workspace_path`. That resolver
-/// is the working-copy door, and `workspace_fs_probe` counts every pass
+/// So that pod does not go through `effective_workspace_path` (the host's
+/// `WorkspaceOpener::working_copy_path`). That resolver is the working-copy door, and `workspace_fs_probe` counts every pass
 /// through it on a diskless process as a leak: one per request, for a route
 /// that reaches for no disk, which is how a real leak gets lost in the noise.
 async fn context_root(
     workspace: &entity::workspaces::Model,
     project_id: Uuid,
     branch_opt: Option<&str>,
+    host: &RuntimeHost,
 ) -> Result<std::path::PathBuf, Response> {
     // The nil-UUID local workspace is a synthetic row with no `path` — its
     // directory is resolved from the server's cwd at request time (config.yml
@@ -431,7 +457,12 @@ async fn context_root(
             .map(std::path::PathBuf::from)
             .ok_or_else(|| format!("workspace {} has no path configured", workspace.id))
     } else {
-        effective_workspace_path(workspace, branch_opt)
+        host.workspace_opener()
+            .working_copy_path(WorkingCopyPath {
+                workspace_id: workspace.id,
+                root: workspace.path.as_deref(),
+                branch: branch_opt,
+            })
             .await
             .map_err(|e| e.to_string())
     };
@@ -524,5 +555,41 @@ mod tests {
             }
             Cow::Borrowed(_) => panic!("expected owned (v should have been stripped)"),
         }
+    }
+
+    /// The refusals here are the envelope `oxy_host_dispatch::gate_response`
+    /// renders for the rest of the gate chain: same status, same bytes, with
+    /// and without a code.
+    #[tokio::test]
+    async fn refusals_are_the_gate_chains_envelope() {
+        async fn parts(response: Response) -> (StatusCode, axum::body::Bytes) {
+            let status = response.status();
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("body");
+            (status, body)
+        }
+        assert_eq!(
+            parts(err(StatusCode::FORBIDDEN, "no")).await,
+            parts(oxy_host_dispatch::gate_response::err(
+                StatusCode::FORBIDDEN,
+                "no"
+            ))
+            .await
+        );
+        assert_eq!(
+            parts(err_with_code(
+                StatusCode::BAD_REQUEST,
+                "bad version",
+                "unsupported_version"
+            ))
+            .await,
+            parts(oxy_host_dispatch::gate_response::err_with_code(
+                StatusCode::BAD_REQUEST,
+                "bad version",
+                "unsupported_version"
+            ))
+            .await
+        );
     }
 }

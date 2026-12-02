@@ -145,6 +145,8 @@ pub struct TaskDeps<'a> {
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
     /// The feature-flags port (`AppState::feature_flags`, domain K7).
     pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
+    /// The metric-usage port (`AppState::metric_usage`, domain S3 B1).
+    pub metric_usage: &'static dyn oxy_shared::metric_usage::MetricUsage,
     /// The kernel `RunQueue` (domain R2) an executor queues a run of its own
     /// through, e.g. insights delivery's inbox notices; oxy-server's one
     /// adapter (`runtime_host::run_queue`).

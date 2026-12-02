@@ -47,6 +47,7 @@ impl SlackWebhookState {
                     workspace_opener: ports.workspace_opener.clone(),
                     local_duckdb: ports.local_duckdb,
                     feature_flags: ports.feature_flags,
+                    metric_usage: ports.metric_usage,
                 },
             ),
             analytics,

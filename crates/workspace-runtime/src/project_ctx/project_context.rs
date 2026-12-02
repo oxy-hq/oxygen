@@ -84,14 +84,19 @@ impl ModelResolver for OxyProjectContext {
 impl MetricWorkspace for OxyProjectContext {
     fn metric_sink(&self) -> Option<SharedMetricSink> {
         // Only hand back a sink when an observability store is actually
-        // registered. A run with `OXY_OBSERVABILITY_BACKEND` unset (or a
-        // removed label) leaves `get_global()` as `None` — not `--enterprise`,
-        // which does not gate observability — and the adapter's first call
-        // would just log-and-skip anyway —
+        // registered (the host's `MetricUsage` port says, at call time). A run
+        // with `OXY_OBSERVABILITY_BACKEND` unset (or a removed label) has none
+        // — not `--enterprise`, which does not gate observability — and the
+        // adapter's first call would just log-and-skip anyway —
         // returning `None` here keeps the pipeline hot path free of the
         // atomic load + tracing::warn on every query.
-        oxy_observability::global::get_global()?;
-        Some(Arc::new(crate::metric_sink::OxyAnalyticsMetricSink::new()))
+        let usage = self.host.metric_usage();
+        if !usage.is_recording() {
+            return None;
+        }
+        Some(Arc::new(crate::metric_sink::OxyAnalyticsMetricSink::new(
+            usage,
+        )))
     }
 
     fn metric_tree_runner(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {

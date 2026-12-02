@@ -388,6 +388,7 @@ async fn answering_engine(
             workspace_opener: ports.workspace_opener.clone(),
             local_duckdb: ports.local_duckdb,
             feature_flags: ports.feature_flags,
+            metric_usage: ports.metric_usage,
         },
     );
     match DocumentAgent::resolve(db, org_id, caller, &host, analytics).await {

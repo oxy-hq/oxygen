@@ -393,6 +393,30 @@ pub trait OpenedWorkspace: Send + Sync {
     fn install(self: Box<Self>, extensions: &mut http::Extensions);
 }
 
+/// Which working copy a workspace's `(root, branch)` pair names: what
+/// [`WorkspaceOpener::working_copy_path`] resolves. The fields of the workspace
+/// row it reads, so this crate names no entity.
+#[derive(Debug, Clone, Copy)]
+pub struct WorkingCopyPath<'a> {
+    pub workspace_id: Uuid,
+    /// The workspace row's `path`: its root working copy, `None` when the row
+    /// has none configured.
+    pub root: Option<&'a str>,
+    /// The `?branch=` the caller asked for, `None` (or blank) for the root.
+    pub branch: Option<&'a str>,
+}
+
+/// Why [`WorkspaceOpener::working_copy_path`] resolved no path.
+#[derive(Debug, thiserror::Error)]
+#[error("{error}")]
+pub struct WorkingCopyPathError {
+    /// The branch asked for has the shape of the detached-HEAD label, so the
+    /// refusal is a conflict with the working copy's state (it moved since the
+    /// caller read it), not a malformed request.
+    pub names_detached_head: bool,
+    pub error: OxyError,
+}
+
 /// Builds a workspace source where a surface holds none yet. A required field
 /// of its holder, wired by `oxy-server`; `oxy`'s `OxyWorkspaceOpener` is the
 /// one production implementation.
@@ -402,4 +426,14 @@ pub trait WorkspaceOpener: Send + Sync {
         &self,
         request: OpenWorkspace<'_>,
     ) -> Result<Box<dyn OpenedWorkspace>, OpenWorkspaceError>;
+
+    /// The working copy `request` names: the workspace's root, or the branch's
+    /// worktree. The branch is validated before it reaches any shell-out; the
+    /// detached-HEAD label resolves to the root only while the root is detached
+    /// at that commit (`oxy_git::workspace_path::effective_workspace_path`, the
+    /// one implementation, behind this port since domain S3 B1).
+    async fn working_copy_path(
+        &self,
+        request: WorkingCopyPath<'_>,
+    ) -> Result<PathBuf, WorkingCopyPathError>;
 }

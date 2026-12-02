@@ -27,8 +27,9 @@ use oxy_config::test_config::TestFileConfig;
 use oxy_config::workspace_origin::Origin;
 use oxy_config::workspace_source::{
     CompiledDefinitions, DiskProbe, IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace,
-    OpenWorkspaceError, OpenedWorkspace, WorkingCopySource, WorkspaceConfig, WorkspaceIdentity,
-    WorkspaceOpener, WorkspaceScan, WorkspaceSecretWrites, WorkspaceSecrets, WorkspaceSource,
+    OpenWorkspaceError, OpenedWorkspace, WorkingCopyPath, WorkingCopyPathError, WorkingCopySource,
+    WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener, WorkspaceScan, WorkspaceSecretWrites,
+    WorkspaceSecrets, WorkspaceSource,
 };
 use oxy_shared::errors::OxyError;
 use oxy_shared::secret_resolver::{SecretResolver, SecretWriter};
@@ -255,6 +256,25 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
             secret_store_error,
         }))
     }
+
+    async fn working_copy_path(
+        &self,
+        request: WorkingCopyPath<'_>,
+    ) -> Result<PathBuf, WorkingCopyPathError> {
+        let WorkingCopyPath {
+            workspace_id,
+            root,
+            branch,
+        } = request;
+        oxy_git::workspace_path::effective_path(workspace_id, root, branch)
+            .await
+            .map_err(|error| WorkingCopyPathError {
+                names_detached_head: branch
+                    .map(str::trim)
+                    .is_some_and(oxy_git::is_detached_label),
+                error,
+            })
+    }
 }
 
 /// The secrets manager [`OpenSecrets`] names, and the store error an
@@ -364,6 +384,32 @@ mod tests {
     impl Drop for OwnsFiles {
         fn drop(&mut self) {
             oxy_shared::workspace_fs_probe::set_process_owns_workspace_files(self.0);
+        }
+    }
+
+    /// The refusal says whether the branch had the detached label's shape,
+    /// which is what the workspace middleware answers `409` rather than `400`
+    /// for: a stale label is a conflict with the workspace's state, a value
+    /// that is not a label at all a bad request. (The label-shape half of
+    /// `oxy-workspace-runtime`'s `only_a_well_formed_label_is_a_conflict`,
+    /// here since domain S3 B1 put the resolver behind this port.) A row with
+    /// no root refuses every value, so each one is a refusal.
+    #[tokio::test]
+    async fn only_a_well_formed_label_names_the_detached_head() {
+        async fn names_detached_head(branch: Option<&str>) -> bool {
+            OxyWorkspaceOpener
+                .working_copy_path(WorkingCopyPath {
+                    workspace_id: Uuid::nil(),
+                    root: None,
+                    branch,
+                })
+                .await
+                .expect_err("a row with no root resolves no path")
+                .names_detached_head
+        }
+        assert!(names_detached_head(Some("HEAD@abc1234")).await);
+        for value in [Some("HEAD@../../etc"), Some("has@symbol"), Some(""), None] {
+            assert!(!names_detached_head(value).await, "{value:?}");
         }
     }
 
