@@ -844,40 +844,19 @@ impl PipelineTaskExecutor {
         Ok(tables)
     }
 
-    /// Dispatch a `TaskSpec::Compile` through the host-supplied
-    /// [`CompileDispatcher`] port. The actual worker (which touches the
-    /// `entity` crate for the compile boundary schema) lives in the host
-    /// — pipeline keeps no `oxy-compile` / `entity` deps per the
-    /// layering rules.
-    #[allow(clippy::too_many_arguments)]
-    async fn execute_compile(
-        &self,
-        workspace_id: uuid::Uuid,
-        git_sha: Option<String>,
-        branch: Option<String>,
-        promote: bool,
-        kind: Option<&str>,
-        owner_user_id: Option<uuid::Uuid>,
-        from_git: bool,
-        task_id: &str,
-    ) -> Result<ExecutingTask, String> {
+    /// Dispatch a compile task through the host-supplied
+    /// [`CompileDispatcher`] port, which decodes its payload
+    /// (`oxy_compile_runtime::task::CompileTask`). The actual worker (which
+    /// touches the `entity` crate for the compile boundary schema) lives in
+    /// the host — pipeline keeps no `oxy-compile` / `entity` deps per the
+    /// layering rules, and names no compile field.
+    async fn execute_compile(&self, assignment: &TaskAssignment) -> Result<ExecutingTask, String> {
         let dispatcher = self.platform.compile_dispatcher().ok_or_else(|| {
             "compile: PlatformContext::compile_dispatcher() returned None — the host \
              needs to wire OxyCompileDispatcher (or equivalent) for compile tasks to run."
                 .to_string()
         })?;
-        dispatcher
-            .dispatch(
-                workspace_id,
-                git_sha,
-                branch,
-                promote,
-                kind.map(str::to_string),
-                owner_user_id,
-                from_git,
-                task_id,
-            )
-            .await
+        dispatcher.dispatch(assignment).await
     }
 
     /// Fill in an omitted `base_path` for an uploadable source kind.

@@ -66,6 +66,9 @@ pub mod reconcile;
 pub mod request;
 /// The compile-time semantic gate (from `oxy::config`, depth G3).
 pub mod semantic_check;
+/// [`task::CompileTask`], the compile kind's payload: what a queued compile
+/// carries, stored through `TaskSpec::Compile`'s shim (domain AC0a part 2).
+pub mod task;
 pub mod worker;
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), so `worker`'s tests

@@ -102,17 +102,26 @@ impl Fx {
     /// Run one compile the way the executor does once a task is claimed, and
     /// wait for its outcome.
     async fn compile(&self, sha: &str, from_git: bool) -> Result<TaskOutcome, String> {
+        let spec = oxy_compile_runtime::task::CompileTask {
+            workspace_id: self.ws,
+            git_sha: Some(sha.to_string()),
+            branch: Some("main".into()),
+            promote: true,
+            kind: Some("main".into()),
+            owner_user_id: None,
+            from_git,
+        }
+        .to_spec()
+        .expect("a compile task stores");
         let task = OxyCompileDispatcher::new(Arc::new(self.db.clone()))
-            .dispatch(
-                self.ws,
-                Some(sha.to_string()),
-                Some("main".into()),
-                true,
-                Some("main".into()),
-                None,
-                from_git,
-                "test-task",
-            )
+            .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
+                task_id: "test-task".into(),
+                parent_task_id: None,
+                run_id: "test-task".into(),
+                spec,
+                policy: None,
+                claim_epoch: agentic_core::delegation::NO_CLAIM,
+            })
             .await?;
         let mut outcomes = task.outcomes;
         Ok(outcomes.recv().await.expect("a compile outcome"))

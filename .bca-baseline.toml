@@ -1766,12 +1766,6 @@ value = 7.0
 
 [[entry]]
 path = "crates/agentic/pipeline/src/executor/mod.rs"
-qualified = "PipelineTaskExecutor::execute_compile"
-metric = "nargs"
-value = 8.0
-
-[[entry]]
-path = "crates/agentic/pipeline/src/executor/mod.rs"
 qualified = "PipelineTaskExecutor::launch_prepared_airway"
 metric = "abc"
 value = 40.23679907746142
@@ -7299,12 +7293,6 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/compile-runtime/src/worker.rs"
-qualified = "spec_from_taskspec"
-metric = "nargs"
-value = 7.0
-
-[[entry]]
 path = "crates/core/src/adapters/semantic_tool_description.rs"
 qualified = "build_dimensions_metadata"
 metric = "cognitive"
@@ -10226,12 +10214,6 @@ path = "crates/workspace-runtime/src/airhouse_pool.rs"
 qualified = "reclaim_unused_permits"
 metric = "cognitive"
 value = 26.0
-
-[[entry]]
-path = "crates/server/src/compile_dispatcher.rs"
-qualified = "OxyCompileDispatcher::dispatch"
-metric = "nargs"
-value = 8.0
 
 [[entry]]
 path = "crates/workspace-runtime/src/connector.rs"

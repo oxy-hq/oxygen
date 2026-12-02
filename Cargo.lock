@@ -10980,6 +10980,7 @@ dependencies = [
  "oxy-test-utils",
  "reqwest 0.13.5",
  "sea-orm",
+ "serde",
  "serde_json",
  "serde_yaml",
  "tar",

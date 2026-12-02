@@ -3,7 +3,7 @@
 //! Every `AppState` and `RuntimeHost` takes a dispatcher factory as a required
 //! value, and the real one (`OxyCompileDispatcherFactory`) lives in
 //! `oxy-server`, which a test crate below it cannot depend on. A test that
-//! builds a state or a host but never drives a `TaskSpec::Compile` takes this
+//! builds a state or a host but never drives a compile task takes this
 //! one, `#[path]`-included the way `compile_from_git_support` is; a test that
 //! does drive compiles includes `oxy-server`'s `compile_dispatcher.rs` instead.
 //! Test-only: it is never compiled into a library.
@@ -15,7 +15,9 @@
 
 use std::sync::Arc;
 
-use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFactory};
+use agentic_runtime::compile_dispatch::{
+    CompileDispatcher, CompileDispatcherFactory, TaskAssignment,
+};
 use agentic_runtime::worker::ExecutingTask;
 
 /// Hands out a [`RefusesCompiles`] dispatcher for any database.
@@ -33,24 +35,13 @@ pub(crate) struct RefusesCompiles;
 
 #[async_trait::async_trait]
 impl CompileDispatcher for RefusesCompiles {
-    #[allow(clippy::too_many_arguments)]
-    async fn dispatch(
-        &self,
-        workspace_id: uuid::Uuid,
-        _: Option<String>,
-        _: Option<String>,
-        _: bool,
-        _: Option<String>,
-        _: Option<uuid::Uuid>,
-        _: bool,
-        _: &str,
-    ) -> Result<ExecutingTask, String> {
-        // bca: suppress(nargs) -- the CompileDispatcher trait fixes this signature
+    async fn dispatch(&self, assignment: &TaskAssignment) -> Result<ExecutingTask, String> {
         panic!(
-            "a test dispatched a compile for workspace {workspace_id} over the `no_compiles` \
+            "a test dispatched compile task {} over the `no_compiles` \
              fake: it wires no compile dispatcher. A test that drives compiles must \
              `#[path]`-include oxy-server's `compile_dispatcher.rs` and use \
-             `OxyCompileDispatcherFactory`"
+             `OxyCompileDispatcherFactory`",
+            assignment.task_id
         )
     }
 }

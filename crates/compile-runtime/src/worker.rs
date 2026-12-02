@@ -28,14 +28,15 @@ const EVENT_BUFFER: usize = 16;
 const OUTCOME_BUFFER: usize = 4;
 
 /// Inputs the worker needs to drive one compile. Translated from the
-/// `TaskSpec::Compile` payload by the executor before being handed to
-/// this worker.
+/// queued [`crate::task::CompileTask`] by the host's dispatcher
+/// ([`crate::task::CompileTask::worker_spec`]) before being handed to this
+/// worker.
 #[derive(Debug, Clone)]
 pub struct CompileSpec {
     pub workspace_id: Uuid,
     /// The working copy to compile. Unused when [`Self::from_git`] is set.
     pub workspace_path: PathBuf,
-    /// A commit compile (`TaskSpec::Compile::from_git`): fetch `git_sha` from
+    /// A commit compile (`CompileTask::from_git`): fetch `git_sha` from
     /// the workspace's remote and compile that, on whatever role this is.
     pub from_git: bool,
     pub git_sha: Option<String>,
@@ -825,38 +826,6 @@ fn record_compile_duration(
         Err(_) => record::COMPILE_OUTCOME_ERROR,
     };
     record::compile_duration(source, outcome, elapsed.as_secs_f64());
-}
-
-/// Parse a `TaskSpec::Compile` payload into a `CompileSpec` the worker
-/// can drive. Stays in this module so the executor stays clean of
-/// payload-shape decisions.
-pub fn spec_from_taskspec(
-    workspace_id: Uuid,
-    workspace_path: PathBuf,
-    git_sha: Option<String>,
-    branch: Option<String>,
-    promote: bool,
-    kind: Option<&str>,
-    owner_user_id: Option<Uuid>,
-) -> Result<CompileSpec, String> {
-    let kind = match kind {
-        None => RevisionKind::Main,
-        Some(s) => RevisionKind::parse(s).ok_or_else(|| format!("unknown revision kind: {s}"))?,
-    };
-    if matches!(kind, RevisionKind::Draft) && owner_user_id.is_none() {
-        return Err("draft revision requires owner_user_id".to_string());
-    }
-    Ok(CompileSpec {
-        workspace_id,
-        workspace_path,
-        from_git: false,
-        git_sha,
-        branch,
-        promote,
-        kind,
-        owner_user_id,
-        asked_at: None,
-    })
 }
 
 /// When queue row `task_id` was first enqueued. `None` when it cannot be read,

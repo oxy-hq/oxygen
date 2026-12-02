@@ -280,31 +280,15 @@ fn airway(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
     })
 }
 
+/// A compile's payload is `oxy-compile-runtime`'s, not this crate's (domain
+/// AC0a part 2): the route checks the kind and hands the whole task to the
+/// run's compile dispatcher, which decodes it.
 fn compile(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started> {
     Box::pin(async move {
-        let TaskSpec::Compile {
-            workspace_id,
-            git_sha,
-            branch,
-            promote,
-            kind,
-            owner_user_id,
-            from_git,
-        } = &a.spec
-        else {
+        if a.spec.kind() != TaskKind::COMPILE {
             return misrouted(TaskKind::COMPILE, &a);
-        };
-        e.execute_compile(
-            *workspace_id,
-            git_sha.clone(),
-            branch.clone(),
-            *promote,
-            kind.as_deref(),
-            *owner_user_id,
-            *from_git,
-            &a.task_id,
-        )
-        .await
+        }
+        e.execute_compile(&a).await
     })
 }
 

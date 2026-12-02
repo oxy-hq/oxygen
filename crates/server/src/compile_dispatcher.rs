@@ -1,8 +1,10 @@
 //! Host impl of [`agentic_pipeline::platform::CompileDispatcher`].
 //!
-//! Owns the bridge between the runtime executor's `TaskSpec::Compile` arm
-//! (which lives in agentic-pipeline, no entity dep) and the actual compile
-//! worker (which lives in the host, calls `oxy_compile::*` + `entity`).
+//! Owns the bridge between the runtime executor's `compile` route (which lives
+//! in agentic-pipeline, no entity dep) and the actual compile worker (which
+//! lives in the host, calls `oxy_compile::*` + `entity`). The route hands over
+//! the task; the payload is decoded here, as `oxy-compile-runtime`'s
+//! [`CompileTask`] (domain AC0a part 2).
 //!
 //! The worker resolves the workspace path from the DB rather than from the
 //! pipeline's bound `PlatformContext`: compile tasks are claimed `Global` by
@@ -12,12 +14,14 @@
 use std::sync::Arc;
 
 use agentic_pipeline::platform::CompileDispatcher;
+use agentic_runtime::compile_dispatch::TaskAssignment;
 use agentic_runtime::worker::ExecutingTask;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use oxy_compile_runtime::ports::{CompiledConfigReader, PreviewChangeCheck};
+use oxy_compile_runtime::task::CompileTask;
 use oxy_compile_runtime::worker as compile_worker;
 
 /// The compile worker's [`PreviewChangeCheck`]: after a `Ready` staging
@@ -153,34 +157,19 @@ impl OxyCompileDispatcher {
 
 #[async_trait]
 impl CompileDispatcher for OxyCompileDispatcher {
-    async fn dispatch(
-        &self,
-        workspace_id: Uuid,
-        git_sha: Option<String>,
-        branch: Option<String>,
-        promote: bool,
-        kind: Option<String>,
-        owner_user_id: Option<Uuid>,
-        from_git: bool,
-        task_id: &str,
-    ) -> Result<ExecutingTask, String> {
-        if from_git {
+    async fn dispatch(&self, assignment: &TaskAssignment) -> Result<ExecutingTask, String> {
+        // A task that is not a compile's stored form fails here, with the
+        // reason, before anything is resolved.
+        let task = CompileTask::from_spec(&assignment.spec).map_err(|e| format!("compile: {e}"))?;
+        let workspace_id = task.workspace_id;
+        if task.from_git {
             // A commit compile reads no working copy, so none of the checks
             // below apply: there is no path to resolve and no directory that
             // has to be on this node. The worker fetches the commit itself,
             // once the task is executing and can be heartbeated and cancelled.
-            let spec = compile_worker::spec_from_taskspec(
-                workspace_id,
-                std::path::PathBuf::new(),
-                git_sha,
-                branch,
-                promote,
-                kind.as_deref(),
-                owner_user_id,
-            )?;
+            let spec = task.worker_spec(std::path::PathBuf::new())?;
             let spec = compile_worker::CompileSpec {
-                from_git: true,
-                asked_at: compile_worker::asked_at(&self.db, task_id).await,
+                asked_at: compile_worker::asked_at(&self.db, &assignment.task_id).await,
                 ..spec
             };
             return Ok(self.worker().execute(spec));
@@ -191,7 +180,7 @@ impl CompileDispatcher for OxyCompileDispatcher {
         // A staging compile reads the BRANCH's worktree, not the main working
         // copy. The enqueue route (`compile_staging`) already created it and
         // checked it is clean; resolve it the way the IDE does.
-        let workspace_path = match (kind.as_deref(), branch.as_deref()) {
+        let workspace_path = match (task.kind.as_deref(), task.branch.as_deref()) {
             (Some("staging"), Some(b)) => self.branch_worktree(workspace_id, b).await?,
             _ => workspace_path,
         };
@@ -206,15 +195,6 @@ impl CompileDispatcher for OxyCompileDispatcher {
             ));
         }
 
-        let spec = compile_worker::spec_from_taskspec(
-            workspace_id,
-            workspace_path,
-            git_sha,
-            branch,
-            promote,
-            kind.as_deref(),
-            owner_user_id,
-        )?;
-        Ok(self.worker().execute(spec))
+        Ok(self.worker().execute(task.worker_spec(workspace_path)?))
     }
 }

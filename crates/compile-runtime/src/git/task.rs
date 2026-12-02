@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use std::time::Duration;
 
-use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy, TaskSpec};
+use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy};
 use agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE;
 use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use oxy_compile::RevisionKind;
@@ -21,7 +21,8 @@ use super::{CommitSource, CompileGitError, FetchedTree, RETRYABLE_MARKER, fetch}
 ///
 /// The run is stamped [`COMPILE_GIT_SOURCE_TYPE`], which is the whole reason a
 /// worker will take it: selection matches on `source_type`, and a worker
-/// declines `compile`. The task payload stays a `TaskSpec::Compile`, so the
+/// declines `compile`. The task payload stays a compile task
+/// ([`crate::task::CompileTask`], stored under the `compile` tag), so the
 /// queries that find "a compile for this workspace" by `spec->>'type'` see
 /// both kinds and the index that serves them still applies.
 ///
@@ -40,6 +41,15 @@ pub async fn enqueue(
     promote: bool,
 ) -> Result<String, DbErr> {
     let task_id = Uuid::new_v4().to_string();
+    let spec = crate::task::CompileTask {
+        git_sha: Some(git_sha.to_string()),
+        branch: branch.map(str::to_string),
+        promote,
+        from_git: true,
+        ..crate::task::CompileTask::new(workspace_id, kind)
+    }
+    .to_spec()
+    .map_err(|e| DbErr::Custom(format!("compile task does not store: {e}")))?;
     // `agentic_task_queue.run_id` references `agentic_runs.id`, so the run row
     // comes first. One task per run: a compile does not fan out. Both commit in
     // one transaction: a run committed alone is "never started" to a booting
@@ -60,15 +70,6 @@ pub async fn enqueue(
         workspace_id,
     )
     .await?;
-    let spec = TaskSpec::Compile {
-        workspace_id,
-        git_sha: Some(git_sha.to_string()),
-        branch: branch.map(str::to_string),
-        promote,
-        kind: Some(kind.as_str().to_string()),
-        owner_user_id: None,
-        from_git: true,
-    };
     agentic_runtime::crud::enqueue_task(
         &txn,
         &task_id,

@@ -169,17 +169,26 @@ pub(super) async fn setup() -> Fx {
 /// Compile `main` and promote it, through the compile worker a queued
 /// compile task reaches. The promoted revision.
 async fn compile_main(db: &DatabaseConnection, ws: Uuid) -> Uuid {
+    let spec = oxy_compile_runtime::task::CompileTask {
+        workspace_id: ws,
+        git_sha: None,
+        branch: Some("main".into()),
+        promote: true,
+        kind: Some("main".into()),
+        owner_user_id: None,
+        from_git: false,
+    }
+    .to_spec()
+    .expect("a compile task stores");
     let task = OxyCompileDispatcher::new(Arc::new(db.clone()))
-        .dispatch(
-            ws,
-            None,
-            Some("main".into()),
-            true,
-            Some("main".into()),
-            None,
-            false,
-            "test-task",
-        )
+        .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
+            task_id: "test-task".into(),
+            parent_task_id: None,
+            run_id: "test-task".into(),
+            spec,
+            policy: None,
+            claim_epoch: agentic_core::delegation::NO_CLAIM,
+        })
         .await
         .expect("dispatch the main compile");
     let mut outcomes = task.outcomes;

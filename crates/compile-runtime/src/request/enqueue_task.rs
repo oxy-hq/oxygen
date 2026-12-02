@@ -1,5 +1,5 @@
-//! Queueing a compile task: the run row and one durable `TaskSpec::Compile`
-//! on the global queue. The staging branch compile (`compile_request`) is the
+//! Queueing a compile task: the run row and one durable compile task
+//! ([`crate::task::CompileTask`]) on the global queue. The staging branch compile (`compile_request`) is the
 //! caller. The IDE's Compile button and its status read, which compiled and
 //! described the working copy, were removed with the IDE.
 
@@ -7,7 +7,7 @@ use http::StatusCode;
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
 
-/// Materialise the run row and enqueue one durable `TaskSpec::Compile` on the
+/// Materialise the run row and enqueue one durable compile task on the
 /// global queue, for the staging branch compile (never promoted). Returns the
 /// task id, which is also the run id (compile is 1:1, no fan-out).
 pub(crate) async fn enqueue_compile_task(
@@ -19,15 +19,20 @@ pub(crate) async fn enqueue_compile_task(
     promote: bool,
 ) -> Result<String, (StatusCode, String)> {
     let task_id = Uuid::new_v4().to_string();
-    let spec = agentic_core::delegation::TaskSpec::Compile {
-        workspace_id,
+    let spec = crate::task::CompileTask {
         git_sha: Some(git_sha.to_string()),
         branch: Some(branch.to_string()),
         promote,
-        kind: Some(kind.as_str().to_string()),
-        owner_user_id: None,
-        from_git: false,
-    };
+        ..crate::task::CompileTask::new(workspace_id, kind)
+    }
+    .to_spec()
+    .map_err(|e| {
+        tracing::error!(error = %e, "compile: the task does not store");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "failed to register compile run".into(),
+        )
+    })?;
 
     // `agentic_task_queue.run_id` has a FK to `agentic_runs.id`; the
     // task insert below fails with `agentic_task_queue_run_id_fkey`

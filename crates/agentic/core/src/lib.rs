@@ -76,6 +76,10 @@ pub mod subrun;
 /// [`task_kind::TaskKind`], the key a queued task is dispatched by (domain
 /// AC0a), and the `source_type` each stored task maps to.
 pub mod task_kind;
+/// [`task_payload::TaskPayload`], a task kind's own payload type, owned by
+/// the crate that runs the kind (domain AC0a part 2), and the door between it
+/// and the stored [`delegation::TaskSpec`].
+pub mod task_payload;
 /// [`thinking_mode::ThinkingMode`], a run's thinking preset (domain R5, from
 /// `agentic-ports`).
 pub mod thinking_mode;

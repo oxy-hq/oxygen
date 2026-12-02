@@ -42,6 +42,8 @@ flate2 = { workspace = true }
 http = { workspace = true }
 reqwest = { workspace = true }
 sea-orm = { workspace = true }
+# `task::CompileTask`: the compile kind's payload, stored as `TaskSpec::Compile`.
+serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 tar = { workspace = true }

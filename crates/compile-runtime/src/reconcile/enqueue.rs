@@ -543,12 +543,43 @@ pub(crate) async fn enqueue_compile_deduped_as(
         return;
     }
 
+    let task = crate::task::CompileTask {
+        git_sha,
+        branch,
+        promote: true,
+        from_git: how.from_git,
+        ..crate::task::CompileTask::new(workspace_id, oxy_compile::RevisionKind::Main)
+    };
+    if let Err(e) = queue_main_compile(&txn, task, reason, how).await {
+        tracing::warn!(error = %e, %workspace_id, %reason, "auto compile enqueue failed");
+        let _ = txn.rollback().await;
+        return;
+    }
+
+    match txn.commit().await {
+        Ok(_) => tracing::info!(%workspace_id, %reason, "enqueued auto compile (deduped)"),
+        Err(e) => tracing::warn!(?e, %workspace_id, %reason, "auto compile commit failed"),
+    }
+}
+
+/// The run row and the compile task of one automatic main compile, in the
+/// caller's advisory-locked `txn`. The caller rolls back on `Err`.
+async fn queue_main_compile(
+    txn: &sea_orm::DatabaseTransaction,
+    task: crate::task::CompileTask,
+    reason: &str,
+    how: CompileEnqueue,
+) -> Result<(), String> {
+    let workspace_id = task.workspace_id;
+    let spec = task
+        .to_spec()
+        .map_err(|e| format!("the task does not store: {e}"))?;
     let task_id = Uuid::new_v4().to_string();
     // `agentic_task_queue.run_id` FKs to `agentic_runs.id`, so the run row must
     // exist before the task insert (mirrors `compile_request::enqueue_task`). Both run on the
     // same txn so the advisory lock covers them.
-    if let Err(e) = agentic_runtime::crud::insert_run(
-        &txn,
+    agentic_runtime::crud::insert_run(
+        txn,
         &task_id,
         &format!("compile main ({reason})"),
         None,
@@ -557,28 +588,15 @@ pub(crate) async fn enqueue_compile_deduped_as(
             "workspace_id": workspace_id,
             "lazy": true,
             "reason": reason,
-            "git_sha": git_sha,
+            "git_sha": task.git_sha,
         })),
         workspace_id,
     )
     .await
-    {
-        tracing::warn!(?e, %workspace_id, %reason, "auto compile insert_run failed");
-        let _ = txn.rollback().await;
-        return;
-    }
-    let spec = agentic_core::delegation::TaskSpec::Compile {
-        workspace_id,
-        git_sha,
-        branch,
-        promote: true,
-        kind: Some("main".to_string()),
-        owner_user_id: None,
-        from_git: how.from_git,
-    };
+    .map_err(|e| format!("insert_run failed: {e}"))?;
     let retry = how.from_git.then(crate::git::retry_policy);
-    if let Err(e) = agentic_runtime::crud::enqueue_task(
-        &txn,
+    agentic_runtime::crud::enqueue_task(
+        txn,
         &task_id,
         &task_id,
         None,
@@ -589,16 +607,7 @@ pub(crate) async fn enqueue_compile_deduped_as(
         agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
     )
     .await
-    {
-        tracing::warn!(?e, %workspace_id, %reason, "auto compile enqueue failed");
-        let _ = txn.rollback().await;
-        return;
-    }
-
-    match txn.commit().await {
-        Ok(_) => tracing::info!(%workspace_id, %reason, "enqueued auto compile (deduped)"),
-        Err(e) => tracing::warn!(?e, %workspace_id, %reason, "auto compile commit failed"),
-    }
+    .map_err(|e| format!("enqueue failed: {e}"))
 }
 
 /// End the workspace's working-copy compiles that no node has claimed within

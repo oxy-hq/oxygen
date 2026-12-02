@@ -108,6 +108,11 @@ pub(super) async fn insert_run_and_enqueue_compile(
         workspace_id,
     )
     .await?;
+    // Still the shim variant, not `oxy_compile_runtime::task::CompileTask`:
+    // this surface may not name `oxy-compile-runtime` (domain S6), so the
+    // admin compile moves onto the payload when it is queued through a
+    // `CompileHost` port instead (domain AC0a part 2 leaves it here; the stored
+    // form is the same either way).
     let spec = agentic_core::delegation::TaskSpec::Compile {
         workspace_id,
         git_sha,
