@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex};
 use agentic_core::connector::{
     ConnectorError, DatabaseConnector, ExecutionResult, ResultSummary, SqlDialect,
 };
+use agentic_core::react::ResultStore;
 use agentic_core::react::{Tool, ToolCx, ToolFailure, ToolReply};
 use agentic_core::result::{CellValue, QueryResult, QueryRow};
-use agentic_runtime::react::ResultStore;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 

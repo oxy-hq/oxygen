@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use agentic_core::connector::DatabaseConnector;
 use agentic_core::events::Event;
-use agentic_core::react::{DoneHook, EventSink, Tool, Toolset, Turn};
-use agentic_runtime::react::{
+use agentic_core::react::{
     AskUser, Budgets, MEMORY_TOOLS, MemoryGate, Nudge, REFLECT_PROMPT, Reflect, ResultStore,
     RunMemory, memory_tools, notes_section,
 };
+use agentic_core::react::{DoneHook, EventSink, Tool, Toolset, Turn};
 use async_trait::async_trait;
 
 use super::citations::{answer_result_id, parse_citations, strip_citations};
@@ -267,8 +267,8 @@ async fn result_table(results: &ResultStore, id: &str) -> Option<AnalyticsEvent>
 mod tests {
     use super::*;
     use agentic_core::react::ResultHandle;
+    use agentic_core::react::ResultStore;
     use agentic_core::react::{Turn, TurnUsage};
-    use agentic_runtime::react::ResultStore;
 
     #[tokio::test]
     async fn finisher_emits_answer_result_for_the_primary_sql() {
@@ -301,25 +301,23 @@ mod tests {
 
     /// Keeps what it is given, as a host's storage would.
     #[derive(Default)]
-    struct Kept(std::sync::Mutex<HashMap<String, agentic_runtime::react::ArchivedResult>>);
+    struct Kept(std::sync::Mutex<HashMap<String, agentic_core::react::ArchivedResult>>);
 
     #[async_trait]
-    impl agentic_runtime::react::ResultArchive for Kept {
+    impl agentic_core::react::ResultArchive for Kept {
         async fn put(
             &self,
-            key: &agentic_runtime::react::ArchiveKey,
-            result: &agentic_runtime::react::ArchivedResult,
-        ) -> Result<(), agentic_runtime::react::ArchiveError> {
+            key: &agentic_core::react::ArchiveKey,
+            result: &agentic_core::react::ArchivedResult,
+        ) -> Result<(), agentic_core::react::ArchiveError> {
             self.0.lock().unwrap().insert(key.path(), result.clone());
             Ok(())
         }
         async fn get(
             &self,
-            key: &agentic_runtime::react::ArchiveKey,
-        ) -> Result<
-            Option<agentic_runtime::react::ArchivedResult>,
-            agentic_runtime::react::ArchiveError,
-        > {
+            key: &agentic_core::react::ArchiveKey,
+        ) -> Result<Option<agentic_core::react::ArchivedResult>, agentic_core::react::ArchiveError>
+        {
             Ok(self.0.lock().unwrap().get(&key.path()).cloned())
         }
     }
@@ -378,20 +376,20 @@ mod tests {
     #[tokio::test]
     async fn a_columns_kind_counts_rows_past_what_memory_keeps() {
         let store = ResultStore::new();
-        let mut rows: Vec<Vec<serde_json::Value>> = (0..agentic_runtime::react::MEMORY_ROWS)
+        let mut rows: Vec<Vec<serde_json::Value>> = (0..agentic_core::react::MEMORY_ROWS)
             .map(|i| vec![serde_json::json!(i)])
             .collect();
         rows.push(vec![serde_json::json!("N/A")]);
         let id = store.put("select n".into(), vec!["n".into()], rows);
         store.persist(&id, false).await;
         let held = store.get(&id).unwrap();
-        assert_eq!(held.rows.len(), agentic_runtime::react::MEMORY_ROWS);
-        assert_eq!(held.row_count, agentic_runtime::react::MEMORY_ROWS + 1);
+        assert_eq!(held.rows.len(), agentic_core::react::MEMORY_ROWS);
+        assert_eq!(held.row_count, agentic_core::react::MEMORY_ROWS + 1);
         let table = result_table(&store, &id).await.unwrap();
         let AnalyticsEvent::ResultTable { column_kinds, .. } = table else {
             panic!("not a table")
         };
-        assert_eq!(column_kinds, vec![agentic_runtime::react::ColumnKind::Text]);
+        assert_eq!(column_kinds, vec![agentic_core::react::ColumnKind::Text]);
     }
 
     #[tokio::test]

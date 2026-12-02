@@ -47,10 +47,10 @@ Migrator: `AnalyticsMigrator` with tracking table `seaql_migrations_analytics`.
 
 ## `react` module (the react runtime pilot)
 
-`src/react/` is the analytics toolset for `agentic-runtime`'s react loop: `search` and
+`src/react/` is the analytics toolset for the react loop (`agentic_core::react`): `search` and
 `read` over the agent's `context:` file snapshot, `query` (raw SQL or semantic) behind a
 read-only gate, the system prompt, answer citations and table rendering. The loop is in
-`agentic-runtime`; `agentic-pipeline::react_run` assembles a run. See
+`agentic-core` (its two Postgres stores stay in `agentic-runtime`); `agentic-pipeline::react_run` assembles a run. See
 `internal-docs/agent-engine-runtime.md` (Phase 3 as built).
 
 - **Leak boundary.** `search` and `read` reach only the files the agent's `context:`
@@ -114,7 +114,7 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
   delete has to cut those.
 - Must NOT import any other domain crate (`agentic-automation`)
   or upward crates (`agentic-http`, `agentic-pipeline`).
-- May import `agentic-core` (including the `connector` contract), `agentic-runtime`, `agentic-llm`; not `agentic-connector`, the drivers (domain R3).
+- May import `agentic-core` (including the `connector` contract and the react loop), `agentic-llm`; not `agentic-runtime` (domain R7) nor `agentic-connector`, the drivers (domain R3).
 - Cross-domain subrun delegation goes through `agentic_core::subrun::SubrunRunner`.
   `agentic-pipeline` injects a concrete impl (workflow's `OxyAutomationRunner`)
   via `AnalyticsSolver::with_subrun_runner`. Subrun lifecycle events

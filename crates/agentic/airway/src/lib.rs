@@ -101,10 +101,10 @@ pub const SOURCE_TYPE: &str = "airway";
 /// the worker; the processor is a passthrough that preserves both
 /// fields verbatim. Same shape as `agentic-automation`'s event handler.
 ///
-/// [`DomainHandler`]: agentic_runtime::event_registry::DomainHandler
-/// [`EventRegistry`]: agentic_runtime::event_registry::EventRegistry
-pub fn event_handler() -> agentic_runtime::event_registry::DomainHandler {
-    use agentic_runtime::event_registry::{DomainHandler, RowProcessor};
+/// [`DomainHandler`]: agentic_core::event_registry::DomainHandler
+/// [`EventRegistry`]: agentic_core::event_registry::EventRegistry
+pub fn event_handler() -> agentic_core::event_registry::DomainHandler {
+    use agentic_core::event_registry::{DomainHandler, RowProcessor};
     use std::sync::Arc;
 
     let processor: RowProcessor =

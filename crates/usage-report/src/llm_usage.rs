@@ -5,7 +5,7 @@
 //! [`RUN_TOKENS`] and price them with [`price`], so an account's cost to serve
 //! and the Metrics page come from one rate table.
 
-use agentic_llm::pricing::cost_for_call;
+use oxy_shared::llm_pricing::cost_for_call;
 
 /// One run's model and token sums, the columns every rollup here prices. Each
 /// run collapses to ONE model (the max `llm_end.model` — runs are effectively

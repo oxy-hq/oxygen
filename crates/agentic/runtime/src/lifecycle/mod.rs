@@ -15,9 +15,9 @@ pub mod crud;
 pub mod done_hook;
 pub mod driver_lease;
 pub mod entity;
-pub mod event_registry;
+// Moved to agentic-core (domain R7); kept at their old paths.
+pub use agentic_core::{event_registry, handle};
 pub mod failure_hook;
-pub mod handle;
 pub mod notice_request;
 pub mod remote_wake;
 pub mod run_stream;

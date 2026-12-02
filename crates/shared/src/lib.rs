@@ -30,6 +30,8 @@ pub mod gated_caller;
 pub mod infrastructure;
 pub mod jinja;
 pub mod key_validation;
+/// Per-model token rates and a call's cost (moved from `agentic_llm::pricing`, domain R7).
+pub mod llm_pricing;
 pub mod log_noise;
 pub mod metric_usage;
 pub mod origin;

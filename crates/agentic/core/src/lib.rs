@@ -41,7 +41,12 @@ pub mod customer_runs;
 pub mod delegation;
 pub mod domain;
 pub mod evaluator;
+// `event_registry` and `handle` moved down from `agentic_runtime::lifecycle`
+// (domain R7) so the domains name core, not the runtime; the runtime
+// re-exports both at their old paths.
+pub mod event_registry;
 pub mod events;
+pub mod handle;
 pub mod hub_task;
 pub mod human_input;
 pub mod llm;

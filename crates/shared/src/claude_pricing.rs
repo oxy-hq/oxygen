@@ -1,4 +1,4 @@
-//! Anthropic list prices: the one table both `agentic_llm::pricing` (the react
+//! Anthropic list prices: the one table both `llm_pricing` (the react
 //! cost cap, run costs) and `oxy_observability::execution_analytics` (the cost pages) read,
 //! so the two can never price one model differently.
 

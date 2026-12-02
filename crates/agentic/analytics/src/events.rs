@@ -46,7 +46,7 @@ pub enum AnalyticsEvent {
     ResultTable {
         result_id: String,
         columns: Vec<String>,
-        column_kinds: Vec<agentic_runtime::react::ColumnKind>,
+        column_kinds: Vec<agentic_core::react::ColumnKind>,
         rows: Vec<Vec<serde_json::Value>>,
         row_count: usize,
         truncated: bool,

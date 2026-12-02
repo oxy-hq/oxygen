@@ -2377,19 +2377,19 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/react/driver.rs"
+path = "crates/agentic/core/src/react/driver.rs"
 qualified = "run_loop"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/react/driver.rs"
+path = "crates/agentic/core/src/react/driver.rs"
 qualified = "run_loop_from"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/react/resume.rs"
+path = "crates/agentic/core/src/react/resume.rs"
 qualified = "resume_loop"
 metric = "nargs"
 value = 6.0

@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use agentic_core::events::Event;
 use agentic_core::react::{Artifact, Effect, Tool, ToolCx, ToolFailure, ToolReply};
+use agentic_core::react::{ColumnKind, ResultStore, StoredResult};
 use agentic_core::tools::ToolDef;
-use agentic_runtime::react::{ColumnKind, ResultStore, StoredResult};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

@@ -122,8 +122,8 @@ use ui::{analytics_step_summary, analytics_tool_summary};
 
 /// Create a [`DomainHandler`] for registering analytics events with the runtime's
 /// [`EventRegistry`].
-pub fn event_handler() -> agentic_runtime::event_registry::DomainHandler {
-    use agentic_runtime::event_registry::{DomainHandler, domain_row_processor};
+pub fn event_handler() -> agentic_core::event_registry::DomainHandler {
+    use agentic_core::event_registry::{DomainHandler, domain_row_processor};
     use std::sync::Arc;
 
     DomainHandler {

@@ -25,14 +25,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 use agentic_core::connector::{ConnectorProvider, DatabaseConnector, StringLiteral};
-use agentic_runtime::workspace_host::WorkspaceHost;
+use agentic_core::workspace_host::WorkspaceHost;
 use agentic_semantic::SemanticWorkspace;
 
 use crate::refresh_key_cache::RefreshKeyCache;
 pub use crate::review::{HttpReview, SqlReview};
-/// Defined in `agentic_runtime::workspace_host`; re-exported here for one
+/// Defined in `agentic_core::workspace_host`; re-exported here for one
 /// release.
-pub use agentic_runtime::workspace_host::{ContextRoot, IntegrationConfig, WorkspaceReadError};
+pub use agentic_core::workspace_host::{ContextRoot, IntegrationConfig, WorkspaceReadError};
 
 /// Minimal workspace interface needed by the automation engine.
 ///

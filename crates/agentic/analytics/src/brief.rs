@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use agentic_core::events::Event;
-use agentic_runtime::handle::{PipelineHandle, PipelineOutcome};
+use agentic_core::handle::{PipelineHandle, PipelineOutcome};
 
 use crate::config::{AgentConfig, ConfigError, LlmClientSpec, build_llm_client, resolve_vendor};
 use crate::events::AnalyticsEvent;

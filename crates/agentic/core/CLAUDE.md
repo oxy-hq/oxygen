@@ -177,6 +177,24 @@ row types (`RunState`, `QueueState`, `RunEvent`), never entity models. The adapt
 `AgenticState::run_store`, which the pipeline passes to `AgenticState::new`.
 `TERMINAL_TASK_STATUSES_SQL` lives here too.
 
+## The react loop (`react`)
+
+The loop driver, dispatch, budgets, nudges, resume, memory across runs and the
+run's result store moved here from `agentic-runtime` (domain R7), beside the
+`Engine`/`Tool`/`Transcript` traits they drive, so a domain (analytics) names
+core, not the runtime. It is pure: no I/O. The stores that do I/O stay in
+`agentic_runtime::react`: `DbMemoryStore` (`agent_memory_notes`),
+`DbTranscriptStore` (`agentic_run_events`) and the eval's file-backed
+`FileMemoryStore`. The runtime re-exports everything here at its old path.
+`handle` (`PipelineHandle`) and
+`event_registry` (`EventRegistry`, `DomainHandler`) moved the same way from
+`agentic_runtime::lifecycle`.
+
+It keeps agentic-core over the 10k code-line cap (about 12.8k with the loop's
+tests). A person accepted that until the Flip (2026-12-02): a separate
+`agentic-react` crate fits no tier today (at T0 it would depend on core, at T1
+analytics and the runtime would point sideways or inward at it).
+
 ## Build and test
 
 ```bash

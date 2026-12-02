@@ -93,9 +93,9 @@ pub const MAX_CONCURRENCY: usize = 16;
 /// production's cursor. So [`AirwayPipelineSpec::validate`] refuses the
 /// prefix from every caller that parses authored YAML.
 ///
-/// It is `agentic_runtime::preview_names::PREVIEW_PREFIX`, the one reserved
+/// It is `agentic_core::preview_names::PREVIEW_PREFIX`, the one reserved
 /// prefix, so the two cannot drift.
-pub const RESERVED_NAME_PREFIX: &str = agentic_runtime::preview_names::PREVIEW_PREFIX;
+pub const RESERVED_NAME_PREFIX: &str = agentic_core::preview_names::PREVIEW_PREFIX;
 
 fn default_concurrency() -> usize {
     1

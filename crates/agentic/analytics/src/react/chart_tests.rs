@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use agentic_core::react::Tool;
-use agentic_runtime::react::{ResultStore, StoredResult, column_kinds};
+use agentic_core::react::{ResultStore, StoredResult, column_kinds};
 use serde_json::{Value, json};
 
 use super::query_tests::cx;

@@ -1,45 +1,24 @@
-//! The react loop: a domain-free driver over an
-//! [`Engine`](agentic_core::react::Engine) and a
-//! [`Toolset`](agentic_core::react::Toolset).
+//! The react loop, re-exported from `agentic_core::react` at its old path
+//! (domain R7), plus the two stores over Oxy's Postgres, which stay here
+//! beside the database: [`DbMemoryStore`] (`agent_memory_notes`) and
+//! [`DbTranscriptStore`] (`agentic_run_events`), and the eval's file-backed
+//! [`FileMemoryStore`]: the stores do I/O, the loop in core does not.
 
-mod archive;
-mod ask_user;
-mod budget;
-mod budget_final;
-mod dispatch;
-mod driver;
-mod events;
-mod memory;
-mod nudge;
-mod results;
-mod resume;
-mod resume_guard;
-mod store;
+mod memory_db;
+mod memory_file;
 mod store_db;
-#[cfg(test)]
-mod testkit;
-#[cfg(test)]
-mod tests;
 
-pub use archive::{
-    ArchiveError, ArchiveKey, ArchivedResult, ColumnKind, MAX_PAGE_ROWS, NoArchive, PageRequest,
-    RESULT_TTL, ResultArchive, ResultPage, column_kinds, page,
+pub use agentic_core::react::{
+    ArchiveError, ArchiveKey, ArchivedResult, AskUser, BUDGET_FINAL_PROMPT, BUDGET_FINAL_STATE,
+    BudgetMeter, Budgets, ColumnKind, DEFAULT_PREVIEW_ROWS, InMemoryStore, LoopConfig, LoopCx,
+    LoopOutcome, MAX_NOTE_CHARS, MAX_PAGE_ROWS, MEMORY_ROWS, MEMORY_TOOLS, MemoryError, MemoryGate,
+    MemoryStore, MergeError, MergePlan, MergeReport, NoArchive, Note, NoteFact, NoteOp, Nudge,
+    PageRequest, Preview, REFLECT_PROMPT, REFLECT_STATE, RESULT_TTL, ReactEvent, Rebuilt, Reflect,
+    ResultArchive, ResultPage, ResultStore, ResumeInput, RunMemory, StoreError, StoredResult,
+    SuspensionInput, TranscriptStore, already_terminal, column_kinds, fits, latest, memory_tools,
+    merge_notes, notes_listed, notes_section, page, plan_merge, rebuild, resume_loop, run_loop,
+    suspension_data,
 };
-pub use ask_user::AskUser;
-pub use budget::BudgetMeter;
-pub use budget_final::{BUDGET_FINAL_PROMPT, BUDGET_FINAL_STATE};
-pub use dispatch::DispatchCx as LoopCx;
-pub use driver::{Budgets, LoopConfig, LoopOutcome, run_loop};
-pub use events::ReactEvent;
-pub use memory::{
-    DbMemoryStore, FileMemoryStore, MAX_NOTE_CHARS, MEMORY_TOOLS, MemoryError, MemoryGate,
-    MemoryStore, MergeError, MergePlan, MergeReport, Note, NoteFact, NoteOp, NoteOwner,
-    REFLECT_PROMPT, REFLECT_STATE, Reflect, RunMemory, fits, latest, memory_tools, merge_notes,
-    notes_listed, notes_section, plan_merge,
-};
-pub use nudge::Nudge;
-pub use results::{DEFAULT_PREVIEW_ROWS, MEMORY_ROWS, Preview, ResultStore, StoredResult};
-pub use resume::{ResumeInput, SuspensionInput, resume_loop, suspension_data};
-pub use resume_guard::already_terminal;
-pub use store::{InMemoryStore, Rebuilt, StoreError, TranscriptStore, rebuild};
+pub use memory_db::{DbMemoryStore, NoteOwner};
+pub use memory_file::FileMemoryStore;
 pub use store_db::DbTranscriptStore;

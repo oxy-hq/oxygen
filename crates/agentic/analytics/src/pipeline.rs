@@ -16,9 +16,9 @@ use tracing::Instrument;
 
 use agentic_core::connector::DatabaseConnector;
 use agentic_core::events::{Event, EventStream};
+use agentic_core::handle::{PipelineHandle, PipelineOutcome};
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::orchestrator::{Orchestrator, OrchestratorError};
-use agentic_runtime::handle::{PipelineHandle, PipelineOutcome};
 
 use uuid::Uuid;
 

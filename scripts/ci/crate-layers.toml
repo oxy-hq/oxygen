@@ -226,7 +226,6 @@ to = "t1"
 allowed = [
   "agentic-airway -> agentic-runtime",          # R1-R4
   "agentic-analytics -> agentic-llm",           # R1-R4
-  "agentic-analytics -> agentic-runtime",       # R1-R4
   "agentic-automation -> agentic-runtime",      # R1-R4
   "oxy -> oxy-compile",                         # S7
   "oxy -> oxy-git",                             # S7
@@ -250,7 +249,6 @@ allowed = [
   "oxy-custom-apps -> oxy-telemetry",           # CA
   "oxy-previews -> agentic-runtime",            # R1-R4
   "oxy-previews -> airhouse",                   # D
-  "oxy-usage-report -> agentic-llm",            # R1-R4
   "oxy-workspace-runtime -> agentic-connector", # S3
   "oxy-workspace-runtime -> agentic-runtime",   # S3
   "oxy-workspace-runtime -> airhouse",          # S3

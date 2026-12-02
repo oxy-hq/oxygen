@@ -35,7 +35,9 @@ uuid = { workspace = true, features = ["serde", "v4"] }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "net", "io-util"] }
+# `test-util`: the react loop's timing tests run on a paused clock
+# (`#[tokio::test(start_paused = true)]`), moved here with the loop (domain R7).
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "net", "io-util", "test-util"] }
 # `sentry_core::test::with_captured_events` for the `hub_task` carry tests.
 sentry-core = { workspace = true, features = ["test"] }
 tempfile = { workspace = true }

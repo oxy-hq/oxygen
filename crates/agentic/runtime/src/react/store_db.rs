@@ -4,8 +4,8 @@ use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use serde_json::Value;
 
-use super::store::{StoreError, TranscriptStore};
 use crate::lifecycle::crud::get_all_events;
+use agentic_core::react::{StoreError, TranscriptStore};
 
 pub struct DbTranscriptStore {
     db: DatabaseConnection,

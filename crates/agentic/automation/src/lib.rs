@@ -7,7 +7,7 @@ pub mod hash;
 /// Preview-scoped names live in `agentic-runtime`, so a crate below the
 /// domains (the preview queue, `oxy-previews`) can scope a ref without
 /// depending on this one. Re-exported at their old path.
-pub use agentic_runtime::preview_names;
+pub use agentic_core::preview_names;
 pub mod ports;
 pub(crate) mod render;
 pub mod resolve;
@@ -85,8 +85,8 @@ pub use agentic_runtime::automation_run::SOURCE_TYPE;
 /// `subrun_completed`) are emitted directly as `(event_type, payload)`
 /// JSON pairs by the decider — no transformation needed. The processor is
 /// a passthrough that preserves both fields verbatim.
-pub fn event_handler() -> agentic_runtime::event_registry::DomainHandler {
-    use agentic_runtime::event_registry::{DomainHandler, RowProcessor};
+pub fn event_handler() -> agentic_core::event_registry::DomainHandler {
+    use agentic_core::event_registry::{DomainHandler, RowProcessor};
     use std::sync::Arc;
 
     let processor: RowProcessor =
