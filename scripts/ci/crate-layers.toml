@@ -244,9 +244,7 @@ allowed = [
   "oxy-app-core -> oxy-telemetry",              # S2
   "oxy-custom-apps -> airhouse",                # CA
   "oxy-custom-apps -> oxy-auth",                # S5
-  "oxy-custom-apps -> oxy-compile",             # CA
   "oxy-custom-apps -> oxy-host-dispatch",       # CA
-  "oxy-custom-apps -> oxy-observability",       # CA
   "oxy-custom-apps -> oxy-oltp",                # CA
   "oxy-custom-apps -> oxy-platform",            # CA
   "oxy-custom-apps -> oxy-telemetry",           # CA

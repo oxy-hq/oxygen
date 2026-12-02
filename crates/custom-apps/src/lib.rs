@@ -35,8 +35,10 @@
 //!   build-time brotli copies and the manifest the service worker reads.
 //! - `manifest`, `source`, `sync`: `oxy-app.json`, where an app's source lives,
 //!   and the channel a request reads it from.
-//! - `telemetry`, `sandbox_instance`: the serve path's metrics, and which
-//!   instance of a sandbox a log line belongs to.
+//! - `sandbox_instance`: which instance of a sandbox a log line belongs to. The
+//!   serve path's metrics and the availability reading over the observability
+//!   store are `oxy-api-custom-apps`' (`usage::{telemetry, availability,
+//!   open_builds}`) since domain CA4.
 //! - `tracking`, `usage_queue`, `usage_airhouse`: page views and custom events,
 //!   the bounded queue they are `try_send`-ed onto and the sink that drains it.
 //! - `usage_backfill`: copies a workspace's usage history from Postgres into its
@@ -95,8 +97,8 @@ pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{
-    availability, call_trace, call_trace_store, open_builds, telemetry, tracking, usage_airhouse,
-    usage_backfill, usage_probe, usage_queue, usage_reads, usage_rows, usage_writes,
+    call_trace, call_trace_store, tracking, usage_airhouse, usage_backfill, usage_probe,
+    usage_queue, usage_reads, usage_rows, usage_writes,
 };
 
 /// The auth port every `oxy-auth` entry point in this crate is handed: this

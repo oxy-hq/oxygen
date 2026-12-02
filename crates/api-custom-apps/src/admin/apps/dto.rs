@@ -225,7 +225,7 @@ pub struct AppResponse {
     /// a consumer says nothing; it is never
     /// `healthy`. `no_opinion` inside it is a measured "not enough traffic".
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub availability: Option<oxy_custom_apps::availability::AvailabilityReading>,
+    pub availability: Option<crate::availability::AvailabilityReading>,
     /// The four-eyes rule: production refuses a promote by the identity that
     /// published the build (`custom_apps_promote::second_person`). Set by `PUT
     /// /customer-apps/{id}/promotion-rule`; on every response.

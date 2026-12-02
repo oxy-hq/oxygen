@@ -18,8 +18,6 @@ use oxy_observability::types::{
     CustomAppClientErrorRecord, CustomAppEventRecord, CustomAppLogRecord, custom_app_kind,
     custom_app_outcome,
 };
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use uuid::Uuid;
 
@@ -160,102 +158,10 @@ pub fn record_serve(event: ServeEvent<'_>) {
     });
 }
 
-// ── Invocation meters ────────────────────────────────────────────────────────
-//
-// These live here rather than in `custom_apps_functions::runtime` because that
-// module is behind `#[cfg(feature = "custom-app-functions")]` and this type is
-// not: it is plain atomics with no deno_core in it, and the ungated emit path
-// below reads it. A `--no-default-features` build of `oxy-app` is a CI job, so
-// an ungated reference to a gated symbol fails the build rather than just
-// whoever happens to run it.
-
-/// Per-invocation counters the caller reads once the run is over.
-///
-/// Shared handles rather than return values, because the isolate thread can
-/// **outlive `run`** — on the `runtime::TIMEOUT_GRACE` path it is detached and
-/// keeps going — so anything it writes has to live somewhere the caller still
-/// owns.
-/// Same shape, and the same reason, as the `logs` buffer beside it.
-#[derive(Clone)]
-pub struct InvocationMeters {
-    /// Host ops dispatched over the broker channel: Cloudflare's "subrequest
-    /// count", and the number that separates "the warehouse is slow" from "this
-    /// function runs 200 queries in a loop". Those two are otherwise
-    /// indistinguishable in a `duration_ms`.
-    pub host_calls: Arc<AtomicU32>,
-    /// Wall milliseconds from [`InvocationMeters::start`] to the moment tenant
-    /// code first runs — OS thread spawn, isolate creation, bootstrap and
-    /// script compile.
-    ///
-    /// We build a fresh isolate *and* a fresh OS thread per invocation with no
-    /// code cache. Cloudflare reuses isolates, so it does not pay this and does
-    /// not measure it; we pay it on every call, and without this field "the
-    /// function is slow" and "the platform is slow to start the function"
-    /// produce the same `duration_ms`.
-    pub init_ms: Arc<AtomicU32>,
-    /// Every `ctx.*` call as a timed record, on the same zero as `init_ms`:
-    /// the console's waterfall (`crate::call_trace`).
-    pub calls: Arc<crate::call_trace::CallTrace>,
-    /// The zero point `init_ms` is measured from. Carried here rather than
-    /// passed alongside so the isolate thread needs one argument, not two.
-    started: std::time::Instant,
-}
-
-impl Default for InvocationMeters {
-    fn default() -> Self {
-        Self::start()
-    }
-}
-
-impl InvocationMeters {
-    /// Begin measuring. Called by the request handler just before it runs the
-    /// function, so `init_ms` covers everything between deciding to run and
-    /// tenant code actually running.
-    pub fn start() -> Self {
-        let started = std::time::Instant::now();
-        Self {
-            host_calls: Arc::new(AtomicU32::new(0)),
-            init_ms: Arc::new(AtomicU32::new(0)),
-            calls: Arc::new(crate::call_trace::CallTrace::new(started)),
-            started,
-        }
-    }
-
-    /// Count one host call and begin its trace record. The count's previous
-    /// value is the call's arrival number, so the trace needs no counter of
-    /// its own. Called once per call, where every call funnels through.
-    pub fn begin_call(&self) -> crate::call_trace::CallStart {
-        let seq = self.host_calls.fetch_add(1, Ordering::Relaxed);
-        self.calls.begin(seq)
-    }
-
-    /// Stamp `init_ms`. One call site: the boundary in
-    /// `runtime::execute_isolate` between platform setup and the tenant's own
-    /// module evaluating.
-    ///
-    /// That caller is behind `custom-app-functions`, so without the feature
-    /// nothing calls this — the meters stay at their zero values, which is the
-    /// honest reading for a build that cannot run a function at all.
-    pub fn mark_tenant_code_entered(&self) {
-        let ms = self.started.elapsed().as_millis().min(u32::MAX as u128) as u32;
-        self.init_ms.store(ms, Ordering::Relaxed);
-    }
-
-    /// Host ops dispatched so far.
-    pub fn host_calls(&self) -> u32 {
-        self.host_calls.load(Ordering::Relaxed)
-    }
-
-    /// Setup time in milliseconds, or `None` if tenant code was never reached —
-    /// a build that failed to compile, or a timeout during setup. A zero would
-    /// claim setup was instant; absence says it never finished.
-    pub fn init_ms(&self) -> Option<u32> {
-        match self.init_ms.load(Ordering::Relaxed) {
-            0 => None,
-            ms => Some(ms),
-        }
-    }
-}
+// The per-invocation meters are `oxy_custom_apps::call_trace`'s since domain
+// CA4: plain atomics the call-trace store reads too, so they stay in the
+// domain while this emit side, over the observability sink, sits here.
+pub use oxy_custom_apps::call_trace::InvocationMeters;
 
 /// One Oxy Function invocation, in any mode.
 pub struct FunctionEvent<'a> {
@@ -537,7 +443,7 @@ pub fn record_client_errors(
     user_id: Uuid,
     session_id: Uuid,
     payload: &serde_json::Value,
-    headers: &http::HeaderMap,
+    headers: &axum::http::HeaderMap,
     environment: &str,
 ) {
     count_handed();
@@ -558,7 +464,7 @@ pub fn record_client_errors(
         .map(|id| id.to_string())
         .unwrap_or_default();
     let user_agent = headers
-        .get(http::header::USER_AGENT)
+        .get(axum::http::header::USER_AGENT)
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default()
         .chars()

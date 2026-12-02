@@ -85,7 +85,7 @@ pub fn spawn_settled(
     app_id: Uuid,
     invocation_id: Uuid,
     status: &str,
-    meters: &crate::telemetry::InvocationMeters,
+    meters: &crate::call_trace::InvocationMeters,
 ) {
     if status == "shed" {
         return;

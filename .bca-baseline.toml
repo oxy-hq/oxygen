@@ -7894,13 +7894,13 @@ metric = "loc.ploc"
 value = 709.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage/telemetry.rs"
+path = "crates/api-custom-apps/src/usage/telemetry.rs"
 qualified = "record_client_errors"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage/telemetry.rs"
+path = "crates/api-custom-apps/src/usage/telemetry.rs"
 qualified = "record_function_logs"
 metric = "nargs"
 value = 9.0

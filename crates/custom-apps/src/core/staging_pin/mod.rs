@@ -4,10 +4,10 @@
 //!
 //! Four modules here, and two parts that live in other crates:
 //!
-//! * here — read a build's pin ([`pinned_revision_for`]) and validate one at
-//!   publish ([`validate_pin_for_publish`]); the rule it applies, and
-//!   [`check_pinnable`] for a workspace preview header, are
-//!   `oxy_compile::servability`'s, re-exported here;
+//! * here — read a build's pin ([`pinned_revision_for`]); validating one at
+//!   publish (`validate_pin_for_publish`) and `check_pinnable` for a workspace
+//!   preview header are `oxy-api-custom-apps`' (`custom_apps_staging_pin`),
+//!   over the rule in `oxy_compile::servability`;
 //! * [`environment`] — an environment's own pin
 //!   ([`environment::environment_pin`]) and how it combines with a build's
 //!   ([`effective_pin`]); a branch with no ready compile is refused;
@@ -30,31 +30,15 @@ pub mod environment;
 pub mod request;
 pub mod resolve;
 
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
 pub use drift::{SemanticPinNotice, pin_drift};
 pub use environment::{EnvironmentPin, NotReadyCause, PinNotReady, effective_pin, environment_pin};
-// The pin rule itself is `oxy_compile::servability`'s (since depth G0b), as a
-// workspace preview (`oxy-previews`) applies it too.
-use oxy_compile::servability::{PinRefusal, check_revision};
-
-/// [`oxy_compile::servability::check_pinnable`] over this binary's config type,
-/// the non-generic form this module has always exported (depth G2d). It reads
-/// the one validity cache `oxy::config::servability`'s wrappers read, since the
-/// cache is keyed by the config type and both name `oxy_config::model::Config`.
-pub async fn check_pinnable(
-    db: &DatabaseConnection,
-    workspace_id: Uuid,
-    revision_id: Uuid,
-) -> Result<entity::revisions::Model, PinRefusal> {
-    oxy_compile::servability::check_pinnable::<oxy_config::model::Config>(
-        db,
-        workspace_id,
-        revision_id,
-    )
-    .await
-}
+// The pin rule (`oxy_compile::servability`) and the two checks over it, a
+// publish's requested pin and a revision's pinnability, are
+// `oxy-api-custom-apps`' `custom_apps_staging_pin` since domain CA4: their one
+// caller is the publish, and they read the compile crate's validity cache.
 
 /// The semantic revision `build_id` (an `app_builds.id`) pins, if any.
 ///
@@ -88,23 +72,4 @@ pub async fn pinned_revision_for(db: &DatabaseConnection, build_id: Uuid) -> Opt
             None
         }
     }
-}
-
-/// Check a publish's requested pin: never with promote, and the revision must
-/// be a `ready` `staging`/`main` revision of the app's own workspace.
-pub async fn validate_pin_for_publish(
-    db: &DatabaseConnection,
-    project_id: Uuid,
-    revision_id: Uuid,
-    promote: bool,
-) -> Result<(), PinRefusal> {
-    if promote {
-        return Err(PinRefusal::WithPromote);
-    }
-    let rev = entity::revisions::Entity::find_by_id(revision_id)
-        .one(db)
-        .await
-        .map_err(|e| PinRefusal::Db(e.to_string()))?
-        .ok_or(PinRefusal::NotFound(revision_id))?;
-    check_revision(&rev, project_id)
 }

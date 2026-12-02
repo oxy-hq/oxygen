@@ -43,9 +43,9 @@ use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
 use super::verdict::{AppRef, BUDGET, ListVerdict, Measured, measure};
+use crate::availability::AvailabilityReading;
 use crate::custom_apps_cache::{CACHE_MAX_ENTRIES, TtlLru};
-use oxy_custom_apps::availability::AvailabilityReading;
-use oxy_custom_apps::open_builds::{self, OpenBuilds};
+use crate::open_builds::{self, OpenBuilds};
 
 /// Same freshness as the verdict cache beside it: the two describe the same
 /// recent traffic, and a reading older than its verdict would contradict it.

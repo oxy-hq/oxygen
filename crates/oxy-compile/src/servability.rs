@@ -92,7 +92,7 @@ pub enum PinRefusal {
 
 /// The pure half of the pin check: the revision belongs to `project_id` and is
 /// a `ready` `staging`/`main` revision. A custom-app publish
-/// (`oxy_custom_apps::staging_pin::validate_pin_for_publish`) applies it alone;
+/// (`oxy_api_custom_apps::custom_apps_staging_pin::validate_pin_for_publish`) applies it alone;
 /// [`check_pinnable`] adds that the compiled config loads.
 pub fn check_revision(rev: &entity::revisions::Model, project_id: Uuid) -> Result<(), PinRefusal> {
     if rev.workspace_id != project_id {

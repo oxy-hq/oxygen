@@ -648,7 +648,7 @@ impl ServeContext {
     /// `availability_sql`), so an asset failure is diagnosable without being
     /// able to drown out a shell failure.
     fn record_serve_event(&self, status: StatusCode, is_html: bool) {
-        oxy_custom_apps::telemetry::record_serve(oxy_custom_apps::telemetry::ServeEvent {
+        crate::custom_apps_telemetry::record_serve(crate::custom_apps_telemetry::ServeEvent {
             org_id: self.request.app.org_id,
             app_id: self.request.app.id,
             build_id: None,
@@ -996,7 +996,7 @@ impl<'a> EarlyExit<'a> {
         let environment = request_environment(self.headers)
             .unwrap_or(AppEnvironment::Production)
             .name();
-        oxy_custom_apps::telemetry::record_serve(oxy_custom_apps::telemetry::ServeEvent {
+        crate::custom_apps_telemetry::record_serve(crate::custom_apps_telemetry::ServeEvent {
             org_id: self.app.org_id,
             app_id: self.app.id,
             build_id: None,

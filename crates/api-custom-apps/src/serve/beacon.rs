@@ -344,7 +344,7 @@ fn record_error_details(
     events: &[(String, serde_json::Value)],
 ) {
     for (_, payload) in events.iter().filter(|(name, _)| name == "oxy-error") {
-        oxy_custom_apps::telemetry::record_client_errors(
+        crate::custom_apps_telemetry::record_client_errors(
             origin.org_id,
             origin.app_id,
             origin.user_id,
@@ -380,18 +380,20 @@ fn mirror_health_events(
             .get("path")
             .and_then(|v| v.as_str())
             .unwrap_or_default();
-        oxy_custom_apps::telemetry::record_client_event(oxy_custom_apps::telemetry::ClientEvent {
-            org_id: origin.org_id,
-            app_id: origin.app_id,
-            user_id: origin.user_id,
-            session_id: &session_id,
-            event_name: name,
-            path,
-            outcome,
-            environment: &origin.environment,
-            build_id: client_build(payload),
-            detail: update_detail(name, payload),
-        });
+        crate::custom_apps_telemetry::record_client_event(
+            crate::custom_apps_telemetry::ClientEvent {
+                org_id: origin.org_id,
+                app_id: origin.app_id,
+                user_id: origin.user_id,
+                session_id: &session_id,
+                event_name: name,
+                path,
+                outcome,
+                environment: &origin.environment,
+                build_id: client_build(payload),
+                detail: update_detail(name, payload),
+            },
+        );
     }
 }
 

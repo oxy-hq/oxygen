@@ -17,7 +17,7 @@ use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
 use super::*;
-use oxy_custom_apps::availability::AvailabilityReading;
+use crate::availability::AvailabilityReading;
 
 /// ClickHouse, as far as availability goes: per-app window counts and per-app
 /// build sessions, read per app or grouped, and a count of the grouped reads.

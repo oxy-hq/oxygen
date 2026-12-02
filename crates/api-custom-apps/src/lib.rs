@@ -19,7 +19,7 @@
 //!   [`admin::apps::guarded`], and the CI publish tokens,
 //!   `/api/admin/app-publish-tokens`, on the admin seam ([`admin_sections`]).
 //! - [`custom_apps_activity`], [`custom_apps_shell_context`],
-//!   `oxy_custom_apps::availability` (the reading the list rows carry),
+//!   [`availability`] (the reading the list rows carry),
 //!   [`custom_apps_debug`], [`workspace_custom_apps`], [`me_apps`]: the reads
 //!   a bundle and the launcher make.
 //!
@@ -68,8 +68,11 @@ mod oltp;
 mod publish;
 pub mod serve;
 mod state;
+pub mod usage;
 
 pub use state::CustomAppsState;
+pub use usage::telemetry as custom_apps_telemetry;
+pub use usage::{availability, open_builds};
 
 // Every grouped module at the root, where its paths have always been.
 pub use admin::{
@@ -138,7 +141,6 @@ pub use oxy_custom_apps::sandbox_instance as custom_apps_sandbox_instance;
 pub use oxy_custom_apps::source as custom_apps_source;
 pub use oxy_custom_apps::storage as custom_apps_storage;
 pub use oxy_custom_apps::sync as custom_apps_sync;
-pub use oxy_custom_apps::telemetry as custom_apps_telemetry;
 pub use oxy_custom_apps::tracking as custom_apps_tracking;
 pub use oxy_custom_apps::updates as custom_apps_updates;
 pub use oxy_custom_apps::usage_airhouse as custom_apps_usage_airhouse;
@@ -177,16 +179,60 @@ pub mod custom_apps_auth {
     }
 }
 
-/// A staging build's semantic pin and the request that names one.
+/// A staging build's semantic pin and the request that names one. The two
+/// checks over the compile crate's pin rule, a publish's requested pin and a
+/// revision's pinnability, are this surface's since domain CA4: the publish is
+/// their one caller, and they read `oxy-compile`'s validity cache, which the
+/// domain does not depend on.
 pub mod custom_apps_staging_pin {
     pub use oxy_compile::servability::PinRefusal;
+    use oxy_compile::servability::check_revision;
     pub use oxy_custom_apps::staging_pin::request;
     pub use oxy_custom_apps::staging_pin::request::{APP_HEADER, staging_pin_for_data_request};
     pub use oxy_custom_apps::staging_pin::{
-        EnvironmentPin, PinNotReady, SemanticPinNotice, check_pinnable, effective_pin,
-        environment_pin, pin_drift, pinned_revision_for, validate_pin_for_publish,
+        EnvironmentPin, PinNotReady, SemanticPinNotice, effective_pin, environment_pin, pin_drift,
+        pinned_revision_for,
     };
     pub use oxy_shared::pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
+    use sea_orm::{DatabaseConnection, EntityTrait};
+    use uuid::Uuid;
+
+    /// [`oxy_compile::servability::check_pinnable`] over this binary's config
+    /// type, the non-generic form this module has always exported (depth G2d).
+    /// It reads the one validity cache `oxy::config::servability`'s wrappers
+    /// read, since the cache is keyed by the config type and both name
+    /// `oxy_config::model::Config`.
+    pub async fn check_pinnable(
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+        revision_id: Uuid,
+    ) -> Result<entity::revisions::Model, PinRefusal> {
+        oxy_compile::servability::check_pinnable::<oxy_config::model::Config>(
+            db,
+            workspace_id,
+            revision_id,
+        )
+        .await
+    }
+
+    /// Check a publish's requested pin: never with promote, and the revision must
+    /// be a `ready` `staging`/`main` revision of the app's own workspace.
+    pub async fn validate_pin_for_publish(
+        db: &DatabaseConnection,
+        project_id: Uuid,
+        revision_id: Uuid,
+        promote: bool,
+    ) -> Result<(), PinRefusal> {
+        if promote {
+            return Err(PinRefusal::WithPromote);
+        }
+        let rev = entity::revisions::Entity::find_by_id(revision_id)
+            .one(db)
+            .await
+            .map_err(|e| PinRefusal::Db(e.to_string()))?
+            .ok_or(PinRefusal::NotFound(revision_id))?;
+        check_revision(&rev, project_id)
+    }
 }
 
 use axum::Router;
