@@ -16,7 +16,11 @@ edition.workspace = true
 # oxy-server depends back on this crate: `ctx.math` reaches it through the
 # `DecisionRuns` seam oxy-server installs.
 oxy-app-core = { workspace = true }         # AppState, the decision ports and seams
-oxy = { workspace = true }                  # database client, the compiled decision rows
+oxy-platform = { workspace = true }         # the database client
+# The compiled decision rows (`decision::compiled`): the control-schema path
+# resolution and the boundary's error.
+oxy-compile = { workspace = true }
+oxy-config = { workspace = true }
 oxy-decision = { path = "../decision" }     # the spec, the search, the scorer
 oxy-decision-wire = { workspace = true }    # the columnar batch codec, the backtest window
 oxy-simulation = { path = "../simulation" } # the scenario loop a candidate is scored over
@@ -71,7 +75,8 @@ url = { workspace = true }
 tempfile = { workspace = true }
 oxy-test-utils = { workspace = true }
 oxy-compile-runtime = { workspace = true }  # `no_runtime`: the compile ports a test host takes
-oxy-platform = { workspace = true }         # the harness installs the platform port
+# `oxy-server`'s port modules (`#[path]`) name the config adapter; dev-only.
+oxy = { workspace = true }
 oxy-cameras = { workspace = true }          # the shared harness names it
 serial_test = { workspace = true }
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }

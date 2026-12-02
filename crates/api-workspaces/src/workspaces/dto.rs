@@ -1,5 +1,5 @@
+use crate::api_types::{CommitEntry, ProjectBranch};
 use chrono::{DateTime, Utc};
-use oxy::api_types::{CommitEntry, ProjectBranch};
 use oxy_git::DirtyEntry;
 use oxy_git::github::types::SyncStatus;
 use serde::{Deserialize, Serialize};
@@ -227,7 +227,7 @@ pub struct WorkspaceGitStateResponse {
     pub protected_branches: Vec<String>,
 }
 
-// BranchType and ProjectBranch imported from oxy::api_types
+// BranchType and ProjectBranch come from `crate::api_types`
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct WorkspaceBranchesResponse {

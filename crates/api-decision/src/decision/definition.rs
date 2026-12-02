@@ -44,7 +44,7 @@ fn canonical(v: &Value) -> Value {
 /// Read and resolve `name` at `revision_id`. `Err` names what is wrong: not found, does not
 /// parse, or does not resolve against its control schema.
 pub async fn load(revision_id: Uuid, name: &str) -> Result<Definition, String> {
-    let found = oxy::config::resolve_decision_at(revision_id, name)
+    let found = crate::decision::compiled::resolve_decision_at(revision_id, name)
         .await
         .map_err(|e| format!("reading decision `{name}`: {e}"))?;
     let Some((row, control)) = found else {

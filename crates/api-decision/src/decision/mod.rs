@@ -16,6 +16,7 @@ pub mod builds;
 pub mod caps;
 pub mod codec;
 pub mod comparison;
+pub mod compiled;
 pub mod definition;
 pub mod detail;
 pub mod detail_airhouse;

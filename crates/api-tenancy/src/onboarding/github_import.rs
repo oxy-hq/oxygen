@@ -259,7 +259,7 @@ pub(super) async fn resolve_import_head(
 /// created there: the row's `path` names it for single-process mode and the
 /// CLI, which still read a working copy when one exists.
 fn project_dir(workspace_id: Uuid, subdir: Option<&Path>) -> PathBuf {
-    let root = oxy::adapters::workspace::workspace_root_path(workspace_id);
+    let root = oxy_shared::state_dir::workspace_root_path(workspace_id);
     match subdir {
         Some(sub) => root.join(sub),
         None => root,

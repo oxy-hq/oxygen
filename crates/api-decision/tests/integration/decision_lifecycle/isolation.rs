@@ -61,7 +61,7 @@ async fn child_entry() {
         other => panic!("unknown child mode {other}"),
     };
     // The parent's database: nextest's per-test URL is in the inherited environment.
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("the parent's database");
     isolation::child::run(executor(&db, &Arc::new(script)))

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use entity::prelude::Workspaces;
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy::adapters::workspace::workspace_root_path;
+use oxy_shared::state_dir::workspace_root_path;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, Condition, ConnectionTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;

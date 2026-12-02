@@ -1,5 +1,5 @@
-// Minimal API types needed by extracted crates (to avoid circular dependencies)
-// Full API layer is in oxy_cli
+//! The branch and commit shapes the workspace routes answer with. Moved here
+//! from `oxy::api_types` in domain S7: this crate is their only user.
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -70,39 +70,6 @@ fn default_branch_origin() -> BranchOrigin {
 pub type ProjectBranch = WorkspaceBranch;
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct RevisionInfoResponse {
-    pub base_sha: String,
-    pub head_sha: String,
-    pub current_revision: String,
-    pub latest_revision: String,
-    pub current_commit: String,
-    pub latest_commit: String,
-    /// Number of local commits not on origin. Drives the Push button's
-    /// enabled state and badge.
-    pub ahead_count: u64,
-    /// Number of origin commits not local. Drives the Pull button's enabled
-    /// state and badge.
-    pub behind_count: u64,
-    /// Number of working-tree changes (tracked + untracked + conflicted).
-    /// Drives the Commit button's visibility and the status pill's count.
-    pub uncommitted_count: u64,
-    /// True throughout the rebase/merge lifecycle — from the moment
-    /// `rebase-merge`/`rebase-apply`/`MERGE_HEAD` appears until `--continue`
-    /// or `--abort` clears it. Includes the "all conflicts staged but not yet
-    /// continued" window where HEAD is still detached, so the FE keeps the
-    /// Resolve UI active and the backend refuses pushes.
-    pub is_in_conflict: bool,
-    pub last_sync_time: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub remote_url: Option<String>,
-    /// Relative path from the git repository root to the workspace directory,
-    /// using forward slashes. `None` when the workspace is at the git root.
-    /// Used by the frontend to construct correct per-subfolder GitHub URLs.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub git_subfolder: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CommitEntry {
     pub hash: String,
     pub short_hash: String,
@@ -120,31 +87,3 @@ pub struct CommitEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on_remote: Option<bool>,
 }
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct RecentCommitsResponse {
-    pub commits: Vec<CommitEntry>,
-    pub has_more: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct WorkspaceResponse {
-    pub id: Uuid,
-    pub name: String,
-    pub role: Option<String>,
-    pub created_at: String,
-    pub updated_at: String,
-    pub workspace_info: Option<WorkspaceInfo>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct WorkspaceInfo {
-    pub id: Uuid,
-    pub name: String,
-    pub workspace_id: Uuid,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-/// Kept for internal backward compatibility — all external code should use [`WorkspaceInfo`].
-pub type ProjectInfo = WorkspaceInfo;

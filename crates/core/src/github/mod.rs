@@ -5,16 +5,7 @@ pub mod auth;
 
 pub use auth::*;
 
-use oxy_git::cli::CliGitClient;
 use oxy_shared::errors::OxyError;
-
-/// Construct the default git client.
-///
-/// All call sites that previously used `GitOperations` should migrate to
-/// this factory, then to an injected `GitClient` from app state.
-pub fn default_git_client() -> CliGitClient {
-    CliGitClient::new()
-}
 
 use oxy_git::github::workspace_token::{no_git_connection_error, token_lookup_needs_database};
 

@@ -370,35 +370,6 @@ pub fn create_sse_broadcast<T: std::fmt::Debug + Serialize + Clone>(
     }
 }
 
-pub fn create_sse_stream<T: Serialize>(
-    mut receiver: mpsc::Receiver<T>,
-) -> impl futures::Stream<Item = Result<Event, axum::Error>> {
-    stream! {
-        while let Some(item) = receiver.recv().await {
-            match serde_json::to_string(&item) {
-                Ok(json_data) => {
-                    yield Ok::<_, axum::Error>(
-                        Event::default()
-                            .event("message")
-                            .data(json_data)
-                    );
-                }
-                Err(e) => {
-                    tracing::error!("Failed to serialize data: {}", e);
-                    let error_event = serde_json::json!({
-                        "message": "Error serializing data"
-                    });
-                    yield Ok::<_, axum::Error>(
-                        Event::default()
-                            .event("error")
-                            .data(error_event.to_string())
-                    );
-                }
-            }
-        }
-    }
-}
-
 pub fn create_sse_stream_with_cancellation<T: Serialize>(
     mut receiver: mpsc::Receiver<T>,
     cancellation_token: CancellationToken,

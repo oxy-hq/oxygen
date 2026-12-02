@@ -146,7 +146,7 @@ impl OxyCompileDispatcher {
             .as_deref()
             .map(std::path::PathBuf::from)
             .unwrap_or_default();
-        let git = oxy::github::default_git_client();
+        let git = oxy_git::cli::CliGitClient::new();
         if branch != git.get_default_branch(&root).await
             && git.get_worktree_path(&root, branch).is_none()
         {

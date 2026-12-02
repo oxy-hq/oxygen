@@ -5,15 +5,16 @@ use reqwest::StatusCode;
 use tracing::{error, info};
 use uuid::Uuid;
 
+use crate::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use crate::authz;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::api_types::{BranchOrigin, BranchType, ProjectBranch};
-use oxy::{config::ConfigBuilder, github::default_git_client};
+use oxy::config::ConfigBuilder;
 use oxy_app_core::AppState;
 use oxy_app_core::sub_states::ServeProfile;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_origin::{OnMissing, Origin};
 use oxy_git::GitClient;
+use oxy_git::cli::CliGitClient;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use oxy_server_authz::role_guards::{OrgAdmin, ensure_org_admin_or_workspace_creator};
 
@@ -25,7 +26,7 @@ use super::ops::*;
 /// `GIT_REPOSITORY_URL` env var is treated as "remote configured" — cloud
 /// deployments inject the remote that way.
 pub async fn detect_git_mode(workspace_root: &std::path::Path) -> GitMode {
-    let git = default_git_client();
+    let git = CliGitClient::new();
     if !git.is_git_repo(workspace_root) {
         return GitMode::None;
     }
@@ -368,7 +369,7 @@ pub async fn build_workspace_details_response(
         ));
     }
 
-    let git = default_git_client();
+    let git = CliGitClient::new();
     let git_mode = detect_git_mode(workspace_root).await;
     let has_local_repo = !matches!(git_mode, GitMode::None);
 
@@ -543,7 +544,7 @@ pub async fn list_workspaces(
                         })
                         .await
                         .unwrap_or(None);
-                        let git = default_git_client();
+                        let git = CliGitClient::new();
                         let (remote, (sha, msg), updated_at) = tokio::join!(
                             git.get_remote_url(&dir),
                             git.get_branch_commit(&dir, "HEAD"),

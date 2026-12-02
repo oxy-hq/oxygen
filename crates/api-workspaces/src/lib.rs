@@ -32,6 +32,7 @@
 // exceed rustc's default query depth in the `--release` image build only.
 #![recursion_limit = "256"]
 
+mod api_types;
 pub mod apps;
 mod authz;
 pub mod workspace_members;

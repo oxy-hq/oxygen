@@ -297,7 +297,8 @@ pub(super) async fn resolve(
                 "the workspace has no compiled revision yet; retry once its compile lands".into(),
             )
         })?;
-    let (row, control) = match oxy::config::resolve_decision_at(revision, name).await {
+    let (row, control) = match crate::decision::compiled::resolve_decision_at(revision, name).await
+    {
         Ok(Some(rows)) => rows,
         Ok(None) => return Err(not_found(name)),
         Err(e) => return Err(internal("reading the decision", e.to_string())),

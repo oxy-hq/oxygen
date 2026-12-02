@@ -112,7 +112,7 @@ pub(super) async fn compiled_agent_counts(
         .iter()
         .filter_map(|w| w.current_revision_id)
         .collect();
-    let by_revision = match oxy::config::compiled_agent_counts(&revisions).await {
+    let by_revision = match super::agent_census::compiled_agent_counts(&revisions).await {
         Ok(counts) => counts,
         Err(e) => {
             tracing::warn!(error = %e, retryable = e.retryable(), "workspace agent counts unavailable");

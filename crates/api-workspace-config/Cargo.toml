@@ -41,7 +41,10 @@ reqwest = { workspace = true }
 urlencoding = { workspace = true }
 hex = { workspace = true }
 rand = { workspace = true }
+# `sse`: the streaming inspection answer.
+async-stream = { workspace = true }
 axum = { workspace = true }
+futures = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 garde = { workspace = true, features = ["full"] }
 serde = { workspace = true }

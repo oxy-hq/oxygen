@@ -79,7 +79,7 @@ pub(super) async fn set_published(db: &DatabaseConnection, w: &World, published:
 
 async fn guest_member(db: &DatabaseConnection, org: Uuid) {
     let guest = UserService::get_or_create_user(
-        oxy::database::client::establish_connection,
+        oxy_platform::db::establish_connection,
         &Identity {
             user_id: None,
             email: LOCAL_GUEST_EMAIL.to_string(),

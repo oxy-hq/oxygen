@@ -18,12 +18,12 @@
 //! Reads the API key from `UNIFI_API_KEY` — the same env var used by
 //! existing pokehouse-oxy `.env` files.
 
+use crate::apps_helpers;
 use axum::Json;
 use axum::extract::Path as AxumPath;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::apps_helpers;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;

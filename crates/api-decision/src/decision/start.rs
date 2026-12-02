@@ -255,7 +255,7 @@ type CompiledRows = (
 
 /// The compiled decision and its control schema, read from the compile boundary.
 async fn compiled(revision_id: Uuid, name: &str) -> Result<CompiledRows, StartError> {
-    match oxy::config::resolve_decision_at(revision_id, name).await {
+    match crate::decision::compiled::resolve_decision_at(revision_id, name).await {
         Ok(Some(rows)) => Ok(rows),
         Ok(None) => Err(not_found(name)),
         Err(e) => Err(StartError::Internal(format!(

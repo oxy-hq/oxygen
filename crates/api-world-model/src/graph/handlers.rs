@@ -17,8 +17,8 @@ use crate::runtime_pool::{
     ScanAndPool, ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WithState,
     WorkspacePath, build_connector, run_with_connector,
 };
+use crate::sse::create_sse_stream;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::utils::create_sse_stream;
 use oxy_workspace_runtime::scan_source::ErrorResponse;
 
 use super::source::*;

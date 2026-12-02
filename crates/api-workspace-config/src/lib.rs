@@ -50,6 +50,7 @@ pub mod database;
 pub mod integration;
 pub mod integrations;
 pub mod secrets;
+mod sse;
 pub mod sync;
 
 use axum::Router;

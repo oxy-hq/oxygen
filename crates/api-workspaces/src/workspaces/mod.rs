@@ -7,6 +7,7 @@
 //! - [`detached`]: what the surface does on a detached HEAD (no branch).
 //! - [`handlers`]: the HTTP handler functions themselves.
 
+mod agent_census;
 pub(crate) mod detached;
 mod dto;
 // `pub(crate)` so the router can name `handlers::list_workspaces` for the

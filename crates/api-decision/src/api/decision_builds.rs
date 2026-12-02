@@ -28,7 +28,7 @@ use crate::decision::start::StartError;
 /// The database and the org `project_id` belongs to; the same not-found as a decision that
 /// does not exist when the workspace is unknown.
 async fn open(project_id: Uuid, name: &str) -> Result<(DatabaseConnection, Uuid), Response> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| start_error(&StartError::Internal(format!("connecting: {e}"))))?;
     let org_id = workspaces::Entity::find_by_id(project_id)

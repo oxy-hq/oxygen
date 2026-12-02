@@ -8,11 +8,14 @@
 //! behavior. The hard `OxyError` cases are reserved for: (a) an
 //! integration is declared but its `*_var` secret cannot be resolved,
 //! and (b) the secrets storage itself errors.
+//!
+//! Moved here from `oxy::config` in domain S7: the world-model routes are
+//! their only callers.
 
 use oxy_shared::errors::OxyError;
 
-use crate::adapters::secrets::SecretsManager;
-use crate::config::model::{Config, IntegrationType};
+use oxy_config::model::{Config, IntegrationType};
+use oxy_platform::secrets::store::SecretsManager;
 
 /// Toast webhook secret + the list of restaurant GUIDs this workspace
 /// is authorized to accept. Returns `None` when no `toast` integration

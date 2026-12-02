@@ -1,7 +1,6 @@
 #![recursion_limit = "256"]
 
 pub mod adapters;
-pub mod api_types;
 pub mod config;
 pub mod connector;
 pub mod constants;

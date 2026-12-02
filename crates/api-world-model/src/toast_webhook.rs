@@ -29,6 +29,7 @@
 //! 2026-11-15. It publishes onto the feed whose read half is this crate's
 //! ([`crate::events`]).
 
+use crate::apps_helpers;
 use axum::body::Bytes;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -39,7 +40,6 @@ use entity::prelude::Workspaces;
 use hmac::{Hmac, KeyInit, Mac};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::apps_helpers;
 use oxy_config::local_workspace::resolve_local_workspace_path;
 use oxy_git::workspace_path::effective_workspace_path;
 use oxy_platform::db::establish_connection;

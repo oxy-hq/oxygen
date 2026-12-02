@@ -9,13 +9,16 @@
 //! One grouped query for a whole listing, so it takes revision ids rather than
 //! a manager: a listing has no request revision to pin, and building a manager
 //! per workspace to count rows would cost a config load each.
+//!
+//! Moved here from `oxy::config` in domain S7: the workspace card is its only
+//! reader.
 
 use std::collections::HashMap;
 
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
-use super::artifacts::ArtifactError;
+use oxy_config::artifacts::ArtifactError;
 
 /// The number of compiled agents in each of `revision_ids`. A revision that
 /// compiled none is absent from the map: the caller reads absence as zero.
@@ -33,7 +36,11 @@ pub async fn compiled_agent_counts(
         .filter(Column::RevisionId.is_in(revision_ids.to_vec()))
         .group_by(Column::RevisionId)
         .into_tuple()
-        .all(&super::compiled::conn().await?)
+        .all(
+            &oxy_platform::db::establish_connection()
+                .await
+                .map_err(|e| ArtifactError::Backend(e.to_string()))?,
+        )
         .await
         .map_err(|e| ArtifactError::Backend(e.to_string()))?;
     Ok(rows

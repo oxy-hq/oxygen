@@ -357,7 +357,7 @@ pub async fn inspect_database_handler(
             .await;
     });
 
-    Ok(Sse::new(oxy::utils::create_sse_stream(rx)))
+    Ok(Sse::new(crate::sse::create_sse_stream(rx)))
 }
 
 /// Fast schema-only discovery: returns `{ schema, table_count }` per schema.

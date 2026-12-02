@@ -12,12 +12,12 @@
 //! a listing scoped to the viewer's reach, and the places its instances map
 //! to (`GraphScope`).
 
+use crate::sse::create_sse_stream;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::sse::{KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
 use entity::workspace_members::WorkspaceRole;
-use oxy::utils::create_sse_stream;
 use uuid::Uuid;
 
 use super::enter_semantic_boundary;

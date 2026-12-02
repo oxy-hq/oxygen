@@ -1,11 +1,9 @@
 use std::path::PathBuf;
-pub mod apps_helpers;
 // The config model and its parsing moved to `oxy-config` in depth G1 (wave G,
 // G-DESIGN §3); re-exported here at the old `oxy::config::*` paths for one
 // release. `parser` and `test_expect` were private and stay so there.
 use garde::Validate;
 pub use oxy_config::{model, test_config};
-mod agent_census;
 /// Moved to `oxy_config::artifacts` in depth G4a; kept as a private path so
 /// this crate's modules name it unchanged.
 mod artifacts {
@@ -34,10 +32,8 @@ use std::fs;
 
 use oxy_shared::errors::OxyError;
 
-pub use agent_census::compiled_agent_counts;
 pub use builder::{ConfigBuilder, OnMissing};
 /// Decision models at a revision, read from compiled rows only (never a working copy).
-pub use compiled::{list_decisions_at, resolve_decision_at};
 pub use context_graph::{ContextGraphSources, GraphArtifact};
 pub use manager::{ConfigManager, DiskSlot, Origin, ReadOnly, ResolveWorkspaceFile, WorkingCopy};
 pub use naming::artifact_name;

@@ -18,9 +18,6 @@ use crate::config::resolve_local_workspace_path;
 use crate::database::client::establish_connection;
 use oxy_shared::errors::OxyError;
 
-/// `oxy_shared::state_dir`'s since domain S7-2; re-exported at its old path.
-pub use oxy_shared::state_dir::workspace_root_path;
-
 // The working copy `(workspace, branch)` resolves to: `oxy_git::workspace_path`'s
 // since depth G3a (wave G).
 use oxy_git::workspace_path::effective_workspace_path;

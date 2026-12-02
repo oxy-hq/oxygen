@@ -201,7 +201,7 @@ pub async fn start_server_and_web_app(
 
     // Ensure `$OXY_STATE_DIR/workspaces/` exists, migrating the legacy
     // "projects" directory on first boot. The canonical on-disk layout is
-    // owned by `oxy::adapters::workspace::workspace_root_path`.
+    // owned by `oxy_shared::state_dir::workspace_root_path`.
     {
         let state = get_state_dir();
         let legacy = state.join("projects");

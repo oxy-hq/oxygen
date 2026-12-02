@@ -21,7 +21,7 @@ use std::path::Path;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use oxy::github::default_git_client;
+use oxy_git::cli::CliGitClient;
 use oxy_git::{DetachedHead, GitClient};
 
 /// `code` of the refusal body. The frontend keys on it to show the message.
@@ -70,7 +70,7 @@ impl IntoResponse for GitRefusal {
 /// it: the `active_branch` name (the label when detached) and, only when
 /// detached, the short sha — so the frontend never has to parse the label.
 pub(super) async fn active_head(root: &Path, default_branch: &str) -> (String, Option<String>) {
-    match default_git_client().head_state(root).await {
+    match CliGitClient::new().head_state(root).await {
         Ok(head) => {
             let label = head.label();
             (label, head.into_branch().err().map(|d| d.short_sha))

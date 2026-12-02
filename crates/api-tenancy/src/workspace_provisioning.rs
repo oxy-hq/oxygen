@@ -27,8 +27,8 @@ use std::path::{Path, PathBuf};
 use axum::http::StatusCode;
 use entity::prelude::Workspaces;
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy::adapters::workspace::workspace_root_path;
 use oxy_platform::db::establish_connection;
+use oxy_shared::state_dir::workspace_root_path;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Set,
 };

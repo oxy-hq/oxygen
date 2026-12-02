@@ -49,6 +49,7 @@
 // exceed rustc's default query depth in the `--release` image build only.
 #![recursion_limit = "256"]
 
+mod apps_helpers;
 mod camera_bridge;
 pub mod cohort;
 mod competitors;
@@ -59,6 +60,7 @@ mod foot_traffic_seed;
 pub mod graph;
 mod llm_proxy;
 mod runtime_pool;
+mod sse;
 mod state;
 // `pub` for its compile-boundary integration test, which drives
 // `load_toast_config` directly.
