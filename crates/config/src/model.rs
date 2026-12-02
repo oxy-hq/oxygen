@@ -1962,34 +1962,6 @@ pub struct DateRangeFilter {
     pub to: Value,
 }
 
-impl DateRangeFilter {
-    #[allow(dead_code)]
-    fn resolve_date_value(value: &Value) -> Result<Value, oxy_shared::errors::OxyError> {
-        match value {
-            Value::String(s) => {
-                let resolved = Self::parse_relative_date(s)?;
-                Ok(Value::String(resolved))
-            }
-            other => Ok(other.clone()),
-        }
-    }
-
-    #[allow(dead_code)]
-    fn parse_relative_date(expr: &str) -> Result<String, oxy_shared::errors::OxyError> {
-        use chrono::Utc;
-
-        // Try parsing with chrono-english for natural language dates
-        match chrono_english::parse_date_string(expr, Utc::now(), chrono_english::Dialect::Us) {
-            Ok(datetime) => Ok(datetime.to_rfc3339()),
-            Err(_) => {
-                // If chrono-english can't parse it, assume it's already a valid datetime string
-                // and return it as-is
-                Ok(expr.to_string())
-            }
-        }
-    }
-}
-
 /// Enum representing different filter types with their appropriate value types
 #[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema, ToSchema)]
 #[garde(context(ValidationContext))]

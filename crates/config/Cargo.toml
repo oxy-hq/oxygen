@@ -20,7 +20,6 @@ oxy-airlayer-compat = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
-chrono-english = { workspace = true }
 http = { workspace = true }
 garde = { workspace = true, features = ["full"] }
 humantime = { workspace = true }
