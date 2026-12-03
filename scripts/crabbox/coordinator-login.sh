@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the laptop, once per laptop. Optional. Points the crabbox CLI at the team's Crabbox coordinator
 # (https://crabbox.ops.oxy.tech) and signs you in with GitHub, so that each box you lease is recorded there
-# and the portal shows it with its load, memory and disk. See scripts/crabbox/coordinator.md.
+# and the portal shows it with its load, memory and disk. See scripts/crabbox/README.md, "Set up once".
 #
 # Nothing else changes: this laptop still creates and deletes its boxes with its own AWS session, and
 # when the coordinator cannot be reached every crabbox command prints a warning and carries on.
@@ -46,7 +46,7 @@ fi
 
 # THE ORDER MATTERS. `crabbox login` writes the mode in effect into your user config, and Crabbox's default
 # mode is `managed`, in which the coordinator creates the box. Ours must not: a box it creates cannot join
-# the private network (infrastructure repo, docs/crabbox.md, "The coordinator"), and it has no AWS
+# the private network in Crabbox 0.84.0, and it has no AWS
 # permission to create one anyway. So the mode is set to `registered` first, and login then keeps it.
 crabbox config set-broker --url "$url" --mode registered
 

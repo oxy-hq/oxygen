@@ -14,7 +14,7 @@
 # target/ from the box's /work/oxygen-internal the first time; runs `just <recipe>` there over plain
 # ssh. Output streams back and rjust exits with the recipe's exit code. The recipes take the build
 # lease (scripts/build-lease.py), so sessions queue for OXY_BUILD_SLOTS slots on the box.
-# See "One box for all your worktrees" in scripts/crabbox/README.md.
+# See "One box for all your worktrees" in .claude/skills/crabbox-remote-build/SKILL.md.
 #
 #   RJUST_SLUG=<slug>          the box (default: <user>-shared)
 #   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default 2; the crabbox skill says why)

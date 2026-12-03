@@ -1,6 +1,6 @@
 # Keeps the Crabbox build cache fresh: the target/ and ~/.cargo a new box restores from
-# s3://oxy-playground-crabbox-cache/oxygen-internal/ before it builds (scripts/crabbox/README.md,
-# .claude/skills/crabbox-remote-build/SKILL.md "The build cache").
+# s3://oxy-playground-crabbox-cache/oxygen-internal/ before it builds
+# (.claude/skills/crabbox-remote-build/SKILL.md "The build cache").
 #
 # Why on every push to main: a cache goes stale in hours, not days. Measured 2026-12-02 over the 108
 # merges after one cache: 70 of the 84 workspace crates in oxy-server's graph were dirty 4.8 hours

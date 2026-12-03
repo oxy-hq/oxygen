@@ -36,7 +36,7 @@ slug_has_box() { awk -v slug="$1" '$1 == slug { found = 1 } END { exit !found }'
 CRABBOX_CONTROL_URL=${CRABBOX_CONTROL_URL:-https://headscale.ops.oxy.tech}
 CRABBOX_TAILNET_DOMAIN=tailnet.oxy.tech
 # The pre-auth key a box joins with, made by hand in Headscale and kept in SSM, as the dev and prod subnet
-# routers' keys are (infrastructure repo, docs/crabbox.md): tag:crabbox, reusable, ephemeral, 90 days.
+# routers' keys are (infrastructure repo, docs/manual-secrets.md): tag:crabbox, reusable, ephemeral, 90 days.
 # Crabbox puts it in the box's user data, where any code on the box can read it. Accepted (2026-12-02): a
 # device that joins with it gets only tag:crabbox, which the policy lets open no connection, and which
 # members reach on 22, 2222 and 3000 only. Rotate it if a box may have run something hostile.
