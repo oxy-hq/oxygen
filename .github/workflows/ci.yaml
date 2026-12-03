@@ -799,6 +799,33 @@ jobs:
       - name: deploy-metrics.ts self-test
         run: node .github/scripts/deploy-metrics.ts --self-test
 
+  # QUICK CHECKS: every check that is seconds of work, on ONE runner.
+  #
+  # The RunsOn licence meters one launch per job, the same for 15 seconds as
+  # for an hour (internal-docs/ci-runners.md, "The licence"). Until 2026-12-02
+  # these were five jobs -- `code-metrics`, `cargo-fmt`, `crate-layering`,
+  # `canary-zoo` here and `trivy` in security-scan.yaml -- each 15-40s, nearly
+  # all of it checkout and setup around a few seconds of checking, and on a
+  # Rust PR all five launched on every push. Now each check is a step behind
+  # its own `changesets` filter, exactly as it was gated as a job.
+  #
+  # Every step runs `!cancelled()`, so a red check never hides the next one:
+  # the job is red when any is, and the red step names which.
+  #
+  # `cargo-test` (the required status) reads the LAYERING STEP's outcome
+  # (`outputs.layering`), not this job's result: a red layering check fails
+  # the required status, as `crate-layering` did, while a metrics offender, a
+  # stale zoo copy or a leaked secret fails only this job, as each did on its
+  # own. Trivy runs on every CI run, so this job does too; it no longer runs on
+  # a draft, because `changesets` skips drafts and nothing else of CI runs
+  # there either.
+  #
+  # Trivy's permissions: the job drops the workflow's write grants to the
+  # read-only pair security-scan.yaml had, so the third-party scanner never
+  # holds a token that can write.
+  #
+  # THE METRICS STEP:
+  #
   # Did this change add a complexity offender, or make an existing one worse?
   #
   # This job is what lets internal-docs/backend-architecture.md say its size and
@@ -831,30 +858,79 @@ jobs:
   # `allow`: that decision was about per-site warnings on existing code and it
   # stands — nothing here reports on the debt. The only claim this job makes is
   # the narrow one, that a change ADDED some.
-  code-metrics:
-    name: Code metrics (no new complexity offenders)
+  quick-checks:
+    name: Quick checks (Trivy, rustfmt, crate layering, code metrics, canary zoo)
     needs: [changesets]
+    permissions:
+      contents: read
+      actions: read
     concurrency:
-      group: code-metrics-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+      group: quick-checks-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
       cancel-in-progress: true
-    # One filter, `code-metrics`, which mirrors bca.toml's `paths`. Not the
-    # union of oxy/web-app/sdk/ci-scripts this started as: that missed
-    # `scripts/*.py`, `scripts/*.sh` and `scripts/ci/*.py`, all of which bca
-    # scans, so a PR touching only those would have been skipped-green.
-    if: |
-      inputs.agentic_only != true &&
-      needs.changesets.outputs.code-metrics == 'true'
+    if: inputs.agentic_only != true
     runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
-    # A 16 MB download and a ~3s scan. 10m is hang insurance.
-    timeout-minutes: 10
+    # Each check is seconds; Trivy's DB download is the long pole. 20m is what
+    # the Trivy job had: a stuck DB download should not bill more.
+    timeout-minutes: 20
+    outputs:
+      # success, failure, or skipped when neither `oxy` nor `crate-layering`
+      # fired. Empty only when the job never reached the step (no runner, or a
+      # cancel), which `cargo-test` reads as this job's own result.
+      layering: ${{ steps.layering.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The gate diffs against the base branch, and a shallow clone has no
-          # base to diff against — `--changed-only` would then fail the job
-          # rather than resolve an empty set, which is the right failure but a
-          # useless one.
-          fetch-depth: 0
+          # Full history only for the metrics gate, which diffs against the
+          # base branch: a shallow clone has no base to diff against, and
+          # `--changed-only` would then fail rather than resolve an empty set
+          # (the right failure, but a useless one). Every other step reads the
+          # working tree. Strings, not numbers: `cond && 0 || 1` is always 1,
+          # because 0 is falsy in an expression, and the first push of this job
+          # shipped exactly that (a shallow clone, and the gate failing on it).
+          fetch-depth: ${{ needs.changesets.outputs.code-metrics == 'true' && '0' || '1' }}
+
+      # THE RUST STEPS: rustfmt, and the dependency-direction rules
+      # (internal-docs/backend-architecture.md, crates/agentic/CLAUDE.md) with
+      # the tier and depth ratchets (internal-docs/crate-tiers.md). What fails
+      # the layering check is decided in scripts/ci/crate-layers.toml, not here
+      # -- including the rule that a new crate under crates/agentic/ must be
+      # placed in a layer, since an unplaced crate is an unchecked one.
+      #
+      # Layering is not a step in `cargo-clippy`, where it started: there, the
+      # only way for an edit to the rules to run it was to put the rules on the
+      # `oxy` filter, and `oxy` also runs Build oxy, the test archive and
+      # partitions and the USD-priced agentic suite (PR #4502: one number in
+      # crate-layers.toml, the whole Rust and browser suite). It needs `cargo
+      # metadata --no-deps` and nothing else, so no compile, cache, sccache or
+      # DuckDB. Gated on `oxy` too, so every Rust or manifest change runs it.
+      # rustfmt is here rather than in the heavy check job so a formatting
+      # failure gives a fast, isolated signal and never masks clippy.
+      #
+      # rust-toolchain.toml pins the channel, so any other version would make
+      # rustup fetch the pinned one anyway.
+      - name: Prep Rust (cargo, rustfmt)
+        if: ${{ !cancelled() && (needs.changesets.outputs.oxy == 'true' || needs.changesets.outputs.crate-layering == 'true') }}
+        uses: dtolnay/rust-toolchain@1.100.0 # keep in step with rust-toolchain.toml
+        with:
+          components: rustfmt
+      - name: cargo fmt --all --check
+        if: ${{ !cancelled() && needs.changesets.outputs.oxy == 'true' }}
+        run: cargo fmt --all --check
+      # The self-test runs first and costs milliseconds: a checker broken into
+      # always-passing is the one failure the real run cannot report about
+      # itself. python3 is installed rather than asserted, as in the metrics
+      # steps.
+      - name: Crate layering
+        id: layering
+        if: ${{ !cancelled() && (needs.changesets.outputs.oxy == 'true' || needs.changesets.outputs.crate-layering == 'true') }}
+        run: |
+          set -euo pipefail
+          command -v python3 >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3; }
+          python3 --version
+          python3 scripts/ci/check-crate-layering.py --self-test
+          python3 scripts/ci/check-crate-layering.py
+
+      # THE METRICS STEPS (see the job's comment).
       # The installer's path is never interpolated into the shell: it prints it,
       # this reads it. It exits 1 on a digest mismatch, and bca exits 2 on a new
       # or worsened offender and 1 on a tool error — each of those fails the job
@@ -875,6 +951,7 @@ jobs:
       # contract, and the symptom of its absence here would be this step failing
       # for a reason that has nothing to do with the code under test.
       - name: Code-health worklist self-test
+        if: ${{ !cancelled() && needs.changesets.outputs.code-metrics == 'true' }}
         run: |
           set -euo pipefail
           command -v python3 >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3; }
@@ -885,6 +962,7 @@ jobs:
           python3 scripts/ci/codehealth-apply.py --self-test
 
       - name: No new or worsened offenders in this diff
+        if: ${{ !cancelled() && needs.changesets.outputs.code-metrics == 'true' }}
         env:
           # Set on pull_request runs only; the push event's previous sha covers
           # merges to main. Through env, never inline in the script.
@@ -922,6 +1000,125 @@ jobs:
           else
             "$bin" check --changed-only --since "$base" --github-annotations
           fi
+
+      # THE CANARY ZOO STEPS: two of the assertions in `platform-canary`'s own
+      # vitest files, restated in shell. The canary bundles its own copy of the
+      # zoo fixture, because an Oxy Function bundle cannot read outside itself;
+      # `shape-zoo-sync.test.ts` asserts the copy and its digest match and
+      # `manifest.test.ts` asserts the function timeout is sized for
+      # `shape_zoo`. `canary-tests` below runs those files themselves; these
+      # steps keep the two checks that guard the fixture on a path with no
+      # install, so a stale copy fails in seconds and even when the canary's
+      # own toolchain cannot be installed. Plain shell on purpose: a pnpm
+      # install to make two file comparisons and read one JSON field would cost
+      # more than everything it is guarding.
+      - name: Zoo copy and digest match the fixture
+        if: ${{ !cancelled() && needs.changesets.outputs.canary-zoo == 'true' }}
+        run: |
+          set -euo pipefail
+          fixture=fixtures/data-shapes/zoo.json
+          sync="run node scripts/data-shapes/sync-canary-zoo.mjs from the repo root"
+          want="$(sha256sum "$fixture" | cut -d " " -f 1)"
+          # Two consumers carry a byte copy, for the same reason: neither can
+          # read the fixture when it needs it (the canary's bundle is
+          # self-contained; `@oxy-hq/sdk/testing` runs from the installed
+          # package). The sync script writes both; this checks both.
+          for dir in customer-apps/examples/platform-canary/functions sdk/typescript/src/testing; do
+            copy="$dir/shape-zoo.json"
+            digest="$dir/shape-zoo-sha256.ts"
+            if ! cmp -s "$fixture" "$copy"; then
+              echo "::error file=$copy::stale zoo copy: it differs from $fixture. To fix, $sync"
+              diff -u "$fixture" "$copy" || true
+              exit 1
+            fi
+            got="$(grep -oE "[0-9a-f]{64}" "$digest" | head -n 1)"
+            if [ "$want" != "$got" ]; then
+              echo "::error file=$digest::stale ZOO_SHA256: it is $got, the fixture hashes to $want. To fix, $sync"
+              exit 1
+            fi
+            echo "zoo copy and digest in $dir match $fixture ($want)"
+          done
+      - name: Canary timeout is sized for the zoo
+        if: ${{ !cancelled() && needs.changesets.outputs.canary-zoo == 'true' }}
+        run: |
+          set -euo pipefail
+          manifest=customer-apps/examples/platform-canary/oxy-app.json
+          # `shape_zoo` is in `ALL_STEPS`, so an unset `CANARY_STEPS` runs it,
+          # and it sends one statement per zoo case — about 200, all sequential.
+          # Under this floor a real run dies on the timeout instead of naming
+          # the case that differs, and the pager fingerprints a timeout rather
+          # than `canary step shape_zoo failed: …`.
+          floor=180
+          if ! command -v jq >/dev/null 2>&1; then
+            echo "::error file=$manifest::jq is missing on this runner, so the canary timeout floor went unchecked. Install jq or restate the check without it — do not drop it."
+            exit 1
+          fi
+          got="$(jq -r '.functions.canary.timeoutSeconds // "absent"' "$manifest")"
+          case "$got" in
+            '' | *[!0-9]*)
+              echo "::error file=$manifest::functions.canary.timeoutSeconds is \"$got\"; it must be an integer of at least ${floor}s. See functions/manifest.test.ts for why."
+              exit 1
+              ;;
+          esac
+          if [ "$got" -lt "$floor" ]; then
+            echo "::error file=$manifest::functions.canary.timeoutSeconds is ${got}s, under the ${floor}s shape_zoo needs. See functions/manifest.test.ts for why."
+            exit 1
+          fi
+          echo "canary timeoutSeconds is ${got}s (floor ${floor}s)"
+
+      # THE TRIVY STEPS, moved from security-scan.yaml on 2026-12-02, which
+      # had merged its two scans into one job the same day. On every CI run.
+      # The vulnerability scan never fails the job (exit-code 0); the secret
+      # scan does, and runs whatever the first scan found. The push run on
+      # main also seeds the Trivy binary cache, the only ref every PR can
+      # restore from (see .github/actions/setup-trivy). The public mirror gets
+      # no scan of its own: every commit it receives was scanned here first.
+      - name: Set up Trivy
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/setup-trivy
+
+      - name: Run Trivy vulnerability scanner (filesystem)
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          # JSON, rendered below into counts and a fixable-first table.
+          format: json
+          output: trivy-vuln-results.json
+
+      - name: Publish vulnerability results to workflow summary
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/ci/trivy-summary.py trivy-vuln-results.json --kind vuln \
+            --title "Dependency vulnerabilities (CRITICAL, HIGH)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run Trivy secret scanner
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: "1"
+          # localhost+2-key.pem is a mkcert local-dev TLS cert (not a real secret).
+          # .env.example files contain placeholder values, not real credentials.
+          skip-files: "localhost+2-key.pem,localhost+2.pem,**/.env.example"
+          trivyignores: .trivyignore.yaml
+          # JSON, rendered below as file / line / rule — never the match.
+          format: json
+          output: trivy-secret-results.json
+
+      - name: Publish secret scan results to workflow summary
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/ci/trivy-summary.py trivy-secret-results.json --kind secret \
+            --title "Secret scan" >> "$GITHUB_STEP_SUMMARY"
 
   # Lints that catch bugs, and only those. Formatting is `fmt-web`'s business
   # and is applied on commit; this job never asks how code looks.
@@ -1014,160 +1211,6 @@ jobs:
       - name: Review pipeline self-test
         run: node --test 'scripts/review/src/*.test.ts' 'scripts/roadmap/*.test.ts'
 
-  cargo-fmt:
-    name: Format cargo (rustfmt --check)
-    needs: [changesets]
-    concurrency:
-      group: cargo-fmt-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
-      cancel-in-progress: true
-    # Own quick job (not folded into the heavy check/test matrix) so a formatting
-    # failure gives a fast, isolated signal and never masks the clippy/nextest run.
-    if: |
-      inputs.agentic_only != true &&
-      needs.changesets.outputs.oxy == 'true' &&
-      !(github.event_name == 'push' &&
-        github.ref == 'refs/heads/main' &&
-        startsWith(github.event.head_commit.message, 'chore: release')) &&
-      github.event.pull_request.draft != true &&
-      (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release/'))
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
-    # rustfmt --check on the whole workspace is seconds; 10m is pure hang insurance.
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Prep Rust (rustfmt)
-        uses: dtolnay/rust-toolchain@1.100.0 # keep in step with rust-toolchain.toml
-        with:
-          components: rustfmt
-      - name: cargo fmt --all --check
-        run: cargo fmt --all --check
-
-  # The dependency-direction rules (internal-docs/backend-architecture.md,
-  # crates/agentic/CLAUDE.md) and the tier and depth ratchets
-  # (internal-docs/crate-tiers.md). What fails it is decided in
-  # scripts/ci/crate-layers.toml, not here — including the rule that a new crate
-  # under crates/agentic/ must be placed in a layer, since an unplaced crate is
-  # an unchecked one.
-  #
-  # Its own job, not a step in `cargo-clippy` where it started: there, the only
-  # way for an edit to the rules to run it was to put the rules on the `oxy`
-  # filter, and `oxy` also runs Build oxy, the test archive and partitions and
-  # the USD-priced agentic suite (PR #4502: one number in crate-layers.toml, the
-  # whole Rust and browser suite). The check needs `cargo metadata --no-deps`
-  # and nothing else, so no compile, cache, sccache or DuckDB. Gated on `oxy`
-  # too, so every Rust or manifest change still runs it.
-  #
-  # The fleet's 2x shape, named inline like every small job (see the header);
-  # this job is seconds long.
-  crate-layering:
-    name: Crate layering (dependency direction, tiers, depth)
-    needs: [changesets]
-    concurrency:
-      group: crate-layering-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
-      cancel-in-progress: true
-    if: |
-      inputs.agentic_only != true && (
-        needs.changesets.outputs.oxy == 'true' ||
-        needs.changesets.outputs.crate-layering == 'true'
-      )
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
-    # `cargo metadata --no-deps` and two Python scripts: seconds. 10m is hang insurance.
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Only for `cargo metadata`; rust-toolchain.toml pins the channel, so
-      # any other version would make rustup fetch the pinned one anyway.
-      - name: Prep Rust (cargo only)
-        uses: dtolnay/rust-toolchain@1.100.0 # keep in step with rust-toolchain.toml
-      # The self-test runs first and costs milliseconds: a checker broken into
-      # always-passing is the one failure the real run cannot report about
-      # itself. python3 is installed rather than asserted, as in code-metrics.
-      - name: Crate layering
-        run: |
-          set -euo pipefail
-          command -v python3 >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3; }
-          python3 --version
-          python3 scripts/ci/check-crate-layering.py --self-test
-          python3 scripts/ci/check-crate-layering.py
-
-  canary-zoo:
-    name: Canary shape zoo (fixture drift)
-    needs: [changesets]
-    # Two of the assertions in `platform-canary`'s own vitest files, restated in
-    # shell. The canary bundles its own copy of the zoo fixture, because an Oxy
-    # Function bundle cannot read outside itself; `shape-zoo-sync.test.ts`
-    # asserts the copy and its digest match and `manifest.test.ts` asserts the
-    # function timeout is sized for `shape_zoo`. `canary-tests` below runs
-    # those files themselves; this job keeps the two checks that guard the
-    # fixture on a path with no install, so a stale copy fails in seconds and
-    # even when the canary's own toolchain cannot be installed.
-    # Plain shell on purpose: a pnpm install to make two file comparisons and
-    # read one JSON field would cost more than everything it is guarding.
-    if: |
-      inputs.agentic_only != true &&
-      needs.changesets.outputs.canary-zoo == 'true' &&
-      !(github.event_name == 'push' &&
-        github.ref == 'refs/heads/main' &&
-        startsWith(github.event.head_commit.message, 'chore: release')) &&
-      github.event.pull_request.draft != true &&
-      (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release/'))
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
-    # Two file comparisons and a JSON field read; 10m is pure hang insurance.
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Zoo copy and digest match the fixture
-        run: |
-          set -euo pipefail
-          fixture=fixtures/data-shapes/zoo.json
-          sync="run node scripts/data-shapes/sync-canary-zoo.mjs from the repo root"
-          want="$(sha256sum "$fixture" | cut -d " " -f 1)"
-          # Two consumers carry a byte copy, for the same reason: neither can
-          # read the fixture when it needs it (the canary's bundle is
-          # self-contained; `@oxy-hq/sdk/testing` runs from the installed
-          # package). The sync script writes both; this checks both.
-          for dir in customer-apps/examples/platform-canary/functions sdk/typescript/src/testing; do
-            copy="$dir/shape-zoo.json"
-            digest="$dir/shape-zoo-sha256.ts"
-            if ! cmp -s "$fixture" "$copy"; then
-              echo "::error file=$copy::stale zoo copy: it differs from $fixture. To fix, $sync"
-              diff -u "$fixture" "$copy" || true
-              exit 1
-            fi
-            got="$(grep -oE "[0-9a-f]{64}" "$digest" | head -n 1)"
-            if [ "$want" != "$got" ]; then
-              echo "::error file=$digest::stale ZOO_SHA256: it is $got, the fixture hashes to $want. To fix, $sync"
-              exit 1
-            fi
-            echo "zoo copy and digest in $dir match $fixture ($want)"
-          done
-      - name: Canary timeout is sized for the zoo
-        run: |
-          set -euo pipefail
-          manifest=customer-apps/examples/platform-canary/oxy-app.json
-          # `shape_zoo` is in `ALL_STEPS`, so an unset `CANARY_STEPS` runs it,
-          # and it sends one statement per zoo case — about 200, all sequential.
-          # Under this floor a real run dies on the timeout instead of naming
-          # the case that differs, and the pager fingerprints a timeout rather
-          # than `canary step shape_zoo failed: …`.
-          floor=180
-          if ! command -v jq >/dev/null 2>&1; then
-            echo "::error file=$manifest::jq is missing on this runner, so the canary timeout floor went unchecked. Install jq or restate the check without it — do not drop it."
-            exit 1
-          fi
-          got="$(jq -r '.functions.canary.timeoutSeconds // "absent"' "$manifest")"
-          case "$got" in
-            '' | *[!0-9]*)
-              echo "::error file=$manifest::functions.canary.timeoutSeconds is \"$got\"; it must be an integer of at least ${floor}s. See functions/manifest.test.ts for why."
-              exit 1
-              ;;
-          esac
-          if [ "$got" -lt "$floor" ]; then
-            echo "::error file=$manifest::functions.canary.timeoutSeconds is ${got}s, under the ${floor}s shape_zoo needs. See functions/manifest.test.ts for why."
-            exit 1
-          fi
-          echo "canary timeoutSeconds is ${got}s (floor ${floor}s)"
-
   canary-tests:
     name: Canary unit tests and typecheck
     needs: [changesets]
@@ -1176,10 +1219,10 @@ jobs:
     # digest, and the manifest timeout floor — plus its two tsconfigs. The
     # canary carries its own pnpm-workspace.yaml, so it is outside the root
     # workspace `vitest` and `lint:ts` walk, and until this job nothing ran
-    # them: `canary-zoo` above restates two of the assertions in shell, this
+    # them: `quick-checks` above restates two of the assertions in shell, this
     # job runs the files. Installed from the canary's own lockfile, in its
     # directory, the way `oxyc publish` does.
-    # Gated on the same filter as `canary-zoo`: the canary's directory and the
+    # Gated on the same filter as the zoo steps: the canary's directory and the
     # zoo fixture it copies.
     if: |
       inputs.agentic_only != true &&
@@ -1294,8 +1337,8 @@ jobs:
           # `[lints] workspace = true`, and Cargo cannot make that the
           # default — a new crate without it lints clean with every rule off.
           python3 scripts/ci/verify-workspace-lints.py
-          # The crate-layering check used to run here and is now its own job
-          # (`crate-layering` above), gated on its own filter, so a PR editing
+          # The crate-layering check used to run here and is now a step of
+          # `quick-checks` above, gated on its own filter, so a PR editing
           # only its rules no longer pays for this job and everything else on `oxy`.
           # What fails this step is decided in the root Cargo.toml, not here:
           # `[workspace.lints]` names the bug-shaped lints that are errors
@@ -1788,16 +1831,24 @@ jobs:
           cargo nextest archive "${scope[@]}" --archive-file nextest-archive.tar.zst --timings
           ls -lh nextest-archive.tar.zst
 
-          # One partition per ~1,600 tests, at most 10. Sized by count rather
-          # than by a fixed share of the suite. Measured on run 46247785526
-          # (2026-11-29): 15,243 tests on 4 partitions was 3,811 each and 217s
-          # of `Run tests` per partition. `--partition slice:` deals tests
-          # round-robin across every binary, so that time scales near-linearly
-          # with the share: 10 partitions of ~1,525 should take ~90s. The cap
-          # is what bounds the fan-out; each partition pays ~1 minute of fixed
-          # setup (containers, checkout, restore), so past ~10 the fixed cost
-          # is most of the job. Counted after nextest's default-filter, from
-          # the binaries just built.
+          # One partition per ~3,200 tests, at most 5, each on the 8x shape.
+          # Sized by count rather than by a fixed share of the suite.
+          #
+          # The RunsOn licence meters one launch per job, so the partition
+          # count is a price as well as a speed (internal-docs/ci-runners.md,
+          # "The licence"). From 2026-11-29 to 2026-12-02 this was ~1,600
+          # tests per 4x partition, at most 10: a third of every fleet launch.
+          # Measured over 69 partitions (2026-12-02): `Run tests` took ~125s
+          # whatever the count, and the job ~188s, so ~60s of every partition
+          # was fixed setup (containers 23s, archive 15s, checkout 9s) that
+          # bought no testing. Half the partitions on twice the cores runs the
+          # same tests per core; what does not scale with cores is the
+          # `serial-db` and `db-per-test` groups (.config/nextest.toml), which
+          # are per partition, so their share of a partition doubles. The
+          # measured cost of that is in ci-runners.md. `--partition slice:`
+          # deals tests round-robin across every binary, so every partition
+          # gets an even share of each group. Counted after nextest's
+          # default-filter, from the binaries just built.
           tests=$(cargo nextest list "${scope[@]}" --message-format json 2>/dev/null |
             jq '[.["rust-suites"][].testcases[] | select(.["filter-match"].status == "matches")] | length')
           # Never a real answer here: `always-test` alone puts thousands of
@@ -1809,9 +1860,9 @@ jobs:
             echo "::error::archive built but 0 tests counted; has the 'nextest list' JSON shape changed?"
             exit 1
           fi
-          count=$(( (tests + 1599) / 1600 ))
+          count=$(( (tests + 3199) / 3200 ))
           (( count < 1 )) && count=1
-          (( count > 10 )) && count=10
+          (( count > 5 )) && count=5
           echo "$tests tests in $count partition(s)"
           {
             echo "### Rust test archive"
@@ -1928,13 +1979,16 @@ jobs:
       fail-fast: false
       matrix:
         partition: ${{ fromJSON(needs.cargo-test-archive.outputs.partitions) }}
+    # 8x: half as many partitions, each twice the cores (see the sizing
+    # comment in `cargo-test-archive`). 32 GiB also holds the four service
+    # containers with room to spare.
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
-      (vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_4X_SPOT) ||
-      vars.CI_RUST_RUNNER_4X ||
-      'warp-ubuntu-latest-arm64-4x' }}
-    # A tenth of a ~16-minute suite (~90s measured at 10 partitions) plus
-    # setup; 30m kills a hang.
+      (vars.CI_RUST_RUNNER_8X != '' && vars.CI_RUST_RUNNER_8X_SPOT) ||
+      vars.CI_RUST_RUNNER_8X ||
+      'warp-ubuntu-latest-arm64-8x' }}
+    # A fifth of the suite (~2-3 minutes of `Run tests`) plus setup; 30m
+    # kills a hang.
     timeout-minutes: 30
     env:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -2252,13 +2306,14 @@ jobs:
 
   # The status branch protection requires. It used to be the test leg of
   # `cargo-check-and-test`'s matrix; its name is kept so the rule still binds.
-  # Skipped exactly when that job AND `crate-layering` are (no Rust change and
-  # no edit to the layering rules). It runs for `crate-layering` alone because
-  # a PR editing only the rules runs nothing else Rust-shaped, and a red
-  # layering result should land on this status, not only on its own.
+  # Skipped exactly when that job AND the layering step of `quick-checks` are
+  # (no Rust change and no edit to the layering rules). It runs for the
+  # layering step alone because a PR editing only the rules runs nothing else
+  # Rust-shaped, and a red layering result should land on this status, not
+  # only on its own.
   cargo-test:
     name: Format cargo, check & test (test)
-    needs: [cargo-check-and-test, cargo-test-archive, cargo-test-partition, crate-layering, runner-labels]
+    needs: [cargo-check-and-test, cargo-test-archive, cargo-test-partition, quick-checks, runner-labels]
     # `runner-labels` is in `needs` for its result only, and the last clause is
     # what makes it bite: it has no path filter, so on a PR that touches only a
     # workflow file the Rust jobs are skipped and this status would otherwise be
@@ -2266,7 +2321,8 @@ jobs:
     if: |
       !cancelled() && (
         needs.cargo-check-and-test.result != 'skipped' ||
-        needs.crate-layering.result != 'skipped' ||
+        (needs.quick-checks.result != 'skipped' &&
+         needs.quick-checks.outputs.layering != 'skipped') ||
         needs.runner-labels.result == 'failure'
       )
     runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
@@ -2275,7 +2331,7 @@ jobs:
       - name: Every partition passed
         env:
           # Skipped exactly when `oxy`, `oxy-ci` and `agentic` did not fire: a
-          # rules-only PR, which reaches this job through `crate-layering`.
+          # rules-only PR, which reaches this job through the layering step.
           BUILD: ${{ needs.cargo-check-and-test.result }}
           # Skipped exactly when `oxy` did not fire (a binary-only run for the
           # agentic matrix); a skip for any other reason is cancellation, which
@@ -2283,9 +2339,13 @@ jobs:
           ARCHIVE: ${{ needs.cargo-test-archive.result }}
           RUN_TESTS: ${{ needs.cargo-test-archive.outputs.run-tests }}
           TESTS: ${{ needs.cargo-test-partition.result }}
-          # Skipped only when neither `oxy` nor `crate-layering` fired: an
-          # agentic-only binary build, or a PR with no Rust at all.
-          LAYERING: ${{ needs.crate-layering.result }}
+          # The layering STEP's outcome: skipped only when neither `oxy` nor
+          # `crate-layering` fired (an agentic-only binary build, or a PR with
+          # no Rust at all). Empty when `quick-checks` never reached the step
+          # -- no runner, or the job skipped -- and then that job's own
+          # result stands in, so a job that died before checking reads as
+          # failure, never as a pass.
+          LAYERING: ${{ needs.quick-checks.outputs.layering || needs.quick-checks.result }}
           LABELS: ${{ needs.runner-labels.result }}
         run: |
           echo "build: $BUILD, archive: $ARCHIVE, tests to run: ${RUN_TESTS:-false}, partitions: $TESTS, layering: $LAYERING, labels: $LABELS"
@@ -2704,4 +2764,7 @@ jobs:
         github.event_name == 'push'
       )
     uses: ./.github/workflows/agentic-tests.yaml
+    # The matrix, so the called workflow skips its own `resolve-matrix` launch.
+    with:
+      flows: ${{ needs.changesets.outputs.agentic-flows }}
     secrets: inherit

@@ -29,6 +29,10 @@ on:
         description: If non-empty, download the binary from this run instead of the current run. Empty default works for ci.yaml's pass-through.
         type: string
         default: ""
+      flows:
+        description: The resolved bucket matrix as JSON (`web-app/tests/agentic/ci-buckets.json`, compacted). When set, `resolve-matrix` is skipped and `flow_bucket` is ignored. ci.yaml passes it from `changesets`.
+        type: string
+        default: ""
     secrets:
       ANTHROPIC_API_KEY:
         required: true
@@ -64,9 +68,17 @@ defaults:
     shell: bash
 
 jobs:
-  # Resolve the matrix from a single source of truth (the inline JSON
-  # below) and filter by `flow_bucket`. We can't filter the matrix via a
-  # job-level `if:` because the `matrix` context isn't available there.
+  # Resolve the matrix from a single source of truth,
+  # `web-app/tests/agentic/ci-buckets.json` (what each field means is in the
+  # comment below), and filter by `flow_bucket`. We can't filter the matrix
+  # via a job-level `if:` because the `matrix` context isn't available there.
+  #
+  # FOR A STANDALONE DISPATCH ONLY. `ci.yaml` hands the whole matrix in as
+  # `flows`, read from the same file by its `changesets` job, which runs
+  # anyway and off the fleet: this job was a RunsOn launch on every CI run
+  # that tested the browser, for six seconds of `jq` (the licence meters one
+  # launch per job; internal-docs/ci-runners.md). A caller passing `flows`
+  # skips it, and `agentic-tests` takes the matrix from the input.
   resolve-matrix:
     # oxygen-internal only, and the guard has to live HERE rather than only in
     # `ci.yaml`'s caller job: this file is independently `workflow_dispatch`-able,
@@ -75,7 +87,7 @@ jobs:
     # runner. Guarding the first job is enough to stop the matrix — a skipped
     # `needs` skips its dependents — but `agentic-tests` repeats it so neither
     # job's guard depends on the other still being wired this way.
-    if: github.repository == 'oxy-hq/oxygen-internal'
+    if: github.repository == 'oxy-hq/oxygen-internal' && !inputs.flows
     runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
     # Just emits the bucket matrix JSON; sub-second work, so the smallest fleet
     # shape (WarpBuild would bill a whole minute for it).
@@ -83,6 +95,10 @@ jobs:
     outputs:
       flows: ${{ steps.resolve.outputs.flows }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: web-app/tests/agentic/ci-buckets.json
+          sparse-checkout-cone-mode: false
       - id: resolve
         env:
           FLOW_BUCKET: ${{ inputs.flow_bucket }}
@@ -198,12 +214,7 @@ jobs:
           #   chat-ask-fleet, the other *-fleet flows, partners-console-fleet,
           #     ide-unavailable-fleet — they assert something about a
           #     three-node fleet, which this job is not.
-          ALL='[
-            {"name":"custom-app-console","flows":"admin-custom-apps-lifecycle.flow.test.yml admin-custom-apps-browser.flow.test.yml custom-app-console-health.flow.test.yml","mode":"cloud","port":3000,"seed_path":"examples","seed_flags":"--llm-keys --fixtures","identity":"global-admin@oxy.local"},
-            {"name":"pipeline","flows":"airway-pipeline-run.flow.test.yml semantic-monitors-inbox.flow.test.yml","mode":"cloud","port":3000,"seed_path":"examples","seed_flags":"--llm-keys","identity":"flow@oxy.local"},
-            {"name":"pipeline-admin","flows":"pipeline-data-flow.flow.test.yml","mode":"cloud","port":3000,"seed_path":"examples","seed_flags":"--llm-keys","identity":"global-admin@oxy.local"},
-            {"name":"chat","flows":"chat-ask.flow.test.yml chat-panel-agent-switch.flow.test.yml threads-list.flow.test.yml","mode":"cloud","port":3000,"seed_path":"demo_project","seed_flags":"--llm-keys","identity":"flow@oxy.local"}
-          ]'
+          ALL=$(jq -c . web-app/tests/agentic/ci-buckets.json)
           if [ -z "$FLOW_BUCKET" ] || [ "$FLOW_BUCKET" = "all" ]; then
             FLOWS=$(echo "$ALL" | jq -c .)
           else
@@ -218,10 +229,17 @@ jobs:
   agentic-tests:
     name: agentic / ${{ matrix.flow.name }}
     needs: [resolve-matrix]
-    # See `resolve-matrix` — oxygen-internal only. A plain boolean `if:` does not
-    # override the implicit skip-when-a-need-is-skipped, so this narrows the job
-    # without loosening the dependency.
-    if: github.repository == 'oxy-hq/oxygen-internal'
+    # See `resolve-matrix` — oxygen-internal only. `!cancelled()` is what lets
+    # this job run when `resolve-matrix` was skipped because the caller passed
+    # `flows`; without it the implicit skip-when-a-need-is-skipped would skip
+    # the whole matrix. So the need's result is checked by hand: it ran and
+    # succeeded, or it was skipped AND the matrix came in as an input. A
+    # failed `resolve-matrix` still stops everything.
+    if: |
+      !cancelled() && github.repository == 'oxy-hq/oxygen-internal' && (
+        needs.resolve-matrix.result == 'success' ||
+        (needs.resolve-matrix.result == 'skipped' && inputs.flows != '' && inputs.flows != null)
+      )
     # Must match the binary's architecture (cargo-check-and-test builds
     # `oxy-binary-ci` on arm64: the fleet, or WarpBuild arm64 as the fallback).
     # Running on x86_64 ubuntu-latest produced an ENOEXEC fallback to
@@ -244,7 +262,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flow: ${{ fromJson(needs.resolve-matrix.outputs.flows) }}
+        flow: ${{ fromJson(inputs.flows || needs.resolve-matrix.outputs.flows) }}
     env:
       OXY_DATABASE_URL: postgresql://admin:password@localhost:5432/default
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

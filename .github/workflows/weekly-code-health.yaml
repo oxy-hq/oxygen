@@ -1,8 +1,8 @@
 name: Weekly Code Health
 
 # Phase 4 of internal-docs/2026-11-21-code-health-graph-design.md: the half that
-# changes code. Everything before it only measured — the `code-metrics` gate in
-# ci.yaml stops the debt growing, the reviewer gets told what a diff did to the
+# changes code. Everything before it only measured — the metrics gate in
+# ci.yaml's `quick-checks` stops the debt growing, the reviewer gets told what a diff did to the
 # code's shape, and the edit-time hook tells an author while they still have the
 # context. None of them improves a single existing function, which is what this does.
 #

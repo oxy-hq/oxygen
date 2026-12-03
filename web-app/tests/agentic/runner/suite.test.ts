@@ -12,8 +12,9 @@ import { loadFlow } from "./yaml-loader";
  * API key, so it runs in the same second as the rest of `vitest`.
  *
  * The one that prompted the file: the CI matrix in
- * `.github/workflows/agentic-tests.yaml` names flows by FILENAME in an inline
- * JSON string, and the runner selects a flow whose filename merely CONTAINS a
+ * `web-app/tests/agentic/ci-buckets.json` (until 2026-12-02 an inline JSON
+ * string in `.github/workflows/agentic-tests.yaml`) names flows by FILENAME,
+ * and the runner selects a flow whose filename merely CONTAINS a
  * positional argument. So a renamed flow leaves a bucket matching nothing, and
  * a bucket that matches nothing is not an error — it is a green job that ran no
  * test. Recentring the matrix on the custom-app and pipeline buckets rewrote
@@ -21,7 +22,9 @@ import { loadFlow } from "./yaml-loader";
  */
 
 const FLOWS_DIR = resolve(__dirname, "../flows");
-const WORKFLOW = resolve(__dirname, "../../../../.github/workflows/agentic-tests.yaml");
+// The file CI reads: `ci.yaml`'s `changesets` job and agentic-tests.yaml's
+// `resolve-matrix` both load it, so the test reads it too, not a copy.
+const BUCKETS = resolve(__dirname, "../ci-buckets.json");
 
 const flowFiles = (): string[] =>
   readdirSync(FLOWS_DIR)
@@ -39,7 +42,7 @@ interface BudgetEntry {
 const budgets = (): BudgetEntry[] =>
   parse(readFileSync(resolve(FLOWS_DIR, "_budgets.yml"), "utf-8")) as BudgetEntry[];
 
-/** The bucket matrix, read out of the workflow's inline `ALL='[…]'` JSON. */
+/** The bucket matrix, as `ci-buckets.json` holds it. */
 interface Bucket {
   name: string;
   flows: string;
@@ -54,13 +57,11 @@ const bucketFlows = (bucket: Bucket): string[] => bucket.flows.split(/\s+/).filt
 const flowMode = (file: string) => loadFlow(resolve(FLOWS_DIR, file)).settings.backend_mode;
 
 function buckets(): Bucket[] {
-  const yaml = readFileSync(WORKFLOW, "utf-8");
-  // The matrix is a shell single-quoted JSON literal inside a `run:` block.
-  // Matching it textually keeps this test honest about the file CI reads,
-  // rather than about a copy of the list kept here.
-  const json = /ALL='(\[[\s\S]*?\])'/.exec(yaml)?.[1];
-  if (!json) throw new Error(`could not find the ALL='[…]' bucket matrix in ${WORKFLOW}`);
-  return JSON.parse(json) as Bucket[];
+  const list = JSON.parse(readFileSync(BUCKETS, "utf-8")) as Bucket[];
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error(`no buckets in ${BUCKETS}`);
+  }
+  return list;
 }
 
 describe("every committed flow", () => {

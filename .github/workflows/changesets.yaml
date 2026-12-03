@@ -27,6 +27,8 @@ on:
         value: ${{ jobs.changesets.outputs.custom-app-canary }}
       agentic:
         value: ${{ jobs.changesets.outputs.agentic }}
+      agentic-flows:
+        value: ${{ jobs.changesets.outputs.agentic-flows }}
       docker:
         value: ${{ jobs.changesets.outputs.docker }}
       changes:
@@ -60,6 +62,7 @@ jobs:
       canary-zoo: ${{ steps.changes.outputs.canary-zoo }}
       custom-app-canary: ${{ steps.changes.outputs.custom-app-canary }}
       agentic: ${{ steps.changes.outputs.agentic }}
+      agentic-flows: ${{ steps.agentic-flows.outputs.flows }}
       docker: ${{ steps.changes.outputs.docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -97,7 +100,7 @@ jobs:
             # them has to run it, or a runner change ships with no coverage from
             # the jobs it rewrote. Not folded into `oxy`, which was tried first:
             # `oxy` also gates `agentic-tests` (which the `agentic` filter below
-            # deliberately keeps off this file, "priced in USD"), `cargo-fmt`,
+            # deliberately keeps off this file, "priced in USD"), the rustfmt step of `quick-checks`,
             # and `public-release.yaml`'s build gate on the mirror.
             oxy-ci:
               - ".github/workflows/ci.yaml"
@@ -307,9 +310,10 @@ jobs:
             # `functions/shape-zoo-sync.test.ts` asserts exactly this too, but
             # platform-canary carries its own `pnpm-workspace.yaml`, so it is
             # outside the root workspace that `vitest` and `lint:ts` walk. The
-            # two ci.yaml jobs this gates are the only things that run it:
-            # `canary-zoo` (shell, no install) and `canary-tests` (the canary's
-            # own vitest files and tsc projects, from its own lockfile).
+            # two ci.yaml checks this gates are the only things that run it:
+            # the zoo steps of `quick-checks` (shell, no install) and
+            # `canary-tests` (the canary's own vitest files and tsc projects,
+            # from its own lockfile).
             canary-zoo:
               - "fixtures/data-shapes/**"
               - "customer-apps/examples/platform-canary/**"
@@ -408,3 +412,21 @@ jobs:
               - "Dockerfile*"
               - ".dockerignore"
               - "docker-compose.yml"
+
+      # The agentic browser matrix, read here so ci.yaml's call to
+      # agentic-tests.yaml needs no `resolve-matrix` job: that was a RunsOn
+      # launch on every CI run that tested the browser, for six seconds of
+      # `jq`, and this job is running anyway, off the fleet.
+      #
+      # This step NEVER fails. Every job in ci.yaml needs this one, so a red
+      # step here would skip them all -- and a skipped job satisfies a
+      # required check (see `runner-labels` in ci.yaml). A missing or broken
+      # file leaves the output empty instead, and then agentic-tests.yaml runs
+      # its own `resolve-matrix`, which reads the same file and fails loudly.
+      - name: Agentic flow buckets
+        id: agentic-flows
+        if: ${{ !cancelled() }}
+        run: |
+          flows=$(jq -c . web-app/tests/agentic/ci-buckets.json 2>/dev/null) || flows=""
+          echo "flows=$flows" >> "$GITHUB_OUTPUT"
+          echo "agentic flow buckets: ${flows:-<none: agentic-tests.yaml resolves its own>}"

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "custom-app-console",
+    "flows": "admin-custom-apps-lifecycle.flow.test.yml admin-custom-apps-browser.flow.test.yml custom-app-console-health.flow.test.yml",
+    "mode": "cloud",
+    "port": 3000,
+    "seed_path": "examples",
+    "seed_flags": "--llm-keys --fixtures",
+    "identity": "global-admin@oxy.local"
+  },
+  {
+    "name": "pipeline",
+    "flows": "airway-pipeline-run.flow.test.yml semantic-monitors-inbox.flow.test.yml",
+    "mode": "cloud",
+    "port": 3000,
+    "seed_path": "examples",
+    "seed_flags": "--llm-keys",
+    "identity": "flow@oxy.local"
+  },
+  {
+    "name": "pipeline-admin",
+    "flows": "pipeline-data-flow.flow.test.yml",
+    "mode": "cloud",
+    "port": 3000,
+    "seed_path": "examples",
+    "seed_flags": "--llm-keys",
+    "identity": "global-admin@oxy.local"
+  },
+  {
+    "name": "chat",
+    "flows": "chat-ask.flow.test.yml chat-panel-agent-switch.flow.test.yml threads-list.flow.test.yml",
+    "mode": "cloud",
+    "port": 3000,
+    "seed_path": "demo_project",
+    "seed_flags": "--llm-keys",
+    "identity": "flow@oxy.local"
+  }
+]

@@ -46,7 +46,7 @@ and you say something like:
    - `web-app/tests/agentic/flows/*.flow.test.yml` — canonical examples.
    - `web-app/tests/agentic/flows/_budgets.yml` — per-flow cost ceilings.
    - `web-app/tests/agentic/runner/` — runtime source.
-   - `.github/workflows/agentic-tests.yaml` — reusable matrix
+   - `.github/workflows/agentic-tests.yaml` — reusable matrix (buckets in `web-app/tests/agentic/ci-buckets.json`)
      (called from `ci.yaml` via `workflow_call`).
    - `internal-docs/agentic-browser-testing-{spec,team-overview}.md`.
 
@@ -100,8 +100,9 @@ The skill ships five commands:
 The agentic-tests job is a reusable workflow at
 `.github/workflows/agentic-tests.yaml` (called from `ci.yaml` via
 `workflow_call`, also dispatchable standalone with optional
-`flow_bucket` / `oxy_binary_run_id` inputs). A `resolve-matrix`
-setup job emits the bucket matrix as JSON. Flows run in domain
+`flow_bucket` / `oxy_binary_run_id` inputs). The buckets live in
+`web-app/tests/agentic/ci-buckets.json`: `ci.yaml` passes them in as `flows`,
+a standalone dispatch resolves them in a `resolve-matrix` setup job. Flows run in domain
 buckets, not one job per flow. **Recentred 2026-11-26** on the two
 surfaces the product is built on:
 

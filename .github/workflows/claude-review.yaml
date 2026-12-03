@@ -80,7 +80,8 @@ jobs:
       #
       # The reviewer resolves the binary from `.tools/bin/bca`, which is where
       # this puts it. Without this step the block is simply absent — it is
-      # context, never a gate. `code-metrics` in ci.yaml is the gate.
+      # context, never a gate. The metrics step of ci.yaml's `quick-checks` is
+      # the gate.
       #
       # `continue-on-error` because the sentence above has to be true: a
       # GitHub releases outage, a pulled asset or a rate limit would otherwise
@@ -89,8 +90,9 @@ jobs:
       # review posted. A third-party download must not be able to do that.
       #
       # It does NOT weaken the digest check. A mismatch still fails this step
-      # loudly in the log, and the gate for a tampered release is `code-metrics`
-      # in ci.yaml, which runs the same installer with no `continue-on-error`.
+      # loudly in the log, and the gate for a tampered release is the metrics
+      # step of ci.yaml's `quick-checks`, which runs the same installer with no
+      # `continue-on-error`.
       # Here, a missing binary means `complexityFor` returns "" and the review
       # runs without the block, which is exactly what it was written to do.
       - name: Install bca (pinned, digest-verified)

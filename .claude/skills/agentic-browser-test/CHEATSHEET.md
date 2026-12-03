@@ -302,8 +302,9 @@ room to improve.
 
 The agentic-tests job is a reusable workflow at
 `.github/workflows/agentic-tests.yaml` (called from `ci.yaml` via
-`workflow_call`, also dispatchable standalone). A `resolve-matrix`
-setup job emits the matrix as JSON. Flows run in domain buckets (not one
+`workflow_call`, also dispatchable standalone). The buckets live in
+`web-app/tests/agentic/ci-buckets.json`: `ci.yaml` passes them in as `flows`,
+a standalone dispatch resolves them in a `resolve-matrix` setup job. Flows run in domain buckets (not one
 job per flow), recentred 2026-11-26 on the custom app and the data
 pipeline. A bucket is **(flows, seed, identity)**:
 

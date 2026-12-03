@@ -174,8 +174,7 @@ The filename prefix determines the bucket:
 - `metric-tree-*` → `metric-tree` bucket
 
 If the filename doesn't match any prefix, tell the dev: "This needs a new
-bucket entry in the `resolve-matrix` job's inline JSON in
-`.github/workflows/agentic-tests.yaml` (also add the bucket name to the
+bucket entry in `web-app/tests/agentic/ci-buckets.json` (also add the bucket name to the
 `flow_bucket` choice list under the `workflow_dispatch` trigger).
 Buckets share `backend_mode` — adding a cloud-mode flow to a local-mode
 bucket needs a bucket split first."

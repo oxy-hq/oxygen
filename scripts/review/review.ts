@@ -310,7 +310,7 @@ function roadmapDoc(cwd: string): string | null {
  * `scripts/ci/install-bca.sh` puts it — one rule, so a local dry run and CI
  * agree, and a checkout without it simply measures nothing rather than
  * measuring something else. Never throws: this is context, not a gate. The
- * `code-metrics` job is the gate.
+ * metrics step of ci.yaml's `quick-checks` job is the gate.
  */
 async function complexityFor(mergeBase: string, cwd: string): Promise<string> {
   const bin = join(cwd, ".tools", "bin", "bca");

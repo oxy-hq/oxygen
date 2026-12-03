@@ -28,7 +28,7 @@ Canonical sources (PR #2275 shipped the suite; subsequent commits on `main` may 
 4. `web-app/tests/agentic/flows/*.flow.test.yml` — every existing flow. Canonical authoring examples.
 5. `web-app/tests/agentic/flows/_budgets.yml` — per-flow cost ceilings. When generating a new flow, add an entry here.
 6. `web-app/tests/agentic/runner/` — runtime source. The authoritative answer to "is this tool / primitive / fixture available?" is in `tool-registry.ts`, `fixtures/reset.ts` (note: `fixtures/` is a sibling of `runner/`), `cli.ts`, `action-cache.ts`, `selectors.ts`, `healing.ts`, `lint.ts`, `secrets.ts`.
-7. `.github/workflows/agentic-tests.yaml` — reusable agentic-tests matrix (bucket layout, cache key formula, `flow_bucket` dispatch input). `ci.yaml` calls this via `workflow_call` and exposes the `agentic_only` fast-path.
+7. `.github/workflows/agentic-tests.yaml` — reusable agentic-tests matrix (cache key formula, `flow_bucket` dispatch input); the bucket layout is `web-app/tests/agentic/ci-buckets.json`. `ci.yaml` calls this via `workflow_call` and exposes the `agentic_only` fast-path.
 8. `internal-docs/agentic-browser-testing-spec.md` — implementation deep-dive: runtime A/B verdict, post-A.x optimisations, v2 durability mechanism, cache invalidation taxonomy, steady-state cost model, incident retrospective, dated change log.
 9. `internal-docs/agentic-browser-testing-team-overview.md` — team-facing CI mechanics + cost.
 
@@ -250,7 +250,7 @@ These three rules trace back to the 2026-05-06 ClickHouse incident retrospective
 
 ## CI mechanics — what hits the matrix
 
-The agentic-tests job is a reusable workflow at `.github/workflows/agentic-tests.yaml` (called from `ci.yaml` via `workflow_call`, also triggerable standalone via `workflow_dispatch` with optional `flow_bucket` and `oxy_binary_run_id` inputs). A small `resolve-matrix` setup job emits the bucket matrix as JSON. Flows are grouped into **domain buckets** (not one job per flow).
+The agentic-tests job is a reusable workflow at `.github/workflows/agentic-tests.yaml` (called from `ci.yaml` via `workflow_call`, also triggerable standalone via `workflow_dispatch` with optional `flow_bucket` and `oxy_binary_run_id` inputs). The buckets live in `web-app/tests/agentic/ci-buckets.json`: `ci.yaml` passes them in as the `flows` input, and a standalone dispatch resolves them in a small `resolve-matrix` setup job. Flows are grouped into **domain buckets** (not one job per flow).
 
 **Recentred 2026-11-26.** The matrix was `ask-agent` + `threads` + `metric-tree` — five flows, none of them about the custom app or the data pipeline, which is what the product is built on. It is now:
 
@@ -421,7 +421,7 @@ Sub-second, no API key, no backend. It checks everything above plus the CI matri
 
 ### 6. CI bucket assignment
 
-Tell the dev which bucket the new flow belongs in — by **identity and fixture**, not by filename prefix (see "CI mechanics"). A flow about an `/admin` surface goes in a staff bucket, a flow about a workspace or served-app surface in a member bucket, and a flow needing `local/pulse-demo` in a bucket whose `seed_flags` carry `--fixtures`. Adding it means editing the matrix JSON in `.github/workflows/agentic-tests.yaml`; the suite-shape test above then proves the filename matches a real file.
+Tell the dev which bucket the new flow belongs in — by **identity and fixture**, not by filename prefix (see "CI mechanics"). A flow about an `/admin` surface goes in a staff bucket, a flow about a workspace or served-app surface in a member bucket, and a flow needing `local/pulse-demo` in a bucket whose `seed_flags` carry `--fixtures`. Adding it means editing `web-app/tests/agentic/ci-buckets.json` (both CI and a standalone dispatch read it; never put buckets inline in the workflow); the suite-shape test above then proves the filename matches a real file.
 
 Also add the flow to `web-app/tests/agentic/flows/_surfaces.yml` under the surface whose source paths would break it — that is what `--check-coverage --staged` and the pre-commit hook read.
 
