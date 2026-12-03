@@ -20,7 +20,8 @@
 # 4. When up.sh put a copy of setup-box.sh at the top of this script (see up.sh), starts it in the
 #    background too. The tree is not on the box yet, so it cannot be run from there.
 # Both background jobs keep running after this script returns, while the next run syncs the tree.
-# wait-restore.sh and setup-box.sh wait for them.
+# wait-restore.sh and setup-box.sh wait for them. They run as transient system services (detach, below),
+# not as `setsid nohup` children of this run's ssh session: see detach for why.
 set -euo pipefail
 PINNED=/work/oxygen-internal
 RESTORE=/tmp/crabbox-restore
@@ -72,6 +73,31 @@ pin() {
   ln -s "$PINNED" "$lease_dir"
 }
 
+# detach <unit> <log> <pidfile> <cmd...>: run <cmd> as this user in a transient system service, so that
+# it outlives this ssh session and whatever Crabbox tears down after the run.
+# Why not `setsid nohup ... &`, which this script used until 2026-12-02: on a lease that day (Ubuntu
+# 26.04, systemd 259, crabbox 0.84) both jobs started that way were gone before the prepare run's ssh
+# session closed 5 s later, with empty logs and no status, so wait-restore.sh refused the box. The same
+# start survived every later probe on that box (a fresh session, a multiplexed one, `crabbox run
+# --script`, an ssh client killed with -9), so the killer was not pinned down; a system service is
+# outside every session's cgroup, which is what a scope or session teardown kills.
+# The pid file gets the service's main pid ("done" if it already ended), so the waiters' `kill -0` loop
+# works as before.
+detach() {
+  local unit=$1 log=$2 pidfile=$3 pid
+  shift 3
+  sudo systemctl reset-failed "$unit" 2>/dev/null || true
+  # systemd opens <log> as root before switching user. Never pre-create it as this user: in sticky /tmp,
+  # fs.protected_regular refuses root an O_CREAT open of another user's file, and the unit would fail
+  # to start. Left to systemd, the log is root-owned and world-readable, which is all the waiters need.
+  sudo systemd-run --quiet --collect --unit="$unit" --uid="$(id -u)" --gid="$(id -g)" \
+    --working-directory=/ --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
+    -p StandardInput=null -p StandardOutput=truncate:"$log" -p StandardError=inherit "$@"
+  pid=$(systemctl show -p MainPID --value "$unit" 2>/dev/null || true)
+  [ -n "$pid" ] && [ "$pid" != 0 ] || pid="done"
+  echo "$pid" >"$pidfile"
+}
+
 start_restore() {
   if [ -e "$RESTORE.pid" ] || [ -d "$PINNED/target" ]; then
     echo "not restoring: this box already has a target/ or a restore was started"
@@ -88,8 +114,28 @@ start_restore() {
 #!/usr/bin/env bash
 # Written by prepare-workdir.sh. Args: <target-build url> <target-incremental url> <cargo-home url>
 set -uo pipefail
-fetch() { curl -fsS --retry 2 "$2" | zstd -d | tar -x -C "$1"; }
+# A kill would otherwise leave an empty log and no status, which reads as "never started".
+trap 'echo "restore: killed by a signal after $((SECONDS - ${start:-SECONDS}))s"; echo failed >/tmp/crabbox-restore.status; exit 1' TERM HUP INT
+# --retry-all-errors also retries a failed name lookup, which plain --retry does not. A retry after
+# part of a body was written would repeat bytes into the pipe; zstd or tar then fail, so that case
+# fails closed (rc=1), never silently.
+fetch() { curl -fsS --retry 3 --retry-all-errors --retry-delay 2 "$2" | zstd -d | tar -x -C "$1"; }
 start=$SECONDS
+# Name lookup can fail for the first minute after boot (2026-12-03: three "Could not resolve host" for
+# the bucket while the box was joining the private network). Wait for it, at most 60 s, before fetching.
+host=${1#https://}
+host=${host%%/*}
+waited=0
+until getent hosts "$host" >/dev/null; do
+  if [ "$waited" -ge 60 ]; then
+    echo "restore: $host still does not resolve after ${waited}s; giving up (DNS on the box, not the cache)"
+    echo failed >/tmp/crabbox-restore.status
+    exit 1
+  fi
+  echo "restore: waiting for $host to resolve (${waited}s so far)"
+  sleep 5
+  waited=$((waited + 5))
+done
 fetch /work/oxygen-internal "$1" & a=$!
 fetch /work/oxygen-internal "$2" & b=$!
 fetch "$HOME/.cargo" "$3" & c=$!
@@ -98,21 +144,18 @@ for pid in $a $b $c; do wait "$pid" || rc=1; done
 echo "restore finished rc=$rc in $((SECONDS - start))s: $(du -sh /work/oxygen-internal/target 2>/dev/null | cut -f1) in target/"
 if [ "$rc" = 0 ]; then echo ok >/tmp/crabbox-restore.status; else echo failed >/tmp/crabbox-restore.status; fi
 RESTORE_SCRIPT
-  # setsid + nohup: it must survive the end of this SSH session.
-  setsid nohup bash "$RESTORE.sh" "$@" >"$RESTORE.log" 2>&1 </dev/null &
-  echo $! >"$RESTORE.pid"
-  echo "restoring the build cache in the background (pid $(cat "$RESTORE.pid"), log $RESTORE.log)"
+  detach crabbox-restore "$RESTORE.log" "$RESTORE.pid" bash "$RESTORE.sh" "$@"
+  echo "restoring the build cache in the background (pid $(cat "$RESTORE.pid"), unit crabbox-restore, log $RESTORE.log)"
 }
 
 start_setup() {
   if [ ! -f /tmp/crabbox-setup-box.sh ] || [ -e /tmp/crabbox-setup.pid ]; then
     return
   fi
-  CRABBOX_SETUP_IN_BACKGROUND=1 setsid nohup bash -c \
-    'if bash /tmp/crabbox-setup-box.sh; then echo ok >/tmp/crabbox-setup.status; else echo failed >/tmp/crabbox-setup.status; fi' \
-    >/tmp/crabbox-setup.log 2>&1 </dev/null &
-  echo $! >/tmp/crabbox-setup.pid
-  echo "installing the toolchain in the background (pid $(cat /tmp/crabbox-setup.pid), log /tmp/crabbox-setup.log)"
+  detach crabbox-setup /tmp/crabbox-setup.log /tmp/crabbox-setup.pid env CRABBOX_SETUP_IN_BACKGROUND=1 bash -c \
+    'trap "echo setup-box: killed by a signal; echo failed >/tmp/crabbox-setup.status; exit 1" TERM HUP INT
+     if bash /tmp/crabbox-setup-box.sh; then echo ok >/tmp/crabbox-setup.status; else echo failed >/tmp/crabbox-setup.status; fi'
+  echo "installing the toolchain in the background (pid $(cat /tmp/crabbox-setup.pid), unit crabbox-setup, log /tmp/crabbox-setup.log)"
 }
 
 main() {
