@@ -85,7 +85,7 @@ pub async fn post_projection(
         preagg,
     );
     let run = ProjectionRun {
-        tree: oxy_semantic::build_metric_tree(&layer),
+        tree: oxy_airlayer_compat::metric_tree::build(&layer),
         layer,
         req,
         settings,

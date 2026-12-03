@@ -27,7 +27,6 @@ oxy-previews = { workspace = true }          # the preview run queue and namespa
 oxy-app-core = { workspace = true }          # the sub-states (`CustomAppsAgentState`'s pieces), the gate's response envelope, the environment request
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget
-oxy-semantic = { workspace = true }          # the metric tree's pure ops: build, subtree, sensitivity, predict
 oxy-custom-apps = { workspace = true }       # the gate's decision half, planes, staging pin, the held-row port
 oxy-config = { workspace = true }            # the workspace ports (`FunctionProjectContext::workspace`)
 oxy-auth = { workspace = true }              # the token kinds
@@ -53,7 +52,7 @@ agentic-automation = { workspace = true }
 # automation run's (`AutomationRuns`).
 agentic-runtime = { workspace = true }
 agentic-semantic = { workspace = true }
-oxy-airlayer-compat = { workspace = true }   # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through
+oxy-airlayer-compat = { workspace = true }   # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through, and the tree's pure ops
 async-trait = { workspace = true }
 futures = { workspace = true }
 async-stream = { workspace = true }

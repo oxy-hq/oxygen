@@ -3,15 +3,22 @@
 //! This module exposes the *pure* (database-free) metric tree operations:
 //! building the tree, extracting subtrees, and the `sensitivity` / `predict`
 //! graph ops. The query-executing ops (`explain`, `opportunity`) require a
-//! query executor and are orchestrated by the HTTP layer in `oxy-app`.
+//! query executor and are orchestrated by the HTTP surfaces through
+//! [`crate::MetricTreeRunner`].
+//!
+//! It lived in `oxy-semantic` until V3-a (2026-12-03). Every item here is an
+//! airlayer type, so holding it there kept a kernel -> kernel edge
+//! (`oxy-semantic -> oxy-airlayer-compat`) whose only job was this module.
+//! Lever-conflict detection, which used to be re-exported from here, is
+//! [`crate::lever_conflicts`].
 
-use oxy_airlayer_compat::engine::EngineError;
-use oxy_airlayer_compat::engine::metric_tree::MetricTree;
-use oxy_airlayer_compat::engine::metric_tree_ops::{
+use crate::engine::EngineError;
+use crate::engine::metric_tree::MetricTree;
+use crate::engine::metric_tree_ops::{
     MeasureValues, PredictResult, SensitivityResult, predict as al_predict,
     predict_with_values as al_predict_with_values, sensitivity as al_sensitivity,
 };
-use oxy_airlayer_compat::{Dialect, SemanticLayer};
+use crate::{Dialect, SemanticLayer};
 
 pub fn build(layer: &SemanticLayer) -> MetricTree {
     MetricTree::build(layer)
@@ -37,7 +44,7 @@ pub fn predict(tree: &MetricTree, changes: &[(String, f64)]) -> Result<PredictRe
 /// `unquantifiable` (pure graph op).
 ///
 /// `dialect` is the warehouse the values came from — resolve it with
-/// [`oxy_airlayer_compat::predict_dialect`]. `None` means unknown and is the
+/// [`crate::predict_dialect`]. `None` means unknown and is the
 /// conservative path: a ratio move integer division could change is refused
 /// even on a warehouse that never integer-divides.
 pub fn predict_with_values(
@@ -49,27 +56,16 @@ pub fn predict_with_values(
     al_predict_with_values(tree, changes, values, dialect)
 }
 
-/// Lever-conflict detection and the refusal built on it.
-///
-/// Re-exported rather than defined here: `agentic-analytics` needs the same
-/// rule and must not depend on this crate (an agentic → platform edge —
-/// `internal-docs/backend-architecture.md`), so the one definition lives in
-/// `oxy-airlayer-compat`, which every caller already depends on. See that
-/// module's doc for the history.
-pub use oxy_airlayer_compat::lever_conflicts::{
-    LeverConflict, lever_conflicts, reject_lever_conflicts,
-};
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_airlayer_compat::SemanticLayer;
+    use crate::SemanticLayer;
 
-    /// Build a SemanticLayer from inline view YAML via oxy-airlayer-compat.
+    /// Build a SemanticLayer from inline view YAML.
     fn layer_from_views(yamls: &[&str]) -> SemanticLayer {
         let views: Vec<_> = yamls
             .iter()
-            .map(|y| oxy_airlayer_compat::parse_view_yaml(y).unwrap())
+            .map(|y| crate::parse_view_yaml(y).unwrap())
             .collect();
         SemanticLayer::new(views, None)
     }
@@ -151,7 +147,7 @@ measures:
     expr: "{{orders.units}} * {{orders.unit_price}}"
 "#]);
         let tree = build(&layer);
-        let values = oxy_airlayer_compat::engine::metric_tree_ops::MeasureValues::from([
+        let values = crate::engine::metric_tree_ops::MeasureValues::from([
             ("orders.units".to_string(), 1000.0),
             ("orders.unit_price".to_string(), 4.0),
             ("orders.revenue".to_string(), 4000.0),
@@ -188,9 +184,7 @@ measures:
 
     /// A `0/50` conversion rate, moved by ten conversions, read through the
     /// dialect the workspace's databases resolve to.
-    fn conversion_move(
-        db_type: &str,
-    ) -> oxy_airlayer_compat::engine::metric_tree_ops::PredictImpact {
+    fn conversion_move(db_type: &str) -> crate::engine::metric_tree_ops::PredictImpact {
         let layer = layer_from_views(&[r#"
 name: sales
 table: main.sales
@@ -207,11 +201,10 @@ measures:
     expr: "{{sales.converted}} / {{sales.visits}}"
 "#]);
         let tree = build(&layer);
-        let databases = [oxy_airlayer_compat::database_config("warehouse", db_type)];
+        let databases = [crate::database_config("warehouse", db_type)];
         let changes = [("sales.converted".to_string(), 10.0)];
-        let dialect =
-            oxy_airlayer_compat::predict_dialect(&layer, &databases, &tree, &["sales.converted"]);
-        let values = oxy_airlayer_compat::engine::metric_tree_ops::MeasureValues::from([
+        let dialect = crate::predict_dialect(&layer, &databases, &tree, &["sales.converted"]);
+        let values = crate::engine::metric_tree_ops::MeasureValues::from([
             ("sales.converted".to_string(), 0.0),
             ("sales.visits".to_string(), 50.0),
             ("sales.conversion".to_string(), 0.0),

@@ -845,7 +845,7 @@ measures:
     }
 
     fn tree(layer: &SemanticLayer) -> MetricTree {
-        oxy_semantic::build_metric_tree(layer)
+        oxy_airlayer_compat::metric_tree::build(layer)
     }
 
     fn roots() -> Vec<String> {

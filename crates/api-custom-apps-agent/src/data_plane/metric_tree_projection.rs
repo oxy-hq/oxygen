@@ -123,7 +123,7 @@ pub async fn post_projection(
         ports: boundary.proj_ctx.runtime_host().connect_ports(),
     };
     let run = ProjectionRun {
-        tree: oxy_semantic::build_metric_tree(&layer),
+        tree: oxy_airlayer_compat::metric_tree::build(&layer),
         layer,
         req,
         settings,

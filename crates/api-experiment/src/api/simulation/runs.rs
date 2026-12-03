@@ -143,7 +143,7 @@ pub fn parse_policies(raw: Option<&str>) -> Result<Vec<PolicyKind>, ApiError> {
         .collect::<Result<_, _>>()?;
 
     // Dedupe rather than reject: `lever_conflicts`
-    // (crates/semantic/src/metric_tree.rs) treats a repeated id as one, not an
+    // (crates/infrastructure/semantic/src/lever_conflicts.rs) treats a repeated id as one, not an
     // error, and the same read applies here — `?policies=machine,machine` is a
     // caller who typo-repeated an arm, not one who meant two runs of it. First
     // occurrence wins so the order stays what the caller asked for; that order

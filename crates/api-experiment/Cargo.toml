@@ -22,7 +22,6 @@ oxy-experiment = { workspace = true }       # the file, its refusals and the cal
 oxy-simulation = { path = "../simulation" } # the declared-world loop
 oxy-airlayer-compat = { workspace = true }  # airlayer's engine::experiment (the statistics), the metric tree, `MetricTreeRunner`
 oxy-metric-monitoring = { workspace = true } # the metric-tree fit the read-back reader uses
-oxy-semantic = { workspace = true }
 oxy-platform = { workspace = true }         # owner notices
 oxy-auth = { workspace = true }             # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }     # the Experiment* role guards

@@ -53,7 +53,7 @@ pub async fn measure_breakdown_core(
         .unwrap_or_default();
     let root_id = format!("{}.{}", primary_view, q.measure);
 
-    let tree = oxy_semantic::build_metric_tree(layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(layer);
     let (nodes, edges) = breakdown_structure(&tree, &root_id).ok_or_else(|| {
         (
             StatusCode::NOT_FOUND,

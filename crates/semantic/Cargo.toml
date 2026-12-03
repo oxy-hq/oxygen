@@ -9,7 +9,6 @@ edition.workspace = true
 exclude.workspace = true
 
 [dependencies]
-oxy-airlayer-compat = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -24,6 +23,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # The oracle for `SemanticLayerError`'s messages (errors_tests.rs); not a
 # normal dependency, since a kernel contract names no other kernel crate.
 oxy-shared = { workspace = true }
+# The oracle for the `DriverForm` mirror (models.rs) and the example_new
+# metric tree test; a dev-dependency since V3-a moved `metric_tree` into it.
+oxy-airlayer-compat = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]

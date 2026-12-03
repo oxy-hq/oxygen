@@ -37,7 +37,7 @@ use oxy_workspace_request::WithState;
 /// Build the metric tree from an already-resolved scan.
 fn load_tree_at(scan: &oxy_config::scan_dir::ScanDir) -> Result<MetricTree, MetricTreeError> {
     let layer = load_layer_at(scan)?;
-    Ok(oxy_semantic::build_metric_tree(&layer))
+    Ok(oxy_airlayer_compat::metric_tree::build(&layer))
 }
 
 // ── Pure ops: tree, sensitivity, predict ────────────────────────────────────
@@ -52,7 +52,7 @@ pub async fn get_metric_tree(
     let source = resolve_scan(&*executors, &workspace_manager).await?;
     let tree = load_tree_at(&source.scan)?;
     match q.root {
-        Some(root) => oxy_semantic::subtree(&tree, &root)
+        Some(root) => oxy_airlayer_compat::metric_tree::subtree(&tree, &root)
             .map(Json)
             .ok_or_else(|| MetricTreeError::NotFound(format!("measure '{root}' not in tree"))),
         None => Ok(Json(tree)),
@@ -67,7 +67,7 @@ pub async fn get_sensitivity(
 {
     let source = resolve_scan(&*executors, &workspace_manager).await?;
     let tree = load_tree_at(&source.scan)?;
-    oxy_semantic::sensitivity(&tree, &measure_id)
+    oxy_airlayer_compat::metric_tree::sensitivity(&tree, &measure_id)
         .map(Json)
         .map_err(|e| MetricTreeError::Op(e.to_string()))
 }
@@ -79,7 +79,7 @@ pub async fn post_predict(
 ) -> Result<Json<oxy_airlayer_compat::engine::metric_tree_ops::PredictResult>, MetricTreeError> {
     let source = resolve_scan(&*executors, &workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
-    let mut tree = oxy_semantic::build_metric_tree(&layer);
+    let mut tree = oxy_airlayer_compat::metric_tree::build(&layer);
     // Before propagation: a fitted coefficient has to make the edge behave
     // exactly as a declared one would, or the forecast the user sees would
     // depend on where the number came from.
@@ -93,9 +93,9 @@ pub async fn post_predict(
     match req.values {
         Some(values) => {
             let dialect = predict_dialect(&layer, &source.databases, &tree, &changes);
-            oxy_semantic::predict_with_values(&tree, &changes, &values, dialect)
+            oxy_airlayer_compat::metric_tree::predict_with_values(&tree, &changes, &values, dialect)
         }
-        None => oxy_semantic::predict(&tree, &changes),
+        None => oxy_airlayer_compat::metric_tree::predict(&tree, &changes),
     }
     .map(Json)
     .map_err(|e| MetricTreeError::Op(e.to_string()))
@@ -217,7 +217,7 @@ pub async fn post_opportunity(
     // `__opp_stddev__…` node into the world-model graph. The engine, by
     // contrast, must be built from the augmented layer — it resolves measure
     // names against its own copy, and would reject a measure it had never seen.
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
     oxy_airlayer_compat::engine::metric_tree_ops::augment_layer_for_opportunity(
         &mut layer,
         &req.target,
@@ -362,7 +362,7 @@ async fn run_baseline_query(
         databases,
         scope,
     } = inputs;
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
     // A read surface, same as `post_opportunity` above: a baseline is a
     // display of the data, so a rollup a cycle behind beats a warehouse
     // scan across every root in the batch.
@@ -419,7 +419,7 @@ pub async fn post_baseline(
 ) -> Result<Json<BaselineResponse>, MetricTreeError> {
     let source = resolve_scan(&*executors, &workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
 
     // Reject unknown levers up front: a typo must not read as "this measure
     // has no value", which is a completely different message in the UI.
@@ -507,7 +507,7 @@ pub async fn post_opportunity_drill(
     let mut clean_layer = load_layer_at(&source.scan)?;
     // Tree from the CLEAN layer (same reason as post_opportunity: augmentation
     // adds pass-through measures that would sprout graph nodes).
-    let tree = oxy_semantic::build_metric_tree(&clean_layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&clean_layer);
     // Augment the ROOT target before sharing — the drill's children augment
     // themselves via dimension_candidates.
     oxy_airlayer_compat::engine::metric_tree_ops::augment_layer_for_opportunity(

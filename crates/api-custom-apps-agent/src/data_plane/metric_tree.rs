@@ -126,9 +126,9 @@ pub async fn get_metric_tree(
         Ok(l) => l,
         Err(resp) => return resp,
     };
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
     let out = match q.root {
-        Some(root) => match oxy_semantic::subtree(&tree, &root) {
+        Some(root) => match oxy_airlayer_compat::metric_tree::subtree(&tree, &root) {
             Some(sub) => sub,
             None => {
                 return err_with_code(
@@ -167,8 +167,8 @@ pub async fn get_sensitivity(
         Ok(l) => l,
         Err(resp) => return resp,
     };
-    let tree = oxy_semantic::build_metric_tree(&layer);
-    match oxy_semantic::sensitivity(&tree, &measure_id) {
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
+    match oxy_airlayer_compat::metric_tree::sensitivity(&tree, &measure_id) {
         Ok(res) => cache_store(&boundary, "mt-sens", &measure_id, &res),
         Err(e) => err_with_code(StatusCode::BAD_REQUEST, e.to_string(), "sensitivity_failed"),
     }
@@ -192,7 +192,7 @@ pub async fn post_predict(
         Ok(r) => r,
         Err(resp) => return resp,
     };
-    let mut tree = oxy_semantic::build_metric_tree(&layer);
+    let mut tree = oxy_airlayer_compat::metric_tree::build(&layer);
     // A fitted coefficient must behave exactly as a declared one, so this
     // lands before propagation — same ordering as the workspace twin.
     oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients(
@@ -220,9 +220,9 @@ pub async fn post_predict(
             let databases =
                 OxyMetricTreeRunner::list_databases_sync(boundary.proj_ctx.workspace_manager());
             let dialect = mt::predict_dialect(&layer, &databases, &tree, &changes);
-            oxy_semantic::predict_with_values(&tree, &changes, &values, dialect)
+            oxy_airlayer_compat::metric_tree::predict_with_values(&tree, &changes, &values, dialect)
         }
-        None => oxy_semantic::predict(&tree, &changes),
+        None => oxy_airlayer_compat::metric_tree::predict(&tree, &changes),
     };
     match result {
         Ok(res) => axum::Json(res).into_response(),
@@ -463,7 +463,7 @@ async fn run_baseline_query(
             )
         })?,
     );
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
     // `build_query_executor` asks for the read-only capability: it needs the
     // workspace id, config and secrets, never the disk. Downgrading here is
     // what states that, rather than handing it a working copy it must not use.
@@ -591,7 +591,7 @@ pub async fn post_baseline(
         Ok(l) => l,
         Err(resp) => return resp,
     };
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
 
     let scope = match validate_and_scope(&layer, &tree, &req) {
         Ok(s) => s,

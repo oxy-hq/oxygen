@@ -23,8 +23,7 @@
 //! see `internal-docs/backend-architecture.md`). What every caller DOES already
 //! depend on is this crate. So the rule lives here, beside
 //! [`crate::gate_semantic_write`], as one definition rather than a third copy —
-//! `oxy_semantic` re-exports it, and `oxy-app`'s `reject_lever_conflicts`
-//! delegates to it.
+//! `oxy-metric-monitoring`'s `reject_lever_conflicts` delegates to it.
 //!
 //! The TypeScript copy stays, deliberately: it is a pre-flight that keeps the
 //! UI from firing a request it already knows will be refused, not the

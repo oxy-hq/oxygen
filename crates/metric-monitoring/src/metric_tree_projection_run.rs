@@ -74,7 +74,7 @@ pub struct ProjectionOutcome {
 
 /// What the projection reads, gathered by the caller.
 pub struct ProjectionRun {
-    /// The metric tree of `layer` (`oxy_semantic::build_metric_tree`).
+    /// The metric tree of `layer` (`oxy_airlayer_compat::metric_tree::build`).
     pub tree: MetricTree,
     pub layer: SemanticLayer,
     pub req: ProjectionRequest,

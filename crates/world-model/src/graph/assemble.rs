@@ -14,7 +14,7 @@ fn breakdownable_measures(
     layer: &oxy_airlayer_compat::SemanticLayer,
 ) -> std::collections::HashSet<String> {
     use oxy_airlayer_compat::engine::metric_tree::EdgeKind;
-    let tree = oxy_semantic::build_metric_tree(layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(layer);
     tree.edges
         .iter()
         .filter(|e| e.kind == EdgeKind::Component)

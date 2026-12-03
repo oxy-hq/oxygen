@@ -319,7 +319,7 @@ fn guard_like_airlayer(layer: SemanticLayer, inner: Box<QueryExecutor>) -> Box<Q
 fn the_fit_survives_a_batch_the_guard_refuses() {
     enter_fixture_dir();
     let layer = layer();
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
     let roots = vec!["checks.total_guests".to_string()];
     let panel_dimensions = fit_panel_dimensions(&layer, &fittable_edges(&tree, &roots));
 
@@ -389,7 +389,7 @@ fn the_scenario_fit_sizes_every_driver_edge_against_the_shipped_fixture() {
     enter_fixture_dir();
 
     let layer = layer();
-    let tree = oxy_semantic::build_metric_tree(&layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(&layer);
     // `checks.total_guests` is the lever whose reachable set spans both grains
     // AND mixes additivity, so it is the one that exercised both refusals.
     let roots = vec!["checks.total_guests".to_string()];

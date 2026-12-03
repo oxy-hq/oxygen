@@ -26,7 +26,6 @@ oxy-notifications = { workspace = true }  # the anomaly platform notice (domain 
 oxy-server-authz = { workspace = true }        # EffectiveWorkspaceRole
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half
 oxy-airlayer-compat = { workspace = true }
-oxy-semantic = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
 oxy = { workspace = true }

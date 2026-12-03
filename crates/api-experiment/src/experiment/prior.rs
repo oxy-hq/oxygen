@@ -161,7 +161,7 @@ fn fitted(
     time_dimension: &str,
     today: NaiveDate,
 ) -> PriorReading {
-    let tree = oxy_semantic::build_metric_tree(layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(layer);
     let (from, to) = (
         (today - Duration::days(PRIOR_FIT_DAYS)).to_string(),
         today.to_string(),

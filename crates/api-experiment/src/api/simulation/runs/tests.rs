@@ -180,7 +180,7 @@ fn a_page_defaults_and_clamps() {
 }
 
 /// `?policies=machine,machine` queued two identical arms against the
-/// per-request cap. `lever_conflicts` (crates/semantic/src/metric_tree.rs)
+/// per-request cap. `lever_conflicts` (crates/infrastructure/semantic/src/lever_conflicts.rs)
 /// treats a repeated id as one, not a conflict — dedupe here for the same
 /// reason: a caller who typo-repeats an arm should get the arm once, not pay
 /// for it twice against `MAX_RUNS_PER_REQUEST`.

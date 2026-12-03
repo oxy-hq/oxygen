@@ -689,7 +689,7 @@ mod tests {
     use crate::metric_tree_baseline::{
         BASELINE_QUERY_BUDGET, BASELINE_QUERY_HEADROOM, BASELINE_TIMEOUT,
     };
-    use oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients;
+    use oxy_airlayer_compat::{engine::metric_tree_fit::apply_fitted_coefficients, metric_tree};
 
     /// Omitting `statistic` must mean p75 — the documented default, and what
     /// every existing caller (which sends no such field) now gets.
@@ -770,7 +770,7 @@ measures:
 "#;
         let parsed = oxy_airlayer_compat::parse_view_yaml(view).unwrap();
         let layer = oxy_airlayer_compat::SemanticLayer::new(vec![parsed], None);
-        oxy_semantic::build_metric_tree(&layer)
+        metric_tree::build(&layer)
     }
 
     /// A `FittedDriver` from the fields a test cares about.
@@ -817,7 +817,7 @@ measures:
     fn a_fitted_coefficient_makes_a_qualitative_edge_propagate() {
         let mut tree = qualitative_driver_tree();
         // Untouched, the edge carries no magnitude and nothing moves.
-        let before = oxy_semantic::predict(&tree, &[("ops.spend".to_string(), 100.0)]).unwrap();
+        let before = metric_tree::predict(&tree, &[("ops.spend".to_string(), 100.0)]).unwrap();
         assert!(before.impacts.is_empty());
 
         apply_fitted_coefficients(
@@ -832,7 +832,7 @@ measures:
                 "t_stat": 30.0,
             }))],
         );
-        let after = oxy_semantic::predict(&tree, &[("ops.spend".to_string(), 100.0)]).unwrap();
+        let after = metric_tree::predict(&tree, &[("ops.spend".to_string(), 100.0)]).unwrap();
         let sales = after
             .impacts
             .iter()
@@ -862,7 +862,7 @@ measures:
                 "refusal": "no reliable relationship in this window",
             }))],
         );
-        let result = oxy_semantic::predict(&tree, &[("ops.spend".to_string(), 100.0)]).unwrap();
+        let result = metric_tree::predict(&tree, &[("ops.spend".to_string(), 100.0)]).unwrap();
         assert!(result.impacts.is_empty());
     }
 
@@ -897,7 +897,7 @@ measures:
 "#;
         let parsed = oxy_airlayer_compat::parse_view_yaml(view).unwrap();
         let layer = oxy_airlayer_compat::SemanticLayer::new(vec![parsed], None);
-        let tree = oxy_semantic::build_metric_tree(&layer);
+        let tree = metric_tree::build(&layer);
         let changes = vec![
             ("ops.spend".to_string(), 100.0),
             ("ops.headcount".to_string(), 1.0),
@@ -909,7 +909,7 @@ measures:
     fn reject_lever_conflicts_refuses_a_driver_and_its_target_pinned_together() {
         // Pinning `ops.spend` (upstream) and `ops.sales` (downstream, reachable
         // from `ops.spend` via the driver edge) together is exactly the
-        // ambiguity `oxy_semantic::lever_conflicts` exists to catch: does
+        // ambiguity `oxy_airlayer_compat::lever_conflicts` exists to catch: does
         // `ops.sales` hold at the pinned value despite the spend change, or
         // move to the value the driver relationship implies? Before this seam
         // existed, `post_predict` would silently pick one reading — this test
@@ -979,7 +979,7 @@ measures:
 "#;
         let parsed = oxy_airlayer_compat::parse_view_yaml(view).unwrap();
         let layer = oxy_airlayer_compat::SemanticLayer::new(vec![parsed], None);
-        oxy_semantic::build_metric_tree(&layer)
+        metric_tree::build(&layer)
     }
 
     #[test]
