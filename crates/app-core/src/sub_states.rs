@@ -82,6 +82,20 @@ pub struct SemanticCaches {
     pub semantic_engine_cache: Arc<SemanticEngineCache>,
 }
 
+impl SemanticCaches {
+    /// No preagg worker and fresh parsed-layer and compiled-engine caches: what
+    /// `bare_app_state` carries, for a test that builds a surface's state
+    /// without an `AppState` (domain S1-6c).
+    pub fn fresh() -> Self {
+        Self {
+            preagg_cache: None,
+            preagg_renewal_threshold_secs: None,
+            semantic_layer_cache: crate::workspace_cache::new_semantic_layer_cache(),
+            semantic_engine_cache: crate::workspace_cache::new_semantic_engine_cache(),
+        }
+    }
+}
+
 impl FromRef<AppState> for SemanticCaches {
     fn from_ref(state: &AppState) -> Self {
         Self {
@@ -102,6 +116,20 @@ pub struct ServeProfile {
     pub internal: bool,
     pub mode: ServeMode,
     pub startup_cwd: std::path::PathBuf,
+}
+
+impl ServeProfile {
+    /// A cloud process with neither flag and no startup directory: the
+    /// profile `bare_app_state` carries, for a test that builds a surface's
+    /// state without an `AppState` (domain S1-6c).
+    pub fn cloud() -> Self {
+        Self {
+            enterprise: false,
+            internal: false,
+            mode: ServeMode::Cloud,
+            startup_cwd: std::path::PathBuf::new(),
+        }
+    }
 }
 
 impl FromRef<AppState> for ServeProfile {

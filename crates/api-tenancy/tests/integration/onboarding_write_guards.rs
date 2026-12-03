@@ -30,7 +30,6 @@ use entity::{
     org_members, organizations, users, workspace_factory_grants, workspace_members, workspaces,
 };
 use oxy_api_tenancy::onboarding::workspace_routes;
-use oxy_app_core::app_state::bare_app_state;
 use oxy_auth::token::{CredentialContext, StoredKind};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::{RoleCeiling, TokenGrant};
@@ -195,32 +194,20 @@ async fn role_probe(EffectiveWorkspaceRole(role): EffectiveWorkspaceRole) -> Str
 /// lists as a customer's, so the Factory gate does not refuse a read-only token
 /// (which never reaches the Factory, granted or not) before the probe reports it.
 fn app(who: &Who) -> Router {
-    let state = bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-        authz: oxy_server_authz::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        compile_dispatcher: crate::no_compiles::factory(),
-        monitoring: crate::no_monitoring::adapters(),
-        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-        workspace_opener: crate::workspace_ports::workspace_opener(),
-        local_duckdb: crate::workspace_ports::local_duckdb(),
-        feature_flags: crate::workspace_ports::feature_flags(),
-        metric_usage: crate::workspace_ports::metric_usage(),
-        tenancy: crate::workspace_ports::tenancy_membership(),
-        platform_db: crate::workspace_ports::platform_db(),
-    });
     let onboarding = oxy_api_tenancy::onboarding::OnboardingState {
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        profile: <oxy_app_core::sub_states::ServeProfile as axum::extract::FromRef<_>>::from_ref(
-            &state,
-        ),
-        platform: state.platform_db.clone(),
+        profile: oxy_app_core::sub_states::ServeProfile::cloud(),
+        platform: crate::workspace_ports::platform_db(),
         run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
     };
     let workspace = workspace_routes(onboarding)
         .route("/members", get(role_probe))
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                crate::workspace_request_state::from_app_state(&state),
+                crate::workspace_request_state::from_parts(
+                    oxy_server_authz::enforcer(),
+                    crate::workspace_ports::platform_db(),
+                ),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),

@@ -10,10 +10,11 @@
 //! rest:
 //!
 //! - `from_gate` is called only from `crates/custom-apps/src/core/gate.rs`;
-//! - every surface that opens the semantic boundary (`oxy-api-custom-apps`'
-//!   `custom_apps_gates` and its agent piece's twin, `oxy-api-world-model`'s
-//!   `customer_app`) passes the context's `gated()`, so each gets its
-//!   `staging_pin` from that constructor.
+//! - every surface that opens the semantic boundary (`oxy-api-custom-apps-agent`'s
+//!   `custom_apps_gates`, and `oxy-api-world-model`'s `customer_app`) passes
+//!   the context's `gated()`, so each gets its `staging_pin` from that
+//!   constructor. (`oxy-api-custom-apps`' own `AppState` copy of the wrapper,
+//!   dead in `src`, was deleted in domain S1-6c.)
 //!
 //! And the boundary opens only after a gate: `open_semantic_boundary` runs no
 //! gate itself, so its production callers are exactly the custom-app surface
@@ -37,12 +38,9 @@ const THE_ONE_CALLER: &str = "../custom-apps/src/core/gate.rs";
 /// The surfaces that run the gate and then open the semantic boundary, each
 /// with the call that hands it the gate's answer.
 const SURFACES: &[(&str, &str)] = &[
-    (
-        "../api-custom-apps/src/serve/custom_apps_gates.rs",
-        SURFACE_CALL,
-    ),
-    // Its twin in the agent piece (domain CA3): a surface may not import a
-    // sibling, so the data plane's metric-tree twins state the same wrapper.
+    // The agent piece's wrapper (domain CA3), which the data plane's
+    // metric-tree twins enter by. `oxy-api-custom-apps`' own `AppState` copy,
+    // dead in `src`, was listed here until domain S1-6c deleted it.
     (
         "../api-custom-apps-agent/src/custom_apps_gates.rs",
         SURFACE_CALL,

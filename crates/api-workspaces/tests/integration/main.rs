@@ -29,10 +29,6 @@ mod workspace_details_fields;
 // `list_workspaces` (2026-11-16) and seeded by direct rows. Its own database.
 mod workspace_list;
 
-#[path = "../../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[path = "../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]

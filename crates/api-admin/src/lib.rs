@@ -198,12 +198,6 @@ pub fn admin_sections() -> Vec<AdminSection> {
 mod tests;
 
 #[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
-#[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]

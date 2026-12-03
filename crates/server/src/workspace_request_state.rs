@@ -25,3 +25,23 @@ pub fn from_app_state(state: &AppState) -> WorkspaceRequestState {
         semantic_engine_cache: state.semantic_engine_cache.clone(),
     }
 }
+
+/// What [`from_app_state`] reads off a bare `AppState` (`bare_app_state`):
+/// `authz` and `platform_db`, no agentic store, no preagg cache and fresh
+/// semantic caches. For the integration groups that mount
+/// `workspace_middleware` from a crate that does not depend on this binary
+/// (domain S1-6c), so cannot name `AppState`.
+pub fn from_parts(
+    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    platform_db: oxy_app_core::app_state::PlatformDatabase,
+) -> WorkspaceRequestState {
+    WorkspaceRequestState {
+        authz,
+        platform_db,
+        agentic_db: None,
+        preagg_cache: None,
+        preagg_renewal_threshold_secs: None,
+        semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
+        semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
+    }
+}

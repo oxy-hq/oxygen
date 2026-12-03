@@ -22,9 +22,9 @@ use std::sync::Arc;
 use agentic_pipeline::platform::preview_stamp::{INTERRUPTED, RUN_STAMP, stamp};
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext, RunPlatformResolver};
 use agentic_runtime::workspace_host::WorkspaceHost;
-use oxy_api_custom_apps::custom_apps_gates::CustomAppContextExt;
 use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
 use oxy_api_custom_apps_agent::agent_ask_staging::ask_scope;
+use oxy_api_custom_apps_agent::custom_apps_gates::CustomAppContextExt;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;
@@ -95,7 +95,11 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
 
     let gate = gate(f.workspace_id).await;
     let handler_context = gate
-        .build_project_context(&handler_state())
+        .build_project_context(
+            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
+                &handler_state(),
+            ),
+        )
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
     assert_eq!(handler_context.subject(), Some(f.t.guest_id));

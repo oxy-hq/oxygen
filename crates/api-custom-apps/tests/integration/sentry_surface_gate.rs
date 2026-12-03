@@ -5,8 +5,10 @@
 //! Moved here from `oxy-app`'s `tests/routing/sentry_hub_scan.rs` in decompose
 //! R-a (2026-11-24), into `oxy-workspace-runtime`'s integration group, and on
 //! with the gate into this crate in depth stage C (A2, 2026-11-27). These two
-//! tests drive `oxy_api_custom_apps::custom_apps_gates::enter_semantic_boundary`,
-//! the real gate, so they need this crate's graph; the URL-rule tests, the
+//! tests drive `oxy_api_custom_apps::custom_apps_gates::check_custom_app_gates`,
+//! the real gate (`enter_semantic_boundary` until its `AppState` copy here
+//! was deleted, domain S1-6c; the gate runs first in it, and it is the gate
+//! that tags), so they need this crate's graph; the URL-rule tests, the
 //! plain platform call and the source walks stayed with the text scans.
 //! `route_surface_tag` is a copy of the one beside those: the plain-call test
 //! there still uses it.
@@ -21,8 +23,8 @@ use sentry::integrations::tower::NewSentryLayer;
 use tower::{ServiceBuilder, ServiceExt};
 
 /// Serve one request through the **real** custom-app gate —
-/// `enter_semantic_boundary`, the door every semantic-analysis twin enters
-/// by, and through it `check_custom_app_gates` — behind the two layers
+/// `check_custom_app_gates`, the first step of the door every
+/// semantic-analysis twin enters by — behind the two layers
 /// serve.rs installs, and return the tag on an event captured later in the
 /// same request. (It mounted `/query`, then the metric tree's
 /// `post_baseline`, until each moved to `oxy-api-custom-apps`; the handler
@@ -41,25 +43,8 @@ fn data_plane_surface_tag(host: &str) -> Option<String> {
                 |axum::extract::Path(project_id): axum::extract::Path<uuid::Uuid>,
                  headers: axum::http::HeaderMap| async move {
                     use axum::response::IntoResponse as _;
-                    match oxy_api_custom_apps::custom_apps_gates::enter_semantic_boundary(
-                        &headers,
-                        project_id,
-                        &oxy_app_core::app_state::bare_app_state(
-                            oxy_app_core::app_state::BareAppStateParts {
-                                authz: oxy_server_authz::enforcer(),
-                                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                                ),
-                                compile_dispatcher: crate::no_compiles::factory(),
-                                monitoring: crate::no_monitoring::adapters(),
-                                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                                workspace_opener: crate::workspace_ports::workspace_opener(),
-                                local_duckdb: crate::workspace_ports::local_duckdb(),
-                                feature_flags: crate::workspace_ports::feature_flags(),
-                                metric_usage: crate::workspace_ports::metric_usage(),
-                                tenancy: crate::workspace_ports::tenancy_membership(),
-                                platform_db: crate::workspace_ports::platform_db(),
-                            },
-                        ),
+                    match oxy_api_custom_apps::custom_apps_gates::check_custom_app_gates(
+                        &headers, project_id,
                     )
                     .await
                     {

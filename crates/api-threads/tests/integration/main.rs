@@ -35,8 +35,6 @@ mod thread_role_guards;
 #[path = "../../../server/src/compile_dispatcher.rs"]
 #[allow(dead_code)]
 mod compile_dispatcher;
-#[path = "../../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 /// `oxy-server`'s adapter for this crate's requester-context port (domain

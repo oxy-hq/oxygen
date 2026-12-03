@@ -287,34 +287,21 @@ async fn database_names(
 /// page load makes, here [`database_names`]) and its POST the write.
 fn app(user: AuthenticatedUser) -> Router {
     use oxy_workspace_runtime::request::workspace_context::workspace_middleware;
-    let state =
-        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: std::sync::Arc::new(
-                crate::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        });
-    let previews = previews_tree(&state);
-    let databases = get(database_names).with_state(state.clone());
+    let previews = previews_tree();
+    let databases = get(database_names);
     // A write the preview refuses before any handler runs: the stub answers
     // only if the read-only check let it through.
     let rebuild = post(|| async { StatusCode::IM_A_TEAPOT });
     let workspace: Router = Router::new()
         .route("/databases", databases)
         .route("/semantic/preagg-rebuild", rebuild)
-        .merge(super::read_only_exec::routes(&state))
+        .merge(super::read_only_exec::routes())
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                crate::workspace_request_state::from_app_state(&state),
+                crate::workspace_request_state::from_parts(
+                    oxy_server_authz::enforcer(),
+                    crate::workspace_ports::platform_db(),
+                ),
                 crate::runtime_host(),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 crate::ide_forwarder::IdeProxyForwarder::shared(),
@@ -330,7 +317,7 @@ fn app(user: AuthenticatedUser) -> Router {
 
 /// The previews tree, behind the access check alone, as `build_protected_routes`
 /// mounts it beside the workspace tree.
-fn previews_tree(state: &oxy_app_core::AppState) -> Router {
+fn previews_tree() -> Router {
     use oxy_api_previews::handlers as p;
     use oxy_workspace_runtime::request::workspace_context::workspace_access_middleware;
     Router::<crate::preview_api_state::ApiState>::new()
@@ -348,7 +335,7 @@ fn previews_tree(state: &oxy_app_core::AppState) -> Router {
         // The same real ports `AppState` carries (`ApiState::real`).
         .with_state(crate::preview_api_state::ApiState::real())
         .layer(middleware::from_fn_with_state(
-            state.authz.clone(),
+            oxy_server_authz::enforcer(),
             workspace_access_middleware,
         ))
 }

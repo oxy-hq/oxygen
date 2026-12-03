@@ -28,8 +28,8 @@ use agentic_automation::WorkspaceContext;
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext, RunPlatformResolver};
 use async_trait::async_trait;
 use entity::{revisions, workspace_compiled_configs};
-use oxy_api_custom_apps::custom_apps_gates::CustomAppContextExt;
 use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
+use oxy_api_custom_apps_agent::custom_apps_gates::CustomAppContextExt;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
 use uuid::Uuid;
@@ -127,12 +127,20 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
 
     let live = gate(f.workspace_id)
         .await
-        .build_project_context(&bare_state())
+        .build_project_context(
+            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
+                &bare_state(),
+            ),
+        )
         .await
         .unwrap_or_else(|_| panic!("the live context builds"));
     let staging_gate = gate(f.workspace_id).await.with_staging_pin(Some(pin));
     let handler_context = staging_gate
-        .build_project_context(&bare_state())
+        .build_project_context(
+            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
+                &bare_state(),
+            ),
+        )
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
     assert_eq!(handler_context.compiled_revision(), Some(pin));

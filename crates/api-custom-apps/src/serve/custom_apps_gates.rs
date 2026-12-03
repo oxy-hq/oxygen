@@ -2,12 +2,13 @@
 //! holds the steps and the refusals; this maps a refusal onto the JSON envelope
 //! the SDK reads (`oxy_host_dispatch::gate_response`).
 //!
-//! It is also where a gated request meets the workspace runtime. The runtime
-//! takes the gate's answer as plain fields (`GatedCaller`), so it does not
-//! depend on `oxy-custom-apps`; the gate's context builds them in one place
-//! (`CustomAppContext::gated`), [`CustomAppContextExt`] builds the project
-//! context from them, and [`enter_semantic_boundary`] runs the gate and
-//! then the runtime's semantic boundary. Up from `oxy-workspace-runtime`'s
+//! The runtime takes the gate's answer as plain fields (`GatedCaller`), so it
+//! does not depend on `oxy-custom-apps`; the gate's context builds them in one
+//! place (`CustomAppContext::gated`). The project context and the semantic
+//! boundary over them are `oxy-api-custom-apps-agent`'s `custom_apps_gates`
+//! (`CustomAppContextExt`, `enter_semantic_boundary`, over `RuntimePorts`)
+//! since domain CA3; the `AppState` copies that stayed here, dead in `src`,
+//! were deleted in domain S1-6c. Up from `oxy-workspace-runtime`'s
 //! `custom_apps_gates` in depth stage C (A2, 2026-11-27).
 //!
 //! Auth still runs BEFORE body parse: every handler takes its body as raw
@@ -16,13 +17,8 @@
 
 use axum::http::HeaderMap;
 use axum::response::Response;
-use oxy_app_core::AppState;
 use oxy_app_core::operating_graph::reach::Reach;
 use oxy_custom_apps::gate::GateError;
-use oxy_workspace_runtime::custom_apps_gates::GatedCallerExt;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::runtime_host::RuntimeHost;
-use oxy_workspace_runtime::semantic_boundary::{SemanticBoundary, open_semantic_boundary};
 use uuid::Uuid;
 
 pub use oxy_custom_apps::gate::{CustomAppContext, frontline_worker_with_app_grant};
@@ -55,62 +51,6 @@ pub async fn check_custom_app_read_gates(
     oxy_custom_apps::gate::check_custom_app_read_gates(headers, project_id, crate::gate_auth())
         .await
         .map_err(|e| gate_error_response(&e))
-}
-
-/// What [`CustomAppContext`] needs from the workspace runtime: the project
-/// context built from the gate's answer (`CustomAppContext::gated`, the one
-/// place that answer is built). It is a trait because the type lives below
-/// `OxyProjectContext`; import it to call `ctx.build_project_context()`.
-pub trait CustomAppContextExt {
-    /// Build the per-request `OxyProjectContext` derived from the
-    /// resolved workspace (`GatedCallerExt::build_project_context`).
-    /// The context carries the host ports `state` holds ([`runtime_host`]).
-    fn build_project_context(
-        &self,
-        state: &AppState,
-    ) -> impl std::future::Future<Output = Result<OxyProjectContext, Response>> + Send;
-}
-
-impl CustomAppContextExt for CustomAppContext {
-    async fn build_project_context(&self, state: &AppState) -> Result<OxyProjectContext, Response> {
-        self.gated()
-            .build_project_context(&runtime_host(state))
-            .await
-    }
-}
-
-/// The workspace runtime's host ports, from `AppState::compile_host` (depth
-/// E3): the one place this crate's surfaces build them.
-pub fn runtime_host(state: &AppState) -> RuntimeHost {
-    RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-        compile: state.compile_host.clone(),
-        dispatcher: state.compile_dispatcher.clone(),
-        monitoring: state.monitoring.clone(),
-        revisions: state.compiled_revisions.clone(),
-        pool_ceiling: oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
-        workspace_opener: state.workspace_opener.clone(),
-        local_duckdb: state.local_duckdb,
-        feature_flags: state.feature_flags,
-        metric_usage: state.metric_usage,
-    })
-}
-
-/// Run the customer-app gate chain, then the workspace runtime's semantic
-/// boundary (`open_semantic_boundary`: the project context and the scan) —
-/// the prelude the metric-tree twins enter by. The gate runs first, so a
-/// request that fails it never reaches the boundary or its body parse.
-pub async fn enter_semantic_boundary(
-    headers: &HeaderMap,
-    project_id: Uuid,
-    state: &AppState,
-) -> Result<SemanticBoundary, Response> {
-    // 1. Shared gates (auth → origin → workspace → org membership).
-    let app = check_custom_app_gates(headers, project_id).await?;
-    // 2. The project context and the scan, at the gate's caller and pin.
-    let host = runtime_host(state);
-    open_semantic_boundary(app.gated(), &host).await
 }
 
 /// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the

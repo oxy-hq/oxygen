@@ -31,23 +31,6 @@ fn every_route_is_declared_fleet_ok_exactly_once() {
     }
 }
 
-/// The bare router state the public half is built from, over the real ports.
-fn bare_state() -> oxy_app_core::AppState {
-    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-        authz: oxy_server_authz::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        compile_dispatcher: crate::no_compiles::factory(),
-        monitoring: crate::no_monitoring::adapters(),
-        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-        workspace_opener: crate::workspace_ports::workspace_opener(),
-        local_duckdb: crate::workspace_ports::local_duckdb(),
-        feature_flags: crate::workspace_ports::feature_flags(),
-        metric_usage: crate::workspace_ports::metric_usage(),
-        tenancy: crate::workspace_ports::tenancy_membership(),
-        platform_db: crate::workspace_ports::platform_db(),
-    })
-}
-
 /// A declaration with no route behind it, or a route moved without its
 /// declaration, would leave the two lists disagreeing. Each declared path is
 /// mounted: TRACE, which no route here takes, answers 405 from a mounted path
@@ -55,16 +38,15 @@ fn bare_state() -> oxy_app_core::AppState {
 /// answer first.
 #[tokio::test]
 async fn every_declared_path_is_mounted() {
-    let state = bare_state();
     // The api and workspace halves are concrete over the platform database
-    // port (domain S1); the public half is still over `AppState`.
+    // port (domain S1); the public half over `IdentityPublicState`.
     let api = token_routes()
         .merge(session_routes())
         .merge(Router::new().nest("/orgs/{org_id}", org_api_access_routes()))
         .with_state(crate::workspace_ports::platform_db());
     let public = public_routes(IdentityPublicState {
-        profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
-        observability: oxy_observability::ObservabilityHandle::new(state.observability.clone()),
+        profile: oxy_app_core::sub_states::ServeProfile::cloud(),
+        observability: oxy_observability::ObservabilityHandle::new(None),
         run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
     });
     let workspace = workspace_routes(crate::workspace_ports::platform_db());

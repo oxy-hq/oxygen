@@ -160,7 +160,9 @@ mod ide_forwarder;
 /// facade's platform handle through it).
 #[path = "../../../server/src/platform_publisher.rs"]
 mod platform_publisher;
-/// `oxy-server`'s builder of the workspace middleware's request state from
-/// `AppState` (depth E11: the runtime no longer names `AppState`).
+/// `oxy-server`'s builder of the workspace middleware's request state (depth
+/// E11: the runtime no longer names `AppState`). The tests build it with
+/// `from_parts`, since this crate cannot name `AppState` (domain S1-6c).
 #[path = "../../../server/src/workspace_request_state.rs"]
+#[allow(dead_code)]
 mod workspace_request_state;

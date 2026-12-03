@@ -33,8 +33,6 @@ use oxy_api_world_model::graph::{
     get_world_model, get_world_model_instance_detail, get_world_model_instances,
     get_world_model_measure_breakdown, post_world_model_filter_counts,
 };
-use oxy_app_core::AppState;
-use oxy_app_core::app_state::bare_app_state;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_config::workspace_origin::OnMissing;
@@ -107,11 +105,11 @@ async fn replica_manager(
 }
 
 /// The per-workspace caches the middleware attaches, over one process's
-/// `AppState`.
+/// semantic caches (a bare router state's: no preagg worker).
 struct Request {
     workspace: Uuid,
     manager: WorkspaceManager<ReadOnly>,
-    state: AppState,
+    state: oxy_app_core::sub_states::SemanticCaches,
 }
 
 impl Request {
@@ -260,19 +258,7 @@ async fn request(t: &Tenant, workspace: Uuid, absent: &FsPath) -> Request {
     Request {
         workspace,
         manager: replica_manager(t, workspace, absent).await,
-        state: bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        }),
+        state: oxy_app_core::sub_states::SemanticCaches::fresh(),
     }
 }
 

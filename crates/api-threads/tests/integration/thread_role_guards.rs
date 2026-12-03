@@ -31,28 +31,14 @@ fn inject_role(
     }
 }
 
-// The handlers' guards resolve the authority and platform ports from router
-// state, which `AppState` carries.
+// The handlers' guards resolve the platform port from router state, which is
+// what `workspace_routes` applies.
 fn build_router(role: WorkspaceRole) -> Router {
     Router::new()
         .route("/threads", delete(delete_all_threads))
         .route("/threads/bulk-delete", post(bulk_delete_threads))
         .layer(middleware::from_fn(inject_role(role)))
-        .with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ))
+        .with_state(crate::workspace_ports::platform_db())
 }
 
 async fn status_for(router: Router, method: &str, path: &str) -> StatusCode {

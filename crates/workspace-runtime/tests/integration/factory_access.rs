@@ -172,7 +172,7 @@ async fn meta(FactoryAccess(factory_access): FactoryAccess) -> Json<Value> {
 /// behind the real middleware — nested at `prefix` the way the main API
 /// (`/api`) and the external API (`/external/api`) are.
 fn app(user: &AuthenticatedUser, prefix: &str) -> Router {
-    let inner = Router::<oxy_app_core::AppState>::new()
+    let inner = Router::<GateState>::new()
         // The Factory's.
         .route("/files/{pathb64}", post(stub))
         .route("/files", get(stub))
@@ -216,29 +216,41 @@ fn signed_in(router: Router, user: &AuthenticatedUser) -> Router {
         .layer(Extension(user.clone()))
 }
 
-/// `inner` behind the real `workspace_middleware`, on an `AppState`: the
+/// The router state `FactoryAccess` reads the enforcer and the platform
+/// database from: the two ports a bare `AppState` hands it (domain S1-6c: this
+/// crate cannot name `AppState`).
+#[derive(Clone)]
+struct GateState {
+    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    platform: oxy_app_core::app_state::PlatformDatabase,
+}
+
+impl axum::extract::FromRef<GateState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+    fn from_ref(state: &GateState) -> Self {
+        state.authz.clone()
+    }
+}
+
+impl axum::extract::FromRef<GateState> for oxy_app_core::app_state::PlatformDatabase {
+    fn from_ref(state: &GateState) -> Self {
+        state.platform.clone()
+    }
+}
+
+/// `inner` behind the real `workspace_middleware`, on a [`GateState`]: the
 /// `FactoryAccess` extractor (in `meta`) reads the enforcer from it.
-fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
-    let state =
-        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: std::sync::Arc::new(
-                crate::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        });
+fn behind_middleware(inner: Router<GateState>) -> Router {
+    let state = GateState {
+        authz: oxy_server_authz::enforcer(),
+        platform: crate::workspace_ports::platform_db(),
+    };
     inner
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                crate::workspace_request_state::from_app_state(&state),
+                crate::workspace_request_state::from_parts(
+                    state.authz.clone(),
+                    state.platform.clone(),
+                ),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),

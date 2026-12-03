@@ -337,52 +337,38 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 mod tests {
     use super::*;
 
-    /// The surface state over the real workspace ports, copied out of a bare
-    /// router state through its sub-states, as `oxy-server`'s mount copies it.
+    /// The surface state over the real workspace ports, built as `oxy-server`'s
+    /// mount builds it from a bare router state (domain S1-6c: no `AppState`).
     fn test_state() -> WorldModelState {
-        use axum::extract::FromRef;
-        use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches, ServeProfile};
+        use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
         use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};
-        let state =
-            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            });
-        let ports = RuntimePorts::from_ref(&state);
+        let compile_host = oxy_compile_runtime::reconcile::enqueue::compile_host();
+        let local_duckdb = crate::workspace_ports::local_duckdb();
         WorldModelState {
-            sql: crate::workspace_sql::WorkspaceSqlAdapter::port(ports.local_duckdb),
+            sql: crate::workspace_sql::WorkspaceSqlAdapter::port(local_duckdb),
             executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
-                ports.compile_host.clone(),
-                ports.local_duckdb,
+                compile_host.clone(),
+                local_duckdb,
             ),
             boundaries: crate::world_model_boundaries::CustomAppBoundariesAdapter::port(
                 RuntimeHost::new(RuntimeHostParts {
-                    compile: ports.compile_host.clone(),
-                    dispatcher: ports.compile_dispatcher.clone(),
-                    monitoring: ports.monitoring.clone(),
-                    revisions: ports.compiled_revisions.clone(),
+                    compile: compile_host,
+                    dispatcher: crate::no_compiles::factory(),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_app_core::app_state::compiled_revisions(),
                     pool_ceiling: oxy_app_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
-                    workspace_opener: ports.workspace_opener.clone(),
-                    local_duckdb: ports.local_duckdb,
-                    feature_flags: ports.feature_flags,
-                    metric_usage: ports.metric_usage,
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb,
+                    feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
                 }),
             ),
-            caches: SemanticCaches::from_ref(&state),
-            tenancy: state.tenancy.clone(),
-            profile: ServeProfile::from_ref(&state),
-            revisions: ports.compiled_revisions.clone(),
+            caches: SemanticCaches::fresh(),
+            tenancy: crate::workspace_ports::tenancy_membership(),
+            profile: ServeProfile::cloud(),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
         }
     }
 

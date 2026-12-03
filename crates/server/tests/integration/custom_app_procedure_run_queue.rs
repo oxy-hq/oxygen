@@ -14,8 +14,9 @@ use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
-use oxy_api_custom_apps::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
+use oxy_api_custom_apps::custom_apps_gates::check_custom_app_gates;
 use oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND;
+use oxy_api_custom_apps_agent::custom_apps_gates::CustomAppContextExt;
 use sea_orm::ConnectionTrait;
 use serde_json::json;
 
@@ -104,7 +105,11 @@ async fn a_queued_run_is_finished_by_a_driver_that_never_saw_the_request() {
         .await
         .unwrap_or_else(|_| panic!("the guest passes the gate"));
     let handler_context = gate
-        .build_project_context(&handler_state())
+        .build_project_context(
+            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
+                &handler_state(),
+            ),
+        )
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
     assert_eq!(handler_context.subject(), Some(f.t.guest_id));

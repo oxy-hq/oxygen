@@ -217,38 +217,10 @@ mod tests {
 }
 
 /// A test's [`ObservabilityState`]: the handle a `bare_app_state` carries (no
-/// store), built the way `oxy-server` builds it, since the handle is only ever
-/// made from `AppState`.
+/// store snapshot; the global decides).
 #[cfg(test)]
 pub(crate) fn test_state() -> ObservabilityState {
-    use axum::extract::FromRef;
-    let app_state =
-        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        });
     ObservabilityState {
-        observability: oxy_observability::ObservabilityHandle::new(app_state.observability.clone()),
+        observability: oxy_observability::ObservabilityHandle::new(None),
     }
 }
-
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
-#[cfg(test)]
-#[path = "../../server/src/workspace_ports.rs"]
-// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
-#[allow(dead_code)]
-mod workspace_ports;
