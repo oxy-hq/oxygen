@@ -111,15 +111,16 @@ export async function ghCall(
   }
 }
 
-interface ApiOptions {
-  method?: "GET" | "POST" | "PATCH";
+export interface ApiOptions {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   paginate?: boolean;
   /** A POST that is safe to repeat (a commit status: the newest per context wins). */
   idempotent?: boolean;
 }
 
-async function api<T>(
+/** One REST call. Exported for the merge train (`../merge-train.ts`), which writes with PUT and DELETE. */
+export async function api<T>(
   path: string,
   { method = "GET", body, paginate = false, idempotent = false }: ApiOptions = {}
 ): Promise<T> {
@@ -128,7 +129,9 @@ async function api<T>(
   if (paginate) args.push("--paginate", "--slurp");
   if (body !== undefined) args.push("--input", "-");
   const data = await ghCall(args, body === undefined ? undefined : JSON.stringify(body), {
-    retry: method !== "POST" || idempotent,
+    // A PUT (a merge, an update-branch) runs once, like a POST: a repeat after an
+    // ambiguous failure could act twice. The caller re-reads the PR instead.
+    retry: (method !== "POST" && method !== "PUT") || idempotent,
     emptyOk: method !== "GET"
   });
   return (paginate && Array.isArray(data) ? data.flat() : data) as T;

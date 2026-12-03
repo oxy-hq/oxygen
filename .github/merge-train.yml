@@ -1,0 +1,107 @@
+# The merge train's settings: .github/workflows/merge-train.yaml runs
+# scripts/review/merge-train.ts, which reads this file from the default branch.
+# How to use it and what it guarantees: internal-docs/code-review.md, "Merge train".
+#
+# Format: a deliberately small YAML subset, parsed without a dependency
+# (scripts/review/src/train-config.ts). Top-level `key: value` lines and
+# `key:` followed by `  - item` lines, quoted or bare strings and integers,
+# `#` comments. Anything else is an error, never a guess.
+#
+# The names below are the job `name:`s in .github/workflows/ci.yaml as GitHub
+# shows them on a check run. A self-test (src/train.test.ts) fails when one of
+# them stops matching a job there, so a rename cannot leave the train waiting
+# for a check that no longer exists.
+
+# A person adds it; the train removes it when it ejects a PR.
+label: merge-train
+
+# The repo merges by squash (PR_TITLE as the commit title, the repo default).
+merge_method: squash
+
+# Minutes from the later of "label added" and "head committed" with no required
+# check run and no required status on the head: the head is stalled (an outage,
+# a lost webhook). The train ejects it and stops for this tick. It never merges.
+stall_minutes: 30
+
+# Minutes from the same clock for every required check and status to finish.
+timeout_minutes: 180
+
+# Check runs that must conclude success, or skipped: a job CI itself marked
+# skipped (test selection, a path filter) passes. A job that is missing does
+# not. `*` matches anything, including a skipped matrix's literal name
+# `Rust tests (${{ matrix.partition }}/...)`.
+checks:
+  - "Format cargo, check & test (check)"
+  - "Format cargo, check & test (test)"
+  - "Build oxy"
+  - "Archive Rust tests"
+  - "Rust tests (*)"
+  # rustfmt, crate layering and code metrics (with Trivy and the canary zoo) are
+  # steps of this one job since #4885.
+  - "Quick checks (Trivy, rustfmt, crate layering, code metrics, canary zoo)"
+  # Everything else ci.yaml gates a PR with. The self-test fails when a ci.yaml job
+  # is in none of `checks`, `must_succeed` and `ignored`, so a new job is a decision.
+  - "No dead runner labels"
+  - "Format web"
+  - "Build web"
+  - "Web unit tests (Vitest)"
+  - "SDK packages (typecheck, lint, test, build)"
+  - "Scaffold templates"
+  - "Typecheck CI scripts"
+  - "Lint for bugs (Biome + type-aware Oxlint)"
+  - "Canary unit tests and typecheck"
+
+# Check runs that must conclude success; skipped fails. A failed `changesets`
+# skips every job that needs it, and a skip there would read as green above.
+must_succeed:
+  - "Changesets / changesets"
+
+# Commit statuses review-gate.yaml sets; each must be success.
+statuses:
+  - review-gate
+  - roadmap
+  - high-risk-approval
+
+# Advisory or flaky: never waited for, never fail a PR. Listed so a pattern
+# above that starts matching one of them fails the self-test.
+ignored:
+  - "Custom-app canary (checkpoint 1)"
+  - "SDK typecheck (ratchet)"
+  # The browser-test matrix is `continue-on-error`: advisory by ci.yaml's own decision.
+  - "Agentic browser tests*"
+
+# ci.yaml's `paths-ignore`. A PR whose every file matches gets no CI run at
+# all, so only the statuses are required for it.
+ci_paths_ignore:
+  - "docs/**"
+  - "internal-docs/**"
+
+# A change here, on main or in the PR, overlaps every crate: a stale PR is
+# always refreshed.
+always_refresh:
+  - "Cargo.lock"
+  - "Cargo.toml"
+  - "crates/workspace-hack/**"
+  - "scripts/ci/crate-layers.toml"
+  - ".github/**"
+
+# `crates/<name>/` is one unit; under these, `crates/<parent>/<name>/` is.
+unit_parents:
+  - "crates/agentic"
+  - "crates/integration"
+  - "crates/infrastructure"
+
+# Who may vouch for a check. A check run counts only when this app made it, from a
+# run of one of these workflow files; a commit status only when one of these logins
+# posted it (review-gate.yaml posts as GITHUB_TOKEN, `github-actions[bot]`) and its
+# target_url names a run of a `status_workflows` file. A required name from anything
+# else is ignored, as if it were not there. Neither is proof against a PR that edits a
+# workflow to forge them: that PR touches HIGH_RISK paths, and the train itself requires
+# an owner's approval of its exact head (src/train.ts, trustedStatuses and headApproval).
+check_app: github-actions
+check_workflows:
+  - ".github/workflows/ci.yaml"
+status_creators:
+  - "github-actions[bot]"
+status_workflows:
+  - ".github/workflows/review-gate.yaml"

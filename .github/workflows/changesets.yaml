@@ -240,6 +240,9 @@ jobs:
               # Same reason: deploy-metrics.ts's self-test checks that every flag
               # this workflow passes is one the script reads.
               - ".github/workflows/deploy-metrics.yaml"
+              # The merge train's self-test (scripts/review/src/train.test.ts) reads its
+              # settings and checks every required check name against ci.yaml's jobs.
+              - ".github/merge-train.yml"
               # Biome's ROOT includes, mirrored as globs rather than enumerated.
               # `biome.json` lists `*.json`, `*.js`, `*.ts`, and neither its
               # globs nor paths-filter's cross `/` — so these match root-level

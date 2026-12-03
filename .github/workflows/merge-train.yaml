@@ -1,0 +1,141 @@
+name: Merge train
+
+# Merges PRs a person labelled `merge-train`, one at a time, oldest label first. Before a
+# merge it brings a stale PR up to date with main and waits for a fresh green run when
+# main has changed a crate the PR also changes since the PR's merge base: two PRs that
+# are each green can break main together (#4813 + #4814, fixed forward in #4835), and
+# GitHub's "mergeable" only catches textual conflicts. How to use it and what it
+# guarantees: internal-docs/code-review.md, "Merge train". Settings:
+# .github/merge-train.yml. Logic: scripts/review/merge-train.ts and src/train*.ts.
+#
+# Trust, the same model as review-gate.yaml: this job holds a token that can merge, so it
+# never checks out or runs a PR's code. `workflow_run` and `schedule` run this file and
+# the script from the default branch, and `pull_request_target` from the PR's base
+# branch, which the job condition limits to the default branch; the checkout below names
+# the default branch explicitly either way. The PR is read only through the API, and no
+# event field reaches a shell: every run ignores the payload and re-reads the queue.
+#
+# Every trigger is a "tick": read the queue, decide for its head, act once (refresh,
+# merge, or take the label off with one comment), and exit. Nothing waits inside the job;
+# CI finishing, the review gate finishing, or the schedule starts the next tick. Running
+# it twice, or with nothing to do, changes nothing.
+#
+# What counts as green is narrow on purpose: a check run only when GitHub Actions made it
+# in the newest `pull_request` run of ci.yaml on the head (never a dispatch); a status only when `github-actions[bot]` posted it and its link
+# resolves to a run of the default branch's review-gate.yaml; and the high-risk approval
+# re-derived here from the PR's reviews and default-branch CODEOWNERS on this exact head
+# (scripts/review/src/train.ts). The first two are consistency checks, not proof: a
+# `pull_request` job running a PR's own edited workflow could forge them. Such a PR edits
+# a HIGH_RISK path, and the third check then needs an owner's approval of its head.
+# Like review-gate.yaml, this guards against mistakes, not against someone with write
+# access set on getting round it.
+#
+# The token: a GitHub App's, never GITHUB_TOKEN, for the writes. GitHub starts no
+# workflow for an event GITHUB_TOKEN causes, so an update-branch made with it would get
+# no CI and no review (the train would wait on that head until the stall timeout), and a
+# merge made with it would skip main's push CI. The App's key lives only in the
+# `merge-train` environment, which a person limits to the default branch, and the App
+# is on no ruleset's bypass list. Until vars.MERGE_TRAIN_APP_CLIENT_ID and
+# secrets.MERGE_TRAIN_APP_PRIVATE_KEY are set there, the job runs dry and says so.
+#
+# The App gets contents, pull requests and workflows write, and actions, checks and
+# statuses read. `workflows` because GitHub refuses an App's update-branch when main's
+# side of the merge changes a workflow file, and main changes them often. It is safe
+# here because the only content the token pushes is update-branch's merge of main, which
+# is already reviewed and merged code; it never writes a file of its own, the key is
+# only readable by default-branch runs of this file, and nothing here runs PR code.
+
+on:
+  pull_request_target:
+    types: [labeled]
+  workflow_run:
+    workflows: ["CI check", "Review gate"]
+    types: [completed]
+  schedule:
+    # The backstop for a lost event, and the clock for the stall and timeout checks.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print what the train would do and write nothing."
+        type: boolean
+        default: true
+
+# One tick at a time, never cancelled: a tick may be between a merge and its next
+# decision. A newer pending tick replaces an older pending one, which is harmless since
+# each re-reads everything.
+concurrency:
+  group: merge-train
+  cancel-in-progress: false
+
+# GITHUB_TOKEN only reads: every write goes through the App token, and without the App
+# the tick is a dry run. (Read: the PR, its files and reviews; `actions` maps check runs
+# and statuses to the workflow runs that made them.)
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+  checks: read
+  statuses: read
+
+jobs:
+  tick:
+    # The label filter repeats `label:` in .github/merge-train.yml; other labels start no
+    # tick. pull_request_target runs the BASE branch's copy of this file, so only for PRs
+    # into the default branch.
+    if: ${{ github.repository == 'oxy-hq/oxygen-internal' && (github.event_name != 'pull_request_target' ||
+      (github.event.label.name == 'merge-train' &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch)) }}
+    # Off the RunsOn fleet, as review-gate.yaml: a job holding a write token must not share
+    # the fleet's `cache/*` namespace with pull-request code. WarpBuild gives it a fresh VM.
+    runs-on: warp-ubuntu-latest-x64-2x
+    # Holds the App's key. A person limits the environment's deployment branches to the
+    # default branch, so only default-branch runs of this file can read it.
+    environment: merge-train
+    timeout-minutes: 10
+    steps:
+      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        id: app-token
+        if: ${{ vars.MERGE_TRAIN_APP_CLIENT_ID != '' }}
+        with:
+          client-id: ${{ vars.MERGE_TRAIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_TRAIN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+          permission-actions: read
+          permission-checks: read
+          permission-statuses: read
+
+      # The default branch's script and settings, never the PR head.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # A scheduled run's payload carries no repository; its ref is the default branch.
+          ref: ${{ github.event.repository.default_branch || 'main' }}
+          sparse-checkout: |
+            scripts/review
+            .github/merge-train.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version: 26
+
+      - name: Tick
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          HAS_APP: ${{ steps.app-token.outputs.token != '' }}
+          DISPATCH_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # Only this login's merges and eject comments mark a PR leaving the train.
+          MERGE_TRAIN_BOT_LOGIN: ${{ steps.app-token.outputs.app-slug && format('{0}[bot]', steps.app-token.outputs.app-slug) || '' }}
+        run: |
+          live=()
+          if [[ "$HAS_APP" != "true" ]]; then
+            echo "::warning::vars.MERGE_TRAIN_APP_CLIENT_ID is not set: dry run. A GITHUB_TOKEN write would start no CI."
+          elif [[ "$DISPATCH_DRY_RUN" == "true" ]]; then
+            echo "Dry run, as dispatched."
+          else
+            live=(--live)
+          fi
+          node scripts/review/merge-train.ts "${live[@]}"
