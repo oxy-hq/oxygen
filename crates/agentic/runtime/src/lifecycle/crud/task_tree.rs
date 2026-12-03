@@ -320,9 +320,10 @@ pub async fn owning_run_id(
 
 /// End a delegated child's run row inside the caller's transaction: its
 /// status, and `answer` for a child that finished or `error_message` for one
-/// that did not (`None` leaves the column as it is). The run half of the
-/// orchestrator's `complete_child_{done,failed}_txn`, which writes the child's
-/// outcome row in the same transaction; moved here unchanged (domain AC1b).
+/// that did not (`None` leaves the column as it is). The run half of a
+/// child's end (the coordinator's `child_end`, once
+/// `complete_child_{done,failed}_txn`), which writes the child's outcome row in
+/// the same transaction; moved here unchanged (domain AC1b).
 pub async fn complete_child_run<C: sea_orm::ConnectionTrait>(
     db: &C,
     run_id: &str,

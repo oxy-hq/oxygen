@@ -9,6 +9,7 @@
 
 mod adopt_queued_task_test;
 mod boot_cleanup_liveness_test;
+mod child_end_txn;
 mod concurrent_claim_test;
 mod decision_commit_ports_test;
 mod delegating_child_metadata_test;
@@ -21,12 +22,14 @@ mod llm_usage_test;
 mod memory_store_test;
 mod orchestrator_run_columns_test;
 mod orphaned_chat_selection_test;
+mod outcome_status_skip_test;
 mod pending_resume_test;
 mod react_store_test;
 mod reset_task_to_queued_test;
 mod root_task_id_migration_test;
 mod router_test;
 mod run_done_hook_test;
+mod run_event_fanout_test;
 mod run_event_times_test;
 mod run_feed_test;
 mod run_ledger_test;
@@ -93,4 +96,23 @@ fn coordinator_ports(
         wakes: Arc::new(DurableRunWakes::new(Arc::clone(state))),
         observers: state.observers.clone(),
     }
+}
+
+/// What the queue's dead letters end a run through, built from the durable
+/// ledger as the composition builds it, with no observers.
+pub(crate) fn dead_letter_ports() -> agentic_runtime::crud::DeadLetterPorts {
+    agentic_runtime::crud::DeadLetterPorts::new(
+        std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+        agentic_runtime::state::RunObservers::none(),
+    )
+}
+
+/// What `crud::retire_run` writes through, built from the durable adapters as
+/// the composition builds it, with no observers.
+pub(crate) fn retire_ports() -> agentic_runtime::crud::RetirePorts {
+    agentic_runtime::crud::RetirePorts::new(
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+        agentic_runtime::state::RunObservers::none(),
+    )
 }

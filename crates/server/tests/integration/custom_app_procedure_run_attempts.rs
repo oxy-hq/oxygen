@@ -106,12 +106,15 @@ pub(crate) async fn kill_the_driver(
     );
 
     // The reaper hands the stale claim back.
-    let reaped = agentic_runtime::crud::reap_stale_tasks(
-        &f.t.db,
-        &agentic_runtime::state::RunObservers::none(),
-    )
-    .await
-    .expect("reap");
+    let reaped =
+        agentic_runtime::crud::reap_stale_tasks(
+            &f.t.db,
+            &agentic_pipeline::drivers::dead_letter_ports(
+                &agentic_runtime::state::RunObservers::none(),
+            ),
+        )
+        .await
+        .expect("reap");
     assert_eq!(reaped.requeued, 1, "the dead claim is requeued: {reaped:?}");
     assert_eq!(
         queue_status(&f.t.db, run_id).await.as_deref(),

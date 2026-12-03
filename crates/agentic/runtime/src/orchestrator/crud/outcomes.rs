@@ -1,18 +1,15 @@
-//! Task outcome persistence and multi-table transactional helpers for the
-//! crash-consistent child → parent handoff.
+//! Task outcome persistence for the crash-consistent child → parent handoff.
+//!
+//! A child's end writes its run row and this outcome on one transaction. The
+//! coordinator makes those two writes itself, through `RunLedgerTx` and
+//! `TaskStore` (`coordinator/child_end.rs`); the old two-table helpers are
+//! test-only now and live in the test groups (domain AC1e-0c).
 
-use agentic_core::run_ledger::{LedgerChildEnd, RunLedgerTx};
-use agentic_core::task_queue::{ChildOutcome, OutcomeStatus, TaskStore};
 use sea_orm::sea_query::OnConflict;
-use sea_orm::{
-    ActiveValue::*, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter,
-    TransactionTrait,
-};
+use sea_orm::{ActiveValue::*, ColumnTrait, DbErr, EntityTrait, QueryFilter};
 
 use super::now;
 use crate::orchestrator::entity::task_outcome;
-use crate::orchestrator::task_queue::{DurableTaskQueue, queue_db_err};
-use crate::run_ledger::{DurableRunLedger, ledger_db_err};
 
 /// Atomically record a child task's outcome. This is the **single source of
 /// truth** for whether a child has completed and what it returned. Written
@@ -46,89 +43,6 @@ pub async fn insert_task_outcome<C: sea_orm::ConnectionTrait>(
         Ok(_) | Err(DbErr::RecordNotInserted) => Ok(()),
         Err(e) => Err(e),
     }
-}
-
-/// Atomically mark a child run as done AND record its outcome in a single
-/// transaction. Combines `transition_run(done)` + `insert_task_outcome(done)`.
-pub async fn complete_child_done_txn(
-    db: &DatabaseConnection,
-    child_run_id: &str,
-    child_task_id: &str,
-    parent_id: &str,
-    answer: &str,
-) -> Result<(), DbErr> {
-    let txn = db.begin().await?;
-
-    // 1. Update child run to done: the run record's write, through its
-    // ledger on this transaction (domain AC1b).
-    let end = LedgerChildEnd {
-        run_id: child_run_id,
-        task_status: "done",
-        answer: Some(answer),
-        error_message: None,
-    };
-    DurableRunLedger
-        .complete_child(&txn, end)
-        .await
-        .map_err(ledger_db_err)?;
-
-    // 2. Record the child's outcome (crash-consistent handoff): the queue's
-    // write, through its port on the same transaction (domain AC1b).
-    let outcome = ChildOutcome {
-        child_task_id,
-        parent_task_id: parent_id,
-        status: OutcomeStatus::Done,
-        answer: Some(answer),
-    };
-    DurableTaskQueue
-        .record_outcome(&txn, outcome)
-        .await
-        .map_err(queue_db_err)?;
-
-    txn.commit().await
-}
-
-/// Atomically mark a child run as failed/cancelled AND record its outcome in a
-/// single transaction. Combines `transition_run(status)` + `insert_task_outcome`.
-pub async fn complete_child_failed_txn(
-    db: &DatabaseConnection,
-    child_run_id: &str,
-    child_task_id: &str,
-    parent_id: &str,
-    status: &str,
-    error_message: &str,
-) -> Result<(), DbErr> {
-    let outcome_status = OutcomeStatus::parse(status)
-        .ok_or_else(|| DbErr::Custom(format!("unknown child outcome status {status:?}")))?;
-    let txn = db.begin().await?;
-
-    // 1. Update child run to failed/cancelled: the run record's write,
-    // through its ledger on this transaction (domain AC1b).
-    let end = LedgerChildEnd {
-        run_id: child_run_id,
-        task_status: status,
-        answer: None,
-        error_message: Some(error_message),
-    };
-    DurableRunLedger
-        .complete_child(&txn, end)
-        .await
-        .map_err(ledger_db_err)?;
-
-    // 2. Record the child's outcome (crash-consistent handoff): the queue's
-    // write, through its port on the same transaction (domain AC1b).
-    let outcome = ChildOutcome {
-        child_task_id,
-        parent_task_id: parent_id,
-        status: outcome_status,
-        answer: Some(error_message),
-    };
-    DurableTaskQueue
-        .record_outcome(&txn, outcome)
-        .await
-        .map_err(queue_db_err)?;
-
-    txn.commit().await
 }
 
 /// Load all persisted child outcomes for a given parent task.

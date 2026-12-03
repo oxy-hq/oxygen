@@ -360,9 +360,18 @@ async fn parent_with_ended_children(db: &DatabaseConnection, statuses: [&str; 2]
         crud::insert_child_run(db, child, &parent, "child Q", "analytics", 0, None)
             .await
             .unwrap();
-        crud::complete_child_failed_txn(db, child, child, &parent, status, "stopped early")
-            .await
-            .unwrap();
+        crate::child_end_txn::complete_child_failed_txn(
+            db,
+            child,
+            child,
+            &parent,
+            crate::child_end_txn::ChildFailure {
+                status,
+                error_message: "stopped early",
+            },
+        )
+        .await
+        .unwrap();
     }
     parent
 }

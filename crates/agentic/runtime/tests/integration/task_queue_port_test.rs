@@ -258,18 +258,24 @@ async fn a_child_ends_with_the_same_rows_through_the_ports() {
         tx.commit().await.unwrap();
 
         match answer {
-            Some(answer) => {
-                crud::complete_child_done_txn(&db, &port_child, &port_child, &port_parent, answer)
-                    .await
-                    .unwrap()
-            }
-            None => crud::complete_child_failed_txn(
+            Some(answer) => crate::child_end_txn::complete_child_done_txn(
                 &db,
                 &port_child,
                 &port_child,
                 &port_parent,
-                status,
-                error.unwrap(),
+                answer,
+            )
+            .await
+            .unwrap(),
+            None => crate::child_end_txn::complete_child_failed_txn(
+                &db,
+                &port_child,
+                &port_child,
+                &port_parent,
+                crate::child_end_txn::ChildFailure {
+                    status,
+                    error_message: error.unwrap(),
+                },
             )
             .await
             .unwrap(),
@@ -292,9 +298,18 @@ async fn an_unknown_child_status_writes_nothing() {
     };
     let (parent, child) = parent_and_child(&db).await;
     assert!(
-        crud::complete_child_failed_txn(&db, &child, &child, &parent, "exploded", "x")
-            .await
-            .is_err()
+        crate::child_end_txn::complete_child_failed_txn(
+            &db,
+            &child,
+            &child,
+            &parent,
+            crate::child_end_txn::ChildFailure {
+                status: "exploded",
+                error_message: "x",
+            },
+        )
+        .await
+        .is_err()
     );
     let run = crud::get_run(&db, &child).await.unwrap().unwrap();
     assert_eq!(run.task_status.as_deref(), Some("running"));
@@ -332,14 +347,9 @@ async fn a_retire_leaves_the_same_rows_through_the_ports() {
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    crud::retire_run(
-        &db,
-        &port,
-        "gone",
-        &agentic_runtime::state::RunObservers::none(),
-    )
-    .await
-    .unwrap();
+    crud::retire_run(&db, &port, "gone", &crate::retire_ports())
+        .await
+        .unwrap();
 
     for (p, d) in [(&port, &direct), (&port_child, &direct_child)] {
         let (pr, dr) = (

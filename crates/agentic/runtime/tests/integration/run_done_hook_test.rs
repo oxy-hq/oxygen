@@ -154,11 +154,8 @@ async fn a_root_run_done_tells_the_observer_after_its_status_is_written() {
     .await
     .unwrap();
 
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        run_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), run_id.clone(), &crate::dead_letter_ports());
     let mut coordinator = crate::new_coordinator(
         db.clone(),
         Arc::new(RuntimeState::new(&recorder.observers())),
@@ -292,11 +289,8 @@ async fn a_root_run_that_stops_for_input_tells_the_suspend_observer() {
     .await
     .unwrap();
 
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        run_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), run_id.clone(), &crate::dead_letter_ports());
     let mut coordinator = crate::new_coordinator(
         db.clone(),
         Arc::new(RuntimeState::new(&recorder.observers())),

@@ -169,11 +169,8 @@ async fn the_transport_holds_the_row_as_this_process_and_no_worker_is_handed_it(
         return;
     };
     let task_id = requeued_root(&db).await;
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        task_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), task_id.clone(), &crate::dead_letter_ports());
 
     assert!(transport.adopt_queued_claim(&task_id).await.unwrap());
 

@@ -931,7 +931,6 @@ pub async fn drive_with_coordinator(
 ) {
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::coordinator::Coordinator;
-    use agentic_runtime::transport::DurableTransport;
     use agentic_runtime::worker::{SlotPool, Worker};
 
     let run_id = started.run_id.clone();
@@ -960,7 +959,7 @@ pub async fn drive_with_coordinator(
     // legitimately owns. `run_id` must therefore be a root run id: a
     // child id scopes to nothing.
     let transport =
-        DurableTransport::with_router(db.clone(), router, Some(run_id.clone()), &state.observers);
+        crate::drivers::transport(db.clone(), router, Some(run_id.clone()), &state.observers);
 
     // Create the task executor for child tasks (delegation), dispatching by
     // kind (domain AC0a).

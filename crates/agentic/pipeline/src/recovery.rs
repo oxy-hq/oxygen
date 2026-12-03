@@ -141,8 +141,7 @@ pub async fn recover_active_runs(
 ) -> usize {
     // Pre-pass: clean up stale queue entries from the previous server lifetime.
     // Tasks "claimed" by now-dead workers get re-queued or dead-lettered.
-    let transport =
-        DurableTransport::with_router(db.clone(), router.clone(), None, &state.observers);
+    let transport = crate::drivers::transport(db.clone(), router.clone(), None, &state.observers);
     let reaped = transport.run_reaper().await.total();
     if reaped > 0 {
         tracing::info!(target: "recovery", count = reaped, "reaper pre-pass: cleaned stale queue entries");
@@ -196,7 +195,7 @@ pub async fn recover_active_runs(
                 // alone leaves its queue rows `queued`, and a claim has no
                 // run-status predicate — so a worker can still claim and execute
                 // a task belonging to a run that is already dead.
-                agentic_runtime::crud::retire_run(&db, &run_id, &e, &state.observers)
+                crate::drivers::retire_run(&db, &run_id, &e, &state.observers)
                     .await
                     .ok();
             }
@@ -330,8 +329,7 @@ pub async fn recover_stranded_runs(
 ) -> usize {
     // Free entries claimed by workers that died — turns a crashed
     // interactive run into a stranded one this same pass.
-    let transport =
-        DurableTransport::with_router(db.clone(), router.clone(), None, &state.observers);
+    let transport = crate::drivers::transport(db.clone(), router.clone(), None, &state.observers);
     let reaped = transport.run_reaper().await.total();
     if reaped > 0 {
         tracing::info!(target: "recovery", count = reaped, "global loop: reaped stale queue entries");
@@ -395,7 +393,7 @@ pub async fn recover_stranded_runs(
                 log_recovery_failure(&s.run_id, &e, "global loop: failed to drive stranded run");
                 // See `recover_active_runs` — retire, don't merely fail, or the
                 // run's queue rows stay claimable after the run is dead.
-                agentic_runtime::crud::retire_run(&db, &s.run_id, &e, &state.observers)
+                crate::drivers::retire_run(&db, &s.run_id, &e, &state.observers)
                     .await
                     .ok();
             }
@@ -514,7 +512,7 @@ pub async fn recover_pending_global_runs(
                 log_recovery_failure(&s.run_id, &e, "latency loop: failed to drive Global run");
                 // See `recover_active_runs` — retire, don't merely fail, or the
                 // run's queue rows stay claimable after the run is dead.
-                agentic_runtime::crud::retire_run(&db, &s.run_id, &e, &state.observers)
+                crate::drivers::retire_run(&db, &s.run_id, &e, &state.observers)
                     .await
                     .ok();
             }
@@ -736,7 +734,7 @@ async fn retire_exhausted_run(
     observers: &agentic_runtime::state::RunObservers,
 ) {
     let reason = format!("exceeded {MAX_RECOVERY_ATTEMPTS} recovery attempts");
-    match agentic_runtime::crud::retire_run(db, run_id, &reason, observers).await {
+    match crate::drivers::retire_run(db, run_id, &reason, observers).await {
         Ok(()) => tracing::error!(
             target: "recovery",
             run_id = %run_id,
@@ -781,7 +779,7 @@ async fn recover_single_run_owned(
     // `lib.rs` for the full explanation of why this matters under
     // LISTEN/NOTIFY-driven wake.
     let transport =
-        DurableTransport::with_router(db.clone(), router, Some(root.id.clone()), &state.observers);
+        crate::drivers::transport(db.clone(), router, Some(root.id.clone()), &state.observers);
     // An Oxy Function's `retries` is the user's declared contract, carried as
     // the root's queue-row policy (seeded with the kind as its source type).
     // So is a commit compile's: its policy retries only a failure the task

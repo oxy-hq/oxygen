@@ -235,7 +235,7 @@ async fn reap_reports_requeue_and_dead_letter_separately() {
     .unwrap();
     expire_heartbeat(&db, &doomed).await;
 
-    let outcome = crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    let outcome = crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
@@ -297,8 +297,7 @@ async fn reap_counters_increment_via_a_call_site_other_than_run_reaper_cycle() {
 
     // Reap through DurableTransport::run_reaper, NOT
     // background::run_reaper_cycle.
-    let transport =
-        DurableTransport::new(db.clone(), &agentic_runtime::state::RunObservers::none());
+    let transport = DurableTransport::new(db.clone(), &crate::dead_letter_ports());
     let outcome = transport.run_reaper().await;
     assert!(outcome.requeued >= 1, "expected a requeue, got {outcome:?}");
     assert!(
@@ -333,7 +332,7 @@ async fn reap_nulls_last_heartbeat_on_requeue() {
     claim_or_fail(&db, "w-1", &task_id).await;
     expire_heartbeat(&db, &task_id).await;
 
-    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
@@ -413,7 +412,7 @@ async fn hard_crash_still_charges_the_budget() {
     for _ in 0..3 {
         claim_or_fail(&db, "crasher", &task_id).await;
         expire_heartbeat(&db, &task_id).await;
-        crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
             .await
             .unwrap();
     }
@@ -525,7 +524,7 @@ async fn releasing_twice_is_a_no_op_and_does_not_double_refund() {
     // second pass correctly matches nothing, 0 if it refunds again.
     claim_or_fail(&db, "w-twice", &task_id).await;
     expire_heartbeat(&db, &task_id).await;
-    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
     claim_or_fail(&db, "w-twice", &task_id).await;
@@ -1087,7 +1086,7 @@ async fn reap_reports_which_tasks_were_dead_lettered() {
     .unwrap();
     expire_heartbeat(&db, &doomed).await;
 
-    let outcome = crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    let outcome = crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
@@ -1433,8 +1432,7 @@ async fn a_dead_lettered_task_fails_its_run() {
     .await
     .unwrap();
 
-    let transport =
-        DurableTransport::new(db.clone(), &agentic_runtime::state::RunObservers::none());
+    let transport = DurableTransport::new(db.clone(), &crate::dead_letter_ports());
     transport
         .send(WorkerMessage::Defer {
             task_id: task_id.clone(),
@@ -1526,8 +1524,7 @@ async fn a_dead_lettered_child_task_reaches_its_coordinator() {
     .await
     .unwrap();
 
-    let transport =
-        DurableTransport::new(db.clone(), &agentic_runtime::state::RunObservers::none());
+    let transport = DurableTransport::new(db.clone(), &crate::dead_letter_ports());
     transport
         .send(WorkerMessage::Defer {
             task_id: child_id.clone(),
@@ -1610,7 +1607,7 @@ async fn a_dead_lettered_child_of_an_unheld_tree_fails_its_root_run() {
         &db,
         &child_id,
         "dead-lettered: test",
-        &agentic_runtime::state::RunObservers::none(),
+        &crate::dead_letter_ports(),
     )
     .await
     .unwrap();
@@ -1660,14 +1657,9 @@ async fn retiring_a_root_leaves_an_already_finished_child_alone() {
         .await
         .expect("the child finished before the root was retired");
 
-    crud::retire_run(
-        &db,
-        &root_id,
-        "exhausted",
-        &agentic_runtime::state::RunObservers::none(),
-    )
-    .await
-    .expect("retire the root");
+    crud::retire_run(&db, &root_id, "exhausted", &crate::retire_ports())
+        .await
+        .expect("retire the root");
 
     let child = agentic_runtime::entity::run::Entity::find_by_id(done_child.clone())
         .one(&db)

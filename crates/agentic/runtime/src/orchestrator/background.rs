@@ -169,13 +169,14 @@ fn ttl_days_from_env(var: &str, default: Option<Duration>) -> Option<Duration> {
 /// Call this once at app startup, after migrations have run. Holds
 /// the returned [`CancellationToken`] for the lifetime of the
 /// process; cancel it on shutdown to stop the loop cleanly.
-/// `observers` is told of each root run a reaper dead letter fails.
+/// A reaper dead letter ends its run through `dead_letter`, whose observers
+/// are told of each root run it fails.
 pub fn start(
     db: DatabaseConnection,
     router: Arc<dyn TaskRouter>,
-    observers: agentic_core::run_observers::RunObservers,
+    dead_letter: crud::DeadLetterPorts,
 ) -> CancellationToken {
-    start_with_options(db, router, BackgroundJobsOptions::default(), observers)
+    start_with_options(db, router, BackgroundJobsOptions::default(), dead_letter)
 }
 
 /// Like [`start`] but with configurable intervals. Test-facing.
@@ -183,7 +184,7 @@ pub fn start_with_options(
     db: DatabaseConnection,
     router: Arc<dyn TaskRouter>,
     options: BackgroundJobsOptions,
-    observers: agentic_core::run_observers::RunObservers,
+    dead_letter: crud::DeadLetterPorts,
 ) -> CancellationToken {
     let cancel = CancellationToken::new();
     let task_cancel = cancel.clone();
@@ -231,7 +232,7 @@ pub fn start_with_options(
                     return;
                 }
                 _ = reaper_tick.tick() => {
-                    run_reaper_cycle(&db, &observers).await;
+                    run_reaper_cycle(&db, &dead_letter).await;
                 }
                 _ = probe_tick.tick() => {
                     router.emit_health_probe().await;
@@ -269,11 +270,8 @@ pub fn start_with_options(
     skip_all,
     fields(requeued = tracing::field::Empty, dead_lettered = tracing::field::Empty)
 )]
-async fn run_reaper_cycle(
-    db: &DatabaseConnection,
-    observers: &agentic_core::run_observers::RunObservers,
-) {
-    match crud::reap_stale_tasks(db, observers).await {
+async fn run_reaper_cycle(db: &DatabaseConnection, dead_letter: &crud::DeadLetterPorts) {
+    match crud::reap_stale_tasks(db, dead_letter).await {
         Ok(outcome) => {
             // `TASKS_REQUEUED` / `TASKS_DEAD_LETTERED` are incremented inside
             // `reap_stale_tasks` itself (see `orchestrator::crud::queue`), not

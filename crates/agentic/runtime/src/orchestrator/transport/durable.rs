@@ -50,9 +50,10 @@ const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(10);
 /// poll interval.
 pub struct DurableTransport {
     db: DatabaseConnection,
-    /// Told of each root run this transport's dead letters and reaper fail
-    /// (domain AC0b). Required: the host's, or `RunObservers::none()`.
-    observers: agentic_core::run_observers::RunObservers,
+    /// What this transport's dead letters and reaper end a run through: the
+    /// run ledger port and the observers told of each root they fail (domain
+    /// AC0b, AC1e-0c). Required: the host's, or `RunObservers::none()`.
+    dead_letter: crud::DeadLetterPorts,
     /// Unique identifier for this worker process.
     worker_id: String,
 
@@ -322,20 +323,23 @@ impl DurableTransport {
     /// with multi-instance scaling, use [`Self::with_router`] and pass
     /// a [`crate::orchestrator::router::PostgresTaskRouter`] so cross-instance
     /// enqueues wake workers within milliseconds.
-    pub fn new(
-        db: DatabaseConnection,
-        observers: &agentic_core::run_observers::RunObservers,
-    ) -> Arc<Self> {
-        Self::with_config(db, DEFAULT_POLL_INTERVAL, observers)
+    pub fn new(db: DatabaseConnection, dead_letter: &crud::DeadLetterPorts) -> Arc<Self> {
+        Self::with_config(db, DEFAULT_POLL_INTERVAL, dead_letter)
     }
 
     /// Create with custom poll interval (useful for testing).
     pub fn with_config(
         db: DatabaseConnection,
         poll_interval: Duration,
-        observers: &agentic_core::run_observers::RunObservers,
+        dead_letter: &crud::DeadLetterPorts,
     ) -> Arc<Self> {
-        Self::with_config_and_root(db, poll_interval, None, Arc::new(NoopTaskRouter), observers)
+        Self::with_config_and_root(
+            db,
+            poll_interval,
+            None,
+            Arc::new(NoopTaskRouter),
+            dead_letter,
+        )
     }
 
     /// Create a transport whose worker only sees tasks under the given root.
@@ -347,14 +351,14 @@ impl DurableTransport {
     pub fn new_scoped(
         db: DatabaseConnection,
         root_task_id: String,
-        observers: &agentic_core::run_observers::RunObservers,
+        dead_letter: &crud::DeadLetterPorts,
     ) -> Arc<Self> {
         Self::with_config_and_root(
             db,
             DEFAULT_POLL_INTERVAL,
             Some(root_task_id),
             Arc::new(NoopTaskRouter),
-            observers,
+            dead_letter,
         )
     }
 
@@ -370,9 +374,9 @@ impl DurableTransport {
         db: DatabaseConnection,
         router: Arc<dyn TaskRouter>,
         root_task_id: Option<String>,
-        observers: &agentic_core::run_observers::RunObservers,
+        dead_letter: &crud::DeadLetterPorts,
     ) -> Arc<Self> {
-        Self::with_config_and_root(db, DEFAULT_POLL_INTERVAL, root_task_id, router, observers)
+        Self::with_config_and_root(db, DEFAULT_POLL_INTERVAL, root_task_id, router, dead_letter)
     }
 
     fn with_config_and_root(
@@ -380,13 +384,13 @@ impl DurableTransport {
         poll_interval: Duration,
         task_id_root: Option<String>,
         router: Arc<dyn TaskRouter>,
-        observers: &agentic_core::run_observers::RunObservers,
+        dead_letter: &crud::DeadLetterPorts,
     ) -> Arc<Self> {
         let (message_tx, message_rx) = mpsc::channel(1024);
         let worker_id = build_worker_id();
         Arc::new(Self {
             db,
-            observers: observers.clone(),
+            dead_letter: dead_letter.clone(),
             worker_id,
             message_tx,
             message_rx: Mutex::new(message_rx),
@@ -614,7 +618,7 @@ impl DurableTransport {
     ///
     /// Returns the split requeued/dead-lettered counts.
     pub async fn run_reaper(&self) -> crud::ReapOutcome {
-        match crud::reap_stale_tasks(&self.db, &self.observers).await {
+        match crud::reap_stale_tasks(&self.db, &self.dead_letter).await {
             Ok(outcome) => {
                 if outcome.total() > 0 {
                     tracing::info!(

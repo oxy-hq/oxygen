@@ -6,23 +6,35 @@
 //! with no database handle, only the [`RunObservers`] a retire tells, and
 //! hands it to a domain as a required value.
 
+use std::sync::Arc;
+
 use agentic_core::run_control::{RunControl, RunControlError};
 use sea_orm::{DatabaseConnection, DbErr};
 
 use crate::lifecycle::crud::request_cancel;
 use crate::lifecycle::run_observers::RunObservers;
-use crate::orchestrator::crud::recovery::retire_run;
+use crate::orchestrator::crud::recovery::{RetirePorts, retire_run};
+use crate::orchestrator::task_queue::DurableTaskQueue;
+use crate::run_ledger::DurableRunLedger;
 
 /// Stops a run: the cross-process cancel request, and the retire.
 #[derive(Debug, Clone)]
 pub struct DurableRunControl {
-    observers: RunObservers,
+    retire: RetirePorts,
 }
 
 impl DurableRunControl {
     /// `observers` is told of each run this control retires.
+    ///
+    /// The retire's ports are the durable adapters, built here until the
+    /// control takes them injected (domain AC1e-0c-2).
     pub fn new(observers: RunObservers) -> Self {
-        Self { observers }
+        let retire = RetirePorts::new(
+            Arc::new(DurableTaskQueue),
+            Arc::new(DurableRunLedger),
+            observers,
+        );
+        Self { retire }
     }
 }
 
@@ -49,7 +61,7 @@ impl RunControl<DatabaseConnection> for DurableRunControl {
         run_id: &str,
         reason: &str,
     ) -> Result<(), RunControlError> {
-        retire_run(db, run_id, reason, &self.observers)
+        retire_run(db, run_id, reason, &self.retire)
             .await
             .map_err(fail(run_id))
     }

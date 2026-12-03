@@ -3,6 +3,131 @@
 
 use super::*;
 
+use agentic_core::run_ledger::{
+    LedgerChildRun, LedgerError, LedgerEvent, LedgerRun, LedgerSuspend, LedgerSuspension,
+    RunLedger, Transition,
+};
+use serde_json::Value;
+
+/// A ledger no case here reaches: none of them dead-letters, and the queue
+/// names no ledger adapter (domain AC1e-0c), so the transport gets this.
+struct UnreachedLedger;
+
+const UNREACHED: &str = "no pool-backoff case ends a run";
+
+#[async_trait::async_trait]
+impl RunLedger<DatabaseConnection> for UnreachedLedger {
+    async fn run(&self, _: &DatabaseConnection, _: &str) -> Result<Option<LedgerRun>, LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn task_tree(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+    ) -> Result<Vec<LedgerRun>, LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn max_event_seq(&self, _: &DatabaseConnection, _: &str) -> Result<i64, LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn suspension(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+    ) -> Result<Option<LedgerSuspension>, LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn append_event(
+        &self,
+        _: &DatabaseConnection,
+        _: LedgerEvent<'_>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn transition(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+        _: Transition<'_>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn set_status(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+        _: &str,
+        _: Option<Value>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn set_status_merging_metadata(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+        _: &str,
+        _: Option<Value>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn mark_done(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+        _: &str,
+        _: Option<Value>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn mark_failed(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+        _: &str,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn suspend(
+        &self,
+        _: &DatabaseConnection,
+        _: LedgerSuspend<'_>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn insert_child(
+        &self,
+        _: &DatabaseConnection,
+        _: LedgerChildRun<'_>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn max_child_counter(&self, _: &DatabaseConnection, _: &str) -> Result<u64, LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn owning_root(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+    ) -> Result<Option<String>, LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn fail_unheld_tree(
+        &self,
+        _: &DatabaseConnection,
+        _: &str,
+        _: &str,
+    ) -> Result<bool, LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+}
+
+fn dead_letter() -> crud::DeadLetterPorts {
+    crud::DeadLetterPorts::new(
+        Arc::new(UnreachedLedger),
+        agentic_core::run_observers::RunObservers::none(),
+    )
+}
+
 #[test]
 fn pool_acquire_failure_is_recognised() {
     // The shape prod actually logged, arriving as a wrapped conn error.
@@ -44,11 +169,8 @@ async fn retired_transport_returns_none_without_touching_the_db() {
     use agentic_core::transport::WorkerTransport;
     // A `Disconnected` handle errors on ANY query, so reaching `None` at all
     // proves the retirement check runs before the claim round-trip.
-    let t = DurableTransport::new_scoped(
-        DatabaseConnection::default(),
-        "root".into(),
-        &agentic_core::run_observers::RunObservers::none(),
-    );
+    let t =
+        DurableTransport::new_scoped(DatabaseConnection::default(), "root".into(), &dead_letter());
     t.retire_worker_loop();
     assert!(
         t.recv_assignment().await.is_none(),
@@ -63,11 +185,8 @@ async fn retirement_is_the_only_exit() {
     // had no `None` path at all, so `Worker::run` never broke and every
     // finished run left a poller hitting the queue for the life of the
     // process. A live transport must still never exit on its own...
-    let t = DurableTransport::new_scoped(
-        DatabaseConnection::default(),
-        "root".into(),
-        &agentic_core::run_observers::RunObservers::none(),
-    );
+    let t =
+        DurableTransport::new_scoped(DatabaseConnection::default(), "root".into(), &dead_letter());
     assert!(
         tokio::time::timeout(Duration::from_millis(200), t.recv_assignment())
             .await
@@ -94,12 +213,12 @@ fn co_located_transports_desynchronise() {
     let a = DurableTransport::with_config(
         DatabaseConnection::default(),
         Duration::from_secs(1),
-        &agentic_core::run_observers::RunObservers::none(),
+        &dead_letter(),
     );
     let b = DurableTransport::with_config(
         DatabaseConnection::default(),
         Duration::from_secs(1),
-        &agentic_core::run_observers::RunObservers::none(),
+        &dead_letter(),
     );
     assert_eq!(
         a.worker_id, b.worker_id,

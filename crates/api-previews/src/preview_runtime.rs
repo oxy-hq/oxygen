@@ -142,8 +142,12 @@ impl PreviewRunResolver {
     /// registry row is finished by the next sweep (`runs::mark_finished`).
     async fn retire(&self, root: &agentic_runtime::entity::run::Model, reason: &str) -> String {
         tracing::warn!(target: "preview", run_id = %root.id, reason, "retiring a preview run");
-        if let Err(e) =
-            agentic_runtime::crud::retire_run(&self.db, &root.id, reason, &self.observers).await
+        let ports = agentic_runtime::crud::RetirePorts::new(
+            Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+            self.observers.clone(),
+        );
+        if let Err(e) = agentic_runtime::crud::retire_run(&self.db, &root.id, reason, &ports).await
         {
             tracing::warn!(target: "preview", run_id = %root.id, error = %e,
                 "could not retire the preview run; it stays undriven");

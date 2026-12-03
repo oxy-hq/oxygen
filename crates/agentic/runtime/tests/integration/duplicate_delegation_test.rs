@@ -227,10 +227,8 @@ async fn spawning_a_heartbeat_retires_the_previous_one_for_that_task() {
     let Some(db) = test_db().await else {
         return;
     };
-    let transport = agentic_runtime::transport::DurableTransport::new(
-        db,
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        agentic_runtime::transport::DurableTransport::new(db, &crate::dead_letter_ports());
     let interval = agentic_runtime::orchestrator::worker::HEARTBEAT_INTERVAL;
 
     let first = WorkerTransport::spawn_heartbeat(transport.as_ref(), "hb-task", 1, interval);

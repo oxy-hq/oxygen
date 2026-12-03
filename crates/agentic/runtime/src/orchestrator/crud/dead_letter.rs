@@ -17,10 +17,45 @@
 //! run nothing holds is failed here, in one statement that re-checks both
 //! conditions and never rewrites a terminal status.
 
-use agentic_core::run_ledger::RunLedger;
+use std::sync::Arc;
+
+use agentic_core::run_ledger::{LedgerError, RunLedger};
+use agentic_core::run_observers::RunObservers;
 use sea_orm::{DatabaseConnection, DbErr};
 
-use crate::run_ledger::{DurableRunLedger, ledger_db_err};
+/// What a dead letter ends its run through (domain AC1e-0c): the run record's
+/// port and the host's observers. The queue names no ledger adapter; the
+/// composition hands one in, so this module can leave with the queue.
+#[derive(Clone)]
+pub struct DeadLetterPorts {
+    ledger: Arc<dyn RunLedger<DatabaseConnection>>,
+    observers: RunObservers,
+}
+
+impl DeadLetterPorts {
+    /// `ledger` writes the run's end; `observers` is told the root failed,
+    /// after the commit. Both required: the host's, or `RunObservers::none()`.
+    pub fn new(ledger: Arc<dyn RunLedger<DatabaseConnection>>, observers: RunObservers) -> Self {
+        Self { ledger, observers }
+    }
+}
+
+impl std::fmt::Debug for DeadLetterPorts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeadLetterPorts")
+            .field("observers", &self.observers)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A ledger port's error as the `DbErr` it wraps when it wraps one, so a log
+/// reads as it did before the write went through the port.
+fn ledger_db_err(e: LedgerError) -> DbErr {
+    match e.source.downcast::<DbErr>() {
+        Ok(db_err) => *db_err,
+        Err(other) => DbErr::Custom(format!("run ledger, run {}: {other}", e.run_id)),
+    }
+}
 
 /// The run error for a task dead-lettered by a deferral ceiling.
 pub fn deferral_dead_letter_message(reason: &str) -> String {
@@ -50,16 +85,16 @@ pub enum DeadLetterRun {
 
 /// Fail the root run owning dead-lettered `task_id`, **unless something still
 /// holds it**. See the module docs for the rule.
-/// `observers` is told the root failed, after the commit.
+/// `ports.observers` is told the root failed, after the commit.
 pub async fn fail_dead_lettered_run(
     db: &DatabaseConnection,
     task_id: &str,
     error: &str,
-    observers: &agentic_core::run_observers::RunObservers,
+    ports: &DeadLetterPorts,
 ) -> Result<DeadLetterRun, DbErr> {
     // The run record's own writes, through its ledger (domain AC1b): the
     // guarded statement and the wake of the run's streams are the runtime's.
-    let ledger = DurableRunLedger;
+    let ledger = &ports.ledger;
     let Some(run_id) = ledger
         .owning_root(db, task_id)
         .await
@@ -74,7 +109,7 @@ pub async fn fail_dead_lettered_run(
     if !root_failed {
         return Ok(DeadLetterRun::Held { run_id });
     }
-    observers.root_run_failed(&run_id).await;
+    ports.observers.root_run_failed(&run_id).await;
     Ok(DeadLetterRun::Failed { run_id })
 }
 
@@ -88,10 +123,10 @@ pub(super) async fn end_reaped_run(
     db: &DatabaseConnection,
     task_id: &str,
     claims: i32,
-    observers: &agentic_core::run_observers::RunObservers,
+    ports: &DeadLetterPorts,
 ) {
     let error = reaper_dead_letter_message(claims);
-    match fail_dead_lettered_run(db, task_id, &error, observers).await {
+    match fail_dead_lettered_run(db, task_id, &error, ports).await {
         Ok(DeadLetterRun::Failed { run_id }) => tracing::warn!(
             target: "background", %task_id, %run_id,
             "run failed: the reaper dead-lettered its task and nothing is driving it"

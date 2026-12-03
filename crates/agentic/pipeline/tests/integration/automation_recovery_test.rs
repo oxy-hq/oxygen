@@ -649,7 +649,7 @@ fn scoped_transport(db: &DatabaseConnection, root_id: &str) -> Arc<DurableTransp
     DurableTransport::new_scoped(
         db.clone(),
         root_id.to_string(),
-        &agentic_runtime::state::RunObservers::none(),
+        &agentic_pipeline::drivers::dead_letter_ports(&agentic_runtime::state::RunObservers::none()),
     )
 }
 
@@ -1048,7 +1048,7 @@ async fn test_happy_path_analytics_automation_step_done() {
     let transport = DurableTransport::new_scoped(
         db.clone(),
         root_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
+        &agentic_pipeline::drivers::dead_letter_ports(&agentic_runtime::state::RunObservers::none()),
     );
     transport.run_reaper().await;
 

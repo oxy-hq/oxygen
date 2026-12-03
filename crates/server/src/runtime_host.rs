@@ -39,6 +39,12 @@ pub fn run_observers() -> agentic_runtime::state::RunObservers {
     oxy_api_notifications::run_observers(run_queue())
 }
 
+/// What the queue's dead letters and the reaper end a run through: the run
+/// ledger in Postgres, and [`run_observers`] (domain AC1e-0c).
+pub fn dead_letter_ports() -> agentic_runtime::crud::DeadLetterPorts {
+    agentic_pipeline::drivers::dead_letter_ports(&run_observers())
+}
+
 /// The preview queue's two run ports (domain R7), for the driver's preview
 /// tick (`oxy_previews::queue::sweep`): [`run_queue`] for the runs it starts
 /// and compares it queues, and the runtime's `RunControl` adapter for the

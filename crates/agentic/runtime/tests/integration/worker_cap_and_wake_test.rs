@@ -189,7 +189,7 @@ fn start_worker(
         db.clone(),
         noop_router(),
         Some(root.into()),
-        &agentic_runtime::state::RunObservers::none(),
+        &crate::dead_letter_ports(),
     );
     let worker = Worker::with_slots(
         transport.clone() as Arc<dyn WorkerTransport>,

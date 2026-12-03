@@ -135,11 +135,8 @@ impl TaskExecutor for DeferPastCeiling {
 async fn a_deferral_dead_letter_reaches_the_coordinator_and_fails_the_run() {
     let db = test_db().await.expect("test db");
     let run_id = format!("dl-defer-{}", uuid::Uuid::new_v4());
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        run_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), run_id.clone(), &crate::dead_letter_ports());
 
     let finished = drive_to_end(
         &db,
@@ -180,7 +177,7 @@ async fn a_reaper_dead_letter_fails_a_run_nobody_drives() {
         .expect("claim");
     exhaust_and_stall(&db, &task_id).await;
 
-    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
@@ -217,18 +214,15 @@ async fn a_reaper_dead_letter_under_a_live_driver_is_reported_by_that_driver() {
         &run_id,
     )
     .await;
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        task_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), task_id.clone(), &crate::dead_letter_ports());
     let assignment = tokio::time::timeout(SETTLE, transport.recv_assignment())
         .await
         .expect("claim")
         .expect("assignment");
     exhaust_and_stall(&db, &task_id).await;
 
-    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
@@ -325,11 +319,8 @@ impl TaskExecutor for PanicsWhileStarting {
 async fn a_panic_while_starting_fails_the_run_with_its_message() {
     let db = test_db().await.expect("test db");
     let run_id = format!("panic-{}", uuid::Uuid::new_v4());
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        run_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), run_id.clone(), &crate::dead_letter_ports());
     let spy = SpyTransport::new(transport.clone(), None);
 
     let finished = drive_to_end(
@@ -396,15 +387,12 @@ impl TaskExecutor for SlowStart {
 /// handed a live task to someone else.
 #[tokio::test]
 async fn the_claim_is_heartbeating_while_execute_is_still_starting() {
-    // bca: suppress(abc) -- the transport takes required run observers since domain
-    // AC0b: the explicit `RunObservers::none()` it is handed is one more call
+    // bca: suppress(abc) -- the transport takes required dead-letter ports since domain
+    // AC0b: the explicit `dead_letter_ports()` it is handed is one more call
     let db = test_db().await.expect("test db");
     let (_run_id, task_id) = seed_task(&db, "analytics", TaskScope::Global).await;
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        task_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), task_id.clone(), &crate::dead_letter_ports());
     let spy = SpyTransport::new(transport.clone(), Some(Duration::from_secs(1)));
     let entered = Arc::new(Notify::new());
     let release = Arc::new(Notify::new());
@@ -430,7 +418,7 @@ async fn the_claim_is_heartbeating_while_execute_is_still_starting() {
     )
     .await;
     tokio::time::sleep(Duration::from_secs(3)).await;
-    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 

@@ -363,7 +363,7 @@ async fn a_run_its_driver_abandoned_is_closed_by_the_poll() {
         &f.t.db,
         &run_id,
         "exceeded 4 recovery attempts",
-        &agentic_runtime::state::RunObservers::none(),
+        &agentic_pipeline::drivers::retire_ports(&agentic_runtime::state::RunObservers::none()),
     )
     .await
     .expect("retire, as the recovery loop does");

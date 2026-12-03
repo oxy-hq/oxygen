@@ -788,11 +788,11 @@ pub static TASKS_DEAD_LETTERED: AtomicU64 = AtomicU64::new(0);
 
 /// Reap stale claimed tasks whose heartbeat has expired past their
 /// visibility timeout. Tasks that have exceeded `max_claims` are
-/// dead-lettered instead of re-queued; `observers` is told of each root run a
-/// dead letter fails.
+/// dead-lettered instead of re-queued; each dead letter ends its run through
+/// `ports`, whose observers are told of each root run it fails.
 pub async fn reap_stale_tasks(
     db: &DatabaseConnection,
-    observers: &agentic_core::run_observers::RunObservers,
+    ports: &super::dead_letter::DeadLetterPorts,
 ) -> Result<ReapOutcome, DbErr> {
     use sea_orm::{ConnectionTrait, DatabaseBackend, FromQueryResult, Statement, TransactionTrait};
 
@@ -880,7 +880,7 @@ pub async fn reap_stale_tasks(
     // The run of each dead row, after the commit for the same reason as the
     // log: a dead-letter that rolled back must not end anyone's run.
     for r in &dead_rows {
-        super::dead_letter::end_reaped_run(db, &r.task_id, r.claim_count, observers).await;
+        super::dead_letter::end_reaped_run(db, &r.task_id, r.claim_count, ports).await;
     }
 
     let dead_tasks: Vec<DeadTask> = dead_rows

@@ -92,7 +92,7 @@ pub async fn retire_interrupted(
         "a run started in a workspace preview was interrupted; retiring it rather than \
          driving it outside the preview"
     );
-    agentic_runtime::crud::retire_run(db, run_id, INTERRUPTED, observers)
+    crate::drivers::retire_run(db, run_id, INTERRUPTED, observers)
         .await
         .map_err(|e| format!("{INTERRUPTED}; retiring it failed: {e}"))
 }

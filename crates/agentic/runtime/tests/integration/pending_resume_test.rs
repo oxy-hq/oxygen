@@ -76,7 +76,7 @@ async fn finished_child(db: &DatabaseConnection, parent: &str, n: &str, answer: 
     crud::insert_child_run(db, &child, parent, "child Q", "analytics", 0, None)
         .await
         .unwrap();
-    crud::complete_child_done_txn(db, &child, &child, parent, answer)
+    crate::child_end_txn::complete_child_done_txn(db, &child, &child, parent, answer)
         .await
         .unwrap();
 }
@@ -123,9 +123,15 @@ async fn an_earlier_delegations_outcome_does_not_complete_the_current_one() {
 
     // Once it does, the parent is pending, with that child's answer alone.
     let second = format!("{parent}.2");
-    crud::complete_child_done_txn(&db, &second, &second, &parent, "second delegation's answer")
-        .await
-        .unwrap();
+    crate::child_end_txn::complete_child_done_txn(
+        &db,
+        &second,
+        &second,
+        &parent,
+        "second delegation's answer",
+    )
+    .await
+    .unwrap();
     let (_coordinator, pending) = rebuild(&db, &parent).await;
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].parent_task_id, parent);

@@ -4429,7 +4429,7 @@ async fn test_heartbeat_and_reap() {
     task_queue::Entity::update(active).exec(&db).await.unwrap();
 
     // Reap stale tasks → should re-queue.
-    let reaped = crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    let reaped = crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .expect("reap failed");
     assert_eq!(reaped.requeued, 1);
@@ -4473,7 +4473,7 @@ async fn test_dead_letter_after_max_claims() {
         ));
         task_queue::Entity::update(active).exec(&db).await.unwrap();
 
-        crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
             .await
             .unwrap();
     }
@@ -4511,11 +4511,8 @@ async fn setup_durable_transport(
     .unwrap();
     // Scoped to the run, as every production worker's transport is: an
     // unscoped `DurableTransport` claims nothing.
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        run_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), run_id.clone(), &crate::dead_letter_ports());
     (transport, run_id)
 }
 
@@ -5062,7 +5059,7 @@ async fn test_rung4_kill_and_recover() {
     .unwrap();
 
     // Reaper re-queues the dead worker's task.
-    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .expect("reap");
     let entry = crud::get_queue_entry(&db, &run_id)

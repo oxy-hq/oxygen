@@ -19,7 +19,6 @@ use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::transport::DurableTransport;
 use agentic_runtime::worker::{SlotPool, Worker};
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use serde_json::Value;
@@ -436,7 +435,7 @@ pub fn spawn_airway_run_drive(
     ));
 
     let transport =
-        DurableTransport::with_router(db.clone(), router, Some(run_id.clone()), &state.observers);
+        crate::drivers::transport(db.clone(), router, Some(run_id.clone()), &state.observers);
 
     let lease_db = db.clone();
     let mut coordinator = Coordinator::new(

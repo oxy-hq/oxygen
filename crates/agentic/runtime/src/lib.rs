@@ -177,20 +177,20 @@ pub mod crud {
     };
     pub use crate::orchestrator::crud::adopt_queued_task;
     pub use crate::orchestrator::crud::{
-        DeadLetterRun, deferral_dead_letter_message, fail_dead_lettered_run,
+        DeadLetterPorts, DeadLetterRun, deferral_dead_letter_message, fail_dead_lettered_run,
         reaper_dead_letter_message,
     };
     pub use crate::orchestrator::crud::{
-        DeadTask, DeferOutcome, HeartbeatOutcome, QueueStats, QueueTaskRow, ReapOutcome, StuckRun,
-        TASKS_DEAD_LETTERED, TASKS_REQUEUED, TaskScope, TerminalWrite, cancel_queued_task,
-        cancel_queued_task_owned, cancel_queued_tasks_for_run, claim_task_under_root,
-        complete_child_done_txn, complete_child_failed_txn, complete_queue_task, defer_task,
-        drain_claims_for_worker, enqueue_task, fail_orphaned_claim, fail_queue_task,
-        find_pending_global_runs, find_stuck_runs, get_outcomes_for_parent, get_queue_entry,
-        get_queue_stats, heartbeat_queue_task, insert_task_outcome, mark_released_roots_global,
-        mark_task_global, purge_old_terminal_tasks, reap_stale_tasks, release_claim,
-        release_claims_for_worker, requeue_task, reset_task_to_queued, retire_run,
-        set_terminal_status_owned, update_queue_heartbeat,
+        DeadTask, DeferOutcome, HeartbeatOutcome, QueueStats, QueueTaskRow, ReapOutcome,
+        RetirePorts, StuckRun, TASKS_DEAD_LETTERED, TASKS_REQUEUED, TaskScope, TerminalWrite,
+        cancel_queued_task, cancel_queued_task_owned, cancel_queued_tasks_for_run,
+        claim_task_under_root, complete_queue_task, defer_task, drain_claims_for_worker,
+        enqueue_task, fail_orphaned_claim, fail_queue_task, find_pending_global_runs,
+        find_stuck_runs, get_outcomes_for_parent, get_queue_entry, get_queue_stats,
+        heartbeat_queue_task, insert_task_outcome, mark_released_roots_global, mark_task_global,
+        purge_old_terminal_tasks, reap_stale_tasks, release_claim, release_claims_for_worker,
+        requeue_task, reset_task_to_queued, retire_run, set_terminal_status_owned,
+        update_queue_heartbeat,
     };
     pub use crate::orchestrator::crud::{outcomes, queue, recovery};
 }

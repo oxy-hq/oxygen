@@ -55,7 +55,7 @@ impl DurableTransport {
     /// Best-effort: the row is already `dead`, so a failure here leaves the
     /// run as it was, never half-written.
     async fn fail_run_if_unheld(&self, task_id: &str, error: &str) {
-        match crud::fail_dead_lettered_run(&self.db, task_id, error, &self.observers).await {
+        match crud::fail_dead_lettered_run(&self.db, task_id, error, &self.dead_letter).await {
             Ok(crud::DeadLetterRun::Failed { run_id }) => tracing::error!(
                 target: "transport", %task_id, %run_id,
                 "run failed: its task was dead-lettered by the queue"

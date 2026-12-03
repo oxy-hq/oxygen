@@ -197,7 +197,7 @@ async fn a_dead_letter_is_not_held_by_a_neighbours_tree() {
             &db,
             &format!("{a}.1"),
             "dead",
-            &agentic_runtime::state::RunObservers::none(),
+            &crate::dead_letter_ports(),
         )
         .await
         .unwrap();

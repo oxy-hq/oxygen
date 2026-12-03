@@ -148,7 +148,11 @@ pub async fn run_reaper(
 ) -> Result<Json<RunReaperResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_fleet(&db, &actor).await?;
-    let transport = agentic_runtime::transport::DurableTransport::new(db, &observers);
+    let dead_letter = agentic_runtime::crud::DeadLetterPorts::new(
+        std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+        observers,
+    );
+    let transport = agentic_runtime::transport::DurableTransport::new(db, &dead_letter);
     let rows_affected = transport.run_reaper().await.total();
     Ok(Json(RunReaperResponse { rows_affected }))
 }
@@ -170,10 +174,11 @@ pub async fn run_retention(
     deny_out_of_scope_fleet(&db, &actor).await?;
     let cfg = agentic_runtime::background::RetentionConfig::from_env();
     // Retention deletes terminal queue rows; it ends no run, so nobody is told.
-    let transport = agentic_runtime::transport::DurableTransport::new(
-        db,
-        &agentic_runtime::state::RunObservers::none(),
+    let dead_letter = agentic_runtime::crud::DeadLetterPorts::new(
+        std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+        agentic_runtime::state::RunObservers::none(),
     );
+    let transport = agentic_runtime::transport::DurableTransport::new(db, &dead_letter);
     let rows_deleted = transport
         .run_retention(cfg.completed_ttl, cfg.dead_ttl)
         .await;

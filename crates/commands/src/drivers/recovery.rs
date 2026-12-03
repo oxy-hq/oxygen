@@ -1207,12 +1207,17 @@ async fn retire_orphaned_runs(
     reason: &'static str,
     observers: &agentic_runtime::state::RunObservers,
 ) {
+    let ports = agentic_runtime::crud::RetirePorts::new(
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+        observers.clone(),
+    );
     for run in pending.iter().filter(|r| r.workspace_id == ws_id) {
         // One transaction for both writes. Cancelling the queue rows is what
         // removes the run from `find_pending_global_runs`, so a terminal write
         // that then failed would strand the run non-terminal AND unselectable —
         // nothing left to retry it. `retire_run` rolls both back instead.
-        match agentic_runtime::crud::retire_run(db, &run.run_id, reason, observers).await {
+        match agentic_runtime::crud::retire_run(db, &run.run_id, reason, &ports).await {
             Ok(()) => tracing::warn!(
                 target: "recovery",
                 workspace_id = %ws_id,

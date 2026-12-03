@@ -160,7 +160,7 @@ async fn an_abandoned_claim_is_left_for_the_reaper_which_retries_the_run() {
         "the cleanup must not decide a claim is dead — that is the reaper's rule"
     );
 
-    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
     assert_eq!(queue_status(&db, &run_id).await.as_deref(), Some("queued"));
@@ -217,7 +217,7 @@ async fn a_root_with_no_events_and_a_terminal_entry_is_failed() {
             "cancelled" => crud::cancel_queued_task(&db, &run_id).await.unwrap(),
             _ => {
                 abandon_claim(&db, &run_id, true).await;
-                crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+                crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
                     .await
                     .unwrap();
             }

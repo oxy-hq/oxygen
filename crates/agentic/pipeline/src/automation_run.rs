@@ -24,7 +24,6 @@ use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::transport::DurableTransport;
 use agentic_runtime::worker::{SlotPool, Worker};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde_json::Value;
@@ -188,7 +187,7 @@ pub fn spawn_automation_run_drive(
     // `self.tasks` map), `handle_done` early-returns, and the right
     // coordinator hangs forever waiting for a child that's already done.
     let transport =
-        DurableTransport::with_router(db.clone(), router, Some(run_id.clone()), &state.observers);
+        crate::drivers::transport(db.clone(), router, Some(run_id.clone()), &state.observers);
 
     let lease_db = db.clone();
     let mut coordinator = Coordinator::new(

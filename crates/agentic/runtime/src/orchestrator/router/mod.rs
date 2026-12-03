@@ -45,6 +45,7 @@ pub use postgres::{
     ListenerConfigFactory, PROBES_RECEIVED, PostgresTaskRouter, PostgresTaskRouterOptions,
     TASK_ENQUEUED_CHANNEL, TlsVerification, connect_listener,
 };
+pub use run_events::RunEventFanout;
 
 use std::sync::Arc;
 use std::time::Duration;

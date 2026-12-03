@@ -64,9 +64,51 @@ async fn park_on_a_finished_child(db: &DatabaseConnection, run_id: &str) {
     crud::insert_child_run(db, &child, run_id, "weekly report", "analytics", 0, None)
         .await
         .expect("insert child");
-    crud::complete_child_done_txn(db, &child, &child, run_id, CHILD_ANSWER)
+    complete_child_done_txn(db, &child, &child, run_id, CHILD_ANSWER)
         .await
         .expect("finish the child");
+}
+
+/// A delegated child's end on one transaction: its run row through the run
+/// ledger, then its outcome through the queue, as the coordinator writes it.
+/// A copy of runtime's test-only `complete_child_done_txn` (domain AC1e-0c),
+/// which left the crate's surface when production stopped calling it.
+async fn complete_child_done_txn(
+    db: &DatabaseConnection,
+    child_run_id: &str,
+    child_task_id: &str,
+    parent_id: &str,
+    answer: &str,
+) -> Result<(), sea_orm::DbErr> {
+    use agentic_core::run_ledger::{LedgerChildEnd, RunLedgerTx};
+    use agentic_core::task_queue::{ChildOutcome, OutcomeStatus, TaskStore};
+    use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+    use agentic_runtime::run_ledger::DurableRunLedger;
+    use sea_orm::TransactionTrait;
+
+    let as_db = |e: String| sea_orm::DbErr::Custom(e);
+    let txn = db.begin().await?;
+    let end = LedgerChildEnd {
+        run_id: child_run_id,
+        task_status: "done",
+        answer: Some(answer),
+        error_message: None,
+    };
+    DurableRunLedger
+        .complete_child(&txn, end)
+        .await
+        .map_err(|e| as_db(e.to_string()))?;
+    let outcome = ChildOutcome {
+        child_task_id,
+        parent_task_id: parent_id,
+        status: OutcomeStatus::Done,
+        answer: Some(answer),
+    };
+    DurableTaskQueue
+        .record_outcome(&txn, outcome)
+        .await
+        .map_err(|e| as_db(e.to_string()))?;
+    txn.commit().await
 }
 
 /// A root no queue entry describes: how an interactive run is driven.
@@ -399,7 +441,7 @@ async fn seed_automation_parked_on_a_finished_step(db: &DatabaseConnection, ws: 
     crud::insert_child_run(db, &child, &root, "step0", "workflow_step", 0, None)
         .await
         .expect("insert child");
-    crud::complete_child_done_txn(db, &child, &child, &root, r#"{"text":"step0 result"}"#)
+    complete_child_done_txn(db, &child, &child, &root, r#"{"text":"step0 result"}"#)
         .await
         .expect("finish the child");
     root

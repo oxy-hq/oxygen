@@ -36,11 +36,8 @@ async fn closed_db() -> DatabaseConnection {
 async fn seeded() -> (Arc<DurableTransport>, DatabaseConnection, String) {
     let db = test_db().await.expect("test db");
     let (_run, task_id) = seed_task(&db, "test", TaskScope::Global).await;
-    let transport = DurableTransport::new_scoped(
-        db.clone(),
-        task_id.clone(),
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport =
+        DurableTransport::new_scoped(db.clone(), task_id.clone(), &crate::dead_letter_ports());
     (transport, db, task_id)
 }
 
@@ -137,10 +134,7 @@ async fn cancelled_within(token: &tokio_util::sync::CancellationToken, why: &str
 
 #[tokio::test]
 async fn cancel_fires_token_even_when_db_write_fails() {
-    let transport = DurableTransport::new(
-        closed_db().await,
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport = DurableTransport::new(closed_db().await, &crate::dead_letter_ports());
     let unclaimed = transport.cancellation_token("t-1", NO_CLAIM);
     let claimed = transport.cancellation_token("t-1", 7);
 
@@ -153,10 +147,7 @@ async fn cancel_fires_token_even_when_db_write_fails() {
 
 #[tokio::test]
 async fn cancel_subtree_fires_root_and_descendants_even_when_db_write_fails() {
-    let transport = DurableTransport::new(
-        closed_db().await,
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport = DurableTransport::new(closed_db().await, &crate::dead_letter_ports());
     let root = transport.cancellation_token("r-1", NO_CLAIM);
     let child = transport.cancellation_token("r-1.1", 3);
     let grandchild = transport.cancellation_token("r-1.1.2", NO_CLAIM);
@@ -173,10 +164,7 @@ async fn cancel_subtree_fires_root_and_descendants_even_when_db_write_fails() {
 
 #[tokio::test]
 async fn a_stop_that_beat_the_claim_is_honoured_by_the_claim() {
-    let transport = DurableTransport::new(
-        closed_db().await,
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport = DurableTransport::new(closed_db().await, &crate::dead_letter_ports());
     // The task is known (assigned) but nothing has claimed it yet.
     let _ = transport.cancellation_token("t-early", NO_CLAIM);
     let _ = transport.cancel("t-early").await;
@@ -191,10 +179,7 @@ async fn a_stop_that_beat_the_claim_is_honoured_by_the_claim() {
 
 #[tokio::test]
 async fn heartbeat_ticker_survives_failed_writes() {
-    let transport = DurableTransport::new(
-        closed_db().await,
-        &agentic_runtime::state::RunObservers::none(),
-    );
+    let transport = DurableTransport::new(closed_db().await, &crate::dead_letter_ports());
     let task_token = transport.cancellation_token("hb-1", 1);
 
     let ticker = transport.spawn_heartbeat("hb-1", 1, Duration::from_millis(20));
@@ -232,7 +217,7 @@ async fn heartbeat_with_no_queue_row_does_not_cancel_the_task() {
     let db = test_db().await.expect("test db");
     let task_id = format!("never-enqueued-{}", uuid::Uuid::new_v4());
 
-    let transport = DurableTransport::new(db, &agentic_runtime::state::RunObservers::none());
+    let transport = DurableTransport::new(db, &crate::dead_letter_ports());
     let task_token = transport.cancellation_token(&task_id, NO_CLAIM);
     let ticker = transport.spawn_heartbeat(&task_id, NO_CLAIM, DB_TICK);
 

@@ -16,12 +16,10 @@ pub mod retry;
 
 pub use adopt::adopt_queued_task;
 pub use dead_letter::{
-    DeadLetterRun, deferral_dead_letter_message, fail_dead_lettered_run, reaper_dead_letter_message,
+    DeadLetterPorts, DeadLetterRun, deferral_dead_letter_message, fail_dead_lettered_run,
+    reaper_dead_letter_message,
 };
-pub use outcomes::{
-    complete_child_done_txn, complete_child_failed_txn, get_outcomes_for_parent,
-    insert_task_outcome,
-};
+pub use outcomes::{get_outcomes_for_parent, insert_task_outcome};
 pub use queue::{
     DeadTask, DeferOutcome, HeartbeatOutcome, ReapOutcome, TASKS_DEAD_LETTERED, TASKS_REQUEUED,
     TaskScope, TerminalWrite, cancel_queued_task, cancel_queued_task_owned,
@@ -35,8 +33,8 @@ pub use queue_stats::{
     DEAD_TASKS_LIMIT, QueueStats, QueueTaskRow, STALE_TASKS_LIMIT, get_queue_stats,
 };
 pub use recovery::{
-    LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, StuckRun, find_pending_global_runs,
-    find_stuck_runs, retire_run,
+    LEASE_LIVENESS_SOURCE_TYPES, RetirePorts, STRANDED_SOURCE_TYPES, StuckRun,
+    find_pending_global_runs, find_stuck_runs, retire_run,
 };
 pub use retry::{
     RetryState, cancel_waiting_retry, final_failure_message, requeue_failed_attempt, retry_state,

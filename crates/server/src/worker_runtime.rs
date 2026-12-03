@@ -94,7 +94,7 @@ impl WorkerRuntime {
         let background_cancel = background::start(
             db.clone(),
             router.clone(),
-            crate::runtime_host::run_observers(),
+            crate::runtime_host::dead_letter_ports(),
         );
 
         // Cascade umbrella cancellation to both subsystems.

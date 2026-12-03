@@ -850,7 +850,7 @@ async fn tick_once(
         db.clone(),
         router.clone(),
         None,
-        &crate::runtime_host::run_observers(),
+        &crate::runtime_host::dead_letter_ports(),
     );
     let reaped = transport.run_reaper().await.total();
     if reaped > 0 {

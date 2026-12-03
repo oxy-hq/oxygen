@@ -16,7 +16,7 @@ mod analytics;
 mod automation;
 mod coordinator;
 pub(crate) use automation::DECISION_PORTS;
-pub use coordinator::coordinator_ports;
+pub use coordinator::{coordinator_ports, dead_letter_ports, retire_ports, retire_run, transport};
 mod schedules;
 
 use std::sync::Arc;

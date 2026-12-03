@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use agentic_core::task_queue::TaskStore;
+use agentic_core::task_queue::{OutcomeStatus, TaskStore};
 use sea_orm::{DatabaseConnection, DbErr};
 
 use super::run_record::queue_store_err;
@@ -18,6 +18,10 @@ use super::{ChildResult, TaskStatus};
 /// whose one child was still running read as "every child in" (one old outcome
 /// against one expected child), and recovery resumed it with an answer
 /// aggregated from children that had not reported.
+///
+/// Every outcome the store returns has a terminal status: a row whose status
+/// names none is skipped, with a warning, by the store's adapter
+/// (`outcomes_for_parent`), so that child stays live.
 pub(super) async fn completed_children(
     store: &dyn TaskStore<DatabaseConnection>,
     db: &DatabaseConnection,
@@ -31,30 +35,22 @@ pub(super) async fn completed_children(
     Ok(outcomes
         .into_iter()
         .filter(|o| child_task_ids.contains(&o.child_id))
-        .filter_map(|o| {
-            let result = child_result_from_outcome(o.status.as_str(), o.answer.unwrap_or_default());
-            if result.is_none() {
-                tracing::warn!(
-                    target: "coordinator",
-                    parent_id,
-                    child_id = %o.child_id,
-                    status = o.status.as_str(),
-                    "outcome with a non-terminal status ignored; child stays live"
-                );
-            }
-            result.map(|r| (o.child_id, r))
+        .map(|o| {
+            let result = child_result_from_outcome(o.status, o.answer.unwrap_or_default());
+            (o.child_id, result)
         })
         .collect())
 }
 
-/// The fan-out result an `agentic_task_outcomes` row stands for, or `None` for
-/// a status that is not terminal. `cancelled` and `timed_out` are failures to
-/// the parent, as they are on the live path.
-fn child_result_from_outcome(status: &str, answer: String) -> Option<ChildResult> {
+/// The fan-out result an `agentic_task_outcomes` row stands for.
+/// `cancelled` and `timed_out` are failures to the parent, as they are on the
+/// live path.
+fn child_result_from_outcome(status: OutcomeStatus, answer: String) -> ChildResult {
     match status {
-        "done" => Some(ChildResult::Done(answer)),
-        "failed" | "cancelled" | "timed_out" => Some(ChildResult::Failed(answer)),
-        _ => None,
+        OutcomeStatus::Done => ChildResult::Done(answer),
+        OutcomeStatus::Failed | OutcomeStatus::Cancelled | OutcomeStatus::TimedOut => {
+            ChildResult::Failed(answer)
+        }
     }
 }
 
@@ -86,25 +82,25 @@ pub(super) fn terminal_status(task_status: Option<&str>) -> Option<TaskStatus> {
 mod tests {
     use super::*;
 
+    /// A live status cannot reach this mapping: the store's adapter skips
+    /// such a row (`tests/integration/outcome_status_skip_test.rs`).
     #[test]
-    fn every_terminal_outcome_status_maps_and_a_live_one_does_not() {
+    fn every_outcome_status_maps() {
         assert!(matches!(
-            child_result_from_outcome("done", "a".into()),
-            Some(ChildResult::Done(a)) if a == "a"
+            child_result_from_outcome(OutcomeStatus::Done, "a".into()),
+            ChildResult::Done(a) if a == "a"
         ));
-        for failed in ["failed", "cancelled", "timed_out"] {
+        for failed in [
+            OutcomeStatus::Failed,
+            OutcomeStatus::Cancelled,
+            OutcomeStatus::TimedOut,
+        ] {
             assert!(
                 matches!(
                     child_result_from_outcome(failed, "why".into()),
-                    Some(ChildResult::Failed(m)) if m == "why"
+                    ChildResult::Failed(m) if m == "why"
                 ),
-                "{failed}"
-            );
-        }
-        for live in ["running", "delegating", "awaiting_input", ""] {
-            assert!(
-                child_result_from_outcome(live, "x".into()).is_none(),
-                "{live}"
+                "{failed:?}"
             );
         }
     }
