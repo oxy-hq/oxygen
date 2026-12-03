@@ -78,8 +78,9 @@ pub fn invalidate_access_cache() {
 ///
 ///   Unpublished apps are invisible to customers — they look like 404s.
 ///
-/// The customer path mirrors `Ring::AppAccess` in `oxy-authz`; this is the shipped
-/// gate that ring is differenced against, so the two must be changed together.
+/// The customer path mirrors `Ring::AppAccess` in `oxy-authz`;
+/// [`shipped_app_access`] is the shipped gate that ring is differenced against,
+/// so the two must be changed together.
 ///
 /// Short-circuits on the staff path so an Oxy engineer's request
 /// skips the org-membership query, and on the unpublished check so
@@ -89,7 +90,95 @@ pub fn invalidate_access_cache() {
 /// when a grant covers the workspace it was published from, staff standing is
 /// what the token carries, and the officer break-glass needs an admin ceiling.
 /// Outside the grant the answer is `false` — to a token the app does not exist.
+///
+/// **The decision is `shipped && allows(Action::AppAccess, ..)`** at runtime,
+/// through the enforcement port: [`shipped_app_access`] is the `existing_allow`,
+/// so `Ring::AppAccess` can only subtract from it, and the ring's differential
+/// tests (`oxy_server_authz::differential`, `app_access_ring_matches_*`) are the
+/// oracle that it subtracts nothing today. The resource names the workspace the
+/// app was published from, so a workspace-scoped token is capped there.
+///
+/// **A sandbox agent token is decided by the shipped check alone.** The model
+/// gives the token no tenant standing, so `AppAccess` refuses it everywhere by
+/// design; its access is `Action::AppNonProduction` on its own environment,
+/// asked after this door (`non_production::may_open_environment`). It is never
+/// cached here either: it narrows its bearer.
+///
+/// The verdict cache holds the combined decision, so a hit loads no facts.
 pub async fn user_can_access_app(
+    db: &DatabaseConnection,
+    caller: &contracts_authz::Caller,
+    app: &apps::Model,
+) -> Result<bool, DbErr> {
+    let user_id = caller.user_id;
+    // The verdict cache is keyed by (user, app) — a session's verdict. A token
+    // that narrows its bearer must neither read one nor leave one behind.
+    let cacheable = !caller.reach().is_some_and(oxy_authz::TokenReach::narrows);
+    if cacheable && let Some(v) = cached_access(user_id, app.id) {
+        return Ok(v);
+    }
+    let shipped = shipped_app_access(db, caller, app).await?;
+    let allowed = if shipped && !caller.is_sandbox_agent() {
+        model_app_access(db, caller, app, shipped).await
+    } else {
+        shipped
+    };
+    if cacheable {
+        set_cached_access(user_id, app.id, allowed);
+    }
+    Ok(allowed)
+}
+
+/// `shipped && allows(Action::AppAccess, ..)` over the caller's facts, scoped:
+/// `Ring::AppAccess` reads no workspace facts, so this hot path (every page,
+/// asset, beacon and `/fn` request) skips those queries, as the data-plane
+/// gate's model term does. Facts that cannot be read decide as
+/// `enforce_for` does: the shipped answer for a session, a refusal for a
+/// token that narrows its bearer.
+async fn model_app_access(
+    db: &DatabaseConnection,
+    caller: &contracts_authz::Caller,
+    app: &apps::Model,
+    shipped: bool,
+) -> bool {
+    let resource = app_access_resource(app).published_from(app.project_id);
+    match caller
+        .authz()
+        .load_principal_facts_scoped(db, caller, false)
+        .await
+    {
+        Some(facts) => oxy_authz::enforce(
+            "custom_app.app_access",
+            &facts,
+            oxy_authz::Action::AppAccess,
+            &resource,
+            shipped,
+        ),
+        None => shipped && !caller.reach().is_some_and(oxy_authz::TokenReach::narrows),
+    }
+}
+
+/// The verdict [`user_can_access_app`] cached for this caller and app, when
+/// the caller is one whose verdict is cached (a session: a token that narrows
+/// its bearer neither reads nor writes it). `None` on a miss. The cached value
+/// is the combined decision, `shipped && allows(AppAccess)`.
+pub fn cached_app_access(caller: &contracts_authz::Caller, app: &apps::Model) -> Option<bool> {
+    if caller.reach().is_some_and(oxy_authz::TokenReach::narrows) {
+        return None;
+    }
+    cached_access(caller.user_id, app.id)
+}
+
+/// The resource an app-access decision is about: the app, with its visibility.
+pub fn app_access_resource(app: &apps::Model) -> oxy_authz::Resource {
+    oxy_authz::Resource::app_with_visibility(app.id, app.org_id, app.is_restricted())
+}
+
+/// The shipped app-access check: the `existing_allow` of
+/// [`user_can_access_app`]'s decision, uncached. Public for the call sites that
+/// enforce a ring of their own over it (`Action::AppCall`), so they load the
+/// caller's facts once; everything else asks [`user_can_access_app`].
+pub async fn shipped_app_access(
     db: &DatabaseConnection,
     caller: &contracts_authz::Caller,
     app: &apps::Model,
@@ -98,12 +187,6 @@ pub async fn user_can_access_app(
     let Some(ceiling) = caller.workspace_ceiling(app.org_id, app.project_id) else {
         return Ok(false);
     };
-    // The verdict cache is keyed by (user, app) — a session's verdict. A token
-    // that narrows its bearer must neither read one nor leave one behind.
-    let cacheable = !caller.reach().is_some_and(oxy_authz::TokenReach::narrows);
-    if cacheable && let Some(v) = cached_access(user_id, app.id) {
-        return Ok(v);
-    }
 
     // Staff path first: works regardless of publish state. Oxy staff may access
     // BY DEFAULT — unless the org has locked them out (inverted 2026-07-14).
@@ -176,10 +259,6 @@ pub async fn user_can_access_app(
     if !allowed && let Err(e) = staff {
         // The port's `AuthzError` carries the `DbErr` unchanged.
         return Err(e.into());
-    }
-
-    if cacheable {
-        set_cached_access(user_id, app.id, allowed);
     }
     Ok(allowed)
 }

@@ -5,7 +5,7 @@
 //! before it runs as its sender ([`may_call_as_checked`],
 //! `app_function_executor::sender`). Production goes through
 //! `Action::AppCall` (the ring of `AppAccess`, with the shipped
-//! `user_can_access_app` as the existing check); a non-production environment
+//! `shipped_app_access` as the existing check); a non-production environment
 //! through the route door's own `may_open_environment`. There is one copy of
 //! the decision: [`may_call_as`] is [`may_call_as_checked`] with a failed read
 //! taken for a refusal, so the two cannot diverge.
@@ -56,9 +56,15 @@ pub(crate) async fn may_call_as_checked(
     let facts = oxy_server_authz::loader::load_principal_facts(db, caller)
         .await
         .ok_or_else(|| sea_orm::DbErr::Custom("the caller's facts could not be read".into()))?;
-    // `user_can_access_app` reads the platform grant checked: a failed read is
-    // its `Err`, never "not staff".
-    let existing = oxy_custom_apps::auth::user_can_access_app(db, caller, app).await?;
+    // The existing check: the route door's cached verdict when there is one
+    // (it is `shipped && allows(AppAccess)`, and `AppCall` is the same ring, so
+    // it decides nothing differently), else the shipped check, uncached. The
+    // shipped check reads the platform grant checked: a failed read is its
+    // `Err`, never "not staff".
+    let existing = match oxy_custom_apps::auth::cached_app_access(caller, app) {
+        Some(verdict) => verdict,
+        None => oxy_custom_apps::auth::shipped_app_access(db, caller, app).await?,
+    };
     Ok(oxy_authz::enforce(
         site,
         &facts,

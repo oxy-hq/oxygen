@@ -363,7 +363,7 @@ pub async fn published_app_summaries(
 /// builder for every list that asks "may this person open this app?", so none
 /// of them can hand the ring a workspace id or a stale visibility.
 pub(crate) fn app_access_resource(app: &apps::Model) -> oxy_authz::Resource {
-    oxy_authz::Resource::app_with_visibility(app.id, app.org_id, app.is_restricted())
+    oxy_custom_apps::auth::app_access_resource(app)
 }
 
 /// A published app as a launcher card, plus the org and workspace a list that
