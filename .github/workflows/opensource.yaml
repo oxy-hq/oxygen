@@ -54,7 +54,17 @@ jobs:
           fetch-depth: 0
           ref: ${{ inputs.branch || github.ref_name }}
           token: ${{ steps.app-token.outputs.token }}
+      # The action writes the SSH key, known_hosts and copy.bara.sky under
+      # $HOME and bind-mounts them into `docker run`. On ARC the Docker daemon
+      # is a sidecar that shares only the work directory with the runner, so
+      # a path under /home/runner does not exist there: Docker creates an empty
+      # directory in its place and copybara fails with "Is a directory". A HOME
+      # under runner.temp is inside the work directory, the same path on both.
+      - name: Home directory the Docker daemon can see
+        run: mkdir -p "$RUNNER_TEMP/copybara-home/.ssh"
       - uses: luong-komorebi/copybara-action@23338326f08acbfe8eb564431c91b81837ea3e17 # ft/sync-pull-request-title
+        env:
+          HOME: ${{ runner.temp }}/copybara-home
         with:
           ssh_key: ${{ secrets.OXY_SSH_KEY }}
           access_token: ${{ steps.app-token.outputs.token }}
