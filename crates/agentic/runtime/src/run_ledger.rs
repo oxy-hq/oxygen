@@ -10,10 +10,10 @@
 use std::sync::Arc;
 
 use agentic_core::run_ledger::{
-    LedgerChildRun, LedgerError, LedgerEvent, LedgerRun, LedgerSuspend, LedgerSuspension,
-    RunLedger, RunStatus, RunWakes, Transition,
+    LedgerChildEnd, LedgerChildRun, LedgerError, LedgerEvent, LedgerRun, LedgerSuspend,
+    LedgerSuspension, RunLedger, RunLedgerTx, RunStatus, RunWakes, Transition,
 };
-use sea_orm::{DatabaseConnection, DbErr};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
 use serde_json::Value;
 
 use crate::lifecycle::crud;
@@ -237,6 +237,56 @@ impl RunLedger<DatabaseConnection> for DurableRunLedger {
         crud::get_max_child_counter(db, root_run_id)
             .await
             .map_err(fail(root_run_id))
+    }
+
+    async fn owning_root(
+        &self,
+        db: &DatabaseConnection,
+        task_id: &str,
+    ) -> Result<Option<String>, LedgerError> {
+        crud::owning_run_id(db, task_id)
+            .await
+            .map_err(fail(task_id))
+    }
+
+    async fn fail_unheld_tree(
+        &self,
+        db: &DatabaseConnection,
+        root_run_id: &str,
+        error: &str,
+    ) -> Result<bool, LedgerError> {
+        crud::fail_unheld_tree(db, root_run_id, error)
+            .await
+            .map_err(fail(root_run_id))
+    }
+}
+
+#[async_trait::async_trait]
+impl RunLedgerTx<DatabaseTransaction> for DurableRunLedger {
+    async fn complete_child(
+        &self,
+        tx: &DatabaseTransaction,
+        end: LedgerChildEnd<'_>,
+    ) -> Result<(), LedgerError> {
+        crud::complete_child_run(
+            tx,
+            end.run_id,
+            end.task_status,
+            end.answer,
+            end.error_message,
+        )
+        .await
+        .map_err(fail(end.run_id))
+    }
+}
+
+/// A ledger error back as the store's own, for a caller that still answers in
+/// `DbErr`: the `DbErr` the adapter wrapped when there is one (so a caller
+/// still tells a missing row from any other failure), its text otherwise.
+pub(crate) fn ledger_db_err(e: LedgerError) -> DbErr {
+    match e.source.downcast::<DbErr>() {
+        Ok(db_err) => *db_err,
+        Err(other) => DbErr::Custom(format!("run ledger, run {}: {other}", e.run_id)),
     }
 }
 

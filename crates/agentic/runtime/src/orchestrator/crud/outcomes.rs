@@ -1,6 +1,7 @@
 //! Task outcome persistence and multi-table transactional helpers for the
 //! crash-consistent child → parent handoff.
 
+use agentic_core::run_ledger::{LedgerChildEnd, RunLedgerTx};
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{
     ActiveValue::*, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter,
@@ -8,8 +9,8 @@ use sea_orm::{
 };
 
 use crate::lifecycle::crud::now;
-use crate::lifecycle::entity::run;
 use crate::orchestrator::entity::task_outcome;
+use crate::run_ledger::{DurableRunLedger, ledger_db_err};
 
 /// Atomically record a child task's outcome. This is the **single source of
 /// truth** for whether a child has completed and what it returned. Written
@@ -57,15 +58,18 @@ pub async fn complete_child_done_txn(
     let ts = now();
     let txn = db.begin().await?;
 
-    // 1. Update child run to done.
-    let model = run::ActiveModel {
-        id: Set(child_run_id.to_string()),
-        task_status: Set(Some("done".to_string())),
-        answer: Set(Some(answer.to_string())),
-        updated_at: Set(ts),
-        ..Default::default()
+    // 1. Update child run to done: the run record's write, through its
+    // ledger on this transaction (domain AC1b).
+    let end = LedgerChildEnd {
+        run_id: child_run_id,
+        task_status: "done",
+        answer: Some(answer),
+        error_message: None,
     };
-    run::Entity::update(model).exec(&txn).await?;
+    DurableRunLedger
+        .complete_child(&txn, end)
+        .await
+        .map_err(ledger_db_err)?;
 
     // 2. Insert task outcome (crash-consistent handoff).
     let outcome = task_outcome::ActiveModel {
@@ -107,15 +111,18 @@ pub async fn complete_child_failed_txn(
     let ts = now();
     let txn = db.begin().await?;
 
-    // 1. Update child run to failed/cancelled.
-    let model = run::ActiveModel {
-        id: Set(child_run_id.to_string()),
-        task_status: Set(Some(status.to_string())),
-        error_message: Set(Some(error_message.to_string())),
-        updated_at: Set(ts),
-        ..Default::default()
+    // 1. Update child run to failed/cancelled: the run record's write,
+    // through its ledger on this transaction (domain AC1b).
+    let end = LedgerChildEnd {
+        run_id: child_run_id,
+        task_status: status,
+        answer: None,
+        error_message: Some(error_message),
     };
-    run::Entity::update(model).exec(&txn).await?;
+    DurableRunLedger
+        .complete_child(&txn, end)
+        .await
+        .map_err(ledger_db_err)?;
 
     // 2. Insert task outcome (crash-consistent handoff).
     let outcome = task_outcome::ActiveModel {

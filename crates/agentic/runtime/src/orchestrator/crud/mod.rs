@@ -7,7 +7,6 @@
 //! them.
 
 pub mod adopt;
-pub mod boot_cleanup;
 pub mod dead_letter;
 pub mod outcomes;
 pub mod queue;
@@ -16,7 +15,6 @@ pub mod recovery;
 pub mod retry;
 
 pub use adopt::adopt_queued_task;
-pub use boot_cleanup::cleanup_stale_runs;
 pub use dead_letter::{
     DeadLetterRun, deferral_dead_letter_message, fail_dead_lettered_run, reaper_dead_letter_message,
 };
@@ -37,9 +35,8 @@ pub use queue_stats::{
     DEAD_TASKS_LIMIT, QueueStats, QueueTaskRow, STALE_TASKS_LIMIT, get_queue_stats,
 };
 pub use recovery::{
-    LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, StuckRun, complete_run_with_lost_outcome,
-    find_pending_global_runs, find_stuck_runs, get_active_root_runs, get_resumable_root_runs,
-    retire_run,
+    LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, StuckRun, find_pending_global_runs,
+    find_stuck_runs, get_active_root_runs, get_resumable_root_runs, retire_run,
 };
 pub use retry::{
     RetryState, cancel_waiting_retry, final_failure_message, requeue_failed_attempt, retry_state,

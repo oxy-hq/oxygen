@@ -199,6 +199,45 @@ pub trait RunLedger<Db: Sync>: Send + Sync {
     /// The highest delegation counter any run under `root_run_id` carries, so a
     /// new child id cannot collide with one an earlier attempt created.
     async fn max_child_counter(&self, db: &Db, root_run_id: &str) -> Result<u64, LedgerError>;
+
+    /// The **root** run that owns `task_id` (itself for a root task, the
+    /// prefix for a `<root>.<n>` descendant); `None` when no run row owns it.
+    async fn owning_root(&self, db: &Db, task_id: &str) -> Result<Option<String>, LedgerError>;
+
+    /// Fail the root run and its non-terminal descendants with `error`, unless
+    /// a fresh driver lease or a live queue entry in its tree still holds it,
+    /// re-checked in the same statement. `true` when the root was failed, and
+    /// its streams were then woken.
+    async fn fail_unheld_tree(
+        &self,
+        db: &Db,
+        root_run_id: &str,
+        error: &str,
+    ) -> Result<bool, LedgerError>;
+}
+
+/// How a delegated child's run row ends, inside a transaction the orchestrator
+/// holds with its own queue write.
+#[derive(Debug, Clone, Copy)]
+pub struct LedgerChildEnd<'a> {
+    pub run_id: &'a str,
+    /// `done`, `failed`, `cancelled` or `timed_out`.
+    pub task_status: &'a str,
+    /// Written for a child that finished; `None` leaves the column as it is.
+    pub answer: Option<&'a str>,
+    /// Written for a child that did not; `None` leaves the column as it is.
+    pub error_message: Option<&'a str>,
+}
+
+/// The run-record writes that join a transaction `Tx` the orchestrator holds
+/// with its own queue write, so the two commit together (domain AC1b).
+///
+/// Apart from [`RunLedger`] because those methods run on a connection; these
+/// run on the caller's transaction, which the caller opens and commits.
+#[async_trait::async_trait]
+pub trait RunLedgerTx<Tx: Sync>: Send + Sync {
+    /// End a delegated child's run row: its status, and its answer or error.
+    async fn complete_child(&self, tx: &Tx, end: LedgerChildEnd<'_>) -> Result<(), LedgerError>;
 }
 
 /// What the orchestrator tells this process about a run: the wake-ups its

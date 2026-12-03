@@ -79,6 +79,9 @@ pub mod run_control;
 /// through (domain AC0b), [`run_ledger::RunWakes`], the in-process wake-ups and
 /// status cache beside it (domain AC1b), and [`run_ledger::RunStatus`].
 pub mod run_ledger;
+/// [`run_observers::RunObservers`], what the host is told when a root run
+/// ends or stops for input (domain AC1b, from `agentic-runtime`).
+pub mod run_observers;
 /// [`run_queue::RunQueue`], the port a domain queues its own run through (domain R2).
 pub mod run_queue;
 /// [`run_store::RunStore`], the port a domain reads a run's state through (domain R7).

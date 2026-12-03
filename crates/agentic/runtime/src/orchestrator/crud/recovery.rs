@@ -51,27 +51,9 @@ fn sql_list(items: &[&str]) -> String {
 /// trigger (`m20261105_000001_add_task_queue_root_task_id`), so this is a
 /// plain equi-join the planner hashes, merges or probes. `r` must be a root
 /// (`r.parent_run_id IS NULL`): a child run's id is no row's root. For a run
-/// that may be a child, see [`queue_rows_of_subtree`].
+/// that may be a child, see `lifecycle::crud::boot_cleanup`'s `queue_rows_of_subtree`.
 pub(super) fn queue_rows_of_root(alias: &str) -> String {
     format!("{alias}.root_task_id = r.id")
-}
-
-/// The `agentic_task_queue` rows (aliased `alias`) in run `r`'s **subtree**,
-/// for an `r` that may be a child: its own task and every `<r.id>.<n>…`
-/// descendant. Only the boot cleanup asks this of child runs.
-///
-/// The leading `split_part` equality is the planner's join key, not a filter:
-/// it is implied by the match after it, so it changes no result. Without it
-/// the match is an `OR` with a `LIKE` whose pattern is an outer-row
-/// expression, which no index or hash can take. (The key is also stricter
-/// than the `LIKE` in one way, deliberately: a `_` in a run id is a `LIKE`
-/// wildcard and could match a different run's `<id>.<n>` row; the key
-/// cannot.)
-pub(super) fn queue_rows_of_subtree(alias: &str) -> String {
-    format!(
-        "(split_part({alias}.task_id, '.', 1) = split_part(r.id, '.', 1) \
-          AND ({alias}.task_id = r.id OR {alias}.task_id LIKE r.id || '.%'))"
-    )
 }
 
 /// [`StuckRun::unclaimed_secs`] as a SELECT-list expression over run `r`.
@@ -493,65 +475,6 @@ pub async fn retire_run(
     observers: &crate::lifecycle::run_observers::RunObservers,
 ) -> Result<(), DbErr> {
     retire_run_with_message(db, run_id, &format!("recovery failed: {reason}"), observers).await
-}
-
-/// Finish a root run whose work completed but whose `Done` outcome was lost.
-/// Returns whether the run was changed.
-///
-/// The window this closes: `DurableTransport` stamps the task's queue row
-/// `completed` and only then hands the outcome to the in-process coordinator,
-/// which is what writes `task_status = done`. A process that dies between the
-/// two leaves a finished run non-terminal with nothing to resume, and recovery
-/// used to retire it as `failed` — a visible boundary over a run whose work had
-/// finished.
-///
-/// Domain-agnostic on purpose: deciding that the work *did* finish needs the
-/// domain's own terminal events, so that is the caller's job (for airway,
-/// `agentic_pipeline::airway_recovery`). This only writes the result, with the
-/// same `metadata` the coordinator's `update_run_done` would have written.
-///
-/// **Refuses — returns `false` and writes nothing — while any task in the run's
-/// tree is still `queued` or `claimed`.** Live work means the evidence the
-/// caller read may describe an earlier attempt (a reset-in-place retry whose
-/// event delete failed, say), and finishing the run would drop that work. The
-/// check sits in the same statement as the write, so a row queued in between
-/// cannot slip past it; and since nothing live is ever cancelled here, the run
-/// row and its queue rows cannot end up disagreeing, which is the asymmetry
-/// [`retire_run`] documents. Also `false` for a run that is already terminal.
-pub async fn complete_run_with_lost_outcome(
-    db: &DatabaseConnection,
-    run_id: &str,
-    metadata: Option<serde_json::Value>,
-) -> Result<bool, DbErr> {
-    // `COALESCE($2, task_metadata)`: `None` keeps what is there, matching
-    // `transition_run`'s "None means leave unchanged". `answer = ''` matches
-    // what a root `Done` with an empty answer writes (airway's always is). The
-    // tree predicate is `cancel_queued_tasks_for_run`'s.
-    let res = db
-        .execute_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "UPDATE agentic_runs \
-                SET task_status = 'done', answer = COALESCE(answer, ''), \
-                    task_metadata = COALESCE($2, task_metadata), error_message = NULL, \
-                    driver_id = NULL, driver_heartbeat_at = NULL, updated_at = now() \
-              WHERE id = $1 \
-                AND (task_status IS NULL \
-                     OR task_status NOT IN ('done', 'failed', 'cancelled', 'timed_out')) \
-                AND NOT EXISTS ( \
-                    SELECT 1 FROM agentic_task_queue q \
-                     WHERE q.root_task_id = $1 \
-                       AND q.queue_status IN ('queued', 'claimed'))",
-            [run_id.into(), metadata.into()],
-        ))
-        .await?;
-    let changed = res.rows_affected() > 0;
-    if changed {
-        // Row-only terminal transition: wake the run's streams to it.
-        // Best-effort: the row is committed, and the caller's lease release
-        // must not hinge on a second acquire.
-        crate::lifecycle::crud::notify_run_events_best_effort(db, run_id).await;
-    }
-    Ok(changed)
 }
 
 /// The body of [`retire_run`]: both writes in one transaction, with the

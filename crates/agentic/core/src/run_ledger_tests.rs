@@ -141,6 +141,49 @@ impl RunLedger<Rows> for InMemory {
             .max()
             .unwrap_or(0))
     }
+
+    async fn owning_root(&self, db: &Rows, task_id: &str) -> Result<Option<String>, LedgerError> {
+        let root = task_id.split('.').next().unwrap_or(task_id);
+        Ok(db
+            .0
+            .lock()
+            .unwrap()
+            .contains_key(root)
+            .then(|| root.to_string()))
+    }
+
+    async fn fail_unheld_tree(
+        &self,
+        db: &Rows,
+        root_run_id: &str,
+        _error: &str,
+    ) -> Result<bool, LedgerError> {
+        let mut rows = db.0.lock().unwrap();
+        let held = rows
+            .get(root_run_id)
+            .is_none_or(|r| r.task_status.as_deref() == Some("done"));
+        if held {
+            return Ok(false);
+        }
+        for row in rows.values_mut() {
+            if row.id == root_run_id || row.id.starts_with(&format!("{root_run_id}.")) {
+                row.task_status = Some("failed".into());
+            }
+        }
+        Ok(true)
+    }
+}
+
+#[async_trait::async_trait]
+impl RunLedgerTx<Rows> for InMemory {
+    async fn complete_child(&self, tx: &Rows, end: LedgerChildEnd<'_>) -> Result<(), LedgerError> {
+        let mut rows = tx.0.lock().unwrap();
+        let row = rows
+            .get_mut(end.run_id)
+            .ok_or_else(|| LedgerError::new(end.run_id, "no such run"))?;
+        row.task_status = Some(end.task_status.to_string());
+        Ok(())
+    }
 }
 
 impl RunWakes for InMemory {
@@ -256,4 +299,49 @@ fn only_done_failed_and_cancelled_are_terminal() {
     assert!(RunStatus::Cancelled.is_terminal());
     assert!(!RunStatus::Running.is_terminal());
     assert!(!RunStatus::Suspended { questions: vec![] }.is_terminal());
+}
+
+/// A dead-lettered task's root is failed with its tree unless it is already
+/// done; a child ends inside the caller's transaction.
+#[tokio::test]
+async fn an_unheld_tree_fails_whole_and_a_child_ends_in_the_transaction() {
+    let both = Arc::new(InMemory {
+        statuses: Mutex::default(),
+    });
+    let ledger: Arc<dyn RunLedger<Rows>> = both.clone();
+    let tx_ledger: Arc<dyn RunLedgerTx<Rows>> = both;
+    let db = Rows::default();
+    for id in ["r", "r.1", "d"] {
+        db.0.lock().unwrap().insert(id.into(), run(id));
+    }
+    db.0.lock().unwrap().get_mut("d").unwrap().task_status = Some("done".into());
+
+    assert_eq!(
+        ledger.owning_root(&db, "r.1").await.unwrap().as_deref(),
+        Some("r")
+    );
+    assert!(ledger.owning_root(&db, "gone.1").await.unwrap().is_none());
+    assert!(ledger.fail_unheld_tree(&db, "r", "dead").await.unwrap());
+    assert!(!ledger.fail_unheld_tree(&db, "d", "dead").await.unwrap());
+    assert_eq!(
+        db.0.lock().unwrap()["r.1"].task_status.as_deref(),
+        Some("failed")
+    );
+
+    tx_ledger
+        .complete_child(
+            &db,
+            LedgerChildEnd {
+                run_id: "d",
+                task_status: "cancelled",
+                answer: None,
+                error_message: Some("stop"),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        db.0.lock().unwrap()["d"].task_status.as_deref(),
+        Some("cancelled")
+    );
 }

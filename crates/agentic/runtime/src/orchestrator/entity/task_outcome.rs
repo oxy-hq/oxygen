@@ -20,21 +20,10 @@ pub struct Model {
     pub created_at: DateTimeWithTimeZone,
 }
 
+/// No relation to `agentic_runs`: the run record is agentic-runtime's, and
+/// the queue names none of its entities (domain AC1b). Nothing loaded a run
+/// through this side; any foreign key is the migration's, unchanged.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
-    #[sea_orm(
-        belongs_to = "crate::lifecycle::entity::run::Entity",
-        from = "Column::ChildId",
-        to = "crate::lifecycle::entity::run::Column::Id",
-        on_delete = "Cascade"
-    )]
-    ChildRun,
-}
-
-impl Related<crate::lifecycle::entity::run::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::ChildRun.def()
-    }
-}
+pub enum Relation {}
 
 impl ActiveModelBehavior for ActiveModel {}

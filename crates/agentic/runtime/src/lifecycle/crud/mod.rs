@@ -11,7 +11,9 @@ use serde_json::Value;
 
 use crate::lifecycle::entity::run;
 
+pub mod boot_cleanup;
 pub mod events;
+pub mod guarded;
 pub mod queries;
 pub mod runs;
 pub mod suspension;
@@ -20,11 +22,13 @@ pub mod task_tree;
 mod undriven;
 pub mod visibility;
 
+pub use boot_cleanup::cleanup_stale_runs;
 pub use events::{
     EventRow, TimedEventRow, append_events, batch_insert_events, delete_events_from_seq,
     get_all_events, get_all_events_for_runs, get_events_after, get_max_seq, insert_event,
     notify_run_events, notify_run_events_best_effort,
 };
+pub use guarded::{complete_run_with_lost_outcome, fail_unheld_tree};
 pub use queries::{
     AirwayTableSummary, AutomationStepSummary, LlmTokenSummary, LlmTokenSummaryByRun,
     ScheduleDurationBaseline, ThreadHistoryTurn, ToolExchangeRow, airway_table_summary_for_run,
@@ -41,7 +45,7 @@ pub use runs::{
 };
 pub use suspension::{get_suspension, get_suspension_with_start, upsert_suspension};
 pub use task_tree::{
-    get_max_child_counter, get_run_answer, increment_attempt, insert_child_run,
+    complete_child_run, get_max_child_counter, get_run_answer, increment_attempt, insert_child_run,
     mark_recovery_failed, owning_run_id, suspend_with_data_txn,
     update_task_status_merging_metadata,
 };

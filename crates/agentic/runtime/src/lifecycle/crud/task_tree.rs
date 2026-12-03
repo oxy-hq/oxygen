@@ -317,3 +317,27 @@ pub async fn owning_run_id(
     .await?
     .map(|r| r.id))
 }
+
+/// End a delegated child's run row inside the caller's transaction: its
+/// status, and `answer` for a child that finished or `error_message` for one
+/// that did not (`None` leaves the column as it is). The run half of the
+/// orchestrator's `complete_child_{done,failed}_txn`, which writes the child's
+/// outcome row in the same transaction; moved here unchanged (domain AC1b).
+pub async fn complete_child_run<C: sea_orm::ConnectionTrait>(
+    db: &C,
+    run_id: &str,
+    task_status: &str,
+    answer: Option<&str>,
+    error_message: Option<&str>,
+) -> Result<(), DbErr> {
+    let model = run::ActiveModel {
+        id: Set(run_id.to_string()),
+        task_status: Set(Some(task_status.to_string())),
+        answer: answer.map_or(NotSet, |a| Set(Some(a.to_string()))),
+        error_message: error_message.map_or(NotSet, |e| Set(Some(e.to_string()))),
+        updated_at: Set(now()),
+        ..Default::default()
+    };
+    run::Entity::update(model).exec(db).await?;
+    Ok(())
+}

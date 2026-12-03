@@ -1,20 +1,25 @@
-//! The run-record columns the orchestrator's own SQL reads still exist
-//! (domain AC1b, decision (b)).
+//! The columns each side's SQL reads of the other's tables still exist
+//! (domain AC1b, decision (b), both directions).
 //!
-//! Every write to the run record goes through `RunLedger`. Read-only joins
-//! against `agentic_runs` may stay as SQL in the orchestrator, so that SQL
-//! names run-record columns that agentic-runtime's migrations own. When the
-//! orchestrator leaves for its own crate (AC1), a rename or drop on the runtime
-//! side would compile on both sides and fail only when the statement runs. This
-//! test makes that drift fail the build instead: it lists every run-record
-//! column the orchestrator's SQL names (in `orchestrator/crud/{recovery,
-//! queue, queue_stats, boot_cleanup, dead_letter}`, and the kernel predicates
-//! it embeds: `customer_run_sql` reads `metadata` and `source_type`), and
-//! checks each against the migrated schema.
+//! Every write to the run record goes through `RunLedger`, and every write to
+//! the queue stays the orchestrator's. Read-only SQL may still join across the
+//! line, in both directions:
 //!
-//! Renaming or dropping one of these columns needs the orchestrator's SQL
-//! changed in the same PR. Adding a column the orchestrator starts to read
-//! needs its line here.
+//! - **the orchestrator reads the run record**: the recovery selections, the
+//!   queue stats, the release of roots and `retire_run`
+//!   (`orchestrator/crud/{recovery, queue, queue_stats}`), with the kernel
+//!   predicate `customer_run_sql` (`metadata`) they embed;
+//! - **the runtime reads the queue**: the guarded run writes, which re-check
+//!   that nothing in the run's queue tree is live in the same statement
+//!   (`lifecycle/crud/{guarded, boot_cleanup}`).
+//!
+//! When the orchestrator leaves for its own crates (AC1), a rename or drop on
+//! one side would compile on both and fail only when the statement runs. This
+//! test makes that drift fail the build: it lists every column each side names
+//! of the other's tables and checks each against the migrated schema.
+//!
+//! Renaming or dropping one of these columns needs the other side's SQL changed
+//! in the same PR. A column either side starts to read needs its line here.
 //!
 //!   cargo nextest run -p agentic-runtime --test integration -E 'test(orchestrator_run_columns_test)'
 
@@ -29,8 +34,6 @@ const ORCHESTRATOR_READS: &[(&str, &str)] = &[
     ("agentic_runs", "id"),
     ("agentic_runs", "parent_run_id"),
     ("agentic_runs", "task_status"),
-    ("agentic_runs", "task_metadata"),
-    ("agentic_runs", "answer"),
     ("agentic_runs", "error_message"),
     ("agentic_runs", "metadata"),
     ("agentic_runs", "source_type"),
@@ -38,7 +41,13 @@ const ORCHESTRATOR_READS: &[(&str, &str)] = &[
     ("agentic_runs", "driver_id"),
     ("agentic_runs", "driver_heartbeat_at"),
     ("agentic_runs", "updated_at"),
-    ("agentic_run_events", "run_id"),
+];
+
+/// `(table, column)` for every queue column the runtime's SQL names.
+const RUNTIME_READS: &[(&str, &str)] = &[
+    ("agentic_task_queue", "task_id"),
+    ("agentic_task_queue", "root_task_id"),
+    ("agentic_task_queue", "queue_status"),
 ];
 
 async fn columns_of(db: &sea_orm::DatabaseConnection, table: &str) -> BTreeSet<String> {
@@ -58,24 +67,44 @@ async fn columns_of(db: &sea_orm::DatabaseConnection, table: &str) -> BTreeSet<S
     .collect()
 }
 
+/// The columns of `reads` the migrated schema lacks, as `table.column`.
+async fn missing(db: &sea_orm::DatabaseConnection, reads: &[(&str, &str)]) -> Vec<String> {
+    let mut missing = Vec::new();
+    let tables: BTreeSet<&str> = reads.iter().map(|(t, _)| *t).collect();
+    for table in tables {
+        let have = columns_of(db, table).await;
+        assert!(!have.is_empty(), "table {table} not found after migrations");
+        for (t, column) in reads.iter().filter(|(t, _)| *t == table) {
+            if !have.contains(*column) {
+                missing.push(format!("{t}.{column}"));
+            }
+        }
+    }
+    missing
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_run_column_the_orchestrator_reads_exists() {
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;
     };
-    let mut missing = Vec::new();
-    for table in ["agentic_runs", "agentic_run_events"] {
-        let have = columns_of(&db, table).await;
-        assert!(!have.is_empty(), "table {table} not found after migrations");
-        for (t, column) in ORCHESTRATOR_READS.iter().filter(|(t, _)| *t == table) {
-            if !have.contains(*column) {
-                missing.push(format!("{t}.{column}"));
-            }
-        }
-    }
+    let missing = missing(&db, ORCHESTRATOR_READS).await;
     assert!(
         missing.is_empty(),
         "the orchestrator's SQL reads run-record columns the migrations no longer have: {missing:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_queue_column_the_runtime_reads_exists() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let missing = missing(&db, RUNTIME_READS).await;
+    assert!(
+        missing.is_empty(),
+        "the runtime's guarded run writes read queue columns the migrations no longer have: {missing:?}"
     );
 }

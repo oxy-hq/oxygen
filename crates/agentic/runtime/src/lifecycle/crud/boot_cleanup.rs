@@ -1,5 +1,10 @@
 //! The boot-time reconciliation of non-terminal `agentic_runs` rows.
 //!
+//! A run-record write, so it lives with the record (domain AC1b, moved from
+//! `orchestrator::crud`): only agentic-runtime writes `agentic_runs`. It reads
+//! `agentic_task_queue` to tell a held run, which the both-ways schema guard
+//! (`tests/integration/orchestrator_run_columns_test.rs`) pins.
+//!
 //! Called once per process start by the processes that resume runs — `oxy
 //! serve` in role `ide` / `all` (`oxy-app`'s `new_agentic_state`). A `serve`
 //! replica (`--no-workers`) and `oxy worker` never call it: they resume
@@ -35,8 +40,25 @@
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
 
-use super::recovery::queue_rows_of_subtree;
-use crate::lifecycle::crud::DRIVER_LEASE_TTL_SECS;
+use super::DRIVER_LEASE_TTL_SECS;
+
+/// The `agentic_task_queue` rows (aliased `alias`) in run `r`'s **subtree**,
+/// for an `r` that may be a child: its own task and every `<r.id>.<n>…`
+/// descendant. Only the boot cleanup asks this of child runs.
+///
+/// The leading `split_part` equality is the planner's join key, not a filter:
+/// it is implied by the match after it, so it changes no result. Without it
+/// the match is an `OR` with a `LIKE` whose pattern is an outer-row
+/// expression, which no index or hash can take. (The key is also stricter
+/// than the `LIKE` in one way, deliberately: a `_` in a run id is a `LIKE`
+/// wildcard and could match a different run's `<id>.<n>` row; the key
+/// cannot.)
+fn queue_rows_of_subtree(alias: &str) -> String {
+    format!(
+        "(split_part({alias}.task_id, '.', 1) = split_part(r.id, '.', 1) \
+          AND ({alias}.task_id = r.id OR {alias}.task_id LIKE r.id || '.%'))"
+    )
+}
 
 /// SQL predicate over run `r`: nothing live holds it.
 ///
