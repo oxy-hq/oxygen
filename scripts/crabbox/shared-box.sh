@@ -40,8 +40,11 @@ LEASE_DIR=$HOME/.cache/oxy/build-lease
 #   - Each warm build queues for a build slot like any recipe (build-lease.py, at nice 10), and only once
 #     it holds one takes WARM_LOCK exclusive, waiting for any directory being seeded to finish. It rewrites
 #     $BASE only while it holds both, and lets both go after each build.
-#   - seed() takes WARM_LOCK shared: a new directory is never cloned from a half-built $BASE, and waits
-#     while a warm build runs. Seeders never wait for each other.
+#   - seed() and prefill clone the last settled seed ($SETTLED, under SETTLED_LOCK shared), which a warm
+#     never writes into: it builds in $BASE and then swaps a fresh copy in. So a new directory never sees
+#     a half-built seed and never waits for a warm build. Seeders never wait for each other. Without a
+#     settled copy (an ext4 box, or before the first warm) they read $BASE under WARM_LOCK shared and
+#     wait for a warm build in progress, as before.
 #   - A recipe in a directory that is already seeded never takes WARM_LOCK, so it waits on a warm only as
 #     it would on any recipe: for a build slot.
 # WARM_ATTEMPT holds the commit the last warm build started at, whether it is running, failed or done.
@@ -51,6 +54,11 @@ STAGE_LOCK=$RJ_ROOT/stage.lock
 WARM_LOCK=$RJ_ROOT/warm.lock
 RUN_LOCK=$RJ_ROOT/warm-run.lock
 WARM_ATTEMPT=$RJ_ROOT/warm-attempt
+# The last settled seed: a reflink copy of all of $BASE that warm publishes before its first build and
+# after each successful one. New directories clone it, so they never wait for a warm build. SETTLED_LOCK
+# is taken exclusive only for the rename that swaps a new copy in, an instant.
+SETTLED=$RJ_ROOT/settled
+SETTLED_LOCK=$RJ_ROOT/settled.lock
 WARM_MARK=$BASE/target/.rjust-warm.json
 # What rjust's sync leaves alone in a worktree directory, plus what only $BASE holds.
 # A directory's own files: when its recipe last ran (gc evicts the oldest), the lock its recipe holds
@@ -78,6 +86,10 @@ prefill() {
   [ ! -e "$dir" ] || return 0
   mkdir -p "$dir"
   [ -f "$BASE/Cargo.toml" ] || return 0
+  if [ -f "$SETTLED/Cargo.toml" ] && (flock -s 9 && rsync -a "${WARM_EXCLUDES[@]}" "$SETTLED/" "$dir/") 9>"$SETTLED_LOCK"; then
+    echo "rjust (box): started $dir from the settled seed's tree in $((SECONDS - start))s, so the first sync sends only the differences" >&2
+    return 0
+  fi
   # A warm build rewrites $BASE under WARM_LOCK. Take it shared without waiting: while a warm runs, skip
   # the copy rather than block for the whole build. Any failure only costs the full first sync.
   if ! (flock -s -n 9 && rsync -a "${WARM_EXCLUDES[@]}" "$BASE/" "$dir/") 9>"$WARM_LOCK"; then
@@ -114,10 +126,40 @@ prepare() {
   [ -z "$missing" ] || { echo "rjust (box): private git dependencies missing:$missing" >&2; exit 3; }
 }
 
+# seed_from_settled <start>: clone the last settled seed, without waiting for any warm build.
+seed_from_settled() {
+  local start=$1 rc=0
+  exec 9>"$SETTLED_LOCK"
+  flock -s 9
+  if [ -d "$SETTLED/web-app/dist" ] && [ ! -e web-app/dist ]; then cp -a --reflink=auto "$SETTLED/web-app/dist" web-app/dist || rc=1; fi
+  cp -a --reflink=always "$SETTLED/target/." target/ || rc=1
+  exec 9>&-
+  [ "$rc" = 0 ] || return 1
+  echo clone >"$SEEDED"
+  echo "rjust (box): cloned the settled seed into $PWD in $((SECONDS - start))s (copy-on-write; builds at $BASE; a warm build does not hold it up)"
+  [ ! -f target/.rjust-warm.json ] || echo "rjust (box): seed built at $(sed -n 's/.*"commit":"\([0-9a-f]\{9\}\).*/\1/p' target/.rjust-warm.json)" >&2
+}
+
+# publish_settled: make $SETTLED a copy of $BASE as it is now. Called by warm while it holds WARM_LOCK
+# exclusive, so $BASE is settled. The copy is made beside it and swapped in under SETTLED_LOCK.
+publish_settled() {
+  local new=$SETTLED.new old=$SETTLED.old start=$SECONDS
+  reflink_ok || return 0
+  rm -rf "$new" "$old"
+  cp -a --reflink=always "$BASE" "$new" || { rm -rf "$new"; echo "rjust (box): could not copy $BASE to $new; new directories keep the previous settled seed" >&2; return 0; }
+  (
+    flock -x 9
+    [ ! -e "$SETTLED" ] || mv "$SETTLED" "$old"
+    mv "$new" "$SETTLED"
+  ) 9>"$SETTLED_LOCK"
+  rm -rf "$old"
+  echo "rjust (box): published the settled seed in $((SECONDS - start))s"
+}
+
 # True when /work can clone a file without copying it (XFS with reflink, prepare-workdir.sh).
 reflink_ok() {
   local probe=$RJ_ROOT/reflink-probe rc=0
-  [ "$(stat -f -c %T /work)" = xfs ] || return 1
+  [ "$(stat -f -c %T "$BASE")" = xfs ] || return 1
   own_dir "$RJ_ROOT"
   echo probe >"$probe"
   cp --reflink=always "$probe" "$probe.clone" 2>/dev/null || rc=1
@@ -169,8 +211,11 @@ seed() {
   [ ! -d target/debug/build ] || return 0
   [ -d "$BASE/target/debug/build" ] || return 0   # nothing to seed from; prepare said so
   local start=$SECONDS
-  # `warm` holds WARM_LOCK while it rewrites $BASE. Seed from a settled $BASE only: wait for it.
   own_dir "$RJ_ROOT"
+  if [ -d "$SETTLED/target/debug/build" ] && reflink_ok && seed_from_settled "$start"; then
+    return 0
+  fi
+  # `warm` holds WARM_LOCK while it rewrites $BASE. Seed from a settled $BASE only: wait for it.
   exec 9>"$WARM_LOCK"
   if ! flock -s -n 9; then
     echo "rjust (box): a warm-seed build is running in $BASE; waiting for it before seeding" >&2
@@ -236,6 +281,8 @@ warm_held() {
   shift
   exec 8>"$WARM_LOCK"
   flock -n 8 || { echo "rjust (box): waiting for a directory to finish seeding from $BASE"; flock 8; }
+  # Before the first build rewrites $BASE, keep what is there as the settled seed.
+  [ -d "$SETTLED" ] || publish_settled
   staged=$(cat "$STAGE/.rjust-commit" 2>/dev/null || true)
   built=$(sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' "$WARM_MARK" 2>/dev/null || true)
   [ "$staged" = "$built" ] || warm_once "$slots" "$staged" "$built" "$@"
@@ -253,6 +300,9 @@ warm_once() {
     (cd "$BASE" && python3 scripts/crabbox/source-mtimes.py apply target/.source-mtimes.json | head -n 4)
   fi
   stamp=$(sweep_stamp)
+  # The stand-in shell goes into the seed and is built with it, so clones get an oxy-server that already
+  # embeds it instead of each rebuilding oxy-server and its test binaries once (6.84 GiB, 2026-12-03).
+  (cd "$BASE" && shell_stub)
   (cd "$BASE" && "$@") || rc=$?   # already at nice 10 and holding a build slot (warm)
   if [ "$rc" != 0 ]; then
     echo "rjust (box): warm build at ${staged:0:9} failed (exit $rc) after $((SECONDS - start))s; the seed stays marked ${built:0:9}" >&2
@@ -263,6 +313,7 @@ warm_once() {
     "$((SECONDS - start))" "$*" >"$WARM_MARK"
   echo "rjust (box): $BASE built at ${staged:0:9} in $((SECONDS - start))s"
   sweep_units "$stamp" "$slots"
+  publish_settled
 }
 
 # --- the sweep (RJUST_WARM_SWEEP=1): delete the build units the warm build did not read -----------------
@@ -542,6 +593,7 @@ case $cmd in
   warm) warm "$@" ;;
   seed-commit) seed_commit ;;
   warm-held) warm_held "$@" ;;
+  seed-dir) cd "${1:?usage: shared-box.sh seed-dir <dir>}" && mkdir -p target && seed ;;   # run's seeding alone (shared-box.test.py)
   fixed-path) in_fixed_path "$@" ;;
   fixed-path-inner) fixed_path_inner "$@" ;;
   forget) forget "$@" ;;

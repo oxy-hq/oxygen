@@ -3,10 +3,13 @@
 
 Runs `shared-box.sh warm` for real against scratch directories (the RJUST_BOX_* overrides), with the
 real scripts/build-lease.py, and plays a seeder with flock(1) on WARM_LOCK the way seed() takes it.
-Linux only (flock(1), GNU stat), like the box:
+Linux only (flock(1), GNU stat), like the box. The settled-seed case needs reflinks, so TMPDIR must be
+on XFS; this runs every case on a loop-mounted XFS, as the box's /work is:
 
-    docker run --rm -v "$PWD:/repo:ro" -w /repo ubuntu:24.04 bash -c \\
-      'apt-get -qq update && apt-get -qq install -y python3 rsync >/dev/null && python3 scripts/crabbox/shared-box.test.py'
+    docker run --rm --privileged -v "$PWD:/repo:ro" -w /repo ubuntu:24.04 bash -c \\
+      'apt-get -qq update && apt-get -qq install -y python3 rsync xfsprogs >/dev/null &&
+       truncate -s 1G /x.img && mkfs.xfs -q -m reflink=1 /x.img && mkdir /x && mount -o loop /x.img /x &&
+       TMPDIR=/x python3 scripts/crabbox/shared-box.test.py'
 """
 
 import fcntl
@@ -111,6 +114,44 @@ class SeedLocks(unittest.TestCase):
         self.assertLess(time.time() - start, BUILD_SECONDS)
         self.assertIn("already running", r.stdout)
         w.communicate(timeout=30)
+
+    def reflinks(self):
+        # The same test as shared-box.sh's reflink_ok: the seed's filesystem is XFS.
+        r = subprocess.run(["stat", "-f", "-c", "%T", self.base], capture_output=True, text=True)
+        return r.stdout.strip() == "xfs"
+
+    def test_a_seeder_during_a_warm_clones_the_settled_seed_at_once(self):
+        if not self.reflinks():
+            self.skipTest("TMPDIR is not on a filesystem with reflinks (XFS); see the module docstring")
+        unit = os.path.join(self.base, "target/debug/build/pkg/0123456789abcdef")
+        os.makedirs(unit)
+        with open(os.path.join(unit, "out"), "w") as f:
+            f.write("v1")
+        # The stub build rewrites the seed's unit, then holds it half-built for BUILD_SECONDS.
+        build = f"echo v2 >{unit}/out; touch {self.half}; sleep {BUILD_SECONDS}; rm {self.half}"
+        w = subprocess.Popen(["bash", os.path.join(self.base, "scripts/crabbox/shared-box.sh"), "warm", "2",
+                              "bash", "-c", build], env=self.env, cwd=self.base,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.assertTrue(self.wait_for(lambda: os.path.exists(self.half)))
+        new = os.path.join(self.tmp, "wt", "new")
+        os.makedirs(new)
+        start = time.time()
+        r = subprocess.run(["bash", os.path.join(self.base, "scripts/crabbox/shared-box.sh"), "seed-dir", new],
+                           env=self.env, capture_output=True, text=True, timeout=30)
+        took = time.time() - start
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.exists(self.half), "the warm build was still running when the seeding ended")
+        self.assertLess(took, BUILD_SECONDS / 2, f"seeding waited for the warm build ({took:.1f}s)")
+        self.assertIn("cloned the settled seed", r.stdout)
+        with open(os.path.join(new, "target/debug/build/pkg/0123456789abcdef/out")) as f:
+            self.assertEqual(f.read(), "v1", "a seeder during a warm gets the previous settled seed")
+        out, _ = w.communicate(timeout=30)
+        self.assertEqual(w.returncode, 0, out)
+        self.assertIn("published the settled seed", out)
+        with open(os.path.join(self.rj, "settled/target/debug/build/pkg/0123456789abcdef/out")) as f:
+            self.assertEqual(f.read().strip(), "v2", "after the build, the settled seed is the new one")
+        self.assertTrue(os.path.exists(os.path.join(self.rj, "settled/web-app/dist/index.html")),
+                        "the stand-in shell is in the seed, built with it")
 
     def test_a_running_recipe_does_not_wait_on_the_warm(self):
         # A recipe in a seeded directory takes only a build slot. With the warm holding one of two slots,
