@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.36.0] - 2026-12-03
+
+Everything since 2.35.0 on main, including the 2.35.1 fix below (many apps open at once no longer
+flicker between light and dark).
+
 ### Added
 
+- **`@oxy-hq/sdk/decision`: what a decision module is written against.** A
+  `functions/<name>.decision.ts` module exports `initialState`, `currentParameters`, `sampler`,
+  `policy` and `businessLogic`; this entry carries their types, `DecisionRowError`, and the
+  runs a function starts and reads through `ctx.math` (evaluate, optimize, backtest; the
+  function context's `OxyMathApi`) (#4039). Types only: the module runs in Oxygen's decision
+  isolate. `@oxy-hq/sdk/testing`'s context answers `ctx.math` against `TestState.decisions`,
+  gated as the host gates it.
 - **`checks.screens` in `oxy-app.json`: the screens an app declares for the promote checks.**
   The manifest takes an optional `checks` block with one optional field, `screens`: the app's
   screens as paths relative to its root (`"checks": { "screens": ["", "stores",
