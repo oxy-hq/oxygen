@@ -4,13 +4,15 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use agentic_core::delegation::TaskSpec;
+use agentic_core::run_ledger::{LedgerError, LedgerRun, LedgerSuspension};
 use agentic_core::transport::CoordinatorTransport;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DbErr};
 
 use crate::crud;
 use crate::lifecycle::state::RuntimeState;
 
 use super::recovery_status::{completed_children, fanout_status, terminal_status};
+use super::run_record::RunRecord;
 use super::{
     ChildResult, Coordinator, DEFAULT_DRAIN_TIMEOUT, DEFAULT_SUSPEND_TIMEOUT, TaskNode, TaskStatus,
 };
@@ -59,11 +61,15 @@ impl Coordinator {
         transport: Arc<dyn CoordinatorTransport>,
         root_run_id: &str,
     ) -> Result<(Self, Vec<PendingResume>), sea_orm::DbErr> {
-        let tree = crud::load_task_tree(&db, root_run_id).await?;
+        let reads = RecordReads {
+            record: RunRecord::of(&state),
+            db: &db,
+        };
+        let tree = reads.task_tree(root_run_id).await?;
         let mut tasks = HashMap::new();
 
         for row in &tree {
-            let next_seq = crud::get_max_seq(&db, &row.id).await? + 1;
+            let next_seq = reads.max_event_seq(&row.id).await? + 1;
 
             let status = match row.task_status.as_deref() {
                 Some("done" | "failed" | "cancelled" | "timed_out") => {
@@ -171,7 +177,7 @@ impl Coordinator {
             // calls against the same row could disagree.
             let suspension = match &status {
                 TaskStatus::SuspendedHuman | TaskStatus::WaitingOnChildren { .. } => {
-                    crud::get_suspension_with_start(&db, &row.id).await?
+                    reads.suspension(&row.id).await?
                 }
                 _ => None,
             };
@@ -198,7 +204,7 @@ impl Coordinator {
                 TaskStatus::SuspendedHuman | TaskStatus::WaitingOnChildren { .. } => {
                     let elapsed = suspension
                         .as_ref()
-                        .and_then(|(started, _)| (crud::now() - *started).to_std().ok())
+                        .and_then(|s| (crud::now() - s.started_at).to_std().ok())
                         .unwrap_or_default()
                         .min(DEFAULT_SUSPEND_TIMEOUT);
                     Some(
@@ -213,7 +219,7 @@ impl Coordinator {
             // An unparseable checkpoint yields `None` here — the task cannot be
             // resumed — but the clock above still ran, so it reaches the ceiling
             // instead of being renewed forever. See `get_suspension_with_start`.
-            let suspend_data = suspension.and_then(|(_, data)| data);
+            let suspend_data = suspension.and_then(|s| s.resume_data);
 
             // Restore the assigned spec from task_metadata if present. Rows
             // written before the coordinator's per-node retry was removed may
@@ -293,16 +299,15 @@ impl Coordinator {
         // not just the ones loaded into the tasks HashMap. This prevents PK
         // collisions when previous recovery attempts created children that
         // may not be in the current tree (e.g., if they were orphaned).
-        let max_counter = crud::get_max_child_counter(&db, root_run_id).await?;
+        let max_counter = reads.max_child_counter(root_run_id).await?;
 
         // Get attempt from root run (already incremented by recovery caller).
-        let root_run = crud::get_run(&db, root_run_id).await?;
-        let attempt = root_run.map(|r| r.attempt).unwrap_or(0);
+        let attempt = reads.attempt(root_run_id).await?;
 
         Ok((
             Self {
+                record: reads.record,
                 db,
-                state,
                 transport,
                 tasks,
                 child_counter: max_counter,
@@ -377,4 +382,63 @@ impl Coordinator {
         });
         serde_json::to_string(&aggregated).unwrap_or_else(|_| "{}".to_string())
     }
+}
+
+/// `from_db`'s reads of the run record, through the ledger (domain AC1b).
+///
+/// Each answers in the store's error, as `from_db` did before its reads went
+/// through the ledger; the ledger's error keeps the run and the cause in its
+/// text.
+struct RecordReads<'a> {
+    record: RunRecord,
+    db: &'a DatabaseConnection,
+}
+
+impl RecordReads<'_> {
+    async fn task_tree(&self, root_run_id: &str) -> Result<Vec<LedgerRun>, DbErr> {
+        self.record
+            .ledger
+            .task_tree(self.db, root_run_id)
+            .await
+            .map_err(ledger_db_err)
+    }
+
+    async fn max_event_seq(&self, run_id: &str) -> Result<i64, DbErr> {
+        self.record
+            .ledger
+            .max_event_seq(self.db, run_id)
+            .await
+            .map_err(ledger_db_err)
+    }
+
+    async fn suspension(&self, run_id: &str) -> Result<Option<LedgerSuspension>, DbErr> {
+        self.record
+            .ledger
+            .suspension(self.db, run_id)
+            .await
+            .map_err(ledger_db_err)
+    }
+
+    async fn max_child_counter(&self, root_run_id: &str) -> Result<u64, DbErr> {
+        self.record
+            .ledger
+            .max_child_counter(self.db, root_run_id)
+            .await
+            .map_err(ledger_db_err)
+    }
+
+    /// The run's attempt counter, `0` when the row is gone.
+    async fn attempt(&self, run_id: &str) -> Result<i32, DbErr> {
+        let run = self
+            .record
+            .ledger
+            .run(self.db, run_id)
+            .await
+            .map_err(ledger_db_err)?;
+        Ok(run.map(|r| r.attempt).unwrap_or(0))
+    }
+}
+
+fn ledger_db_err(e: LedgerError) -> DbErr {
+    DbErr::Custom(e.to_string())
 }

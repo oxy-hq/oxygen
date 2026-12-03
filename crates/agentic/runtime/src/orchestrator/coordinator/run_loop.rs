@@ -1,5 +1,6 @@
 //! Main select-loop and suspend-timeout enforcement.
 
+use agentic_core::run_ledger::Transition;
 use agentic_core::transport::WorkerMessage;
 
 use crate::crud;
@@ -144,7 +145,7 @@ impl Coordinator {
         // Notify SSE subscribers one final time so they can read
         // any events that were just flushed.
         for node in self.tasks.values() {
-            self.state.notify(&node.run_id);
+            self.record.wakes.notify(&node.run_id);
         }
     }
 
@@ -439,16 +440,25 @@ impl Coordinator {
         } else {
             // Root task timed out — single write.
             let landed = write_terminal(target, || {
-                crud::transition_run(db, &run_id, "timed_out", None, None, Some(&msg))
+                self.record.ledger.transition(
+                    db,
+                    &run_id,
+                    Transition {
+                        task_status: "timed_out",
+                        task_metadata: None,
+                        answer: None,
+                        error_message: Some(&msg),
+                    },
+                )
             })
             .await;
             if landed {
-                self.state.observers.root_run_failed(&run_id).await;
+                self.record.observers.root_run_failed(&run_id).await;
             }
-            self.state
-                .statuses
-                .insert(run_id.clone(), RunStatus::Failed(msg));
-            self.state.notify(&run_id);
+            self.record
+                .wakes
+                .record_status(&run_id, RunStatus::Failed(msg));
+            self.record.wakes.notify(&run_id);
         }
     }
 }

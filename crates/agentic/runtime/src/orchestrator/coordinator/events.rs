@@ -1,9 +1,8 @@
 //! Coordinator event emitters and task-status persistence.
 
 use agentic_core::delegation::{DelegationTarget, FanoutFailurePolicy, TaskSpec};
+use agentic_core::run_ledger::LedgerEvent;
 use serde_json::{Value, json};
-
-use crate::crud;
 
 use super::Coordinator;
 
@@ -34,15 +33,20 @@ impl Coordinator {
         target_node.next_seq += 1;
         let run_id = target_node.run_id.clone();
         let payload = task_failed_payload(task_id, spec_kind, step_name, error);
-        if let Err(e) = crud::insert_event(
-            &self.db,
-            &run_id,
-            seq,
-            "task_failed",
-            &payload,
-            self.attempt,
-        )
-        .await
+        if let Err(e) = self
+            .record
+            .ledger
+            .append_event(
+                &self.db,
+                LedgerEvent {
+                    run_id: &run_id,
+                    seq,
+                    event_type: "task_failed",
+                    payload: &payload,
+                    attempt: self.attempt,
+                },
+            )
+            .await
         {
             tracing::error!(
                 target: "coordinator",
@@ -52,7 +56,7 @@ impl Coordinator {
                 "failed to persist task_failed event"
             );
         }
-        self.state.notify(&run_id);
+        self.record.wakes.notify(&run_id);
     }
 
     /// Emit a `waiting_on_children` event when a parent task transitions
@@ -83,15 +87,20 @@ impl Coordinator {
                 "child_task_ids": child_task_ids,
                 "failure_policy": serde_json::to_value(failure_policy).unwrap_or(Value::Null),
             });
-            if let Err(e) = crud::insert_event(
-                &self.db,
-                &run_id,
-                seq,
-                "waiting_on_children",
-                &payload,
-                self.attempt,
-            )
-            .await
+            if let Err(e) = self
+                .record
+                .ledger
+                .append_event(
+                    &self.db,
+                    LedgerEvent {
+                        run_id: &run_id,
+                        seq,
+                        event_type: "waiting_on_children",
+                        payload: &payload,
+                        attempt: self.attempt,
+                    },
+                )
+                .await
             {
                 tracing::error!(
                     target: "coordinator",
@@ -101,7 +110,7 @@ impl Coordinator {
                     "failed to persist waiting_on_children event"
                 );
             }
-            self.state.notify(&run_id);
+            self.record.wakes.notify(&run_id);
         }
     }
 
@@ -114,7 +123,11 @@ impl Coordinator {
         task_status: &str,
         task_metadata: Option<Value>,
     ) {
-        if let Err(e) = crud::update_task_status(&self.db, run_id, task_status, task_metadata).await
+        if let Err(e) = self
+            .record
+            .ledger
+            .set_status(&self.db, run_id, task_status, task_metadata)
+            .await
         {
             tracing::error!(
                 target: "coordinator",
@@ -149,15 +162,20 @@ impl Coordinator {
                 "target": target_str,
                 "request": request,
             });
-            if let Err(e) = crud::insert_event(
-                &self.db,
-                &node.run_id,
-                seq,
-                "delegation_started",
-                &payload,
-                self.attempt,
-            )
-            .await
+            if let Err(e) = self
+                .record
+                .ledger
+                .append_event(
+                    &self.db,
+                    LedgerEvent {
+                        run_id: &node.run_id,
+                        seq,
+                        event_type: "delegation_started",
+                        payload: &payload,
+                        attempt: self.attempt,
+                    },
+                )
+                .await
             {
                 tracing::error!(
                     target: "coordinator",
@@ -167,7 +185,7 @@ impl Coordinator {
                     "failed to persist delegation_started event"
                 );
             }
-            self.state.notify(&node.run_id);
+            self.record.wakes.notify(&node.run_id);
         }
     }
 
@@ -189,15 +207,20 @@ impl Coordinator {
                 "answer": answer,
                 "error": error,
             });
-            if let Err(e) = crud::insert_event(
-                &self.db,
-                &node.run_id,
-                seq,
-                "delegation_completed",
-                &payload,
-                self.attempt,
-            )
-            .await
+            if let Err(e) = self
+                .record
+                .ledger
+                .append_event(
+                    &self.db,
+                    LedgerEvent {
+                        run_id: &node.run_id,
+                        seq,
+                        event_type: "delegation_completed",
+                        payload: &payload,
+                        attempt: self.attempt,
+                    },
+                )
+                .await
             {
                 tracing::error!(
                     target: "coordinator",
@@ -207,7 +230,7 @@ impl Coordinator {
                     "failed to persist delegation_completed event"
                 );
             }
-            self.state.notify(&node.run_id);
+            self.record.wakes.notify(&node.run_id);
         }
     }
 }

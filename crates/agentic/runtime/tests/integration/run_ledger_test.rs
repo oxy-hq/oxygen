@@ -9,12 +9,10 @@
 //!
 //!   cargo nextest run -p agentic-runtime --test integration -E 'test(run_ledger_test)'
 
-use std::sync::Arc;
-
-use agentic_core::run_ledger::{LedgerEvent, RunLedger, Transition};
+use agentic_core::human_input::SuspendedRunData;
+use agentic_core::run_ledger::{LedgerChildRun, LedgerEvent, LedgerSuspend, RunLedger, Transition};
 use agentic_runtime::crud;
 use agentic_runtime::run_ledger::DurableRunLedger;
-use agentic_runtime::state::RuntimeState;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 
@@ -74,7 +72,7 @@ async fn tree(db: &DatabaseConnection) -> (String, String) {
 }
 
 fn ledger() -> DurableRunLedger {
-    DurableRunLedger::new(Arc::new(RuntimeState::telling_nobody()))
+    DurableRunLedger
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -238,4 +236,114 @@ async fn a_write_to_a_missing_run_names_it() {
         .await
         .unwrap_err();
     assert_eq!(err.run_id, "no-such-run");
+}
+
+/// A delegation the coordinator records: a suspension with its checkpoint on
+/// the parent, then a child row under it. Same rows either way, and the same
+/// counter read back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_suspension_and_a_new_child_write_the_same_rows_either_way() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let (direct_root, _) = tree(&db).await;
+    let (port_root, _) = tree(&db).await;
+    let ledger = ledger();
+    let resume = SuspendedRunData {
+        from_state: "clarifying".into(),
+        original_input: "q".into(),
+        trace_id: "t".into(),
+        stage_data: json!({ "step": 2 }),
+        question: "which?".into(),
+        suggestions: vec!["a".into()],
+    };
+    let delegating = json!({ "child_task_ids": ["x.2"], "failure_policy": "fail_fast" });
+    let suggestions = ["a".to_string()];
+    let spec = json!({ "policy": null });
+
+    // Direct.
+    crud::suspend_with_data_txn(
+        &db,
+        &direct_root,
+        "delegating",
+        Some(delegating.clone()),
+        "Delegation to x",
+        &suggestions,
+        &resume,
+    )
+    .await
+    .unwrap();
+    let direct_child = format!("{direct_root}.2");
+    crud::insert_child_run(
+        &db,
+        &direct_child,
+        &direct_root,
+        "child",
+        "analytics",
+        0,
+        Some(spec.clone()),
+    )
+    .await
+    .unwrap();
+
+    // Through the ledger.
+    ledger
+        .suspend(
+            &db,
+            LedgerSuspend {
+                run_id: &port_root,
+                task_status: "delegating",
+                task_metadata: Some(delegating.clone()),
+                prompt: "Delegation to x",
+                suggestions: &suggestions,
+                resume_data: &resume,
+            },
+        )
+        .await
+        .unwrap();
+    let port_child = format!("{port_root}.2");
+    ledger
+        .insert_child(
+            &db,
+            LedgerChildRun {
+                child_run_id: &port_child,
+                parent_run_id: &port_root,
+                question: "child",
+                source_type: "analytics",
+                attempt: 0,
+                task_metadata: Some(spec.clone()),
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        written(&db, &port_root).await,
+        written(&db, &direct_root).await
+    );
+    assert_eq!(
+        written(&db, &port_child).await,
+        written(&db, &direct_child).await
+    );
+    let direct_suspension = crud::get_suspension_with_start(&db, &direct_root)
+        .await
+        .unwrap()
+        .expect("direct suspension");
+    let port_suspension = ledger
+        .suspension(&db, &port_root)
+        .await
+        .unwrap()
+        .expect("port suspension");
+    assert_eq!(
+        port_suspension.resume_data.map(|d| d.stage_data),
+        direct_suspension.1.map(|d| d.stage_data)
+    );
+    assert_eq!(
+        ledger.max_child_counter(&db, &port_root).await.unwrap(),
+        crud::get_max_child_counter(&db, &direct_root)
+            .await
+            .unwrap()
+    );
+    assert_eq!(ledger.max_child_counter(&db, &port_root).await.unwrap(), 2);
 }

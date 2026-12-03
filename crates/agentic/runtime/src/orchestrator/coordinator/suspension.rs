@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use agentic_core::delegation::{FanoutFailurePolicy, SuspendReason, TaskAssignment};
+use agentic_core::run_ledger::{LedgerChildRun, LedgerSuspend};
 use serde_json::json;
 
 use crate::crud;
@@ -121,23 +122,28 @@ impl Coordinator {
                     .map(|q| q.suggestions.clone())
                     .unwrap_or_default();
 
-                match crud::suspend_with_data_txn(
-                    &self.db,
-                    &run_id,
-                    "awaiting_input",
-                    None,
-                    &combined_prompt,
-                    &first_suggestions,
-                    &resume_data,
-                )
-                .await
+                match self
+                    .record
+                    .ledger
+                    .suspend(
+                        &self.db,
+                        LedgerSuspend {
+                            run_id: &run_id,
+                            task_status: "awaiting_input",
+                            task_metadata: None,
+                            prompt: &combined_prompt,
+                            suggestions: &first_suggestions,
+                            resume_data: &resume_data,
+                        },
+                    )
+                    .await
                 {
                     // After the commit: the host's observer reads the run, its
                     // suspension and whether anyone asked to hear, back.
                     Ok(()) => {
                         self.unrecorded_suspensions.remove(task_id);
                         if is_root {
-                            self.state.observers.root_run_suspended(&run_id).await
+                            self.record.observers.root_run_suspended(&run_id).await
                         }
                     }
                     Err(e) => {
@@ -151,8 +157,8 @@ impl Coordinator {
                         self.unrecorded_suspensions.insert(task_id.to_string());
                     }
                 }
-                self.state.statuses.insert(
-                    run_id,
+                self.record.wakes.record_status(
+                    &run_id,
                     RunStatus::Suspended {
                         questions: questions.clone(),
                     },
@@ -204,20 +210,25 @@ impl Coordinator {
                 // Persist status + suspension data atomically. Use "delegating"
                 // (not "awaiting_input") so crash recovery correctly identifies
                 // this as WaitingOnChildren via from_db().
-                if let Err(e) = crud::suspend_with_data_txn(
-                    &self.db,
-                    &run_id,
-                    "delegating",
-                    Some(json!({
-                        "child_task_ids": [&child_id],
-                        "completed": {},
-                        "failure_policy": "fail_fast",
-                    })),
-                    &format!("Delegation to {request}"),
-                    &[],
-                    &resume_data,
-                )
-                .await
+                if let Err(e) = self
+                    .record
+                    .ledger
+                    .suspend(
+                        &self.db,
+                        LedgerSuspend {
+                            run_id: &run_id,
+                            task_status: "delegating",
+                            task_metadata: Some(json!({
+                                "child_task_ids": [&child_id],
+                                "completed": {},
+                                "failure_policy": "fail_fast",
+                            })),
+                            prompt: &format!("Delegation to {request}"),
+                            suggestions: &[],
+                            resume_data: &resume_data,
+                        },
+                    )
+                    .await
                 {
                     tracing::error!(
                         target: "coordinator",
@@ -231,9 +242,9 @@ impl Coordinator {
                 let request_for_child = request.clone();
                 let run_id_for_child = run_id.clone();
 
-                self.state
-                    .statuses
-                    .insert(run_id, RunStatus::Suspended { questions: vec![] });
+                self.record
+                    .wakes
+                    .record_status(&run_id, RunStatus::Suspended { questions: vec![] });
 
                 let child_spec = self.delegation_resolver.resolve(target, request, context);
 
@@ -264,16 +275,21 @@ impl Coordinator {
                     .map(|s| json!({ "original_spec": s }));
 
                 // Persist child run with parent reference + metadata in one INSERT.
-                if let Err(e) = crud::insert_child_run(
-                    &self.db,
-                    &child_run_id,
-                    &run_id_for_child,
-                    &request_for_child,
-                    &child_source_type,
-                    self.attempt,
-                    child_task_metadata,
-                )
-                .await
+                if let Err(e) = self
+                    .record
+                    .ledger
+                    .insert_child(
+                        &self.db,
+                        LedgerChildRun {
+                            child_run_id: &child_run_id,
+                            parent_run_id: &run_id_for_child,
+                            question: &request_for_child,
+                            source_type: &child_source_type,
+                            attempt: self.attempt,
+                            task_metadata: child_task_metadata,
+                        },
+                    )
+                    .await
                 {
                     tracing::error!(
                         target: "coordinator",
@@ -285,7 +301,7 @@ impl Coordinator {
                 }
 
                 // Register a notifier so SSE subscribers can stream child events.
-                self.state.register_notifier(&child_run_id);
+                self.record.wakes.register_notifier(&child_run_id);
 
                 // Assign child to a worker.
                 let assignment = TaskAssignment {
@@ -386,21 +402,20 @@ impl Coordinator {
 
                 // Persist parent status + suspension data atomically.
                 let child_ids_json: Vec<&str> = child_ids.iter().map(|s| s.as_str()).collect();
-                if let Err(e) = crud::suspend_with_data_txn(
-                    &self.db,
-                    &run_id,
-                    "delegating",
-                    Some(json!({
-                        "child_task_ids": child_ids_json,
-                        "completed": {},
-                        "failure_policy": serde_json::to_value(&failure_policy).unwrap_or_default(),
-                    })),
-                    "Parallel delegation",
-                    &[],
-                    &resume_data,
-                )
-                .await
-                {
+                let delegating = json!({
+                    "child_task_ids": child_ids_json,
+                    "completed": {},
+                    "failure_policy": serde_json::to_value(&failure_policy).unwrap_or_default(),
+                });
+                let suspend = LedgerSuspend {
+                    run_id: &run_id,
+                    task_status: "delegating",
+                    task_metadata: Some(delegating),
+                    prompt: "Parallel delegation",
+                    suggestions: &[],
+                    resume_data: &resume_data,
+                };
+                if let Err(e) = self.record.ledger.suspend(&self.db, suspend).await {
                     tracing::error!(
                         target: "coordinator",
                         task_id,
@@ -410,9 +425,9 @@ impl Coordinator {
                     );
                 }
 
-                self.state
-                    .statuses
-                    .insert(run_id.clone(), RunStatus::Suspended { questions: vec![] });
+                self.record
+                    .wakes
+                    .record_status(&run_id, RunStatus::Suspended { questions: vec![] });
 
                 // Register and assign all children.
                 for (i, child_id) in child_ids.iter().enumerate() {
@@ -447,16 +462,21 @@ impl Coordinator {
                     let child_source_type = source_type_for_spec(&child_specs[i]);
                     let child_spec_json = serde_json::to_value(&child_specs[i]).ok();
                     let child_meta = child_spec_json.map(|s| json!({ "original_spec": s }));
-                    if let Err(e) = crud::insert_child_run(
-                        &self.db,
-                        child_id,
-                        &run_id,
-                        &child_requests[i],
-                        &child_source_type,
-                        self.attempt,
-                        child_meta,
-                    )
-                    .await
+                    if let Err(e) = self
+                        .record
+                        .ledger
+                        .insert_child(
+                            &self.db,
+                            LedgerChildRun {
+                                child_run_id: child_id,
+                                parent_run_id: &run_id,
+                                question: &child_requests[i],
+                                source_type: &child_source_type,
+                                attempt: self.attempt,
+                                task_metadata: child_meta,
+                            },
+                        )
+                        .await
                     {
                         tracing::error!(
                             target: "coordinator",
@@ -468,7 +488,7 @@ impl Coordinator {
                     }
 
                     // Register a notifier so SSE subscribers can stream child events.
-                    self.state.register_notifier(child_id);
+                    self.record.wakes.register_notifier(child_id);
 
                     let assignment = TaskAssignment {
                         task_id: child_id.clone(),

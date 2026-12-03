@@ -76,7 +76,8 @@ pub mod result;
 /// [`run_control::RunControl`], the port a domain stops its own run through (domain R7).
 pub mod run_control;
 /// [`run_ledger::RunLedger`], the port the orchestrator drives a run's record
-/// through (domain AC0b), and [`run_ledger::RunStatus`].
+/// through (domain AC0b), [`run_ledger::RunWakes`], the in-process wake-ups and
+/// status cache beside it (domain AC1b), and [`run_ledger::RunStatus`].
 pub mod run_ledger;
 /// [`run_queue::RunQueue`], the port a domain queues its own run through (domain R2).
 pub mod run_queue;

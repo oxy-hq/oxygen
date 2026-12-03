@@ -1,6 +1,7 @@
 //! Handlers for `WorkerMessage::Event` and `TaskOutcome` variants.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::run_ledger::{LedgerEvent, Transition};
 use serde_json::{Value, json};
 
 use crate::crud;
@@ -24,15 +25,20 @@ impl Coordinator {
         node.next_seq += 1;
 
         // Persist event for this task's own run.
-        if let Err(e) = crud::insert_event(
-            &self.db,
-            &node.run_id,
-            seq,
-            event_type,
-            &payload,
-            self.attempt,
-        )
-        .await
+        if let Err(e) = self
+            .record
+            .ledger
+            .append_event(
+                &self.db,
+                LedgerEvent {
+                    run_id: &node.run_id,
+                    seq,
+                    event_type,
+                    payload: &payload,
+                    attempt: self.attempt,
+                },
+            )
+            .await
         {
             tracing::error!(
                 target: "coordinator",
@@ -43,7 +49,7 @@ impl Coordinator {
                 "failed to persist event"
             );
         }
-        self.state.notify(&node.run_id);
+        self.record.wakes.notify(&node.run_id);
 
         // If this is a child task, inject a wrapped delegation_event into
         // the parent's event stream. Bubble all the way to the root so the
@@ -59,15 +65,20 @@ impl Coordinator {
                     "inner_event_type": event_type,
                     "inner": payload,
                 });
-                if let Err(e) = crud::insert_event(
-                    &self.db,
-                    &ancestor_node.run_id,
-                    ancestor_seq,
-                    "delegation_event",
-                    &wrapped,
-                    self.attempt,
-                )
-                .await
+                if let Err(e) = self
+                    .record
+                    .ledger
+                    .append_event(
+                        &self.db,
+                        LedgerEvent {
+                            run_id: &ancestor_node.run_id,
+                            seq: ancestor_seq,
+                            event_type: "delegation_event",
+                            payload: &wrapped,
+                            attempt: self.attempt,
+                        },
+                    )
+                    .await
                 {
                     tracing::error!(
                         target: "coordinator",
@@ -78,7 +89,7 @@ impl Coordinator {
                         "failed to persist delegation_event"
                     );
                 }
-                self.state.notify(&ancestor_node.run_id);
+                self.record.wakes.notify(&ancestor_node.run_id);
                 current_id = ancestor_node.parent_task_id.clone();
             } else {
                 break;
@@ -231,15 +242,20 @@ impl Coordinator {
                 .await;
             self.record_child_result(&parent_id, task_id, ChildResult::Done(answer))
                 .await;
-            self.state.statuses.insert(run_id.clone(), RunStatus::Done);
-            self.state.notify(&run_id);
-            self.state.deregister_notifier(&run_id);
+            self.record.wakes.record_status(&run_id, RunStatus::Done);
+            self.record.wakes.notify(&run_id);
+            self.record.wakes.deregister_notifier(&run_id);
         } else {
             // Root task done.
-            match crud::update_run_done(&self.db, &run_id, &answer, metadata).await {
+            match self
+                .record
+                .ledger
+                .mark_done(&self.db, &run_id, &answer, metadata)
+                .await
+            {
                 // After the commit: the host's observer reads the row (and
                 // whether anyone asked to hear of it) back.
-                Ok(()) => self.state.observers.root_run_done(&run_id).await,
+                Ok(()) => self.record.observers.root_run_done(&run_id).await,
                 Err(e) => tracing::error!(
                     target: "coordinator",
                     task_id,
@@ -248,8 +264,8 @@ impl Coordinator {
                     "failed to persist run done status"
                 ),
             }
-            self.state.statuses.insert(run_id.clone(), RunStatus::Done);
-            self.state.notify(&run_id);
+            self.record.wakes.record_status(&run_id, RunStatus::Done);
+            self.record.wakes.notify(&run_id);
         }
     }
 
@@ -354,16 +370,21 @@ impl Coordinator {
                 .await;
             self.record_child_result(&parent_id, task_id, ChildResult::Failed(msg))
                 .await;
-            self.state
-                .statuses
-                .insert(run_id.clone(), RunStatus::Failed("child failed".into()));
-            self.state.notify(&run_id);
-            self.state.deregister_notifier(&run_id);
+            self.record
+                .wakes
+                .record_status(&run_id, RunStatus::Failed("child failed".into()));
+            self.record.wakes.notify(&run_id);
+            self.record.wakes.deregister_notifier(&run_id);
         } else {
             // Root task failed. Terminal: a failure reaching the coordinator
             // has already spent its queue retries.
-            match crud::update_run_failed(&self.db, &run_id, &msg).await {
-                Ok(()) => self.state.observers.root_run_failed(&run_id).await,
+            match self
+                .record
+                .ledger
+                .mark_failed(&self.db, &run_id, &msg)
+                .await
+            {
+                Ok(()) => self.record.observers.root_run_failed(&run_id).await,
                 Err(e) => tracing::error!(
                     target: "coordinator",
                     task_id,
@@ -372,10 +393,10 @@ impl Coordinator {
                     "failed to persist run failed status"
                 ),
             }
-            self.state
-                .statuses
-                .insert(run_id.clone(), RunStatus::Failed(msg));
-            self.state.notify(&run_id);
+            self.record
+                .wakes
+                .record_status(&run_id, RunStatus::Failed(msg));
+            self.record.wakes.notify(&run_id);
         }
     }
 
@@ -414,21 +435,30 @@ impl Coordinator {
                 .await;
             self.record_child_result(&parent_id, task_id, ChildResult::Failed(msg.into()))
                 .await;
-            self.state
-                .statuses
-                .insert(run_id.clone(), RunStatus::Cancelled);
-            self.state.notify(&run_id);
-            self.state.deregister_notifier(&run_id);
+            self.record
+                .wakes
+                .record_status(&run_id, RunStatus::Cancelled);
+            self.record.wakes.notify(&run_id);
+            self.record.wakes.deregister_notifier(&run_id);
         } else {
             // Root task cancelled — single write.
             write_terminal(target, || {
-                crud::transition_run(db, &run_id, "cancelled", None, None, Some(msg))
+                self.record.ledger.transition(
+                    db,
+                    &run_id,
+                    Transition {
+                        task_status: "cancelled",
+                        task_metadata: None,
+                        answer: None,
+                        error_message: Some(msg),
+                    },
+                )
             })
             .await;
-            self.state
-                .statuses
-                .insert(run_id.clone(), RunStatus::Cancelled);
-            self.state.notify(&run_id);
+            self.record
+                .wakes
+                .record_status(&run_id, RunStatus::Cancelled);
+            self.record.wakes.notify(&run_id);
         }
     }
 }

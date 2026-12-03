@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use agentic_core::delegation::{FanoutFailurePolicy, TaskAssignment, TaskSpec};
+use agentic_core::run_ledger::LedgerEvent;
 use serde_json::{Value, json};
 
 use crate::crud;
@@ -223,7 +224,7 @@ impl Coordinator {
     /// `original_spec` its own resume reads back (see
     /// `crud::update_task_status_merging_metadata`).
     async fn persist_delegation_state(&self, run_id: &str, meta: Value) {
-        let write = crate::lifecycle::crud::update_task_status_merging_metadata(
+        let write = self.record.ledger.set_status_merging_metadata(
             &self.db,
             run_id,
             "delegating",
@@ -267,15 +268,20 @@ impl Coordinator {
             obj.insert("error".to_string(), Value::String(err.to_string()));
         }
         let run_id = node.run_id.clone();
-        if let Err(e) = crud::insert_event(
-            &self.db,
-            &run_id,
-            seq,
-            "subrun_step_iteration_completed",
-            &payload,
-            self.attempt,
-        )
-        .await
+        if let Err(e) = self
+            .record
+            .ledger
+            .append_event(
+                &self.db,
+                LedgerEvent {
+                    run_id: &run_id,
+                    seq,
+                    event_type: "subrun_step_iteration_completed",
+                    payload: &payload,
+                    attempt: self.attempt,
+                },
+            )
+            .await
         {
             tracing::error!(
                 target: "coordinator",
@@ -287,7 +293,7 @@ impl Coordinator {
                 "failed to persist iteration_completed event"
             );
         }
-        self.state.notify(&run_id);
+        self.record.wakes.notify(&run_id);
     }
 
     /// True iff the parent's `WaitingOnChildren` has at least one failed entry.
@@ -405,11 +411,10 @@ impl Coordinator {
         let Some(root_run_id) = self.root_run_id_of(task_id) else {
             return false;
         };
-        self.state
-            .statuses
-            .get(&root_run_id)
-            .map(|r| matches!(r.value(), RunStatus::Cancelled))
-            .unwrap_or(false)
+        matches!(
+            self.record.wakes.recorded_status(&root_run_id),
+            Some(RunStatus::Cancelled)
+        )
     }
 
     /// Resume a suspended parent task by assigning a `TaskSpec::Resume` to the
@@ -515,21 +520,23 @@ impl Coordinator {
         // Persist task_status transition back to running (single write).
         self.persist_task_status(&run_id, "running", None).await;
         let payload = json!({ "answer": &answer, "trace_id": &resume_data.trace_id });
-        crud::insert_event(
-            &self.db,
-            &run_id,
-            seq,
-            "input_resolved",
-            &payload,
-            self.attempt,
-        )
-        .await
-        .ok();
-        self.state.notify(&run_id);
+        self.record
+            .ledger
+            .append_event(
+                &self.db,
+                LedgerEvent {
+                    run_id: &run_id,
+                    seq,
+                    event_type: "input_resolved",
+                    payload: &payload,
+                    attempt: self.attempt,
+                },
+            )
+            .await
+            .ok();
+        self.record.wakes.notify(&run_id);
 
-        self.state
-            .statuses
-            .insert(run_id.clone(), RunStatus::Running);
+        self.record.wakes.record_status(&run_id, RunStatus::Running);
 
         // ── A domain's own continuation (the automation decision task) ─────
         //
@@ -606,7 +613,12 @@ impl Coordinator {
             error = %err,
             "failed to assign follow-up task to worker — failing parent run"
         );
-        if let Err(persist_err) = crud::update_run_failed(&self.db, run_id, &err_text).await {
+        if let Err(persist_err) = self
+            .record
+            .ledger
+            .mark_failed(&self.db, run_id, &err_text)
+            .await
+        {
             tracing::error!(
                 target: "coordinator",
                 parent_id,
@@ -615,10 +627,10 @@ impl Coordinator {
                 "failed to persist parent failure after assign error"
             );
         }
-        self.state
-            .statuses
-            .insert(run_id.to_string(), RunStatus::Failed(err_text));
-        self.state.notify(run_id);
+        self.record
+            .wakes
+            .record_status(&run_id, RunStatus::Failed(err_text));
+        self.record.wakes.notify(run_id);
     }
 }
 

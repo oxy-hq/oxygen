@@ -1,16 +1,17 @@
-//! [`DurableRunLedger`], agentic-runtime's adapter of the kernel `RunLedger`
-//! port (domain AC0b): the run record the orchestrator drives, over the
-//! functions it calls today.
+//! [`DurableRunLedger`] and [`DurableRunWakes`], agentic-runtime's adapters of
+//! the kernel `RunLedger` and `RunWakes` ports (domains AC0b, AC1b): the run
+//! record the orchestrator drives, over the functions it calls today, and the
+//! in-process wake-ups and status cache of a [`RuntimeState`].
 //!
 //! A thin delegation, never new SQL, so a row written through the port is the
 //! row the direct call writes (`tests/integration/run_ledger_test.rs` pins it
-//! both ways). The in-process wake-ups and status cache are the
-//! [`RuntimeState`] the host hands the adapter.
+//! both ways). The ledger holds nothing; only the wakes hold the state.
 
 use std::sync::Arc;
 
 use agentic_core::run_ledger::{
-    LedgerError, LedgerEvent, LedgerRun, LedgerSuspension, RunLedger, RunStatus, Transition,
+    LedgerChildRun, LedgerError, LedgerEvent, LedgerRun, LedgerSuspend, LedgerSuspension,
+    RunLedger, RunStatus, RunWakes, Transition,
 };
 use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
@@ -19,13 +20,18 @@ use crate::lifecycle::crud;
 use crate::lifecycle::entity::run;
 use crate::lifecycle::state::RuntimeState;
 
-/// The run record over Postgres and `state`'s wake-ups and status cache.
+/// The run record over Postgres. Stateless: the connection comes with each
+/// call.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DurableRunLedger;
+
+/// `state`'s wake-ups and status cache.
 #[derive(Clone)]
-pub struct DurableRunLedger {
+pub struct DurableRunWakes {
     state: Arc<RuntimeState>,
 }
 
-impl DurableRunLedger {
+impl DurableRunWakes {
     pub fn new(state: Arc<RuntimeState>) -> Self {
         Self { state }
     }
@@ -143,14 +149,9 @@ impl RunLedger<DatabaseConnection> for DurableRunLedger {
         task_status: &str,
         task_metadata: Option<Value>,
     ) -> Result<(), LedgerError> {
-        crate::lifecycle::crud::update_task_status_merging_metadata(
-            db,
-            run_id,
-            task_status,
-            task_metadata,
-        )
-        .await
-        .map_err(fail(run_id))
+        crud::update_task_status_merging_metadata(db, run_id, task_status, task_metadata)
+            .await
+            .map_err(fail(run_id))
     }
 
     async fn mark_done(
@@ -176,6 +177,70 @@ impl RunLedger<DatabaseConnection> for DurableRunLedger {
             .map_err(fail(run_id))
     }
 
+    async fn suspend(
+        &self,
+        db: &DatabaseConnection,
+        suspend: LedgerSuspend<'_>,
+    ) -> Result<(), LedgerError> {
+        let LedgerSuspend {
+            run_id,
+            task_status,
+            task_metadata,
+            prompt,
+            suggestions,
+            resume_data,
+        } = suspend;
+        crud::suspend_with_data_txn(
+            db,
+            run_id,
+            task_status,
+            task_metadata,
+            prompt,
+            suggestions,
+            resume_data,
+        )
+        .await
+        .map_err(fail(run_id))
+    }
+
+    async fn insert_child(
+        &self,
+        db: &DatabaseConnection,
+        child: LedgerChildRun<'_>,
+    ) -> Result<(), LedgerError> {
+        let LedgerChildRun {
+            child_run_id,
+            parent_run_id,
+            question,
+            source_type,
+            attempt,
+            task_metadata,
+        } = child;
+        crud::insert_child_run(
+            db,
+            child_run_id,
+            parent_run_id,
+            question,
+            source_type,
+            attempt,
+            task_metadata,
+        )
+        .await
+        .map_err(fail(child_run_id))
+    }
+
+    async fn max_child_counter(
+        &self,
+        db: &DatabaseConnection,
+        root_run_id: &str,
+    ) -> Result<u64, LedgerError> {
+        crud::get_max_child_counter(db, root_run_id)
+            .await
+            .map_err(fail(root_run_id))
+    }
+}
+
+impl RunWakes for DurableRunWakes {
     fn notify(&self, run_id: &str) {
         self.state.notify(run_id);
     }
@@ -190,5 +255,9 @@ impl RunLedger<DatabaseConnection> for DurableRunLedger {
 
     fn record_status(&self, run_id: &str, status: RunStatus) {
         self.state.statuses.insert(run_id.to_string(), status);
+    }
+
+    fn recorded_status(&self, run_id: &str) -> Option<RunStatus> {
+        self.state.statuses.get(run_id).map(|r| r.value().clone())
     }
 }

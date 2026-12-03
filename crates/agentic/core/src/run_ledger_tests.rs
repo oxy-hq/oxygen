@@ -104,6 +104,46 @@ impl RunLedger<Rows> for InMemory {
         self.set_status(db, run_id, "failed", None).await
     }
 
+    async fn suspend(&self, db: &Rows, suspend: LedgerSuspend<'_>) -> Result<(), LedgerError> {
+        self.set_status_merging_metadata(
+            db,
+            suspend.run_id,
+            suspend.task_status,
+            suspend.task_metadata,
+        )
+        .await
+    }
+
+    async fn insert_child(&self, db: &Rows, child: LedgerChildRun<'_>) -> Result<(), LedgerError> {
+        let mut rows = db.0.lock().unwrap();
+        if !rows.contains_key(child.parent_run_id) {
+            return Err(LedgerError::new(child.child_run_id, "no parent run"));
+        }
+        rows.insert(
+            child.child_run_id.to_string(),
+            LedgerRun {
+                id: child.child_run_id.to_string(),
+                parent_run_id: Some(child.parent_run_id.to_string()),
+                task_status: Some("running".into()),
+                task_metadata: child.task_metadata,
+                attempt: child.attempt,
+            },
+        );
+        Ok(())
+    }
+
+    async fn max_child_counter(&self, db: &Rows, root: &str) -> Result<u64, LedgerError> {
+        let rows = db.0.lock().unwrap();
+        Ok(rows
+            .keys()
+            .filter_map(|id| id.strip_prefix(&format!("{root}.")))
+            .filter_map(|n| n.parse::<u64>().ok())
+            .max()
+            .unwrap_or(0))
+    }
+}
+
+impl RunWakes for InMemory {
     fn notify(&self, _run_id: &str) {}
 
     fn register_notifier(&self, _run_id: &str) {}
@@ -115,6 +155,10 @@ impl RunLedger<Rows> for InMemory {
             .lock()
             .unwrap()
             .insert(run_id.to_string(), status);
+    }
+
+    fn recorded_status(&self, run_id: &str) -> Option<RunStatus> {
+        self.statuses.lock().unwrap().get(run_id).cloned()
     }
 }
 
@@ -130,9 +174,11 @@ fn run(id: &str) -> LedgerRun {
 
 #[tokio::test]
 async fn the_orchestrator_drives_a_run_through_the_trait_object() {
-    let ledger: Arc<dyn RunLedger<Rows>> = Arc::new(InMemory {
+    let both = Arc::new(InMemory {
         statuses: Mutex::default(),
     });
+    let ledger: Arc<dyn RunLedger<Rows>> = both.clone();
+    let wakes: Arc<dyn RunWakes> = both.clone();
     let db = Rows::default();
     db.0.lock().unwrap().insert("r".into(), run("r"));
     db.0.lock().unwrap().insert("r.1".into(), run("r.1"));
@@ -148,7 +194,7 @@ async fn the_orchestrator_drives_a_run_through_the_trait_object() {
         .await
         .unwrap();
     ledger.mark_done(&db, "r.1", "42", None).await.unwrap();
-    ledger.record_status("r", RunStatus::Done);
+    wakes.record_status("r", RunStatus::Done);
 
     let mut tree = ledger.task_tree(&db, "r").await.unwrap();
     tree.sort_by(|a, b| a.id.cmp(&b.id));
@@ -159,6 +205,36 @@ async fn the_orchestrator_drives_a_run_through_the_trait_object() {
     );
     assert_eq!(tree[0].task_status.as_deref(), Some("delegating"));
     assert_eq!(tree[1].task_status.as_deref(), Some("done"));
+    assert!(matches!(wakes.recorded_status("r"), Some(RunStatus::Done)));
+    assert!(wakes.recorded_status("r.1").is_none());
+}
+
+/// A child goes in under its parent, and the counter after it is its number.
+#[tokio::test]
+async fn a_child_is_created_under_its_parent_and_counted() {
+    let ledger: Arc<dyn RunLedger<Rows>> = Arc::new(InMemory {
+        statuses: Mutex::default(),
+    });
+    let db = Rows::default();
+    db.0.lock().unwrap().insert("r".into(), run("r"));
+    let child = |id| LedgerChildRun {
+        child_run_id: id,
+        parent_run_id: "r",
+        question: "q",
+        source_type: "analytics",
+        attempt: 0,
+        task_metadata: None,
+    };
+    ledger.insert_child(&db, child("r.3")).await.unwrap();
+    assert_eq!(ledger.max_child_counter(&db, "r").await.unwrap(), 3);
+    let orphan = LedgerChildRun {
+        parent_run_id: "gone",
+        ..child("gone.1")
+    };
+    assert_eq!(
+        ledger.insert_child(&db, orphan).await.unwrap_err().run_id,
+        "gone.1"
+    );
 }
 
 #[tokio::test]

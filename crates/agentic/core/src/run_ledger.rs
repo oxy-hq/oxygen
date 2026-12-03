@@ -14,6 +14,9 @@
 //! share a transaction with the queue get an implementation for a transaction
 //! in the PR that moves them.
 //!
+//! [`RunWakes`] is the other half: the in-process wake-ups and status cache,
+//! which act on one process's memory rather than the record (domain AC1b).
+//!
 //! [`RunStatus`] lives here too: it is what the orchestrator records in the
 //! in-process status cache, and agentic-runtime re-exports it at its old path
 //! (`agentic_runtime::state::RunStatus`).
@@ -77,6 +80,29 @@ pub struct Transition<'a> {
     pub task_metadata: Option<Value>,
     pub answer: Option<&'a str>,
     pub error_message: Option<&'a str>,
+}
+
+/// A suspension to record: the run's new status and merged task metadata, and
+/// the checkpoint it resumes from, written together.
+#[derive(Debug, Clone)]
+pub struct LedgerSuspend<'a> {
+    pub run_id: &'a str,
+    pub task_status: &'a str,
+    pub task_metadata: Option<Value>,
+    pub prompt: &'a str,
+    pub suggestions: &'a [String],
+    pub resume_data: &'a SuspendedRunData,
+}
+
+/// A delegated child's run row, created under its parent.
+#[derive(Debug, Clone)]
+pub struct LedgerChildRun<'a> {
+    pub child_run_id: &'a str,
+    pub parent_run_id: &'a str,
+    pub question: &'a str,
+    pub source_type: &'a str,
+    pub attempt: i32,
+    pub task_metadata: Option<Value>,
 }
 
 /// A record the ledger could not read or write. The orchestrator retries,
@@ -162,6 +188,27 @@ pub trait RunLedger<Db: Sync>: Send + Sync {
     /// The run failed with `error`.
     async fn mark_failed(&self, db: &Db, run_id: &str, error: &str) -> Result<(), LedgerError>;
 
+    /// Record a suspension: the status and merged metadata, and the
+    /// checkpoint, in one transaction.
+    async fn suspend(&self, db: &Db, suspend: LedgerSuspend<'_>) -> Result<(), LedgerError>;
+
+    /// Create a delegated child's run row under its parent, in the parent's
+    /// workspace.
+    async fn insert_child(&self, db: &Db, child: LedgerChildRun<'_>) -> Result<(), LedgerError>;
+
+    /// The highest delegation counter any run under `root_run_id` carries, so a
+    /// new child id cannot collide with one an earlier attempt created.
+    async fn max_child_counter(&self, db: &Db, root_run_id: &str) -> Result<u64, LedgerError>;
+}
+
+/// What the orchestrator tells this process about a run: the wake-ups its
+/// streams park on and the in-process status cache.
+///
+/// Split from [`RunLedger`] (domain AC1b): the ledger is the run's record on
+/// the handle and holds no state of its own, while these four act on one
+/// process's memory. agentic-runtime implements each once, over the record and
+/// over its `RuntimeState`.
+pub trait RunWakes: Send + Sync {
     /// Wake whatever in this process streams the run.
     fn notify(&self, run_id: &str);
 
@@ -173,6 +220,9 @@ pub trait RunLedger<Db: Sync>: Send + Sync {
 
     /// Record the run's status in the in-process cache.
     fn record_status(&self, run_id: &str, status: RunStatus);
+
+    /// The run's status in the in-process cache, if this process recorded one.
+    fn recorded_status(&self, run_id: &str) -> Option<RunStatus>;
 }
 
 #[cfg(test)]

@@ -19,8 +19,6 @@
 use std::future::Future;
 use std::time::Duration;
 
-use sea_orm::DbErr;
-
 /// Pause before each retry. Attempts = `RETRY_BACKOFF.len() + 1`. Short: the
 /// coordinator's loop waits on it, and a database down for longer than this is
 /// a case for the backstops, not for this loop.
@@ -35,22 +33,24 @@ pub(super) struct TerminalWriteTarget<'a> {
 }
 
 /// Run `write` until it succeeds or the attempts run out. `true` if it landed.
-pub(super) async fn write_terminal<F, Fut>(target: TerminalWriteTarget<'_>, write: F) -> bool
+pub(super) async fn write_terminal<F, Fut, E>(target: TerminalWriteTarget<'_>, write: F) -> bool
 where
     F: FnMut() -> Fut,
-    Fut: Future<Output = Result<(), DbErr>>,
+    Fut: Future<Output = Result<(), E>>,
+    E: std::fmt::Display,
 {
     write_with_backoff(target, &RETRY_BACKOFF, write).await
 }
 
-async fn write_with_backoff<F, Fut>(
+async fn write_with_backoff<F, Fut, E>(
     target: TerminalWriteTarget<'_>,
     backoff: &[Duration],
     mut write: F,
 ) -> bool
 where
     F: FnMut() -> Fut,
-    Fut: Future<Output = Result<(), DbErr>>,
+    Fut: Future<Output = Result<(), E>>,
+    E: std::fmt::Display,
 {
     let TerminalWriteTarget {
         what,
@@ -92,6 +92,8 @@ where
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use sea_orm::DbErr;
 
     use super::*;
 

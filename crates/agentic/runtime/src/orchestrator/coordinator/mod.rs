@@ -27,6 +27,7 @@ use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 
 use crate::lifecycle::state::RuntimeState;
+use run_record::RunRecord;
 
 mod child_guard;
 pub mod events;
@@ -36,6 +37,7 @@ pub mod policy;
 pub mod recovery;
 mod recovery_status;
 pub mod run_loop;
+mod run_record;
 pub mod suspension;
 mod terminal_write;
 
@@ -113,7 +115,8 @@ pub(super) enum ChildResult {
 /// Manages a tree of tasks, routing outcomes between parents and children.
 pub struct Coordinator {
     pub(super) db: DatabaseConnection,
-    pub(super) state: Arc<RuntimeState>,
+    /// The run record and this process's wake-ups, as ports (domain AC1b).
+    pub(super) record: RunRecord,
     pub(super) transport: Arc<dyn CoordinatorTransport>,
     pub(super) tasks: HashMap<String, TaskNode>,
     /// Counter for generating child task IDs.
@@ -162,7 +165,7 @@ impl Coordinator {
     ) -> Self {
         Self {
             db,
-            state,
+            record: RunRecord::of(&state),
             transport,
             tasks: HashMap::new(),
             child_counter: 0,
