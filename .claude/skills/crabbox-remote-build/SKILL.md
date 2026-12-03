@@ -139,7 +139,7 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 - At most `RJUST_BUILD_SLOTS` (2) recipes build at once on the box; the others wait and print that they are waiting.
 - Do not run `crabbox run`, `rebuild-app.sh` or `cargo.sh` against the shared box. They sync into `/work/oxygen-internal`, which every new worktree directory is copied from, and they build outside the slots.
 - `rjust` sends a `crabbox heartbeat` while a recipe runs, because plain ssh does not count as use. It cannot extend the 4-hour life. When the box goes, the next `rjust` leases a new one and each worktree's first build there is slower once.
-- `just wt-release` removes that worktree's directory on the box (`rjust forget`).
+- `just wt-release` removes that worktree's directory on the box (`rjust forget`). Before seeding a new directory, rjust removes only directories of worktrees no longer in use (gone, or released slots) that ran no recipe in the last 2 hours; if `/work` is still over budget it refuses to seed rather than remove an active one.
 - `rjust warm-seed` rebuilds `/work/oxygen-internal` at `origin/main`, so new worktree directories start from a current build. It is a proposal under review; `RJUST_WARM_SEED=1` runs it in the background after a recipe.
 
 | Variable | Default | What |
@@ -147,7 +147,7 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 | `RJUST_SLUG` | `<user>-shared` | which box |
 | `RJUST_BUILD_SLOTS` | 2 | recipes building at once |
 | `RJUST_MIN_FREE_GB` | 60 | warn below this much free disk |
-| `RJUST_DISK_BUDGET_GB`, `RJUST_IDLE_DAYS` | 120, 3 | when old worktree directories are removed |
+| `RJUST_DISK_BUDGET_GB`, `RJUST_IDLE_DAYS`, `RJUST_GC_MIN_IDLE_HOURS` | 300, 3, 2 | when directories of worktrees no longer in use are removed |
 | `RJUST_DRY_RUN` | unset | `1` prints the sync and run commands and touches nothing |
 | `RJUST_WARM_SEED`, `RJUST_WARM_RECIPE`, `RJUST_WARM_SWEEP` | 0, `test-build`, 0 | `warm-seed` settings; the header of `rjust` explains them |
 

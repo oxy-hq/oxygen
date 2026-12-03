@@ -12,7 +12,9 @@
 #                                                                     (RJUST_WARM_SWEEP=1: then delete the units it did not read)
 #   shared-box.sh seed-commit                                         the commit a warm last built or tried in $BASE
 #   shared-box.sh forget <dir>                                        remove a worktree directory (rjust forget)
-#   shared-box.sh gc <budget-gb> <max-days>                           evict idle worktree directories (run does it too)
+#   shared-box.sh gc <budget-gb> <max-days>                           remove idle directories of worktrees no longer
+#                                                                     in use (RJUST_LIVE_DIRS names the live ones;
+#                                                                     unset, every directory counts as live)
 #
 # Worktree directories live in /work/wt, beside Crabbox's build path and on the same filesystem, because
 # seeding copies from it: prepare-workdir.sh mounts the local NVMe at /work.
@@ -329,7 +331,8 @@ hold_dir() {
   # gc or forget may have renamed this directory away while this waited for the lock.
   [ "$(stat -c %i .)" = "$(stat -c %i "$dir" 2>/dev/null)" ] || die "$dir was removed by rjust forget or gc while this waited; run again"
   touch "$LAST_RUN"
-  [ -d target/debug/build ] || gc "${RJUST_DISK_BUDGET_GB:-120}" "${RJUST_IDLE_DAYS:-3}" "$dir"
+  [ -d target/debug/build ] || gc "${RJUST_DISK_BUDGET_GB:-300}" "${RJUST_IDLE_DAYS:-3}" "$dir" ||
+    die "not seeding $dir: the disk is over budget (above)"
 }
 
 run() {
@@ -398,21 +401,32 @@ forget() {
   evict "$dir" "rjust forget"
 }
 
-# gc <budget-gb> <max-days> [<keep>]: oldest first by the time its recipe last ran. Never <keep> (the
-# directory asking), never one a recipe holds.
+# gc <budget-gb> <max-days> [<keep>]: removes only directories whose worktree no longer exists on the
+# laptop (RJUST_LIVE_DIRS, the directory names of every worktree rjust's repository has, sent by rjust)
+# and whose last recipe ran at least RJUST_GC_MIN_IDLE_HOURS ago (default 2): first any idle longer than
+# <max-days>, then, oldest first, while /work uses more than <budget-gb>. Never <keep> (the directory
+# asking), never one a recipe holds, never a live worktree's: on 2026-12-03 the budget rule alone evicted
+# an agent's active slot between two of its recipes. Without RJUST_LIVE_DIRS every directory counts as
+# live. Fails (exit 1) when /work is still over budget, so run() refuses to seed rather than fill the disk.
 gc() {
-  local budget=$1 days=$2 keep=${3:-} used d age
+  local budget=$1 days=$2 keep=${3:-} min_idle=$((${RJUST_GC_MIN_IDLE_HOURS:-2} * 3600)) used d age
   [ -d "$WT_ROOT" ] || return 0
   rm -rf "$WT_ROOT"/.gone-*   # an interrupted evict's leftovers; nothing uses a .gone- directory
   while read -r age d; do
-    [ "$d" != "$keep" ] || continue
+    [ "$d" != "$keep" ] && [ "$age" -ge "$min_idle" ] || continue
+    case " ${RJUST_LIVE_DIRS-$(basename "$d")} " in *" $(basename "$d") "*) continue ;; esac
     used=$(df -BG --output=used /work | tail -1 | tr -dc 0-9)
     if [ "$age" -gt $((days * 86400)) ]; then
-      evict "$d" "idle $((age / 86400)) days, over RJUST_IDLE_DAYS=$days" || true
+      evict "$d" "its worktree is gone; idle $((age / 86400)) days, over RJUST_IDLE_DAYS=$days" || true
     elif [ "$used" -gt "$budget" ]; then
-      evict "$d" "/work uses ${used}G, over RJUST_DISK_BUDGET_GB=$budget; idle $((age / 3600)) h" || true
+      evict "$d" "its worktree is gone; /work uses ${used}G, over RJUST_DISK_BUDGET_GB=$budget; idle $((age / 3600)) h" || true
     fi
   done < <(dirs_by_idle | sort -rn)
+  used=$(df -BG --output=used /work | tail -1 | tr -dc 0-9)
+  [ "$used" -le "$budget" ] || {
+    echo "rjust (box): /work uses ${used}G, over RJUST_DISK_BUDGET_GB=$budget, and every other directory belongs to a live worktree or ran a recipe in the last ${RJUST_GC_MIN_IDLE_HOURS:-2} h; release a slot (just wt-release removes its directory) or raise the budget" >&2
+    return 1
+  }
 }
 
 # "<seconds since its recipe last ran> <dir>" for each worktree directory.

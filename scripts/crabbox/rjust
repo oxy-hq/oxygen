@@ -19,9 +19,11 @@
 #   RJUST_SLUG=<slug>          the box (default: <user>-shared)
 #   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default 2; the crabbox skill says why)
 #   RJUST_MIN_FREE_GB=<n>      warn when the box's build disk has less free (default 60)
-#   RJUST_DISK_BUDGET_GB=<n>   before seeding a new directory, remove the least recently built worktree
-#                              directories while /work uses more than this (default 120)
-#   RJUST_IDLE_DAYS=<n>        ... and any directory no recipe ran in for this many days (default 3)
+#   RJUST_DISK_BUDGET_GB=<n>   before seeding a new directory, remove the least recently built directories
+#                              of worktrees not in use (gone, or released slots) while /work uses more; refuse
+#                              to seed when still over it (default 300, of a 442 GB disk)
+#   RJUST_IDLE_DAYS=<n>        ... and any such directory no recipe ran in for this many days (default 3)
+#   RJUST_GC_MIN_IDLE_HOURS=<n>  never remove a directory whose last recipe ran within this (default 2)
 #   RJUST_LEASE_FROM_WORKTREE=1  lease even when this worktree's crabbox scripts differ from origin/main's
 #   RJUST_DRY_RUN=1            print the sync and run commands, touch nothing
 #   RJUST_WARM_SEED=<n>        after each recipe, warm the seed in the background when origin/main is
@@ -50,7 +52,24 @@ state=${XDG_CACHE_HOME:-$HOME/.cache}/rjust/$slug
 slots=${RJUST_BUILD_SLOTS:-2}
 min_free_gb=${RJUST_MIN_FREE_GB:-60}
 dry=${RJUST_DRY_RUN:-0}
-gc_env="env RJUST_DISK_BUDGET_GB=$(printf %q "${RJUST_DISK_BUDGET_GB:-120}") RJUST_IDLE_DAYS=$(printf %q "${RJUST_IDLE_DAYS:-3}")"
+# The box directory name of every worktree this repository has on the laptop that is in use, the way
+# remote_dir names this one: gc on the box never removes such a directory. A released slot is not in use:
+# just wt-release detaches it and drops its claim file (scripts/worktree-slot.py), and its directory
+# normally goes with the rjust forget that release runs; if that forget failed, gc collects it.
+# Slots live where scripts/worktree-slot.py puts them: $OXY_WORKTREE_SLOTS, else <main checkout>-slots.
+slots_root=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)
+slots_root=$(cd "${OXY_WORKTREE_SLOTS:-$slots_root-slots}" 2>/dev/null && pwd -P || echo "${OXY_WORKTREE_SLOTS:-$slots_root-slots}")
+live_dirs=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{p=substr($0,10)} /^detached/{d[p]=1} /^$/{print p "\t" (p in d)} END{if (p != "") print p "\t" (p in d)}' |
+  sort -u | while IFS="$(printf '\t')" read -r p detached; do
+    [ -d "$p" ] || continue   # deleted but never pruned (git lists it as prunable): not in use
+    if [ "$detached" = 1 ] && [ ! -e "$(git -C "$p" rev-parse --absolute-git-dir 2>/dev/null)/oxy-slot-claim" ]; then
+      case $p in ("$slots_root"/*) continue ;; esac   # a released slot (the (pattern) form: macOS bash 3.2 misparses a bare one inside $(...))
+    fi
+    printf '%s-%s ' "$(basename "$p" | sanitize)" "$(printf '%s' "$p" | shasum -a 256 | cut -c1-8)"
+  done)
+gc_env="env RJUST_DISK_BUDGET_GB=$(printf %q "${RJUST_DISK_BUDGET_GB:-300}") RJUST_IDLE_DAYS=$(printf %q "${RJUST_IDLE_DAYS:-3}") RJUST_GC_MIN_IDLE_HOURS=$(printf %q "${RJUST_GC_MIN_IDLE_HOURS:-2}")"
+# Not sent when git cannot list them: the box then counts every directory as live.
+[ -z "$live_dirs" ] || gc_env="$gc_env RJUST_LIVE_DIRS=$(printf %q "$live_dirs")"
 
 cd "$root"
 # shellcheck source=scripts/crabbox/lib.sh
