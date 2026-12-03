@@ -58,5 +58,39 @@ pack_and_upload() { # <name> <url> <tar args...>
 }
 echo "==> pack and upload"
 pack_and_upload target-build "$5" -C "$PWD" --exclude=target/debug/incremental -cf - target
+# rustc never deletes the incremental directory of a crate hash it no longer builds (<crate>-<hash>/), and
+# ci-cache.sh builds each cache on the previous one. So when a change moves many crate hashes (a
+# workspace-hack or Cargo.lock change), the superseded directories ride along: from 2026-12-02 16:35Z every
+# push's cache packed target-incremental at 6.7 GB, over the 5 GB a presigned PUT takes, and no cache was
+# published for a day.
+# So for each crate name keep as many directories as workspace targets have that name, the newest ones:
+# rustc writes a session into the directory of a crate it compiles, so a target's live directory is the
+# one its last compile used. Most names belong to one target; the `oxy` lib and the `oxy` bin share one,
+# and every package with a build script has a `build_script_build`. Pruning a live one would only cost a
+# box a slower first edit of that crate, never a wrong build.
+echo "==> prune superseded incremental directories"
+cargo metadata --no-deps --format-version 1 >/tmp/crabbox-cache-metadata.json
+python3 - target/debug/incremental /tmp/crabbox-cache-metadata.json <<'PY'
+import collections, json, os, shutil, sys
+root, meta = sys.argv[1], json.load(open(sys.argv[2]))
+# A build script's crate is build_script_build, whatever its package is called.
+targets = collections.Counter(
+    "build_script_build" if "custom-build" in t["kind"] else t["name"].replace("-", "_")
+    for p in meta["packages"] for t in p["targets"])
+by_crate = collections.defaultdict(list)
+for name in os.listdir(root) if os.path.isdir(root) else []:
+    path = os.path.join(root, name)
+    if os.path.isdir(path) and "-" in name:
+        by_crate[name.rsplit("-", 1)[0]].append((os.stat(path).st_mtime, path))
+pruned = 0
+for crate, dirs in by_crate.items():
+    keep = targets[crate]
+    if keep == 0:
+        continue  # not a workspace target's name: leave it alone
+    for _, path in sorted(dirs)[:-keep]:
+        shutil.rmtree(path)
+        pruned += 1
+print(f"pruned {pruned} superseded incremental directories across {len(by_crate)} crate names")
+PY
 pack_and_upload target-incremental "$6" -C "$PWD" -cf - target/debug/incremental
 pack_and_upload cargo-home "$7" -C "$HOME/.cargo" -cf - registry git
