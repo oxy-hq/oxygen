@@ -4,9 +4,9 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::run_ledger::{LedgerEvent, Transition};
 use serde_json::{Value, json};
 
-use crate::crud;
 use agentic_core::run_ledger::RunStatus;
 
+use super::child_end::{self, ChildEnd};
 use super::policy::{CompletionAction, CompletionContext};
 use super::terminal_write::{TerminalWriteTarget, write_terminal};
 use super::{ChildResult, Coordinator, TaskStatus};
@@ -225,8 +225,17 @@ impl Coordinator {
 
         if let Some(parent_id) = parent_id {
             // Atomically mark child done + record outcome in one transaction.
-            if let Err(e) =
-                crud::complete_child_done_txn(&self.db, &run_id, task_id, &parent_id, &answer).await
+            if let Err(e) = child_end::child_done(
+                &self.record,
+                &self.db,
+                ChildEnd {
+                    run_id: &run_id,
+                    task_id,
+                    parent_id: &parent_id,
+                },
+                &answer,
+            )
+            .await
             {
                 tracing::error!(
                     target: "coordinator",
@@ -351,8 +360,16 @@ impl Coordinator {
 
         if let Some(parent_id) = parent_id {
             // Atomically mark child failed + record outcome in one transaction.
-            if let Err(e) = crud::complete_child_failed_txn(
-                &self.db, &run_id, task_id, &parent_id, "failed", &msg,
+            if let Err(e) = child_end::child_failed(
+                &self.record,
+                &self.db,
+                ChildEnd {
+                    run_id: &run_id,
+                    task_id,
+                    parent_id: &parent_id,
+                },
+                "failed",
+                &msg,
             )
             .await
             {
@@ -427,7 +444,17 @@ impl Coordinator {
         if let Some(parent_id) = parent_id {
             // Atomically mark child cancelled + record outcome in one transaction.
             write_terminal(target, || {
-                crud::complete_child_failed_txn(db, &run_id, task_id, &parent_id, "cancelled", msg)
+                child_end::child_failed(
+                    &self.record,
+                    db,
+                    ChildEnd {
+                        run_id: &run_id,
+                        task_id,
+                        parent_id: &parent_id,
+                    },
+                    "cancelled",
+                    msg,
+                )
             })
             .await;
 

@@ -193,7 +193,7 @@ pub fn spawn_automation_run_drive(
     let lease_db = db.clone();
     let mut coordinator = Coordinator::new(
         db,
-        state.clone(),
+        crate::drivers::coordinator_ports(&state),
         transport.clone() as Arc<dyn CoordinatorTransport>,
     )
     .with_completion_policy(Arc::new(agentic_automation::AutomationCompletionPolicy))

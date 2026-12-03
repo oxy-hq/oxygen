@@ -15,7 +15,6 @@ use agentic_core::delegation::{ClaimEpoch, TaskAssignment, TaskOutcome, TaskSpec
 use agentic_core::transport::{
     CoordinatorTransport, TransportError, WorkerMessage, WorkerTransport,
 };
-use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::crud::queue::TaskScope;
 use agentic_runtime::orchestrator::transport::DurableTransport;
@@ -82,7 +81,7 @@ async fn drive_to_end(
     crud::insert_run(db, run_id, "q", None, "analytics", None, uuid::Uuid::nil())
         .await
         .unwrap();
-    let mut coordinator = Coordinator::new(
+    let mut coordinator = crate::new_coordinator(
         db.clone(),
         Arc::new(RuntimeState::telling_nobody()),
         transport.clone() as Arc<dyn CoordinatorTransport>,

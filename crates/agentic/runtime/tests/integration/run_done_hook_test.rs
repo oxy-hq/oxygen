@@ -15,7 +15,6 @@ use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskS
 use agentic_core::events::HumanInputQuestion;
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::lifecycle::notice_request::{
     NoticeRequestObserver, notice_requested, request_notice, set_notice_request_observer,
@@ -160,7 +159,7 @@ async fn a_root_run_done_tells_the_observer_after_its_status_is_written() {
         run_id.clone(),
         &agentic_runtime::state::RunObservers::none(),
     );
-    let mut coordinator = Coordinator::new(
+    let mut coordinator = crate::new_coordinator(
         db.clone(),
         Arc::new(RuntimeState::new(&recorder.observers())),
         transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -298,7 +297,7 @@ async fn a_root_run_that_stops_for_input_tells_the_suspend_observer() {
         run_id.clone(),
         &agentic_runtime::state::RunObservers::none(),
     );
-    let mut coordinator = Coordinator::new(
+    let mut coordinator = crate::new_coordinator(
         db.clone(),
         Arc::new(RuntimeState::new(&recorder.observers())),
         transport.clone() as Arc<dyn CoordinatorTransport>,

@@ -135,12 +135,29 @@ impl<C: ConnectionTrait + Sync> TaskStore<C> for DurableTaskQueue {
         db: &C,
         parent_task_id: &str,
     ) -> Result<Vec<OutcomeRecord>, QueueError> {
-        outcomes::get_outcomes_for_parent(db, parent_task_id)
+        let rows = outcomes::get_outcomes_for_parent(db, parent_task_id)
             .await
-            .map_err(fail(parent_task_id))?
+            .map_err(fail(parent_task_id))?;
+        // A row whose status is none of the four is skipped with the warning
+        // the coordinator's recovery logged for it before this read went
+        // through the port, not failed: the parent's other children still
+        // count, and that child stays live (domain AC1e-0b).
+        Ok(rows
             .into_iter()
-            .map(outcome_record)
-            .collect()
+            .filter_map(|row| {
+                if OutcomeStatus::parse(&row.status).is_none() {
+                    tracing::warn!(
+                        target: "coordinator",
+                        parent_id = parent_task_id,
+                        child_id = %row.child_id,
+                        status = %row.status,
+                        "outcome with a non-terminal status ignored; child stays live"
+                    );
+                    return None;
+                }
+                outcome_record(row).ok()
+            })
+            .collect())
     }
 
     async fn record_outcome(&self, db: &C, outcome: ChildOutcome<'_>) -> Result<(), QueueError> {

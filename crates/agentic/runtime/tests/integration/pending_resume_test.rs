@@ -83,7 +83,7 @@ async fn finished_child(db: &DatabaseConnection, parent: &str, n: &str, answer: 
 
 async fn rebuild(db: &DatabaseConnection, root: &str) -> (Coordinator, Vec<PendingResume>) {
     let transport = LocalTransport::with_defaults();
-    Coordinator::from_db(
+    crate::coordinator_from_db(
         db.clone(),
         Arc::new(RuntimeState::telling_nobody()),
         transport as Arc<dyn CoordinatorTransport>,
@@ -214,7 +214,7 @@ async fn a_parent_whose_resume_is_already_assigned_is_running() {
 
     let state = Arc::new(RuntimeState::telling_nobody());
     let transport = LocalTransport::with_defaults();
-    let (mut coordinator, mut pending) = Coordinator::from_db(
+    let (mut coordinator, mut pending) = crate::coordinator_from_db(
         db.clone(),
         state,
         transport.clone() as Arc<dyn CoordinatorTransport>,

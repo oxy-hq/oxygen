@@ -682,7 +682,7 @@ async fn run_recovery(db: &DatabaseConnection, state: Arc<RuntimeState>, root_id
 
     let (coordinator, pending_resumes) = Coordinator::from_db(
         db.clone(),
-        state.clone(),
+        agentic_pipeline::drivers::coordinator_ports(&state),
         transport.clone() as Arc<dyn CoordinatorTransport>,
         root_id,
     )
@@ -1064,7 +1064,7 @@ async fn test_happy_path_analytics_automation_step_done() {
 
     let mut coordinator = Coordinator::new(
         db.clone(),
-        state.clone(),
+        agentic_pipeline::drivers::coordinator_ports(&state),
         transport.clone() as Arc<dyn CoordinatorTransport>,
     )
     // Same wiring as production: the automation domain owns both

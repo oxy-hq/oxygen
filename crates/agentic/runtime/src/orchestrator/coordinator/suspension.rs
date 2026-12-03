@@ -6,7 +6,6 @@ use agentic_core::delegation::{FanoutFailurePolicy, SuspendReason, TaskAssignmen
 use agentic_core::run_ledger::{LedgerChildRun, LedgerSuspend};
 use serde_json::json;
 
-use crate::crud;
 use agentic_core::run_ledger::RunStatus;
 
 use super::{ChildResult, Coordinator, TaskNode, TaskStatus, source_type_for_spec};
@@ -82,7 +81,12 @@ impl Coordinator {
                      nothing can resume it — failing the queue row so it cannot \
                      sit claimed on a live heartbeat"
                 );
-                if let Err(e) = crud::fail_orphaned_claim(&self.db, task_id).await {
+                if let Err(e) = self
+                    .record
+                    .store
+                    .fail_orphaned_claim(&self.db, task_id)
+                    .await
+                {
                     tracing::error!(
                         target: "coordinator",
                         rule = "orphaned-claim",

@@ -909,7 +909,7 @@ async fn recover_single_run_owned(
     // ── Step 1: Reconstruct coordinator from DB ─────────────────────────
     let (coordinator, pending_resumes) = Coordinator::from_db(
         db.clone(),
-        state.clone(),
+        crate::drivers::coordinator_ports(&state),
         transport.clone() as Arc<dyn CoordinatorTransport>,
         &root.id,
     )

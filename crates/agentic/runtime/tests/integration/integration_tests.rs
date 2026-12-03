@@ -592,7 +592,6 @@ mod coordinator_tests {
     use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-    use agentic_runtime::coordinator::Coordinator;
     use agentic_runtime::state::RuntimeState;
     use agentic_runtime::transport::LocalTransport;
     use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
@@ -746,7 +745,7 @@ mod coordinator_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -841,7 +840,7 @@ mod coordinator_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -917,7 +916,7 @@ mod coordinator_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -1096,7 +1095,7 @@ mod coordinator_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -1263,7 +1262,7 @@ mod coordinator_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -1416,7 +1415,7 @@ mod coordinator_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -1590,7 +1589,7 @@ mod coordinator_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -1935,14 +1934,13 @@ mod task_tree_tests {
             .unwrap();
 
         // Reconstruct coordinator from DB.
-        use agentic_runtime::coordinator::Coordinator;
         use agentic_runtime::state::RuntimeState;
         use agentic_runtime::transport::LocalTransport;
         use std::sync::Arc;
 
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (coordinator, pending_resumes) = Coordinator::from_db(
+        let (coordinator, pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn agentic_core::transport::CoordinatorTransport>,
@@ -1986,7 +1984,6 @@ mod task_tree_tests {
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::human_input::SuspendedRunData;
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-        use agentic_runtime::coordinator::Coordinator;
         use agentic_runtime::state::RuntimeState;
         use agentic_runtime::transport::LocalTransport;
         use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
@@ -2070,7 +2067,7 @@ mod task_tree_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -2123,7 +2120,6 @@ mod fanout_tests {
     };
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-    use agentic_runtime::coordinator::Coordinator;
     use agentic_runtime::state::RuntimeState;
     use agentic_runtime::transport::LocalTransport;
     use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
@@ -2323,7 +2319,7 @@ mod fanout_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -2414,7 +2410,7 @@ mod fanout_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -2490,7 +2486,7 @@ mod fanout_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -2539,7 +2535,6 @@ mod crash_recovery_tests {
     use super::*;
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::CoordinatorTransport;
-    use agentic_runtime::coordinator::Coordinator;
     use agentic_runtime::state::RuntimeState;
     use agentic_runtime::transport::LocalTransport;
     use std::sync::Arc;
@@ -2724,7 +2719,7 @@ mod crash_recovery_tests {
         // Recover via from_db.
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (coordinator, pending_resumes) = Coordinator::from_db(
+        let (coordinator, pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn CoordinatorTransport>,
@@ -2801,7 +2796,7 @@ mod crash_recovery_tests {
 
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (_coordinator, pending_resumes) = Coordinator::from_db(
+        let (_coordinator, pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn CoordinatorTransport>,
@@ -2894,7 +2889,7 @@ mod crash_recovery_tests {
 
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (_coordinator, pending_resumes) = Coordinator::from_db(
+        let (_coordinator, pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn CoordinatorTransport>,
@@ -2992,7 +2987,7 @@ mod crash_recovery_tests {
 
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (_coordinator, pending_resumes) = Coordinator::from_db(
+        let (_coordinator, pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn CoordinatorTransport>,
@@ -3079,7 +3074,7 @@ mod crash_recovery_tests {
 
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (_coordinator, pending_resumes) = Coordinator::from_db(
+        let (_coordinator, pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn CoordinatorTransport>,
@@ -3118,7 +3113,6 @@ mod crash_recovery_tests {
 
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-        use agentic_runtime::coordinator::Coordinator;
         use agentic_runtime::state::RuntimeState;
         use agentic_runtime::transport::LocalTransport;
         use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
@@ -3191,7 +3185,7 @@ mod crash_recovery_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -3257,7 +3251,6 @@ mod crash_recovery_tests {
 
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-        use agentic_runtime::coordinator::Coordinator;
         use agentic_runtime::state::RuntimeState;
         use agentic_runtime::transport::LocalTransport;
         use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
@@ -3330,7 +3323,7 @@ mod crash_recovery_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -3393,7 +3386,6 @@ mod answer_channel_tests {
     };
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-    use agentic_runtime::coordinator::Coordinator;
     use agentic_runtime::state::RuntimeState;
     use agentic_runtime::transport::LocalTransport;
     use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
@@ -3592,7 +3584,7 @@ mod answer_channel_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_coord_answer_tx, coord_answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -3698,7 +3690,7 @@ mod answer_channel_tests {
         let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
 
         let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-        let mut coordinator = Coordinator::new(
+        let mut coordinator = crate::new_coordinator(
             db.clone(),
             state.clone(),
             transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -3769,7 +3761,6 @@ mod answer_channel_tests {
 mod recovery_attempt_tests {
     use super::*;
     use agentic_core::transport::CoordinatorTransport;
-    use agentic_runtime::coordinator::Coordinator;
     use agentic_runtime::state::RuntimeState;
     use agentic_runtime::transport::LocalTransport;
     use std::sync::Arc;
@@ -3858,7 +3849,7 @@ mod recovery_attempt_tests {
         // 3. Reconstruct coordinator from DB.
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (coordinator, _pending_resumes) = Coordinator::from_db(
+        let (coordinator, _pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn CoordinatorTransport>,
@@ -4122,7 +4113,7 @@ mod recovery_attempt_tests {
 
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
-        let (coordinator, _pending_resumes) = Coordinator::from_db(
+        let (coordinator, _pending_resumes) = crate::coordinator_from_db(
             db.clone(),
             state,
             transport as Arc<dyn CoordinatorTransport>,

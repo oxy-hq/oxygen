@@ -26,9 +26,9 @@ use agentic_core::transport::CoordinatorTransport;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 
-use crate::lifecycle::state::RuntimeState;
-use run_record::RunRecord;
+pub use run_record::CoordinatorPorts;
 
+mod child_end;
 mod child_guard;
 pub mod events;
 pub mod fanout;
@@ -116,7 +116,7 @@ pub(super) enum ChildResult {
 pub struct Coordinator {
     pub(super) db: DatabaseConnection,
     /// The run record and this process's wake-ups, as ports (domain AC1b).
-    pub(super) record: RunRecord,
+    pub(super) record: CoordinatorPorts,
     pub(super) transport: Arc<dyn CoordinatorTransport>,
     pub(super) tasks: HashMap<String, TaskNode>,
     /// Counter for generating child task IDs.
@@ -160,12 +160,12 @@ pub struct Coordinator {
 impl Coordinator {
     pub fn new(
         db: DatabaseConnection,
-        state: Arc<RuntimeState>,
+        ports: CoordinatorPorts,
         transport: Arc<dyn CoordinatorTransport>,
     ) -> Self {
         Self {
             db,
-            record: RunRecord::of(&state),
+            record: ports,
             transport,
             tasks: HashMap::new(),
             child_counter: 0,
@@ -248,7 +248,7 @@ impl Coordinator {
         &mut self,
         run_id: String,
         spec: TaskSpec,
-    ) -> Result<(), crate::lifecycle::state::RunError> {
+    ) -> Result<(), sea_orm::DbErr> {
         self.register_root(run_id.clone(), 0);
 
         let assignment = TaskAssignment {
@@ -260,9 +260,10 @@ impl Coordinator {
             claim_epoch: agentic_core::NO_CLAIM,
         };
 
-        self.transport.assign(assignment).await.map_err(|e| {
-            crate::lifecycle::state::RunError::Db(sea_orm::DbErr::Custom(e.to_string()))
-        })
+        self.transport
+            .assign(assignment)
+            .await
+            .map_err(|e| sea_orm::DbErr::Custom(e.to_string()))
     }
 
     /// Register a root task that is already running externally.

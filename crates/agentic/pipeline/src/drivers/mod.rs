@@ -14,7 +14,9 @@
 mod airway;
 mod analytics;
 mod automation;
+mod coordinator;
 pub(crate) use automation::DECISION_PORTS;
+pub use coordinator::coordinator_ports;
 mod schedules;
 
 use std::sync::Arc;

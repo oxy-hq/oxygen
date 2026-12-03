@@ -8,11 +8,8 @@ use agentic_core::run_ledger::{LedgerError, LedgerRun, LedgerSuspension};
 use agentic_core::transport::CoordinatorTransport;
 use sea_orm::{DatabaseConnection, DbErr};
 
-use crate::crud;
-use crate::lifecycle::state::RuntimeState;
-
 use super::recovery_status::{completed_children, fanout_status, terminal_status};
-use super::run_record::RunRecord;
+use super::run_record::CoordinatorPorts;
 use super::{
     ChildResult, Coordinator, DEFAULT_DRAIN_TIMEOUT, DEFAULT_SUSPEND_TIMEOUT, TaskNode, TaskStatus,
 };
@@ -57,12 +54,12 @@ impl Coordinator {
     /// detected and queued for resume via the returned `pending_resumes` list.
     pub async fn from_db(
         db: DatabaseConnection,
-        state: Arc<RuntimeState>,
+        ports: CoordinatorPorts,
         transport: Arc<dyn CoordinatorTransport>,
         root_run_id: &str,
     ) -> Result<(Self, Vec<PendingResume>), sea_orm::DbErr> {
         let reads = RecordReads {
-            record: RunRecord::of(&state),
+            record: ports,
             db: &db,
         };
         let tree = reads.task_tree(root_run_id).await?;
@@ -98,7 +95,9 @@ impl Coordinator {
 
                     // Rebuild `completed` from the task_outcomes table — the
                     // atomic source of truth — instead of task_metadata JSONB.
-                    let completed = completed_children(&db, &row.id, &child_task_ids).await?;
+                    let completed =
+                        completed_children(&*reads.record.store, &db, &row.id, &child_task_ids)
+                            .await?;
 
                     let failure_policy = meta
                         .and_then(|m| serde_json::from_value(m["failure_policy"].clone()).ok())
@@ -140,7 +139,9 @@ impl Coordinator {
                             })
                             .unwrap_or_default();
 
-                        let completed = completed_children(&db, &row.id, &child_task_ids).await?;
+                        let completed =
+                            completed_children(&*reads.record.store, &db, &row.id, &child_task_ids)
+                                .await?;
 
                         let failure_policy = meta
                             .and_then(|m| serde_json::from_value(m["failure_policy"].clone()).ok())
@@ -394,7 +395,7 @@ impl Coordinator {
 /// through the ledger; the ledger's error keeps the run and the cause in its
 /// text.
 struct RecordReads<'a> {
-    record: RunRecord,
+    record: CoordinatorPorts,
     db: &'a DatabaseConnection,
 }
 

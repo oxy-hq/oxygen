@@ -2,9 +2,10 @@
 
 use std::collections::HashMap;
 
-use sea_orm::DatabaseConnection;
+use agentic_core::task_queue::TaskStore;
+use sea_orm::{DatabaseConnection, DbErr};
 
-use crate::crud;
+use super::run_record::queue_store_err;
 
 use super::{ChildResult, TaskStatus};
 
@@ -18,22 +19,26 @@ use super::{ChildResult, TaskStatus};
 /// against one expected child), and recovery resumed it with an answer
 /// aggregated from children that had not reported.
 pub(super) async fn completed_children(
+    store: &dyn TaskStore<DatabaseConnection>,
     db: &DatabaseConnection,
     parent_id: &str,
     child_task_ids: &[String],
-) -> Result<HashMap<String, ChildResult>, sea_orm::DbErr> {
-    let outcomes = crud::get_outcomes_for_parent(db, parent_id).await?;
+) -> Result<HashMap<String, ChildResult>, DbErr> {
+    let outcomes = store
+        .outcomes_for_parent(db, parent_id)
+        .await
+        .map_err(queue_store_err)?;
     Ok(outcomes
         .into_iter()
         .filter(|o| child_task_ids.contains(&o.child_id))
         .filter_map(|o| {
-            let result = child_result_from_outcome(&o.status, o.answer.unwrap_or_default());
+            let result = child_result_from_outcome(o.status.as_str(), o.answer.unwrap_or_default());
             if result.is_none() {
                 tracing::warn!(
                     target: "coordinator",
                     parent_id,
                     child_id = %o.child_id,
-                    status = %o.status,
+                    status = o.status.as_str(),
                     "outcome with a non-terminal status ignored; child stays live"
                 );
             }

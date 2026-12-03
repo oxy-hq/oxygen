@@ -441,7 +441,7 @@ pub fn spawn_airway_run_drive(
     let lease_db = db.clone();
     let mut coordinator = Coordinator::new(
         db,
-        state.clone(),
+        crate::drivers::coordinator_ports(&state),
         transport.clone() as Arc<dyn CoordinatorTransport>,
     );
     // `register_root` (not `submit_root`) — the queue row already

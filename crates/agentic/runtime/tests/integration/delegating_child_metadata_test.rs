@@ -25,7 +25,6 @@ use agentic_core::delegation::{
 };
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::transport::LocalTransport;
@@ -147,7 +146,7 @@ async fn a_delegating_child_keeps_its_original_spec() {
         transport.clone() as Arc<dyn WorkerTransport>,
         Arc::new(executor),
     );
-    let mut coordinator = Coordinator::new(
+    let mut coordinator = crate::new_coordinator(
         db.clone(),
         Arc::new(RuntimeState::telling_nobody()),
         transport.clone() as Arc<dyn CoordinatorTransport>,

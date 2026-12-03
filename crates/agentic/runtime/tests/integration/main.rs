@@ -43,3 +43,54 @@ mod tls_smoke_test;
 mod tree_scope_test;
 mod unclaimed_clock_test;
 mod worker_cap_and_wake_test;
+
+/// A coordinator over `state`, its ports built from the durable adapters as
+/// agentic-pipeline's `drivers::coordinator_ports` builds them for production.
+pub(crate) fn new_coordinator(
+    db: sea_orm::DatabaseConnection,
+    state: std::sync::Arc<agentic_runtime::state::RuntimeState>,
+    transport: std::sync::Arc<dyn agentic_core::transport::CoordinatorTransport>,
+) -> agentic_runtime::coordinator::Coordinator {
+    agentic_runtime::coordinator::Coordinator::new(db, coordinator_ports(&state), transport)
+}
+
+/// [`agentic_runtime::coordinator::Coordinator::from_db`] over `state`, with
+/// the same ports as [`new_coordinator`].
+pub(crate) async fn coordinator_from_db(
+    db: sea_orm::DatabaseConnection,
+    state: std::sync::Arc<agentic_runtime::state::RuntimeState>,
+    transport: std::sync::Arc<dyn agentic_core::transport::CoordinatorTransport>,
+    root_run_id: &str,
+) -> Result<
+    (
+        agentic_runtime::coordinator::Coordinator,
+        Vec<agentic_runtime::coordinator::PendingResume>,
+    ),
+    sea_orm::DbErr,
+> {
+    agentic_runtime::coordinator::Coordinator::from_db(
+        db,
+        coordinator_ports(&state),
+        transport,
+        root_run_id,
+    )
+    .await
+}
+
+fn coordinator_ports(
+    state: &std::sync::Arc<agentic_runtime::state::RuntimeState>,
+) -> agentic_runtime::coordinator::CoordinatorPorts {
+    use std::sync::Arc;
+
+    use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+    use agentic_runtime::run_ledger::{DurableRunLedger, DurableRunWakes};
+
+    agentic_runtime::coordinator::CoordinatorPorts {
+        ledger: Arc::new(DurableRunLedger),
+        ledger_tx: Arc::new(DurableRunLedger),
+        store: Arc::new(DurableTaskQueue),
+        store_tx: Arc::new(DurableTaskQueue),
+        wakes: Arc::new(DurableRunWakes::new(Arc::clone(state))),
+        observers: state.observers.clone(),
+    }
+}

@@ -3,9 +3,9 @@
 use agentic_core::run_ledger::Transition;
 use agentic_core::transport::WorkerMessage;
 
-use crate::crud;
 use agentic_core::run_ledger::RunStatus;
 
+use super::child_end::{self, ChildEnd};
 use super::terminal_write::{TerminalWriteTarget, write_terminal};
 use super::{ChildResult, Coordinator, LoopAction, TaskStatus};
 
@@ -430,7 +430,17 @@ impl Coordinator {
         if let Some(parent_id) = parent_id {
             // Atomically mark timed-out child + record outcome.
             write_terminal(target, || {
-                crud::complete_child_failed_txn(db, &run_id, task_id, &parent_id, "timed_out", &msg)
+                child_end::child_failed(
+                    &self.record,
+                    db,
+                    ChildEnd {
+                        run_id: &run_id,
+                        task_id,
+                        parent_id: &parent_id,
+                    },
+                    "timed_out",
+                    &msg,
+                )
             })
             .await;
             self.emit_delegation_completed(&parent_id, task_id, false, None, Some(&msg))

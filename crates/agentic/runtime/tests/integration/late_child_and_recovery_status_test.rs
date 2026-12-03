@@ -198,7 +198,7 @@ async fn drive(
         Arc::new(script),
     );
     let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
-    let mut coordinator = Coordinator::new(
+    let mut coordinator = crate::new_coordinator(
         db.clone(),
         Arc::new(RuntimeState::telling_nobody()),
         transport.clone() as Arc<dyn CoordinatorTransport>,
@@ -376,7 +376,7 @@ async fn rebuild(
     Arc<LocalTransport>,
 ) {
     let transport = LocalTransport::with_defaults();
-    let (coordinator, pending) = Coordinator::from_db(
+    let (coordinator, pending) = crate::coordinator_from_db(
         db.clone(),
         Arc::new(RuntimeState::telling_nobody()),
         transport.clone() as Arc<dyn CoordinatorTransport>,

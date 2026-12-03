@@ -29,7 +29,6 @@ use agentic_core::delegation::{
 };
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use agentic_runtime::state::RuntimeState;
@@ -169,7 +168,7 @@ async fn re_delegation_while_waiting_on_children_spawns_no_second_child() {
     );
 
     let (_answer_tx, answer_rx) = mpsc::channel::<String>(1);
-    let mut coordinator = Coordinator::new(
+    let mut coordinator = crate::new_coordinator(
         db.clone(),
         state.clone(),
         transport.clone() as Arc<dyn CoordinatorTransport>,
