@@ -119,7 +119,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 
 - A box is an `m9gd.2xlarge` (8 vCPU), about $0.52 an hour. `up.sh` falls back to other zones and then `r9gd.2xlarge` when AWS has no capacity.
 - At most 4 boxes run in the account. That is a check in `up.sh`, not an AWS rule; AWS itself stops at 64 vCPUs.
-- A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 4 hours whatever happens (5 at the most).
+- A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 4 hours whatever happens (5 at the most; 12 for the box `rjust` shares, below).
 - The account's budget is $350 a month, which leaves about 120 box-hours. It emails; it stops nothing.
 - An instance carries no tag naming who leased it. Its `RunInstances` event in CloudTrail does.
 
@@ -138,9 +138,9 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 - Each worktree syncs into its own directory, `/work/wt/<worktree>-<hash8>`, made as a copy of `/work/oxygen-internal` (where the build cache was restored), so its first build compiles only what differs.
 - At most `RJUST_BUILD_SLOTS` (2) recipes build at once on the box; the others wait and print that they are waiting.
 - Do not run `crabbox run`, `rebuild-app.sh` or `cargo.sh` against the shared box. They sync into `/work/oxygen-internal`, which every new worktree directory is copied from, and they build outside the slots.
-- `rjust` sends a `crabbox heartbeat` while a recipe runs, because plain ssh does not count as use. It cannot extend the 4-hour life. When the box goes, the next `rjust` leases a new one and each worktree's first build there is slower once.
+- `rjust` sends a `crabbox heartbeat` while a recipe runs, because plain ssh does not count as use. It cannot extend the box's maximum life: 12 hours for `<user>-shared`, 4 hours for other slugs. When the box goes, the next `rjust` leases a new one and each worktree's first build there is slower once.
 - `just wt-release` removes that worktree's directory on the box (`rjust forget`). Before seeding a new directory, rjust removes only directories of worktrees no longer in use (gone, or released slots) that ran no recipe in the last 2 hours; if `/work` is still over budget it refuses to seed rather than remove an active one.
-- `rjust warm-seed` rebuilds `/work/oxygen-internal` at `origin/main`, so new worktree directories start from a current build. It is a proposal under review; `RJUST_WARM_SEED=1` runs it in the background after a recipe.
+- `rjust warm-seed` rebuilds `/work/oxygen-internal` at `origin/main` with `just test-build`, so new worktree directories start from a current build that holds the test units. After every recipe, `rjust` runs it in the background when `origin/main` has moved past the seed (`RJUST_WARM_SEED=1`, the default; `0` turns it off). A warm queues for a build slot like any recipe (at `nice 10`); a new directory waits for a warm build in progress before it is seeded, and a recipe in an existing directory never waits on it except for a slot. The shared box lives 12 hours (`CRABBOX_LEASE_TTL`/`CRABBOX_MAX_TTL`, which rjust sets when it leases `<user>-shared`; heartbeats never extend it), and `rjust` warns when less than 30 minutes remain.
 
 | Variable | Default | What |
 | ---- | ---- | ---- |
@@ -149,7 +149,7 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 | `RJUST_MIN_FREE_GB` | 60 | warn below this much free disk |
 | `RJUST_DISK_BUDGET_GB`, `RJUST_IDLE_DAYS`, `RJUST_GC_MIN_IDLE_HOURS` | 300, 3, 2 | when directories of worktrees no longer in use are removed |
 | `RJUST_DRY_RUN` | unset | `1` prints the sync and run commands and touches nothing |
-| `RJUST_WARM_SEED`, `RJUST_WARM_RECIPE`, `RJUST_WARM_SWEEP` | 0, `test-build`, 0 | `warm-seed` settings; the header of `rjust` explains them |
+| `RJUST_WARM_SEED`, `RJUST_WARM_RECIPE`, `RJUST_WARM_SWEEP` | 1, `test-build`, 0 | `warm-seed` settings; the header of `rjust` explains them |
 
 ## Crabbox's own commands
 

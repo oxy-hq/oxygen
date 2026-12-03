@@ -28,14 +28,24 @@
 # On ext4 (a box leased before this, or one without a local disk) it falls back to seed-target.py's
 # hardlinks and builds at the directory's own path.
 set -euo pipefail
-BASE=/work/oxygen-internal
-WT_ROOT=/work/wt
+# The RJUST_BOX_* overrides exist for scripts/crabbox/shared-box.test.py; nothing else sets them.
+BASE=${RJUST_BOX_BASE:-/work/oxygen-internal}
+WT_ROOT=${RJUST_BOX_WT_ROOT:-/work/wt}
 LEASE_DIR=$HOME/.cache/oxy/build-lease
-# `rjust warm-seed` stages a tree of main here (under STAGE_LOCK), and `warm` builds it in $BASE (under
-# WARM_LOCK). seed() takes WARM_LOCK shared, so a new directory is never seeded from a half-built $BASE.
-# Only `warm` takes RUN_LOCK, so "a warm is running" is told apart from "a directory is being seeded".
+# THE SEED'S LOCKS. Plain flock(1) on one box is all the coordination there is: every actor is a process
+# on this machine, so no consensus protocol is needed.
+#   - `rjust warm-seed` stages a tree of main in $STAGE under STAGE_LOCK (rsync on the box side).
+#   - `warm` takes RUN_LOCK exclusive without waiting: two warms never run at once, and a second one
+#     returns at once, leaving the newest staged tree to the first (it rebuilds until built == staged).
+#   - Each warm build queues for a build slot like any recipe (build-lease.py, at nice 10), and only once
+#     it holds one takes WARM_LOCK exclusive, waiting for any directory being seeded to finish. It rewrites
+#     $BASE only while it holds both, and lets both go after each build.
+#   - seed() takes WARM_LOCK shared: a new directory is never cloned from a half-built $BASE, and waits
+#     while a warm build runs. Seeders never wait for each other.
+#   - A recipe in a directory that is already seeded never takes WARM_LOCK, so it waits on a warm only as
+#     it would on any recipe: for a build slot.
 # WARM_ATTEMPT holds the commit the last warm build started at, whether it is running, failed or done.
-RJ_ROOT=/work/rjust
+RJ_ROOT=${RJUST_BOX_RJ_ROOT:-/work/rjust}
 STAGE=$RJ_ROOT/seed-src
 STAGE_LOCK=$RJ_ROOT/stage.lock
 WARM_LOCK=$RJ_ROOT/warm.lock
@@ -195,20 +205,9 @@ seed_commit() {
   done
 }
 
-# True when no build-lease slot is held. Waiting builds poll the slots, so they hold none.
-lease_idle() {
-  local i
-  for ((i = 0; i < $1; i++)); do
-    [ ! -e "$LEASE_DIR/slot-$i.lock" ] || flock -n "$LEASE_DIR/slot-$i.lock" true || return 1
-  done
-}
-
 # Builds the newest tree rjust staged in $STAGE in $BASE, until $BASE is built at it: latest wins, so a
-# tree staged while a build runs is built next, and an older one is never built over a newer one.
-# One at a time (RUN_LOCK); a second call returns at once and leaves the newer tree to the first. A
-# directory being seeded holds WARM_LOCK shared, and warm waits for it.
-# Starts only when no build slot is held, so it never takes a slot from a waiting rjust, and runs under
-# the lease and `nice` like any recipe. A failed build leaves the mark where it was.
+# tree staged while a build runs is built next, and an older one is never built over a newer one. The
+# locks are THE SEED'S LOCKS above. A failed build leaves the mark where it was.
 warm() {
   local slots=$1 staged built
   shift
@@ -216,18 +215,30 @@ warm() {
   own_dir "$RJ_ROOT"
   exec 7>"$RUN_LOCK"
   flock -n 7 || { echo "rjust (box): a warm-seed is already running; it builds the newest staged tree next"; return 0; }
-  exec 8>"$WARM_LOCK"
-  flock -n 8 || { echo "rjust (box): waiting for a directory to finish seeding from $BASE"; flock 8; }
   bash "$BASE/scripts/crabbox/wait-restore.sh"
   export CARGO_PROFILE_DEV_DEBUG=0 OXY_BUILD_SLOTS=$slots GIT_CEILING_DIRECTORIES=/work
+  # One build per round, each under its own build slot and WARM_LOCK, both let go between rounds: a
+  # directory that needs seeding, or a recipe that needs a slot, waits for at most one warm build, never
+  # for a run of them. The slot comes first and WARM_LOCK second, so while a round only queues for a
+  # slot, new directories still seed. RUN_LOCK (fd 7) is held across the rounds.
   while :; do
     staged=$(cat "$STAGE/.rjust-commit" 2>/dev/null || true)
     [ -n "$staged" ] || die "nothing staged in $STAGE; run rjust warm-seed"
     built=$(sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' "$WARM_MARK" 2>/dev/null || true)
     if [ "$staged" = "$built" ]; then echo "rjust (box): $BASE is built at ${staged:0:9}"; return 0; fi
-    lease_idle "$slots" || { echo "rjust (box): a build slot is in use; not warming now (the next rjust warm-seed retries)"; return 0; }
-    warm_once "$slots" "$staged" "$built" "$@"
+    nice -n 10 python3 "$BASE/scripts/build-lease.py" bash "${BASH_SOURCE[0]}" warm-held "$slots" "$@"
   done
+}
+
+# warm-held <slots> <cmd...>: one round of warm, run by build-lease.py while it holds a build slot.
+warm_held() {
+  local slots=$1 staged built
+  shift
+  exec 8>"$WARM_LOCK"
+  flock -n 8 || { echo "rjust (box): waiting for a directory to finish seeding from $BASE"; flock 8; }
+  staged=$(cat "$STAGE/.rjust-commit" 2>/dev/null || true)
+  built=$(sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' "$WARM_MARK" 2>/dev/null || true)
+  [ "$staged" = "$built" ] || warm_once "$slots" "$staged" "$built" "$@"
 }
 
 # One round of warm: copy the staged tree into $BASE and build it. <slots> <staged> <built> <cmd...>
@@ -242,7 +253,7 @@ warm_once() {
     (cd "$BASE" && python3 scripts/crabbox/source-mtimes.py apply target/.source-mtimes.json | head -n 4)
   fi
   stamp=$(sweep_stamp)
-  (cd "$BASE" && nice -n 10 "$@") || rc=$?
+  (cd "$BASE" && "$@") || rc=$?   # already at nice 10 and holding a build slot (warm)
   if [ "$rc" != 0 ]; then
     echo "rjust (box): warm build at ${staged:0:9} failed (exit $rc) after $((SECONDS - start))s; the seed stays marked ${built:0:9}" >&2
     exit "$rc"
@@ -282,11 +293,12 @@ sweep_stamp() {
   date +%s
 }
 
-# After a successful warm build, and only when no build slot is held. <stamp> <slots>
+# After a successful warm build, inside WARM_LOCK, so no directory is being cloned from $BASE meanwhile.
+# Directories already seeded own their files (clone or hardlink), so deleting $BASE's never touches them.
+# <stamp> <slots>
 sweep_units() {
   local stamp=$1 before
   [ -n "$stamp" ] || return 0
-  lease_idle "$2" || { echo "rjust (box): a build slot is in use; not sweeping this round"; return 0; }
   before=$(df -B1M --output=used /work | tail -1)
   python3 - "$BASE/target/debug/build" "$stamp" <<'SWEEP'
 import os, shutil, sys
@@ -529,6 +541,7 @@ case $cmd in
   status) status "$@" ;;
   warm) warm "$@" ;;
   seed-commit) seed_commit ;;
+  warm-held) warm_held "$@" ;;
   fixed-path) in_fixed_path "$@" ;;
   fixed-path-inner) fixed_path_inner "$@" ;;
   forget) forget "$@" ;;

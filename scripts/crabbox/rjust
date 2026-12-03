@@ -27,7 +27,7 @@
 #   RJUST_LEASE_FROM_WORKTREE=1  lease even when this worktree's crabbox scripts differ from origin/main's
 #   RJUST_DRY_RUN=1            print the sync and run commands, touch nothing
 #   RJUST_WARM_SEED=<n>        after each recipe, warm the seed in the background when origin/main is
-#                              n or more merges past it (default 0: never; warm-seed by hand still works)
+#                              n or more merges past it (default 1; 0 never, and warm-seed by hand still works)
 #   RJUST_WARM_RECIPE=<recipe> what warm-seed builds in the seed (default test-build)
 #   RJUST_WARM_SWEEP=1         after a warm build, delete the seed's build units it did not read; remounts
 #                              the box's /work strictatime to see reads (default 0; see shared-box.sh)
@@ -190,6 +190,12 @@ ensure_box() {
       lease_scripts_are_mains
       log "no box for $slug; leasing one with scripts/crabbox/up.sh --no-app (about 2 minutes with the build cache)"
       rm -f "$state/slug"
+      # The shared box lives 12 hours, not Crabbox's 4: heartbeats move only the idle expiry, so at 4 h
+      # it powered off under two running builds (2026-12-03, 10:17Z). The 60-minute idle timeout still
+      # bounds the cost: a 12-hour box is one somebody kept using. Other slugs keep the 4-hour default.
+      if [ "$slug" = "$user-shared" ]; then
+        export CRABBOX_LEASE_TTL=12h CRABBOX_MAX_TTL=12h
+      fi
       "$crabbox_dir/up.sh" --no-app "$slug" | tee "$state/up.log" >&2 || rc=$?
       # Recorded whether or not up.sh finished: a box that failed in setup still runs, and the next rjust
       # must find it (and refuse it, if its restore failed) instead of leasing another.
@@ -202,6 +208,22 @@ ensure_box() {
   fi
   unlock
   trap - EXIT
+}
+
+# Warn when the box's whole life (Crabbox's ttl, which no heartbeat extends) ends within 30 minutes, so
+# nobody starts a long recipe the box's own timer will cut off (exit 255).
+warn_if_box_ends_soon() {
+  local tags created ttl left
+  # shellcheck disable=SC2016  # the backticks are JMESPath literals, not a command substitution
+  tags=$(aws ec2 describe-instances --region "$CRABBOX_REGION" \
+    --filters "Name=tag:slug,Values=$(box_id)" Name=instance-state-name,Values=running \
+    --query 'Reservations[].Instances[].[Tags[?Key==`created_at`]|[0].Value,Tags[?Key==`max_ttl_secs`]|[0].Value]' \
+    --output text 2>/dev/null | head -1) || return 0
+  read -r created ttl <<<"$tags"
+  case "$created$ttl" in *[!0-9]* | "") return 0 ;; esac
+  left=$((created + ttl - $(date +%s)))
+  [ "$left" -ge 1800 ] ||
+    log "WARNING: the box $(box_id) ends in $((left / 60)) min (Crabbox's maximum lease life, which heartbeats do not extend); a recipe running then is killed. Afterwards the next rjust leases a new one"
 }
 
 heartbeat() { in_claim_root crabbox heartbeat --provider aws --id "$(box_id)" >/dev/null 2>&1 || log "warning: crabbox heartbeat for $(box_id) failed"; }
@@ -269,8 +291,9 @@ run_cmd() {
 
 # The box has no GitHub credential, so it cannot pull main: the laptop sends main's tree. It goes to a
 # staging directory (/work/rjust/seed-src) under the box's stage lock, so a build in progress never
-# reads a half-sent tree; `shared-box.sh warm` then copies it into the seed and builds it there when no
-# build slot is held. Latest wins: a tree sent while a warm build runs is built when that one ends.
+# reads a half-sent tree; `shared-box.sh warm` then copies it into the seed and builds it there, taking a
+# build slot like any recipe (at nice 10). Latest wins: a tree sent while a warm build runs is built when
+# that one ends.
 warm_seed() {
   local background=0 ref commit tmp revs warm_cmd rc=0
   if [ "${1:-}" = --background ]; then background=1; shift; fi
@@ -372,6 +395,7 @@ fi
 
 keep_laptop_awake
 ensure_box
+warn_if_box_ends_soon
 heartbeat </dev/null >/dev/null 2>&1 &   # about 6 s; nothing waits for it
 upload_box_script
 prepare
@@ -410,7 +434,10 @@ rc=0
 wait "$sshpid" || rc=$?
 # The idle expiry counts from here. In the background, so the caller gets the exit code at once.
 (heartbeat </dev/null >/dev/null 2>&1 &)
-warm_after=${RJUST_WARM_SEED:-0}
+# On by default (2026-12-03): with the seed left at the restored build cache, which holds no test units,
+# every worktree's first test-build compiled for 10 to 13 minutes and grew its directory 30 to 60 GiB
+# of its own. A warm queues for a build slot like a recipe, at nice 10 (shared-box.sh, "THE SEED'S LOCKS").
+warm_after=${RJUST_WARM_SEED:-1}
 if [ "$warm_after" -gt 0 ] 2>/dev/null; then
   (auto_warm_seed "$warm_after" </dev/null >>"$state/warm.log" 2>&1 &)
 fi

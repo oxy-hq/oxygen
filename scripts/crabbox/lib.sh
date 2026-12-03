@@ -83,7 +83,8 @@ crabbox_tailnet_key() {
 CRABBOX_SERVER_TYPES=${CRABBOX_SERVER_TYPES:-m9gd.2xlarge r9gd.2xlarge}
 CRABBOX_SUBNETS=${CRABBOX_SUBNETS:-subnet-0cfb1e8258278b5ab subnet-06ed29145e0c91791 subnet-0ebeb41b0dea0d395} # us-west-2a, 2b, 2c
 
-# lease_box <slug>: crabbox warmup, trying each type in each subnet until one launches. Only a capacity
+# lease_box <slug>: crabbox warmup (with --ttl $CRABBOX_LEASE_TTL when set; Crabbox caps it at
+# $CRABBOX_MAX_TTL, 4h unless raised, 24h at most), trying each type in each subnet until one launches. Only a capacity
 # answer (the errors Crabbox itself treats as retryable for capacity) moves on; any other failure stops.
 lease_box() {
   local slug=$1 type subnet out rc
@@ -92,7 +93,7 @@ lease_box() {
     for subnet in $CRABBOX_SUBNETS; do
       echo "leasing $type in $subnet"
       rc=0
-      CRABBOX_AWS_SUBNET_ID=$subnet crabbox warmup --provider aws --slug "$slug" --type "$type" 2>&1 | tee "$out" || rc=$?
+      CRABBOX_AWS_SUBNET_ID=$subnet crabbox warmup --provider aws --slug "$slug" --type "$type" ${CRABBOX_LEASE_TTL:+--ttl "$CRABBOX_LEASE_TTL"} 2>&1 | tee "$out" || rc=$?
       if [ "$rc" = 0 ]; then
         rm -f "$out"
         return 0
