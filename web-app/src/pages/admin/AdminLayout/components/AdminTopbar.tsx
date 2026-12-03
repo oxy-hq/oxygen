@@ -1,6 +1,6 @@
 import { HouseIcon } from "@phosphor-icons/react";
-import { Link } from "react-router-dom";
-import { VersionBadge } from "@/components/settings/SettingsDialog/components/VersionBadge";
+import { useLayoutEffect, useRef } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -19,10 +19,27 @@ import { AdminIdentity } from "./AdminIdentity";
 import { AdminNavSheet } from "./AdminSidebar";
 import { SystemStatus } from "./SystemStatus";
 
+/**
+ * The top bar's width below which a page's bar (`AdminPageBar`) never moves into it: it
+ * stays the row under the top bar it always was. Above it the bar moves in if it fits,
+ * measured (see `check` below), since each page's bar is a different width.
+ */
+export const PAGE_BAR_MIN_WIDTH = 640;
+
+/** The room a page's summary line keeps in the top bar: a status ("3 need attention")
+ *  squeezed to an ellipsis is a status nobody can read, so a bar that would do that
+ *  stays in its own row instead. */
+const SUMMARY_MIN_WIDTH = 160;
+
 interface AdminTopbarProps {
   title: string;
   /** The rail group this page sits under, or null for a page outside the rail. */
   group: AdminNavGroup | null;
+  /**
+   * Hands the layout the element a page's bar should render into, or `null` while the
+   * bar is too narrow to hold one. Must be stable (a state setter).
+   */
+  onPageBarTarget?: (target: HTMLElement | null) => void;
 }
 
 /**
@@ -30,21 +47,75 @@ interface AdminTopbarProps {
  * ground, so the rail's head ("Admin" and its toggle) sits level with the breadcrumb, as
  * the org's name does on the home. Left: the nav sheet below `md` (the rail toggles from
  * its own head), a back-to-home button (the only "exit admin" affordance), and the
- * breadcrumb. Right: live status, entity search, and the build badge (the one-glance
- * "which oxy build am I on?" answer when triaging staging vs prod), and the operator's
- * own identity + platform role — see AdminIdentity.
+ * breadcrumb. Middle: the page's own bar, when it has one and there is room
+ * (`AdminPageBar`). Right: the deployment (mode, UTC clock, build), entity search, and the
+ * operator's platform role (see AdminIdentity).
  *
  * **It must fit in one row at any width**, so it sheds by its own width (`@container`),
- * not the viewport's: with the rail open the bar is 14rem narrower than the window. On a
- * 1100px window the breadcrumb already wrapped to two lines; at 800px it stood 90px tall
- * over the page and the right cluster ran 130px off-screen. Least-needed goes first —
- * the clock and mode below 64rem, the rail group below 56rem, the build badge below 48rem,
- * the email below 36rem (the tooltip still has it), Search's label and the role below
- * 28rem. The page title truncates rather than wraps.
+ * not the viewport's: with the rail open the bar is 14rem narrower than the window. A
+ * page's bar goes first (back to its own row when it does not fit), then the clock below
+ * 72rem, the mode below 64rem, the build below 48rem, and Search's label and
+ * the role below 28rem. The page title truncates rather than wraps.
  */
-export function AdminTopbar({ title, group }: AdminTopbarProps) {
+export function AdminTopbar({ title, group, onPageBarTarget }: AdminTopbarProps) {
+  const headerRef = useRef<HTMLElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  // How wide the top bar must be to hold this page's bar. Starts at the floor; a bar that
+  // turns out wider than its room raises it by what it lacked.
+  const need = useRef(PAGE_BAR_MIN_WIDTH);
+  const replace = useRef<() => void>(() => {});
+  const { pathname } = useLocation();
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const slot = slotRef.current;
+    if (!header || !slot || !onPageBarTarget) return;
+    let inside = false;
+    const place = () => {
+      const fits = header.clientWidth >= need.current;
+      if (fits !== inside) {
+        inside = fits;
+        onPageBarTarget(fits ? slot : null);
+      }
+    };
+    // A bar wider than the room it got (or one that leaves its summary no room to be
+    // read) goes back to its own row, and stays there until the top bar has grown by
+    // what it lacked: its controls never shrink, so it would otherwise run under the
+    // console's own controls (Compiles' did, with the rail open).
+    const check = () => {
+      const summary = slot.querySelector<HTMLElement>("[data-admin-page-bar-summary]");
+      const cramped = summary?.textContent?.trim() ? SUMMARY_MIN_WIDTH - summary.clientWidth : 0;
+      const over = Math.max(slot.scrollWidth - slot.clientWidth, cramped);
+      if (inside && over > 1) need.current = header.clientWidth + over;
+      place();
+    };
+    replace.current = place;
+    place();
+    if (typeof ResizeObserver === "undefined") return () => onPageBarTarget(null);
+    const resize = new ResizeObserver(check);
+    resize.observe(header);
+    const content = new MutationObserver(check);
+    content.observe(slot, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resize.disconnect();
+      content.disconnect();
+      replace.current = () => {};
+      onPageBarTarget(null);
+    };
+  }, [onPageBarTarget]);
+
+  // Another page, another bar: give it the floor again rather than the last one's need.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: navigation is the trigger, not an input
+  useLayoutEffect(() => {
+    need.current = PAGE_BAR_MIN_WIDTH;
+    replace.current();
+  }, [pathname]);
+
   return (
-    <header className='@container flex h-12 shrink-0 items-center gap-1 border-border-subtle border-b bg-sidebar px-2'>
+    <header
+      ref={headerRef}
+      className='@container flex h-12 shrink-0 items-center gap-1 border-border-subtle border-b bg-sidebar px-2'
+    >
       {/* The rail opens from its own head; below `md`, where the rail gives way, the
           nav sheet is the way in. */}
       <div className='flex md:hidden'>
@@ -89,18 +160,19 @@ export function AdminTopbar({ title, group }: AdminTopbarProps) {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <div className='ml-auto flex shrink-0 items-center gap-2'>
+      {/* A page's bar renders in here (`AdminPageBar`). Empty, it still takes the middle,
+          which keeps the console's controls on the right. */}
+      <div
+        ref={slotRef}
+        className='ml-2 flex min-w-0 flex-1 items-center'
+        data-testid='admin-topbar-page-bar'
+      />
+      <div className='ml-2 flex shrink-0 items-center gap-2'>
         <SystemStatus />
-        <Separator orientation='vertical' className='@5xl:block hidden h-4' />
         <AdminEntitySearch />
-        <Separator orientation='vertical' className='h-4' />
         {/* Who is wielding this surface, and with what authority. Cross-tenant
             power should never be anonymous. */}
         <AdminIdentity />
-        <div className='@3xl:flex hidden items-center gap-2'>
-          <Separator orientation='vertical' className='h-4' />
-          <VersionBadge />
-        </div>
       </div>
     </header>
   );

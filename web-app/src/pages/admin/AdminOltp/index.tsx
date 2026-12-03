@@ -6,6 +6,7 @@ import { useOltpTenants } from "@/hooks/api/oltp/useAdminOltp";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import { formatCount } from "@/pages/admin/utils";
 import { AdminAsync } from "../components/AdminAsync";
+import { AdminPageBar } from "../components/AdminPageBar";
 import { OltpBrowser } from "./components/OltpBrowser";
 import { fleetSummary } from "./oltpBrowserModel";
 import { useOltpSelection } from "./useOltpSelection";
@@ -32,35 +33,36 @@ const AdminOltp = () => {
 
   return (
     <div className='flex h-[calc(100vh-3.5rem)] flex-col' data-testid='admin-oltp'>
-      <header className='flex h-10 shrink-0 items-center gap-3 border-b px-3'>
-        {/* The surface's one line. Only once there is a fleet to summarise — "0 of 0
-            provisioned · all healthy" is a false all-clear, not a placeholder. */}
-        <span
-          className='min-w-0 flex-1 truncate text-muted-foreground text-xs'
-          data-testid='admin-oltp-summary'
-        >
-          {tenants.data && (
-            <>
-              {summary.provisioned} of {fleet?.total_orgs ?? summary.total} organizations
-              provisioned · {summary.schemaCount} schema{summary.schemaCount === 1 ? "" : "s"} ·{" "}
-              {summary.attention === 0 ? (
-                "all serving"
-              ) : (
-                <span className='text-destructive'>
-                  {summary.attention} need{summary.attention === 1 ? "s" : ""} attention
-                </span>
-              )}
-              {/* The server caps the fleet at 500 rows (every provisioned org first), and
-                  the filter box is client-side, so a cut org is unreachable from here. */}
-              {fleet?.truncated && (
-                <span className={ADMIN_TONE.warn.text} data-testid='admin-oltp-truncated'>
-                  {" "}
-                  · showing {formatCount(fleet.rows.length)} of {formatCount(fleet.total_orgs)}
-                </span>
-              )}
-            </>
-          )}
-        </span>
+      {/* The surface's one line. Only once there is a fleet to summarise — "0 of 0
+          provisioned · all healthy" is a false all-clear, not a placeholder. */}
+      <AdminPageBar
+        summary={
+          <span data-testid='admin-oltp-summary'>
+            {tenants.data && (
+              <>
+                {summary.provisioned} of {fleet?.total_orgs ?? summary.total} organizations
+                provisioned · {summary.schemaCount} schema{summary.schemaCount === 1 ? "" : "s"} ·{" "}
+                {summary.attention === 0 ? (
+                  "all serving"
+                ) : (
+                  <span className='text-destructive'>
+                    {summary.attention} need{summary.attention === 1 ? "s" : ""} attention
+                  </span>
+                )}
+                {/* The server caps the fleet at 500 rows (every provisioned org first), and
+                      the filter box is client-side, so a cut org is unreachable from here. */}
+                {fleet?.truncated && (
+                  <span className={ADMIN_TONE.warn.text} data-testid='admin-oltp-truncated'>
+                    {" "}
+                    · showing {formatCount(fleet.rows.length)} of {formatCount(fleet.total_orgs)}
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+        }
+        data-testid='admin-oltp-bar'
+      >
         <div className='relative w-64 shrink-0'>
           <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
           <Input
@@ -71,7 +73,7 @@ const AdminOltp = () => {
             data-testid='admin-oltp-filter'
           />
         </div>
-      </header>
+      </AdminPageBar>
 
       <AdminAsync
         query={tenants}

@@ -1,6 +1,7 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
+import { AdminPageBar } from "../components/AdminPageBar";
 import StorageTab from "./components/StorageTab";
 
 /**
@@ -26,17 +27,20 @@ import StorageTab from "./components/StorageTab";
 export default function StorageAudit() {
   return (
     <div className='flex h-[calc(100vh-3.5rem)] flex-col' data-testid='apps-storage-audit'>
-      <header className='flex h-10 shrink-0 items-center gap-2 border-b px-3'>
-        <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
-          <Link to='/admin/apps' data-testid='apps-storage-audit-back'>
-            <ArrowLeftIcon className='size-3.5' />
-            Back to apps
-          </Link>
-        </Button>
-        <span className='text-muted-foreground text-xs'>
-          Storage &amp; retention across every custom app
-        </span>
-      </header>
+      <AdminPageBar
+        summary={
+          <>
+            <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
+              <Link to='/admin/apps' data-testid='apps-storage-audit-back'>
+                <ArrowLeftIcon className='size-3.5' />
+                Back to apps
+              </Link>
+            </Button>
+            <span className='ml-1'>Storage &amp; retention across every custom app</span>
+          </>
+        }
+        data-testid='apps-storage-audit-bar'
+      />
       <div className='min-h-0 flex-1 overflow-auto'>
         <StorageTab />
       </div>

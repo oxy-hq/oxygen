@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { useActingSession } from "@/hooks/api/adminAssume/useActingSession";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
 import { AdminHeadingProvider } from "../components/AdminHeading";
+import { AdminPageBarTargetProvider } from "../components/AdminPageBar";
 import {
   adminPageGroup,
   adminPageTitle,
@@ -35,6 +36,8 @@ export default function AdminLayout() {
   // Above the early returns below, as every hook must be.
   const [railOpen, setRailOpen] = useAdminRailOpen();
   useRailShortcut(railOpen, setRailOpen);
+  // Where a page's bar renders: the top bar's slot while it has room, else in the page.
+  const [pageBarTarget, setPageBarTarget] = useState<HTMLElement | null>(null);
 
   if (isPending) {
     return (
@@ -94,16 +97,18 @@ export default function AdminLayout() {
           header's right-hand actions ("New app") were clipped off-screen, unreachable.
           With it, wide content scrolls inside the page's own `overflow-auto`. */}
       <div className='flex h-full min-w-0 flex-1 flex-col'>
-        <AdminTopbar title={title} group={group} />
+        <AdminTopbar title={title} group={group} onPageBarTarget={setPageBarTarget} />
         {/* The page's landmark (shadcn's SidebarInset used to be the `<main>`): a screen
             reader's "main" lands on the page, not the rail or the top bar. Pages draw no
             `<main>` of their own, since a second one would nest. */}
         <main className='min-h-0 flex-1 overflow-auto'>
           {/* One `<h1>` per page: the page's own, or, for a page that draws none (the
               column browsers), a visually hidden one named from the route map. */}
-          <AdminHeadingProvider fallback={title}>
-            <Outlet />
-          </AdminHeadingProvider>
+          <AdminPageBarTargetProvider value={pageBarTarget}>
+            <AdminHeadingProvider fallback={title}>
+              <Outlet />
+            </AdminHeadingProvider>
+          </AdminPageBarTargetProvider>
         </main>
       </div>
     </div>

@@ -75,10 +75,10 @@ export const AdminPage = ({
   return (
     <div
       data-testid={dataTestId}
-      className={cn("mx-auto w-full p-6 lg:px-10 lg:py-8", WIDTH[width], className)}
+      className={cn("mx-auto w-full p-4 lg:px-8 lg:py-6", WIDTH[width], className)}
     >
-      <header className='mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
-        <div className='min-w-0 space-y-1'>
+      <header className='mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
+        <div className='min-w-0 space-y-0.5'>
           <div className='flex min-w-0 items-center gap-1.5'>
             <h1 className='truncate font-semibold text-lg tracking-tight'>{heading}</h1>
             {info ? (

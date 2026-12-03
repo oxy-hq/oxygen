@@ -9,6 +9,7 @@ import queryKeys from "@/hooks/api/queryKey";
 import type { WorkspaceCompileRow } from "@/services/api/compiles";
 import { LiveIndicator } from "../AdminInternalJobs/components/LiveIndicator";
 import { AdminAsync } from "../components/AdminAsync";
+import { AdminPageBar } from "../components/AdminPageBar";
 import { compilesSentence } from "./compileState";
 import { compilesSummary, cutNote } from "./compilesBrowserModel";
 import { CompileSearch } from "./components/CompileFilters";
@@ -39,14 +40,16 @@ export default function AdminCompilesPage() {
 
   return (
     <div className='flex h-[calc(100vh-3.5rem)] flex-col' data-testid='admin-compiles'>
-      <header className='flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5'>
-        {/* The surface's one line, absent until there is a fleet to summarise. */}
-        <span
-          className='min-w-48 flex-1 truncate text-muted-foreground text-xs tabular-nums'
-          data-testid='admin-compiles-summary'
-        >
-          {c.workspaces.data ? <SummaryLine rows={c.workspaces.data.rows} /> : null}
-        </span>
+      {/* The surface's one line, absent until there is a fleet to summarise. */}
+      <AdminPageBar
+        className='h-auto min-h-10 flex-wrap py-1.5'
+        summary={
+          <span data-testid='admin-compiles-summary'>
+            {c.workspaces.data ? <SummaryLine rows={c.workspaces.data.rows} /> : null}
+          </span>
+        }
+        data-testid='admin-compiles-bar'
+      >
         <CompileSearch
           query={selection.query}
           onQueryChange={selection.setQuery}
@@ -62,7 +65,7 @@ export default function AdminCompilesPage() {
           onRefresh={() => qc.invalidateQueries({ queryKey: queryKeys.compiles.all })}
           isFetching={c.workspaces.isFetching}
         />
-      </header>
+      </AdminPageBar>
 
       {/* The workspace rollup is the browser's spine: its first column, and the overview's
           table. A failed read is said once, here, with a Retry. */}

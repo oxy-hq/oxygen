@@ -8,6 +8,7 @@ import { useAppHealthIndex, useFleetHealth } from "@/hooks/api/customApps/useFle
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { openAdminPalette } from "@/pages/admin/components/AdminEntitySearch";
+import { AdminPageBar } from "@/pages/admin/components/AdminPageBar";
 import type { AppStorageUsageRow, FleetStorageResponse } from "@/types/apps";
 import { AllowListError, isAllowListError } from "./AllowListError";
 import { orgRollups, scopeFrom } from "./appBrowserModel";
@@ -124,15 +125,17 @@ export default function AdminCustomApps() {
           nothing fleet-wide to say. */}
       <FleetStrip fleet={fleet.data} />
 
-      {/* On a phone the bar wraps rather than dropping a control. */}
-      <header className='flex h-10 shrink-0 items-center gap-2 border-b px-3 max-sm:h-auto max-sm:min-h-10 max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-1.5'>
+      {/* On a phone the bar wraps rather than dropping a control. In a wide window it
+          is part of the top bar (`AdminPageBar`). */}
+      <AdminPageBar
+        className='max-sm:h-auto max-sm:min-h-10 max-sm:flex-wrap max-sm:gap-y-1 max-sm:py-1.5'
+        // The surface's one line, and only where it is still true of what is on screen:
+        // inside an app the pane's own header and the path bar say where you are, and
+        // this would be dead text beside them.
+        summary={selected ? null : "Every custom app on this deployment, by org."}
+        data-testid='admin-apps-bar'
+      >
         <AppSwitcherTrigger onClick={openAdminPalette} />
-        {/* The surface's one line, and only where it is still true of what is on screen:
-            inside an app the pane's own header and the path bar say where you are, and
-            this would be dead text beside them. */}
-        <span className='min-w-0 flex-1 truncate text-muted-foreground text-xs'>
-          {selected ? "" : "Every custom app on this deployment, by org."}
-        </span>
         <AgentSkillsButton />
         <Button
           variant='outline'
@@ -143,7 +146,7 @@ export default function AdminCustomApps() {
         >
           New app
         </Button>
-      </header>
+      </AdminPageBar>
 
       {/* A 403 is the one failure here an operator can fix themselves, and `AdminAsync`
           cannot say so — `errorDetail` strips axios's "status code 403". Ahead of the

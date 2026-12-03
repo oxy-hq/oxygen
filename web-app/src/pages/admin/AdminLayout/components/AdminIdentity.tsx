@@ -34,7 +34,7 @@ export function AdminIdentity() {
         <div
           data-testid='admin-identity'
           className={cn(
-            "flex h-6 max-w-[15rem] cursor-default items-center gap-1.5 rounded border px-1.5",
+            "flex h-6 cursor-default items-center gap-1.5 rounded border px-1.5",
             // Owner is the higher-blast-radius tier — it reads hotter on purpose.
             isOwner
               ? cn("border-warning/40", ADMIN_TONE.warn.bg, ADMIN_TONE.warn.text)
@@ -42,13 +42,11 @@ export function AdminIdentity() {
           )}
         >
           <Icon className='size-3.5 shrink-0' />
-          {/* Narrow topbar: the shield alone, then shield + role; the tooltip says both. */}
+          {/* Narrow topbar: the shield alone, then shield + role. The email is the
+              tooltip's (and the rail's account menu names you): beside the role it cost
+              130px of the bar and still arrived cut off ("virginia@oxy.t…"). */}
           <span className='@md:block hidden shrink-0 font-semibold text-xs leading-none'>
             {role}
-          </span>
-          <span className='mx-0.5 @xl:block hidden h-3 w-px shrink-0 bg-current opacity-25' />
-          <span className='@xl:block hidden truncate font-mono text-xs leading-none opacity-80'>
-            {user.email}
           </span>
         </div>
       </TooltipTrigger>

@@ -6,7 +6,7 @@ tighter than the customer-facing product.
 
 ## The kit — build a page out of these, not out of divs
 
-Five primitives carry every page. A new page that needs a sixth is a signal to
+Six primitives carry every page. A new page that needs a seventh is a signal to
 extend the kit, not to hand-roll beside it. They live in `components/`.
 
 | Use | For | Replaces |
@@ -16,6 +16,7 @@ extend the kit, not to hand-roll beside it. They live in `components/`.
 | `ADMIN_TONE` (`adminTone.ts`) | any colour that means a status | `text-amber-700 dark:text-amber-400` and friends |
 | `adminNav.ts` | the route map: labels, groups, who may reach what | a second list of routes anywhere |
 | `ColumnBrowser` (`ColumnPane`, `useRailFocus`, `PathBar`) | a Finder-style browser: tiers in a rail, the selection in a pane, the path along the bottom | a sidebar list beside a detail page, or a table you click into and back out of |
+| `AdminPageBar` | a browser page's one bar: its summary line and its controls (filter, create, live) | a hand-rolled `<header className='flex h-10 … border-b'>` under the top bar |
 
 ```tsx
 <AdminPage width='wide' description='What this surface is for.' data-testid='admin-compiles'>
@@ -39,6 +40,12 @@ header already names the page to the eye. `AdminLayout` fills the gap: any compo
 that draws the page's `<h1>` calls `useAdminHeading()`, and while none has, the layout
 renders a visually hidden one from `adminPageTitle`. The layout also sets the tab title
 (`<page> · Admin`). Nine pages once had no heading and every tab read "Oxygen".
+
+**A page's bar joins the top bar when it fits.** `AdminPageBar` portals into the top
+bar's middle (which sat empty between the breadcrumb and the console's controls) and
+falls back to its own 40px row when the measured fit fails: its controls never shrink,
+and its summary keeps 160px. Same elements and test ids in both places. Don't add a
+second row of page chrome beside it.
 
 **Width is a role, not a measurement:** `narrow` (a form) · `default` (prose and a
 card) · `wide` (a table someone scans) · `full` (a split pane). Nineteen pages once

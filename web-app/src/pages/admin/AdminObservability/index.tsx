@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { useObservabilityFleet } from "@/hooks/api/adminObservability/useObservabilityFleet";
 import ROUTES from "@/libs/utils/routes";
+import { AdminPageBar } from "../components/AdminPageBar";
 import { ObservabilityBrowser } from "./components/ObservabilityBrowser";
 import { WindowPicker } from "./components/WindowPicker";
 import { useObservabilitySelection } from "./useObservabilitySelection";
@@ -34,14 +35,13 @@ const AdminObservability = () => {
 
   return (
     <div className='flex h-[calc(100vh-3.5rem)] flex-col' data-testid='admin-observability'>
-      <header className='flex h-10 shrink-0 items-center gap-2 border-b px-3'>
+      <AdminPageBar data-testid='admin-observability-bar'>
         <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
           <Link to={ROUTES.ADMIN.OBSERVABILITY_WEEKLY} data-testid='admin-observability-weekly'>
             <CalendarDotsIcon className='size-3.5' />
             Weekly app usage
           </Link>
         </Button>
-        <div className='flex-1' />
         <div className='relative w-56 shrink-0'>
           <MagnifyingGlassIcon className='pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
           <Input
@@ -55,7 +55,7 @@ const AdminObservability = () => {
           />
         </div>
         <WindowPicker days={selection.days} onChange={selection.setDays} />
-      </header>
+      </AdminPageBar>
 
       <ObservabilityBrowser fleet={fleet} selection={selection} />
     </div>

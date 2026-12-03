@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/
 import { useAdminPartners } from "@/hooks/api/adminPartners";
 import { useAdminOrgPages, useAdminOrgSummary } from "@/hooks/api/adminTenants/useAdminOrgs";
 import { cn } from "@/libs/shadcn/utils";
+import { AdminPageBar } from "@/pages/admin/components/AdminPageBar";
 import { countOf } from "@/pages/admin/utils";
 import {
   type FilterChip,
@@ -24,6 +25,7 @@ import CreateOrgDialog from "./CreateOrgDialog";
 /**
  * The browser's one bar: what the list holds, the chips that narrow it, the filter box,
  * and the two things the columns cannot do — create an org and open the relationship map.
+ * Part of the top bar when it has room (`AdminPageBar`).
  *
  * It carries no tenant's name and no tenant action. The old header turned into the open
  * org's header (a switcher, its counts, its last activity) — a second copy of the
@@ -32,31 +34,29 @@ import CreateOrgDialog from "./CreateOrgDialog";
 export const TenantBrowserHeader = ({ selection }: { selection: TenantSelectionActions }) => {
   const isMap = selection.view === "map";
   return (
-    <header
-      className='flex h-10 shrink-0 items-center gap-3 border-b px-3'
+    <AdminPageBar
+      summary={
+        <div className='flex min-w-0 items-center' data-testid='admin-tenants-summary'>
+          {isMap ? "Who manages whom: partners, their clients, and every direct org" : null}
+          {!isMap && selection.type === "orgs" && <OrgsSummary selection={selection} />}
+          {!isMap && selection.type === "users" && (
+            <Chips
+              type='users'
+              chips={USER_FILTERS.map((f) => ({ ...f, count: null }))}
+              active={selection.filter}
+              onChange={selection.setFilter}
+            />
+          )}
+        </div>
+      }
       data-testid='admin-tenants-header'
     >
-      <div
-        className='flex min-w-0 flex-1 items-center truncate text-muted-foreground text-xs'
-        data-testid='admin-tenants-summary'
-      >
-        {isMap ? "Who manages whom: partners, their clients, and every direct org" : null}
-        {!isMap && selection.type === "orgs" && <OrgsSummary selection={selection} />}
-        {!isMap && selection.type === "users" && (
-          <Chips
-            type='users'
-            chips={USER_FILTERS.map((f) => ({ ...f, count: null }))}
-            active={selection.filter}
-            onChange={selection.setFilter}
-          />
-        )}
-      </div>
       {!isMap && <FilterBox selection={selection} />}
       {!isMap && selection.type === "orgs" && (
         <CreateOrgDialog onCreated={(id) => selection.selectEntity(id, "pointer")} />
       )}
       <MapToggle isMap={isMap} onToggle={() => selection.setView(isMap ? "list" : "map")} />
-    </header>
+    </AdminPageBar>
   );
 };
 

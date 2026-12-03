@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useAirhouseFleet } from "@/hooks/api/airhouse/useAdminAirhouse";
 import { AdminAsync } from "../components/AdminAsync";
+import { AdminPageBar } from "../components/AdminPageBar";
 import { fleetSummary } from "./airhouseBrowserModel";
 import { AirhouseBrowser } from "./components/AirhouseBrowser";
 import { useAirhouseSelection } from "./useAirhouseSelection";
@@ -51,29 +52,34 @@ const AdminAirhouse = () => {
 
   return (
     <div className='flex h-[calc(100vh-3.5rem)] flex-col' data-testid='admin-airhouse'>
-      <header className='flex h-10 shrink-0 items-center gap-3 border-b px-3'>
-        {/* The surface's one line, absent until there is a fleet to count: "0 of 0
-            workspaces provisioned" is a claim, not a placeholder. */}
-        <span className='min-w-0 flex-1 truncate text-muted-foreground text-xs tabular-nums'>
-          {fleet.data && (
-            <>
-              <span data-testid='admin-airhouse-count'>
-                {summary.provisioned} of{" "}
-                {anyTruncated ? `the first ${summary.total}` : summary.total} workspaces provisioned
-              </span>
-              {" · "}
-              <span data-testid='admin-airhouse-summary-attention'>
-                {summary.attention === 0 ? (
-                  "all serving"
-                ) : (
-                  <span className='text-destructive'>
-                    {summary.attention} need{summary.attention === 1 ? "s" : ""} attention
-                  </span>
-                )}
-              </span>
-            </>
-          )}
-        </span>
+      {/* The surface's one line, absent until there is a fleet to count: "0 of 0
+          workspaces provisioned" is a claim, not a placeholder. */}
+      <AdminPageBar
+        summary={
+          <span>
+            {fleet.data && (
+              <>
+                <span data-testid='admin-airhouse-count'>
+                  {summary.provisioned} of{" "}
+                  {anyTruncated ? `the first ${summary.total}` : summary.total} workspaces
+                  provisioned
+                </span>
+                {" · "}
+                <span data-testid='admin-airhouse-summary-attention'>
+                  {summary.attention === 0 ? (
+                    "all serving"
+                  ) : (
+                    <span className='text-destructive'>
+                      {summary.attention} need{summary.attention === 1 ? "s" : ""} attention
+                    </span>
+                  )}
+                </span>
+              </>
+            )}
+          </span>
+        }
+        data-testid='admin-airhouse-bar'
+      >
         <div className='relative w-64 shrink-0'>
           <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
           <Input
@@ -90,7 +96,7 @@ const AdminAirhouse = () => {
             </kbd>
           )}
         </div>
-      </header>
+      </AdminPageBar>
 
       <AdminAsync
         query={fleet}
