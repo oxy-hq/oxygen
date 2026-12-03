@@ -15,7 +15,7 @@ use oxy_airlayer_compat::engine::experiment::{
     DroppedUnit, ExperimentDesign, PanelMatrix, estimate, estimate_effect_dropping_missing,
     estimate_ratio, placebo_power,
 };
-use oxy_experiment::config::{ExperimentConfig, MeasureFilter, Scale};
+use oxy_experiment::config::{Comparison, ExperimentConfig, MeasureFilter, Scale};
 use oxy_experiment::engine_in::{EffectIn, PowerIn, RatioIn, SyntheticIn};
 use oxy_experiment::report::{Seeds, SwitchbackFacts};
 use oxy_shared::errors::OxyError;
@@ -124,6 +124,10 @@ fn panel_request(
         membership: membership.cloned(),
         restrict_to: restrict_to.map(<[String]>::to_vec),
         unit_floor,
+        // Each unit against its own series a year earlier; never with a membership,
+        // which validation refuses beside `prior_year`.
+        prior_year: (cfg.design.comparison == Comparison::PriorYear && membership.is_none())
+            .then(|| cfg.design.grain.year_back()),
         filters: filters.to_vec(),
     }
 }

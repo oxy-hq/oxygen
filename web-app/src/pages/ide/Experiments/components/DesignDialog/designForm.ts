@@ -53,7 +53,7 @@ export interface DesignFormValues {
   /** `observed`: a rollout that already happened, declared and analysed from past data; no lever. */
   assignment: "randomised" | "observed";
   /** What the changed units are compared against (observed only): the rest, or a synthetic control built from them. */
-  comparison: "untreated" | "synthetic_control";
+  comparison: "untreated" | "synthetic_control" | "prior_year";
   oneDateTest: "welch" | "permutation";
   /** Units kept out of a synthetic control (ones the change may also have reached), as a comma list. */
   exclude: string;
@@ -305,7 +305,7 @@ export function toFormValues(input: Partial<ExperimentDefinition> | Loose): Desi
     assignment: design.assignment === "observed" ? "observed" : "randomised",
     comparison: oneOf(
       design.comparison,
-      ["untreated", "synthetic_control"] as const,
+      ["untreated", "synthetic_control", "prior_year"] as const,
       base.comparison
     ),
     oneDateTest: oneOf(design.one_date_test, ["welch", "permutation"] as const, base.oneDateTest),

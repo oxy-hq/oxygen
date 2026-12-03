@@ -89,6 +89,7 @@ pub fn read_ask(cfg: &ExperimentConfig, candidate: &Candidate, now: DateTime<Utc
             membership: None,
             restrict_to: None,
             unit_floor: None,
+            prior_year: None,
             filters: cfg.outcome.target_filter.clone(),
         },
         assign_by: candidate.assign_by().map(str::to_string),
@@ -220,6 +221,7 @@ pub fn hour_read_back_notes(layer: &SemanticLayer, ask: &ReadAsk) -> Vec<String>
                 membership: None,
                 restrict_to: None,
                 unit_floor: None,
+                prior_year: None,
                 filters: vec![],
                 ..ask.panel.clone()
             };

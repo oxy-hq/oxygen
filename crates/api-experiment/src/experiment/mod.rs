@@ -45,6 +45,7 @@ pub mod list;
 pub mod notify;
 pub mod panel;
 pub mod panel_groups;
+pub mod panel_prior_year;
 pub mod panel_rows;
 pub mod panel_spec;
 pub(crate) mod panel_workspace;

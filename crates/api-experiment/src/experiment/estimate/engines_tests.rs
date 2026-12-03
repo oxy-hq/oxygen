@@ -499,3 +499,38 @@ fn a_retrospective_sibling_read_drops_a_pinned_unit_its_panel_lacks() {
     assert!(sibling.refusal.is_none(), "{:?}", sibling.refusal);
     assert!(sibling.dropped_units.iter().any(|d| d.unit == "s09"));
 }
+
+#[tokio::test]
+async fn a_prior_year_comparison_reads_every_measure_with_a_year_back() {
+    let mut cfg = parse(CONFIG_YAML).unwrap();
+    cfg.design.comparison = oxy_experiment::config::Comparison::PriorYear;
+    let src = NoHistoryEverywhere::default();
+    load_panels(&src, &ctx(), &cfg, None, None, None)
+        .await
+        .expect("loads");
+    {
+        let seen = src.seen.lock().unwrap();
+        assert!(!seen.is_empty());
+        assert!(seen.iter().all(|r| r.prior_year == Some(364)), "{seen:?}");
+    }
+    // Every other comparison reads as before.
+    let plain = NoHistoryEverywhere::default();
+    load_panels(
+        &plain,
+        &ctx(),
+        &parse(CONFIG_YAML).unwrap(),
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect("loads");
+    assert!(
+        plain
+            .seen
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|r| r.prior_year.is_none())
+    );
+}

@@ -273,6 +273,19 @@ describe("an observed design", () => {
     expect(config.design?.exclude).toEqual(["b7", "b9"]);
   });
 
+  it("round-trips a comparison with the year before", () => {
+    const priorYear = {
+      ...observed(),
+      design: { ...observed().design, comparison: "prior_year" as const }
+    };
+    const values = toFormValues(priorYear);
+    expect(values.comparison).toBe("prior_year");
+    const { config, errors } = toConfig(values);
+    expect(errors).toEqual({});
+    expect(config.design?.comparison).toBe("prior_year");
+    expect(config.design).not.toHaveProperty("exclude");
+  });
+
   it("sends no comparison for the default, nor for a randomised design", () => {
     const plain = toConfig(toFormValues(observed())).config;
     expect(plain.design).not.toHaveProperty("comparison");

@@ -8,13 +8,14 @@ use oxy_airlayer_compat::engine::experiment::{
     Assignment, DesignShape, DesignSpec, ExperimentDesign, PanelMatrix, SwitchbackSchedule,
 };
 use oxy_experiment::Moment;
-use oxy_experiment::config::ExperimentConfig;
+use oxy_experiment::config::{Comparison, ExperimentConfig};
 use oxy_experiment::engine_in::EffectIn;
 use oxy_experiment::report::{Seeds, SwitchbackFacts};
 use oxy_experiment::run::LeverState;
 use oxy_experiment::timeline::last_post_window_end_date;
 
 use crate::experiment::panel::GroupMembership;
+use crate::experiment::panel_prior_year::prior_year_name;
 
 pub const NO_POOL: &str = "the run's control pool was never pinned (no experiment_check ran before it ended), \
                            so no assignment can be built";
@@ -201,14 +202,22 @@ pub fn switchback_facts(
 /// pool, sorted and de-duplicated. Under `assign_by` both are group names. Nothing
 /// here asks the warehouse which units exist *now* — the pool was pinned at
 /// registration. A switchback has neither, and the result is empty.
+///
+/// Under `design.comparison: prior_year` the pool is not read: the controls are
+/// each treated unit's own series a year earlier, named by
+/// [`prior_year_name`](crate::experiment::panel_prior_year::prior_year_name),
+/// which the panel builds from the treated units' rows.
 pub fn assignment_units(cfg: &ExperimentConfig, pool: &[String]) -> Vec<String> {
-    let mut units: Vec<String> = cfg
+    let treated = cfg
         .design
         .waves
         .iter()
-        .flat_map(|w| w.units.iter().cloned())
-        .chain(pool.iter().cloned())
-        .collect();
+        .flat_map(|w| w.units.iter().cloned());
+    let mut units: Vec<String> = if cfg.design.comparison == Comparison::PriorYear {
+        treated.flat_map(|u| [prior_year_name(&u), u]).collect()
+    } else {
+        treated.chain(pool.iter().cloned()).collect()
+    };
     units.sort();
     units.dedup();
     units

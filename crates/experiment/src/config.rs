@@ -242,6 +242,11 @@ pub enum Comparison {
     /// before the switch; tested by treating each donor as if it were switched.
     /// For a handful of chosen units, read from past data.
     SyntheticControl,
+    /// Each treated unit against its own series one year earlier (52 weeks,
+    /// so weekdays line up; 12 months at month grain), over the same windows:
+    /// for a change every unit got at once, which leaves no unit untreated.
+    /// Read from past data only.
+    PriorYear,
 }
 
 impl Comparison {

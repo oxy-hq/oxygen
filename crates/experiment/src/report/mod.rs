@@ -5,6 +5,7 @@ mod build;
 mod decision;
 mod design;
 mod prior;
+mod prior_year;
 mod spillover;
 mod synthetic;
 mod types;
@@ -19,6 +20,8 @@ mod design_tests;
 mod observed_tests;
 #[cfg(test)]
 mod prior_tests;
+#[cfg(test)]
+mod prior_year_tests;
 #[cfg(test)]
 mod synthetic_tests;
 #[cfg(test)]

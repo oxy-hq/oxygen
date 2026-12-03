@@ -167,6 +167,7 @@ pub fn unit_axis(layer: &SemanticLayer, axis: &Axis, measure: &str) -> Result<Un
         membership: None,
         restrict_to: None,
         unit_floor: None,
+        prior_year: None,
         filters: vec![],
     };
     let spec = resolve_spec(layer, &request).map_err(|refusal| refused(refusal.to_string()))?;

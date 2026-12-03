@@ -410,6 +410,7 @@ async fn the_stored_seed_reproduces_the_stored_waves() {
         membership: None,
         restrict_to: None,
         unit_floor: None,
+        prior_year: None,
         filters: vec![],
     };
     let PanelOutcome::Panel(panel) = f.source.load(&ctx, &request).await.expect("panel") else {
@@ -968,6 +969,7 @@ async fn the_panel_sums_by_the_membership_it_is_handed() {
         membership: Some(membership),
         restrict_to: None,
         unit_floor: None,
+        prior_year: None,
         filters: vec![],
     };
     let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));

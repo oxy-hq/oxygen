@@ -180,6 +180,16 @@ tracks perfectly, 1 is no better than a flat line), its donor weights and its
 series; the report is labelled **Not randomised — synthetic control** and
 offers no projection.
 
+A change **every** unit got at once (a promotion run everywhere, an app
+launch) leaves no unit unchanged to compare with. On an observed design set
+`design.comparison: prior_year`: each unit is read against its own series 52
+weeks earlier (12 months at month grain), over the same windows, so a seasonal
+lift that also came last year is not read as the effect. It needs a year of
+history before the pre window, and is refused with a switchback, strata or
+`assign_by`. The panel holds each unit twice, the second named `<unit> (a year
+earlier)`; the report assumes the season repeats and that nothing else changed
+between the two years only after the switch, and offers no projection.
+
 A one-date design is tested with Welch by default. For a handful of treated
 units beside many untreated ones, set `design.one_date_test: permutation`: the
 treated units are read against every untreated one, which Welch cannot do with

@@ -16,6 +16,7 @@ mod decision;
 mod design;
 mod filters;
 mod one_date_test;
+mod prior_year;
 mod registrable;
 mod switch_off;
 mod synthetic;
@@ -181,6 +182,16 @@ pub enum ConfigError {
     SyntheticNeedsOneSwitchDate { switch_dates: usize },
 
     #[error(
+        "design.comparison is prior_year, which reads a change that already happened: design.assignment must be observed"
+    )]
+    PriorYearNeedsObserved,
+
+    #[error(
+        "design.comparison is prior_year alongside {with}; each treated unit is compared with its own series a year earlier"
+    )]
+    PriorYearWith { with: &'static str },
+
+    #[error(
         "design.one_date_test is permutation alongside {with}; it chooses the test for a waves design with one switch date"
     )]
     OneDateTestWith { with: &'static str },
@@ -332,6 +343,7 @@ pub fn validate_static(c: &ExperimentConfig) -> Vec<ConfigError> {
     check_windows(c, &mut out);
     check_ratio(c, &mut out);
     synthetic::check_synthetic(c, &mut out);
+    prior_year::check_prior_year(c, &mut out);
     one_date_test::check_one_date_test(c, &mut out);
     switch_off::check_switch_off(c, &mut out);
     check_guardrails(c, &mut out);

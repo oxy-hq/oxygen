@@ -84,6 +84,7 @@ fn request() -> PanelRequest {
         membership: None,
         restrict_to: None,
         unit_floor: None,
+        prior_year: None,
         filters: vec![],
     }
 }

@@ -356,3 +356,23 @@ fn the_assignment_universe_is_the_treated_units_plus_the_pinned_pool() {
 fn the_refs_token_names_the_design_version() {
     assert_eq!(design_ref("3f9a0c41d2e7b8aa55"), "3f9a0c41d2e7");
 }
+
+#[test]
+fn against_the_year_before_the_universe_is_the_treated_units_and_their_year_earlier_series() {
+    // No unit went untreated, so the pinned pool is not a control arm: each
+    // treated unit's own series a year earlier is.
+    let mut cfg = parse(CONFIG_YAML).unwrap(); // wave: s01 s02 s03
+    cfg.design.comparison = oxy_experiment::config::Comparison::PriorYear;
+    let pool = ["s09".to_string()];
+    assert_eq!(
+        assignment_units(&cfg, &pool),
+        vec![
+            "s01",
+            "s01 (a year earlier)",
+            "s02",
+            "s02 (a year earlier)",
+            "s03",
+            "s03 (a year earlier)"
+        ]
+    );
+}

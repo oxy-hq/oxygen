@@ -63,6 +63,11 @@ pub struct PanelRequest {
     /// holds is dropped (and listed) instead of every unit losing the days it
     /// lacks. Set for a reading of past data; `None` keeps the dense rule.
     pub unit_floor: Option<f64>,
+    /// `Some(shift)` under `design.comparison: prior_year`: each unit also gets its
+    /// own series `shift` periods earlier as an untreated unit of the panel
+    /// ([`super::panel_prior_year`]), both kept over the periods the two share.
+    /// Never with `membership`; pricing and checks pass `None`.
+    pub prior_year: Option<i64>,
     /// Rows of the measure's own view to keep (`outcome.target_filter` and the
     /// like); empty = the whole measure. Every filter applies.
     pub filters: Vec<MeasureFilter>,
@@ -380,12 +385,17 @@ pub fn fetch_panel(
     if let Some(keep) = &req.restrict_to {
         restrict_rows(&mut rows, &spec, keep);
     }
-    let outcome = match &req.membership {
-        None => match req.unit_floor {
+    // Validation refuses `prior_year` under `assign_by`, so a membership never
+    // meets a shift; the membership wins if it ever did.
+    let outcome = match (&req.membership, req.prior_year) {
+        (Some(m), _) => super::panel_groups::rows_to_group_outcome(&rows, &spec, m)?,
+        (None, Some(shift)) => {
+            super::panel_prior_year::rows_to_prior_year(&rows, &spec, shift, req.unit_floor)?
+        }
+        (None, None) => match req.unit_floor {
             Some(floor) => super::panel_rows::rows_to_thinned(&rows, &spec, floor)?,
             None => rows_to_outcome(&rows, &spec)?,
         },
-        Some(m) => super::panel_groups::rows_to_group_outcome(&rows, &spec, m)?,
     };
     Ok(outcome)
 }

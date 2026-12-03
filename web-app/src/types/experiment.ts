@@ -152,7 +152,7 @@ export interface ExperimentDefinition {
     /** Who chose the treated units; absent = randomised by pricing. `observed` = a past rollout, declared. */
     assignment?: "randomised" | "observed";
     /** What the treated units are compared against; absent = the untreated units. Observed designs only. */
-    comparison?: "untreated" | "synthetic_control";
+    comparison?: "untreated" | "synthetic_control" | "prior_year";
     one_date_test?: "welch" | "permutation";
     /** Units kept out of a synthetic control's donors; absent = none. */
     exclude?: string[];

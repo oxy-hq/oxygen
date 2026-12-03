@@ -12,10 +12,10 @@ use super::prior::{
     alpha_per_outcome, is_directional, prediction, ratio_view, verdict, write_back_view,
 };
 use super::spillover::{carryover, substitution};
-use super::synthetic;
 use super::types::*;
 use super::validity::{checks, compliance, lever_note, proposals};
 use super::waves::{PROPORTIONAL_ESTIMAND, in_report_scale, is_proportional, signed_pct, waves};
+use super::{prior_year, synthetic};
 
 pub fn build_report(i: ReportInput<'_>) -> ReportView {
     // On a proportional scale every number below is already a share.
@@ -59,6 +59,7 @@ pub fn build_report(i: ReportInput<'_>) -> ReportView {
         assumptions: [
             assumptions(kind),
             synthetic::assumptions(i.config),
+            prior_year::assumptions(i.config),
             super::design::current_membership(i.config, i.retrospective),
         ]
         .concat(),
@@ -69,10 +70,11 @@ pub fn build_report(i: ReportInput<'_>) -> ReportView {
             .filter(|_| i.config.outcome.denominator.is_none() && !proportional)
             .and_then(|e| treated_total(&i, e, kind)),
         // The donors were picked for tracking the treated units, not to stand for
-        // the untreated ones: there is no population to project onto.
+        // the untreated ones, and a prior-year read had no untreated units at all:
+        // either way there is no population to project onto.
         projection: est
             .filter(|_| i.config.outcome.denominator.is_none() && !proportional)
-            .filter(|_| !synthetic::is_synthetic(i.config))
+            .filter(|_| !synthetic::is_synthetic(i.config) && !prior_year::is_prior_year(i.config))
             .and_then(|e| projection(&i, e, kind)),
         direction: direction(&i, est),
         // A promise priced in the measure's units says nothing about a share.
@@ -123,6 +125,7 @@ fn estimand_of(i: &ReportInput<'_>, kind: DesignKind, proportional: bool) -> Str
         Some(_) => RATIO_ESTIMAND.to_string(),
         None if proportional => PROPORTIONAL_ESTIMAND.to_string(),
         None if synthetic::is_synthetic(i.config) => synthetic::estimand(i.config),
+        None if prior_year::is_prior_year(i.config) => prior_year::estimand(i.config),
         None => estimand(kind, i.config.design.grain),
     }
 }

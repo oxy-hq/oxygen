@@ -103,6 +103,7 @@ fn request(measure: &str, m: Option<GroupMembership>) -> PanelRequest {
         membership: m,
         restrict_to: None,
         unit_floor: None,
+        prior_year: None,
         filters: vec![],
     }
 }

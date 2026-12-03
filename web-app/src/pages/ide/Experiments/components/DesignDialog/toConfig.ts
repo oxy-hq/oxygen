@@ -259,6 +259,26 @@ function outcome(r: Reader, v: DesignFormValues) {
   return out as ExperimentDefinition["outcome"];
 }
 
+/**
+ * What the changed units are read against, and the test for one switch date. An
+ * observed design names its comparison (the default, untreated, is not written);
+ * a switchback and a synthetic control have their own test, so it is not written
+ * for either.
+ */
+function comparison(design: NonNullable<DesignConfig["design"]>, v: DesignFormValues): void {
+  const observed = v.assignment === "observed";
+  if (observed) design.assignment = "observed";
+  if (observed && v.comparison === "synthetic_control") {
+    design.comparison = "synthetic_control";
+    const exclude = unitNames(v.exclude);
+    if (exclude.length > 0) design.exclude = exclude;
+  }
+  if (observed && v.comparison === "prior_year") design.comparison = "prior_year";
+  const synthetic = observed && v.comparison === "synthetic_control";
+  if (v.kind === "waves" && !synthetic && v.oneDateTest === "permutation")
+    design.one_date_test = "permutation";
+}
+
 /** The form as the config to post, or the per-field reasons it is not one yet. */
 export function toConfig(
   v: DesignFormValues,
@@ -281,19 +301,7 @@ export function toConfig(
   // An observed rollout already happened: nothing is switched, so there is no lever.
   if (v.assignment !== "observed") config.lever = lever(r, v);
   config.design = schedule(r, v);
-  if (v.assignment === "observed") {
-    config.design.assignment = "observed";
-    if (v.comparison === "synthetic_control") {
-      config.design.comparison = "synthetic_control";
-      const exclude = unitNames(v.exclude);
-      if (exclude.length > 0) config.design.exclude = exclude;
-    }
-  }
-  // Picks the test for one switch date, randomised or observed; a switchback and a
-  // synthetic control have their own test, so it is not written for either.
-  const synthetic = v.assignment === "observed" && v.comparison === "synthetic_control";
-  if (v.kind === "waves" && !synthetic && v.oneDateTest === "permutation")
-    config.design.one_date_test = "permutation";
+  comparison(config.design, v);
   config.outcome = outcome(r, v);
   const sibling = r.optional("sibling");
   const siblingFilter = filters(r, v.siblingFilter, "siblingFilter");

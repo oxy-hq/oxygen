@@ -90,6 +90,7 @@ pub fn pre_window_request(c: &ExperimentConfig, from: NaiveDate, to: NaiveDate) 
         membership: None,
         restrict_to: None,
         unit_floor: None,
+        prior_year: None,
         filters: vec![],
     }
 }

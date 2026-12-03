@@ -48,6 +48,38 @@ function summaryLine(def: ReturnType<typeof readDefinition>): string {
     .join(" · ");
 }
 
+/** What the changed units are read against, when it is not simply the unchanged ones. */
+function ComparisonNotes({
+  design,
+  noun
+}: {
+  design: ReturnType<typeof readDefinition>["design"];
+  noun: string;
+}) {
+  return (
+    <>
+      {design?.comparison === "synthetic_control" && (
+        <p className='text-muted-foreground text-xs' data-testid='definition-synthetic'>
+          Each changed {noun} is compared with a synthetic control: a weighted mix of the {noun}s
+          that did not change.
+          {design.exclude?.length ? ` Kept out of the mix: ${design.exclude.join(", ")}.` : ""}
+        </p>
+      )}
+      {design?.comparison === "prior_year" && (
+        <p className='text-muted-foreground text-xs' data-testid='definition-prior-year'>
+          Each changed {noun} is compared with itself over the same weeks a year earlier.
+        </p>
+      )}
+      {design?.one_date_test === "permutation" && (
+        <p className='text-muted-foreground text-xs' data-testid='definition-permutation'>
+          Tested by permutation: the changed {noun}s are read against every {noun} that did not
+          change.
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
  * The compiled definition at a glance: key figures as tiles, long parts folded
  * (but mounted). Open for a draft, whose design is still being worked on; folded
@@ -88,21 +120,7 @@ export default function DefinitionView({ summary }: { summary: ExperimentListIte
                 {def.for_each ? `${assignText(def.for_each, def.assign_by ?? null)}. ` : ""}
                 Owned by {def.owner ?? "—"}.
               </p>
-              {def.design?.comparison === "synthetic_control" && (
-                <p className='text-muted-foreground text-xs' data-testid='definition-synthetic'>
-                  Each changed {noun} is compared with a synthetic control: a weighted mix of the{" "}
-                  {noun}s that did not change.
-                  {def.design.exclude?.length
-                    ? ` Kept out of the mix: ${def.design.exclude.join(", ")}.`
-                    : ""}
-                </p>
-              )}
-              {def.design?.one_date_test === "permutation" && (
-                <p className='text-muted-foreground text-xs' data-testid='definition-permutation'>
-                  Tested by permutation: the changed {noun}s are read against every {noun} that did
-                  not change.
-                </p>
-              )}
+              <ComparisonNotes design={def.design} noun={noun} />
             </Block>
             <OutcomeCard def={def} past={past} />
             <LeverCard lever={def.lever} />

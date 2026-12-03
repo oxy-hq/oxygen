@@ -62,9 +62,13 @@ function ObservedFields(p: SectionProps) {
             {
               value: "synthetic_control",
               label: "A synthetic control: a weighted mix of unchanged units that tracked each one"
+            },
+            {
+              value: "prior_year",
+              label: "Themselves a year earlier, over the same weeks"
             }
           ]}
-          hint='A synthetic control suits a change made in a few chosen units, such as a promotion on a handful of products. It needs at least 10 unchanged units and one change date.'
+          hint='A synthetic control suits a change made in a few chosen units, such as a promotion on a handful of products. It needs at least 10 unchanged units and one change date. A year earlier suits a change every unit got at once: it needs a year of history and assumes the season repeats.'
         />
         {!synthetic && <OneDateTestField {...p} />}
       </Grid>
