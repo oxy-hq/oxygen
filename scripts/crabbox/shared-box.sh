@@ -307,6 +307,28 @@ SWEEP
   echo "rjust (box): the sweep freed $(((before - $(df -B1M --output=used /work | tail -1)) / 1024)) GiB on /work"
 }
 
+# crates/server embeds web-app/dist (include_dir!, through crates/server/dist), and its static_assets
+# tests serve the SPA shell from it. rjust never syncs the laptop's dist, and a box leased with --no-app
+# never builds one, so the seed's dist holds only the tracked vite.svg and `rjust test-crate oxy-server`
+# failed client_route_gets_the_shell_without_an_accept_header with a 404 (2026-12-03), and fail-fast then
+# skipped the other 612 tests. CI builds the real web-app for its test jobs; here a minimal shell is
+# enough for the Rust tests. A real dist (build-app.sh in $BASE, copied in by seed) is left alone.
+shell_stub() {
+  [ ! -f web-app/dist/index.html ] || return 0
+  mkdir -p web-app/dist
+  cat >web-app/dist/index.html <<'HTML'
+<!doctype html>
+<!-- Written by scripts/crabbox/shared-box.sh: a stand-in SPA shell for Rust tests on an rjust box, where
+     no web-app was built. Never deployed: rjust builds no app. -->
+<html><head><meta charset="utf-8"><title>Oxygen</title></head><body><div id="root"></div></body></html>
+HTML
+  # oxy-server's dep-info lists each embedded file (include_dir! expands to include_bytes!), but not a file
+  # that did not exist when it was built: so a build that already ran here would not notice the new
+  # index.html. Touching an embedded file it does list makes cargo rebuild oxy-server once.
+  touch web-app/dist/vite.svg
+  echo "rjust (box): web-app/dist has no index.html (no web-app is built here); wrote a stand-in shell for the Rust tests" >&2
+}
+
 # Kill the command's whole process group when ssh's stdin closes (rjust was interrupted), so that an
 # abandoned build does not keep its lease slot.
 run_watched() {
@@ -352,6 +374,7 @@ run() {
   if [ -f target/.source-mtimes.json ]; then
     python3 "$BASE/scripts/crabbox/source-mtimes.py" apply target/.source-mtimes.json --root "$PWD" | head -n 4
   fi
+  shell_stub   # after the mtimes: its touch must not be put back
   free=$(df -BG --output=avail "$BASE" | tail -1 | tr -dc 0-9)
   [ "$free" -ge "$min_free" ] ||
     echo "rjust (box): WARNING only ${free}G free on $BASE (threshold ${min_free}G); see rjust status" >&2
