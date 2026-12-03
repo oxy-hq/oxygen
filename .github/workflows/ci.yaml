@@ -140,16 +140,24 @@ jobs:
   # ran on it on the candidate branch, so every job below is skipped. Anything else
   # runs CI as before: a direct merge, a merge by hand, a push of several commits, a
   # trailer naming a commit that cannot be fetched or has another tree. This job
-  # failing runs CI too (`!cancelled()` on changesets). Skipping tests is not a
+  # failing runs CI too: it is `continue-on-error`, so a failure (a runner that never
+  # boots, a timeout) counts as success to `changesets` and everything below it, and
+  # `tested` is then empty, not 'true'. Skipping tests is not a
   # security boundary here: promote.ts reads main's CI only to warn.
   #
   # A consequence: main is the only ref that saves the cargo cache, so the cache is
   # refreshed by the main runs that remain, not by every merge.
+  #
+  # It RUNS on every event and answers `tested=false` off a push to main; it is never
+  # skipped. A skipped or FAILED job skips every job that needs it unless that job's
+  # `if:` has a status function: `changesets` has `!cancelled()`, but the jobs below it
+  # do not, so when this job was skipped on pull requests (#4922) every PR ran only
+  # `changesets` and `runner-labels` and showed green with no tests at all. Hence
+  # `continue-on-error` too: it fails open, into running CI.
   train-tested:
     name: Merge train tested this tree
-    if: |
-      github.repository == 'oxy-hq/oxygen-internal' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.repository == 'oxy-hq/oxygen-internal'
+    continue-on-error: true
     runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -158,6 +166,7 @@ jobs:
       tested: ${{ steps.check.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           fetch-depth: 2
       - name: Is the pushed tree one a green candidate tested?
@@ -165,10 +174,16 @@ jobs:
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
           BEFORE: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           set -uo pipefail
           tested=false
           trap 'echo "tested=${tested}" >> "$GITHUB_OUTPUT"' EXIT
+          if [[ "$EVENT_NAME" != "push" || "$REF" != "refs/heads/main" ]]; then
+            echo "not a push to main (${EVENT_NAME} on ${REF}); CI runs"
+            exit 0
+          fi
           if [[ "$(git rev-parse HEAD^ 2>/dev/null)" != "$BEFORE" ]]; then
             echo "this push is not one commit on top of the last; CI runs"
             exit 0
