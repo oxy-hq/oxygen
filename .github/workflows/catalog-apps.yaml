@@ -46,7 +46,7 @@ jobs:
   check:
     if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
     # This file is mirrored to the public oxy-hq/oxygen, where GitHub-hosted minutes are free.
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

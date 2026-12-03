@@ -48,7 +48,7 @@ jobs:
   report:
     name: Roll up deploy metrics
     if: github.repository == 'oxy-hq/oxygen-internal'
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     # ~500 API reads (the staging history is most of them), about two minutes;
     # 15m is hang insurance.
     timeout-minutes: 15

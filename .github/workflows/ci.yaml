@@ -90,12 +90,17 @@ defaults:
 #
 #   Rust compiles      CI_RUST_RUNNER_4X / _8X        (+ _SPOT twins)
 #   The seven web jobs CI_WEB_RUNNER_4X               (+ _SPOT twin)
-#   Everything else    arc-arm64-2x  named inline
-#   Two exceptions     WarpBuild: see below
+#   Everything else    CI_GENERAL_RUNNER_2X           (arc-arm64-2x)
+#   Two x64-bound jobs CI_GENERAL_RUNNER_X64_2X       (arc-x64-2x)
 #
-# Unset one of the four variables and that size falls back to WarpBuild
-# `warp-ubuntu-latest-arm64-{4x,8x}` -- the rollback, with no deploy, and arm64
+# ARC IS THE DEFAULT AND WARPBUILD THE FALLBACK. Each variable holds an ARC
+# label. Unset one and the jobs of that size run on WarpBuild
+# `warp-ubuntu-latest-arm64-{2x,4x,8x}` (`x64-2x` for the x64 pair) from their
+# next run -- the rollback, with no deploy, and arm64 for the arm64 sizes
 # because every cache key and the nextest archive are architecture-keyed.
+# The jobs that hold a publishing, signing or deploy credential are not part
+# of this: they name a WarpBuild label outright (internal-docs/ci-runners.md
+# says which and why).
 # Nothing in this repo runs GitHub-hosted except the two OIDC publishers
 # (`sdk-publish`, `catalog-apps`' `publish`: npm's exchange and Oxy's own both
 # refuse a self-hosted runner), each marked `# github-hosted:`; the public
@@ -114,12 +119,14 @@ defaults:
 # then passed on a re-run with no code change and no such annotation was
 # flaky, and a flake is a bug here.
 #
-# THE TWO JOBS THAT STAY OFF ARC (on WarpBuild), and not for speed: `cargo-test`
+# TWO JOBS WHERE A CLUSTER THAT CANNOT START A RUNNER HURTS MOST: `cargo-test`
 # ("...(test)") is the required status check branch protection binds -- it only
-# reads the other jobs' results, and on ARC a capacity problem there
-# would block every merge in the repo rather than fail one job. `changesets`
-# gates every other job, so a fresh-VM boot sits on every run's critical path
-# and a failure to start stops everything. Careful: `cargo-test` shares a name
+# reads the other jobs' results, so a capacity problem there blocks every
+# merge in the repo rather than failing one job. `changesets` gates every
+# other job, so a failure to start stops everything. Both ran on WarpBuild for
+# that reason until 2026-12-04; they are on ARC now like the rest, and when
+# the cluster is the problem, unsetting CI_GENERAL_RUNNER_2X moves them (and
+# every other small job) to WarpBuild. Careful: `cargo-test` shares a name
 # prefix with `cargo-clippy`, which is the job that actually costs 4x minutes,
 # so read the job key, not the display name.
 #
@@ -158,7 +165,7 @@ jobs:
     name: Merge train tested this tree
     if: github.repository == 'oxy-hq/oxygen-internal'
     continue-on-error: true
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -256,7 +263,7 @@ jobs:
   runner-labels:
     name: No dead runner labels
     if: github.repository == 'oxy-hq/oxygen-internal'
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     # Checkout plus one grep.
     timeout-minutes: 5
     steps:
@@ -312,7 +319,7 @@ jobs:
       inputs.agentic_only != true &&
       (needs.changesets.outputs.web-app == 'true' ||
        needs.changesets.outputs.ci-scripts == 'true')
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     # Install + lint-staged on the diff runs in ~2m warm; 15m covers a cold
     # pnpm store with generous headroom.
     timeout-minutes: 15
@@ -566,7 +573,7 @@ jobs:
       inputs.agentic_only != true &&
       (needs.changesets.outputs.sdk == 'true' ||
        needs.changesets.outputs.ci-counter == 'true')
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     # One tsc over ~60 files; 15m covers a cold pnpm store.
     timeout-minutes: 15
     steps:
@@ -860,7 +867,7 @@ jobs:
     if: |
       inputs.agentic_only != true &&
       needs.changesets.outputs.ci-scripts == 'true'
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     # Install plus one tsc over a handful of files; 15m is hang insurance.
     timeout-minutes: 15
     steps:
@@ -962,7 +969,7 @@ jobs:
       group: quick-checks-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
       cancel-in-progress: true
     if: inputs.agentic_only != true
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     # Each check is seconds; Trivy's DB download is the long pole. 20m is what
     # the Trivy job had: a stuck DB download should not bill more.
     timeout-minutes: 20
@@ -2445,7 +2452,7 @@ jobs:
          needs.quick-checks.outputs.layering != 'skipped') ||
         needs.runner-labels.result == 'failure'
       )
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     timeout-minutes: 5
     steps:
       - name: Every partition passed

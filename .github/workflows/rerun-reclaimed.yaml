@@ -31,7 +31,7 @@ jobs:
       github.repository == 'oxy-hq/oxygen-internal' &&
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.run_attempt < 3
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     timeout-minutes: 5
     steps:
       - name: Re-run if a runner was reclaimed
