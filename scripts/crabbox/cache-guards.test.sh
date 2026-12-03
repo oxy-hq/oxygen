@@ -44,7 +44,7 @@ etag() { printf '"%s"' "$(shasum -a 256 <"$1" | cut -c1-16)"; }
 case $svc.$op in
   ec2.describe-instances) printf '%s' "${STUB_BOXES:-}" ;;
   s3api.head-bucket) ;;
-  s3api.head-object) [ -f "$STUB_BUCKET/$key" ] || exit 254 ;;
+  s3api.head-object) [ -f "$STUB_BUCKET/$key" ] || exit 254; wc -c <"$STUB_BUCKET/$key" | tr -d ' ' ;;
   s3api.get-object)
     f=$STUB_BUCKET/$key
     [ -f "$f" ] || { echo "An error occurred (NoSuchKey) when calling the GetObject operation" >&2; exit 254; }
@@ -194,7 +194,53 @@ check "plan: CACHE_COLD=true is cold" "cold" "$(plan "$(cached 1.0.0 "$fresh")" 
 check "plan: CACHE_COLD=false stays incremental" "incremental $CRABBOX_CACHE_ROOT/old" "$(plan "$(cached 1.0.0 "$fresh")" CACHE_COLD=false)"
 check "plan: incremental carries cold_built_at forward" "$fresh" \
   "$(printf '%s\n' "$(cached 1.0.0 "$fresh")" >"$latest"; CRABBOX_CACHE_BUCKET=test-bucket bash scripts/crabbox/ci-cache.sh plan 2>/dev/null | sed -n 's/^cold_built_at=//p')"
+# The previous cache's target-build archive decides too: at COLD_ABOVE_BYTES the next cache starts cold,
+# before pack-cache.sh's 5 GB refusal leaves main without a new cache.
+old_build=$STUB_BUCKET/$CRABBOX_CACHE_ROOT/old/target-build.tar.zst
+mkdir -p "$(dirname "$old_build")" && printf '0123456789' >"$old_build"
+check "plan: a previous target-build archive under the size line stays incremental" "incremental $CRABBOX_CACHE_ROOT/old" \
+  "$(plan "$(cached 1.0.0 "$fresh")" CACHE_COLD_ABOVE_BYTES=11)"
+check "plan: a previous target-build archive at the size line is cold" "cold" \
+  "$(plan "$(cached 1.0.0 "$fresh")" CACHE_COLD_ABOVE_BYTES=10)"
+rm -rf "$(dirname "$old_build")"
 cd "$repo"
+
+# --- prune-units.py: only older units of a package the build still uses are deleted ----------------
+pt=$work/prune/debug
+unit() { mkdir -p "$pt/build/$1/$2/out" && printf x >"$pt/build/$1/$2/out/file"; }
+units() { (cd "$pt/build" && find . -mindepth 2 -maxdepth 2 -type d | sed 's#^\./##' | sort | tr '\n' ' ' | sed 's/ $//'); }
+unit foo aaaaaaaaaaaaaaaa; unit foo bbbbbbbbbbbbbbbb; unit bar cccccccccccccccc; unit bar dddddddddddddddd
+unit unused eeeeeeeeeeeeeeee; unit gn_out not-a-hash
+{
+  printf '{"reason":"compiler-artifact","filenames":["%s/build/foo/bbbbbbbbbbbbbbbb/out/libfoo.rlib"]}\n' "$pt"
+  printf '{"reason":"build-script-executed","out_dir":"%s/build/bar/cccccccccccccccc/out"}\n' "$pt"
+  echo 'a line that is not JSON'
+} >"$work/prune/build.json"
+python3 "$here/prune-units.py" "$pt" "$work/prune/build.json" --dry-run >/dev/null
+check "prune-units: --dry-run deletes nothing" \
+  "bar/cccccccccccccccc bar/dddddddddddddddd foo/aaaaaaaaaaaaaaaa foo/bbbbbbbbbbbbbbbb gn_out/not-a-hash unused/eeeeeeeeeeeeeeee" "$(units)"
+out=$(python3 "$here/prune-units.py" "$pt" "$work/prune/build.json")
+check "prune-units: older units of packages the build uses go; other directories stay" \
+  "bar/cccccccccccccccc foo/bbbbbbbbbbbbbbbb gn_out/not-a-hash unused/eeeeeeeeeeeeeeee" "$(units)"
+check "  and it says how many" 1 "$(grep -c 'deleted 2 older units' <<<"$out")"
+unit foo aaaaaaaaaaaaaaaa
+printf '{"reason":"compiler-artifact","filenames":["%s/build/foo/ffffffffffffffff/out/libfoo.rlib"]}\n' "$pt" >>"$work/prune/build.json"
+out=$(python3 "$here/prune-units.py" "$pt" "$work/prune/build.json")
+check "prune-units: a unit the build names that is not on disk stops it deleting anything" \
+  "bar/cccccccccccccccc foo/aaaaaaaaaaaaaaaa foo/bbbbbbbbbbbbbbbb gn_out/not-a-hash unused/eeeeeeeeeeeeeeee" "$(units)"
+check "  and it says why" 1 "$(grep -c 'not on disk' <<<"$out")"
+# The package cargo was asked to build: its artifact is named where cargo hard-links it, in target/debug.
+rm -rf "$pt" && unit srv 1111111111111111 && unit srv 2222222222222222 && unit srv 3333333333333333
+printf bin >"$pt/build/srv/2222222222222222/out/oxy" && ln "$pt/build/srv/2222222222222222/out/oxy" "$pt/oxy"
+printf '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/server#srv@0.1.0","filenames":["%s/oxy"]}\n' "$pt" >"$work/prune/build.json"
+printf '{"reason":"build-script-executed","package_id":"path+file:///w/crates/server#srv@0.1.0","out_dir":"%s/build/srv/3333333333333333/out"}\n' "$pt" >>"$work/prune/build.json"
+python3 "$here/prune-units.py" "$pt" "$work/prune/build.json" >/dev/null
+check "prune-units: the unit holding a hard-linked artifact is kept" "srv/2222222222222222 srv/3333333333333333" "$(units)"
+unit srv 1111111111111111 && rm "$pt/oxy" && cp "$pt/build/srv/2222222222222222/out/oxy" "$pt/oxy"
+out=$(python3 "$here/prune-units.py" "$pt" "$work/prune/build.json")
+check "prune-units: an artifact that is a copy, in no unit, leaves its whole package alone" \
+  "srv/1111111111111111 srv/2222222222222222 srv/3333333333333333" "$(units)"
+check "  and it says so" 1 "$(grep -c 'left untouched' <<<"$out")"
 
 # --- seed-cargo-git.sh: the revision is only in the second bare clone ------------------------------
 home=$work/cargo-home

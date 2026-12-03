@@ -21,13 +21,26 @@ cd "$(pwd -P)"
 echo "==> stop the app"
 bash scripts/crabbox/stop-app.sh
 
+# settled <file>: one more build, which has to compile nothing. Its JSON messages, which name every
+# file the build uses, go to <file>.
+settled() {
+  local out
+  out=$(scripts/crabbox/cargo.sh build -p oxy-server --message-format=json 2>&1 >"$1") || { echo "$out" >&2; exit 1; }
+  if grep -q '^ *Compiling' <<<"$out"; then
+    echo "cargo still had work to do; the cache would not be warm:" >&2
+    grep '^ *Compiling' <<<"$out" | head -5 >&2
+    exit 1
+  fi
+}
 echo "==> the build must be settled: one more build has to compile nothing"
-out=$(scripts/crabbox/cargo.sh build -p oxy-server 2>&1) || { echo "$out" >&2; exit 1; }
-if grep -q '^ *Compiling' <<<"$out"; then
-  echo "cargo still had work to do; the cache would not be warm:" >&2
-  grep '^ *Compiling' <<<"$out" | head -5 >&2
-  exit 1
-fi
+settled /tmp/crabbox-cache-build.json
+
+# Every earlier build's units are still in target/ (cargo deletes none, and ci-cache.sh builds on the
+# previous cache), so without this the archive grows on every push that edits a Cargo.toml and passes
+# the 5 GB a presigned PUT takes within a day. prune-units.py has the measurements and the rule.
+echo "==> delete the build units this build does not use, and check it still compiles nothing"
+python3 scripts/crabbox/prune-units.py target/debug /tmp/crabbox-cache-build.json
+settled /dev/null
 
 echo "==> record what the artifacts were built from"
 python3 scripts/crabbox/source-mtimes.py record target/.source-mtimes.json

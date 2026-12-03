@@ -55,6 +55,7 @@ on:
       - "scripts/crabbox/build-app.sh"
       - "scripts/crabbox/cargo.sh"
       - "scripts/crabbox/pack-cache.sh"
+      - "scripts/crabbox/prune-units.py"
       - "scripts/crabbox/source-mtimes.py"
       - "scripts/crabbox/lib.sh"
       - "scripts/crabbox/wait-restore.sh"

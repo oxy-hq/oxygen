@@ -32,12 +32,30 @@ BASE=${CACHE_WORK:-${RUNNER_TEMP:-/tmp}/crabbox-cache}   # host side of /work an
 IMAGE=${CACHE_IMAGE:-ubuntu:26.04}
 CONTAINER=crabbox-cache-build
 COLD_AFTER_DAYS=${CACHE_COLD_AFTER_DAYS:-7}
+# Also start cold when the cache this build would stand on has a target-build archive this large. Each
+# incremental cache carries the units earlier pushes compiled and no later one uses, so the archive grows
+# with every push (pack-cache.sh prunes target/debug/incremental, not these). pack-cache.sh refuses an
+# archive of 5 GB, the most a presigned PUT takes: on 2026-12-03, 21 hours and some 30 caches into a
+# chain, target-build went from 4.84 GB to 5.16 GB in one push, and no cache was published for any push
+# after it. One push has added up to 0.3 GB, so the line is drawn 0.5 GB below the limit.
+COLD_ABOVE_BYTES=${CACHE_COLD_ABOVE_BYTES:-4500000000}
 s3=s3://$CRABBOX_CACHE_BUCKET
 
 die() { echo "ci-cache: $*" >&2; exit 1; }
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # epoch <YYYY-MM-DDTHH:MM:SSZ>: seconds since 1970, with GNU date (the runner) or BSD date (a laptop).
 epoch() { date -u -d "$1" +%s 2>/dev/null || date -j -u -f %Y-%m-%dT%H:%M:%SZ "$1" +%s; }
+
+# archive_too_large <cache prefix>: prints why the next cache must start cold when that cache's
+# target-build archive has reached COLD_ABOVE_BYTES, and nothing otherwise (or when its size cannot be read).
+archive_too_large() {
+  local size
+  size=$(aws s3api head-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" \
+    --key "$1/target-build.tar.zst" --query ContentLength --output text 2>/dev/null) || size=0
+  case $size in '' | *[!0-9]*) size=0 ;; esac
+  [ "$size" -lt "$COLD_ABOVE_BYTES" ] ||
+    echo "the previous cache's target-build archive is $size bytes, within reach of the 5 GB one upload takes"
+}
 
 plan() {
   local commit current reason="" age
@@ -55,6 +73,7 @@ plan() {
     age=$(($(date -u +%s) - $(epoch "$(json_field "$current" cold_built_at)")))
     [ "$age" -lt $((COLD_AFTER_DAYS * 86400)) ] ||
       reason="the chain of incremental caches started $((age / 86400)) days ago"
+    [ -n "$reason" ] || reason=$(archive_too_large "$(json_field "$current" prefix)")
   fi
   echo "prefix=$CRABBOX_CACHE_ROOT/$(date -u +%Y%m%dT%H%M%SZ)-${commit:0:9}"
   if [ -n "$reason" ]; then
