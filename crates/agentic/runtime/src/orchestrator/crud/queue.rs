@@ -7,7 +7,7 @@ use sea_orm::{
     Statement,
 };
 
-use crate::lifecycle::crud::now;
+use super::now;
 use crate::orchestrator::entity::task_queue;
 
 pub use agentic_core::airconductor::TaskScope;
@@ -792,7 +792,7 @@ pub static TASKS_DEAD_LETTERED: AtomicU64 = AtomicU64::new(0);
 /// dead letter fails.
 pub async fn reap_stale_tasks(
     db: &DatabaseConnection,
-    observers: &crate::lifecycle::run_observers::RunObservers,
+    observers: &agentic_core::run_observers::RunObservers,
 ) -> Result<ReapOutcome, DbErr> {
     use sea_orm::{ConnectionTrait, DatabaseBackend, FromQueryResult, Statement, TransactionTrait};
 

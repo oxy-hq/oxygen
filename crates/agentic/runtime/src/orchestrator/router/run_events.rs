@@ -9,7 +9,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use crate::lifecycle::remote_wake::RunEventWaker;
+use agentic_core::airconductor::RunEventWaker;
 
 pub(super) struct RunEventFanout {
     waker: RwLock<Option<Arc<dyn RunEventWaker>>>,

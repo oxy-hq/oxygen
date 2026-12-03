@@ -7,7 +7,7 @@ use agentic_core::run_ledger::{LedgerChildRun, LedgerSuspend};
 use serde_json::json;
 
 use crate::crud;
-use crate::lifecycle::state::RunStatus;
+use agentic_core::run_ledger::RunStatus;
 
 use super::{ChildResult, Coordinator, TaskNode, TaskStatus, source_type_for_spec};
 

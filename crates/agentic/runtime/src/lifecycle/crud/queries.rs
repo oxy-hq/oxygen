@@ -69,10 +69,7 @@ pub async fn get_runs_by_thread(
 pub async fn thread_has_live_run(db: &DatabaseConnection, thread_id: Uuid) -> Result<bool, DbErr> {
     let live = run::Entity::find()
         .filter(run::Column::ThreadId.eq(thread_id))
-        .filter(
-            run::Column::TaskStatus
-                .is_in(crate::orchestrator::crud::recovery::PENDING_GLOBAL_STATUSES),
-        )
+        .filter(run::Column::TaskStatus.is_in(agentic_core::airconductor::PENDING_GLOBAL_STATUSES))
         .count(db)
         .await?;
     Ok(live > 0)

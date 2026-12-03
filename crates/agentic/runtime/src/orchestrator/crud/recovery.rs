@@ -1,34 +1,15 @@
 //! Resume enumeration for the `agentic_runs` table.
 
+use agentic_core::airconductor::DRIVER_LEASE_TTL_SECS;
 use agentic_core::run_ledger::RunLedgerTx;
 use agentic_core::task_queue::TaskQueue;
-use sea_orm::sea_query::Expr;
-use sea_orm::{ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
+use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
-use crate::lifecycle::crud::DRIVER_LEASE_TTL_SECS;
-use crate::lifecycle::entity::run;
 use crate::orchestrator::task_queue::{DurableTaskQueue, queue_db_err};
 use crate::run_ledger::{DurableRunLedger, ledger_db_err};
 
-/// The non-terminal statuses the driver loops' poll selects on.
-///
-/// **Coupled to `idx_agentic_runs_pending_global`**, the partial index that
-/// makes that poll cheap (`migration::AddPendingGlobalRunsIndex`). Postgres only
-/// uses a partial index when it can prove the query implies the index
-/// predicate, so a status added or removed here without a matching *new*
-/// migration silently drops the index and returns the poll to a full index scan
-/// — 17ms per execution at ~13/second, which is the shape of the 2026-09-01
-/// outage. A shipped migration cannot be edited, so the coupling is enforced by
-/// `migration`'s `pending_global_index_covers_every_polled_status` test.
-pub const PENDING_GLOBAL_STATUSES: [&str; 6] = [
-    "running",
-    "delegating",
-    "waiting_on_child",
-    "waiting_on_children",
-    "needs_resume",
-    "shutdown",
-];
+pub use agentic_core::airconductor::PENDING_GLOBAL_STATUSES;
 
 /// Render [`PENDING_GLOBAL_STATUSES`] as the body of a SQL `IN (...)` list.
 pub fn pending_global_status_sql() -> String {
@@ -81,66 +62,6 @@ fn unclaimed_secs_sql(queued: &str, ttl: &str) -> String {
                   THEN r.driver_heartbeat_at + make_interval(secs => {ttl}) END \
          ))))::bigint AS unclaimed_secs"
     )
-}
-
-/// Find root runs that are still active (not terminal) for restart recovery.
-pub async fn get_active_root_runs(db: &DatabaseConnection) -> Result<Vec<run::Model>, DbErr> {
-    run::Entity::find()
-        .filter(run::Column::ParentRunId.is_null())
-        .filter(run::Column::TaskStatus.is_in([
-            "running",
-            "suspended_human",
-            "waiting_on_child",
-            "waiting_on_children",
-        ]))
-        .all(db)
-        .await
-}
-
-/// Find root runs that are resumable after a server restart.
-///
-/// Includes tasks marked `"shutdown"` (graceful shutdown — always resumable)
-/// and `"needs_resume"` (crash recovery — best effort).
-///
-/// Excludes runs a *live* driver already owns: a run is only resumable if it
-/// is unleased or its driver lease has gone stale past
-/// [`DRIVER_LEASE_TTL_SECS`] (on the database clock). Every driver takes that
-/// lease — recovery in `recover_single_run`, a direct drive through
-/// [`crate::lifecycle::driver_lease::hold_direct_drive_lease`] — so this is the
-/// whole liveness test: a run a peer process is driving right now is never
-/// selected, whichever process asks. The flip side is that a driver which died
-/// moments ago is still "live" for up to the TTL, which is why the startup
-/// pass (`oxy-app`'s `StartupPass::Run`) runs once more after the TTL.
-///
-/// `workspace_id` — when `Some`, only return runs owned by that workspace.
-/// Cloud-mode startup recovery iterates per workspace and passes the
-/// current workspace id; local mode passes `None` (the single workspace
-/// is identified by the nil UUID and every other row would also be nil).
-pub async fn get_resumable_root_runs(
-    db: &DatabaseConnection,
-    workspace_id: Option<Uuid>,
-) -> Result<Vec<run::Model>, DbErr> {
-    let mut query = run::Entity::find()
-        .filter(run::Column::ParentRunId.is_null())
-        .filter(run::Column::TaskStatus.is_in([
-            "running",
-            "awaiting_input",
-            "delegating",
-            "needs_resume",
-            "shutdown",
-        ]))
-        .filter(
-            Condition::any()
-                .add(run::Column::DriverId.is_null())
-                .add(run::Column::DriverHeartbeatAt.is_null())
-                .add(Expr::cust(format!(
-                    "driver_heartbeat_at < now() - make_interval(secs => {DRIVER_LEASE_TTL_SECS})"
-                ))),
-        );
-    if let Some(ws) = workspace_id {
-        query = query.filter(run::Column::WorkspaceId.eq(ws));
-    }
-    query.all(db).await
 }
 
 // ── Stranded-run selection ───────────────────────────────────────────────────
@@ -473,7 +394,7 @@ pub async fn retire_run(
     db: &DatabaseConnection,
     run_id: &str,
     reason: &str,
-    observers: &crate::lifecycle::run_observers::RunObservers,
+    observers: &agentic_core::run_observers::RunObservers,
 ) -> Result<(), DbErr> {
     retire_run_with_message(db, run_id, &format!("recovery failed: {reason}"), observers).await
 }
@@ -484,7 +405,7 @@ async fn retire_run_with_message(
     db: &DatabaseConnection,
     run_id: &str,
     error_message: &str,
-    observers: &crate::lifecycle::run_observers::RunObservers,
+    observers: &agentic_core::run_observers::RunObservers,
 ) -> Result<(), DbErr> {
     use sea_orm::TransactionTrait;
 

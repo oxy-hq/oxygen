@@ -173,7 +173,7 @@ fn ttl_days_from_env(var: &str, default: Option<Duration>) -> Option<Duration> {
 pub fn start(
     db: DatabaseConnection,
     router: Arc<dyn TaskRouter>,
-    observers: crate::lifecycle::run_observers::RunObservers,
+    observers: agentic_core::run_observers::RunObservers,
 ) -> CancellationToken {
     start_with_options(db, router, BackgroundJobsOptions::default(), observers)
 }
@@ -183,7 +183,7 @@ pub fn start_with_options(
     db: DatabaseConnection,
     router: Arc<dyn TaskRouter>,
     options: BackgroundJobsOptions,
-    observers: crate::lifecycle::run_observers::RunObservers,
+    observers: agentic_core::run_observers::RunObservers,
 ) -> CancellationToken {
     let cancel = CancellationToken::new();
     let task_cancel = cancel.clone();
@@ -271,7 +271,7 @@ pub fn start_with_options(
 )]
 async fn run_reaper_cycle(
     db: &DatabaseConnection,
-    observers: &crate::lifecycle::run_observers::RunObservers,
+    observers: &agentic_core::run_observers::RunObservers,
 ) {
     match crud::reap_stale_tasks(db, observers).await {
         Ok(outcome) => {

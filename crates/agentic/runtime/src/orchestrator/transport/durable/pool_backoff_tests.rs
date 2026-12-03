@@ -47,7 +47,7 @@ async fn retired_transport_returns_none_without_touching_the_db() {
     let t = DurableTransport::new_scoped(
         DatabaseConnection::default(),
         "root".into(),
-        &crate::state::RunObservers::none(),
+        &agentic_core::run_observers::RunObservers::none(),
     );
     t.retire_worker_loop();
     assert!(
@@ -66,7 +66,7 @@ async fn retirement_is_the_only_exit() {
     let t = DurableTransport::new_scoped(
         DatabaseConnection::default(),
         "root".into(),
-        &crate::state::RunObservers::none(),
+        &agentic_core::run_observers::RunObservers::none(),
     );
     assert!(
         tokio::time::timeout(Duration::from_millis(200), t.recv_assignment())
@@ -94,12 +94,12 @@ fn co_located_transports_desynchronise() {
     let a = DurableTransport::with_config(
         DatabaseConnection::default(),
         Duration::from_secs(1),
-        &crate::state::RunObservers::none(),
+        &agentic_core::run_observers::RunObservers::none(),
     );
     let b = DurableTransport::with_config(
         DatabaseConnection::default(),
         Duration::from_secs(1),
-        &crate::state::RunObservers::none(),
+        &agentic_core::run_observers::RunObservers::none(),
     );
     assert_eq!(
         a.worker_id, b.worker_id,

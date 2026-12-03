@@ -55,7 +55,7 @@ pub async fn fail_dead_lettered_run(
     db: &DatabaseConnection,
     task_id: &str,
     error: &str,
-    observers: &crate::lifecycle::run_observers::RunObservers,
+    observers: &agentic_core::run_observers::RunObservers,
 ) -> Result<DeadLetterRun, DbErr> {
     // The run record's own writes, through its ledger (domain AC1b): the
     // guarded statement and the wake of the run's streams are the runtime's.
@@ -88,7 +88,7 @@ pub(super) async fn end_reaped_run(
     db: &DatabaseConnection,
     task_id: &str,
     claims: i32,
-    observers: &crate::lifecycle::run_observers::RunObservers,
+    observers: &agentic_core::run_observers::RunObservers,
 ) {
     let error = reaper_dead_letter_message(claims);
     match fail_dead_lettered_run(db, task_id, &error, observers).await {

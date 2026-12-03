@@ -15,6 +15,7 @@ pub mod boot_cleanup;
 pub mod events;
 pub mod guarded;
 pub mod queries;
+pub mod root_runs;
 pub mod runs;
 pub mod suspension;
 mod system_sources;
@@ -37,6 +38,7 @@ pub use queries::{
     get_thread_history_with_events, list_active_runs, list_recent_runs, list_runs_filtered,
     llm_usage_for_run, llm_usage_for_runs, runs_in_workspace, thread_has_live_run,
 };
+pub use root_runs::{get_active_root_runs, get_resumable_root_runs};
 pub use runs::{
     heartbeat_driver, insert_run, insert_run_with_parent, insert_run_with_schedule,
     is_cancel_requested, load_task_tree, load_task_tree_in_workspace, merge_run_metadata,
@@ -59,12 +61,7 @@ pub fn now() -> chrono::DateTime<chrono::FixedOffset> {
     chrono::Utc::now().fixed_offset()
 }
 
-/// How long a driver lease (`agentic_runs.driver_id` /
-/// `driver_heartbeat_at`) is honored without a heartbeat before another
-/// driver may steal it. The driving loop must heartbeat well inside this
-/// window (Task 6 owns the ticker). Gates recovery selection so a periodic
-/// loop cannot double-drive a run a live driver already owns.
-pub const DRIVER_LEASE_TTL_SECS: i64 = 90;
+pub use agentic_core::airconductor::DRIVER_LEASE_TTL_SECS;
 
 /// Derive the user-facing status from the internal task_status.
 /// Used by the API serialization layer — NOT stored in DB.

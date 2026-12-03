@@ -4,7 +4,7 @@ use agentic_core::run_ledger::Transition;
 use agentic_core::transport::WorkerMessage;
 
 use crate::crud;
-use crate::lifecycle::state::RunStatus;
+use agentic_core::run_ledger::RunStatus;
 
 use super::terminal_write::{TerminalWriteTarget, write_terminal};
 use super::{ChildResult, Coordinator, LoopAction, TaskStatus};

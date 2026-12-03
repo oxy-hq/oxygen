@@ -148,6 +148,32 @@ pub const HEARTBEAT_INTERVAL: std::time::Duration = std::time::Duration::from_se
 /// on a domain crate, so the assertion lives in `agentic-pipeline`.
 pub const DEFAULT_SUSPEND_TIMEOUT: Duration = Duration::from_secs(4 * 60 * 60); // 4h
 
+/// The non-terminal statuses the driver loops' poll selects on.
+///
+/// **Coupled to `idx_agentic_runs_pending_global`**, the partial index that
+/// makes that poll cheap (agentic-runtime's `migration::AddPendingGlobalRunsIndex`). Postgres only
+/// uses a partial index when it can prove the query implies the index
+/// predicate, so a status added or removed here without a matching *new*
+/// migration silently drops the index and returns the poll to a full index scan
+/// — 17ms per execution at ~13/second, which is the shape of the 2026-09-01
+/// outage. A shipped migration cannot be edited, so the coupling is enforced by
+/// agentic-runtime `migration`'s `pending_global_index_covers_every_polled_status` test.
+pub const PENDING_GLOBAL_STATUSES: [&str; 6] = [
+    "running",
+    "delegating",
+    "waiting_on_child",
+    "waiting_on_children",
+    "needs_resume",
+    "shutdown",
+];
+
+/// How long a driver lease (`agentic_runs.driver_id` /
+/// `driver_heartbeat_at`) is honored without a heartbeat before another
+/// driver may steal it. The driving loop must heartbeat well inside this
+/// window (Task 6 owns the ticker). Gates recovery selection so a periodic
+/// loop cannot double-drive a run a live driver already owns.
+pub const DRIVER_LEASE_TTL_SECS: i64 = 90;
+
 /// The Postgres NOTIFY channel an append to `agentic_run_events` rings, with
 /// the run id as its payload. agentic-runtime's event write rings it; the
 /// orchestrator's router listens on it beside its task channel.

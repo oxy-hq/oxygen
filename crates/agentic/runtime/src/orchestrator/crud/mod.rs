@@ -36,8 +36,14 @@ pub use queue_stats::{
 };
 pub use recovery::{
     LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, StuckRun, find_pending_global_runs,
-    find_stuck_runs, get_active_root_runs, get_resumable_root_runs, retire_run,
+    find_stuck_runs, retire_run,
 };
 pub use retry::{
     RetryState, cancel_waiting_retry, final_failure_message, requeue_failed_attempt, retry_state,
 };
+
+/// The queue's clock for the timestamps it writes: the same wall clock the run
+/// ledger uses, defined here so the queue names nothing of the ledger's crud.
+pub fn now() -> chrono::DateTime<chrono::FixedOffset> {
+    chrono::Utc::now().fixed_offset()
+}

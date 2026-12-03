@@ -7,7 +7,7 @@ use agentic_core::run_ledger::LedgerEvent;
 use serde_json::{Value, json};
 
 use crate::crud;
-use crate::lifecycle::state::RunStatus;
+use agentic_core::run_ledger::RunStatus;
 
 use super::child_guard::admit_child_result;
 use super::{ChildResult, Coordinator, TaskStatus};

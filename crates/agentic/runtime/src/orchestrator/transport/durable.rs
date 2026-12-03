@@ -52,7 +52,7 @@ pub struct DurableTransport {
     db: DatabaseConnection,
     /// Told of each root run this transport's dead letters and reaper fail
     /// (domain AC0b). Required: the host's, or `RunObservers::none()`.
-    observers: crate::lifecycle::run_observers::RunObservers,
+    observers: agentic_core::run_observers::RunObservers,
     /// Unique identifier for this worker process.
     worker_id: String,
 
@@ -324,7 +324,7 @@ impl DurableTransport {
     /// enqueues wake workers within milliseconds.
     pub fn new(
         db: DatabaseConnection,
-        observers: &crate::lifecycle::run_observers::RunObservers,
+        observers: &agentic_core::run_observers::RunObservers,
     ) -> Arc<Self> {
         Self::with_config(db, DEFAULT_POLL_INTERVAL, observers)
     }
@@ -333,7 +333,7 @@ impl DurableTransport {
     pub fn with_config(
         db: DatabaseConnection,
         poll_interval: Duration,
-        observers: &crate::lifecycle::run_observers::RunObservers,
+        observers: &agentic_core::run_observers::RunObservers,
     ) -> Arc<Self> {
         Self::with_config_and_root(db, poll_interval, None, Arc::new(NoopTaskRouter), observers)
     }
@@ -347,7 +347,7 @@ impl DurableTransport {
     pub fn new_scoped(
         db: DatabaseConnection,
         root_task_id: String,
-        observers: &crate::lifecycle::run_observers::RunObservers,
+        observers: &agentic_core::run_observers::RunObservers,
     ) -> Arc<Self> {
         Self::with_config_and_root(
             db,
@@ -370,7 +370,7 @@ impl DurableTransport {
         db: DatabaseConnection,
         router: Arc<dyn TaskRouter>,
         root_task_id: Option<String>,
-        observers: &crate::lifecycle::run_observers::RunObservers,
+        observers: &agentic_core::run_observers::RunObservers,
     ) -> Arc<Self> {
         Self::with_config_and_root(db, DEFAULT_POLL_INTERVAL, root_task_id, router, observers)
     }
@@ -380,7 +380,7 @@ impl DurableTransport {
         poll_interval: Duration,
         task_id_root: Option<String>,
         router: Arc<dyn TaskRouter>,
-        observers: &crate::lifecycle::run_observers::RunObservers,
+        observers: &agentic_core::run_observers::RunObservers,
     ) -> Arc<Self> {
         let (message_tx, message_rx) = mpsc::channel(1024);
         let worker_id = build_worker_id();

@@ -204,7 +204,11 @@ impl Coordinator {
                 TaskStatus::SuspendedHuman | TaskStatus::WaitingOnChildren { .. } => {
                     let elapsed = suspension
                         .as_ref()
-                        .and_then(|s| (crud::now() - s.started_at).to_std().ok())
+                        .and_then(|s| {
+                            (chrono::Utc::now().fixed_offset() - s.started_at)
+                                .to_std()
+                                .ok()
+                        })
                         .unwrap_or_default()
                         .min(DEFAULT_SUSPEND_TIMEOUT);
                     Some(

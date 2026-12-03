@@ -2085,7 +2085,7 @@ mod tests {
     /// shipped one.
     #[test]
     fn pending_global_index_covers_every_polled_status() {
-        use crate::orchestrator::crud::recovery::PENDING_GLOBAL_STATUSES;
+        use agentic_core::airconductor::PENDING_GLOBAL_STATUSES;
 
         for status in PENDING_GLOBAL_STATUSES {
             assert!(
@@ -2141,7 +2141,7 @@ mod tests {
 /// The **frozen** DDL for this migration.
 ///
 /// A shipped migration cannot be edited, so this literal is deliberately a
-/// duplicate of `crud::recovery::PENDING_GLOBAL_STATUSES` rather than derived
+/// duplicate of `agentic_core::airconductor::PENDING_GLOBAL_STATUSES` rather than derived
 /// from it: deriving would let the index silently change shape for databases
 /// that already ran it. The duplication is held honest by
 /// `pending_global_index_covers_every_polled_status` — change the statuses the

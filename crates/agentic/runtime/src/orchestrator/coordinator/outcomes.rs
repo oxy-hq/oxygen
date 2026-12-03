@@ -5,7 +5,7 @@ use agentic_core::run_ledger::{LedgerEvent, Transition};
 use serde_json::{Value, json};
 
 use crate::crud;
-use crate::lifecycle::state::RunStatus;
+use agentic_core::run_ledger::RunStatus;
 
 use super::policy::{CompletionAction, CompletionContext};
 use super::terminal_write::{TerminalWriteTarget, write_terminal};

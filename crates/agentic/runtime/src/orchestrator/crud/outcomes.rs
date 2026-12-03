@@ -9,7 +9,7 @@ use sea_orm::{
     TransactionTrait,
 };
 
-use crate::lifecycle::crud::now;
+use super::now;
 use crate::orchestrator::entity::task_outcome;
 use crate::orchestrator::task_queue::{DurableTaskQueue, queue_db_err};
 use crate::run_ledger::{DurableRunLedger, ledger_db_err};

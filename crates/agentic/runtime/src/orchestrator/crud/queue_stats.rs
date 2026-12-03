@@ -65,7 +65,7 @@ pub async fn get_queue_stats(
     workspace_id: uuid::Uuid,
 ) -> Result<QueueStats, DbErr> {
     // One predicate for all three statements, over the `r` they all join.
-    let customers_own = crate::lifecycle::crud::visibility::customer_run_sql("r.");
+    let customers_own = agentic_core::customer_runs::customer_run_sql("r.");
     let scope = format!(
         "FROM agentic_task_queue q \
          INNER JOIN agentic_runs r ON r.id = q.run_id \

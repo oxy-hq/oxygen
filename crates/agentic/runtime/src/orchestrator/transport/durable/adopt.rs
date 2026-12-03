@@ -1,10 +1,10 @@
 //! A driver taking back the claim of a task that is parked, not runnable.
 
+use agentic_core::airconductor::HEARTBEAT_INTERVAL;
 use agentic_core::transport::{TransportError, WorkerTransport};
 
 use super::DurableTransport;
 use crate::orchestrator::crud;
-use crate::orchestrator::worker::HEARTBEAT_INTERVAL;
 
 impl DurableTransport {
     /// Hold the `queued` task `task_id` as this process's claim, and start the

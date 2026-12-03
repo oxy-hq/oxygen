@@ -13,9 +13,9 @@ use std::sync::Arc;
 use agentic_core::run_ledger::{RunLedger, RunWakes};
 use sea_orm::DatabaseConnection;
 
-use crate::lifecycle::run_observers::RunObservers;
 use crate::lifecycle::state::RuntimeState;
 use crate::run_ledger::{DurableRunLedger, DurableRunWakes};
+use agentic_core::run_observers::RunObservers;
 
 /// The coordinator's view of the run record.
 #[derive(Clone)]
