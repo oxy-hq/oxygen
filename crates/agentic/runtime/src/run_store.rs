@@ -2,19 +2,38 @@
 //! [`RunStore`] port (domain R7), over `agentic_runs` and
 //! `agentic_task_queue` and `agentic_run_events`.
 //!
-//! Stateless: the connection comes with each call. The pipeline builds it into
+//! The connection comes with each call; the queue entry is read through the
+//! kernel `TaskQueue` port the composition hands in (domain AC1e-0c-2), so
+//! this names none of the queue's code. The pipeline builds it into
 //! [`crate::agentic_state::AgenticState`], where a surface hands it to a
 //! domain as a required value.
 
+use std::sync::Arc;
+
 use agentic_core::run_store::{QueueState, RunEvent, RunState, RunStore, RunStoreError};
+use agentic_core::task_queue::TaskQueue;
 use sea_orm::{DatabaseConnection, DbErr};
 
 use crate::lifecycle::crud::{get_all_events, get_run};
-use crate::orchestrator::crud::queue::get_queue_entry;
 
 /// Reads a run's row, its root task's queue entry and its events.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct DurableRunStore;
+#[derive(Clone)]
+pub struct DurableRunStore {
+    queue: Arc<dyn TaskQueue<DatabaseConnection>>,
+}
+
+impl DurableRunStore {
+    /// `queue` reads the run's root task entry.
+    pub fn new(queue: Arc<dyn TaskQueue<DatabaseConnection>>) -> Self {
+        Self { queue }
+    }
+}
+
+impl std::fmt::Debug for DurableRunStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DurableRunStore").finish_non_exhaustive()
+    }
+}
 
 fn fail(run_id: &str) -> impl FnOnce(DbErr) -> RunStoreError + '_ {
     move |e| RunStoreError {
@@ -43,9 +62,19 @@ impl RunStore<DatabaseConnection> for DurableRunStore {
         db: &DatabaseConnection,
         run_id: &str,
     ) -> Result<Option<QueueState>, RunStoreError> {
-        let entry = get_queue_entry(db, run_id).await.map_err(fail(run_id))?;
+        // A stored status no `QueueStatus` names is an error here, where the
+        // raw row used to pass it through; only a writer outside the queue's
+        // code could store one (domain AC1e-0c-2).
+        let entry = self
+            .queue
+            .entry(db, run_id)
+            .await
+            .map_err(|e| RunStoreError {
+                run_id: run_id.to_string(),
+                source: Box::new(e),
+            })?;
         Ok(entry.map(|q| QueueState {
-            queue_status: q.queue_status,
+            queue_status: q.status.as_str().to_string(),
         }))
     }
 

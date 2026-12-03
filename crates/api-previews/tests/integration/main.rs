@@ -75,7 +75,11 @@ pub(crate) fn preview_runs_ports() -> oxy_previews::queue::PreviewRuns {
     oxy_previews::queue::PreviewRuns {
         queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
         control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl::new(
-            agentic_runtime::state::RunObservers::none(),
+            agentic_runtime::crud::RetirePorts::new(
+                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+                std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+                agentic_runtime::state::RunObservers::none(),
+            ),
         )),
     }
 }

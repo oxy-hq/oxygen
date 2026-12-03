@@ -12,9 +12,11 @@ use crate::preview_routes::fixture::{BRANCH, exec};
 
 /// The runtime's `RunControl`, telling nobody of the runs it retires.
 fn control() -> agentic_runtime::run_control::DurableRunControl {
-    agentic_runtime::run_control::DurableRunControl::new(
+    agentic_runtime::run_control::DurableRunControl::new(agentic_runtime::crud::RetirePorts::new(
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
         agentic_runtime::state::RunObservers::none(),
-    )
+    ))
 }
 
 async fn overdue_sample(fx: &crate::preview_routes::fixture::Fx, minutes: i64) -> String {

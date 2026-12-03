@@ -13,14 +13,15 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
+use agentic_core::run_queue::RunQueue;
 use agentic_core::run_store::RunStore;
 use async_trait::async_trait;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use tokio_util::sync::CancellationToken;
 
 use crate::lifecycle::event_registry::EventRegistry;
 use crate::lifecycle::state::RuntimeState;
-use crate::orchestrator::router::{NoopTaskRouter, TaskRouter};
+use agentic_core::task_router::TaskRouter;
 
 /// Who owns a conversation thread, and which workspace it belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,11 +91,10 @@ pub struct AgenticState {
     pub db: DatabaseConnection,
     pub thread_owner: Arc<dyn ThreadOwnerLookup>,
     /// Cross-process wake source for worker claim loops. In production
-    /// this is a [`crate::orchestrator::router::PostgresTaskRouter`] sharing
-    /// one LISTEN connection across all runs on this instance; in tests
-    /// or when the listener can't be wired (e.g. IAM auth mode without
-    /// credential refresh), this falls back to [`NoopTaskRouter`] and
-    /// workers rely solely on the 10s backstop poll.
+    /// this is a `PostgresTaskRouter` sharing one LISTEN connection across
+    /// all runs on this instance; in tests or when the listener can't be
+    /// wired (e.g. IAM auth mode without credential refresh), it is the no-op
+    /// router and workers rely solely on the 10s backstop poll.
     pub router: Arc<dyn TaskRouter>,
     /// Whether a qualifying chat start (`queued_run::ChatAdmission`) and a
     /// requester's agentic-workflow start (`queued_run::AutomationAdmission`) go
@@ -111,6 +111,10 @@ pub struct AgenticState {
     /// read back their check functions' runs through it. Required: the pipeline
     /// passes the runtime's adapter (`crate::run_store::DurableRunStore`).
     pub run_store: Arc<dyn RunStore<DatabaseConnection>>,
+    /// How a route records a root run and queues its task in one transaction
+    /// (the kernel `RunQueue` port): the airway backfill routes queue their
+    /// range through it (domain AC1e-0c-2).
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
 }
 
 /// The host's ports an [`AgenticState`] takes, all required: one value so the
@@ -122,6 +126,11 @@ pub struct AgenticHostPorts {
     /// Who the state's runs report to when they end or stop for input
     /// (domain AC0b): the host's, or `RunObservers::none()`.
     pub observers: crate::lifecycle::run_observers::RunObservers,
+    /// The cross-process wake the state starts with ([`AgenticState::router`]),
+    /// handed in by the composition (domain AC1e-0c-2).
+    pub router: Arc<dyn TaskRouter>,
+    /// The kernel `RunQueue` port's adapter ([`AgenticState::run_queue`]).
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
 }
 
 impl AgenticState {
@@ -138,6 +147,8 @@ impl AgenticState {
             thread_owner,
             run_store,
             observers,
+            router,
+            run_queue,
         } = ports;
         Self {
             runtime: Arc::new(RuntimeState::new(&observers)),
@@ -145,14 +156,15 @@ impl AgenticState {
             shutdown_token,
             db,
             thread_owner,
-            router: Arc::new(NoopTaskRouter),
+            router,
             queued_starts: false,
             run_store,
+            run_queue,
         }
     }
 
-    /// Replace the default no-op router with a real (typically Postgres)
-    /// router. Production app boot calls this after constructing the
+    /// Replace the router the state was built with by a real (typically
+    /// Postgres) router. Production app boot calls this after constructing the
     /// router from env config.
     pub fn with_router(mut self, router: Arc<dyn TaskRouter>) -> Self {
         self.router = router;

@@ -9,8 +9,8 @@
 
 use agentic_core::delegation::TaskSpec;
 use agentic_core::run_queue::{NewRootRun, RunQueue};
+use sea_orm::DatabaseTransaction;
 
-use crate::run_queue::DurableRunQueue;
 use chrono::{DateTime, Datelike, Duration, FixedOffset, Months, TimeZone, Utc};
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
@@ -174,9 +174,10 @@ pub struct BackfillRangeTask {
 }
 
 /// Record a run for `task` in `workspace_id` and queue it for the worker fleet,
-/// in one transaction. Returns the run id.
+/// in one transaction, through `queue`. Returns the run id.
 pub async fn enqueue_backfill_range(
     db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     task: BackfillRangeTask,
 ) -> Result<String, DbErr> {
@@ -193,7 +194,7 @@ pub async fn enqueue_backfill_range(
     // (domain R5): the same two writes in one transaction, by the one writer
     // of that pair.
     let txn = db.begin().await?;
-    DurableRunQueue
+    queue
         .submit_root(
             &txn,
             NewRootRun {

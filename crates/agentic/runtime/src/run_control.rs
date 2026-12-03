@@ -3,19 +3,15 @@
 //! `agentic_task_queue`.
 //!
 //! The connection comes with each call, so the composition root builds it
-//! with no database handle, only the [`RunObservers`] a retire tells, and
-//! hands it to a domain as a required value.
-
-use std::sync::Arc;
+//! with no database handle, only the [`RetirePorts`] a retire writes through
+//! (the queue's and the run ledger's, and the observers it tells), and hands
+//! it to a domain as a required value.
 
 use agentic_core::run_control::{RunControl, RunControlError};
 use sea_orm::{DatabaseConnection, DbErr};
 
 use crate::lifecycle::crud::request_cancel;
-use crate::lifecycle::run_observers::RunObservers;
-use crate::orchestrator::crud::recovery::{RetirePorts, retire_run};
-use crate::orchestrator::task_queue::DurableTaskQueue;
-use crate::run_ledger::DurableRunLedger;
+use crate::run_retire::{RetirePorts, retire_run};
 
 /// Stops a run: the cross-process cancel request, and the retire.
 #[derive(Debug, Clone)]
@@ -24,16 +20,10 @@ pub struct DurableRunControl {
 }
 
 impl DurableRunControl {
-    /// `observers` is told of each run this control retires.
-    ///
-    /// The retire's ports are the durable adapters, built here until the
-    /// control takes them injected (domain AC1e-0c-2).
-    pub fn new(observers: RunObservers) -> Self {
-        let retire = RetirePorts::new(
-            Arc::new(DurableTaskQueue),
-            Arc::new(DurableRunLedger),
-            observers,
-        );
+    /// A retire writes through `retire`, whose observers are told of each run
+    /// this control retires. The composition builds it from the adapters
+    /// (domain AC1e-0c-2).
+    pub fn new(retire: RetirePorts) -> Self {
         Self { retire }
     }
 }

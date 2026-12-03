@@ -252,7 +252,9 @@ async fn fail_as_the_boot_sweep_does(db: &DatabaseConnection, run_id: Uuid) {
 async fn poll(db: &DatabaseConnection, run_id: Uuid) -> proc_run::Model {
     reconcile_abandoned(
         db,
-        &agentic_runtime::run_store::DurableRunStore,
+        &agentic_runtime::run_store::DurableRunStore::new(std::sync::Arc::new(
+            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        )),
         row(db, run_id).await,
     )
     .await

@@ -438,7 +438,7 @@ pub async fn chunked_backfill(
         range_id,
         resume: false,
     };
-    if let Err(e) = enqueue_backfill_range(&state.db, workspace_id, task).await {
+    if let Err(e) = enqueue_backfill_range(&state.db, &*state.run_queue, workspace_id, task).await {
         tracing::error!(%e, pipeline_ref = %body.pipeline_ref, %range_id, "chunked backfill: enqueue failed");
         return (StatusCode::INTERNAL_SERVER_ERROR, format!("backfill: {e}")).into_response();
     }
@@ -489,7 +489,9 @@ pub async fn airway_resume(
         range_id,
         resume: true,
     };
-    if let Err(e) = enqueue_backfill_range(&state.db, platform.workspace_id(), task).await {
+    if let Err(e) =
+        enqueue_backfill_range(&state.db, &*state.run_queue, platform.workspace_id(), task).await
+    {
         tracing::error!(%e, %range_id, "airway resume: enqueue failed");
         return (StatusCode::INTERNAL_SERVER_ERROR, format!("resume: {e}")).into_response();
     }

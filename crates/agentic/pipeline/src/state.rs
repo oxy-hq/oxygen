@@ -36,7 +36,13 @@ pub fn new_agentic_state(
         agentic_runtime::agentic_state::AgenticHostPorts {
             thread_owner,
             // The runtime's adapter of the kernel `RunStore` port (domain R7).
-            run_store: Arc::new(agentic_runtime::run_store::DurableRunStore),
+            run_store: Arc::new(agentic_runtime::run_store::DurableRunStore::new(Arc::new(
+                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            ))),
+            // No cross-process wake until the host binds its own
+            // (`AgenticState::with_router`).
+            router: agentic_runtime::router::noop_router(),
+            run_queue: Arc::new(agentic_runtime::run_queue::DurableRunQueue),
             observers,
         },
     )

@@ -317,16 +317,6 @@ impl RunLedgerTx<DatabaseTransaction> for DurableRunLedger {
     }
 }
 
-/// A ledger error back as the store's own, for a caller that still answers in
-/// `DbErr`: the `DbErr` the adapter wrapped when there is one (so a caller
-/// still tells a missing row from any other failure), its text otherwise.
-pub(crate) fn ledger_db_err(e: LedgerError) -> DbErr {
-    match e.source.downcast::<DbErr>() {
-        Ok(db_err) => *db_err,
-        Err(other) => DbErr::Custom(format!("run ledger, run {}: {other}", e.run_id)),
-    }
-}
-
 impl RunWakes for DurableRunWakes {
     fn notify(&self, run_id: &str) {
         self.state.notify(run_id);

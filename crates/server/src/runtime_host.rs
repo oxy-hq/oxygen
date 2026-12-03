@@ -55,7 +55,7 @@ pub fn preview_runs() -> oxy_previews::queue::PreviewRuns {
     oxy_previews::queue::PreviewRuns {
         queue: run_queue(),
         control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl::new(
-            run_observers(),
+            agentic_pipeline::drivers::retire_ports(&run_observers()),
         )),
     }
 }

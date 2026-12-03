@@ -773,9 +773,14 @@ async fn fire_schedule(
             // host-side `AppFunctionTaskExecutor` (Custom-task registry) runs
             // it under the org-owner identity, after admitting it there; this
             // arm stays entity/oxy-free (`function_schedule`).
-            crate::function_schedule::fire(db, s, trigger)
-                .await
-                .map(FireOutcome::Seeded)
+            crate::function_schedule::fire(
+                db,
+                &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                s,
+                trigger,
+            )
+            .await
+            .map(FireOutcome::Seeded)
         }
         // The per-workspace pre-aggregation cycle. Unlike `monitor_scan` /
         // `health_eval` — which the host runs inline and therefore special-cases

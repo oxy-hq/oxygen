@@ -22,7 +22,9 @@
 
 use crate::entity::schedule;
 use crate::lifecycle::crud::runs::insert_run_with_schedule;
-use sea_orm::{DatabaseConnection, TransactionTrait};
+use agentic_core::airconductor::TaskScope;
+use agentic_core::task_queue::{NewTask, TaskQueue};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait};
 
 use crate::app_function_task::{APP_FUNCTION_KIND, AppFunctionTask};
 
@@ -82,8 +84,11 @@ impl<'a> FunctionScheduleRef<'a> {
 /// Entity/oxy-free: the host's `AppFunctionTaskExecutor` resolves the app,
 /// the environment's build and whether it may run there at all. Public for
 /// `agentic_pipeline::scheduler`'s fire arm, which stays with the ticks.
+///
+/// The task is queued through `queue`, on the run row's transaction.
 pub async fn fire(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     s: &schedule::Model,
     trigger: &str,
 ) -> Result<String, String> {
@@ -120,17 +125,20 @@ pub async fn fire(
         kind: APP_FUNCTION_KIND.into(),
         payload: task.to_payload(),
     };
-    crate::crud::enqueue_task(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        task_policy(s).as_ref(),
-        crate::crud::TaskScope::Global,
-    )
-    .await
-    .map_err(|e| e.to_string())?;
+    let policy = task_policy(s);
+    let task = NewTask {
+        task_id: &run_id,
+        run_id: &run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: policy.as_ref(),
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    queue
+        .enqueue(&txn, task)
+        .await
+        .map_err(|e| crate::run_retire::queue_db_err(e).to_string())?;
     txn.commit().await.map_err(|e| e.to_string())?;
     Ok(run_id)
 }

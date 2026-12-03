@@ -33,8 +33,8 @@ pub use queue_stats::{
     DEAD_TASKS_LIMIT, QueueStats, QueueTaskRow, STALE_TASKS_LIMIT, get_queue_stats,
 };
 pub use recovery::{
-    LEASE_LIVENESS_SOURCE_TYPES, RetirePorts, STRANDED_SOURCE_TYPES, StuckRun,
-    find_pending_global_runs, find_stuck_runs, retire_run,
+    LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, StuckRun, find_pending_global_runs,
+    find_stuck_runs,
 };
 pub use retry::{
     RetryState, cancel_waiting_retry, final_failure_message, requeue_failed_attempt, retry_state,
