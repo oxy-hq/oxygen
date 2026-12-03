@@ -137,6 +137,18 @@ impl TaskStore<Rows> for InMemory {
         );
         Ok(())
     }
+
+    async fn set_status_unowned(
+        &self,
+        db: &Rows,
+        task_id: &str,
+        status: QueueStatus,
+    ) -> Result<(), QueueError> {
+        if let Some(row) = db.tasks.lock().unwrap().get_mut(task_id) {
+            row.status = status;
+        }
+        Ok(())
+    }
 }
 
 fn spec() -> TaskSpec {

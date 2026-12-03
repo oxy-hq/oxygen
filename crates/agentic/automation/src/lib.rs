@@ -75,7 +75,7 @@ pub use step_orchestrator::AutomationStepOrchestrator as WorkflowStepOrchestrato
 /// Defined in `agentic-runtime` (`automation_run::SOURCE_TYPE`), beside the
 /// run rows it tags, so the preview queue can seed an automation run without
 /// depending on this crate; re-exported here at its old path.
-pub use agentic_runtime::automation_run::SOURCE_TYPE;
+pub use agentic_core::automation_runs::SOURCE_TYPE;
 
 /// Build a [`DomainHandler`] for registering workflow events with the
 /// runtime's [`EventRegistry`].

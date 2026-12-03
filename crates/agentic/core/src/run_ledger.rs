@@ -235,6 +235,25 @@ pub struct LedgerChildEnd<'a> {
     pub error_message: Option<&'a str>,
 }
 
+/// A run's terminal write: its status, and its answer or error when given
+/// (`None` leaves the column as it is).
+#[derive(Debug, Clone, Copy)]
+pub struct LedgerTerminal<'a> {
+    pub run_id: &'a str,
+    pub task_status: &'a str,
+    pub answer: Option<&'a str>,
+    pub error: Option<&'a str>,
+}
+
+/// Events to append to a run's log, after the last one it has.
+#[derive(Debug, Clone, Copy)]
+pub struct LedgerEvents<'a> {
+    pub run_id: &'a str,
+    /// `(event_type, payload)` pairs, in order.
+    pub events: &'a [(String, Value)],
+    pub attempt: i32,
+}
+
 /// The run-record writes that join a transaction `Tx` the orchestrator holds
 /// with its own queue write, so the two commit together (domain AC1b).
 ///
@@ -249,6 +268,15 @@ pub trait RunLedgerTx<Tx: Sync>: Send + Sync {
     /// wake their streams once the caller commits. A child that already
     /// finished keeps its own outcome.
     async fn fail_tree(&self, tx: &Tx, run_id: &str, error: &str) -> Result<(), LedgerError>;
+
+    /// Write the run's terminal status (and its answer or error), and wake its
+    /// streams once the caller commits.
+    async fn set_terminal(&self, tx: &Tx, end: LedgerTerminal<'_>) -> Result<(), LedgerError>;
+
+    /// Append `events` to the run's log after the highest `seq` it has, in one
+    /// insert that also wakes the run's streams once the caller commits.
+    /// Nothing is written for no events.
+    async fn append_events(&self, tx: &Tx, events: LedgerEvents<'_>) -> Result<(), LedgerError>;
 }
 
 /// What the orchestrator tells this process about a run: the wake-ups its

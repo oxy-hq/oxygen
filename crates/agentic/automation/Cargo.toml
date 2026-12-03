@@ -9,7 +9,6 @@ authors.workspace = true
 
 [dependencies]
 agentic-core = { workspace = true }
-agentic-runtime = { workspace = true }
 agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 oxy-http = { workspace = true }

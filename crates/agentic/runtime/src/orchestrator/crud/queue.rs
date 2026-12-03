@@ -318,6 +318,33 @@ pub async fn heartbeat_queue_task(
 
 pub use agentic_core::airconductor::TerminalWrite;
 
+/// Set a task's `queue_status` **whoever holds it**, inside the caller's
+/// transaction. Only for a writer holding no claim on the task (a decision
+/// committed outside the durable queue); a claim holder uses
+/// [`set_terminal_status_owned`]. Moved here unchanged from
+/// `agentic-automation`'s decision commit (domain AC1d).
+pub async fn set_queue_status_unowned<C: ConnectionTrait>(
+    db: &C,
+    task_id: &str,
+    status: &str,
+) -> Result<(), DbErr> {
+    let sql = "\
+        UPDATE agentic_task_queue \
+        SET queue_status = $1, updated_at = $2 \
+        WHERE task_id = $3";
+    let stmt = Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        sql,
+        [
+            status.into(),
+            chrono::Utc::now().fixed_offset().into(),
+            task_id.into(),
+        ],
+    );
+    db.execute_raw(stmt).await?;
+    Ok(())
+}
+
 /// Stamp a terminal `queue_status` on a task **this worker still holds**.
 ///
 /// The `worker_id = $2` predicate is the same ownership guard

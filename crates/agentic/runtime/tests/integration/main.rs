@@ -10,6 +10,7 @@
 mod adopt_queued_task_test;
 mod boot_cleanup_liveness_test;
 mod concurrent_claim_test;
+mod decision_commit_ports_test;
 mod delegating_child_metadata_test;
 mod direct_drive_lease_test;
 mod duplicate_delegation_test;

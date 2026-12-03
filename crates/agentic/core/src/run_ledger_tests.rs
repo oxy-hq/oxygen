@@ -197,6 +197,23 @@ impl RunLedgerTx<Rows> for InMemory {
         }
         Ok(())
     }
+
+    async fn set_terminal(&self, tx: &Rows, end: LedgerTerminal<'_>) -> Result<(), LedgerError> {
+        let mut rows = tx.0.lock().unwrap();
+        let row = rows
+            .get_mut(end.run_id)
+            .ok_or_else(|| LedgerError::new(end.run_id, "no such run"))?;
+        row.task_status = Some(end.task_status.to_string());
+        Ok(())
+    }
+
+    async fn append_events(
+        &self,
+        _tx: &Rows,
+        _events: LedgerEvents<'_>,
+    ) -> Result<(), LedgerError> {
+        Ok(())
+    }
 }
 
 impl RunWakes for InMemory {
@@ -327,7 +344,7 @@ async fn an_unheld_tree_fails_whole_and_a_child_ends_in_the_transaction() {
     let ledger: Arc<dyn RunLedger<Rows>> = both.clone();
     let tx_ledger: Arc<dyn RunLedgerTx<Rows>> = both;
     let db = Rows::default();
-    for id in ["r", "r.1", "d"] {
+    for id in ["r", "r.1", "d", "s"] {
         db.0.lock().unwrap().insert(id.into(), run(id));
     }
     db.0.lock().unwrap().get_mut("d").unwrap().task_status = Some("done".into());
@@ -361,6 +378,22 @@ async fn an_unheld_tree_fails_whole_and_a_child_ends_in_the_transaction() {
         Some("cancelled")
     );
     tx_ledger.fail_tree(&db, "r", "retired").await.unwrap();
+    tx_ledger
+        .set_terminal(
+            &db,
+            LedgerTerminal {
+                run_id: "s",
+                task_status: "done",
+                answer: Some("42"),
+                error: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        db.0.lock().unwrap()["s"].task_status.as_deref(),
+        Some("done")
+    );
     assert_eq!(
         db.0.lock().unwrap()["r.1"].task_status.as_deref(),
         Some("failed")

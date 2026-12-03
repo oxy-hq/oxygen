@@ -154,6 +154,17 @@ impl<C: ConnectionTrait + Sync> TaskStore<C> for DurableTaskQueue {
         .await
         .map_err(fail(outcome.child_task_id))
     }
+
+    async fn set_status_unowned(
+        &self,
+        db: &C,
+        task_id: &str,
+        status: QueueStatus,
+    ) -> Result<(), QueueError> {
+        queue::set_queue_status_unowned(db, task_id, status.as_str())
+            .await
+            .map_err(fail(task_id))
+    }
 }
 
 /// A queue error back as the store's own, for a caller that still answers in

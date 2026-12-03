@@ -273,7 +273,6 @@ name = "agentic-automation"
 version = "0.5.163"
 dependencies = [
  "agentic-core",
- "agentic-runtime",
  "agentic-semantic",
  "async-trait",
  "base64 0.23.1",

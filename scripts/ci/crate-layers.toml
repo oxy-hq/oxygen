@@ -238,7 +238,6 @@ allowed = [
 from = "t2"
 to = "t1"
 allowed = [
-  "agentic-automation -> agentic-runtime",      # R1-R4
   "oxy -> oxy-compile",                         # S7
   "oxy -> oxy-git",                             # S7
   "oxy -> oxy-platform",                        # S7

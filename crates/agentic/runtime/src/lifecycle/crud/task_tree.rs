@@ -410,3 +410,75 @@ pub async fn fail_tree<C: sea_orm::ConnectionTrait>(
     // Row-only terminal transition for the whole tree: wake its streams.
     super::notify_run_events(db, run_id).await
 }
+
+/// Write run `run_id`'s terminal `task_status`, with its `answer` or `error`
+/// when given (`None` keeps the column), and wake its streams, inside the
+/// caller's transaction. An automation decision's terminal write; moved here
+/// unchanged from `agentic-automation`'s decision commit (domain AC1d).
+pub async fn set_run_terminal<C: sea_orm::ConnectionTrait>(
+    db: &C,
+    run_id: &str,
+    task_status: &str,
+    answer: Option<&str>,
+    error: Option<&str>,
+) -> Result<(), DbErr> {
+    use sea_orm::{DatabaseBackend, Statement};
+
+    let sql = "\
+        UPDATE agentic_runs \
+        SET task_status = $1, \
+            answer = COALESCE($2, answer), \
+            error_message = COALESCE($3, error_message), \
+            updated_at = $4 \
+        WHERE id = $5";
+    let stmt = Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        sql,
+        [
+            task_status.into(),
+            answer.into(),
+            error.into(),
+            chrono::Utc::now().fixed_offset().into(),
+            run_id.into(),
+        ],
+    );
+    db.execute_raw(stmt).await?;
+    // A terminal decision with no events to append still changes what the
+    // run's streams should do; Postgres collapses this with the append's
+    // notification when both are in this transaction.
+    super::notify_run_events(db, run_id).await
+}
+
+/// Append `events` to run `run_id`'s log after the highest `seq` it has (from
+/// `0` for an empty log), inside the caller's transaction. Through
+/// [`super::append_events`], one multi-row `INSERT` carrying the
+/// `NOTIFY oxy_run_events` the run's streams park on: a queued automation run
+/// is driven on whichever pod claimed it, and the pod serving its stream
+/// learns of these rows from that notification. Nothing for no events. Moved
+/// here unchanged from `agentic-automation`'s decision commit (domain AC1d).
+pub async fn append_events_after_last<C: sea_orm::ConnectionTrait>(
+    db: &C,
+    run_id: &str,
+    events: &[(String, Value)],
+    attempt: i32,
+) -> Result<(), DbErr> {
+    use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
+
+    #[derive(FromQueryResult)]
+    struct MaxSeqRow {
+        max_seq: Option<i64>,
+    }
+
+    if events.is_empty() {
+        return Ok(());
+    }
+    let row = MaxSeqRow::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT MAX(seq) AS max_seq FROM agentic_run_events WHERE run_id = $1",
+        [run_id.into()],
+    ))
+    .one(db)
+    .await?;
+    let next_seq = row.and_then(|r| r.max_seq).map(|s| s + 1).unwrap_or(0);
+    super::append_events(db, run_id, next_seq, events, attempt).await
+}

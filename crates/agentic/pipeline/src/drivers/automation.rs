@@ -80,3 +80,13 @@ impl AutomationRuns for PipelineDrivers {
         .await
     }
 }
+
+/// The decision commit's ports over the runtime's adapters (domain AC1d):
+/// the run record and the decision task's queue row, both written on the
+/// commit's own transaction.
+pub(crate) static DECISION_PORTS: std::sync::LazyLock<
+    agentic_automation::extension::DecisionPorts,
+> = std::sync::LazyLock::new(|| agentic_automation::extension::DecisionPorts {
+    ledger: Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+    store: Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+});

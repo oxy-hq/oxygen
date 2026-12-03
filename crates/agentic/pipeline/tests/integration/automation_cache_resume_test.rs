@@ -223,6 +223,7 @@ async fn drive_to_complete(db: &DatabaseConnection, run_id: &str) -> Vec<String>
                 attempt: 0,
                 terminal: matches_terminal(&terminal),
             },
+            &PORTS,
         )
         .await
         .expect("commit");
@@ -343,3 +344,10 @@ async fn step_change_invalidates_self_and_downstream() {
         "step3 must reflect step2's new output through render_context",
     );
 }
+
+/// The decision commit's ports over the runtime's adapters (domain AC1d).
+static PORTS: std::sync::LazyLock<agentic_automation::extension::DecisionPorts> =
+    std::sync::LazyLock::new(|| agentic_automation::extension::DecisionPorts {
+        ledger: std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+        store: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+    });

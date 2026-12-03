@@ -204,6 +204,7 @@ async fn continuing_commits_state_and_events_atomically() {
             attempt: 0,
             terminal: DecisionTerminal::Continuing,
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -275,6 +276,7 @@ async fn complete_automation_terminal_atomically_finalizes_run_and_queue() {
                 final_answer: "[\"done\"]".into(),
             },
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -321,6 +323,7 @@ async fn fail_automation_terminal_atomically_marks_run_and_queue_failed() {
                 error: "boom".into(),
             },
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -384,6 +387,7 @@ async fn version_conflict_rolls_back_all_writes() {
                 final_answer: "stale".into(),
             },
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -447,6 +451,7 @@ async fn events_append_after_existing_coordinator_events() {
             attempt: 0,
             terminal: DecisionTerminal::Continuing,
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -503,6 +508,7 @@ async fn sequential_deltas_accumulate_in_results_column() {
             attempt: 0,
             terminal: DecisionTerminal::Continuing,
         },
+        &PORTS,
     )
     .await
     .expect("first commit");
@@ -535,6 +541,7 @@ async fn sequential_deltas_accumulate_in_results_column() {
             attempt: 0,
             terminal: DecisionTerminal::Continuing,
         },
+        &PORTS,
     )
     .await
     .expect("second commit");
@@ -588,6 +595,7 @@ async fn complete_automation_with_pending_steps_is_rejected() {
                 final_answer: "premature".into(),
             },
         },
+        &PORTS,
     )
     .await
     .expect_err("expected invariant violation");
@@ -688,6 +696,7 @@ async fn commit_rolls_back_rather_than_stamp_a_peers_reclaimed_row() {
                 final_answer: "late".into(),
             },
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -771,6 +780,7 @@ async fn commit_from_a_stale_claim_of_the_same_worker_rolls_back() {
                 final_answer: "late".into(),
             },
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -824,6 +834,7 @@ async fn commit_lands_for_the_worker_that_holds_the_claim() {
                 final_answer: "ok".into(),
             },
         },
+        &PORTS,
     )
     .await
     .expect("commit_decision");
@@ -838,3 +849,10 @@ async fn commit_lands_for_the_worker_that_holds_the_claim() {
     );
     assert_eq!(run_task_status(&db, &run_id).await.as_deref(), Some("done"));
 }
+
+/// The decision commit's ports over the runtime's adapters (domain AC1d).
+static PORTS: std::sync::LazyLock<agentic_automation::extension::DecisionPorts> =
+    std::sync::LazyLock::new(|| agentic_automation::extension::DecisionPorts {
+        ledger: std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
+        store: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+    });

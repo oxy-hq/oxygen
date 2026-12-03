@@ -20,15 +20,44 @@
 //! `dbRecordVersion`, so a workflow task is either fully applied or fully
 //! rolled back.
 
+use std::sync::Arc;
+
 use agentic_core::delegation::{ClaimEpoch, NO_CLAIM};
-use sea_orm::{
-    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbErr, FromQueryResult, Statement,
-    TransactionTrait,
-};
+use agentic_core::run_ledger::{LedgerError, LedgerEvents, LedgerTerminal, RunLedgerTx};
+use agentic_core::task_queue::{OwnedTerminal, QueueError, QueueStatus, TaskStore};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, TransactionTrait};
 use serde_json::Value;
 
 use super::AutomationRunState;
 use super::crud::apply_result_delta_in_txn;
+
+/// The ports a decision commit writes the run record and the decision task's
+/// queue row through, on its own transaction (domain AC1d): the run's events
+/// and terminal status are agentic-runtime's, the queue row the orchestrator's,
+/// and this crate names neither. The pipeline hands in their one adapters.
+#[derive(Clone)]
+pub struct DecisionPorts {
+    pub ledger: Arc<dyn RunLedgerTx<DatabaseTransaction>>,
+    pub store: Arc<dyn TaskStore<DatabaseTransaction>>,
+}
+
+/// A port's error as the store's own, so `commit_decision` keeps answering in
+/// `DbErr`: the `DbErr` the adapter wrapped when there is one, its text
+/// otherwise.
+fn port_db_err(source: Box<dyn std::error::Error + Send + Sync>, what: String) -> DbErr {
+    match source.downcast::<DbErr>() {
+        Ok(db_err) => *db_err,
+        Err(other) => DbErr::Custom(format!("{what}: {other}")),
+    }
+}
+
+fn ledger_db_err(e: LedgerError) -> DbErr {
+    port_db_err(e.source, format!("run ledger, run {}", e.run_id))
+}
+
+fn queue_db_err(e: QueueError) -> DbErr {
+    port_db_err(e.source, format!("task queue, task {}", e.task_id))
+}
 
 /// A single decision-boundary commit.
 ///
@@ -164,6 +193,7 @@ pub enum CommitOutcome {
 pub async fn commit_decision(
     db: &DatabaseConnection,
     commit: DecisionCommit,
+    ports: &DecisionPorts,
 ) -> Result<CommitOutcome, DbErr> {
     debug_assert_eq!(
         commit.run_id, commit.new_state.run_id,
@@ -195,7 +225,16 @@ pub async fn commit_decision(
         return Ok(CommitOutcome::VersionConflict);
     }
 
-    append_events_in_txn(&txn, &commit.run_id, &commit.events, commit.attempt).await?;
+    let events = LedgerEvents {
+        run_id: &commit.run_id,
+        events: &commit.events,
+        attempt: commit.attempt,
+    };
+    ports
+        .ledger
+        .append_events(&txn, events)
+        .await
+        .map_err(ledger_db_err)?;
 
     // Terminal branches stamp the decision task's queue row. Do that *before*
     // the run row so an unowned claim aborts the transaction without having
@@ -210,18 +249,38 @@ pub async fn commit_decision(
     match &commit.terminal {
         DecisionTerminal::Continuing => {}
         DecisionTerminal::CompleteAutomation { final_answer } => {
-            if !stamp_decision_queue_row(&txn, decision_row, "completed").await? {
+            if !stamp_decision_queue_row(&txn, ports, decision_row, QueueStatus::Completed).await? {
                 txn.rollback().await?;
                 return Ok(CommitOutcome::ClaimLost);
             }
-            set_run_terminal_in_txn(&txn, &commit.run_id, "done", Some(final_answer), None).await?;
+            let done = LedgerTerminal {
+                run_id: &commit.run_id,
+                task_status: "done",
+                answer: Some(final_answer),
+                error: None,
+            };
+            ports
+                .ledger
+                .set_terminal(&txn, done)
+                .await
+                .map_err(ledger_db_err)?;
         }
         DecisionTerminal::FailAutomation { error } => {
-            if !stamp_decision_queue_row(&txn, decision_row, "failed").await? {
+            if !stamp_decision_queue_row(&txn, ports, decision_row, QueueStatus::Failed).await? {
                 txn.rollback().await?;
                 return Ok(CommitOutcome::ClaimLost);
             }
-            set_run_terminal_in_txn(&txn, &commit.run_id, "failed", None, Some(error)).await?;
+            let failed = LedgerTerminal {
+                run_id: &commit.run_id,
+                task_status: "failed",
+                answer: None,
+                error: Some(error),
+            };
+            ports
+                .ledger
+                .set_terminal(&txn, failed)
+                .await
+                .map_err(ledger_db_err)?;
         }
     }
 
@@ -241,8 +300,9 @@ pub async fn commit_decision(
 ///   there is nothing to own and nothing to protect.
 async fn stamp_decision_queue_row(
     txn: &DatabaseTransaction,
+    ports: &DecisionPorts,
     row: DecisionRow<'_>,
-    status: &str,
+    status: QueueStatus,
 ) -> Result<bool, DbErr> {
     use agentic_core::airconductor::TerminalWrite;
 
@@ -251,14 +311,17 @@ async fn stamp_decision_queue_row(
             worker_id,
             claim_epoch,
         } => {
-            let write = agentic_runtime::crud::set_terminal_status_owned(
-                txn,
-                row.task_id,
+            let owned = OwnedTerminal {
+                task_id: row.task_id,
                 worker_id,
-                (*claim_epoch != NO_CLAIM).then_some(*claim_epoch),
+                claim_epoch: (*claim_epoch != NO_CLAIM).then_some(*claim_epoch),
                 status,
-            )
-            .await?;
+            };
+            let write = ports
+                .store
+                .set_terminal_status_owned(txn, owned)
+                .await
+                .map_err(queue_db_err)?;
             match write {
                 TerminalWrite::Stamped | TerminalWrite::AlreadyTerminal | TerminalWrite::NoRow => {
                     Ok(true)
@@ -275,7 +338,11 @@ async fn stamp_decision_queue_row(
             }
         }
         DecisionClaim::Unclaimed => {
-            set_queue_status_in_txn(txn, row.task_id, status).await?;
+            ports
+                .store
+                .set_status_unowned(txn, row.task_id, status)
+                .await
+                .map_err(queue_db_err)?;
             Ok(true)
         }
     }
@@ -301,100 +368,5 @@ fn validate_invariants(commit: &DecisionCommit) -> Result<(), DbErr> {
             )));
         }
     }
-    Ok(())
-}
-
-/// Append the decision's events inside the commit's transaction.
-///
-/// Through `agentic_runtime::crud::append_events`, which is one multi-row
-/// `INSERT` carrying the `NOTIFY oxy_run_events` the run's streams park on:
-/// a queued automation run is driven on whichever pod claimed it, and the
-/// pod serving its stream learns of these rows from that notification. A
-/// raw insert here would leave that stream on its safety-net timer.
-async fn append_events_in_txn(
-    txn: &DatabaseTransaction,
-    run_id: &str,
-    events: &[(String, Value)],
-    attempt: i32,
-) -> Result<(), DbErr> {
-    if events.is_empty() {
-        return Ok(());
-    }
-    let next_seq = next_seq_in_txn(txn, run_id).await?;
-    agentic_runtime::crud::append_events(txn, run_id, next_seq, events, attempt).await
-}
-
-async fn next_seq_in_txn(txn: &DatabaseTransaction, run_id: &str) -> Result<i64, DbErr> {
-    #[derive(FromQueryResult)]
-    struct MaxSeqRow {
-        max_seq: Option<i64>,
-    }
-
-    let row = MaxSeqRow::find_by_statement(Statement::from_sql_and_values(
-        sea_orm::DatabaseBackend::Postgres,
-        "SELECT MAX(seq) AS max_seq FROM agentic_run_events WHERE run_id = $1",
-        [run_id.into()],
-    ))
-    .one(txn)
-    .await?;
-    Ok(row.and_then(|r| r.max_seq).map(|s| s + 1).unwrap_or(0))
-}
-
-async fn set_run_terminal_in_txn(
-    txn: &DatabaseTransaction,
-    run_id: &str,
-    status: &str,
-    answer: Option<&str>,
-    error: Option<&str>,
-) -> Result<(), DbErr> {
-    let sql = "\
-        UPDATE agentic_runs \
-        SET task_status = $1, \
-            answer = COALESCE($2, answer), \
-            error_message = COALESCE($3, error_message), \
-            updated_at = $4 \
-        WHERE id = $5";
-    let stmt = Statement::from_sql_and_values(
-        sea_orm::DatabaseBackend::Postgres,
-        sql,
-        [
-            status.into(),
-            answer.into(),
-            error.into(),
-            chrono::Utc::now().fixed_offset().into(),
-            run_id.into(),
-        ],
-    );
-    txn.execute_raw(stmt).await?;
-    // A terminal decision with no events to append still changes what the
-    // run's streams should do; Postgres collapses this with the append's
-    // notification when both are in this transaction.
-    agentic_runtime::crud::notify_run_events(txn, run_id).await?;
-    Ok(())
-}
-
-/// Unscoped queue-status write, used only on the [`DecisionClaim::Unclaimed`]
-/// path. Do not reach for this from a caller that holds a claim — use
-/// `agentic_runtime::crud::set_terminal_status_owned` (via
-/// [`stamp_decision_queue_row`]) so a peer's live claim can't be stamped.
-async fn set_queue_status_in_txn(
-    txn: &DatabaseTransaction,
-    task_id: &str,
-    status: &str,
-) -> Result<(), DbErr> {
-    let sql = "\
-        UPDATE agentic_task_queue \
-        SET queue_status = $1, updated_at = $2 \
-        WHERE task_id = $3";
-    let stmt = Statement::from_sql_and_values(
-        sea_orm::DatabaseBackend::Postgres,
-        sql,
-        [
-            status.into(),
-            chrono::Utc::now().fixed_offset().into(),
-            task_id.into(),
-        ],
-    );
-    txn.execute_raw(stmt).await?;
     Ok(())
 }

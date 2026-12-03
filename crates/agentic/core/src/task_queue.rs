@@ -221,6 +221,17 @@ pub trait TaskStore<Db: Sync>: Send + Sync {
     /// Record a child's outcome for its parent: an upsert, so a retry or a
     /// recovery records it once.
     async fn record_outcome(&self, db: &Db, outcome: ChildOutcome<'_>) -> Result<(), QueueError>;
+
+    /// Set a task's status **whoever holds it**. Only for a writer that holds
+    /// no claim on the task (a decision committed outside the durable queue);
+    /// a writer that holds one uses [`TaskStore::set_terminal_status_owned`],
+    /// so a peer's live claim is never stamped.
+    async fn set_status_unowned(
+        &self,
+        db: &Db,
+        task_id: &str,
+        status: QueueStatus,
+    ) -> Result<(), QueueError>;
 }
 
 #[cfg(test)]

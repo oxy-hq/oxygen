@@ -127,7 +127,7 @@ pre-materialised prior-cache snapshot.
 
 ## Rules
 
-- Depends on `agentic-core` (including the `connector` contract), `agentic-runtime`, `agentic-semantic`; not on `agentic-connector`, the drivers (domain R3).
+- Depends on `agentic-core` (including the `connector` contract) and `agentic-semantic`; not on `agentic-connector`, the drivers (domain R3), nor on `agentic-runtime` (domain AC1d): the decision commit writes the run record and the decision task's queue row through `RunLedgerTx` and `TaskStore`, which the pipeline hands in as `DecisionPorts`.
   **No vendor client**: the `omni_query` and `looker_query` steps call the driven ports in
   `ports` (`OmniTopicQueries`, `LookerExploreQueries`), handed in as `StepPorts`, a required
   argument of `run_automation_step`; the adapters are `agentic_pipeline::bi_queries` (domain

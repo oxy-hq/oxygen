@@ -360,6 +360,7 @@ impl PipelineTaskExecutor {
                 attempt: 0,
                 terminal,
             },
+            &crate::drivers::DECISION_PORTS,
         )
         .await
         .map_err(|e| format!("commit_decision: {e}"))?;

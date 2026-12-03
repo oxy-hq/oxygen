@@ -10,8 +10,9 @@
 use std::sync::Arc;
 
 use agentic_core::run_ledger::{
-    LedgerChildEnd, LedgerChildRun, LedgerError, LedgerEvent, LedgerRun, LedgerSuspend,
-    LedgerSuspension, RunLedger, RunLedgerTx, RunStatus, RunWakes, Transition,
+    LedgerChildEnd, LedgerChildRun, LedgerError, LedgerEvent, LedgerEvents, LedgerRun,
+    LedgerSuspend, LedgerSuspension, LedgerTerminal, RunLedger, RunLedgerTx, RunStatus, RunWakes,
+    Transition,
 };
 use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
 use serde_json::Value;
@@ -293,6 +294,26 @@ impl RunLedgerTx<DatabaseTransaction> for DurableRunLedger {
         crud::fail_tree(tx, run_id, error)
             .await
             .map_err(fail(run_id))
+    }
+
+    async fn set_terminal(
+        &self,
+        tx: &DatabaseTransaction,
+        end: LedgerTerminal<'_>,
+    ) -> Result<(), LedgerError> {
+        crud::set_run_terminal(tx, end.run_id, end.task_status, end.answer, end.error)
+            .await
+            .map_err(fail(end.run_id))
+    }
+
+    async fn append_events(
+        &self,
+        tx: &DatabaseTransaction,
+        events: LedgerEvents<'_>,
+    ) -> Result<(), LedgerError> {
+        crud::append_events_after_last(tx, events.run_id, events.events, events.attempt)
+            .await
+            .map_err(fail(events.run_id))
     }
 }
 
