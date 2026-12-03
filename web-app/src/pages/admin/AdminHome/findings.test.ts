@@ -589,6 +589,31 @@ describe("tenantsReport — counts from one page", () => {
     expect(r.findings[0].title).toBe("1 active user in no org");
   });
 
+  it("uses the server's exact org-less total, so a full page no longer reads as a floor", () => {
+    const users = Array.from({ length: 3 }, (_, i) => user(i === 0 ? 0 : 1));
+    const page = (total: number | null) => ({ data: { rows: [], total, hasMore: false } });
+    // #4892's `filter=no-org` list counted 120: the page of 3 saw one.
+    const exact = tenantsReport({ users: { data: users }, orglessTotal: page(120), pageSize: 3 });
+    expect(exact.findings[0].title).toBe("120 active users in no org");
+    // No total (an older server) or a failed count: back to the page, and a floor.
+    const noTotal = tenantsReport({
+      users: { data: users },
+      orglessTotal: page(null),
+      pageSize: 3
+    });
+    expect(noTotal.findings[0].title).toBe("1+ active users in no org");
+    const failed = tenantsReport({
+      users: { data: users },
+      orglessTotal: { data: undefined, isError: true },
+      pageSize: 3
+    });
+    expect(failed.findings[0].title).toBe("1+ active users in no org");
+    // A total of zero is an answer: nobody is stranded, whatever the page shows.
+    expect(
+      tenantsReport({ users: { data: users }, orglessTotal: page(0), pageSize: 3 }).findings
+    ).toEqual([]);
+  });
+
   it("links the org-less finding to exactly those users", () => {
     const r = tenantsReport({ users: { data: [user(0)] }, pageSize: 200 });
     expect(r.findings[0].to).toBe("/admin/tenants?type=users&filter=no-org");

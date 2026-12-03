@@ -1,5 +1,5 @@
 import { useAdminOrgsList } from "@/hooks/api/adminTenants/useAdminOrgs";
-import { useAdminUsersList } from "@/hooks/api/adminTenants/useAdminUsers";
+import { useAdminUsersList, useAdminUsersPage } from "@/hooks/api/adminTenants/useAdminUsers";
 import { useAdminWorkspacesList } from "@/hooks/api/adminTenants/useAdminWorkspaces";
 import { useAirhouseFleet } from "@/hooks/api/airhouse/useAdminAirhouse";
 import { useCompileWorkspaces } from "@/hooks/api/compiles";
@@ -83,6 +83,8 @@ export function useHomeReports(): { reports: SourceReport[]; loading: boolean } 
   const airhouse = useAirhouseFleet({ enabled: gate.airhouse });
   const orgs = useAdminOrgsList({ page_size: TENANT_PAGE }, { enabled: gate.orgs });
   const users = useAdminUsersList({ page_size: TENANT_PAGE }, { enabled: gate.users });
+  // One row of the very list the org-less finding links to, for its exact total.
+  const orgless = useAdminUsersPage({ filter: "no-org", page_size: 1 }, { enabled: gate.users });
   const workspaces = useAdminWorkspacesList(
     { page_size: TENANT_PAGE },
     { enabled: gate.workspaces }
@@ -116,8 +118,14 @@ export function useHomeReports(): { reports: SourceReport[]; loading: boolean } 
     { on: gate.airhouse, pending: airhouse.isPending, report: () => airhouseReport(airhouse) },
     {
       on: gate.orgs || gate.users || gate.workspaces,
-      pending: Object.values(tenants).some((q) => q?.isPending),
-      report: () => tenantsReport({ ...tenants, pageSize: TENANT_PAGE })
+      // The org-less total too, so the finding does not flicker from "91+" to "91".
+      pending: [...Object.values(tenants), only(gate.users, orgless)].some((q) => q?.isPending),
+      report: () =>
+        tenantsReport({
+          ...tenants,
+          orglessTotal: only(gate.users, orgless),
+          pageSize: TENANT_PAGE
+        })
     }
   ];
 

@@ -29,10 +29,11 @@ export const useAdminUsersList = (
   });
 
 /** One page of the directory with its total, for a list that pages ("1–50 of 1,240"). */
-export const useAdminUsersPage = (query: ListUsersQuery) =>
+export const useAdminUsersPage = (query: ListUsersQuery, options: { enabled?: boolean } = {}) =>
   useQuery({
     queryKey: queryKeys.adminUsers.page({ ...query }),
     queryFn: () => AdminUsersService.listPage(query),
+    enabled: options.enabled ?? true,
     // The next page or keystroke keeps this one on screen rather than blanking the list.
     placeholderData: keepPreviousData
   });

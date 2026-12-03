@@ -25,7 +25,12 @@ import {
   STALE_WHY_SHORT,
   shortDate
 } from "@/pages/admin/components/workspaceHealthTone";
-import type { AdminOrgMeta, AdminUserRow, AdminWorkspaceRow } from "@/services/api/adminTenants";
+import type {
+  AdminOrgMeta,
+  AdminUserRow,
+  AdminUsersPage,
+  AdminWorkspaceRow
+} from "@/services/api/adminTenants";
 import type { AirhouseFleet } from "@/services/api/airhouseAdmin";
 import type { WorkspaceCompileRow } from "@/services/api/compiles";
 import type { QueueStatsResponse, WorkersResponse } from "@/services/api/internalJobs";
@@ -531,6 +536,13 @@ export type TenantInputs = {
   users?: SourceInput<AdminUserRow[]>;
   workspaces?: SourceInput<AdminWorkspaceRow[]>;
   /**
+   * `GET /admin/users?filter=no-org&page_size=1`: the server's own count of active,
+   * non-service-account users in no org, the list the finding links to. When it answers
+   * with a total, the finding is exact; otherwise (still loading, failed, or a server
+   * without `x-total-count`) it falls back to counting the directory page.
+   */
+  orglessTotal?: SourceInput<AdminUsersPage>;
+  /**
    * The page size each directory was read with. The lists carry no total, so a full
    * page is a fleet this never saw the end of: its counts read "200+", not "200".
    */
@@ -573,7 +585,13 @@ function findOrglessUsers(users: AdminUserRow[]): AdminUserRow[] {
  * otherwise), and a directory that did not answer makes the whole source unanswered
  * rather than quietly reporting the others as all clear.
  */
-export function tenantsReport({ orgs, users, workspaces, pageSize }: TenantInputs): SourceReport {
+export function tenantsReport({
+  orgs,
+  users,
+  workspaces,
+  orglessTotal,
+  pageSize
+}: TenantInputs): SourceReport {
   const base = {
     key: "tenants",
     label: "Tenants",
@@ -588,7 +606,9 @@ export function tenantsReport({ orgs, users, workspaces, pageSize }: TenantInput
 
   const findings: Finding[] = [
     ...(workspaces?.data ? workspaceFindings(workspaces.data) : []),
-    ...(users?.data ? orglessFindings(users.data, pageWasFull(users.data, pageSize)) : []),
+    ...(users?.data
+      ? orglessFindings(users.data, pageWasFull(users.data, pageSize), exactTotal(orglessTotal))
+      : []),
     ...(orgs?.data ? staleOrgFindings(orgs.data) : [])
   ];
   const totals = [
@@ -636,15 +656,21 @@ function workspaceFindings(rows: AdminWorkspaceRow[]): Finding[] {
   return findings;
 }
 
-function orglessFindings(rows: AdminUserRow[], pageFull: boolean): Finding[] {
-  const orgless = findOrglessUsers(rows);
-  if (orgless.length === 0) return [];
+/** The server's total, when it gave one; `null` sends the caller back to counting a page. */
+function exactTotal(q: SourceInput<AdminUsersPage> | undefined): number | null {
+  return q && !q.isError ? (q.data?.total ?? null) : null;
+}
+
+function orglessFindings(rows: AdminUserRow[], pageFull: boolean, total: number | null): Finding[] {
+  const n = total ?? findOrglessUsers(rows).length;
+  if (n === 0) return [];
   return [
     {
       id: "tenants-orgless-users",
       tone: "warn",
-      // A count from one page of users is a floor once that page came back full.
-      title: `${counted(orgless.length, "active user", pageFull)} in no org`,
+      // The server's total is exact. Without it, a count from one page of users is a
+      // floor once that page came back full: "91+".
+      title: `${counted(n, "active user", total === null && pageFull)} in no org`,
       detail: "signed up and landed nowhere",
       // Straight to the users the finding is about, not the whole directory.
       to: `${ROUTES.ADMIN.TENANTS_OF("users")}&filter=no-org`
