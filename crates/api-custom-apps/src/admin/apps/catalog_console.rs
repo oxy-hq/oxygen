@@ -37,6 +37,7 @@ use oxy_custom_apps::catalog::install_state::{self, StoreState};
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
+    QueryOrder,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -75,9 +76,31 @@ pub struct CatalogEntry {
     /// The writer an operator provisions in an install's org:
     /// `app:cat__<id>`.
     pub writer: String,
+    /// At most [`MAX_ORG_ROWS`], by org slug: an app installed into every org of a
+    /// large deployment is otherwise one row per org in a single response.
     pub installs: Vec<InstallRow>,
-    /// For a default app, the orgs in scope that have no install, and why.
+    /// Installs in scope before the cap, so the page can say "500 of 2,400".
+    pub installs_total: usize,
+    /// For a default app, the orgs in scope that have no install, and why. At most
+    /// [`MAX_ORG_ROWS`], by org slug.
     pub not_installed: Vec<OrgRef>,
+    /// Orgs without an install before the cap.
+    pub not_installed_total: usize,
+}
+
+/// The most org rows either list of one catalog entry carries.
+///
+/// A catalog app installs into orgs, and a default one into every org, so both lists
+/// grow with the deployment rather than with the catalog. The cut is ordered (by org
+/// slug, then id) so it falls in the same place twice, and stated by the totals beside
+/// it — the airhouse fleet's shape (`MAX_FLEET_ROWS`).
+pub const MAX_ORG_ROWS: usize = 500;
+
+/// Cut a list to `cap` and report how long it was.
+fn capped<T>(mut rows: Vec<T>, cap: usize) -> (Vec<T>, usize) {
+    let total = rows.len();
+    rows.truncate(cap);
+    (rows, total)
 }
 
 /// One install and its store.
@@ -143,7 +166,11 @@ fn refuse_publish_token(marker: Option<&Extension<AppPublishTokenAuth>>) -> Resu
 pub async fn list_catalog(actor: RequestActor) -> Result<Json<Vec<CatalogEntry>>, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
     let scope = scope_of(&db, &actor).await?;
-    let listings = CatalogApps::find().all(&db).await.map_err(internal)?;
+    let listings = CatalogApps::find()
+        .order_by_asc(catalog_apps::Column::AppId)
+        .all(&db)
+        .await
+        .map_err(internal)?;
     let slugs = org_slugs(&db).await?;
     let mut entries = Vec::with_capacity(listings.len());
     for listing in listings {
@@ -184,15 +211,22 @@ async fn entry(
         .collect();
     let ids: Vec<Uuid> = installs.iter().map(|install| install.id).collect();
     let states = install_state::states_of(db, &ids).await.map_err(internal)?;
-    let rows = installs
+    let mut rows: Vec<InstallRow> = installs
         .iter()
         .map(|install| install_row(install, states.get(&install.id), slugs))
         .collect();
+    rows.sort_by(|a, b| {
+        a.org_slug
+            .cmp(&b.org_slug)
+            .then_with(|| a.install_id.cmp(&b.install_id))
+    });
+    let (rows, installs_total) = capped(rows, MAX_ORG_ROWS);
     let not_installed = if listing.is_default {
         not_installed(db, scope, slugs, app, &installs).await?
     } else {
         Vec::new()
     };
+    let (not_installed, not_installed_total) = capped(not_installed, MAX_ORG_ROWS);
     Ok(CatalogEntry {
         app_id: app.id,
         slug: app.slug.clone(),
@@ -204,7 +238,9 @@ async fn entry(
             oxy_oltp::catalog_writer::catalog_writer_name(app.id)
         ),
         installs: rows,
+        installs_total,
         not_installed,
+        not_installed_total,
     })
 }
 
@@ -256,7 +292,11 @@ async fn not_installed(
             },
         })
         .collect();
-    missing.sort_by(|a, b| a.org_slug.cmp(&b.org_slug));
+    missing.sort_by(|a, b| {
+        a.org_slug
+            .cmp(&b.org_slug)
+            .then_with(|| a.org_id.cmp(&b.org_id))
+    });
     Ok(missing)
 }
 
@@ -549,4 +589,15 @@ pub async fn retire(
     oxy_custom_apps::cache::invalidate_app_resolution_cache_for_app(id);
     record_retired(&db, &actor, &app, installs.len()).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod cap_tests {
+    use super::*;
+
+    #[test]
+    fn a_capped_list_keeps_its_head_and_reports_its_length() {
+        assert_eq!(capped(vec![1, 2, 3], 2), (vec![1, 2], 3));
+        assert_eq!(capped(vec![1], 2), (vec![1], 1));
+    }
 }

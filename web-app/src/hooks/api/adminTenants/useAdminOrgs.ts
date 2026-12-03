@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
   type AdminCreateOrgBody,
+  type AdminOrgMeta,
   AdminOrgsService,
   type ListOrgsMetaQuery,
   type RenameOrgBody
@@ -80,6 +81,45 @@ export const useAllAdminOrgs = (enabled = true) =>
     initialPageParam: 0,
     getNextPageParam: (lastPage, _all, lastPageParam) =>
       lastPage.length === ORGS_PAGE_SIZE ? lastPageParam + 1 : undefined
+  });
+
+/** How many orgs a column asks for at a time. */
+export const ORG_COLUMN_PAGE = 100;
+
+export type AdminOrgPagesQuery = Pick<ListOrgsMetaQuery, "search" | "kind" | "filter" | "partner">;
+
+/**
+ * One narrowing of the org directory, a page at a time — the Organizations column's
+ * source. Search, the filter chip and the partner are all applied by the server, ahead
+ * of the paging, so page one is already the right answer and nothing waits on a drain.
+ * The column asks for the next page as it scrolls (`fetchNextPage`).
+ *
+ * Unlike `useAllAdminOrgs`, nothing here walks the pages on its own: a deployment with
+ * thousands of orgs paints its first hundred and stops.
+ */
+export const useAdminOrgPages = (query: AdminOrgPagesQuery, options: { enabled?: boolean } = {}) =>
+  useInfiniteQuery({
+    enabled: options.enabled ?? true,
+    queryKey: queryKeys.adminOrgs.pages(query),
+    queryFn: ({ pageParam }) =>
+      AdminOrgsService.list({ ...query, page: pageParam, page_size: ORG_COLUMN_PAGE }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: AdminOrgMeta[], _all, lastPageParam: number) =>
+      lastPage.length === ORG_COLUMN_PAGE ? lastPageParam + 1 : undefined,
+    // A new search keeps the old rows up until the new ones land, instead of a skeleton
+    // per keystroke.
+    placeholderData: (previous) => previous
+  });
+
+/**
+ * The directory's totals — the header's count, the chips', and `matching`, how many the
+ * column would hold for `query` — from the server, over the same query the list runs.
+ */
+export const useAdminOrgSummary = (query: AdminOrgPagesQuery = {}) =>
+  useQuery({
+    queryKey: queryKeys.adminOrgs.summary(query),
+    queryFn: () => AdminOrgsService.summary(query),
+    placeholderData: (previous) => previous
   });
 
 export const useAdminOrgDetail = (orgId: string | undefined) =>

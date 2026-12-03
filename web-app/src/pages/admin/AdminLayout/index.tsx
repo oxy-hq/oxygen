@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { useActingSession } from "@/hooks/api/adminAssume/useActingSession";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
+import { AdminHeadingProvider } from "../components/AdminHeading";
 import {
   adminPageGroup,
   adminPageTitle,
@@ -17,6 +19,17 @@ export default function AdminLayout() {
   const { data: user, isPending } = useCurrentUser();
   const title = adminPageTitle(location.pathname, location.search);
   const group = adminPageGroup(location.pathname, location.search);
+
+  // The browser tab says which admin page it is. Every tab used to read "Oxygen", so
+  // five console tabs were five identical labels. Put back on the way out, so the
+  // product does not keep an admin page's name after the console is left.
+  useEffect(() => {
+    const before = document.title;
+    document.title = `${title} · Admin`;
+    return () => {
+      document.title = before;
+    };
+  }, [title]);
 
   const acting = useActingSession();
   // Above the early returns below, as every hook must be.
@@ -86,7 +99,11 @@ export default function AdminLayout() {
             reader's "main" lands on the page, not the rail or the top bar. Pages draw no
             `<main>` of their own, since a second one would nest. */}
         <main className='min-h-0 flex-1 overflow-auto'>
-          <Outlet />
+          {/* One `<h1>` per page: the page's own, or, for a page that draws none (the
+              column browsers), a visually hidden one named from the route map. */}
+          <AdminHeadingProvider fallback={title}>
+            <Outlet />
+          </AdminHeadingProvider>
         </main>
       </div>
     </div>

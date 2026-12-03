@@ -32,7 +32,7 @@ import { useAdminAppRegistry } from "./useAdminAppRegistry";
  */
 export default function AppPreviewStage() {
   const params = useParams<{ orgSlug: string; appSlug: string }>();
-  const { apps, selected, isLoading, isWalking, error, refetch } = useAdminAppRegistry(
+  const { selected, isLoading, error, refetch } = useAdminAppRegistry(
     params.orgSlug,
     params.appSlug
   );
@@ -61,25 +61,12 @@ export default function AppPreviewStage() {
           <AllowListError error={error} onRetry={refetch} noun='the custom-app registry' />
         ) : (
           <AdminAsync
-            // `isWalking` as well as `isLoading`: the latter covers only the FIRST page,
-            // so without it an app on page 2 of a >100-app registry renders the stale-link
-            // state below — the same confident false claim the console was just fixed for.
-            //
-            // Note this gates the WHOLE page, where the console renders as soon as
-            // `selected` resolves and shows a skeleton only for the not-yet-found case.
-            // Deliberate, not a divergence to reconcile: this surface's payload is an
-            // iframe that will not paint for far longer than one more page of registry,
-            // so holding the skeleton costs nothing here and keeps the branch trivially
-            // correct. On the console, where the panels are the content, that wait would
-            // be felt.
+            // One request for the app the route names (`?org=&slug=`), so the stale-link
+            // state below is said only once the server has answered that there is none.
             query={{
-              // `&& !error` for the same reason as the console: `AdminAsync` checks
-              // loading before error, and an unconditional `isWalking` here made ANY
-              // next-page failure a permanent skeleton with no Retry, not just a deep
-              // link to a later-page app.
-              isPending: isLoading || (isWalking && !error),
+              isPending: isLoading,
               isError: Boolean(error),
-              data: apps,
+              data: isLoading ? undefined : selected,
               error,
               refetch
             }}

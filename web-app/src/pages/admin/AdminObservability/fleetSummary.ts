@@ -28,10 +28,18 @@ export interface RankedOrg {
 export interface FleetSummary {
   /** Active orgs, most expensive first. */
   ranked: RankedOrg[];
-  /** Orgs with no cost, no runs and no app traffic in the window. */
+  /** Orgs with no cost, no runs and no app traffic in the window, among the rows sent. */
   idle: FleetRow[];
+  /** How many orgs are idle across the whole fleet: past the server's row cap the idle
+   *  ones are the first cut, so `idle.length` would undercount. */
+  idleCount: number;
+  /** How many orgs are active across the whole fleet — the set `total` is summed over,
+   *  which past the server's row cap is more than `ranked.length`. */
+  activeCount: number;
   /** The fleet's cost to serve over the window. */
   total: number;
+  /** Runs on a model with no known price, across the whole fleet. */
+  unpriced: number;
   /** The same over the prior window; `null` when it could not be read. */
   priorTotal: number | null;
   /** The total against the prior total; `null` when it could not be read. */
@@ -74,7 +82,10 @@ export function countToReach(sortedDesc: number[], total: number, fraction: numb
 export function summarizeFleet(fleet: Fleet): FleetSummary {
   const active = fleet.rows.filter((r) => !isIdle(r)).sort(byCost((r) => r.cost_to_serve_usd));
   const idle = fleet.rows.filter(isIdle).sort((a, b) => a.org_name.localeCompare(b.org_name));
-  const total = active.reduce((s, r) => s + r.cost_to_serve_usd, 0);
+  // The server's totals when it sent them: past its 500-row cap the rows are the
+  // costliest orgs only, and a sum of them is not the fleet's.
+  const total =
+    fleet.totals?.cost_to_serve_usd ?? active.reduce((s, r) => s + r.cost_to_serve_usd, 0);
 
   // Prior ranks over every org that cost something then — including orgs
   // that are idle now, which is how a fall is measured rather than assumed.
@@ -88,7 +99,8 @@ export function summarizeFleet(fleet: Fleet): FleetSummary {
     for (const [i, r] of before.entries()) priorRank.set(r.org_id, i + 1);
   }
   const priorTotal = fleet.prior_read
-    ? fleet.rows.reduce((s, r) => s + (r.prior_cost_to_serve_usd ?? 0), 0)
+    ? (fleet.totals?.prior_cost_to_serve_usd ??
+      fleet.rows.reduce((s, r) => s + (r.prior_cost_to_serve_usd ?? 0), 0))
     : null;
 
   const ranked: RankedOrg[] = active.map((row, i) => {
@@ -107,7 +119,10 @@ export function summarizeFleet(fleet: Fleet): FleetSummary {
   return {
     ranked,
     idle,
+    idleCount: fleet.totals?.idle ?? idle.length,
+    activeCount: fleet.totals?.active ?? ranked.length,
     total,
+    unpriced: fleet.totals?.unpriced_runs ?? fleet.rows.reduce((s, r) => s + r.unpriced_runs, 0),
     priorTotal,
     versus: versusPrior(total, priorTotal),
     toHalf: countToReach(costs, total, 0.5),

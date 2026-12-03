@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { cn } from "@/libs/shadcn/utils";
 import { adminPageTitle } from "../AdminLayout/adminNav";
+import { useAdminHeading } from "./AdminHeading";
 import { AdminInfo } from "./AdminInfo";
 
 /**
@@ -69,6 +70,7 @@ export const AdminPage = ({
 }) => {
   const location = useLocation();
   const heading = title ?? adminPageTitle(location.pathname, location.search);
+  useAdminHeading();
 
   return (
     <div

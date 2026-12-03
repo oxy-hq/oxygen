@@ -182,7 +182,10 @@ async function stagingOrNothing(ctx: Context, orgId: string): Promise<BranchStat
 }
 
 async function listTenants(ctx: Context, json: boolean): Promise<void> {
-  const rows = await call<TenantRow[]>(ctx, "GET", "/api/admin/oltp");
+  // The server answers the bare array unless asked for `?shape=fleet`; the envelope is
+  // accepted too, so a server that ever defaults to it cannot break this command.
+  const data = await call<TenantRow[] | { rows?: TenantRow[] }>(ctx, "GET", "/api/admin/oltp");
+  const rows = Array.isArray(data) ? data : data?.rows;
   if (!Array.isArray(rows)) {
     throw new CliError("GET /api/admin/oltp did not return a list", { code: ExitCode.FAILURE });
   }

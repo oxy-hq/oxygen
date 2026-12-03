@@ -83,7 +83,9 @@ export const PreviewCard = ({ app, servedAt }: { app: CustomApp; servedAt: strin
           </p>
         </div>
       </div>
-      <ul className='flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs'>
+      {/* `min-w-0`, not `shrink-0`: a list that cannot shrink cannot wrap its own items,
+          and at 1440px with the rail open it pushed the console 19px past its pane. */}
+      <ul className='flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs'>
         {[
           ["Device sizes", DeviceMobileIcon],
           ["Staging view", GitBranchIcon],

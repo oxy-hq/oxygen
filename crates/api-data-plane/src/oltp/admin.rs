@@ -143,45 +143,174 @@ pub struct TenantSchema {
     pub analytics_visible: bool,
 }
 
-/// Every org that has an OLTP database, plus every org that does not.
+/// The most orgs one fleet read returns.
+///
+/// The read used to load every org, every OLTP tenant and every writer role on the
+/// deployment into one JSON array. At a hundred orgs that is fine; at a hundred times
+/// that it is a response nobody can render and a query nobody should run per page load.
+/// The airhouse fleet (`admin::airhouse`) set the shape this follows: a cap, an ORDER BY
+/// so the cut falls in the same place twice, and a flag the console states.
+///
+/// **The cut falls on orgs without a database only.** Every provisioned tenant (in
+/// scope) is loaded first: absent would read the same as "has no database", which is
+/// the one thing this page exists to tell apart. The remaining budget goes to the orgs
+/// that still need one, alphabetically.
+pub const MAX_FLEET_ROWS: u64 = 500;
+
+/// The OLTP fleet: the rows, and whether some were left out.
+#[derive(Debug, Serialize)]
+pub struct TenantFleet {
+    pub rows: Vec<TenantRow>,
+    /// Orgs in scope, provisioned or not: what "showing N of M" counts against.
+    pub total_orgs: u64,
+    /// Some orgs without a database were cut, or the provisioned half reached the cap.
+    pub truncated: bool,
+}
+
+/// Every org that has an OLTP database, plus — up to the cap — every org that does not.
 ///
 /// Both halves matter: the operator question is usually "who still needs one",
 /// which a list of existing tenants cannot answer. Orgs without a database come
 /// back with an empty `database` and `status: "none"`, so one screen shows the
-/// whole fleet.
-#[instrument(skip(user), fields(user_id = %user.id))]
+/// whole fleet. `scope` narrows it ahead of the cap (`None` is unbounded), so a
+/// bounded operator's budget is not spent on orgs they cannot see.
 pub async fn list_tenants(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-) -> Result<Json<Vec<TenantRow>>, StatusCode> {
-    use oxy_oltp::entity::tenants::Entity as OltpTenants;
-    use sea_orm::EntityTrait;
-    use std::collections::HashMap;
+    db: &sea_orm::DatabaseConnection,
+    scope: Option<Vec<Uuid>>,
+) -> Result<TenantFleet, StatusCode> {
+    let load = load_fleet(db, scope.as_deref()).await?;
+    let ids: Vec<Uuid> = load.tenants.iter().map(|t| t.id).collect();
+    let mut by_tenant = schemas_by_tenant(db, &ids).await?;
+    let mut rows = Vec::with_capacity(load.provisioned.len() + load.unprovisioned.len());
+    for org in load.provisioned {
+        if let Some(t) = load.tenants.iter().find(|t| t.org_id == org.id) {
+            let schemas = by_tenant.remove(&t.id).unwrap_or_default();
+            rows.push(provisioned_row(org, t, schemas));
+        }
+    }
+    rows.extend(load.unprovisioned.into_iter().map(unprovisioned_row));
 
-    let db = establish_connection().await.map_err(internal("connect"))?;
+    // Provisioned first, then alphabetical: the rows an operator acts on are
+    // the ones with a database behind them.
+    rows.sort_by(|a, b| {
+        (a.status == "none")
+            .cmp(&(b.status == "none"))
+            .then(a.org_name.cmp(&b.org_name))
+    });
+    Ok(TenantFleet {
+        rows,
+        total_orgs: load.total_orgs,
+        truncated: load.truncated,
+    })
+}
 
-    let orgs = entity::prelude::Organizations::find()
-        .all(&db)
-        .await
-        .map_err(internal("list orgs"))?;
-    let tenants = OltpTenants::find()
-        .all(&db)
-        .await
-        .map_err(internal("list oltp tenants"))?;
+/// The fleet's rows before they are shaped: tenants, their orgs, and the orgs with none.
+struct FleetLoad {
+    tenants: Vec<oxy_oltp::entity::tenants::Model>,
+    provisioned: Vec<entity::organizations::Model>,
+    unprovisioned: Vec<entity::organizations::Model>,
+    total_orgs: u64,
+    truncated: bool,
+}
 
-    // ONE query for every tenant's roles, grouped in memory.
-    //
-    // This counted per tenant inside the loop below, so a deployment with 200
-    // provisioned orgs issued 201 queries to render one page — and the count it
-    // paid for was thrown away in favour of the schema names anyway.
-    let mut by_tenant: HashMap<uuid::Uuid, Vec<TenantSchema>> = HashMap::new();
-    for role in oxy_oltp::entity::roles::Entity::find()
-        .all(&db)
+/// Every provisioned tenant in scope (up to the cap), then orgs without one, by name,
+/// with what remains of the budget — one past it, which is how `truncated` knows.
+async fn load_fleet(
+    db: &sea_orm::DatabaseConnection,
+    scope: Option<&[Uuid]>,
+) -> Result<FleetLoad, StatusCode> {
+    use sea_orm::PaginatorTrait;
+
+    let tenants = tenants_in_scope(db, scope).await?;
+    let ids: Vec<Uuid> = tenants.iter().map(|t| t.org_id).collect();
+    let total_orgs = orgs_in_scope(scope)
+        .count(db)
         .await
-        .map_err(internal("list oltp roles"))?
-    {
+        .map_err(internal("count orgs"))?;
+    let provisioned = orgs_in_scope(Some(&ids))
+        .all(db)
+        .await
+        .map_err(internal("list provisioned orgs"))?;
+    let budget = MAX_FLEET_ROWS.saturating_sub(tenants.len() as u64);
+    let mut unprovisioned = orgs_without_tenant(db, scope, ids, budget + 1).await?;
+    let truncated = unprovisioned.len() as u64 > budget || tenants.len() as u64 >= MAX_FLEET_ROWS;
+    unprovisioned.truncate(budget as usize);
+    Ok(FleetLoad {
+        tenants,
+        provisioned,
+        unprovisioned,
+        total_orgs,
+        truncated,
+    })
+}
+
+/// The orgs a scope reaches (`None`: every org).
+fn orgs_in_scope(scope: Option<&[Uuid]>) -> sea_orm::Select<entity::organizations::Entity> {
+    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+    let query = entity::prelude::Organizations::find();
+    match scope {
+        Some(orgs) => query.filter(entity::organizations::Column::Id.is_in(orgs.iter().copied())),
+        None => query,
+    }
+}
+
+/// Provisioned tenants in scope, at most the cap, in a stable order.
+async fn tenants_in_scope(
+    db: &sea_orm::DatabaseConnection,
+    scope: Option<&[Uuid]>,
+) -> Result<Vec<oxy_oltp::entity::tenants::Model>, StatusCode> {
+    use oxy_oltp::entity::tenants::{Column, Entity as OltpTenants};
+    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
+    let mut query = OltpTenants::find()
+        .order_by_asc(Column::OrgId)
+        .limit(MAX_FLEET_ROWS);
+    if let Some(orgs) = scope {
+        query = query.filter(Column::OrgId.is_in(orgs.iter().copied()));
+    }
+    query.all(db).await.map_err(internal("list oltp tenants"))
+}
+
+/// Orgs in scope with no tenant, by name then id, at most `limit`.
+async fn orgs_without_tenant(
+    db: &sea_orm::DatabaseConnection,
+    scope: Option<&[Uuid]>,
+    provisioned: Vec<Uuid>,
+    limit: u64,
+) -> Result<Vec<entity::organizations::Model>, StatusCode> {
+    use entity::organizations::Column;
+    use sea_orm::{ColumnTrait, QueryFilter, QueryOrder, QuerySelect};
+    orgs_in_scope(scope)
+        .filter(Column::Id.is_not_in(provisioned))
+        .order_by_asc(Column::Name)
+        .order_by_asc(Column::Id)
+        .limit(limit)
+        .all(db)
+        .await
+        .map_err(internal("list unprovisioned orgs"))
+}
+
+/// ONE query for the listed tenants' roles, grouped in memory, sorted by schema.
+///
+/// This counted per tenant inside the row loop once, so a deployment with 200
+/// provisioned orgs issued 201 queries to render one page — and the count it paid for
+/// was thrown away in favour of the schema names anyway.
+async fn schemas_by_tenant(
+    db: &sea_orm::DatabaseConnection,
+    tenant_ids: &[Uuid],
+) -> Result<std::collections::HashMap<Uuid, Vec<TenantSchema>>, StatusCode> {
+    use oxy_oltp::entity::roles::{Column, Entity as Roles, WriterKind};
+    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+    let mut by_tenant: std::collections::HashMap<Uuid, Vec<TenantSchema>> = Default::default();
+    let roles = Roles::find()
+        .filter(Column::TenantRowId.is_in(tenant_ids.iter().copied()))
+        .all(db)
+        .await
+        .map_err(internal("list oltp roles"))?;
+    for role in roles {
         let kind = match role.writer_kind {
-            oxy_oltp::entity::roles::WriterKind::App => "app",
-            oxy_oltp::entity::roles::WriterKind::Pipeline => "pipeline",
+            WriterKind::App => "app",
+            WriterKind::Pipeline => "pipeline",
         };
         by_tenant
             .entry(role.tenant_row_id)
@@ -195,52 +324,45 @@ pub async fn list_tenants(
                 kind: kind.to_string(),
             });
     }
-
-    let mut rows = Vec::with_capacity(orgs.len());
-    for org in orgs {
-        let tenant = tenants.iter().find(|t| t.org_id == org.id);
-        let row = match tenant {
-            None => TenantRow {
-                org_id: org.id,
-                org_name: org.name,
-                database: String::new(),
-                host: String::new(),
-                provider: String::new(),
-                region: String::new(),
-                status: "none".to_string(),
-                schemas: Vec::new(),
-                analyst_ready: false,
-                platform_drift: false,
-            },
-            Some(t) => {
-                let mut schemas = by_tenant.remove(&t.id).unwrap_or_default();
-                schemas.sort_by(|a, b| a.schema.cmp(&b.schema));
-                TenantRow {
-                    org_id: org.id,
-                    org_name: org.name,
-                    database: t.database_name.clone(),
-                    host: t.host.clone(),
-                    provider: t.provider.clone(),
-                    region: t.region.clone(),
-                    status: t.status.as_str().to_string(),
-                    schemas,
-                    analyst_ready: t.analyst_password_ciphertext.is_some(),
-                    platform_drift: t.platform_schema_version
-                        != oxy_oltp::platform::PLATFORM_SCHEMA_VERSION,
-                }
-            }
-        };
-        rows.push(row);
+    for schemas in by_tenant.values_mut() {
+        schemas.sort_by(|a, b| a.schema.cmp(&b.schema));
     }
+    Ok(by_tenant)
+}
 
-    // Provisioned first, then alphabetical: the rows an operator acts on are
-    // the ones with a database behind them.
-    rows.sort_by(|a, b| {
-        (a.status == "none")
-            .cmp(&(b.status == "none"))
-            .then(a.org_name.cmp(&b.org_name))
-    });
-    Ok(Json(rows))
+fn provisioned_row(
+    org: entity::organizations::Model,
+    t: &oxy_oltp::entity::tenants::Model,
+    schemas: Vec<TenantSchema>,
+) -> TenantRow {
+    TenantRow {
+        org_id: org.id,
+        org_name: org.name,
+        database: t.database_name.clone(),
+        host: t.host.clone(),
+        provider: t.provider.clone(),
+        region: t.region.clone(),
+        status: t.status.as_str().to_string(),
+        schemas,
+        analyst_ready: t.analyst_password_ciphertext.is_some(),
+        platform_drift: t.platform_schema_version != oxy_oltp::platform::PLATFORM_SCHEMA_VERSION,
+    }
+}
+
+/// An org with no database: an empty `database` and `status: "none"`.
+fn unprovisioned_row(org: entity::organizations::Model) -> TenantRow {
+    TenantRow {
+        org_id: org.id,
+        org_name: org.name,
+        database: String::new(),
+        host: String::new(),
+        provider: String::new(),
+        region: String::new(),
+        status: "none".to_string(),
+        schemas: Vec::new(),
+        analyst_ready: false,
+        platform_drift: false,
+    }
 }
 
 /// What the console shows for an org, provisioned or not. No credentials.

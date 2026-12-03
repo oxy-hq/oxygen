@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
+import { useAdminHeading } from "@/pages/admin/components/AdminHeading";
 
 /**
  * Shared detail-pane primitives — the density lever for every tenant pane.
@@ -30,6 +31,7 @@ export function PaneHeader({
   status?: ReactNode;
   actions?: ReactNode;
 }) {
+  useAdminHeading();
   return (
     <div className='flex flex-wrap items-start justify-between gap-2 border-b px-4 py-2.5'>
       <div className='min-w-0'>

@@ -1,30 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import type { SelectHow } from "@/pages/admin/components/ColumnBrowser";
 import type { CustomApp } from "@/types/apps";
-import type { AppsRollup } from "../../appBrowserModel";
-import {
-  appKey,
-  appsInScope,
-  type BrowserScope,
-  type OrgRow,
-  orgRows,
-  rollup,
-  scopeFrom
-} from "../../appBrowserModel";
-import type { HealthIndex } from "../../appStatus";
+import { appKey } from "../../appBrowserModel";
 import { type ConsolePageId, consolePagePath } from "../AppConsole/consolePages";
 import { ALL_ORGS } from "./OrgsColumn";
-import type { SelectHow } from "./useColumnKeys";
 
 /** How long a keyboard move waits before it commits. Long enough to scan a column,
  *  short enough that one deliberate ↓ does not feel held back. */
 const COMMIT_MS = 180;
 
 export interface BrowserSelection {
-  orgs: OrgRow[];
-  everything: AppsRollup;
-  scope: BrowserScope;
-  scopedApps: CustomApp[];
   /** The Apps tier's highlight, which runs ahead of the URL while the keyboard moves. */
   highlightedKey: string | null;
   selectOrg: (id: string, how: SelectHow) => void;
@@ -35,8 +21,8 @@ export interface BrowserSelection {
 /**
  * What the browser's three tiers select, and what selecting does to the URL.
  *
- * Everything here is derived from the registry already on the page, so the tiers cost no
- * request. The URLs do not change shape: an app is still
+ * The tiers' rows come from the page (the server's org counts, and the scope's pages of
+ * apps); this is only what selecting does. The URLs do not change shape: an app is still
  * `/admin/apps/:orgSlug/:appSlug/:consolePage`, and `?org=` is the one addition, which
  * means anything only while no app is selected.
  *
@@ -56,22 +42,13 @@ export interface BrowserSelection {
  * every app's Activity, instead of landing on each overview and clicking through.
  */
 export function useBrowserSelection(
-  apps: CustomApp[],
+  /** The Apps tier's rows: the scope's pages loaded so far, in the server's order. */
+  scopedApps: readonly CustomApp[],
   selected: CustomApp | null,
-  health: HealthIndex | undefined,
   page: ConsolePageId | null
 ): BrowserSelection {
   const navigate = useNavigate();
   const { search } = useLocation();
-  const [params] = useSearchParams();
-
-  const orgs = useMemo(() => orgRows(apps, health), [apps, health]);
-  const everything = useMemo(() => rollup(apps, health), [apps, health]);
-  const scope = useMemo(
-    () => scopeFrom(selected, params.get("org"), orgs),
-    [selected, params, orgs]
-  );
-  const scopedApps = useMemo(() => appsInScope(apps, scope), [apps, scope]);
 
   const committedKey = selected ? appKey(selected) : null;
   const [pending, setPending] = useState<string | null>(null);
@@ -96,10 +73,6 @@ export function useBrowserSelection(
   }, [pending]);
 
   return {
-    orgs,
-    everything,
-    scope,
-    scopedApps,
     highlightedKey: pending ?? committedKey,
     selectOrg: (id, how) => {
       setPending(null);

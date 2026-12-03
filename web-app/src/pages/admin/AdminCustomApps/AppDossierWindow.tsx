@@ -23,20 +23,20 @@ import { useAdminAppRegistry } from "./useAdminAppRegistry";
  *
  * **Reads the app by id.** The opener passes `?app=<id>` (`dossierWindowPath`), and
  * this window — a separate browsing context with its own QueryClient, so none of the
- * opener's cache — reads `GET /customer-apps/{id}` for it. That is one request where
- * walking the paged registry to find a slug was one per hundred apps; it also lands
- * the detail response, which is the only one carrying `staging_url`. The walk survives
- * only as the fallback for a link without the param.
+ * opener's cache — reads `GET /customer-apps/{id}` for it, which is the only response
+ * carrying `staging_url`. A link without the param falls back to reading the app by
+ * `org/slug` (`useAdminAppRegistry`), also one request.
  */
 export default function AppDossierWindow() {
   const { orgSlug, appSlug } = useParams<{ orgSlug: string; appSlug: string }>();
   const [params] = useSearchParams();
   // Text from the address bar, so it is a UUID or it is nothing (`dossierAppId`); a
-  // malformed value falls back to the slug walk rather than reaching a request URL.
+  // malformed value falls back to the `org/slug` read rather than reaching a request URL.
   const appId = dossierAppId(params.get(DOSSIER_APP_PARAM));
 
   const detail = useAdminApp(appId);
-  // Disabled whenever the id is present: the walk is the fallback, not a second read.
+  // Disabled whenever the id is present: the `org/slug` read is the fallback, not a
+  // second read.
   const registry = useAdminAppRegistry(appId ? undefined : orgSlug, appId ? undefined : appSlug);
 
   // The id's app must be the address's app. A mismatch is an error, not a reason to
@@ -44,7 +44,7 @@ export default function AppDossierWindow() {
   const mismatch =
     !!appId && !!detail.data && !dossierAppMatchesRoute(detail.data, orgSlug, appSlug);
   const selected = appId ? (mismatch ? null : (detail.data ?? null)) : registry.selected;
-  const isLoading = appId ? detail.isLoading : registry.isLoading || registry.isWalking;
+  const isLoading = appId ? detail.isLoading : registry.isLoading;
   const error = appId ? detail.error : registry.error;
 
   // This window has its own address bar and its own Back button, so it gets the
@@ -105,7 +105,7 @@ export default function AppDossierWindow() {
               : error
                 ? appId
                   ? "Couldn't load this app."
-                  : "Couldn't load the app registry."
+                  : "Couldn't load this app."
                 : `No app matches ${orgSlug}/${appSlug}. It may have been deleted.`}
           </span>
         </div>

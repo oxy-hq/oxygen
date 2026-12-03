@@ -1,21 +1,24 @@
-import { type ReactNode, type RefObject, useEffect, useMemo, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useAdminPartners } from "@/hooks/api/adminPartners";
-import { useAdminOrgDetail } from "@/hooks/api/adminTenants/useAdminOrgs";
+import {
+  useAdminOrgDetail,
+  useAdminOrgPages,
+  useAdminOrgSummary
+} from "@/hooks/api/adminTenants/useAdminOrgs";
 import { useAdminUserDetail, useAdminUsersPage } from "@/hooks/api/adminTenants/useAdminUsers";
-import { useDrainedAdminOrgs } from "@/hooks/api/adminTenants/useDrainedAdminOrgs";
 import AdminUserDetail from "@/pages/admin/AdminUsers/AdminUserDetail";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
-import { PathBar } from "../../../AdminCustomApps/components/AppBrowser/PathBar";
-import { useRailFocus } from "../../../AdminCustomApps/components/AppBrowser/useRailFocus";
+import { PathBar, useRailFocus } from "@/pages/admin/components/ColumnBrowser";
 import {
   isItemPage,
+  orgColumnQuery,
   orgFleetSummary,
-  orgsInOrder,
   type TenantPathNames,
   tenantPath,
   usersListQuery
 } from "../../tenantBrowserModel";
+import { useDebounced } from "../../useDebounced";
 import type { TenantSelectionActions } from "../../useTenantSelection";
 import PartnerPane from "../panes/PartnerPane";
 import {
@@ -89,35 +92,41 @@ const BrowserFrame = ({
 );
 
 const OrgsBrowser = ({ selection }: { selection: TenantSelectionActions }) => {
-  const drained = useDrainedAdminOrgs();
+  // Server-side search and paging. The column used to drain every page of the
+  // directory before its first paint and narrow it here; now the server narrows, the
+  // first hundred paint, and the rest arrive as the column scrolls. Debounced, or every
+  // keystroke in the filter box is a request.
+  const search = useDebounced(selection.query);
+  const narrowing = orgColumnQuery({
+    query: search,
+    filter: selection.filter,
+    partner: selection.partner
+  });
+  const pages = useAdminOrgPages(narrowing);
+  const counts = useAdminOrgSummary(narrowing);
+  const listed = useMemo(() => pages.data?.pages.flat() ?? [], [pages.data]);
+  // An org opened by link (`/admin/orgs/:id`, the palette, a partner's clients) may be on
+  // a page the column has not reached. Its detail names it and puts it at the top of the
+  // column, selected — the users column's rule.
+  const inList = listed.some((o) => o.id === selection.id);
+  const opened = useAdminOrgDetail(inList ? undefined : (selection.id ?? undefined)).data;
   const rows = useMemo(
-    () =>
-      orgsInOrder(drained.orgs, {
-        query: selection.query,
-        filter: selection.filter,
-        partner: selection.partner
-      }),
-    [drained.orgs, selection.query, selection.filter, selection.partner]
+    () => (opened && !opened.is_partner ? [opened, ...listed] : listed),
+    [opened, listed]
   );
-  const summary = useMemo(() => orgFleetSummary(drained.orgs), [drained.orgs]);
+  const summary = counts.data ? orgFleetSummary(counts.data) : null;
   const hasOrg = Boolean(selection.id);
   const itemPage = hasOrg && isItemPage(selection.page) ? selection.page : null;
   const depths = useMemo(() => (itemPage ? [0, 1, 2] : hasOrg ? [0, 1] : [0]), [itemPage, hasOrg]);
   const { railRef, moveFocus } = useRailFocus(depths);
-  const names = useOrgPathNames(selection, drained.orgs);
-
-  // The drained list as `AdminAsync` reads a query: a first page that failed is an
-  // error, not an empty fleet.
-  const query = {
-    isLoading: drained.isLoading,
-    isError: drained.orgs.length === 0 && Boolean(drained.error),
-    data: drained.isLoading ? undefined : drained.orgs,
-    error: drained.error,
-    refetch: drained.refetch
-  };
+  const names = useOrgPathNames(selection, rows);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
+  const loadMore = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <AdminAsync query={query} noun='organizations' className='p-6' skeleton={<BrowserSkeleton />}>
+    <AdminAsync query={pages} noun='organizations' className='p-6' skeleton={<BrowserSkeleton />}>
       {() => (
         <BrowserFrame
           railRef={railRef}
@@ -126,6 +135,11 @@ const OrgsBrowser = ({ selection }: { selection: TenantSelectionActions }) => {
             <>
               <OrgsColumn
                 rows={rows}
+                total={
+                  counts.data ? counts.data.matching + (rows.length - listed.length) : undefined
+                }
+                onReachEnd={hasNextPage ? loadMore : undefined}
+                loadingMore={isFetchingNextPage}
                 selection={selection}
                 onSelect={selection.selectEntity}
                 onLeaveColumn={(delta) => moveFocus(0, delta)}
@@ -152,7 +166,12 @@ const OrgsBrowser = ({ selection }: { selection: TenantSelectionActions }) => {
               <OrgPane selection={selection} />
             ) : (
               <div className='p-6'>
-                <OrgsOverview rows={rows} summary={summary} selection={selection} />
+                <OrgsOverview
+                  rows={listed}
+                  matching={counts.data?.matching}
+                  summary={summary}
+                  selection={selection}
+                />
               </div>
             )
           }
@@ -277,15 +296,6 @@ const UsersBrowser = ({ selection }: { selection: TenantSelectionActions }) => {
     </AdminAsync>
   );
 };
-
-function useDebounced(value: string, ms = 200): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return settled;
-}
 
 const BrowserSkeleton = () => (
   <div className='flex gap-4 p-6'>

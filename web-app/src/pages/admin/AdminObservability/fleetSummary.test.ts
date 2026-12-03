@@ -66,6 +66,31 @@ describe("summarizeFleet", () => {
     expect(s.total).toBe(50);
   });
 
+  it("states the server's totals over every org when the rows were cut", () => {
+    // Past the server's cap the rows are the costliest orgs only: the idle ones and the
+    // cheap tail are gone, so a sum of the rows is not the fleet's figure.
+    const cut = {
+      ...fleet([row("A", 30, 5), row("B", 10, 10)]),
+      truncated: true,
+      total_orgs: 900,
+      totals: {
+        cost_to_serve_usd: 75,
+        prior_cost_to_serve_usd: 40,
+        idle: 300,
+        active: 600,
+        unpriced_runs: 2
+      }
+    };
+    const s = summarizeFleet(cut);
+    expect(s.total).toBe(75);
+    // The count beside the total covers the same set it does, not the two rows sent.
+    expect(s.activeCount).toBe(600);
+    expect(s.ranked).toHaveLength(2);
+    expect(s.priorTotal).toBe(40);
+    expect(s.idleCount).toBe(300);
+    expect(s.idle).toEqual([]);
+  });
+
   it("measures movement against the prior window's ranks", () => {
     // Prior order: B (10), A (5). Now: A, B, C.
     const s = summarizeFleet(fleet([row("A", 30, 5), row("B", 10, 10), row("C", 10, 0)]));

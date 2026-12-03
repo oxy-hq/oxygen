@@ -58,6 +58,7 @@ pub mod promotion_rule;
 pub mod publishes;
 /// Each function's latest recorded traces, digested: the console's app map.
 pub mod recent_traces;
+mod registry;
 /// Production's releases over a window, each beside the one before it, and
 /// the three environments' pointer moves.
 pub mod releases;
@@ -136,6 +137,7 @@ pub(crate) fn router(platform: &PlatformDatabase) -> Router<CustomAppsState> {
         .merge(data_flow_routes(platform))
         .merge(catalog::routes())
         .merge(catalog_console::routes())
+        .merge(registry::routes())
 }
 
 /// The org's declared data flow, across its apps and Airway pipelines: the

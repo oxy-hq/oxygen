@@ -7,16 +7,17 @@ import {
 import { Input } from "@/components/ui/shadcn/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { useAdminPartners } from "@/hooks/api/adminPartners";
-import { useDrainedAdminOrgs } from "@/hooks/api/adminTenants/useDrainedAdminOrgs";
+import { useAdminOrgPages, useAdminOrgSummary } from "@/hooks/api/adminTenants/useAdminOrgs";
 import { cn } from "@/libs/shadcn/utils";
+import { countOf } from "@/pages/admin/utils";
 import {
   type FilterChip,
   orgFilterChips,
   orgFleetSummary,
-  partnersMatching,
   TENANT_TYPES,
   USER_FILTERS
 } from "../tenantBrowserModel";
+import { useDebounced } from "../useDebounced";
 import type { TenantSelectionActions } from "../useTenantSelection";
 import CreateOrgDialog from "./CreateOrgDialog";
 
@@ -61,20 +62,23 @@ export const TenantBrowserHeader = ({ selection }: { selection: TenantSelectionA
 
 /** `36 organizations · 2 partner-managed`, the chips, and a partner filter when set. */
 const OrgsSummary = ({ selection }: { selection: TenantSelectionActions }) => {
-  const { orgs } = useDrainedAdminOrgs();
+  // Counted by the server, over the whole directory: the browser holds only the pages
+  // its column has scrolled through, so it can no longer count them itself.
+  const counts = useAdminOrgSummary();
   const partners = useAdminPartners();
-  if (orgs.length === 0) return null;
-  const summary = orgFleetSummary(orgs);
+  // A partner the filter box matched, which the Organizations column does not list.
+  const search = useDebounced(selection.query.trim());
+  const partnerHits = useAdminOrgPages({ kind: "partners", search }, { enabled: Boolean(search) });
+  if (!counts.data) return null;
+  const summary = orgFleetSummary(counts.data);
   const partnerName = partners.data?.find((p) => p.org_id === selection.partner)?.name;
-  const alsoPartners = partnersMatching(orgs, selection.query);
+  const alsoPartners = search ? (partnerHits.data?.pages[0] ?? []) : [];
   return (
     <div className='flex min-w-0 items-center gap-3'>
-      <span className='shrink-0'>
-        {summary.total} organization{summary.total === 1 ? "" : "s"}
-      </span>
+      <span className='shrink-0'>{countOf(summary.total, "organization")}</span>
       <Chips
         type='orgs'
-        chips={orgFilterChips(orgs, selection.filter)}
+        chips={orgFilterChips(counts.data, selection.filter)}
         active={selection.filter}
         onChange={selection.setFilter}
       />

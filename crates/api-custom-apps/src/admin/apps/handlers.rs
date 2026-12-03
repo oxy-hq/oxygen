@@ -481,13 +481,8 @@ pub async fn list_apps_scoped(
     // capabilities gate verbs, scope filters rows. Applied BEFORE the limit/offset so
     // paging walks the caller's own registry rather than paging a global list and
     // discarding most of it.
-    let mut query = Apps::find().order_by_desc(apps::Column::UpdatedAt);
-    if let Some(orgs) = scope {
-        query = query.filter(apps::Column::OrgId.is_in(orgs));
-    }
-    if let Some(id) = q.id {
-        query = query.filter(apps::Column::Id.eq(id));
-    }
+    let query = super::registry::registry_query(&q, scope)?;
+    let total = super::registry::registry_total(&db, &query, &q).await?;
     let rows = query
         .limit(Some(limit))
         .offset(q.offset)
@@ -578,7 +573,11 @@ pub async fn list_apps_scoped(
     } else {
         None
     };
-    Ok(Json(ListAppsResponse { items, next_offset }))
+    Ok(Json(ListAppsResponse {
+        items,
+        next_offset,
+        total,
+    }))
 }
 
 /// How an app's live build was published, for the list's "Not from CI" badge:

@@ -50,7 +50,7 @@ export const FleetOverview = ({ fleet, query }: { fleet: Fleet; query: string })
   const folded = matched.slice(LIST_TOP);
   const foldedTotal = folded.reduce((s, o) => s + o.row.cost_to_serve_usd, 0);
   const scaleMax = summary.ranked[0]?.row.cost_to_serve_usd ?? 0;
-  const unpriced = fleet.rows.reduce((s, r) => s + r.unpriced_runs, 0);
+  const unpriced = summary.unpriced;
 
   return (
     <div className='space-y-3' data-testid='admin-observability-fleet'>
@@ -60,7 +60,7 @@ export const FleetOverview = ({ fleet, query }: { fleet: Fleet; query: string })
         <AdminEmptyState
           icon={CoinsIcon}
           title='Nothing cost anything in this window.'
-          description={`${summary.idle.length} organization${summary.idle.length === 1 ? " is" : "s are"} idle: no LLM spend, no runs and no app traffic.`}
+          description={`${summary.idleCount} organization${summary.idleCount === 1 ? " is" : "s are"} idle: no LLM spend, no runs and no app traffic.`}
           data-testid='admin-observability-fleet-empty'
         />
       ) : (
@@ -151,8 +151,7 @@ export const FleetOverview = ({ fleet, query }: { fleet: Fleet; query: string })
  * but never says — "three orgs carry half" is the margin conversation.
  */
 const FleetSentence = ({ summary, days }: { summary: FleetSummary; days: number }) => {
-  const { ranked, idle, total, versus, toHalf, toEighty } = summary;
-  const n = ranked.length;
+  const { activeCount: n, idleCount, total, versus, toHalf, toEighty } = summary;
   return (
     <p
       className='max-w-4xl text-muted-foreground text-xs'
@@ -191,9 +190,9 @@ const FleetSentence = ({ summary, days }: { summary: FleetSummary; days: number 
           {toEighty === 1 ? "ies" : "y"} 80%.{" "}
         </>
       ) : null}
-      {idle.length > 0 ? (
+      {idleCount > 0 ? (
         <>
-          {idle.length} idle org{idle.length === 1 ? " is" : "s are"} set aside.
+          {idleCount} idle org{idleCount === 1 ? " is" : "s are"} set aside.
         </>
       ) : null}
     </p>

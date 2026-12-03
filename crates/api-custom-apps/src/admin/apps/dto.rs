@@ -348,6 +348,21 @@ pub struct ListAppsQuery {
     /// absent, not denied.
     #[serde(default)]
     pub id: Option<Uuid>,
+    /// Only this org's apps, by slug: the browser's Apps tier for one org, paged by
+    /// the server rather than cut out of the whole registry in the browser.
+    #[serde(default)]
+    pub org: Option<String>,
+    /// With `org`, only this app: how a deep link to `/admin/apps/<org>/<slug>`
+    /// resolves its app in one request instead of walking the registry for it.
+    #[serde(default)]
+    pub slug: Option<String>,
+    /// Case-insensitive match on the app's name or slug.
+    #[serde(default)]
+    pub q: Option<String>,
+    /// `name` for alphabetical (the column, where type-ahead needs it); otherwise
+    /// most recently updated first.
+    #[serde(default)]
+    pub order: Option<String>,
 }
 
 /// Page size for the admin app list. Tuned for "recently active is
@@ -367,6 +382,22 @@ pub struct ListAppsResponse {
     /// frontend's infinite query stop fetching without a separate
     /// `total` round trip.
     pub next_offset: Option<u64>,
+    /// How many apps match the query across every page, so a partial list can say
+    /// "100 of 4,210" instead of looking complete. Absent on a one-row `?id=` read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+}
+
+/// One org that has apps, for the browser's Organizations tier.
+#[derive(Serialize, Debug, PartialEq, sea_orm::FromQueryResult)]
+pub struct AppOrgRow {
+    pub org_id: Uuid,
+    pub org_slug: String,
+    pub org_name: String,
+    pub app_count: i64,
+    /// Of those, how many are published: the fleet summary's "published" figure,
+    /// exact without the browser holding every app.
+    pub published_count: i64,
 }
 
 #[derive(Deserialize, Debug)]

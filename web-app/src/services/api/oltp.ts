@@ -238,15 +238,29 @@ interface OltpTenantSchema {
   analytics_visible: boolean;
 }
 
+/**
+ * The OLTP fleet as one read returns it: every provisioned org, then orgs without a
+ * database up to the server's cap (500 rows), and whether that cap cut anything.
+ */
+export interface OltpFleet {
+  rows: OltpTenantRow[];
+  /** Orgs in scope, provisioned or not — what "N of M" counts against. */
+  total_orgs: number;
+  /** Some orgs without a database (or, past the cap, a provisioned one) are not here. */
+  truncated: boolean;
+}
+
 /** Every org, provisioned or not — "who still needs one" is the usual question. */
-export async function listOltpTenants(): Promise<OltpTenantRow[]> {
-  const response = await apiClient.get("/admin/oltp");
-  const data: unknown = response.data;
-  if (!Array.isArray(data)) {
+export async function listOltpTenants(): Promise<OltpFleet> {
+  // `?shape=fleet`: the envelope with the cap's facts. Without it the server answers the
+  // bare row array that `oxyc oltp` reads.
+  const response = await apiClient.get("/admin/oltp", { params: { shape: "fleet" } });
+  const data = response.data as Partial<OltpFleet> | undefined;
+  if (!data || !Array.isArray(data.rows)) {
     throw new Error(
-      "GET /admin/oltp did not return a list. The server is probably running a " +
-        "build without this route — restart it."
+      "GET /admin/oltp did not return the fleet. The server is probably running an " +
+        "older build — restart it."
     );
   }
-  return data as OltpTenantRow[];
+  return data as OltpFleet;
 }

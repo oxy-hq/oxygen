@@ -1,12 +1,11 @@
 import { AppMark } from "@/components/apps/AppMark";
+import { ColumnPane, type SelectHow } from "@/pages/admin/components/ColumnBrowser";
 import type { CustomApp } from "@/types/apps";
 import { appKey, type BrowserScope } from "../../appBrowserModel";
 import { type HealthIndex, statusOf } from "../../appStatus";
 import type { ConsolePageId } from "../AppConsole/consolePages";
 import { consolePagePath } from "../AppConsole/consolePages";
-import { ColumnPane } from "./ColumnPane";
 import { StatusDot } from "./StatusDot";
-import type { SelectHow } from "./useColumnKeys";
 
 /**
  * The second tier: the apps in scope — one org's, or every one.
@@ -22,8 +21,19 @@ import type { SelectHow } from "./useColumnKeys";
  * `AppIdentity` makes unrepresentable elsewhere must not reappear here. Inside one org
  * the slug would be the same word on every row, which is noise, so it is dropped.
  */
+/** The Apps tier's rows and paging, as the browser assembles them. */
+export interface AppsColumnData {
+  /** The scope's pages loaded so far, ordered by the server (name, then id). */
+  apps: readonly CustomApp[];
+  /** How many the scope holds on the server, for the column's "N of M". */
+  total: number | undefined;
+  /** Ask for the next page; absent once every page has arrived. */
+  onReachEnd: (() => void) | undefined;
+  loadingMore: boolean;
+}
+
 export const AppsColumn = ({
-  apps,
+  column: { apps, total, onReachEnd, loadingMore },
   health,
   scope,
   page,
@@ -32,8 +42,7 @@ export const AppsColumn = ({
   onSelect,
   onLeaveColumn
 }: {
-  /** Already scoped and ordered by `appsInScope`. */
-  apps: readonly CustomApp[];
+  column: AppsColumnData;
   health: HealthIndex | undefined;
   scope: BrowserScope;
   page: ConsolePageId | null;
@@ -47,6 +56,9 @@ export const AppsColumn = ({
     label={scope.kind === "all" ? "Apps" : `${scope.orgSlug} apps`}
     depth={1}
     width='w-60 2xl:w-72'
+    total={total}
+    onReachEnd={onReachEnd}
+    loadingMore={loadingMore}
     selectedId={selectedKey}
     empty={
       scope.kind === "all"

@@ -34,8 +34,14 @@ export interface CatalogEntry {
   is_default: boolean;
   /** What an operator provisions in an install's org: `app:cat__<id>`. */
   writer: string;
+  /** At most 500, by org slug (`MAX_ORG_ROWS`): a default app is installed everywhere. */
   installs: CatalogInstallRow[];
+  /** Installs in scope before that cap. Absent from an older server. */
+  installs_total?: number;
+  /** At most 500, by org slug. */
   not_installed: CatalogOrgRef[];
+  /** Orgs without an install before that cap. Absent from an older server. */
+  not_installed_total?: number;
 }
 
 const base = (appId: string) => `/customer-apps/${appId}/catalog`;

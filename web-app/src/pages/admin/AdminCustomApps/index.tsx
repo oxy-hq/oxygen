@@ -1,14 +1,16 @@
 import { AppWindowIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { useFleetStorage } from "@/hooks/api/customApps/useAppStorage";
+import { useAdminAppOrgs, useAdminAppPages } from "@/hooks/api/customApps/useCustomApps";
 import { useAppHealthIndex, useFleetHealth } from "@/hooks/api/customApps/useFleetHealth";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { openAdminPalette } from "@/pages/admin/components/AdminEntitySearch";
 import type { AppStorageUsageRow, FleetStorageResponse } from "@/types/apps";
 import { AllowListError, isAllowListError } from "./AllowListError";
+import { orgRollups, scopeFrom } from "./appBrowserModel";
 import type { HealthIndex } from "./appStatus";
 import { AgentSkillsButton } from "./components/AgentSkills";
 import { AppBrowser } from "./components/AppBrowser";
@@ -16,6 +18,7 @@ import { AppSwitcherTrigger } from "./components/AppSwitcher";
 import { CreateCustomAppDialog } from "./components/CreateCustomAppDialog";
 import { FleetStrip } from "./components/FleetStrip";
 import { useAdminAppRegistry } from "./useAdminAppRegistry";
+import { useScopedApps } from "./useScopedApps";
 
 /**
  * The custom-apps staff console.
@@ -50,10 +53,11 @@ import { useAdminAppRegistry } from "./useAdminAppRegistry";
  */
 export default function AdminCustomApps() {
   const params = useParams<{ orgSlug?: string; appSlug?: string }>();
-  const { apps, selected, isLoading, isWalking, error, refetch } = useAdminAppRegistry(
-    params.orgSlug,
-    params.appSlug
-  );
+  const [search] = useSearchParams();
+  const routed = useAdminAppRegistry(params.orgSlug, params.appSlug);
+  const selected = routed.selected;
+  // The first tier: the server's per-org counts, not a walk of the registry.
+  const appOrgs = useAdminAppOrgs();
   // Two reads of ONE query — same key, so one request. `useFleetHealth` for the
   // deployment-wide facts the strip states, `useAppHealthIndex` for the per-app rows,
   // which is already `useMemo`'d over the same data.
@@ -64,6 +68,39 @@ export default function AdminCustomApps() {
   // Hand-rolling a second, narrower map here is what made three `Map`s get rebuilt every
   // keystroke.
   const health: HealthIndex | undefined = healthRows;
+
+  // The scope decides the Apps tier's query, so it is settled here, before the browser:
+  // the routed app's org, else `?org=` when the server knows that org, else every app.
+  const orgList = appOrgs.data;
+  const scope = useMemo(
+    () =>
+      scopeFrom(
+        selected,
+        search.get("org"),
+        (orgList ?? []).map((o) => ({ orgSlug: o.org_slug }))
+      ),
+    [selected, search, orgList]
+  );
+  const pages = useAdminAppPages(scope.kind === "org" ? { org: scope.orgSlug } : {});
+  const scoped = useScopedApps(pages);
+  const { rows: orgRowsList, all: everything } = useMemo(
+    () => orgRollups(orgList ?? [], healthRows),
+    [orgList, healthRows]
+  );
+  const counts = useMemo(
+    () => ({
+      orgs: orgList?.length ?? 0,
+      apps: everything.appCount,
+      published: (orgList ?? []).reduce((n, o) => n + o.published_count, 0)
+    }),
+    [orgList, everything.appCount]
+  );
+  const error = routed.error ?? appOrgs.error ?? pages.error;
+  const refetch = () => {
+    void routed.refetch();
+    void appOrgs.refetch();
+    void pages.refetch();
+  };
 
   // Only the fleet table reads per-app storage, and the pane shows it exactly when no app
   // is selected — which is still what this gate says. The console's own panel fetches its
@@ -115,26 +152,14 @@ export default function AdminCustomApps() {
         <AllowListError error={error} onRetry={refetch} noun='the custom-app registry' />
       ) : (
         <AdminAsync
-          // `isPending` also covers "named an app page one does not have, while later
-          // pages are still arriving" — which used to be a hand-rolled skeleton branch
-          // below, byte-identical to the one `AdminAsync` already renders. Two guards,
-          // both load-bearing:
-          //
-          //   `params.appSlug && !selected` — `isWalking` alone would hold the BROWSER in
-          //   a skeleton, when it should show the tiers it has and grow.
-          //
-          //   `&& !error` — `AdminAsync` checks loading BEFORE error, so a forced
-          //   `isPending` makes the error branch and its Retry unreachable. That is not
-          //   hypothetical: a failed page 2 leaves `error` truthy while `hasNextPage`,
-          //   recomputed from the last *successful* page, stays true — so `isWalking`
-          //   never clears and the skeleton is permanent, with the walk effect re-firing
-          //   behind it. Measured before this guard: skeleton forever, no message, no
-          //   Retry, 6 page-2 attempts. The old hand-rolled branch lived inside
-          //   `children`, i.e. after the error check, so it could not do this.
+          // Three reads, none of them the whole registry: the org counts, the scope's
+          // first page, and — on a deep link — the routed app. `&& !error` on each
+          // because `AdminAsync` checks loading before error, and a forced pending
+          // state would make the error branch and its Retry unreachable.
           query={{
-            isPending: isLoading || Boolean(params.appSlug && !selected && isWalking && !error),
+            isPending: (appOrgs.isLoading || pages.isLoading || routed.isLoading) && !error,
             isError: Boolean(error),
-            data: apps,
+            data: orgList,
             error,
             refetch
           }}
@@ -155,9 +180,9 @@ export default function AdminCustomApps() {
             />
           }
         >
-          {(list) => (
+          {() => (
             <AppBrowser
-              apps={list}
+              tiers={{ orgs: orgRowsList, everything, scope, scoped }}
               selected={selected}
               // A stale link says it is stale in the pane, with the tiers still up beside
               // it — distinct from "no apps exist" and from a load failure, and it must
@@ -166,7 +191,7 @@ export default function AdminCustomApps() {
                 params.appSlug && !selected ? `${params.orgSlug}/${params.appSlug}` : null
               }
               health={health}
-              data={{ health, healthRows, fleet: fleet.data, storage, storageResponse }}
+              data={{ health, healthRows, fleet: fleet.data, storage, storageResponse, counts }}
             />
           )}
         </AdminAsync>

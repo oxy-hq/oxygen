@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/shadcn/table";
 import { useCatalogActions } from "@/hooks/api/catalog/useCatalog";
+import { countOf, formatCount } from "@/pages/admin/utils";
 import type { CatalogEntry, CatalogInstallRow, CatalogStore } from "@/services/api/catalog";
 import { AdminStatusPill, type AdminStatusTone } from "../../components/AdminStatusPill";
 import { ADMIN_HEADER_ROW_CLASS, AdminTh } from "../../components/AdminTable";
@@ -34,6 +35,17 @@ export function InstallTable({ entry }: { entry: CatalogEntry }) {
           <InstallRow key={install.install_id} entry={entry} install={install} />
         ))}
       </TableBody>
+      {/* The server sends the first 500 by org slug; past that, say how many there are
+          rather than let the table read as the whole list. */}
+      {(entry.installs_total ?? 0) > entry.installs.length && (
+        <caption
+          className='caption-bottom py-1.5 text-left text-muted-foreground text-xs tabular-nums'
+          data-testid='catalog-installs-truncated'
+        >
+          Showing {formatCount(entry.installs.length)} of{" "}
+          {countOf(entry.installs_total ?? 0, "install")}, by org.
+        </caption>
+      )}
     </Table>
   );
 }

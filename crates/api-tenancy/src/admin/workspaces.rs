@@ -126,7 +126,7 @@ pub async fn list_workspaces(
     // the next one. See `oxy_app_core::pagination`.
     let page_size = q.page_size.unwrap_or(50).clamp(1, 200);
 
-    let mut query = workspaces::Entity::find().order_by_desc(workspaces::Column::CreatedAt);
+    let mut query = super::directories::workspace_list();
     if let Some(orgs) = reach {
         query = query.filter(workspaces::Column::OrgId.is_in(orgs));
     }

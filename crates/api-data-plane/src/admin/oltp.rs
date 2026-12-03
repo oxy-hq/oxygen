@@ -25,7 +25,7 @@
 
 use crate::oltp::admin as inner;
 use axum::Router;
-use axum::extract::{Json, Path};
+use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use oxy_app_core::audit;
@@ -108,22 +108,86 @@ fn msg(s: StatusCode) -> (StatusCode, String) {
     (s, body.to_string())
 }
 
+/// `?shape=` on `GET /admin/oltp`.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct FleetQuery {
+    /// `fleet` for `{ rows, total_orgs, truncated }`; absent for the bare row array.
+    pub shape: Option<String>,
+}
+
+/// `GET /admin/oltp` — the fleet, narrowed to the caller's scope **before** the cap.
+///
+/// The scope used to be applied here, after the inner read had loaded every org on the
+/// deployment; with a cap that order would spend a bounded operator's budget on orgs
+/// they cannot see and then filter them out.
+///
+/// **The bare array stays the default.** `oxyc oltp` (installed CLIs included) reads
+/// this route as a list and refuses anything else, so the fleet's envelope — the rows,
+/// `total_orgs` and whether the 500-row cap cut anything — is opt-in with
+/// `?shape=fleet`, which the console asks for. Either way the rows are capped.
 pub async fn list_tenants(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-) -> Result<Json<Vec<inner::TenantRow>>, StatusCode> {
-    let Json(rows) = inner::list_tenants(AuthenticatedUserExtractor(user.clone())).await?;
+    Query(q): Query<FleetQuery>,
+) -> Result<axum::response::Response, StatusCode> {
+    use axum::response::IntoResponse;
     let db = conn().await?;
     // `None` is unbounded — the Global Owner and `Scope::All`. This is the
     // lenient read-path filter by design: an unreadable grant lists everything
     // rather than showing an operator an empty fleet, which is the split
     // `scope_org_filter_checked` documents.
-    Ok(Json(match scope_org_filter(&db, &user).await {
-        None => rows,
-        Some(orgs) => rows
-            .into_iter()
-            .filter(|r| orgs.contains(&r.org_id))
-            .collect(),
-    }))
+    let scope = scope_org_filter(&db, &user).await;
+    let fleet = inner::list_tenants(&db, scope).await?;
+    Ok(fleet_body(fleet, q.shape.as_deref())?.into_response())
+}
+
+/// The body `GET /admin/oltp` answers for a `?shape=`: the bare row array by default,
+/// the envelope for `fleet`, and a 400 for anything else.
+fn fleet_body(
+    fleet: inner::TenantFleet,
+    shape: Option<&str>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    let value = match shape {
+        None | Some("") => serde_json::to_value(fleet.rows),
+        Some("fleet") => serde_json::to_value(fleet),
+        Some(_) => return Err(StatusCode::BAD_REQUEST),
+    };
+    value.map(Json).map_err(|e| {
+        tracing::error!("oltp admin: serialize fleet: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })
+}
+
+#[cfg(test)]
+mod fleet_shape_tests {
+    use super::*;
+
+    fn fleet() -> inner::TenantFleet {
+        inner::TenantFleet {
+            rows: Vec::new(),
+            total_orgs: 700,
+            truncated: true,
+        }
+    }
+
+    /// `oxyc oltp status` (installed copies included) reads this route as a list and
+    /// refuses anything else, so the default must stay the bare array.
+    #[test]
+    fn the_default_body_is_the_bare_array_oxyc_reads() {
+        let Json(body) = fleet_body(fleet(), None).expect("default shape");
+        assert!(body.is_array(), "{body}");
+    }
+
+    #[test]
+    fn the_fleet_shape_carries_the_cap() {
+        let Json(body) = fleet_body(fleet(), Some("fleet")).expect("fleet shape");
+        assert_eq!(body["total_orgs"], 700, "{body}");
+        assert_eq!(body["truncated"], true, "{body}");
+        assert!(body["rows"].is_array(), "{body}");
+        assert_eq!(
+            fleet_body(fleet(), Some("table")).err(),
+            Some(StatusCode::BAD_REQUEST)
+        );
+    }
 }
 
 pub async fn get_status(

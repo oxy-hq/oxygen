@@ -5,6 +5,7 @@
 
 use axum::extract::{OriginalUri, Query};
 use axum::http::{StatusCode, Uri};
+use oxy_api_tenancy::admin::directories::org_directory_summary;
 use oxy_api_tenancy::admin::orgs::{ListMetaQuery, list_orgs_meta};
 use oxy_api_tenancy::admin::workspaces::{ListWorkspacesQuery, list_workspaces};
 use oxy_auth::types::AuthenticatedUser;
@@ -25,9 +26,8 @@ async fn orgs_as(actor: &AuthenticatedUser, page_size: Option<u64>) -> Reply {
             as_actor(actor),
             uri("/api/admin/orgs-meta"),
             Query(ListMetaQuery {
-                search: None,
-                page: None,
                 page_size,
+                ..Default::default()
             }),
         )
         .await,
@@ -51,6 +51,53 @@ async fn workspaces_as(actor: &AuthenticatedUser, org_id: Option<Uuid>) -> Reply
         .await,
     )
     .await
+}
+
+async fn summary_as(actor: &AuthenticatedUser, q: ListMetaQuery) -> Reply {
+    reply(org_directory_summary(as_actor(actor), Query(q)).await).await
+}
+
+/// The directory's counts are scoped like the list, and `matching` counts what the
+/// list returns for the same narrowing — the browser's "N of M" divides by it, so a
+/// count that saw orgs the list hides would tell a bounded grant they exist.
+#[tokio::test]
+async fn the_directory_summary_counts_only_what_the_caller_may_list() {
+    let w = world().await;
+
+    let bounded = summary_as(&w.bounded, ListMetaQuery::default()).await;
+    assert_eq!(bounded.status, StatusCode::OK, "{}", bounded.body);
+    let customers = bounded.body["customers"].as_i64().expect("customers");
+    let matching = bounded.body["matching"].as_u64().expect("matching");
+    assert_eq!(
+        matching, 1,
+        "the bounded grant lists one org: {}",
+        bounded.body
+    );
+    assert!(
+        customers + bounded.body["partners"].as_i64().unwrap_or(0) <= 1,
+        "{}",
+        bounded.body
+    );
+
+    // The unbounded grant sees at least both orgs, and a search narrows `matching` the
+    // way it narrows the list.
+    let all = summary_as(&w.unbounded, ListMetaQuery::default()).await;
+    assert!(
+        all.body["matching"].as_u64().unwrap_or(0) >= 2,
+        "{}",
+        all.body
+    );
+    let listed = orgs_as(&w.unbounded, Some(200)).await;
+    let none = summary_as(
+        &w.unbounded,
+        ListMetaQuery {
+            search: Some(format!("no-such-org-{}", Uuid::new_v4())),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(none.body["matching"].as_u64(), Some(0), "{}", none.body);
+    assert!(!listed.column(None, "id").is_empty());
 }
 
 /// The directory that undid the 404 policy: every by-id route on these routers

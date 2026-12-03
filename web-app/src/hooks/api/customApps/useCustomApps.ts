@@ -97,6 +97,57 @@ export const useAdminApps = (pageSize = 50, options: { enabled?: boolean } = {})
   });
 
 /**
+ * How many apps the browser asks for at a time. The server's cap, so today's whole
+ * registry (about a hundred apps) is still one request; paging starts past it.
+ */
+export const ADMIN_APP_BROWSER_PAGE = 200;
+
+/**
+ * One scope of the registry — every app, or one org's — alphabetically, a page at a
+ * time, with the server's `total` for "N of M". The browser's Apps column and its fleet
+ * table read this and ask for the next page as the column scrolls; nothing walks every
+ * page before the first paints, which is what `useAdminAppRegistry` used to do.
+ */
+export const useAdminAppPages = (
+  query: { org?: string; q?: string },
+  options: { enabled?: boolean } = {}
+) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.customApps.pages(query),
+    queryFn: ({ pageParam }) =>
+      CustomAppsService.list({
+        ...query,
+        order: "name",
+        limit: ADMIN_APP_BROWSER_PAGE,
+        offset: pageParam as number
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next_offset,
+    enabled: options.enabled ?? true,
+    placeholderData: (previous) => previous
+  });
+
+/**
+ * The app a route names, by `org/slug`, in one request — so a deep link, the preview
+ * stage and the dossier window paint without walking the registry to find it.
+ * `null` when no such app exists in the caller's scope.
+ */
+export const useAdminAppByPath = (orgSlug: string | undefined, appSlug: string | undefined) =>
+  useQuery({
+    queryKey: queryKeys.customApps.byPath(orgSlug ?? "", appSlug ?? ""),
+    queryFn: async () =>
+      (await CustomAppsService.list({ org: orgSlug, slug: appSlug, limit: 1 })).items[0] ?? null,
+    enabled: Boolean(orgSlug && appSlug)
+  });
+
+/** Every org in scope that has an app, with how many: the browser's first tier. */
+export const useAdminAppOrgs = () =>
+  useQuery({
+    queryKey: queryKeys.customApps.orgs(),
+    queryFn: () => CustomAppsService.listOrgs()
+  });
+
+/**
  * One app's admin detail. The registry list omits `staging_url` (a query per row),
  * so a surface that needs the staging host — the preview stage's Draft view —
  * reads this instead of the registry row.

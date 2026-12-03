@@ -106,7 +106,13 @@ export function useHomeReports(): { reports: SourceReport[]; loading: boolean } 
       report: () => compilesReport(compiles, COMPILE_PAGE)
     },
     { on: gate.apps, pending: apps.isPending, report: () => appsReport(apps) },
-    { on: gate.oltp, pending: oltp.isPending, report: () => oltpReport(oltp) },
+    {
+      on: gate.oltp,
+      pending: oltp.isPending,
+      // The fleet's rows: every provisioned tenant comes first and is never what the
+      // server's 500-row cap cuts, and provisioned tenants are all this report reads.
+      report: () => oltpReport({ data: oltp.data?.rows, isError: oltp.isError })
+    },
     { on: gate.airhouse, pending: airhouse.isPending, report: () => airhouseReport(airhouse) },
     {
       on: gate.orgs || gate.users || gate.workspaces,

@@ -57,6 +57,38 @@ export function environmentParams(environment: string | undefined): { environmen
   return environment && environment !== "production" ? { environment } : {};
 }
 
+/** What the admin registry list can be narrowed and ordered by, all on the server. */
+export interface AdminAppListQuery {
+  limit?: number;
+  offset?: number;
+  /** One app by id: the console's polled refresh of the row it shows. */
+  id?: string;
+  /** One org's apps, by slug. */
+  org?: string;
+  /** With `org`, one app: how a `/admin/apps/<org>/<slug>` link resolves. */
+  slug?: string;
+  /** Case-insensitive match on name or slug. */
+  q?: string;
+  /** `name` for alphabetical; most recently updated first otherwise. */
+  order?: "name" | "updated";
+}
+
+export interface AdminAppPage {
+  items: CustomApp[];
+  next_offset: number | null;
+  /** Apps matching across every page; absent on a one-row `id` read. */
+  total?: number;
+}
+
+/** One org that has apps, for the browser's Organizations tier. */
+export interface AdminAppOrg {
+  org_id: string;
+  org_slug: string;
+  org_name: string;
+  app_count: number;
+  published_count: number;
+}
+
 export const CustomAppsService = {
   /**
    * Fleet health — every published app the caller can see, worst first.
@@ -99,15 +131,23 @@ export const CustomAppsService = {
    * use the server default size (50) — fine for the first paint, and
    * the infinite-query hook walks back from there.
    */
-  async list(
-    options: { limit?: number; offset?: number; id?: string } = {}
-  ): Promise<{ items: CustomApp[]; next_offset: number | null }> {
+  async list(options: AdminAppListQuery = {}): Promise<AdminAppPage> {
     const params = new URLSearchParams();
     if (options.limit != null) params.set("limit", String(options.limit));
     if (options.offset != null) params.set("offset", String(options.offset));
     if (options.id) params.set("id", options.id);
+    if (options.org) params.set("org", options.org);
+    if (options.slug) params.set("slug", options.slug);
+    if (options.q) params.set("q", options.q);
+    if (options.order) params.set("order", options.order);
     const suffix = params.toString();
     const response = await apiClient.get(`/customer-apps${suffix ? `?${suffix}` : ""}`);
+    return response.data;
+  },
+
+  /** Every org in scope that has an app, with how many (`GET /customer-apps/orgs`). */
+  async listOrgs(): Promise<AdminAppOrg[]> {
+    const response = await apiClient.get("/customer-apps/orgs");
     return response.data;
   },
 

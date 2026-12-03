@@ -39,6 +39,10 @@ pub(crate) fn router() -> Router {
     Router::new()
         .route("/orgs", post(create_org))
         .route("/orgs-meta", get(list_orgs_meta))
+        .route(
+            "/orgs-meta/summary",
+            get(super::directories::org_directory_summary),
+        )
         .route("/orgs/{org_id}/detail", get(get_org_detail))
         .route(
             "/orgs/{org_id}/logo",
@@ -399,11 +403,17 @@ pub struct OrgWorkspaceSummary {
     pub created_at: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct ListMetaQuery {
     pub search: Option<String>,
     pub page: Option<u64>,
     pub page_size: Option<u64>,
+    /// `customers` (no partner grant) or `partners` (holds one). Absent: every org.
+    pub kind: Option<String>,
+    /// `managed` (a partner operates it), `direct` (none does) or `empty` (no members).
+    pub filter: Option<String>,
+    /// Only the orgs this partner org manages.
+    pub partner: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -439,19 +449,7 @@ pub async fn list_orgs_meta(
     // the next one. See `oxy_app_core::pagination`.
     let page_size = q.page_size.unwrap_or(50).clamp(1, 200);
 
-    let mut query = organizations::Entity::find().order_by_asc(organizations::Column::Name);
-    if let Some(orgs) = reach {
-        query = query.filter(organizations::Column::Id.is_in(orgs));
-    }
-
-    if let Some(needle) = q.search.as_ref().filter(|s| !s.trim().is_empty()) {
-        let like = format!("%{}%", needle.trim());
-        query = query.filter(
-            sea_orm::Condition::any()
-                .add(organizations::Column::Name.contains(like.as_str()))
-                .add(organizations::Column::Slug.contains(like.as_str())),
-        );
-    }
+    let query = super::directories::org_directory(&q, reach)?;
 
     // `page_size + 1`: the extra row is how the `Link: rel="next"` below knows a
     // next page exists, with no COUNT(*) that could disagree with this query.

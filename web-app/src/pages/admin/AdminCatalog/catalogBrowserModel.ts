@@ -159,11 +159,13 @@ export function catalogSummary(entries: readonly CatalogEntry[]): CatalogSummary
   return {
     apps: entries.length,
     defaults: entries.filter((e) => e.is_default).length,
-    installs: installs.length,
+    // The server's totals where it sent them: past 500 an entry's lists are cut, and
+    // a count of what arrived would understate the catalog's reach.
+    installs: entries.reduce((n, e) => n + (e.installs_total ?? e.installs.length), 0),
     failed,
     needsStore,
     attention: failed + needsStore,
-    notInstalled: entries.reduce((n, e) => n + e.not_installed.length, 0)
+    notInstalled: entries.reduce((n, e) => n + (e.not_installed_total ?? e.not_installed.length), 0)
   };
 }
 

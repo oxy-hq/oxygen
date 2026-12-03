@@ -1,19 +1,29 @@
 import { useMemo } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
+import { PathBar, useRailFocus } from "@/pages/admin/components/ColumnBrowser";
 import { PRODUCTION } from "@/types/appEnvironments";
 import type { CustomApp } from "@/types/apps";
+import type { AppsRollup, BrowserScope, OrgRow } from "../../appBrowserModel";
 import type { HealthIndex } from "../../appStatus";
 import { consolePageFrom } from "../AppConsole/consolePages";
-import { AppsColumn } from "./AppsColumn";
+import { AppsColumn, type AppsColumnData } from "./AppsColumn";
 import { CollapseToggle } from "./CollapseToggle";
 import { DetailPane, type DetailPaneData } from "./DetailPane";
 import { ALL_ORGS, OrgsColumn } from "./OrgsColumn";
 import { PagesColumn } from "./PagesColumn";
-import { PathBar } from "./PathBar";
 import { pathSegments } from "./pathSegments";
 import { useBrowserSelection } from "./useBrowserSelection";
 import { useRailCollapsed } from "./useRailCollapsed";
-import { useRailFocus } from "./useRailFocus";
+
+/** The scope's apps as the server pages them, and how to ask for more. */
+export interface ScopedApps {
+  /** The pages loaded so far, in the server's order (name, then id). */
+  apps: CustomApp[];
+  /** How many the scope holds on the server. */
+  total: number | undefined;
+  loadMore: (() => void) | undefined;
+  loadingMore: boolean;
+}
 
 /**
  * `/admin/apps` as a Finder column browser: organizations, then their apps, then that
@@ -27,31 +37,43 @@ import { useRailFocus } from "./useRailFocus";
  * scan of every org's apps mixed together, and two more clicks. Here all three tiers stay
  * on screen and that move is one ↓.
  *
+ * **Nothing here holds the whole registry.** The Organizations tier is the server's
+ * per-org counts rolled up with fleet health (`orgRollups`); the Apps tier is the scope's
+ * pages, loaded as the column scrolls; the app on screen was read on its own. A deployment
+ * with ten thousand apps paints as fast as one with ten.
+ *
  * **Below `lg` none of this renders.** Three columns need width, and a drill-down stack
  * would be a third navigation model to keep working for the narrowest case. At phone and
  * tablet width the surface is exactly what it was: the fleet table, and the console with
  * `ConsoleNav` above it.
  *
- * Related: `appBrowserModel.ts` for the two derived tiers and why they sort
- * alphabetically; `useBrowserSelection` for what selecting does to the URL;
- * `useColumnKeys` for the keyboard; `DetailPane` for what the pane shows and why the
- * table survived.
+ * Related: `useBrowserSelection` for what selecting does to the URL; `ColumnPane` (the
+ * admin kit's) for the keyboard; `DetailPane` for what the pane shows.
  */
+/** What the server gave the tiers: the org rows, their rollup, the scope and its apps. */
+export interface BrowserTiers {
+  orgs: readonly OrgRow[];
+  everything: AppsRollup;
+  scope: BrowserScope;
+  scoped: ScopedApps;
+}
+
 export const AppBrowser = ({
-  apps,
+  tiers,
   selected,
   missingApp,
   health,
   data
 }: {
-  apps: CustomApp[];
-  /** The app the route names, when the registry has it. */
+  tiers: BrowserTiers;
+  /** The app the route names, when it exists. */
   selected: CustomApp | null;
-  /** `org/slug` the route named when the registry has no such app. */
+  /** `org/slug` the route named when there is no such app. */
   missingApp: string | null;
   health: HealthIndex | undefined;
   data: DetailPaneData;
 }) => {
+  const { scope } = tiers;
   const { consolePage } = useParams<{ consolePage?: string }>();
   const [params] = useSearchParams();
   const { search } = useLocation();
@@ -59,7 +81,8 @@ export const AppBrowser = ({
 
   const page = consolePageFrom(consolePage);
   const environment = params.get("env") ?? PRODUCTION;
-  const selection = useBrowserSelection(apps, selected, health, page);
+  const column = useColumnApps(selected, tiers.scoped);
+  const selection = useBrowserSelection(column.apps, selected, page);
 
   // Collapsing buys working width for a console page, so it only applies when there is
   // one. With no app selected the pane holds the fleet table, and hiding the tiers would
@@ -89,16 +112,16 @@ export const AppBrowser = ({
           {!railCollapsed && (
             <>
               <OrgsColumn
-                orgs={selection.orgs}
-                all={selection.everything}
-                selectedId={selection.scope.kind === "org" ? selection.scope.orgSlug : ALL_ORGS}
+                orgs={tiers.orgs}
+                all={tiers.everything}
+                selectedId={scope.kind === "org" ? scope.orgSlug : ALL_ORGS}
                 onSelect={selection.selectOrg}
                 onLeaveColumn={(delta) => moveFocus(0, delta)}
               />
               <AppsColumn
-                apps={selection.scopedApps}
+                column={column}
                 health={health}
-                scope={selection.scope}
+                scope={scope}
                 page={page}
                 search={search}
                 selectedKey={selection.highlightedKey}
@@ -123,9 +146,9 @@ export const AppBrowser = ({
             and a cramped working surface is worse than a rail you have to scroll. */}
         <div className='flex min-h-0 min-w-2xl flex-1 flex-col'>
           <DetailPane
-            scope={selection.scope}
+            scope={scope}
             app={selected}
-            apps={apps}
+            scoped={tiers.scoped}
             missingApp={missingApp}
             data={data}
           />
@@ -134,8 +157,25 @@ export const AppBrowser = ({
 
       <div className='flex shrink-0 items-center border-t max-lg:hidden'>
         {selected && <CollapseToggle collapsed={railCollapsed} onToggle={toggleCollapsed} />}
-        <PathBar segments={pathSegments(selection.scope, selected, page)} />
+        <PathBar segments={pathSegments(scope, selected, page)} />
       </div>
     </div>
   );
 };
+
+/**
+ * The Apps tier's rows: the scope's pages, headed by the app on screen when its page has
+ * not loaded yet — so a deep link to the four-thousandth app still shows it selected —
+ * and the total that row adds to.
+ */
+function useColumnApps(selected: CustomApp | null, scoped: ScopedApps): AppsColumnData {
+  return useMemo(() => {
+    const missing = selected !== null && !scoped.apps.some((a) => a.id === selected.id);
+    return {
+      apps: missing ? [selected, ...scoped.apps] : scoped.apps,
+      total: scoped.total === undefined ? undefined : scoped.total + (missing ? 1 : 0),
+      onReachEnd: scoped.loadMore,
+      loadingMore: scoped.loadingMore
+    };
+  }, [selected, scoped]);
+}

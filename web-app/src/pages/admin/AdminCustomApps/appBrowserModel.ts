@@ -1,21 +1,14 @@
 import type { CustomApp } from "@/types/apps";
-import {
-  type AppStatus,
-  type HealthIndex,
-  needsAttention,
-  statusOf,
-  statusRank
-} from "./appStatus";
+import { type AppStatus, needsAttention, statusRank } from "./appStatus";
 
 /**
  * What the column browser shows, as data — no React, no routing.
  *
  * The browser's three tiers are the registry's real shape: org → app → console page. The
- * first two are derived here from the app list the page already has, which is the whole
- * reason the browser costs no extra request. `CustomApp` carries `org_slug` and
- * `org_id` but no org *name*, and the two ways to get one are both per-row fetches
- * (`useAdminOrgLogo`) or a full paged walk of every org on the deployment including
- * those with no apps (`useAllAdminOrgs`). So the column is keyed and labelled by slug —
+ * first is the server's per-org counts (`GET /customer-apps/orgs`) rolled up here with
+ * fleet health (`orgRollups`); the second is the scope's pages, ordered by the server. It
+ * used to be derived from the whole registry, walked page by page before the first
+ * paint. The column is keyed and labelled by org slug —
  * which is what `AppIdentity`, every URL and every `oxyc` command already call an app's
  * org, so it is the vocabulary an operator reads everywhere else on this surface.
  *
@@ -62,52 +55,59 @@ export interface OrgRow extends AppsRollup {
   orgSlug: string;
 }
 
-/** The fact a row standing for `apps` states. */
-export function rollup(apps: readonly CustomApp[], health: HealthIndex | undefined): AppsRollup {
-  let attention = 0;
-  let worst: AppStatus | null = null;
-  let worstRank = Number.POSITIVE_INFINITY;
-  for (const app of apps) {
-    const status = statusOf(app, health);
-    if (needsAttention(status)) attention += 1;
-    // Ranked, not "the first verdict wins". `statusRank` puts the unknown *between* the
-    // verdicts and the drafts, which is the whole subtlety here: a real `down` beats an
-    // unmeasured app, and an unmeasured app beats a draft — a draft serves nobody, so it
-    // is never the worst thing about a set that also holds something nobody measured.
-    const rank = statusRank(status);
-    if (rank < worstRank) {
-      worstRank = rank;
-      worst = status;
-    }
-  }
-  return { appCount: apps.length, attention, worst };
-}
-
-/** One row per org that has an app, alphabetically by slug. */
-export function orgRows(apps: readonly CustomApp[], health: HealthIndex | undefined): OrgRow[] {
-  const byOrg = new Map<string, CustomApp[]>();
-  for (const app of apps) {
-    const bucket = byOrg.get(app.org_slug);
-    if (bucket) bucket.push(app);
-    else byOrg.set(app.org_slug, [app]);
-  }
-  return [...byOrg.entries()]
-    .map(([orgSlug, group]) => ({ orgSlug, ...rollup(group, health) }))
-    .sort((a, b) => a.orgSlug.localeCompare(b.orgSlug));
+/** The server's per-org counts (`GET /customer-apps/orgs`), as the rollup reads them. */
+export interface AppOrgCount {
+  org_slug: string;
+  app_count: number;
+  published_count: number;
 }
 
 /**
- * The apps a scope names, alphabetically by name. The tie-break is org then slug, so two
- * apps sharing a name have a stable order and the one you arrowed to stays where it was.
+ * The Organizations tier without the registry: one row per org from the server's
+ * counts, each rolled up from the fleet-health rows filed under it.
+ *
+ * The same facts `orgRows` states, from different inputs. Health covers published apps
+ * only, so the two kinds of app it cannot speak for enter the ranking as what they are:
+ * a draft as `draft`, and a published app health did not report on as unknown (`null`)
+ * — never as healthy, the rule `statusOf` keeps.
  */
-export function appsInScope(apps: readonly CustomApp[], scope: BrowserScope): CustomApp[] {
-  const within = scope.kind === "org" ? apps.filter((a) => a.org_slug === scope.orgSlug) : apps;
-  return [...within].sort(
-    (a, b) =>
-      a.name.localeCompare(b.name) ||
-      a.org_slug.localeCompare(b.org_slug) ||
-      a.slug.localeCompare(b.slug)
+export function orgRollups(
+  orgs: readonly AppOrgCount[],
+  health: ReadonlyMap<string, { org_slug: string; health: AppStatus }> | undefined
+): { rows: OrgRow[]; all: AppsRollup } {
+  const measured = new Map<string, AppStatus[]>();
+  for (const row of health?.values() ?? []) {
+    const bucket = measured.get(row.org_slug);
+    if (bucket) bucket.push(row.health);
+    else measured.set(row.org_slug, [row.health]);
+  }
+  const statusesOf = (org: AppOrgCount): (AppStatus | null)[] => {
+    const known = measured.get(org.org_slug) ?? [];
+    const statuses: (AppStatus | null)[] = [...known];
+    if (org.published_count > known.length) statuses.push(null);
+    if (org.app_count > org.published_count) statuses.push("draft");
+    return statuses;
+  };
+  const fold = (appCount: number, statuses: (AppStatus | null)[]): AppsRollup => {
+    let worst: AppStatus | null = null;
+    let worstRank = Number.POSITIVE_INFINITY;
+    for (const status of statuses) {
+      const rank = statusRank(status);
+      if (rank < worstRank) {
+        worstRank = rank;
+        worst = status;
+      }
+    }
+    return { appCount, attention: statuses.filter(needsAttention).length, worst };
+  };
+  const rows = orgs
+    .map((org) => ({ orgSlug: org.org_slug, ...fold(org.app_count, statusesOf(org)) }))
+    .sort((a, b) => a.orgSlug.localeCompare(b.orgSlug));
+  const all = fold(
+    orgs.reduce((n, o) => n + o.app_count, 0),
+    orgs.flatMap(statusesOf)
   );
+  return { rows, all };
 }
 
 /**
@@ -121,7 +121,7 @@ export function appsInScope(apps: readonly CustomApp[], scope: BrowserScope): Cu
 export function scopeFrom(
   selectedApp: CustomApp | null,
   orgParam: string | null,
-  orgs: readonly OrgRow[]
+  orgs: readonly Pick<OrgRow, "orgSlug">[]
 ): BrowserScope {
   if (selectedApp) return { kind: "org", orgSlug: selectedApp.org_slug };
   if (orgParam && orgs.some((o) => o.orgSlug === orgParam)) {
@@ -130,29 +130,5 @@ export function scopeFrom(
   return { kind: "all" };
 }
 
-/** How long a type-ahead buffer stands before the next keystroke starts a new one. */
-export const TYPE_AHEAD_MS = 700;
-
-/**
- * Where a type-ahead buffer lands: the first row at or after the cursor whose label
- * starts with it, wrapping once, or `null` when nothing does.
- *
- * A single character searches from *after* the cursor, so pressing `s` repeatedly cycles
- * through everything beginning with it — the listbox convention, and the one that makes
- * two apps called "Store ops" reachable. Two or more search from the cursor itself, so
- * typing `s`, `t`, `o` refines onto one row instead of skipping past it.
- */
-export function typeAheadTarget(
-  labels: readonly string[],
-  buffer: string,
-  cursor: number
-): number | null {
-  const needle = buffer.toLowerCase();
-  if (!needle || labels.length === 0) return null;
-  const from = cursor + (needle.length > 1 ? 0 : 1);
-  for (let step = 0; step < labels.length; step += 1) {
-    const index = (from + step + labels.length) % labels.length;
-    if (labels[index].toLowerCase().startsWith(needle)) return index;
-  }
-  return null;
-}
+// The column keyboard's type-ahead moved to the kit with the column browser.
+export { TYPE_AHEAD_MS, typeAheadTarget } from "@/pages/admin/components/ColumnBrowser/typeAhead";

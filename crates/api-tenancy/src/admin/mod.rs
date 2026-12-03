@@ -15,6 +15,7 @@
 //! `oxy_api_data_plane::admin`. `oxy-server` mounts those sections itself:
 //! this crate may not depend on that sibling surface.
 
+pub mod directories;
 pub mod org_subdomains;
 pub mod orgs;
 pub mod partners;

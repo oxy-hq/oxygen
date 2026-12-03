@@ -6,7 +6,7 @@ tighter than the customer-facing product.
 
 ## The kit — build a page out of these, not out of divs
 
-Four primitives carry every page. A new page that needs a fifth is a signal to
+Five primitives carry every page. A new page that needs a sixth is a signal to
 extend the kit, not to hand-roll beside it. They live in `components/`.
 
 | Use | For | Replaces |
@@ -15,6 +15,7 @@ extend the kit, not to hand-roll beside it. They live in `components/`.
 | `AdminAsync` | loading / failed / empty around any fetch | `isLoading ? <Skeleton/> : isError ? <div>Failed to load X.</div> : …` |
 | `ADMIN_TONE` (`adminTone.ts`) | any colour that means a status | `text-amber-700 dark:text-amber-400` and friends |
 | `adminNav.ts` | the route map: labels, groups, who may reach what | a second list of routes anywhere |
+| `ColumnBrowser` (`ColumnPane`, `useRailFocus`, `PathBar`) | a Finder-style browser: tiers in a rail, the selection in a pane, the path along the bottom | a sidebar list beside a detail page, or a table you click into and back out of |
 
 ```tsx
 <AdminPage width='wide' description='What this surface is for.' data-testid='admin-compiles'>
@@ -31,6 +32,13 @@ same source the rail label and the topbar breadcrumb read, so the three cannot
 disagree — they did, for a long time ("Compile revisions" in the rail, "Compiles"
 on the page, a third spelling in the topbar's own table). Pass `title` only on a
 page that is *about* an entity the route can't name (an org, a user, a workspace).
+
+**Every page has one `<h1>`, drawn or not.** A page built on `AdminPage` (or
+`AdminDetailHeader`) draws its own; a column browser draws none, because its column
+header already names the page to the eye. `AdminLayout` fills the gap: any component
+that draws the page's `<h1>` calls `useAdminHeading()`, and while none has, the layout
+renders a visually hidden one from `adminPageTitle`. The layout also sets the tab title
+(`<page> · Admin`). Nine pages once had no heading and every tab read "Oxygen".
 
 **Width is a role, not a measurement:** `narrow` (a form) · `default` (prose and a
 card) · `wide` (a table someone scans) · `full` (a split pane). Nineteen pages once
@@ -108,6 +116,30 @@ few numbers, rows are one line, and how something is measured is one hover away.
 The custom-app console follows this with pages (`AppConsole/consolePages.ts`): an overview
 that leads with a KPI strip, then one short page per job, each at its own URL. These are
 pages of one app's console, not tabs over object types, so the rule below still holds.
+
+## A column is built for a hundred times today
+
+Every column-browser page (Tenants, Custom apps, Compiles, Internal jobs, OLTP, Airhouse,
+Catalog, Observability) is a `ColumnPane` per tier, so how a column behaves at scale is
+decided once, there:
+
+- **Past `VIRTUALIZE_AT` (100) rows it draws only what is in view**
+  (`@tanstack/react-virtual`). The keyboard works on indexes, so it is unchanged; the tab
+  stop (the selection, or the first row) is pinned into the drawn range, and the selected
+  row is scrolled to by index — inside the list only, never the rail.
+- **A column the server pages says so.** Pass `total` (how many there are) and
+  `onReachEnd` (load the next page), and the column asks as it nears its end and shows
+  "N of M" while it holds fewer. The same footer appears when a client-side filter
+  narrowed it.
+- **Narrow and count on the server, never by draining.** Organizations and Custom apps
+  used to fetch every page in sequence before the first paint, then filter in the
+  browser. Now the server takes the search, the chip and the scope (`/admin/orgs-meta`,
+  `/customer-apps?org=&q=`), counts for the summary (`/admin/orgs-meta/summary`,
+  `/customer-apps/orgs`), and a deep link reads its one entity on its own. A paged list
+  orders by a **total** order (`…, id`), or OFFSET repeats one row and skips another.
+- **A read that still returns a whole list has a cap and says when it cut**
+  (`/admin/airhouse`, `/admin/oltp`, `/admin/observability/fleet`, the catalog's install
+  lists: 500 rows, ordered, with a total or a `truncated` flag the page states).
 
 ## A shared template string is not a shared column
 

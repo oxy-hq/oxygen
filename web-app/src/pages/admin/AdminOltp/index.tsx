@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useOltpTenants } from "@/hooks/api/oltp/useAdminOltp";
+import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
+import { formatCount } from "@/pages/admin/utils";
 import { AdminAsync } from "../components/AdminAsync";
 import { OltpBrowser } from "./components/OltpBrowser";
 import { fleetSummary } from "./oltpBrowserModel";
@@ -25,7 +27,8 @@ const AdminOltp = () => {
   // different answers, and only `AdminAsync` keeps them apart.
   const tenants = useOltpTenants();
   const selection = useOltpSelection();
-  const summary = useMemo(() => fleetSummary(tenants.data ?? []), [tenants.data]);
+  const summary = useMemo(() => fleetSummary(tenants.data?.rows ?? []), [tenants.data]);
+  const fleet = tenants.data;
 
   return (
     <div className='flex h-[calc(100vh-3.5rem)] flex-col' data-testid='admin-oltp'>
@@ -38,13 +41,21 @@ const AdminOltp = () => {
         >
           {tenants.data && (
             <>
-              {summary.provisioned} of {summary.total} organizations provisioned ·{" "}
-              {summary.schemaCount} schema{summary.schemaCount === 1 ? "" : "s"} ·{" "}
+              {summary.provisioned} of {fleet?.total_orgs ?? summary.total} organizations
+              provisioned · {summary.schemaCount} schema{summary.schemaCount === 1 ? "" : "s"} ·{" "}
               {summary.attention === 0 ? (
                 "all serving"
               ) : (
                 <span className='text-destructive'>
                   {summary.attention} need{summary.attention === 1 ? "s" : ""} attention
+                </span>
+              )}
+              {/* The server caps the fleet at 500 rows (every provisioned org first), and
+                  the filter box is client-side, so a cut org is unreachable from here. */}
+              {fleet?.truncated && (
+                <span className={ADMIN_TONE.warn.text} data-testid='admin-oltp-truncated'>
+                  {" "}
+                  · showing {formatCount(fleet.rows.length)} of {formatCount(fleet.total_orgs)}
                 </span>
               )}
             </>
@@ -68,7 +79,7 @@ const AdminOltp = () => {
         className='p-6'
         skeleton={<Skeleton className='m-6 h-64' />}
       >
-        {(rows) => <OltpBrowser rows={rows} summary={summary} selection={selection} />}
+        {(data) => <OltpBrowser rows={data.rows} summary={summary} selection={selection} />}
       </AdminAsync>
     </div>
   );

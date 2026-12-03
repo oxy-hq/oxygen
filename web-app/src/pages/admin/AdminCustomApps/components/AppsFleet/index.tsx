@@ -19,7 +19,9 @@ import {
 } from "../../appStatus";
 import { fleetColumns } from "../../fleetColumns";
 import { appliedStatus, discriminatingFilters } from "../../fleetFilters";
+import type { FleetCounts } from "../AppBrowser/DetailPane";
 import { LIFECYCLE_COPY, LifecycleConfirm } from "../AppLifecycle";
+import { type FleetPaging, FleetPartial } from "./FleetPartial";
 import { FleetRow, gridTemplate } from "./FleetRow";
 import { FleetSummary } from "./FleetSummary";
 import { FleetToolbar } from "./FleetToolbar";
@@ -55,6 +57,8 @@ import { usePromoteLatest } from "./usePromoteLatest";
  */
 export const AppsFleet = ({
   apps,
+  paging,
+  counts,
   scopeOrg = null,
   health,
   healthRows,
@@ -62,7 +66,12 @@ export const AppsFleet = ({
   storage,
   storageResponse
 }: {
+  /** The scope's apps as far as they have loaded — every one, until a scope passes a page. */
   apps: CustomApp[];
+  /** How many the scope holds on the server, and how to load more (`FleetPartial`). */
+  paging?: FleetPaging;
+  /** Deployment-wide counts for the summary, from the server. */
+  counts: FleetCounts;
   /**
    * One org's slug when the column browser has an org selected, `null` for the whole
    * deployment.
@@ -201,6 +210,8 @@ export const AppsFleet = ({
           />
         ) : null}
 
+        {paging && <FleetPartial loaded={apps.length} {...paging} />}
+
         {/* A column that vanished says why, once. Silence would leave an operator unable
             to tell "this deployment cannot measure that" from "someone removed it". */}
         {hidden.length > 0 && (
@@ -232,7 +243,7 @@ export const AppsFleet = ({
         )}
 
         {/* Deployment-wide facts, so only on the deployment-wide view — see `scopeOrg`. */}
-        {!scopeOrg && <FleetSummary apps={apps} storage={storageResponse} />}
+        {!scopeOrg && <FleetSummary counts={counts} storage={storageResponse} />}
       </div>
     </div>
   );

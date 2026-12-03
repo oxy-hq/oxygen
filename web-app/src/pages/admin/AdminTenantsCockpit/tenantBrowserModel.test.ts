@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { AdminOrgMeta } from "@/services/api/adminTenants";
 import {
   legacyOrgHref,
   legacyUserHref,
+  orgColumnQuery,
   orgFilterChips,
   orgFleetSummary,
-  orgsInOrder,
-  partnersMatching,
   reachesTenantsBrowser,
   readTenantSelection,
   standaloneOrgPageHref,
@@ -15,28 +13,6 @@ import {
   workspaceHref,
   workspaceProblem
 } from "./tenantBrowserModel";
-
-const org = (name: string, over: Partial<AdminOrgMeta> = {}): AdminOrgMeta => ({
-  id: name.toLowerCase(),
-  name,
-  slug: name.toLowerCase(),
-  created_at: "2026-01-01T00:00:00Z",
-  member_count: 2,
-  workspace_count: 1,
-  owner_email: null,
-  partner: null,
-  is_partner: false,
-  ...over
-});
-
-const acme = { id: "acme", name: "Acme Consulting", slug: "acme" };
-const FLEET = [
-  org("globex", { partner: acme }),
-  org("Initech"),
-  org("Acme Consulting", { is_partner: true }),
-  org("umbrella", { member_count: 0 }),
-  org("Northwind", { partner: acme })
-];
 
 const sel = (url: string) => readTenantSelection(new URLSearchParams(url));
 const parse = (href: string) => Object.fromEntries(new URL(href, "http://x").searchParams);
@@ -143,42 +119,33 @@ describe("old links", () => {
   });
 });
 
-describe("orgsInOrder", () => {
+describe("orgColumnQuery", () => {
   const none = { query: "", filter: null, partner: null };
 
-  it("lists customer orgs only, alphabetical whatever the case", () => {
-    expect(orgsInOrder(FLEET, none).map((o) => o.name)).toEqual([
-      "globex",
-      "Initech",
-      "Northwind",
-      "umbrella"
-    ]);
+  it("asks the server for customer orgs only, and nothing else when nothing narrows", () => {
+    expect(orgColumnQuery(none)).toEqual({ kind: "customers" });
   });
 
-  it("narrows by the filter box, the chip and the partner together", () => {
-    expect(orgsInOrder(FLEET, { ...none, query: "o" }).map((o) => o.name)).toEqual([
-      "globex",
-      "Northwind"
-    ]);
-    expect(orgsInOrder(FLEET, { ...none, filter: "direct" }).map((o) => o.name)).toEqual([
-      "Initech",
-      "umbrella"
-    ]);
-    expect(orgsInOrder(FLEET, { ...none, filter: "empty" }).map((o) => o.name)).toEqual([
-      "umbrella"
-    ]);
-    expect(orgsInOrder(FLEET, { ...none, partner: "acme", query: "north" })).toHaveLength(1);
+  it("hands the filter box, the chip and the partner to the server together", () => {
+    expect(orgColumnQuery({ query: "  North ", filter: "managed", partner: "acme" })).toEqual({
+      kind: "customers",
+      search: "North",
+      filter: "managed",
+      partner: "acme"
+    });
   });
 
-  it("points at a partner the filter box matched, which the column does not list", () => {
-    expect(partnersMatching(FLEET, "acme").map((o) => o.name)).toEqual(["Acme Consulting"]);
-    expect(partnersMatching(FLEET, "")).toEqual([]);
+  it("drops a chip it does not know rather than send the server a 400", () => {
+    // A `?filter=` pasted from an old link, or a users chip left over from a type switch.
+    expect(orgColumnQuery({ ...none, filter: "staff" })).toEqual({ kind: "customers" });
   });
 });
 
+const SUMMARY = { customers: 4, managed: 2, empty: 1, partners: 1, matching: 4 };
+
 describe("orgFilterChips", () => {
   it("offers only chips that select a proper subset", () => {
-    expect(orgFilterChips(FLEET, null).map((c) => [c.id, c.count])).toEqual([
+    expect(orgFilterChips(SUMMARY, null).map((c) => [c.id, c.count])).toEqual([
       ["managed", 2],
       ["direct", 2],
       ["empty", 1]
@@ -186,20 +153,20 @@ describe("orgFilterChips", () => {
   });
 
   it("drops a chip that selects every org or none", () => {
-    const direct = [org("a"), org("b")];
     // Every org is direct and none is managed or empty: no chip narrows anything.
+    const direct = { customers: 2, managed: 0, empty: 0, partners: 0, matching: 2 };
     expect(orgFilterChips(direct, null)).toEqual([]);
   });
 
   it("keeps the active chip even when it selects nothing, so it can be turned off", () => {
-    const direct = [org("a"), org("b")];
+    const direct = { customers: 2, managed: 0, empty: 0, partners: 0, matching: 2 };
     expect(orgFilterChips(direct, "managed").map((c) => c.id)).toEqual(["managed"]);
   });
 });
 
 describe("orgFleetSummary", () => {
-  it("counts customers apart from partners", () => {
-    expect(orgFleetSummary(FLEET)).toEqual({ total: 4, managed: 2, empty: 1, partners: 1 });
+  it("states customers apart from partners", () => {
+    expect(orgFleetSummary(SUMMARY)).toEqual({ total: 4, managed: 2, empty: 1, partners: 1 });
   });
 });
 

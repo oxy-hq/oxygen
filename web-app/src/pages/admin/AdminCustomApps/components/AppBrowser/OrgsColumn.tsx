@@ -1,10 +1,9 @@
 import { StackIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
+import { ColumnPane, type SelectHow } from "@/pages/admin/components/ColumnBrowser";
 import type { AppsRollup, OrgRow } from "../../appBrowserModel";
 import { STATUS_TONE } from "../../appStatus";
-import { ColumnPane } from "./ColumnPane";
-import type { SelectHow } from "./useColumnKeys";
 
 /** The row that stands for every app on the deployment, whatever org it is under. */
 export const ALL_ORGS = "__all__";
@@ -38,6 +37,8 @@ export const OrgsColumn = ({
     label='Organizations'
     depth={0}
     width='w-52 2xl:w-64'
+    // Slugs truncate with a title, so this tier gives up width before the rail scrolls.
+    minWidth='min-w-28'
     selectedId={selectedId}
     empty='No org has a custom app yet.'
     onSelect={onSelect}

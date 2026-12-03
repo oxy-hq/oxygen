@@ -1,11 +1,10 @@
 import { HandshakeIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminToneTag } from "@/pages/admin/components/AdminToneTag";
+import { ColumnPane, type SelectHow } from "@/pages/admin/components/ColumnBrowser";
 import { platformRoleKind, RoleBadge } from "@/pages/admin/components/RoleBadge";
 import type { AdminOrgMeta, AdminUserRow } from "@/services/api/adminTenants";
 import type { AdminPartnerSummary } from "@/types/adminPartners";
-import { ColumnPane } from "../../../../AdminCustomApps/components/AppBrowser/ColumnPane";
-import type { SelectHow } from "../../../../AdminCustomApps/components/AppBrowser/useColumnKeys";
 import { type TenantSelection, tenantHref } from "../../../tenantBrowserModel";
 
 /** What every first-tier column takes: the rows, the selection, and the keys. */
@@ -33,15 +32,28 @@ const keep = (s: TenantSelection) => ({ query: s.query, filter: s.filter, partne
  */
 export const OrgsColumn = ({
   rows,
+  total,
+  onReachEnd,
+  loadingMore,
   selection,
   onSelect,
   onLeaveColumn
-}: EntityColumnProps<AdminOrgMeta>) => (
+}: EntityColumnProps<AdminOrgMeta> & {
+  /** How many orgs match on the server; the column holds the pages loaded so far. */
+  total?: number;
+  onReachEnd?: () => void;
+  loadingMore?: boolean;
+}) => (
   <ColumnPane
     id='orgs'
     label='Organizations'
     depth={0}
     width={FIRST_TIER}
+    // Names truncate with a title, so this tier gives up width before the rail scrolls.
+    minWidth='min-w-32'
+    total={total}
+    onReachEnd={onReachEnd}
+    loadingMore={loadingMore}
     testIdPrefix={TENANTS_TESTID}
     selectedId={selection.id}
     empty={

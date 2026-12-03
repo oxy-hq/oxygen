@@ -59,6 +59,22 @@ export interface ListOrgsMetaQuery {
   search?: string;
   page?: number;
   page_size?: number;
+  /** `customers` (no partner grant) or `partners`. Absent: every org. */
+  kind?: "customers" | "partners";
+  /** Narrowed on the server, before the page is cut. */
+  filter?: "managed" | "direct" | "empty";
+  /** Only the orgs this partner org manages. */
+  partner?: string;
+}
+
+/** `GET /admin/orgs-meta/summary`: the directory's counts, over the caller's scope. */
+export interface AdminOrgDirectorySummary {
+  customers: number;
+  managed: number;
+  empty: number;
+  partners: number;
+  /** Orgs the list returns for the narrowing this was asked with. */
+  matching: number;
 }
 
 export interface RenameOrgBody {
@@ -112,6 +128,14 @@ export interface SetAdminOrgSubdomainBody {
 export const AdminOrgsService = {
   async list(query: ListOrgsMetaQuery = {}): Promise<AdminOrgMeta[]> {
     const res = await apiClient.get<AdminOrgMeta[]>("/admin/orgs-meta", { params: query });
+    return res.data;
+  },
+
+  /** What the tenant browser states about the whole directory, counted by the server. */
+  async summary(query: ListOrgsMetaQuery = {}): Promise<AdminOrgDirectorySummary> {
+    const res = await apiClient.get<AdminOrgDirectorySummary>("/admin/orgs-meta/summary", {
+      params: query
+    });
     return res.data;
   },
 

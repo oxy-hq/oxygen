@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ColumnPane, type ColumnRow } from "./ColumnPane";
 
 /**
@@ -210,5 +211,129 @@ describe("ColumnPane testids", () => {
     );
     const row = screen.getByTestId("admin-apps-browser-row-apps-local-oxy-starter");
     expect(row).toHaveAttribute("data-row-id", "local/oxy-starter");
+  });
+});
+
+/** A column whose selection follows its own keys, as every page wires it. */
+const THREE_THOUSAND = rows(
+  Array.from({ length: 3000 }, (_, i) => `org-${String(i).padStart(4, "0")}`)
+);
+const FollowingHarness = () => {
+  const [selected, setSelected] = useState<string | null>("org-0000");
+  return (
+    <ColumnPane
+      id='orgs'
+      label='Organizations'
+      depth={0}
+      width='w-52'
+      rows={THREE_THOUSAND}
+      selectedId={selected}
+      empty='None.'
+      onSelect={(id) => setSelected(id)}
+      onLeaveColumn={vi.fn()}
+    />
+  );
+};
+
+describe("ColumnPane at scale", () => {
+  // jsdom lays nothing out, so every element is 0px tall and a virtualizer sees no room
+  // to draw anything. Give elements a column's height, which is what the browser does.
+  const height = Object.getOwnPropertyDescriptor(Element.prototype, "clientHeight");
+  beforeAll(() => {
+    Object.defineProperty(Element.prototype, "clientHeight", {
+      configurable: true,
+      get: () => 600
+    });
+  });
+  afterAll(() => {
+    if (height) Object.defineProperty(Element.prototype, "clientHeight", height);
+  });
+
+  const many = (n: number) =>
+    rows(Array.from({ length: n }, (_, i) => `org-${String(i).padStart(4, "0")}`));
+
+  const renderMany = ({
+    n = 3000,
+    selectedId = null,
+    total
+  }: {
+    n?: number;
+    selectedId?: string | null;
+    total?: number;
+  }) => {
+    const onSelect = vi.fn();
+    render(
+      <ColumnPane
+        id='orgs'
+        label='Organizations'
+        depth={0}
+        width='w-52'
+        rows={many(n)}
+        selectedId={selectedId}
+        total={total}
+        empty='None.'
+        onSelect={onSelect}
+        onLeaveColumn={vi.fn()}
+      />
+    );
+    return { onSelect };
+  };
+  const drawn = () => screen.queryAllByRole("option");
+
+  it("draws a window of a long column, not every row", () => {
+    renderMany({});
+    expect(listbox()).toHaveAttribute("data-virtual", "true");
+    expect(drawn().length).toBeGreaterThan(0);
+    expect(drawn().length).toBeLessThan(100);
+  });
+
+  it("draws every row of a short one", () => {
+    renderMany({ n: 100 });
+    expect(listbox()).not.toHaveAttribute("data-virtual");
+    expect(drawn()).toHaveLength(100);
+  });
+
+  it("keeps the tab stop drawn when the selection is far down, and only it", () => {
+    // The roving tabindex is the column's one way in. Scrolled out of the DOM, Tab would
+    // skip the column and the rail's ← / → would have nothing to focus.
+    renderMany({ selectedId: "org-2500" });
+    const stops = drawn().filter((o) => o.getAttribute("tabindex") === "0");
+    expect(stops.map((o) => o.dataset.rowId)).toEqual(["org-2500"]);
+    expect(stops[0]).toHaveAttribute("aria-posinset", "2501");
+    expect(stops[0]).toHaveAttribute("aria-setsize", "3000");
+  });
+
+  it("moves by index past rows that are not drawn", () => {
+    const { onSelect } = renderMany({ selectedId: "org-0001" });
+    press("End");
+    expect(onSelect).toHaveBeenLastCalledWith("org-2999", "key");
+    press("o");
+    press("r");
+    press("g");
+    press("-");
+    press("2");
+    press("7");
+    expect(onSelect).toHaveBeenLastCalledWith("org-2700", "key");
+  });
+
+  it("keeps focus on the selection through a jump past every drawn row", () => {
+    // End unmounts the focused row in the same commit that draws the new one; asking
+    // "does the list hold focus?" afterwards finds the body, and the column goes deaf.
+    render(<FollowingHarness />);
+    act(() => screen.getByTestId("admin-apps-browser-row-orgs-org-0000").focus());
+    act(() => press("End"));
+    expect(document.activeElement).toBe(screen.getByTestId("admin-apps-browser-row-orgs-org-2999"));
+  });
+
+  it("says N of M when the column is not the whole list", () => {
+    renderMany({ n: 120, total: 3000 });
+    expect(screen.getByTestId("admin-apps-browser-column-orgs-count")).toHaveTextContent(
+      "120 of 3,000"
+    );
+  });
+
+  it("says nothing when it is", () => {
+    renderMany({ n: 120, total: 120 });
+    expect(screen.queryByTestId("admin-apps-browser-column-orgs-count")).toBeNull();
   });
 });

@@ -99,7 +99,8 @@ fn a_read_prior_window_zeroes_absent_orgs_and_a_failed_one_is_absent() {
         prior: Some(&prior),
         provisioned_mb: None,
         days: 30,
-    });
+    })
+    .rows;
     assert_eq!(rows[0].prior_cost_to_serve_usd, Some(7.5));
     assert_eq!(rows[1].prior_cost_to_serve_usd, Some(0.0));
 
@@ -109,7 +110,8 @@ fn a_read_prior_window_zeroes_absent_orgs_and_a_failed_one_is_absent() {
         prior: None,
         provisioned_mb: None,
         days: 30,
-    });
+    })
+    .rows;
     assert_eq!(rows[0].prior_cost_to_serve_usd, None);
 }
 
@@ -136,7 +138,8 @@ fn the_rows_total_is_its_components() {
         prior: None,
         provisioned_mb: None,
         days: 30,
-    });
+    })
+    .rows;
     let r = &rows[0];
     let parts = r.cost_usd
         + r.storage_usd.unwrap_or(0.0)
@@ -144,4 +147,43 @@ fn the_rows_total_is_its_components() {
         + r.compute_usd.unwrap_or(0.0);
     assert!((r.cost_to_serve_usd - parts).abs() < 1e-9);
     assert_eq!(r.storage_gib_month, Some(10.0));
+}
+
+/// Past the cap the costliest orgs stay, the rest are cut and the cut is
+/// flagged; the survivors keep the API's name order. Under the cap nothing
+/// moves and nothing is flagged.
+#[test]
+fn the_cap_keeps_the_costliest_in_name_order_and_says_so() {
+    let traffic = HashMap::new();
+    let storage = HashMap::new();
+    let current = Window {
+        cost_rows: &[],
+        traffic: &traffic,
+        storage: &storage,
+        basis: basis(),
+    };
+    let mut rows = fold_fleet(FleetFold {
+        orgs: vec![org(1, "a"), org(2, "b"), org(3, "c")],
+        current: &current,
+        prior: None,
+        provisioned_mb: None,
+        days: 30,
+    })
+    .rows;
+    rows[0].cost_to_serve_usd = 1.0;
+    rows[1].cost_to_serve_usd = 9.0;
+    rows[2].cost_to_serve_usd = 5.0;
+
+    let kept = cap_rows(rows, 2);
+    assert!(kept.truncated);
+    assert_eq!(kept.total_orgs, 3);
+    // The headline figures are over every org, the cut one included.
+    assert_eq!(kept.totals.cost_to_serve_usd, 15.0);
+    assert_eq!((kept.totals.active, kept.totals.idle), (3, 0));
+    let names: Vec<&str> = kept.rows.iter().map(|r| r.org_name.as_str()).collect();
+    assert_eq!(names, ["b", "c"], "the two costliest, by name");
+
+    let whole = cap_rows(kept.rows, 2);
+    assert!(!whole.truncated);
+    assert_eq!(whole.total_orgs, 2);
 }

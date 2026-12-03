@@ -41,7 +41,7 @@ export function CatalogAppCard({ entry }: { entry: CatalogEntry }) {
             <div className='font-medium'>{entry.name}</div>
             <div className='text-muted-foreground text-xs'>
               {entry.slug} · from {entry.publisher_org_slug} ·{" "}
-              {countOf(entry.installs.length, "install")}
+              {countOf(entry.installs_total ?? entry.installs.length, "install")}
             </div>
           </div>
           <div className='flex flex-wrap items-center gap-3'>

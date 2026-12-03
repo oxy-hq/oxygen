@@ -26,74 +26,102 @@ import {
  */
 export const OrgsOverview = ({
   rows,
+  matching,
   summary,
   selection
 }: {
+  /** The pages loaded so far, not necessarily every match. */
   rows: readonly AdminOrgMeta[];
-  summary: OrgFleetSummary;
+  /** How many match on the server, when it has said. */
+  matching: number | undefined;
+  /** The directory's counts, or `null` while the server has not answered. */
+  summary: OrgFleetSummary | null;
   selection: TenantSelection;
 }) => (
   <div className='space-y-6' data-testid='admin-tenants-overview-orgs'>
-    <AdminKpiStrip
-      data-testid='admin-tenants-overview-kpis'
-      items={[
-        { id: "orgs", label: "Organizations", value: formatCount(summary.total) },
-        {
-          id: "managed",
-          label: "Partner-managed",
-          value: formatCount(summary.managed),
-          quiet: summary.managed === 0,
-          to: tenantHref({ type: "orgs", filter: "managed" })
-        },
-        {
-          id: "empty",
-          label: "Empty",
-          value: formatCount(summary.empty),
-          caption: "no members",
-          quiet: summary.empty === 0,
-          to: tenantHref({ type: "orgs", filter: "empty" })
-        },
-        {
-          id: "partners",
-          label: "Partners",
-          value: formatCount(summary.partners),
-          quiet: summary.partners === 0,
-          to: tenantHref({ type: "partners" })
-        }
-      ]}
-    />
+    {summary && <OrgsKpis summary={summary} />}
     <section className='space-y-3'>
-      <AdminSectionLabel trailing={<span className='tabular-nums'>{rows.length} shown</span>}>
+      <AdminSectionLabel
+        trailing={
+          <span className='tabular-nums' data-testid='admin-tenants-overview-orgs-count'>
+            {matching !== undefined && matching > rows.length
+              ? `${formatCount(rows.length)} of ${formatCount(matching)} shown`
+              : `${formatCount(rows.length)} shown`}
+          </span>
+        }
+      >
         Organizations
       </AdminSectionLabel>
       {rows.length === 0 ? (
         <AdminEmptyState size='inline' icon={BuildingsIcon} title='No organization matches.' />
       ) : (
-        <AdminLinkedList>
-          {rows.map((o) => (
-            <AdminLinkedRow
-              key={o.id}
-              to={tenantHref({
-                type: "orgs",
-                id: o.id,
-                query: selection.query,
-                filter: selection.filter,
-                partner: selection.partner
-              })}
-              icon={BuildingsIcon}
-              primary={o.name}
-              secondary={o.partner ? `/${o.slug} · managed by ${o.partner.name}` : `/${o.slug}`}
-              meta={
-                <span className='text-muted-foreground text-xs tabular-nums'>
-                  {countOf(o.member_count, "member")} · {countOf(o.workspace_count, "workspace")}
-                </span>
-              }
-            />
-          ))}
-        </AdminLinkedList>
+        <OrgsOverviewList rows={rows} selection={selection} />
       )}
     </section>
   </div>
+);
+
+const OrgsKpis = ({ summary }: { summary: OrgFleetSummary }) => (
+  <AdminKpiStrip
+    data-testid='admin-tenants-overview-kpis'
+    items={[
+      { id: "orgs", label: "Organizations", value: formatCount(summary.total) },
+      {
+        id: "managed",
+        label: "Partner-managed",
+        value: formatCount(summary.managed),
+        quiet: summary.managed === 0,
+        to: tenantHref({ type: "orgs", filter: "managed" })
+      },
+      {
+        id: "empty",
+        label: "Empty",
+        value: formatCount(summary.empty),
+        caption: "no members",
+        quiet: summary.empty === 0,
+        to: tenantHref({ type: "orgs", filter: "empty" })
+      },
+      {
+        id: "partners",
+        label: "Partners",
+        value: formatCount(summary.partners),
+        quiet: summary.partners === 0,
+        to: tenantHref({ type: "partners" })
+      }
+    ]}
+  />
+);
+
+/** The loaded orgs, with the detail a column has no room for. */
+const OrgsOverviewList = ({
+  rows,
+  selection
+}: {
+  rows: readonly AdminOrgMeta[];
+  selection: TenantSelection;
+}) => (
+  <AdminLinkedList>
+    {rows.map((o) => (
+      <AdminLinkedRow
+        key={o.id}
+        to={tenantHref({
+          type: "orgs",
+          id: o.id,
+          query: selection.query,
+          filter: selection.filter,
+          partner: selection.partner
+        })}
+        icon={BuildingsIcon}
+        primary={o.name}
+        secondary={o.partner ? `/${o.slug} · managed by ${o.partner.name}` : `/${o.slug}`}
+        meta={
+          <span className='text-muted-foreground text-xs tabular-nums'>
+            {countOf(o.member_count, "member")} · {countOf(o.workspace_count, "workspace")}
+          </span>
+        }
+      />
+    ))}
+  </AdminLinkedList>
 );
 
 export const PartnersOverview = ({

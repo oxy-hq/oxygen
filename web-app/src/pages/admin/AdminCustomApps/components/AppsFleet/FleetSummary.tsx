@@ -8,8 +8,9 @@ import { Link } from "react-router-dom";
 import { useOxyAccessGrants } from "@/hooks/api/customApps/useOxyAccessGrants";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
-import type { CustomApp, FleetStorageResponse } from "@/types/apps";
+import type { FleetStorageResponse } from "@/types/apps";
 import { formatCount } from "../../../utils";
+import type { FleetCounts } from "../AppBrowser/DetailPane";
 import { formatBytes } from "../StorageTab/utils";
 
 /**
@@ -37,16 +38,15 @@ import { formatBytes } from "../StorageTab/utils";
  * says so rather than showing a zero that would read as "this fleet stores nothing".
  */
 export const FleetSummary = ({
-  apps,
+  counts,
   storage
 }: {
-  apps: readonly CustomApp[];
+  /** Counted by the server, so they hold whether or not every app has loaded. */
+  counts: FleetCounts;
   storage: FleetStorageResponse | undefined;
 }) => {
   const { data: grants, isError: grantsFailed } = useOxyAccessGrants();
   const locked = grants?.filter((g) => g.locked).length ?? 0;
-  const orgs = new Set(apps.map((a) => a.org_slug));
-  const published = apps.filter((a) => a.published_at).length;
 
   return (
     <div
@@ -112,8 +112,11 @@ export const FleetSummary = ({
           // Not "0 locked": pending and clean are different facts too.
           <span className='text-muted-foreground text-xs'>Checking&hellip;</span>
         )}
-        <Stat value={String(orgs.size)} label={orgs.size === 1 ? "org" : "orgs"} />
-        <Stat value={`${published}/${apps.length}`} label='published' />
+        <Stat value={formatCount(counts.orgs)} label={counts.orgs === 1 ? "org" : "orgs"} />
+        <Stat
+          value={`${formatCount(counts.published)}/${formatCount(counts.apps)}`}
+          label='published'
+        />
       </SummaryCard>
     </div>
   );

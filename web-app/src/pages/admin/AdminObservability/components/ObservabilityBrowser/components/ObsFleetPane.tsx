@@ -2,6 +2,7 @@ import { BuildingsIcon } from "@phosphor-icons/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
+import { countOf, formatCount } from "@/pages/admin/utils";
 import type { Fleet } from "@/services/api/adminObservability";
 import { FleetOverview } from "../../FleetOverview";
 
@@ -25,6 +26,22 @@ export const ObsFleetPane = ({ fleet, query }: { fleet: UseQueryResult<Fleet>; q
       />
     }
   >
-    {(data) => <FleetOverview fleet={data} query={query} />}
+    {(data) => (
+      <>
+        {/* The server sends at most 500 orgs — the costliest — and the totals above them
+            are over every org; a ranked table that does not say it was cut reads as the
+            whole fleet. */}
+        {data.truncated && data.total_orgs !== undefined && (
+          <p
+            className='mb-3 text-muted-foreground text-xs tabular-nums'
+            data-testid='admin-observability-truncated'
+          >
+            Showing the {formatCount(data.rows.length)} costliest of{" "}
+            {countOf(data.total_orgs, "organization")}.
+          </p>
+        )}
+        <FleetOverview fleet={data} query={query} />
+      </>
+    )}
   </AdminAsync>
 );

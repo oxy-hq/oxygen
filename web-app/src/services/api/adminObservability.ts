@@ -260,7 +260,26 @@ export interface Fleet {
   prior_missing: PriorMissing | null;
   /** What a compute figure assumes. */
   provisioned_memory_mb: number | null;
+  /** At most 500: the costliest orgs, in name order, when the scope holds more. */
   rows: FleetRow[];
+  /** Orgs in scope before that cap. Absent from an older server. */
+  total_orgs?: number;
+  /** `rows` was cut to the costliest 500. */
+  truncated?: boolean;
+  /** Summed over every org before that cut. Absent from an older server. */
+  totals?: FleetTotals;
+}
+
+/** The fleet's headline figures, over every org in scope, not only the rows sent. */
+export interface FleetTotals {
+  cost_to_serve_usd: number;
+  /** `null` when no prior window was read. */
+  prior_cost_to_serve_usd: number | null;
+  /** Orgs with no cost, no runs and no app traffic. */
+  idle: number;
+  /** Every other org. Absent from a server older than this field. */
+  active?: number;
+  unpriced_runs: number;
 }
 
 /** Why a fleet response carries no comparison with the window before. */

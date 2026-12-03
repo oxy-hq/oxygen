@@ -13,6 +13,7 @@ import type { BrowserScope } from "../../appBrowserModel";
 import type { HealthIndex } from "../../appStatus";
 import { AppConsole } from "../AppConsole";
 import { AppsFleet } from "../AppsFleet";
+import type { ScopedApps } from ".";
 
 export interface DetailPaneData {
   health: HealthIndex | undefined;
@@ -20,6 +21,15 @@ export interface DetailPaneData {
   fleet: FleetHealthResponse | undefined;
   storage: ReadonlyMap<string, AppStorageUsageRow> | undefined;
   storageResponse: FleetStorageResponse | undefined;
+  /** Deployment-wide counts, from the server's per-org rows (`/customer-apps/orgs`). */
+  counts: FleetCounts;
+}
+
+/** What the fleet summary states about the whole deployment, without holding it. */
+export interface FleetCounts {
+  orgs: number;
+  apps: number;
+  published: number;
 }
 
 /**
@@ -40,15 +50,15 @@ export interface DetailPaneData {
 export const DetailPane = ({
   scope,
   app,
-  apps,
+  scoped,
   missingApp,
   data
 }: {
   scope: BrowserScope;
-  /** The app the route names, when the registry has it. */
+  /** The app the route names, when it exists. */
   app: CustomApp | null;
-  /** Every app, unscoped — `AppsFleet` narrows them itself. */
-  apps: CustomApp[];
+  /** The scope's apps, as far as they have loaded. */
+  scoped: ScopedApps;
   /** `org/slug` the route named when the registry has no such app. */
   missingApp: string | null;
   data: DetailPaneData;
@@ -77,7 +87,13 @@ export const DetailPane = ({
 
   return (
     <AppsFleet
-      apps={apps}
+      apps={scoped.apps}
+      paging={{
+        total: scoped.total,
+        onLoadMore: scoped.loadMore,
+        loadingMore: scoped.loadingMore
+      }}
+      counts={data.counts}
       scopeOrg={scope.kind === "org" ? scope.orgSlug : null}
       health={data.health}
       healthRows={data.healthRows}

@@ -115,7 +115,10 @@ pub struct Fleet {
     pub prior_missing: Option<PriorMissing>,
     /// What a compute figure assumes, so the page can say so.
     pub provisioned_memory_mb: Option<f64>,
-    pub rows: Vec<FleetRow>,
+    /// The rows, at most [`MAX_FLEET_ROWS`], with how many orgs there were and whether
+    /// any were cut; serialized flat as `rows`, `total_orgs` and `truncated`.
+    #[serde(flatten)]
+    pub rows: FleetRows,
 }
 
 impl Fleet {
@@ -130,7 +133,7 @@ impl Fleet {
             prior_read: true,
             prior_missing: None,
             provisioned_memory_mb: rates::provisioned_memory_mb(),
-            rows: Vec::new(),
+            rows: FleetRows::default(),
         }
     }
 }
@@ -388,11 +391,12 @@ pub(super) struct FleetFold<'a> {
     pub(super) days: i32,
 }
 
-/// Build the fleet's rows. Pure: every input is already read.
-pub(super) fn fold_fleet(f: FleetFold<'_>) -> Vec<FleetRow> {
+/// Build the fleet's rows, cut to [`MAX_FLEET_ROWS`]. Pure: every input is already read.
+pub(super) fn fold_fleet(f: FleetFold<'_>) -> FleetRows {
     let w = f.current;
     let by_org = accumulate_cost(w.cost_rows);
-    f.orgs
+    let rows = f
+        .orgs
         .into_iter()
         .map(|o| {
             let acc = by_org.get(&o.id);
@@ -430,10 +434,10 @@ pub(super) fn fold_fleet(f: FleetFold<'_>) -> Vec<FleetRow> {
                     super::derive::cache_hit_share(a.input_tokens, a.cache_creation, a.cache_read)
                 }),
                 // `None` when unmeasured; `Some(0)` when measured and quiet.
-                requests: t.map(|t| t.requests).or(zero_if(measured, 0)),
-                sessions: t.map(|t| t.sessions).or(zero_if(measured, 0)),
-                people: t.map(|t| t.people).or(zero_if(measured, 0)),
-                apps: t.map(|t| t.apps).or(zero_if(measured, 0)),
+                requests: counted(t, measured, |t| t.requests),
+                sessions: counted(t, measured, |t| t.sessions),
+                people: counted(t, measured, |t| t.people),
+                apps: counted(t, measured, |t| t.apps),
                 p95_ms: t.map(|t| t.p95_ms),
                 failure_rate: t.and_then(|t| super::derive::failure_rate(t.failed, t.requests)),
                 // Exact summed wall time, the same figure the Resources panel
@@ -455,7 +459,18 @@ pub(super) fn fold_fleet(f: FleetFold<'_>) -> Vec<FleetRow> {
                 prior_cost_to_serve_usd: f.prior.map(|p| p.get(&o.id).copied().unwrap_or(0.0)),
             }
         })
-        .collect()
+        .collect::<Vec<_>>();
+    cap_rows(rows, MAX_FLEET_ROWS)
+}
+
+/// One traffic count for a row: the org's reading, else zero when the meter is measured
+/// (an org absent from a measured rollup served nothing), else absent.
+fn counted(
+    t: Option<&oxy_observability::types::OrgAppTotals>,
+    measured: bool,
+    pick: impl Fn(&oxy_observability::types::OrgAppTotals) -> u64,
+) -> Option<u64> {
+    t.map(pick).or(zero_if(measured, 0))
 }
 
 /// `Some(zero)` when the meter is measured, `None` when it is not.
@@ -467,6 +482,99 @@ pub(super) fn fold_fleet(f: FleetFold<'_>) -> Vec<FleetRow> {
 /// three separate times.
 fn zero_if<T>(measured: bool, zero: T) -> Option<T> {
     measured.then_some(zero)
+}
+
+/// The most orgs one fleet read returns.
+///
+/// Every org in scope is still read and priced — the totals need them — but the
+/// response is a ranked cost table, and one row per org on a deployment a hundred
+/// times today's would be a payload no page renders. So the rows are cut to the
+/// costliest, the cut is stated (`truncated`, `total_orgs`), and the page says so.
+pub const MAX_FLEET_ROWS: usize = 500;
+
+/// A fleet's rows after the cap, and what the cap did.
+#[derive(Debug, Default, Serialize)]
+pub struct FleetRows {
+    pub rows: Vec<FleetRow>,
+    /// Orgs in scope before the cap, so a cut list can say "500 of 2,400".
+    pub total_orgs: usize,
+    /// `rows` holds only the costliest orgs.
+    pub truncated: bool,
+    /// Summed over every org before the cap, so the page's headline figures stay
+    /// whole when the rows are not.
+    pub totals: FleetTotals,
+}
+
+/// The fleet's aggregate figures, over every org in scope.
+#[derive(Debug, Default, Serialize, PartialEq)]
+pub struct FleetTotals {
+    pub cost_to_serve_usd: f64,
+    /// `None` when no org carried a prior figure (no prior window was read).
+    pub prior_cost_to_serve_usd: Option<f64>,
+    /// Orgs with no cost, no runs and no app traffic: the page's `isIdle`.
+    pub idle: usize,
+    /// Every other org: the count the page's total is "to serve".
+    pub active: usize,
+    pub unpriced_runs: i64,
+}
+
+impl FleetTotals {
+    fn over(rows: &[FleetRow]) -> Self {
+        let prior: Vec<f64> = rows
+            .iter()
+            .filter_map(|r| r.prior_cost_to_serve_usd)
+            .collect();
+        let idle = rows.iter().filter(|r| is_idle(r)).count();
+        Self {
+            cost_to_serve_usd: rows.iter().map(|r| r.cost_to_serve_usd).sum(),
+            prior_cost_to_serve_usd: (!prior.is_empty()).then(|| prior.iter().sum()),
+            idle,
+            active: rows.len() - idle,
+            unpriced_runs: rows.iter().map(|r| r.unpriced_runs).sum(),
+        }
+    }
+}
+
+/// The web page's `isIdle`: nothing spent, nothing run, no app traffic.
+fn is_idle(r: &FleetRow) -> bool {
+    r.cost_to_serve_usd <= 0.0 && r.run_count == 0 && r.requests.unwrap_or(0) == 0
+}
+
+/// Keep the costliest `cap` rows, and say how many there were and whether any went.
+///
+/// *Which* rows survive is ranked on cost to serve, then name and id, so the cut falls
+/// on the same orgs twice: a cap on an unordered list returns an arbitrary subset. The
+/// survivors then go back to name order, because the API's order must not depend on
+/// spend (`the_api_orders_by_name_not_by_spend`).
+pub(super) fn cap_rows(mut rows: Vec<FleetRow>, cap: usize) -> FleetRows {
+    let total_orgs = rows.len();
+    let totals = FleetTotals::over(&rows);
+    if total_orgs <= cap {
+        return FleetRows {
+            rows,
+            total_orgs,
+            truncated: false,
+            totals,
+        };
+    }
+    rows.sort_by(|a, b| {
+        b.cost_to_serve_usd
+            .total_cmp(&a.cost_to_serve_usd)
+            .then_with(|| a.org_name.cmp(&b.org_name))
+            .then_with(|| a.org_id.cmp(&b.org_id))
+    });
+    rows.truncate(cap);
+    rows.sort_by(|a, b| {
+        a.org_name
+            .cmp(&b.org_name)
+            .then_with(|| a.org_id.cmp(&b.org_id))
+    });
+    FleetRows {
+        rows,
+        total_orgs,
+        truncated: true,
+        totals,
+    }
 }
 
 #[cfg(test)]

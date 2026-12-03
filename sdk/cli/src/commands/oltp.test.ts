@@ -179,7 +179,7 @@ beforeAll(async () => {
       const method = req.method ?? "";
       requests.push({ method, url, body });
       if (url.startsWith("/api/orgs")) return json(res, [{ slug: "acme", id: ORG_ID }]);
-      if (method === "GET" && url === "/api/admin/oltp") return json(res, TENANTS);
+      if (method === "GET" && url === "/api/admin/oltp") return json(res, tenantsBody());
       if (method === "GET" && url === `/api/admin/orgs/${ORG_ID}/oltp`) {
         return json(
           res,
@@ -216,6 +216,12 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 /** Async for `assume.test.ts`'s reason: `spawnSync` would block the server above. */
+/** Serve `/api/admin/oltp` as the `?shape=fleet` envelope instead of the bare array. */
+let tenantEnvelope = false;
+function tenantsBody(): unknown {
+  return tenantEnvelope ? { rows: TENANTS, total_orgs: TENANTS.length, truncated: false } : TENANTS;
+}
+
 function oxyc(...args: string[]): Promise<{ status: number; stdout: string; stderr: string }> {
   if (!existsSync(BIN)) throw new Error(`${BIN} missing — run \`pnpm build\``);
   const home = mkdtempSync(join(tmpdir(), "oxyc-oltp-"));
@@ -283,6 +289,16 @@ describe("oltp status", () => {
     ]) {
       expect(r.stdout).toContain(part);
     }
+    expect(r.stderr).toMatch(/1 of 2 org\(s\) have an OLTP database/);
+  });
+
+  it("reads the fleet envelope as well as the bare array", async () => {
+    tenantEnvelope = true;
+    const r = await oxyc("oltp", "status").finally(() => {
+      tenantEnvelope = false;
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain("oxy_org_acme");
     expect(r.stderr).toMatch(/1 of 2 org\(s\) have an OLTP database/);
   });
 

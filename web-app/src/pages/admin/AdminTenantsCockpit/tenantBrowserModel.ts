@@ -1,5 +1,6 @@
+import type { AdminOrgPagesQuery } from "@/hooks/api/adminTenants/useAdminOrgs";
 import ROUTES from "@/libs/utils/routes";
-import type { AdminOrgMeta, WorkspaceStatusId } from "@/services/api/adminTenants";
+import type { AdminOrgDirectorySummary, WorkspaceStatusId } from "@/services/api/adminTenants";
 import { canReachAdminRoute, type Standing } from "../AdminLayout/adminNav";
 import type { AdminProblem } from "../components/AdminToneTag";
 import { formatCount } from "../utils";
@@ -175,47 +176,34 @@ export function workspaceHref(orgId: string, workspaceId: string, tab?: string |
   return tab ? `${href}&tab=${encodeURIComponent(tab)}` : href;
 }
 
-/** Does the filter box's text match this org: its name or its slug. */
-export function orgMatches(org: AdminOrgMeta, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return org.name.toLowerCase().includes(q) || org.slug.toLowerCase().includes(q);
-}
-
-function passesOrgFilter(org: AdminOrgMeta, filter: string | null): boolean {
-  if (filter === "managed") return org.partner !== null;
-  if (filter === "direct") return org.partner === null;
-  if (filter === "empty") return org.member_count === 0;
-  return true;
-}
-
-const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-
 /**
- * The Organizations tier: customer orgs only, alphabetical, narrowed by the filter box,
- * the chip and the partner.
+ * The Organizations tier's server query: customer orgs only, narrowed by the filter box,
+ * the chip and the partner — all of it applied by the server ahead of the paging, which
+ * also orders the result alphabetically (then by id, so a page boundary is stable).
  *
  * **Partners are left out**, because they are a population with a list of their own;
  * an org that is both appears there. **Alphabetical, not worst-first**: a column is for
  * finding a name, and type-ahead only works in the order a name implies.
+ *
+ * The column used to fetch every org and do this in the browser. That was exact, and it
+ * cost a drain of every page before the first one painted.
  */
-export function orgsInOrder(
-  orgs: readonly AdminOrgMeta[],
-  { query, filter, partner }: Pick<TenantSelection, "query" | "filter" | "partner">
-): AdminOrgMeta[] {
-  return orgs
-    .filter((o) => !o.is_partner)
-    .filter((o) => !partner || o.partner?.id === partner)
-    .filter((o) => passesOrgFilter(o, filter))
-    .filter((o) => orgMatches(o, query))
-    .sort(byName);
+export function orgColumnQuery({
+  query,
+  filter,
+  partner
+}: Pick<TenantSelection, "query" | "filter" | "partner">): AdminOrgPagesQuery {
+  const search = query.trim();
+  return {
+    kind: "customers",
+    ...(search ? { search } : {}),
+    ...(isOrgFilter(filter) ? { filter } : {}),
+    ...(partner ? { partner } : {})
+  };
 }
 
-/** Partner orgs the filter box matched, which the Organizations tier does not list. */
-export function partnersMatching(orgs: readonly AdminOrgMeta[], query: string): AdminOrgMeta[] {
-  if (!query.trim()) return [];
-  return orgs.filter((o) => o.is_partner && orgMatches(o, query)).sort(byName);
+function isOrgFilter(filter: string | null): filter is OrgFilter {
+  return ORG_FILTERS.some((f) => f.id === filter);
 }
 
 export interface FilterChip {
@@ -230,13 +218,22 @@ export interface FilterChip {
  * the customer orgs (`0 < n < total`). A chip that selects everything is not a filter
  * and one that selects nothing is a dead end — the fleet list's rule. A chip that is
  * already on stays, whatever it counts, so it can be turned off.
+ *
+ * Counted by the server (`/admin/orgs-meta/summary`), since the browser no longer holds
+ * every org: "direct" is every customer org a partner does not manage.
  */
-export function orgFilterChips(orgs: readonly AdminOrgMeta[], active: string | null): FilterChip[] {
-  const customers = orgs.filter((o) => !o.is_partner);
-  return ORG_FILTERS.map((f) => ({
-    ...f,
-    count: customers.filter((o) => passesOrgFilter(o, f.id)).length
-  })).filter((chip) => chip.id === active || (chip.count > 0 && chip.count < customers.length));
+export function orgFilterChips(
+  summary: AdminOrgDirectorySummary,
+  active: string | null
+): FilterChip[] {
+  const count: Record<OrgFilter, number> = {
+    managed: summary.managed,
+    direct: summary.customers - summary.managed,
+    empty: summary.empty
+  };
+  return ORG_FILTERS.map((f) => ({ ...f, count: count[f.id] })).filter(
+    (chip) => chip.id === active || (chip.count > 0 && chip.count < summary.customers)
+  );
 }
 
 export interface OrgFleetSummary {
@@ -246,13 +243,13 @@ export interface OrgFleetSummary {
   partners: number;
 }
 
-export function orgFleetSummary(orgs: readonly AdminOrgMeta[]): OrgFleetSummary {
-  const customers = orgs.filter((o) => !o.is_partner);
+/** The overview's numbers, named as the page states them. */
+export function orgFleetSummary(summary: AdminOrgDirectorySummary): OrgFleetSummary {
   return {
-    total: customers.length,
-    managed: customers.filter((o) => o.partner !== null).length,
-    empty: customers.filter((o) => o.member_count === 0).length,
-    partners: orgs.length - customers.length
+    total: summary.customers,
+    managed: summary.managed,
+    empty: summary.empty,
+    partners: summary.partners
   };
 }
 

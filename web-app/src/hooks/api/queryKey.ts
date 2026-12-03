@@ -570,6 +570,12 @@ const customAppKeys = {
    *  from `list` so the rail's cheap fetch never carries the observability read. */
   listWithVerdict: (workspaceId: string) => ["customApps", "listWithVerdict", workspaceId] as const,
   manage: () => ["customApps", "manage"] as const,
+  /** One scope of the admin registry, paged as the browser's column scrolls. */
+  pages: (query: object) => ["customApps", "pages", query] as const,
+  /** The app a `/admin/apps/<org>/<slug>` route names, read on its own. */
+  byPath: (orgSlug: string, appSlug: string) => ["customApps", "byPath", orgSlug, appSlug] as const,
+  /** The orgs that have apps, with counts. */
+  orgs: () => ["customApps", "orgs"] as const,
   debug: (orgSlug: string, appSlug: string) => ["customApps", "debug", orgSlug, appSlug] as const,
   /** One app's admin detail — the response that carries `staging_url`. */
   detail: (id: string) => ["customApps", "detail", id] as const,
@@ -802,6 +808,9 @@ const compileKeys = {
 const adminOrgsKeys = {
   all: ["admin", "orgs"] as const,
   list: (search?: string) => [...adminOrgsKeys.all, "list", search ?? ""] as const,
+  /** One narrowing of the directory, paged as a column scrolls. */
+  pages: (query: object) => [...adminOrgsKeys.all, "pages", query] as const,
+  summary: (query: object) => [...adminOrgsKeys.all, "summary", query] as const,
   detail: (orgId: string) => [...adminOrgsKeys.all, "detail", orgId] as const,
   subdomain: (orgId: string) => [...adminOrgsKeys.all, "subdomain", orgId] as const,
   logo: (orgId: string) => [...adminOrgsKeys.all, "logo", orgId] as const
