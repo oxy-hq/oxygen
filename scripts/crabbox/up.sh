@@ -55,9 +55,6 @@ else
     cache=""
   else
     prefix=$(json_field "$cache" prefix)
-    for archive in $CRABBOX_CACHE_ARCHIVES; do
-      urls+=("$(scripts/crabbox/presign.py GET "$CRABBOX_CACHE_BUCKET" "$prefix/$archive.tar.zst" --expires 900)")
-    done
     echo "build cache: $prefix (commit $(json_field "$cache" commit | cut -c1-9))"
   fi
 fi
@@ -107,6 +104,15 @@ else
 fi
 # scripts/crabbox/rjust reads this line to learn the slug of the box it asked for.
 echo "CRABBOX_SLUG $slug"
+
+# Sign the cache URLs only now that the box exists. They are valid for 15 minutes, and a lease can take
+# longer than that: on 2026-12-03 a warmup took 1,304 s (a box that never answered SSH, then no m9gd
+# capacity in us-west-2a), and every URL signed before it answered 403 by the time the restore ran.
+if [ -n "$cache" ]; then
+  for archive in $CRABBOX_CACHE_ARCHIVES; do
+    urls+=("$(scripts/crabbox/presign.py GET "$CRABBOX_CACHE_BUCKET" "$prefix/$archive.tar.zst" --expires 900)")
+  done
+fi
 
 # Before the first sync: pin the build path, start the restore and start the toolchain install, so that
 # both run while the tree syncs. The tree is not on the box yet, so setup-box.sh travels inside the
