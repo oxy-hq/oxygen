@@ -232,7 +232,7 @@ fn host(
     into_arc(ProjectFunctionHost::new(
         project,
         crate::query_executor(),
-        w.db.clone(),
+        (w.db.clone(), crate::usage_sink()),
         Vec::new(),
         w.workspace,
         w.app.id,

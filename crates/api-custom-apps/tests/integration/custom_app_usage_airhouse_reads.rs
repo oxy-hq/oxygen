@@ -33,7 +33,7 @@
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use chrono::Utc;
 use entity::{apps, custom_app_event, custom_app_view_event, organizations, users, workspaces};
 use oxy_api_custom_apps::custom_apps_activity::{
@@ -144,11 +144,11 @@ async fn world(db: DatabaseConnection) -> World {
     }
 }
 
-/// A fake Airhouse for the world's workspace, installed as the process's sink.
+/// A fake Airhouse for the world's workspace: the sink each usage call below
+/// is handed.
 fn airhouse(world: &World) -> std::sync::Arc<FakeAirhouse> {
     let fake = FakeAirhouse::new();
     fake.with_airhouse(world.workspace_id);
-    fake.install();
     fake
 }
 
@@ -158,23 +158,34 @@ async fn backfill(world: &World, fake: &FakeAirhouse) -> Pass {
         .expect("a pass")
 }
 
-/// Everything the Activity tab shows for the app, as the API serves it.
-async fn tab(app_id: Uuid) -> Value {
-    let Json(summary) = get_summary(Path(app_id)).await.expect("summary");
-    let Json(visitors) = get_visitors(Path(app_id), Query(VisitorsQuery { days: 7, limit: 50 }))
+/// Everything the Activity tab shows for the app, as the API serves it, over
+/// `fake`.
+async fn tab(fake: &std::sync::Arc<FakeAirhouse>, app_id: Uuid) -> Value {
+    let Json(summary) = get_summary(State(fake.sink()), Path(app_id))
         .await
-        .expect("visitors");
+        .expect("summary");
+    let Json(visitors) = get_visitors(
+        State(fake.sink()),
+        Path(app_id),
+        Query(VisitorsQuery { days: 7, limit: 50 }),
+    )
+    .await
+    .expect("visitors");
     let events = |name: Option<&str>| EventsQuery {
         days: 7,
         event_name: name.map(str::to_string),
         limit: 50,
     };
-    let Json(groups) = get_events(Path(app_id), Query(events(None)))
+    let Json(groups) = get_events(State(fake.sink()), Path(app_id), Query(events(None)))
         .await
         .expect("event counts");
-    let Json(occurrences) = get_events(Path(app_id), Query(events(Some("export-clicked"))))
-        .await
-        .expect("occurrences");
+    let Json(occurrences) = get_events(
+        State(fake.sink()),
+        Path(app_id),
+        Query(events(Some("export-clicked"))),
+    )
+    .await
+    .expect("occurrences");
     json!({
         "summary": serde_json::to_value(summary).unwrap(),
         "visitors": serde_json::to_value(visitors).unwrap(),
@@ -428,11 +439,11 @@ async fn usage_backfill_pauses_on_its_budget_and_finishes_later() {
     assert!(row.finished_at.is_none());
     assert_eq!(fake.row_count(world.workspace_id), 0);
 
-    assert_the_fixtures_numbers(&tab(world.app_id).await, &world);
+    assert_the_fixtures_numbers(&tab(&fake, world.app_id).await, &world);
     assert_eq!(fake.queries(), 0, "unfinished: Postgres answers");
 
     backfill(&world, &fake).await;
-    assert_the_fixtures_numbers(&tab(world.app_id).await, &world);
+    assert_the_fixtures_numbers(&tab(&fake, world.app_id).await, &world);
     assert!(fake.queries() > 0, "finished: Airhouse answers");
 }
 
@@ -444,7 +455,6 @@ async fn usage_backfill_skips_a_workspace_with_no_airhouse() {
     // An Airhouse exists, for some other workspace.
     let fake = FakeAirhouse::new();
     fake.with_airhouse(Uuid::new_v4());
-    fake.install();
 
     assert_eq!(backfill(&world, &fake).await, Pass::NoAirhouse);
     assert!(
@@ -454,7 +464,7 @@ async fn usage_backfill_skips_a_workspace_with_no_airhouse() {
             .is_none(),
         "nothing is recorded for a workspace that cannot be copied"
     );
-    assert_the_fixtures_numbers(&tab(world.app_id).await, &world);
+    assert_the_fixtures_numbers(&tab(&fake, world.app_id).await, &world);
     assert_eq!(
         fake.queries(),
         0,
@@ -470,12 +480,12 @@ async fn usage_reads_activity_is_identical_in_postgres_and_airhouse() {
     let world = world(test_db().await).await;
     let fake = airhouse(&world);
 
-    let from_postgres = tab(world.app_id).await;
+    let from_postgres = tab(&fake, world.app_id).await;
     assert_the_fixtures_numbers(&from_postgres, &world);
     assert_eq!(fake.queries(), 0);
 
     backfill(&world, &fake).await;
-    let from_airhouse = tab(world.app_id).await;
+    let from_airhouse = tab(&fake, world.app_id).await;
     assert!(fake.queries() >= 4, "Airhouse answered all four reads");
     assert_the_fixtures_numbers(&from_airhouse, &world);
     assert_eq!(from_airhouse, from_postgres);
@@ -548,7 +558,11 @@ async fn seed_vitals(world: &World, build: Uuid, other: Uuid) {
 
 /// What the app list, the platform facts and the release timeline read about
 /// the world's app, as JSON. The release is `[now - 10h, now - 30min)`.
-async fn lists_and_vitals(world: &World, build: Uuid) -> Value {
+async fn lists_and_vitals(
+    world: &World,
+    fake: &std::sync::Arc<FakeAirhouse>,
+    build: Uuid,
+) -> Value {
     use oxy_api_custom_apps::custom_apps_activity::last_active_at_by_app;
     use oxy_custom_apps::usage_reads::{
         self, Customers, ReportApp, VitalsStretch, last_views, viewers_by_window,
@@ -558,7 +572,11 @@ async fn lists_and_vitals(world: &World, build: Uuid) -> Value {
         app_id: world.app_id,
         workspace_id: world.workspace_id,
     }];
-    let last_active = last_active_at_by_app(&world.db, &app)
+    let reads = usage_reads::Reads {
+        db: &world.db,
+        sink: fake.as_ref(),
+    };
+    let last_active = last_active_at_by_app(reads, &app)
         .await
         .expect("last active");
     let staff = [world.cast.users[0].0];
@@ -566,7 +584,7 @@ async fn lists_and_vitals(world: &World, build: Uuid) -> Value {
         staff: &staff,
         since: now - chrono::Duration::days(7),
     };
-    let last = last_views(&world.db, &app, Some(customers))
+    let last = last_views(reads, &app, Some(customers))
         .await
         .expect("last views");
     let windows = [
@@ -576,11 +594,11 @@ async fn lists_and_vitals(world: &World, build: Uuid) -> Value {
             now - chrono::Duration::days(7),
         ),
     ];
-    let viewers = viewers_by_window(&world.db, &app, &windows)
+    let viewers = viewers_by_window(reads, &app, &windows)
         .await
         .expect("viewers");
     let vitals = usage_reads::release_vitals(
-        &world.db,
+        reads,
         world.app_id,
         &[VitalsStretch {
             idx: 0,
@@ -628,7 +646,7 @@ async fn usage_reads_lists_and_vitals_are_identical_in_postgres_and_airhouse() {
     let build = Uuid::new_v4();
     seed_vitals(&world, build, Uuid::new_v4()).await;
 
-    let from_postgres = lists_and_vitals(&world, build).await;
+    let from_postgres = lists_and_vitals(&world, &fake, build).await;
     assert_eq!(fake.queries(), 0);
     let newest = |environment: &str, skip: Option<Uuid>| {
         world
@@ -674,7 +692,7 @@ async fn usage_reads_lists_and_vitals_are_identical_in_postgres_and_airhouse() {
     );
 
     backfill(&world, &fake).await;
-    let from_airhouse = lists_and_vitals(&world, build).await;
+    let from_airhouse = lists_and_vitals(&world, &fake, build).await;
     assert!(fake.queries() >= 4, "Airhouse answered every read");
     assert_eq!(from_airhouse, from_postgres);
 }
@@ -699,7 +717,10 @@ async fn usage_reads_vitals_fall_back_when_airhouse_is_slow() {
     }];
     let read = || {
         release_vitals(
-            &world.db,
+            oxy_custom_apps::usage_reads::Reads {
+                db: &world.db,
+                sink: fake.as_ref(),
+            },
             world.app_id,
             &stretch,
             Duration::from_millis(200),
@@ -731,12 +752,12 @@ async fn usage_reads_fall_back_to_postgres_when_airhouse_cannot_answer() {
     backfill(&world, &fake).await;
 
     fake.fail_queries(true);
-    let first = tab(world.app_id).await;
+    let first = tab(&fake, world.app_id).await;
     assert_eq!(fake.queries(), 1, "Airhouse was asked once, and failed");
     assert_the_fixtures_numbers(&first, &world);
     // Then it is left alone for a while: the other reads, and the next load of
     // the tab, do not wait out its timeout.
-    let again = tab(world.app_id).await;
+    let again = tab(&fake, world.app_id).await;
     assert_eq!(fake.queries(), 1);
     assert_eq!(again, first);
 }
@@ -751,7 +772,7 @@ async fn usage_sdk_events_are_mirrored_to_airhouse_by_the_drain() {
     let (user, email) = world.cast.users[0].clone();
 
     let id = oxy_api_custom_apps::custom_apps_tracking::record_event(
-        &world.db,
+        (&world.db, fake.as_ref()),
         world.app_id,
         user,
         email,
@@ -763,7 +784,7 @@ async fn usage_sdk_events_are_mirrored_to_airhouse_by_the_drain() {
     .await
     .expect("recorded");
     assert_eq!(fake.row_count(world.workspace_id), 0, "not yet drained");
-    oxy_api_custom_apps::custom_apps_usage_queue::flush().await;
+    oxy_api_custom_apps::custom_apps_usage_queue::flush_with(&fake.sink()).await;
 
     assert_eq!(fake.row_count(world.workspace_id), 1);
     let rows = fake
@@ -792,7 +813,7 @@ async fn postgres_rows(db: &DatabaseConnection) -> (u64, u64) {
 
 /// One production view, one beacon event and one SDK event for the world's
 /// app, then a drain. Returns the SDK event's id.
-async fn use_the_app(world: &World) -> Uuid {
+async fn use_the_app(world: &World, fake: &std::sync::Arc<FakeAirhouse>) -> Uuid {
     let app = apps::Entity::find_by_id(world.app_id)
         .one(&world.db)
         .await
@@ -822,7 +843,7 @@ async fn use_the_app(world: &World) -> Uuid {
         "production".into(),
     );
     let id = oxy_api_custom_apps::custom_apps_tracking::record_event(
-        &world.db,
+        (&world.db, fake.as_ref()),
         world.app_id,
         user,
         email,
@@ -833,7 +854,7 @@ async fn use_the_app(world: &World) -> Uuid {
     )
     .await
     .expect("recorded");
-    oxy_api_custom_apps::custom_apps_usage_queue::flush().await;
+    oxy_api_custom_apps::custom_apps_usage_queue::flush_with(&fake.sink()).await;
     id
 }
 
@@ -846,10 +867,12 @@ async fn usage_writes_go_to_airhouse_only_once_a_workspace_is_backfilled() {
     backfill(&world, &fake).await;
     let before = postgres_rows(&world.db).await;
     let in_airhouse = fake.row_count(world.workspace_id);
-    let Json(summary) = get_summary(Path(world.app_id)).await.unwrap();
+    let Json(summary) = get_summary(State(fake.sink()), Path(world.app_id))
+        .await
+        .unwrap();
     let views_before = serde_json::to_value(summary).unwrap()["total_views_7d"].clone();
 
-    let sdk_event = use_the_app(&world).await;
+    let sdk_event = use_the_app(&world, &fake).await;
 
     assert_eq!(postgres_rows(&world.db).await, before, "no Postgres row");
     assert_eq!(fake.row_count(world.workspace_id), in_airhouse + 3);
@@ -864,7 +887,9 @@ async fn usage_writes_go_to_airhouse_only_once_a_workspace_is_backfilled() {
         .await
         .unwrap();
     assert_eq!(found.iter().next().unwrap().int("n").unwrap(), 1);
-    let Json(summary) = get_summary(Path(world.app_id)).await.unwrap();
+    let Json(summary) = get_summary(State(fake.sink()), Path(world.app_id))
+        .await
+        .unwrap();
     assert_eq!(
         serde_json::to_value(summary).unwrap()["total_views_7d"],
         json!(views_before.as_i64().unwrap() + 1)
@@ -888,7 +913,7 @@ async fn usage_writes_stay_in_postgres_until_the_backfill_finishes() {
     fake.prepare(&world.db, world.workspace_id).await.unwrap();
     let (views, events) = postgres_rows(&world.db).await;
 
-    use_the_app(&world).await;
+    use_the_app(&world, &fake).await;
 
     assert_eq!(postgres_rows(&world.db).await, (views + 1, events + 2));
 }
@@ -905,7 +930,7 @@ async fn usage_writes_park_in_postgres_when_the_append_fails_and_a_pass_copies_t
     let in_airhouse = fake.row_count(world.workspace_id);
 
     fake.fail_appends_after(0);
-    let sdk_event = use_the_app(&world).await;
+    let sdk_event = use_the_app(&world, &fake).await;
     fake.stop_failing_appends();
 
     assert_eq!(postgres_rows(&world.db).await, (views + 1, events + 2));
@@ -961,8 +986,8 @@ async fn usage_writes_parked_rows_are_copied_over_several_short_passes() {
     backfill(&world, &fake).await;
     let in_airhouse = fake.row_count(world.workspace_id);
     fake.fail_appends_after(0);
-    use_the_app(&world).await;
-    use_the_app(&world).await;
+    use_the_app(&world, &fake).await;
+    use_the_app(&world, &fake).await;
     fake.stop_failing_appends();
 
     let mut passes = Vec::new();
@@ -1000,13 +1025,13 @@ async fn usage_writes_a_postgres_row_whose_copy_fails_is_marked_for_a_backfilled
     let fake = airhouse(&world);
     fake.prepare(&world.db, world.workspace_id).await.unwrap();
     // Asked before the backfill: remembered as still writing Postgres.
-    use_the_app(&world).await;
+    use_the_app(&world, &fake).await;
     backfill(&world, &fake).await;
     let in_airhouse = fake.row_count(world.workspace_id);
 
     fake.fail_appends_after(0);
     let sdk_event = oxy_api_custom_apps::custom_apps_tracking::record_event(
-        &world.db,
+        (&world.db, fake.as_ref()),
         world.app_id,
         world.cast.users[1].0,
         world.cast.users[1].1.clone(),
@@ -1017,7 +1042,7 @@ async fn usage_writes_a_postgres_row_whose_copy_fails_is_marked_for_a_backfilled
     )
     .await
     .expect("recorded");
-    oxy_api_custom_apps::custom_apps_usage_queue::flush().await;
+    oxy_api_custom_apps::custom_apps_usage_queue::flush_with(&fake.sink()).await;
     fake.stop_failing_appends();
 
     assert!(
@@ -1164,7 +1189,7 @@ fn usage_backfill_kind_is_handed_to_the_fleet_and_is_a_platform_daemon() {
     assert!(
         tasks.contains(
             "TaskSeam{kind:USAGE_BACKFILL_KIND,\
-             build:|deps|{Arc::new(custom_apps_usage_backfill::UsageBackfillExecutor{db:deps.db.clone(),})},}"
+             build:|deps|{Arc::new(custom_apps_usage_backfill::UsageBackfillExecutor{db:deps.db.clone(),sink:custom_apps_usage_sink(),})},}"
         ),
         "`custom_apps_seams::tasks` no longer hands in the usage backfill's executor"
     );

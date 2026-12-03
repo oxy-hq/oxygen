@@ -137,7 +137,7 @@ impl Rig {
         into_arc(ProjectFunctionHost::new(
             self.workspace.ctx(),
             crate::query_executor(),
-            self.db.clone(),
+            (self.db.clone(), crate::usage_sink()),
             Vec::new(),
             self.project_id,
             app_id,

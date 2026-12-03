@@ -545,7 +545,7 @@ pub fn surface_seams() -> SurfaceSeams {
             .chain(oxy_api_identity::global_ticks())
             // The weekly custom-app usage report, once per loop of the
             // driver (`TickPass::EveryLoop`), where `oxy-app` called it inline.
-            .chain(oxy_api_billing::global_ticks())
+            .chain(custom_apps_seams::usage_report_ticks())
             .collect(),
         outer_decls: oxy_api_custom_apps::serve::serve_dispatch_roles().to_vec(),
         // Opens a decision run's module on its own V8 isolate.

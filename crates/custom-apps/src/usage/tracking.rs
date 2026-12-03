@@ -271,7 +271,7 @@ pub enum EventError {
 #[allow(clippy::too_many_arguments)]
 #[tracing::instrument(skip_all, fields(app_id = %app_id, user_id = %user_id, event_name = %event_name))]
 pub async fn record_event(
-    db: &DatabaseConnection,
+    (db, sink): (&DatabaseConnection, &dyn usage_airhouse::UsageSink),
     app_id: Uuid,
     user_id: Uuid,
     user_email: String,
@@ -292,7 +292,7 @@ pub async fn record_event(
     )?;
     // A workspace that writes Airhouse only gets the event through the drain,
     // in the batch with the beacon's, and no Postgres row.
-    if let Some((workspace_id, _)) = usage_writes::airhouse_only_home(db, app_id).await {
+    if let Some((workspace_id, _)) = usage_writes::airhouse_only_home((db, sink), app_id).await {
         let row = model
             .clone()
             .try_into_model()
@@ -317,7 +317,7 @@ pub async fn record_event(
     // The drain appends a beacon event to the workspace's Airhouse as it writes
     // it; an SDK event gets the same copy, or the Activity tab, which reads
     // Airhouse once a workspace's history is copied, would never show it.
-    usage_airhouse::mirror_event(row.clone());
+    usage_airhouse::mirror_event(row.clone(), sink);
     Ok(row.id)
 }
 

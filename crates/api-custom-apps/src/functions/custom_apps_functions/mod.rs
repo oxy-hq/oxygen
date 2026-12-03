@@ -1330,6 +1330,7 @@ async fn invoke_function(
             call: &call,
             invocation_id,
             query_exec: ports.query_exec,
+            usage_sink: ports.usage_sink,
             preagg: ports.preagg,
         };
         Ok(run_route(run, prepared).await)
@@ -1581,6 +1582,7 @@ struct RouteRun<'a> {
     call: &'a RouteCall<'a>,
     invocation_id: Uuid,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
 }
 
@@ -1631,6 +1633,7 @@ async fn isolate_route(
     let args = RunArgs {
         db: run.db,
         query_exec: run.query_exec,
+        usage_sink: run.usage_sink,
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -1679,7 +1682,14 @@ async fn isolate_route(
     clock: &pipeline::RunClock,
     cancel: tokio_util::sync::CancellationToken,
 ) -> RunOutcome {
-    let _ = (prepared, clock, cancel, &run.query_exec, &run.preagg);
+    let _ = (
+        prepared,
+        clock,
+        cancel,
+        &run.query_exec,
+        &run.usage_sink,
+        &run.preagg,
+    );
     (
         "error",
         Some("custom-app-functions feature not enabled".to_string()),
@@ -1877,7 +1887,11 @@ pub(crate) async fn run_scheduled_function(
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
     events: Option<RunEventSink>,
-    query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    // The query executor and the usage sink, from the node draining the queue.
+    (query_exec, usage_sink): (
+        std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+        std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    ),
     // Layer-1 preagg cache from the node draining the queue, so a scheduled
     // `ctx.semantic` resolves rollups like its HTTP-invoked twin.
     preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
@@ -1943,6 +1957,7 @@ pub(crate) async fn run_scheduled_function(
         invocation_id,
         cancel,
         query_exec,
+        usage_sink,
         preagg,
         event_run,
         call: None,
@@ -2029,6 +2044,7 @@ struct QueuedRun<'a> {
     invocation_id: Uuid,
     cancel: tokio_util::sync::CancellationToken,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
     event_run: Option<EventRun>,
     /// Set for another app's `ctx.apps.call` (`call_run`).
@@ -2157,6 +2173,7 @@ fn system_run_args<'a>(
     RunArgs {
         db: run.db,
         query_exec: run.query_exec,
+        usage_sink: run.usage_sink,
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -2345,6 +2362,8 @@ struct RunArgs<'a> {
     /// Runs `ctx.query`/`ctx.queryStream`; injected at the composition root so
     /// the runtime depends on the trait, not on `data_plane::query`.
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    /// The usage sink `ctx.platform.facts` reads page views through (CA8).
+    usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     app: &'a entity::apps::Model,
     artifact_js: String,
     body: Vec<u8>,
@@ -2428,6 +2447,19 @@ struct RunArgs<'a> {
     /// The person was stood up from a send's login session
     /// (`apps_op::Person::relayed_session`): their sends carry no invoker.
     relayed_session: bool,
+}
+
+#[cfg(feature = "custom-app-functions")]
+impl RunArgs<'_> {
+    /// The platform database and the usage sink, as the host takes them.
+    fn store(
+        &self,
+    ) -> (
+        sea_orm::DatabaseConnection,
+        std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    ) {
+        (self.db.clone(), self.usage_sink.clone())
+    }
 }
 
 /// The span the isolate thread runs under — see the call site in
@@ -2789,7 +2821,7 @@ async fn run_with_runtime_inner(args: RunArgs<'_>) -> RunOutcome {
             // The project context behind its trait (`resolve_project_context`).
             proj_ctx,
             args.query_exec.clone(),
-            args.db.clone(),
+            args.store(),
             args.write_destinations.clone(),
             args.app.project_id,
             args.app.id,

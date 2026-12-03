@@ -163,6 +163,7 @@ pub(crate) async fn run_spec(db: &DatabaseConnection, spec: TaskSpec) -> TaskOut
         db: db.clone(),
         preagg: Default::default(),
         executor: crate::query_executor(),
+        usage_sink: crate::usage_sink(),
     };
     let id = Uuid::new_v4().to_string();
     let assignment = TaskAssignment {

@@ -5,6 +5,7 @@
 //! Here since domain CA4, so `oxy-custom-apps` names no observability crate;
 //! the `/fn` and `/logs` token usage count ([`usage_probe`]) since CA5.
 
+pub mod airhouse_usage_sink;
 pub mod availability;
 pub mod open_builds;
 pub mod telemetry;

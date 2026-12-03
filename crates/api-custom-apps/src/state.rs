@@ -8,6 +8,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_server_authz::PlatformDatabase;
 use oxy_shared::domain::tenancy::TenancyMembership;
 
@@ -27,6 +28,10 @@ pub struct CustomAppsState {
     /// What a publish, a promote and a rollback run their steps through
     /// (domain CA3): required, so a tree without it does not compile.
     pub publisher: Publisher,
+    /// Where the custom-app usage facts go and are read back from (the
+    /// workspace's Airhouse, domain CA8): required, and set by `oxy-server` to
+    /// the one implementation, `AirhouseUsageSink`. A test sets its fake here.
+    pub usage_sink: Arc<dyn UsageSink>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -50,5 +55,11 @@ impl FromRef<CustomAppsState> for PreaggCacheCtx {
 impl FromRef<CustomAppsState> for Publisher {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.publisher.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn UsageSink> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.usage_sink.clone()
     }
 }

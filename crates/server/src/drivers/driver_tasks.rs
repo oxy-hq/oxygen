@@ -127,6 +127,8 @@ pub(super) fn register(
             // The shared data-plane query executor, as a trait object, so the
             // function module never imports `data_plane::query`.
             executor: crate::custom_apps_seams::query_executor(drivers),
+            // Where `ctx.platform.facts` reads page views (CA8).
+            usage_sink: crate::custom_apps_seams::custom_apps_usage_sink(),
         }),
     );
     // A workspace preview's Airway sample, queued by the run queue's step.

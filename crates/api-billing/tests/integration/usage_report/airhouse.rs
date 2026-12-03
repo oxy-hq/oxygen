@@ -106,10 +106,9 @@ async fn usage_report_is_identical_in_postgres_and_airhouse() {
 
     let fake = FakeAirhouse::new();
     fake.with_airhouse(first).with_airhouse(second);
-    fake.install();
 
     // Nothing copied: Postgres answers, and its numbers are the fixture's.
-    let from_postgres = collect(&w.db, w.period).await.unwrap();
+    let from_postgres = collect((&w.db, &*fake), w.period).await.unwrap();
     assert_eq!(fake.queries(), 0, "no workspace is finished");
     assert_eq!(from_postgres.orgs.len(), 2);
     let org_usage = |id: Uuid| {
@@ -137,14 +136,14 @@ async fn usage_report_is_identical_in_postgres_and_airhouse() {
     // One workspace copied: its org's apps are read from Airhouse, the other
     // org's from Postgres, and the report does not change.
     copy(&w, &fake, first).await;
-    let mixed = collect(&w.db, w.period).await.unwrap();
+    let mixed = collect((&w.db, &*fake), w.period).await.unwrap();
     assert!(fake.queries() > 0, "the copied workspace answered");
     assert_eq!(mixed, from_postgres);
 
     // Both copied: every app is read from Airhouse.
     copy(&w, &fake, second).await;
     let queries = fake.queries();
-    let from_airhouse = collect(&w.db, w.period).await.unwrap();
+    let from_airhouse = collect((&w.db, &*fake), w.period).await.unwrap();
     assert!(fake.queries() > queries);
     assert_eq!(from_airhouse, from_postgres);
 }
@@ -163,14 +162,13 @@ async fn usage_report_keeps_reading_postgres_for_a_workspace_with_no_airhouse() 
     // An Airhouse exists, for some other workspace.
     let fake = FakeAirhouse::new();
     fake.with_airhouse(Uuid::new_v4());
-    fake.install();
 
     let pass =
         usage_backfill::run_with(&w.db, fake.as_ref(), workspace, Duration::from_secs(60), 7)
             .await
             .unwrap();
     assert_eq!(pass, Pass::NoAirhouse);
-    let report = collect(&w.db, w.period).await.unwrap();
+    let report = collect((&w.db, &*fake), w.period).await.unwrap();
     let usage = &report.orgs[0].apps[0];
     assert_eq!((usage.current.views, usage.current.people), (1, 1));
     assert_eq!(fake.queries(), 0);

@@ -62,8 +62,17 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::usage_airhouse::{
-    self as sink, FAILURE_BACKOFF, READ_TIMEOUT, SinkError, SqlRows, TABLE, ts_literal,
+    FAILURE_BACKOFF, READ_TIMEOUT, SinkError, SqlRows, TABLE, UsageSink, ts_literal,
 };
+
+/// What a usage read reads through: the platform database (which store answers
+/// for an app, and the Postgres copy) and the sink, the workspace's Airhouse
+/// behind its port. Both required; the surface supplies the sink.
+#[derive(Clone, Copy)]
+pub struct Reads<'a> {
+    pub db: &'a DatabaseConnection,
+    pub sink: &'a dyn UsageSink,
+}
 
 pub(super) const PRODUCTION: &str = "production";
 
@@ -189,12 +198,11 @@ pub(super) fn or_fall_back<T>(
 }
 
 pub(super) async fn query(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     sql: &str,
 ) -> Result<SqlRows, SinkError> {
-    let sink = sink::sink();
-    tokio::time::timeout(READ_TIMEOUT, sink.query(db, workspace_id, sql))
+    tokio::time::timeout(READ_TIMEOUT, reads.sink.query(reads.db, workspace_id, sql))
         .await
         .unwrap_or_else(|_| {
             Err(SinkError::Failed(format!(

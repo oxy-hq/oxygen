@@ -27,7 +27,8 @@ use chrono::{DateTime, Utc};
 use sea_orm::{DatabaseConnection, DbErr, FromQueryResult, Statement, Value};
 use uuid::Uuid;
 
-use oxy_custom_apps::usage_reads::{self, ReportApp};
+use oxy_custom_apps::usage_airhouse::UsageSink;
+use oxy_custom_apps::usage_reads::{self, Reads, ReportApp};
 pub(super) use oxy_custom_apps::usage_reads::{ErrorRow, PersonRow, ViewRow};
 
 use oxy_usage_report::model::{AppUsage, Counts, OrgUsage, Snapshot};
@@ -124,8 +125,12 @@ pub(super) struct Raw {
     pub seen_before: HashSet<Uuid>,
 }
 
-/// The usage report for `period`, read fresh.
-pub async fn collect(db: &DatabaseConnection, period: Period) -> Result<Snapshot, DbErr> {
+/// The usage report for `period`, read fresh. `sink` is the workspaces'
+/// Airhouse, for the apps whose usage is there (domain CA8).
+pub async fn collect(
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    period: Period,
+) -> Result<Snapshot, DbErr> {
     let catalog: Vec<CatalogRow> = rows(db, CATALOG_SQL, vec![]).await?;
     if catalog.is_empty() {
         return Ok(assemble(period, catalog, Raw::default()));
@@ -150,7 +155,7 @@ pub async fn collect(db: &DatabaseConnection, period: Period) -> Result<Snapshot
         })
         .collect();
     let usage = usage_reads::report_usage(
-        db,
+        Reads { db, sink },
         &apps,
         usage_reads::Window {
             previous_start: period.previous().start,
@@ -173,7 +178,8 @@ pub async fn collect(db: &DatabaseConnection, period: Period) -> Result<Snapshot
         .copied()
         .collect();
     let seen_before =
-        usage_reads::apps_seen_before(db, &returning, period.previous().start).await?;
+        usage_reads::apps_seen_before(Reads { db, sink }, &returning, period.previous().start)
+            .await?;
     let raw = Raw {
         org_people: org_people(&catalog, &usage.people),
         errors: usage.errors,

@@ -92,6 +92,10 @@ pub struct ProjectFunctionHost {
     /// root so the runtime depends on the trait, not on `data_plane::query`.
     query_exec: Arc<dyn FunctionQueryExecutor>,
     db: DatabaseConnection,
+    /// Where the custom-app usage facts are read back from (the workspace's
+    /// Airhouse, domain CA8), for `ctx.platform.facts`' page views. Required;
+    /// handed in beside `db`.
+    usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     http: reqwest::Client,
     /// §11.3 allowlist — database names `ctx.warehouse.*` may write to. Empty →
     /// the function may not write to any database (fail-closed).
@@ -490,7 +494,10 @@ impl ProjectFunctionHost {
     pub fn new(
         proj_ctx: Arc<dyn FunctionProjectContext>,
         query_exec: Arc<dyn FunctionQueryExecutor>,
-        db: DatabaseConnection,
+        (db, usage_sink): (
+            DatabaseConnection,
+            Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+        ),
         write_destinations: Vec<String>,
         project_id: Uuid,
         app_id: Uuid,
@@ -530,6 +537,7 @@ impl ProjectFunctionHost {
             proj_ctx,
             query_exec,
             db,
+            usage_sink,
             write_destinations,
             project_id,
             app_id,
@@ -1467,7 +1475,11 @@ impl FunctionHost for ProjectFunctionHost {
     ) -> Result<serde_json::Value, HostError> {
         let internal = platform_facts::admit_org(self.org_id)?;
         let weeks = platform_facts::requested_weeks(&opts)?;
-        platform_facts::cached_reply(&self.db, internal, weeks)
+        let reads = oxy_custom_apps::usage_reads::Reads {
+            db: &self.db,
+            sink: self.usage_sink.as_ref(),
+        };
+        platform_facts::cached_reply(reads, internal, weeks)
             .await
             .map_err(HostError::from)
     }

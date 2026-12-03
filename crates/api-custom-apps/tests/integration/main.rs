@@ -338,4 +338,4 @@ pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {
 /// The serve route's required state and the data-plane query executor the
 /// tests mount. In `custom_app_functions_fixture`, which has no tests of its
 /// own, so `oxy-server`'s group can include it (depth E6, 5/5).
-pub(crate) use custom_app_functions_fixture::{query_executor, serve_state};
+pub(crate) use custom_app_functions_fixture::{query_executor, serve_state, usage_sink};

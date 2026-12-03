@@ -62,9 +62,9 @@ impl FakeAirhouse {
         self
     }
 
-    /// Make this the process's sink.
-    pub fn install(self: &Arc<Self>) {
-        crate::usage_airhouse::install_sink(self.clone());
+    /// This fake as the sink a usage call takes.
+    pub fn sink(self: &Arc<Self>) -> Arc<dyn crate::usage_airhouse::UsageSink> {
+        self.clone()
     }
 
     /// Let `n` more appends through, then fail every one after.

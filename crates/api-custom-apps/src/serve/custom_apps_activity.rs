@@ -22,17 +22,19 @@
 //! choice; the report mail makes it the same way.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::apps;
 use oxy_app_core::rate_limit::Deferred;
-use oxy_custom_apps::usage_reads;
+use oxy_custom_apps::usage_airhouse::UsageSink;
+use oxy_custom_apps::usage_reads::{self, Reads};
 use oxy_platform::db::establish_connection;
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -201,6 +203,7 @@ fn err(status: StatusCode, msg: impl Into<String>) -> axum::response::Response {
 /// `POST /api/customer-apps/<app_id>/events` — bundle SDK ingest.
 #[tracing::instrument(skip_all, fields(project_id = %project_id))]
 pub async fn post_event(
+    State(sink): State<Arc<dyn UsageSink>>,
     Path(project_id): Path<Uuid>,
     headers: HeaderMap,
     body: axum::body::Bytes,
@@ -284,7 +287,7 @@ pub async fn post_event(
         .unwrap_or_else(Uuid::new_v4);
 
     let result = custom_apps_tracking::record_event(
-        &db,
+        (&db, sink.as_ref()),
         app.id,
         ctx.user.id,
         ctx.user.label().to_string(),
@@ -333,15 +336,23 @@ pub struct ActivitySummary {
 
 /// `GET /api/admin/apps/<app_id>/activity/summary`
 pub async fn get_summary(
+    State(sink): State<Arc<dyn UsageSink>>,
     Path(app_id): Path<Uuid>,
 ) -> Result<Json<ActivitySummary>, (StatusCode, String)> {
     let db = establish_connection()
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let cutoff = Utc::now() - chrono::Duration::days(7);
-    let found = usage_reads::summary(&db, app_id, cutoff)
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let found = usage_reads::summary(
+        Reads {
+            db: &db,
+            sink: sink.as_ref(),
+        },
+        app_id,
+        cutoff,
+    )
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(ActivitySummary {
         total_views_7d: found.views,
         unique_users_7d: found.unique_users,
@@ -388,6 +399,7 @@ pub struct VisitorsResponse {
 
 /// `GET /api/admin/apps/<app_id>/activity/visitors`
 pub async fn get_visitors(
+    State(sink): State<Arc<dyn UsageSink>>,
     Path(app_id): Path<Uuid>,
     Query(q): Query<VisitorsQuery>,
 ) -> Result<Json<VisitorsResponse>, (StatusCode, String)> {
@@ -395,9 +407,17 @@ pub async fn get_visitors(
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let cutoff = Utc::now() - chrono::Duration::days(q.days);
-    let rows = usage_reads::visitors(&db, app_id, cutoff, q.limit)
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let rows = usage_reads::visitors(
+        Reads {
+            db: &db,
+            sink: sink.as_ref(),
+        },
+        app_id,
+        cutoff,
+        q.limit,
+    )
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(VisitorsResponse {
         rows: rows
             .into_iter()
@@ -454,6 +474,7 @@ pub enum EventsResponse {
 /// timestamps (the rolled-up Events table). With `event_name`:
 /// returns the recent occurrences for that one name (the drill-down).
 pub async fn get_events(
+    State(sink): State<Arc<dyn UsageSink>>,
     Path(app_id): Path<Uuid>,
     Query(q): Query<EventsQuery>,
 ) -> Result<Json<EventsResponse>, (StatusCode, String)> {
@@ -463,9 +484,18 @@ pub async fn get_events(
     let cutoff = Utc::now() - chrono::Duration::days(q.days);
 
     if let Some(name) = q.event_name {
-        let rows = usage_reads::event_occurrences(&db, app_id, &name, cutoff, q.limit)
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let rows = usage_reads::event_occurrences(
+            Reads {
+                db: &db,
+                sink: sink.as_ref(),
+            },
+            app_id,
+            &name,
+            cutoff,
+            q.limit,
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         Ok(Json(EventsResponse::Occurrences {
             rows: rows
                 .into_iter()
@@ -479,9 +509,17 @@ pub async fn get_events(
                 .collect(),
         }))
     } else {
-        let groups = usage_reads::event_groups(&db, app_id, cutoff, q.limit)
-            .await
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let groups = usage_reads::event_groups(
+            Reads {
+                db: &db,
+                sink: sink.as_ref(),
+            },
+            app_id,
+            cutoff,
+            q.limit,
+        )
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         Ok(Json(EventsResponse::Grouped {
             groups: groups
                 .into_iter()
@@ -502,10 +540,10 @@ pub async fn get_events(
 /// One read per usage store for the whole page: N+1 would kill the list page
 /// for an org with 100+ apps.
 pub async fn last_active_at_by_app(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     apps: &[usage_reads::ReportApp],
 ) -> Result<HashMap<Uuid, DateTime<FixedOffset>>, sea_orm::DbErr> {
-    Ok(usage_reads::last_views(db, apps, None)
+    Ok(usage_reads::last_views(reads, apps, None)
         .await?
         .into_iter()
         .map(|(app_id, last)| (app_id, last.anyone.fixed_offset()))

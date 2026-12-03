@@ -10635,7 +10635,6 @@ version = "0.5.163"
 dependencies = [
  "agentic-core",
  "agentic-runtime",
- "airhouse",
  "async-trait",
  "aws-config",
  "aws-sdk-s3",
@@ -10677,7 +10676,6 @@ dependencies = [
  "sha2 0.11.2",
  "thiserror 2.0.21",
  "tokio",
- "tokio-postgres",
  "tokio-util",
  "tracing",
  "url",

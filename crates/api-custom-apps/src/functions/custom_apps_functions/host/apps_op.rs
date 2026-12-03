@@ -182,6 +182,17 @@ pub(super) struct Target {
 }
 
 impl ProjectFunctionHost {
+    /// The query executor and the usage sink a call hands its callee: this
+    /// host's own.
+    fn call_ports(
+        &self,
+    ) -> (
+        std::sync::Arc<dyn super::FunctionQueryExecutor>,
+        std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    ) {
+        (self.query_exec.clone(), self.usage_sink.clone())
+    }
+
     /// This run's place in its chain.
     pub(super) fn chain(&self) -> Chain {
         if let Some(cause) = &self.event_cause {
@@ -401,7 +412,7 @@ impl ProjectFunctionHost {
             run,
             input,
             cancel,
-            self.query_exec.clone(),
+            self.call_ports(),
             self.preagg.clone(),
         )
         .await

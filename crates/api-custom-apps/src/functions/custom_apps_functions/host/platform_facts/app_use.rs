@@ -16,8 +16,8 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
-use oxy_custom_apps::usage_reads::{self, Customers, ReportApp, TimeWindow};
-use sea_orm::{DatabaseConnection, DbErr, FromQueryResult};
+use oxy_custom_apps::usage_reads::{self, Customers, Reads, ReportApp, TimeWindow};
+use sea_orm::{DbErr, FromQueryResult};
 use uuid::Uuid;
 
 use super::Windows;
@@ -65,7 +65,7 @@ pub(super) struct ViewFacts {
 /// Read the views of `apps` and count them. `thread_people` is each org's
 /// non-staff people with a thread, per window, read with the other sources.
 pub(super) async fn read(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     apps: &[AppRow],
     staff: &[Uuid],
     windows: &Windows,
@@ -90,8 +90,8 @@ pub(super) async fn read(
         since: activity_since,
     };
     let (last, viewers) = futures::future::try_join(
-        usage_reads::last_views(db, &targets, Some(customers)),
-        usage_reads::viewers_by_window(db, &targets, &spans),
+        usage_reads::last_views(reads, &targets, Some(customers)),
+        usage_reads::viewers_by_window(reads, &targets, &spans),
     )
     .await?;
     let org_of: HashMap<Uuid, Uuid> = apps.iter().map(|a| (a.id, a.org_id)).collect();

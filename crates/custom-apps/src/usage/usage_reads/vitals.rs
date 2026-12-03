@@ -35,7 +35,7 @@ use sea_orm::{
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::{airhouse_workspace_of, facts, or_fall_back, query};
+use super::{Reads, airhouse_workspace_of, facts, or_fall_back, query};
 use crate::usage_airhouse::{SinkError, micros, ts_literal};
 use oxy_shared::ducklake_sql::sql_str;
 
@@ -92,12 +92,13 @@ pub struct Sample {
 /// An Airhouse read gets `airhouse_timeout`; a Postgres read is cut off after
 /// `statement_timeout_ms`.
 pub async fn release_vitals(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     app_id: Uuid,
     stretches: &[VitalsStretch],
     airhouse_timeout: Duration,
     statement_timeout_ms: u64,
 ) -> Result<Vec<VitalsRow>, DbErr> {
+    let db = reads.db;
     let stretches: Vec<VitalsStretch> = stretches
         .iter()
         .map(|s| VitalsStretch {
@@ -110,7 +111,7 @@ pub async fn release_vitals(
         return Ok(Vec::new());
     };
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
-        let read = airhouse_samples(db, workspace_id, app_id, &stretches, lo, hi);
+        let read = airhouse_samples(reads, workspace_id, app_id, &stretches, lo, hi);
         let result = tokio::time::timeout(airhouse_timeout, read)
             .await
             .unwrap_or_else(|_| {
@@ -133,7 +134,7 @@ fn bounds(stretches: &[VitalsStretch]) -> Option<(DateTime<Utc>, DateTime<Utc>)>
 }
 
 async fn airhouse_samples(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     app_id: Uuid,
     stretches: &[VitalsStretch],
@@ -166,7 +167,7 @@ async fn airhouse_samples(
                  <= {AIRHOUSE_SAMPLES_PER_RELEASE}",
         facts = facts(&[app_id], Some(lo), Some(hi)),
     );
-    let rows = query(db, workspace_id, &sql).await?;
+    let rows = query(reads, workspace_id, &sql).await?;
     let mut per_release: HashMap<i64, usize> = HashMap::new();
     let mut out = Vec::new();
     for row in rows.iter() {

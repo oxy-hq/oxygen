@@ -26,6 +26,9 @@ use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use futures::FutureExt;
+use std::sync::Arc;
+
+use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_backfill::{self, Pass};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, SqlErr, Statement,
@@ -197,6 +200,8 @@ pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
 /// Runs a queued [`UsageBackfillTask`] on the worker fleet.
 pub struct UsageBackfillExecutor {
     pub db: DatabaseConnection,
+    /// The workspace's Airhouse the pass copies into (domain CA8).
+    pub sink: Arc<dyn UsageSink>,
 }
 
 #[async_trait]
@@ -207,12 +212,13 @@ impl TaskExecutor for UsageBackfillExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let cancel = CancellationToken::new();
         let db = self.db.clone();
+        let sink = self.sink.clone();
         let stop = cancel.clone();
         tokio::spawn(async move {
             // A cancelled task leaves its position saved; the next pass
             // resumes from it.
             let outcome = tokio::select! {
-                outcome = run_guarded(&db, task) => outcome,
+                outcome = run_guarded((&db, sink.as_ref()), task) => outcome,
                 _ = stop.cancelled() => TaskOutcome::Failed("cancelled".to_string()),
             };
             let _ = outcome_tx.send(outcome).await;
@@ -229,11 +235,15 @@ impl TaskExecutor for UsageBackfillExecutor {
 
 /// The task's outcome. A panic still ends in `Failed`, or the run would stay
 /// `running` with no terminal event.
-async fn run_guarded(db: &DatabaseConnection, task: UsageBackfillTask) -> TaskOutcome {
+async fn run_guarded(
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    task: UsageBackfillTask,
+) -> TaskOutcome {
     let workspace_id = task.workspace_id;
-    let run = std::panic::AssertUnwindSafe(usage_backfill::run(db, workspace_id, PASS_BUDGET))
-        .catch_unwind()
-        .await;
+    let run =
+        std::panic::AssertUnwindSafe(usage_backfill::run((db, sink), workspace_id, PASS_BUDGET))
+            .catch_unwind()
+            .await;
     let metadata = json!({ "workspace_id": workspace_id });
     match run {
         Ok(Ok(pass)) => TaskOutcome::Done {

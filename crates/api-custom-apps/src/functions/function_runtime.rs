@@ -18,14 +18,21 @@ pub struct Runtime {
     /// The compile host an invocation on a workspace with nothing promoted
     /// asks for its lazy compile through (domain wave S6).
     compile: oxy_compile::CompileHost,
+    /// Where a function's `ctx.platform.facts` reads page views (CA8).
+    usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
 }
 
 impl Runtime {
     pub fn new(
         executor: Arc<dyn FunctionQueryExecutor>,
         compile: oxy_compile::CompileHost,
+        usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     ) -> Self {
-        Self { executor, compile }
+        Self {
+            executor,
+            compile,
+            usage_sink,
+        }
     }
 }
 
@@ -43,6 +50,7 @@ impl FunctionRuntime for Runtime {
                 self.executor.clone(),
                 request.preagg,
                 self.compile.clone(),
+                self.usage_sink.clone(),
             ),
         )
     }
@@ -53,16 +61,17 @@ impl FunctionRuntime for Runtime {
 /// as a function's host does. `None` on a build without the V8 runtime.
 pub fn decision_host(
     executor: Arc<dyn FunctionQueryExecutor>,
+    usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
 ) -> Option<Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>> {
     #[cfg(feature = "custom-app-functions")]
     {
         Some(Arc::new(
-            crate::custom_apps_functions::decision::DecisionHost::new(executor),
+            crate::custom_apps_functions::decision::DecisionHost::new(executor, usage_sink),
         ))
     }
     #[cfg(not(feature = "custom-app-functions"))]
     {
-        let _ = executor;
+        let _ = (executor, usage_sink);
         None
     }
 }

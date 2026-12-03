@@ -23,6 +23,27 @@ use oxy_usage_report::store;
 
 use world::{Outbox, World, now};
 
+/// A usage sink with no Airhouse for any workspace: every app's usage is read
+/// from Postgres, as it is on a deployment with no Airhouse.
+fn postgres_only() -> Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink> {
+    oxy_custom_apps::usage_fixtures::FakeAirhouse::new().sink()
+}
+
+/// The week's report, collected over [`postgres_only`].
+async fn collected(w: &World) -> oxy_usage_report::model::Snapshot {
+    collect((&w.db, postgres_only().as_ref()), w.period)
+        .await
+        .unwrap()
+}
+
+/// [`job::report_to_deliver`] at `now`, over [`postgres_only`].
+async fn deliverable(
+    w: &World,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<Option<store::StoredReport>, sea_orm::DbErr> {
+    job::report_to_deliver((&w.db, postgres_only().as_ref()), now).await
+}
+
 #[tokio::test]
 async fn the_week_is_counted_in_production_only_with_each_org_s_people_counted_once() {
     let w = World::new().await;
@@ -99,7 +120,7 @@ async fn the_week_is_counted_in_production_only_with_each_org_s_people_counted_o
     w.stored(store_ops, 5_000, w.period.end + Duration::hours(2))
         .await;
 
-    let report = collect(&w.db, w.period).await.unwrap();
+    let report = collected(&w).await;
     assert_eq!(report.orgs.len(), 1);
     let org = &report.orgs[0];
     assert_eq!(org.name, "Poke House");
@@ -152,7 +173,7 @@ async fn a_first_week_is_an_app_nobody_had_opened_before() {
     w.view(returning, kai, w.week_before(-24 * 14), "production")
         .await;
 
-    let report = collect(&w.db, w.period).await.unwrap();
+    let report = collected(&w).await;
     // An org whose only app is an unused draft has nothing to report.
     assert_eq!(report.orgs.len(), 1);
     let first: HashMap<&str, bool> = report.orgs[0]
@@ -196,8 +217,8 @@ async fn one_report_is_written_per_week_and_each_reader_is_mailed_their_slice_on
         .unwrap();
 
     // The pass runs many times a week; the week has one report.
-    let report = job::report_to_deliver(&w.db, now()).await.unwrap().unwrap();
-    let again = job::report_to_deliver(&w.db, now()).await.unwrap().unwrap();
+    let report = deliverable(&w, now()).await.unwrap().unwrap();
+    let again = deliverable(&w, now()).await.unwrap().unwrap();
     assert_eq!(report.id, again.id);
     assert_eq!(w.count("custom_app_usage_reports").await, 1);
     assert_eq!(report.snapshot.period, w.period);
@@ -265,10 +286,7 @@ async fn a_start_in_mid_week_writes_the_report_and_mails_nobody() {
     let w = World::new().await;
     let wednesday = w.period.end + Duration::days(2) + Duration::hours(9);
     assert!(
-        job::report_to_deliver(&w.db, wednesday)
-            .await
-            .unwrap()
-            .is_none(),
+        deliverable(&w, wednesday).await.unwrap().is_none(),
         "the report's Monday is over"
     );
     // The console still has last week to show.
@@ -332,7 +350,7 @@ async fn an_admin_can_switch_the_email_off_for_another_person_but_only_for_a_rec
     assert_eq!(w.count("staff_notification_preferences").await, 1);
 
     // The weekly pass no longer owes that person the report.
-    let report = job::report_to_deliver(&w.db, now()).await.unwrap().unwrap();
+    let report = deliverable(&w, now()).await.unwrap().unwrap();
     let owed = delivery::pending(&w.db, &report).await.unwrap();
     let emails: Vec<&str> = owed.iter().map(|s| s.email.as_str()).collect();
     assert_eq!(emails, ["root@usage.test"]);
@@ -341,7 +359,7 @@ async fn an_admin_can_switch_the_email_off_for_another_person_but_only_for_a_rec
 #[tokio::test]
 async fn old_reports_are_dropped_with_their_deliveries() {
     let w = World::new().await;
-    let report = job::report_to_deliver(&w.db, now()).await.unwrap().unwrap();
+    let report = deliverable(&w, now()).await.unwrap().unwrap();
     assert!(
         store::claim_delivery(&w.db, report.id, "root@usage.test")
             .await

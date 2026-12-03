@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use chrono::{DateTime, Utc};
 use oxy_app_core::internal_orgs::{self, INTERNAL_ORGS_ENV};
-use sea_orm::DatabaseConnection;
+use oxy_custom_apps::usage_reads::Reads;
 use uuid::Uuid;
 
 use super::cache::{TTL, TtlCache};
@@ -86,12 +86,12 @@ pub fn requested_weeks(opts: &serde_json::Value) -> Result<u32, String> {
 /// The facts as the isolate receives them, built now. Any failure is
 /// [`UNAVAILABLE`]; what actually failed is logged.
 pub async fn load_reply(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     internal: &[Uuid],
     weeks: u32,
     now: DateTime<Utc>,
 ) -> Result<serde_json::Value, String> {
-    let facts = build_platform_facts(db, internal, weeks, now)
+    let facts = build_platform_facts(reads, internal, weeks, now)
         .await
         .map_err(|e| unavailable(&e))?;
     serde_json::to_value(facts).map_err(|e| unavailable(&e))
@@ -102,7 +102,7 @@ pub async fn load_reply(
 /// (it is the environment's); keying on it keeps a stored answer from ever
 /// reaching a caller whose list marks different orgs `internal`.
 pub async fn cached_reply(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     internal: &[Uuid],
     weeks: u32,
 ) -> Result<serde_json::Value, String> {
@@ -111,7 +111,7 @@ pub async fn cached_reply(
     let key = (internal.to_vec(), weeks);
     let reply = cache
         .get_or_load(key, Instant::now(), || {
-            load_reply(db, internal, weeks, Utc::now())
+            load_reply(reads, internal, weeks, Utc::now())
         })
         .await?;
     Ok((*reply).clone())

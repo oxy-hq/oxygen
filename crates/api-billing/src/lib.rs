@@ -18,10 +18,13 @@
 //!   `/api/admin`, ahead of the refusal while acting, behind the gates
 //!   `admin::router` gave them in-tree. `oxy-server` applies the staff door,
 //!   the refusal and the gate; this crate only names it.
-//! - `SurfaceSeams::global_ticks` ([`global_ticks`]): the weekly pass, at
-//!   `TickPass::EveryLoop`, which runs it where `router::recovery` called it
+//! - `SurfaceSeams::global_ticks`: the weekly pass ([`usage_report::job::tick`]),
+//!   at `TickPass::EveryLoop`, which runs it where `router::recovery` called it
 //!   inline: once per iteration of the global driver's loop, on every process
-//!   that runs the driver, whatever that node claimed.
+//!   that runs the driver, whatever that node claimed. The seam itself is
+//!   `oxy-server`'s (`custom_apps_seams::usage_report_ticks`) since domain CA8,
+//!   because the pass takes the custom-app usage sink, which that composition
+//!   builds.
 //!
 //! Every route reads or writes Postgres (the report, preference and delivery
 //! rows, the staff grants) and sends mail; nothing reads a working copy. The
@@ -33,7 +36,7 @@
 
 pub mod usage_report;
 
-use oxy_app_core::seams::{AdminSection, GlobalTickSeam, TickPass};
+use oxy_app_core::seams::AdminSection;
 use oxy_authz::Action;
 
 /// The staff console's sections this crate hands `oxy-server`, merged inside
@@ -69,32 +72,6 @@ pub fn admin_sections() -> Vec<AdminSection> {
             decls: Vec::new(),
         },
     ]
-}
-
-/// The weekly custom-app usage report's pass ([`usage_report::job`]), run by
-/// the global driver once per iteration of its loop (`TickPass::EveryLoop`):
-/// where `router::recovery` called `job::tick` inline before the move, after
-/// the pass and the previews sweep, on every process that runs the driver
-/// (an `all`/`ide` serve with `OXY_INPROC_GLOBAL_WORKER` on, each `oxy
-/// worker`), in both modes and whatever that node claimed.
-///
-/// Not `TickPass::AfterSchedules`: in the cloud pass that runs only on a node
-/// that claimed a workspace, and the report belongs to none — a deployment
-/// with no workspace to claim would never write one. The job throttles itself
-/// to once per ten minutes per process and claims its work by unique rows, so
-/// every driver running it writes one report and sends one mail between them.
-/// It reports nothing advanced: it logs its own outcome, as it did.
-pub fn global_ticks() -> Vec<GlobalTickSeam> {
-    vec![GlobalTickSeam {
-        name: "usage_report",
-        pass: TickPass::EveryLoop,
-        tick: |db, _now| {
-            Box::pin(async move {
-                usage_report::job::tick(db).await;
-                0
-            })
-        },
-    }]
 }
 
 #[cfg(test)]
@@ -199,15 +176,6 @@ mod tests {
                 assert_eq!(trace(&router, path).await, StatusCode::NOT_FOUND, "{path}");
             }
         }
-    }
-
-    /// The pass runs on every iteration of the driver's loop, as the inline
-    /// call in `router::recovery` did, and not only on a node that claimed a
-    /// workspace.
-    #[test]
-    fn the_weekly_pass_runs_on_every_loop_of_the_driver() {
-        let ticks: Vec<_> = global_ticks().iter().map(|t| (t.name, t.pass)).collect();
-        assert_eq!(ticks, vec![("usage_report", TickPass::EveryLoop)]);
     }
 }
 

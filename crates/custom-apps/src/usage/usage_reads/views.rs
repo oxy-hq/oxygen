@@ -9,7 +9,7 @@ use oxy_shared::ducklake_sql::sql_str;
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement, Value};
 use uuid::Uuid;
 
-use super::{PRODUCTION, ReportApp, facts, per_store, query};
+use super::{PRODUCTION, Reads, ReportApp, facts, per_store, query};
 use crate::usage_airhouse::{SinkError, TABLE, micros, ts_literal};
 
 /// The customers of [`last_views`]: views by `staff` do not count, and only
@@ -33,10 +33,11 @@ pub struct LastViews {
 /// Each app's newest production view. An app nobody has viewed has no entry.
 /// With `customers`, also each app's newest view by a customer.
 pub async fn last_views(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     apps: &[ReportApp],
     customers: Option<Customers<'_>>,
 ) -> Result<HashMap<Uuid, LastViews>, DbErr> {
+    let db = reads.db;
     let customers = customers.map(|c| Customers {
         staff: c.staff,
         since: micros(c.since),
@@ -45,7 +46,7 @@ pub async fn last_views(
         db,
         apps,
         "the apps' last views",
-        |workspace_id, app_ids| airhouse_last_views(db, workspace_id, app_ids, customers),
+        |workspace_id, app_ids| airhouse_last_views(reads, workspace_id, app_ids, customers),
         |app_ids| postgres_last_views(db, app_ids, customers),
     )
     .await?;
@@ -53,7 +54,7 @@ pub async fn last_views(
 }
 
 async fn airhouse_last_views(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     apps: Vec<Uuid>,
     customers: Option<Customers<'_>>,
@@ -78,7 +79,7 @@ async fn airhouse_last_views(
          GROUP BY app_id",
         apps = list(&apps),
     );
-    query(db, workspace_id, &sql)
+    query(reads, workspace_id, &sql)
         .await?
         .iter()
         .map(|r| {
@@ -168,10 +169,11 @@ pub struct WindowViewer {
 /// orgs needs the people themselves, which no per-app count can give: a person
 /// who opened two apps is one person.
 pub async fn viewers_by_window(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     apps: &[ReportApp],
     windows: &[TimeWindow],
 ) -> Result<Vec<WindowViewer>, DbErr> {
+    let db = reads.db;
     let windows: Vec<TimeWindow> = windows
         .iter()
         .map(|(s, e)| (micros(*s), micros(*e)))
@@ -184,7 +186,7 @@ pub async fn viewers_by_window(
         db,
         apps,
         "who viewed the apps",
-        |workspace_id, app_ids| airhouse_viewers(db, workspace_id, app_ids, windows),
+        |workspace_id, app_ids| airhouse_viewers(reads, workspace_id, app_ids, windows),
         |app_ids| postgres_viewers(db, app_ids, windows),
     )
     .await
@@ -197,7 +199,7 @@ fn bounds(windows: &[TimeWindow]) -> TimeWindow {
 }
 
 async fn airhouse_viewers(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     apps: Vec<Uuid>,
     windows: &[TimeWindow],
@@ -218,7 +220,7 @@ async fn airhouse_viewers(
          GROUP BY u.app_id, w.idx, u.user_id",
         facts = facts(&apps, Some(lo), Some(hi)),
     );
-    query(db, workspace_id, &sql)
+    query(reads, workspace_id, &sql)
         .await?
         .iter()
         .map(|r| {

@@ -358,9 +358,17 @@ impl World {
     }
 
     pub async fn facts_for(&self, weeks: u32) -> OxyPlatformFacts {
-        build_platform_facts(&self.db, &[self.staff_org], weeks, now())
-            .await
-            .expect("platform facts")
+        build_platform_facts(
+            oxy_custom_apps::usage_reads::Reads {
+                db: &self.db,
+                sink: crate::usage_sink().as_ref(),
+            },
+            &[self.staff_org],
+            weeks,
+            now(),
+        )
+        .await
+        .expect("platform facts")
     }
 }
 

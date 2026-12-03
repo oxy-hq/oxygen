@@ -86,7 +86,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::tracking::{build_event_model, resolve_view_roles};
-use crate::usage_airhouse::{self as airhouse_sink, UsageFact};
+use crate::usage_airhouse::{self as airhouse_sink, UsageFact, UsageSink};
 use crate::{PlatformDatabase, usage_writes};
 
 /// Jobs the queue holds before it starts dropping. A view job carries one
@@ -290,7 +290,11 @@ macro_rules! insert_all {
 ///
 /// Bound to a tagged custom-app hub: the rows carry viewer emails and
 /// tenant-authored payloads, and there is no request hub to inherit.
-pub fn spawn_usage_drain(shutdown: CancellationToken, pdb: PlatformDatabase) -> JoinHandle<()> {
+pub fn spawn_usage_drain(
+    shutdown: CancellationToken,
+    pdb: PlatformDatabase,
+    sink: Arc<dyn UsageSink>,
+) -> JoinHandle<()> {
     tokio::spawn(
         async move {
             let mut tick = tokio::time::interval(FLUSH_INTERVAL);
@@ -302,7 +306,7 @@ pub fn spawn_usage_drain(shutdown: CancellationToken, pdb: PlatformDatabase) -> 
                     _ = QUEUE.wake.notified() => {}
                     _ = shutdown.cancelled() => break,
                 }
-                flush(&pdb).await;
+                flush(&pdb, &sink).await;
                 report.emit(false);
             }
             // The listener is still answering in-flight requests for up to one
@@ -313,7 +317,7 @@ pub fn spawn_usage_drain(shutdown: CancellationToken, pdb: PlatformDatabase) -> 
             let signalled = std::time::Instant::now();
             let mut last_rows = signalled;
             loop {
-                if flush(&pdb).await > 0 {
+                if flush(&pdb, &sink).await > 0 {
                     last_rows = std::time::Instant::now();
                 }
                 let now = std::time::Instant::now();
@@ -371,7 +375,7 @@ impl ShedReport {
 /// whether or not [`spawn_usage_drain`] was ever called, and — because it holds
 /// the consumer lock across the whole write — it also waits for a batch the
 /// background task has already taken off the queue.
-pub async fn flush(platform: &PlatformDatabase) -> usize {
+pub async fn flush(platform: &PlatformDatabase, sink: &Arc<dyn UsageSink>) -> usize {
     let mut rx = QUEUE.rx.lock().await;
     let mut total = 0;
     for _ in 0..MAX_ROUNDS_PER_FLUSH {
@@ -380,7 +384,7 @@ pub async fn flush(platform: &PlatformDatabase) -> usize {
         if taken == 0 {
             break;
         }
-        write_batch(batch, platform).await;
+        write_batch(batch, (platform, sink)).await;
         total += taken;
         if taken < BATCH_MAX {
             break;
@@ -400,19 +404,53 @@ fn take_batch(rx: &mut mpsc::Receiver<UsageJob>) -> Vec<UsageJob> {
     batch
 }
 
-async fn write_batch(batch: Vec<UsageJob>, platform: &PlatformDatabase) {
-    let mut views = Vec::new();
-    let mut events = Vec::new();
-    let mut mirrors = Vec::new();
-    let mut unwritten = Vec::new();
+/// A batch's jobs, by kind.
+struct Sorted {
+    views: Vec<ViewJob>,
+    events: Vec<EventJob>,
+    mirrors: Vec<custom_app_event::Model>,
+    unwritten: Vec<custom_app_event::Model>,
+}
+
+/// `batch` by kind. Its mirrors are dropped where the sink is not enabled:
+/// `mirror_event` queues none there, and one queued before the sink said so
+/// has nowhere to go. Not a failure: the deployment has no Airhouse.
+fn sort_batch(batch: Vec<UsageJob>, sink_enabled: bool) -> Sorted {
+    let mut sorted = Sorted {
+        views: Vec::new(),
+        events: Vec::new(),
+        mirrors: Vec::new(),
+        unwritten: Vec::new(),
+    };
     for job in batch {
         match job {
-            UsageJob::View(v) => views.push(*v),
-            UsageJob::Event(e) => events.push(*e),
-            UsageJob::Mirror(m) => mirrors.push(*m),
-            UsageJob::Unwritten(u) => unwritten.push(*u),
+            UsageJob::View(v) => sorted.views.push(*v),
+            UsageJob::Event(e) => sorted.events.push(*e),
+            UsageJob::Mirror(m) => sorted.mirrors.push(*m),
+            UsageJob::Unwritten(u) => sorted.unwritten.push(*u),
         }
     }
+    if !sink_enabled && !sorted.mirrors.is_empty() {
+        tracing::debug!(
+            mirrors = sorted.mirrors.len(),
+            "custom-app usage drain: no usage sink enabled; dropping mirrored events"
+        );
+        sorted.mirrors.clear();
+    }
+    sorted
+}
+
+async fn write_batch(
+    batch: Vec<UsageJob>,
+    (platform, sink): (&PlatformDatabase, &Arc<dyn UsageSink>),
+) {
+    let sink_enabled = sink.enabled();
+    let Sorted {
+        views,
+        events,
+        mirrors,
+        unwritten,
+    } = sort_batch(batch, sink_enabled);
     let db = match platform.connect().await {
         Ok(db) => db,
         Err(e) => {
@@ -425,7 +463,6 @@ async fn write_batch(batch: Vec<UsageJob>, platform: &PlatformDatabase) {
             return;
         }
     };
-    let sink_enabled = airhouse_sink::enabled();
     let event_models = event_models(events, unwritten);
     // Every app's workspace and org, then which of those workspaces write
     // Airhouse only. A view carries its app; an event only its app id.
@@ -459,7 +496,7 @@ async fn write_batch(batch: Vec<UsageJob>, platform: &PlatformDatabase) {
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
-    let airhouse_only = match usage_writes::airhouse_only(&db, &workspaces).await {
+    let airhouse_only = match usage_writes::airhouse_only((&db, &**sink), &workspaces).await {
         Some(set) => set,
         None => {
             lookup_failed = true;
@@ -468,7 +505,7 @@ async fn write_batch(batch: Vec<UsageJob>, platform: &PlatformDatabase) {
     };
 
     let mut out = Split::default();
-    write_views(&db, views, &airhouse_only, &mut out).await;
+    write_views((&db, sink_enabled), views, &airhouse_only, &mut out).await;
     write_events(&db, event_models, &homes, &airhouse_only, &mut out).await;
     let (mirrored, homeless) = mirror_facts(&mirrors, &homes);
     out.copied.extend(mirrored);
@@ -482,7 +519,7 @@ async fn write_batch(batch: Vec<UsageJob>, platform: &PlatformDatabase) {
         .collect();
     let direct_facts = out.direct.iter().map(|d| (d.workspace_id, d.fact.clone()));
     let facts: Vec<WorkspaceFact> = out.copied.into_iter().chain(direct_facts).collect();
-    let not_landed = airhouse_sink::publish(&db, facts).await;
+    let not_landed = airhouse_sink::publish((&db, sink), facts).await;
 
     // Rows already in Postgres whose Airhouse copy did not land, of a
     // workspace that reads Airhouse (or that could not be told): a backfill
@@ -610,7 +647,7 @@ type Roles = (Option<String>, Option<String>);
 /// Write the batch's views: each one to Airhouse only when its workspace
 /// writes Airhouse only, otherwise to Postgres with a best-effort Airhouse copy.
 async fn write_views(
-    db: &DatabaseConnection,
+    (db, sink_enabled): (&DatabaseConnection, bool),
     views: Vec<ViewJob>,
     airhouse_only: &HashSet<Uuid>,
     out: &mut Split,
@@ -619,7 +656,6 @@ async fn write_views(
         return;
     }
     let roles = resolve_roles(db, &views).await;
-    let sink_enabled = airhouse_sink::enabled();
     let recorded_at = chrono::Utc::now();
     let mut copied = Vec::new();
     let mut models = Vec::new();
@@ -779,104 +815,5 @@ async fn write_events(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn event(n: usize) -> UsageJob {
-        UsageJob::Event(Box::new(EventJob {
-            app_id: Uuid::nil(),
-            user_id: Uuid::nil(),
-            user_email: String::new(),
-            session_id: Uuid::nil(),
-            event_name: format!("oxy-test-{n}"),
-            payload: serde_json::json!({}),
-            environment: "production".into(),
-            occurred_at: chrono::Utc::now().fixed_offset(),
-        }))
-    }
-
-    fn name(job: &UsageJob) -> &str {
-        match job {
-            UsageJob::Event(e) => &e.event_name,
-            UsageJob::Mirror(m) | UsageJob::Unwritten(m) => &m.event_name,
-            UsageJob::View(_) => "view",
-        }
-    }
-
-    /// A mirror that does not fit is an Airhouse copy lost, counted as an
-    /// Airhouse failure; the queue's own shed count is for rows Postgres lost.
-    #[test]
-    fn a_full_queue_counts_a_dropped_mirror_as_an_airhouse_failure() {
-        let q = Queue::with_capacity(1);
-        assert!(q.push(event(0)));
-        let before = airhouse_sink::failed_total();
-        let mirror = UsageJob::Mirror(Box::new(custom_app_event::Model {
-            id: Uuid::nil(),
-            app_id: Uuid::nil(),
-            user_id: Uuid::nil(),
-            user_email: String::new(),
-            session_id: Uuid::nil(),
-            event_name: "export-clicked".into(),
-            payload: serde_json::json!({}),
-            occurred_at: chrono::Utc::now().fixed_offset(),
-            environment: "production".into(),
-        }));
-        assert!(!q.push(mirror));
-        assert_eq!(q.dropped.load(Ordering::Relaxed), 0);
-        assert_eq!(airhouse_sink::failed_total(), before + 1);
-    }
-
-    /// The contract the request path relies on: a full queue refuses the job
-    /// immediately and counts it. `push` is synchronous, so "did not block" is
-    /// "returned at all" — a blocking send would hang this test.
-    #[test]
-    fn a_full_queue_drops_and_counts_instead_of_blocking() {
-        let q = Queue::with_capacity(2);
-        assert!(q.push(event(0)));
-        assert!(q.push(event(1)));
-        assert!(!q.push(event(2)));
-        assert!(!q.push(event(3)));
-        assert_eq!(q.dropped.load(Ordering::Relaxed), 2);
-    }
-
-    /// Shedding the overflow must keep the oldest rows, in order — the queue
-    /// drops new work, it does not reorder or evict what it already accepted.
-    #[tokio::test]
-    async fn a_drain_round_takes_accepted_jobs_in_order_and_frees_room() {
-        let q = Queue::with_capacity(3);
-        for i in 0..5 {
-            q.push(event(i));
-        }
-        let mut rx = q.rx.lock().await;
-        let batch = take_batch(&mut rx);
-        let names: Vec<_> = batch.iter().map(name).collect();
-        assert_eq!(names, ["oxy-test-0", "oxy-test-1", "oxy-test-2"]);
-        drop(rx);
-        assert!(q.push(event(9)), "a drained queue accepts work again");
-    }
-
-    #[tokio::test]
-    async fn a_round_is_capped_at_the_batch_size() {
-        let q = Queue::with_capacity(BATCH_MAX * 2);
-        for i in 0..BATCH_MAX + 10 {
-            q.push(event(i));
-        }
-        let mut rx = q.rx.lock().await;
-        assert_eq!(take_batch(&mut rx).len(), BATCH_MAX);
-        assert_eq!(take_batch(&mut rx).len(), 10);
-        assert!(take_batch(&mut rx).is_empty());
-    }
-
-    /// A producer reaching a batch's worth wakes the drain rather than leaving
-    /// it to the tick.
-    #[tokio::test]
-    async fn reaching_a_batch_wakes_the_drain() {
-        let q = Queue::with_capacity(BATCH_MAX * 2);
-        for i in 0..BATCH_MAX {
-            q.push(event(i));
-        }
-        tokio::time::timeout(Duration::from_millis(200), q.wake.notified())
-            .await
-            .expect("the BATCH_MAX-th push must notify");
-    }
-}
+#[path = "usage_queue_tests.rs"]
+mod tests;

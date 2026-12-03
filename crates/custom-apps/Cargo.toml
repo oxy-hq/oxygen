@@ -19,9 +19,6 @@ test-fixtures = ["dep:duckdb"]
 # the run and queue rows through (domain R7); and, in the in-source DB tests, a
 # held run queued as a task spec.
 agentic-core = { workspace = true }
-# `tenant`: the usage sink's per-tenant clients (`usage_airhouse`), until the
-# sink moves behind its port.
-airhouse = { workspace = true, features = ["tenant"] }
 # The kernel SQL rules: an Airhouse migration file's DDL rules
 # (`app_migrations::airhouse_rules`) and the event-table read check (domain A1).
 oxy-sql-rules = { workspace = true }
@@ -75,7 +72,6 @@ regex = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
-tokio-postgres = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }

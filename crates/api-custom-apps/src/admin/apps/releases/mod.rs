@@ -38,14 +38,17 @@ mod rule;
 mod timeline;
 mod vitals;
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use entity::apps;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_custom_apps::usage_airhouse::UsageSink;
 use sea_orm::DatabaseConnection;
 use serde::Deserialize;
 use uuid::Uuid;
@@ -76,7 +79,7 @@ fn rejected(rejection: QueryRejection) -> ScopeError {
 /// `app`'s release timeline over the `days` before `now`; the staging and
 /// sandbox lanes only when `reach`.
 pub async fn releases_of(
-    db: &DatabaseConnection,
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
     app: &apps::Model,
     days: i64,
     now: DateTime<Utc>,
@@ -109,7 +112,7 @@ pub async fn releases_of(
         .await
         .map_err(|e| ScopeError::internal("release actor lookup failed", e))?;
     let names = Names::from_rows(all_rows(), labels);
-    let reads = read_parts(db, app.id, since, &stretches).await;
+    let reads = read_parts((db, sink), app.id, since, &stretches).await;
     let parts = Parts {
         metrics: part(&reads.metrics),
         vitals: part(&reads.vitals),
@@ -137,7 +140,7 @@ pub async fn releases_of(
 
 /// The four slow parts, each alone: one that fails is `None`.
 async fn read_parts(
-    db: &DatabaseConnection,
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
     app_id: Uuid,
     since: DateTime<Utc>,
     stretches: &[timeline::Stretch],
@@ -149,7 +152,7 @@ async fn read_parts(
         } else {
             Some(Vec::new())
         },
-        vitals: vitals::release_vitals(db, app_id, stretches).await,
+        vitals: vitals::release_vitals((db, sink), app_id, stretches).await,
         migrations: metrics::migrations(db, app_id, since).await,
         issues: metrics::new_issues(db, app_id, since).await,
     }
@@ -159,6 +162,7 @@ async fn read_parts(
 /// `?days=` (1–30, default 7), each with its numbers beside the release before
 /// it, and the three environments' pointer moves. Derived on every read.
 pub async fn list_app_releases(
+    State(sink): State<Arc<dyn UsageSink>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     marker: Option<axum::Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
@@ -171,5 +175,7 @@ pub async fn list_app_releases(
     let reach = Caller::new(&user, marker.as_ref())
         .has_reach(&db, &app)
         .await;
-    Ok(Json(releases_of(&db, &app, days, Utc::now(), reach).await?))
+    Ok(Json(
+        releases_of((&db, sink.as_ref()), &app, days, Utc::now(), reach).await?,
+    ))
 }

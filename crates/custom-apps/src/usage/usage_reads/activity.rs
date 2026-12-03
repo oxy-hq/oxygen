@@ -9,7 +9,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use super::{PRODUCTION, airhouse_workspace_of, at, facts, or_fall_back, query};
+use super::{PRODUCTION, Reads, airhouse_workspace_of, at, facts, or_fall_back, query};
 use crate::usage_airhouse::{SinkError, TABLE, micros};
 
 // ── The Activity tab ────────────────────────────────────────────────────────
@@ -26,13 +26,14 @@ pub struct Summary {
 
 /// [`Summary`] of `app_id` since `cutoff`.
 pub async fn summary(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
 ) -> Result<Summary, DbErr> {
+    let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
-        let result = airhouse_summary(db, workspace_id, app_id, cutoff).await;
+        let result = airhouse_summary(reads, workspace_id, app_id, cutoff).await;
         if let Some(found) = or_fall_back(workspace_id, "the activity summary", result) {
             return Ok(found);
         }
@@ -41,7 +42,7 @@ pub async fn summary(
 }
 
 async fn airhouse_summary(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
@@ -62,8 +63,8 @@ async fn airhouse_summary(
          WHERE app_id = {app} AND environment = '{PRODUCTION}' AND kind = 'view'",
         app = sql_str(&app_id.to_string()),
     );
-    let counts = query(db, workspace_id, &counts).await?;
-    let last = query(db, workspace_id, &last).await?;
+    let counts = query(reads, workspace_id, &counts).await?;
+    let last = query(reads, workspace_id, &last).await?;
     let counts = counts
         .iter()
         .next()
@@ -143,14 +144,15 @@ pub struct Visitor {
 
 /// Production visitors of `app_id` since `cutoff`, most recent first.
 pub async fn visitors(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<Visitor>, DbErr> {
+    let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
-        let result = airhouse_visitors(db, workspace_id, app_id, cutoff, limit).await;
+        let result = airhouse_visitors(reads, workspace_id, app_id, cutoff, limit).await;
         if let Some(found) = or_fall_back(workspace_id, "the visitors", result) {
             return Ok(found);
         }
@@ -159,7 +161,7 @@ pub async fn visitors(
 }
 
 async fn airhouse_visitors(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
@@ -179,7 +181,7 @@ async fn airhouse_visitors(
         facts = facts(&[app_id], Some(cutoff), None),
         limit = limit.max(0),
     );
-    let rows = query(db, workspace_id, &sql).await?;
+    let rows = query(reads, workspace_id, &sql).await?;
     rows.iter()
         .map(|row| {
             Ok(Visitor {
@@ -240,14 +242,15 @@ pub struct EventGroup {
 
 /// Production events of `app_id` since `cutoff`, by name, most frequent first.
 pub async fn event_groups(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<EventGroup>, DbErr> {
+    let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
-        let result = airhouse_event_groups(db, workspace_id, app_id, cutoff, limit).await;
+        let result = airhouse_event_groups(reads, workspace_id, app_id, cutoff, limit).await;
         if let Some(found) = or_fall_back(workspace_id, "the event counts", result) {
             return Ok(found);
         }
@@ -270,7 +273,7 @@ pub async fn event_groups(
 }
 
 async fn airhouse_event_groups(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
@@ -284,7 +287,7 @@ async fn airhouse_event_groups(
         facts = facts(&[app_id], Some(cutoff), None),
         limit = limit.max(0),
     );
-    let rows = query(db, workspace_id, &sql).await?;
+    let rows = query(reads, workspace_id, &sql).await?;
     rows.iter()
         .map(|row| {
             Ok(EventGroup {
@@ -308,16 +311,18 @@ pub struct EventOccurrence {
 
 /// The latest `limit` production occurrences of `event_name` since `cutoff`.
 pub async fn event_occurrences(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     app_id: Uuid,
     event_name: &str,
     cutoff: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<EventOccurrence>, DbErr> {
+    let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
         let result =
-            airhouse_event_occurrences(db, workspace_id, app_id, event_name, cutoff, limit).await;
+            airhouse_event_occurrences(reads, workspace_id, app_id, event_name, cutoff, limit)
+                .await;
         if let Some(found) = or_fall_back(workspace_id, "the event occurrences", result) {
             return Ok(found);
         }
@@ -344,7 +349,7 @@ pub async fn event_occurrences(
 }
 
 async fn airhouse_event_occurrences(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     app_id: Uuid,
     event_name: &str,
@@ -360,7 +365,7 @@ async fn airhouse_event_occurrences(
         name = sql_str(event_name),
         limit = limit.max(0),
     );
-    let rows = query(db, workspace_id, &sql).await?;
+    let rows = query(reads, workspace_id, &sql).await?;
     rows.iter()
         .map(|row| {
             let payload = row.text("payload")?;

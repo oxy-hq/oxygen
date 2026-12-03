@@ -24,7 +24,10 @@ const AIRHOUSE_SHARE: Duration = Duration::from_secs(2);
 /// there are more (`rank > MAX_SCREENS`), which the caller reports as a count.
 /// `None`: the read failed or ran out of time.
 pub async fn release_vitals(
-    db: &DatabaseConnection,
+    (db, sink): (
+        &DatabaseConnection,
+        &dyn oxy_custom_apps::usage_airhouse::UsageSink,
+    ),
     app_id: Uuid,
     stretches: &[Stretch],
 ) -> Option<Vec<VitalsRow>> {
@@ -43,8 +46,13 @@ pub async fn release_vitals(
     if stretches.is_empty() {
         return Some(Vec::new());
     }
-    let read =
-        usage_reads::release_vitals(db, app_id, &stretches, AIRHOUSE_SHARE, STATEMENT_TIMEOUT_MS);
+    let read = usage_reads::release_vitals(
+        usage_reads::Reads { db, sink },
+        app_id,
+        &stretches,
+        AIRHOUSE_SHARE,
+        STATEMENT_TIMEOUT_MS,
+    );
     match tokio::time::timeout(AIRHOUSE_SHARE + BUDGET, read).await {
         Ok(Ok(rows)) => Some(rows),
         Ok(Err(e)) => {

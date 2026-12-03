@@ -54,12 +54,12 @@ async fn an_outage_past_the_old_retry_window_leaves_the_purge_pending() {
     // One sweep every five minutes for a day: the old schedule spent all its
     // 20 requeues in the first 100 minutes of this.
     let mut now = t0;
-    assert!(attempt(&w.db, &w.task(0), now).await.is_err());
+    assert!(attempt((&w.db, &*w.fake), &w.task(0), now).await.is_err());
     w.finish_queued_run(0).await;
     for _ in 0..288 {
         now += Duration::minutes(5);
         if requeue_owed_at(&w.db, now).await.unwrap() == 1 {
-            assert!(attempt(&w.db, &w.task(0), now).await.is_err());
+            assert!(attempt((&w.db, &*w.fake), &w.task(0), now).await.is_err());
             w.finish_queued_run(0).await;
         }
     }
@@ -78,7 +78,7 @@ async fn an_outage_past_the_old_retry_window_leaves_the_purge_pending() {
     w.fake.fail_deletes(false);
     now = row.next_attempt_at.with_timezone(&Utc);
     assert_eq!(requeue_owed_at(&w.db, now).await.unwrap(), 1);
-    attempt(&w.db, &w.task(0), now)
+    attempt((&w.db, &*w.fake), &w.task(0), now)
         .await
         .expect("the purge runs");
     assert_eq!(w.facts_of(0), 0);
@@ -133,17 +133,17 @@ async fn a_purge_that_succeeded_after_failures_is_not_requeued_once_the_queue_is
     let w = world().await;
     let t0 = w.delete(0).await;
     w.fake.fail_deletes(true);
-    assert!(attempt(&w.db, &w.task(0), t0).await.is_err());
+    assert!(attempt((&w.db, &*w.fake), &w.task(0), t0).await.is_err());
     w.finish_queued_run(0).await;
     let t1 = t0 + Duration::hours(1);
     assert_eq!(requeue_owed_at(&w.db, t1).await.unwrap(), 1);
-    assert!(attempt(&w.db, &w.task(0), t1).await.is_err());
+    assert!(attempt((&w.db, &*w.fake), &w.task(0), t1).await.is_err());
     w.finish_queued_run(0).await;
 
     w.fake.fail_deletes(false);
     let t2 = t1 + Duration::hours(1);
     assert_eq!(requeue_owed_at(&w.db, t2).await.unwrap(), 1);
-    attempt(&w.db, &w.task(0), t2)
+    attempt((&w.db, &*w.fake), &w.task(0), t2)
         .await
         .expect("the purge runs");
     assert_eq!(w.facts_of(0), 0);

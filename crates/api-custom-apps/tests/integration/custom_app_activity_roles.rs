@@ -35,6 +35,12 @@ use uuid::Uuid;
 
 // ── Seeding ─────────────────────────────────────────────────────────────────
 
+/// Production's usage sink, which here, with no token broker, reaches no
+/// Airhouse: the sink every read below takes when the test gives it no fake.
+fn no_airhouse() -> Arc<dyn UsageSink> {
+    Arc::new(oxy_api_custom_apps::usage::airhouse_usage_sink::AirhouseUsageSink::default())
+}
+
 /// The viewer a recorded view is for, with the server's enforcer.
 fn viewer(user_id: Uuid, email: &str) -> Viewer {
     Viewer {
@@ -288,6 +294,7 @@ async fn the_visitor_rollup_reports_the_latest_recorded_role_not_the_latest_row(
     insert_view(&conn, app.id, user, &email, 1, None, None).await;
 
     let visitors = get_visitors(
+        axum::extract::State(no_airhouse()),
         axum::extract::Path(app.id),
         axum::extract::Query(VisitorsQuery { days: 7, limit: 50 }),
     )
@@ -328,6 +335,7 @@ async fn visitors_from_before_role_capture_still_appear_with_no_role() {
     insert_view(&conn, app.id, user, &email, 30, None, None).await;
 
     let visitors = get_visitors(
+        axum::extract::State(no_airhouse()),
         axum::extract::Path(app.id),
         axum::extract::Query(VisitorsQuery { days: 7, limit: 50 }),
     )
@@ -482,6 +490,7 @@ async fn a_staging_view_is_not_app_activity() {
     usage_queue::flush().await;
 
     let visitors = get_visitors(
+        axum::extract::State(no_airhouse()),
         axum::extract::Path(app.id),
         axum::extract::Query(VisitorsQuery { days: 7, limit: 50 }),
     )
@@ -495,10 +504,13 @@ async fn a_staging_view_is_not_app_activity() {
         .expect("the production visitor appears");
     assert_eq!(row.views, 1, "the staging view is not counted");
 
-    let summary = get_summary(axum::extract::Path(app.id))
-        .await
-        .expect("summary query")
-        .0;
+    let summary = get_summary(
+        axum::extract::State(no_airhouse()),
+        axum::extract::Path(app.id),
+    )
+    .await
+    .expect("summary query")
+    .0;
     assert_eq!(summary.total_views_7d, 1);
     assert_eq!(summary.unique_users_7d, 1);
 }
@@ -702,7 +714,7 @@ async fn a_flushed_batch_lands_in_postgres_and_in_the_workspace_airhouse() {
     let (user, email) = seed_user(&conn).await;
     let session = Uuid::new_v4();
     let sink = Arc::new(RecordingSink::default());
-    airhouse_sink::install_sink(sink.clone());
+    let usage_sink: Arc<dyn UsageSink> = sink.clone();
 
     record_view(
         app.clone(),
@@ -724,7 +736,7 @@ async fn a_flushed_batch_lands_in_postgres_and_in_the_workspace_airhouse() {
             "production".into(),
         );
     }
-    usage_queue::flush().await;
+    usage_queue::flush_with(&usage_sink).await;
 
     let views = custom_app_view_event::Entity::find()
         .filter(custom_app_view_event::Column::AppId.eq(app.id))
@@ -779,7 +791,7 @@ async fn an_airhouse_failure_leaves_the_postgres_rows_intact() {
         unconfigured: [none.project_id].into(),
         ..Default::default()
     });
-    airhouse_sink::install_sink(sink.clone());
+    let usage_sink: Arc<dyn UsageSink> = sink.clone();
     let failed_before = airhouse_sink::failed_total();
 
     for app in [&down, &none, &healthy] {
@@ -802,7 +814,7 @@ async fn an_airhouse_failure_leaves_the_postgres_rows_intact() {
             "production".into(),
         );
     }
-    usage_queue::flush().await;
+    usage_queue::flush_with(&usage_sink).await;
 
     for app in [&down, &none, &healthy] {
         let views = custom_app_view_event::Entity::find()
@@ -842,7 +854,7 @@ async fn a_view_postgres_refused_is_not_appended_to_airhouse() {
     let (user, email) = seed_user(&conn).await;
     let session = Uuid::new_v4();
     let sink = Arc::new(RecordingSink::default());
-    airhouse_sink::install_sink(sink.clone());
+    let usage_sink: Arc<dyn UsageSink> = sink.clone();
 
     for app in [&doomed, &survivor] {
         record_view(
@@ -859,7 +871,7 @@ async fn a_view_postgres_refused_is_not_appended_to_airhouse() {
         .exec(&conn)
         .await
         .expect("delete app");
-    usage_queue::flush().await;
+    usage_queue::flush_with(&usage_sink).await;
 
     assert!(
         sink.facts_for(doomed.project_id).is_empty(),

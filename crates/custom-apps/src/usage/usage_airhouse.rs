@@ -9,8 +9,10 @@
 //! workspace's older history has been copied in as well
 //! ([`usage_backfill`](crate::usage_backfill)): that is when
 //! [`usage_reads`](crate::usage_reads) starts answering the Activity tab and the
-//! weekly report from this table. The sink is the one door to the workspace's
-//! Airhouse for both directions, so a test installs one fake for all of it.
+//! weekly report from this table. The sink ([`UsageSink`]) is the one door to
+//! the workspace's Airhouse for both directions, and a required argument of
+//! every use: `oxy-server` hands each one production's (`AirhouseUsageSink`,
+//! in `oxy-api-custom-apps`), and a test passes one fake for all of it.
 //!
 //! # Best effort, behind the Postgres write
 //!
@@ -42,20 +44,18 @@
 //! One table for both kinds of fact, plain columns and no keys or indexes (a
 //! table carrying one fails in DuckLake and leaves its writer inert). It is
 //! created with `CREATE TABLE IF NOT EXISTS` as Admin the first time a
-//! workspace is written to in this process; a Writer cannot create tables.
+//! workspace is written to through a sink; a Writer cannot create tables.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, RwLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use airhouse::entity::tenants::{self, TenantStatus};
 use async_trait::async_trait;
 use chrono::{DateTime, DurationRound, TimeDelta, Utc};
 use entity::{custom_app_event, custom_app_view_event};
 use oxy_shared::ducklake_sql::{sql_opt_str, sql_str, sql_ts};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
-use tokio_postgres::SimpleQueryMessage;
 use uuid::Uuid;
 
 /// The workspace table both kinds of fact are appended to.
@@ -124,10 +124,6 @@ pub const READ_TIMEOUT: Duration = Duration::from_secs(10);
 /// looks, so a copy whose timestamp was cut to microseconds differently (the
 /// drain wrote it with nanoseconds, Postgres kept microseconds) is still found.
 const REPLAY_SLACK: TimeDelta = TimeDelta::seconds(1);
-/// How long "this workspace has (no) Airhouse tenant" is remembered.
-const TENANT_CACHE_TTL: Duration = Duration::from_secs(60);
-/// Most characters of an Airhouse error put in a log line.
-const ERROR_LOG_MAX: usize = 500;
 
 /// One usage fact, as it is appended to Airhouse. `view`-only and `event`-only
 /// columns are `None` for the other kind.
@@ -361,8 +357,9 @@ pub enum SinkError {
 }
 
 /// Where usage facts go besides Postgres, and where they are read back from
-/// once a workspace's history is copied. Production is [`AirhouseUsageSink`];
-/// tests install a fake with [`install_sink`].
+/// once a workspace's history is copied. A required argument of every use;
+/// production's is the surface's `AirhouseUsageSink`, and a test passes its
+/// fake.
 #[async_trait]
 pub trait UsageSink: Send + Sync {
     /// Whether any workspace could be written to at all. A cheap check the
@@ -417,18 +414,6 @@ pub trait UsageSink: Send + Sync {
     }
 }
 
-static SINK: LazyLock<RwLock<Arc<dyn UsageSink>>> =
-    LazyLock::new(|| RwLock::new(Arc::new(AirhouseUsageSink::default())));
-
-/// Replace the process's sink. For tests, which have no Airhouse to write to.
-pub fn install_sink(sink: Arc<dyn UsageSink>) {
-    *SINK.write().unwrap_or_else(|e| e.into_inner()) = sink;
-}
-
-fn current_sink() -> Arc<dyn UsageSink> {
-    SINK.read().unwrap_or_else(|e| e.into_inner()).clone()
-}
-
 static APPENDED: AtomicU64 = AtomicU64::new(0);
 static FAILED: AtomicU64 = AtomicU64::new(0);
 
@@ -470,16 +455,6 @@ fn start_backoff(workspace_id: Uuid, now: Instant) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(workspace_id, now + FAILURE_BACKOFF);
-}
-
-/// The process's sink: Airhouse in production, a fake in tests.
-pub fn sink() -> Arc<dyn UsageSink> {
-    current_sink()
-}
-
-/// Whether the drain has anywhere to send facts. Checked once per batch.
-pub fn enabled() -> bool {
-    current_sink().enabled()
 }
 
 /// The owning workspace and org of each app in `app_ids`, for the beacon
@@ -527,12 +502,14 @@ pub async fn try_app_homes(
 /// every workspace when no sink is enabled. The drain writes those of a
 /// workspace that writes Airhouse only to Postgres instead
 /// ([`usage_writes`](crate::usage_writes)).
-pub async fn publish(db: &DatabaseConnection, facts: Vec<(Uuid, UsageFact)>) -> HashSet<Uuid> {
+pub async fn publish(
+    (db, sink): (&DatabaseConnection, &Arc<dyn UsageSink>),
+    facts: Vec<(Uuid, UsageFact)>,
+) -> HashSet<Uuid> {
     let mut not_landed = HashSet::new();
     if facts.is_empty() {
         return not_landed;
     }
-    let sink = current_sink();
     if !sink.enabled() {
         not_landed.extend(facts.iter().map(|(workspace_id, _)| *workspace_id));
         return not_landed;
@@ -553,7 +530,7 @@ pub async fn publish(db: &DatabaseConnection, facts: Vec<(Uuid, UsageFact)>) -> 
             Some((workspace_id, facts))
         })
         .map(|(workspace_id, facts)| {
-            let sink = Arc::clone(&sink);
+            let sink = Arc::clone(sink);
             async move {
                 let rows = facts.len() as u64;
                 let outcome =
@@ -599,219 +576,13 @@ pub async fn publish(db: &DatabaseConnection, facts: Vec<(Uuid, UsageFact)>) -> 
 /// its workspace's Airhouse in the next batch.
 ///
 /// The same best effort as the beacon's, and behind the Postgres write: the
-/// queue is bounded and drops when full, and nothing happens where no sink is
-/// enabled.
-pub fn mirror_event(row: custom_app_event::Model) {
-    if enabled() {
+/// queue is bounded and drops when full, and nothing is queued where `sink`
+/// is not enabled (a deployment with no Airhouse), so a mirror never takes a
+/// slot a view or an event needs.
+pub fn mirror_event(row: custom_app_event::Model, sink: &dyn UsageSink) {
+    if sink.enabled() {
         crate::usage_queue::enqueue(crate::usage_queue::UsageJob::Mirror(Box::new(row)));
     }
-}
-
-// ── Production sink ─────────────────────────────────────────────────────────
-
-/// Appends through the camera fleet's persistent per-tenant Airhouse clients
-/// (`airhouse::tenant`), minted as [`airhouse::SystemPurpose::UsageIngest`].
-#[derive(Default)]
-pub struct AirhouseUsageSink {
-    /// Workspace → (checked at, has an active tenant).
-    tenants: Mutex<HashMap<Uuid, (Instant, bool)>>,
-    /// One cell per workspace, filled once its table has been created or found.
-    /// The map lock is held only to fetch the cell, never across network I/O,
-    /// so a workspace whose Airhouse hangs delays no other workspace; the cell
-    /// itself single-flights the first create, and stays empty (so the next
-    /// batch retries) when the create fails or is cut off by the append timeout.
-    ensured: Mutex<HashMap<Uuid, Arc<tokio::sync::OnceCell<()>>>>,
-}
-
-impl AirhouseUsageSink {
-    async fn has_tenant(
-        &self,
-        db: &DatabaseConnection,
-        workspace_id: Uuid,
-    ) -> Result<bool, SinkError> {
-        if let Some((at, has)) = self
-            .tenants
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(&workspace_id)
-            .copied()
-            && at.elapsed() < TENANT_CACHE_TTL
-        {
-            return Ok(has);
-        }
-        let has = tenants::Entity::find()
-            .filter(tenants::Column::WorkspaceId.eq(workspace_id))
-            .filter(tenants::Column::Status.eq(TenantStatus::Active))
-            .one(db)
-            .await
-            .map_err(|e| SinkError::Failed(format!("tenant lookup failed: {e}")))?
-            .is_some();
-        self.tenants
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(workspace_id, (Instant::now(), has));
-        Ok(has)
-    }
-
-    async fn ensure_table(&self, workspace_id: Uuid) -> Result<(), SinkError> {
-        let cell = Arc::clone(
-            self.ensured
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .entry(workspace_id)
-                .or_default(),
-        );
-        cell.get_or_try_init(|| async {
-            let admin = airhouse::tenant::connect(
-                workspace_id,
-                airhouse::UserRole::Admin,
-                airhouse::SystemPurpose::UsageIngest,
-                airhouse::tenant::ingest_ttl(),
-            )
-            .await
-            .map_err(|e| SinkError::Failed(truncate(e.to_string())))?;
-            admin
-                .simple_query(CREATE_TABLE)
-                .await
-                .map_err(|e| SinkError::Failed(truncate(pg_text(&e))))?;
-            Ok(())
-        })
-        .await
-        .map(|_| ())
-    }
-}
-
-#[async_trait]
-impl UsageSink for AirhouseUsageSink {
-    fn enabled(&self) -> bool {
-        airhouse::token_broker().is_some()
-    }
-
-    async fn append(
-        &self,
-        db: &DatabaseConnection,
-        workspace_id: Uuid,
-        facts: &[UsageFact],
-    ) -> Result<(), SinkError> {
-        let Some(sql) = insert_sql(facts) else {
-            return Ok(());
-        };
-        if !self.has_tenant(db, workspace_id).await? {
-            return Err(SinkError::NotConfigured);
-        }
-        self.ensure_table(workspace_id).await?;
-        let client = airhouse::tenant::client::tenant_client(
-            workspace_id,
-            airhouse::UserRole::Writer,
-            airhouse::SystemPurpose::UsageIngest,
-            airhouse::tenant::ingest_ttl(),
-            airhouse::tenant::client::Pool::Serving,
-        )
-        .await
-        .map_err(|e| SinkError::Failed(truncate(e.to_string())))?;
-        client
-            .simple_query(&sql)
-            .await
-            .map_err(|e| SinkError::Failed(truncate(pg_text(&e))))?;
-        Ok(())
-    }
-
-    async fn prepare(&self, db: &DatabaseConnection, workspace_id: Uuid) -> Result<(), SinkError> {
-        if !self.has_tenant(db, workspace_id).await? {
-            return Err(SinkError::NotConfigured);
-        }
-        self.ensure_table(workspace_id).await
-    }
-
-    async fn delete_app(
-        &self,
-        db: &DatabaseConnection,
-        workspace_id: Uuid,
-        app_id: Uuid,
-    ) -> Result<(), SinkError> {
-        if !self.has_tenant(db, workspace_id).await? {
-            return Err(SinkError::NotConfigured);
-        }
-        // The table first, so a workspace that never got a fact answers "no
-        // rows" instead of "no such table" and the delete can be told apart
-        // from a failure.
-        self.ensure_table(workspace_id).await?;
-        // Admin, as the DDL is: the delete is the platform's, not a Writer's.
-        let admin = airhouse::tenant::connect(
-            workspace_id,
-            airhouse::UserRole::Admin,
-            airhouse::SystemPurpose::UsageIngest,
-            airhouse::tenant::ingest_ttl(),
-        )
-        .await
-        .map_err(|e| SinkError::Failed(truncate(e.to_string())))?;
-        admin
-            .simple_query(&delete_app_sql(app_id))
-            .await
-            .map_err(|e| SinkError::Failed(truncate(pg_text(&e))))?;
-        Ok(())
-    }
-
-    async fn query(
-        &self,
-        db: &DatabaseConnection,
-        workspace_id: Uuid,
-        sql: &str,
-    ) -> Result<SqlRows, SinkError> {
-        if !self.has_tenant(db, workspace_id).await? {
-            return Err(SinkError::NotConfigured);
-        }
-        // The analytics pool when there is one, so a person opening the tab
-        // never contends with the drain's inserts on the serving pool.
-        let client = airhouse::tenant::client::tenant_client(
-            workspace_id,
-            airhouse::UserRole::Reader,
-            airhouse::SystemPurpose::UsageRead,
-            airhouse::tenant::read_ttl(),
-            airhouse::tenant::client::Pool::Analytics,
-        )
-        .await
-        .map_err(|e| SinkError::Failed(truncate(e.to_string())))?;
-        let messages = client
-            .simple_query(sql)
-            .await
-            .map_err(|e| SinkError::Failed(truncate(pg_text(&e))))?;
-        let mut out = SqlRows::default();
-        for message in messages {
-            if let SimpleQueryMessage::Row(row) = message {
-                if out.columns.is_empty() {
-                    out.columns = row.columns().iter().map(|c| c.name().to_string()).collect();
-                }
-                out.rows.push(
-                    (0..row.len())
-                        .map(|i| row.get(i).map(str::to_string))
-                        .collect(),
-                );
-            }
-        }
-        Ok(out)
-    }
-}
-
-/// The server's message with its SQLSTATE, not `tokio_postgres`'s "db error".
-/// `DETAIL` is left out: Postgres puts the offending row there.
-fn pg_text(e: &tokio_postgres::Error) -> String {
-    match e.as_db_error() {
-        Some(db) => format!("[{}] {}", db.code().code(), db.message()),
-        None => e.to_string(),
-    }
-}
-
-fn truncate(mut text: String) -> String {
-    if text.len() > ERROR_LOG_MAX {
-        let cut = (0..=ERROR_LOG_MAX)
-            .rev()
-            .find(|i| text.is_char_boundary(*i))
-            .unwrap_or(0);
-        text.truncate(cut);
-        text.push('…');
-    }
-    text
 }
 
 #[cfg(test)]
@@ -1046,12 +817,5 @@ mod tests {
         assert!(row.text("gone").is_err(), "NULL is not text");
         assert!(row.int("who").is_err(), "a uuid is not an integer");
         assert!(row.int("missing").is_err(), "an absent column is an error");
-    }
-
-    #[test]
-    fn long_errors_are_cut_on_a_character_boundary() {
-        let cut = truncate("é".repeat(ERROR_LOG_MAX));
-        assert!(cut.ends_with('…'));
-        assert!(cut.len() <= ERROR_LOG_MAX + '…'.len_utf8());
     }
 }

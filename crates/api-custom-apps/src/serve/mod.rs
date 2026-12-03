@@ -139,23 +139,22 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
     ]
 }
 
-/// What the `/customer-apps/{*path}` route needs from the composition root, as
-/// router state rather than request extensions: a missing wire is a compile
-/// error at the mount, not a 500 on the first function call.
+/// What the `/customer-apps/{*path}` route needs from the composition root, as router state, not
+/// request extensions: a missing wire is a compile error at the mount, not a 500 on a call.
 ///
-/// Every field is required. `query_exec` is the shared data plane a function's
-/// `ctx.query` runs through (`oxy-server` builds `DataPlaneQueryExecutor`;
-/// this crate's runtime never imports `data_plane::query`). `preagg` is the
-/// Layer-1 preagg cache the API router owns; a composition that runs no rebuild
-/// worker (tests, any node without one) passes `PreaggCacheCtx::default()`,
-/// whose empty fields are the deliberate "no cache" case, and `ctx.semantic`
-/// then compiles straight to warehouse SQL. `compile` is what an invocation
-/// with nothing promoted asks its lazy compile through (domain wave S6).
+/// Every field is required. `query_exec` is the shared data plane a function's `ctx.query` runs
+/// through (`oxy-server` builds `DataPlaneQueryExecutor`; this crate's runtime never imports
+/// `data_plane::query`). `preagg` is the Layer-1 preagg cache the API router owns; a composition
+/// that runs no rebuild worker (tests, any node without one) passes `PreaggCacheCtx::default()`,
+/// whose empty fields are the deliberate "no cache" case, and `ctx.semantic` then compiles straight
+/// to warehouse SQL. `compile` is what an invocation with nothing promoted asks its lazy compile
+/// through (domain wave S6). `usage_sink` is where `ctx.platform.facts` reads the page views (CA8).
 #[derive(Clone)]
 pub struct ServeState {
     pub(crate) query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
     pub(crate) preagg: PreaggCacheCtx,
     pub(crate) compile: oxy_compile::CompileHost,
+    pub(crate) usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
 }
 
 impl ServeState {
@@ -163,11 +162,13 @@ impl ServeState {
         query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
         preagg: PreaggCacheCtx,
         compile: oxy_compile::CompileHost,
+        usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     ) -> Self {
         Self {
             query_exec,
             preagg,
             compile,
+            usage_sink,
         }
     }
 }

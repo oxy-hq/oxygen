@@ -37,7 +37,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::Query;
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_observability::fleet_health::AppHealth;
@@ -231,10 +231,11 @@ fn remember(measured: &HashMap<Uuid, Measured>) {
 /// The list handler itself is unchanged; this wraps it, so both are added by
 /// batched reads to a response that already makes four.
 pub async fn list_apps_with_verdict(
+    sink: State<std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>>,
     user: AuthenticatedUserExtractor,
     query: Query<ListAppsQuery>,
 ) -> Result<Json<ListAppsResponse>, StatusCode> {
-    let Json(mut page) = handlers::list_apps(user, query).await?;
+    let Json(mut page) = handlers::list_apps(sink, user, query).await?;
     let refs: Vec<AppRef> = page
         .items
         .iter()

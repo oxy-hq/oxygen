@@ -44,6 +44,7 @@ fn function_surface() -> Router {
             ),
             PreaggCacheCtx::default(),
             oxy_server::runtime_host::compile_host(),
+            crate::usage_sink(),
         ))
 }
 

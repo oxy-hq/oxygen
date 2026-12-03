@@ -8,7 +8,7 @@ use oxy_shared::ducklake_sql::sql_str;
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement, Value};
 use uuid::Uuid;
 
-use super::{PRODUCTION, Split, at, facts, or_fall_back, query, split};
+use super::{PRODUCTION, Reads, Split, at, facts, or_fall_back, query, split};
 use crate::usage_airhouse::{SinkError, TABLE, micros, ts_literal};
 
 // ── The weekly report ───────────────────────────────────────────────────────
@@ -80,10 +80,11 @@ pub struct ReportUsage {
 /// `window`. Each app is answered by its workspace's store; an Airhouse that
 /// cannot answer hands its apps to Postgres.
 pub async fn report_usage(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     apps: &[ReportApp],
     window: Window,
 ) -> Result<ReportUsage, DbErr> {
+    let db = reads.db;
     let window = window.micros();
     let Split {
         airhouse,
@@ -93,7 +94,7 @@ pub async fn report_usage(
     let answers = futures::future::join_all(airhouse.iter().map(|(workspace_id, app_ids)| async {
         (
             *workspace_id,
-            airhouse_report(db, *workspace_id, app_ids, window).await,
+            airhouse_report(reads, *workspace_id, app_ids, window).await,
         )
     }))
     .await;
@@ -119,10 +120,11 @@ pub async fn report_usage(
 /// Which of `candidates` had a production page view before `before`. Used for
 /// an app that first appears this week: was it ever opened earlier?
 pub async fn apps_seen_before(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     candidates: &[ReportApp],
     before: DateTime<Utc>,
 ) -> Result<HashSet<Uuid>, DbErr> {
+    let db = reads.db;
     let before = micros(before);
     let Split {
         airhouse,
@@ -132,7 +134,7 @@ pub async fn apps_seen_before(
     let answers = futures::future::join_all(airhouse.iter().map(|(workspace_id, app_ids)| async {
         (
             *workspace_id,
-            airhouse_seen_before(db, *workspace_id, app_ids, before).await,
+            airhouse_seen_before(reads, *workspace_id, app_ids, before).await,
         )
     }))
     .await;
@@ -163,7 +165,7 @@ pub async fn apps_seen_before(
 }
 
 async fn airhouse_seen_before(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     apps: &[Uuid],
     before: DateTime<Utc>,
@@ -180,12 +182,12 @@ async fn airhouse_seen_before(
            AND occurred_at < {before}",
         before = ts_literal(before),
     );
-    let rows = query(db, workspace_id, &sql).await?;
+    let rows = query(reads, workspace_id, &sql).await?;
     rows.iter().map(|row| row.uuid("app_id")).collect()
 }
 
 async fn airhouse_report(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     apps: &[Uuid],
     w: Window,
@@ -193,14 +195,14 @@ async fn airhouse_report(
     let start = ts_literal(w.start);
     let facts = facts(apps, Some(w.previous_start), Some(w.end));
     Ok(ReportUsage {
-        views: airhouse_views(db, workspace_id, &facts, &start).await?,
-        errors: airhouse_errors(db, workspace_id, &facts, &start).await?,
-        people: airhouse_people(db, workspace_id, &facts, &start).await?,
+        views: airhouse_views(reads, workspace_id, &facts, &start).await?,
+        errors: airhouse_errors(reads, workspace_id, &facts, &start).await?,
+        people: airhouse_people(reads, workspace_id, &facts, &start).await?,
     })
 }
 
 async fn airhouse_views(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     facts: &str,
     start: &str,
@@ -216,7 +218,7 @@ async fn airhouse_views(
              AS prev_sessions \
          FROM u WHERE kind = 'view' GROUP BY app_id"
     );
-    query(db, workspace_id, &sql)
+    query(reads, workspace_id, &sql)
         .await?
         .iter()
         .map(|r| {
@@ -234,7 +236,7 @@ async fn airhouse_views(
 }
 
 async fn airhouse_errors(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     facts: &str,
     start: &str,
@@ -246,7 +248,7 @@ async fn airhouse_errors(
              AS prev_errored \
          FROM u WHERE kind = 'event' AND event_name = 'oxy-error' GROUP BY app_id"
     );
-    query(db, workspace_id, &sql)
+    query(reads, workspace_id, &sql)
         .await?
         .iter()
         .map(|r| {
@@ -260,7 +262,7 @@ async fn airhouse_errors(
 }
 
 async fn airhouse_people(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     workspace_id: Uuid,
     facts: &str,
     start: &str,
@@ -271,7 +273,7 @@ async fn airhouse_people(
            count(*) FILTER (WHERE occurred_at < {start})::BIGINT AS prev_views \
          FROM u WHERE kind = 'view' GROUP BY app_id, user_id"
     );
-    query(db, workspace_id, &sql)
+    query(reads, workspace_id, &sql)
         .await?
         .iter()
         .map(|r| {

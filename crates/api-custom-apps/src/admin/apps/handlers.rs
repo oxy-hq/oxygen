@@ -2,22 +2,17 @@
 //! at the router layer (mounted under /admin in router/global.rs).
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::prelude::{AppBuilds, AppFunctions, Apps, OrgMembers, Organizations, Workspaces};
 use entity::{app_functions, apps, org_members};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use sea_orm::ActiveModelTrait;
-use sea_orm::ActiveValue;
-use sea_orm::ColumnTrait;
-use sea_orm::EntityTrait;
-use sea_orm::ModelTrait;
-use sea_orm::QueryFilter;
-use sea_orm::QueryOrder;
-use sea_orm::QuerySelect;
-use sea_orm::TransactionTrait;
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder,
+    QuerySelect, TransactionTrait,
+};
 use uuid::Uuid;
 
 use super::catalog::catalog_refusal;
@@ -442,6 +437,7 @@ async fn create_app_unscoped(
 const MAX_LIST_LIMIT: u64 = 200;
 
 pub async fn list_apps(
+    State(sink): State<std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Query(q): Query<ListAppsQuery>,
 ) -> Result<Json<ListAppsResponse>, StatusCode> {
@@ -450,7 +446,7 @@ pub async fn list_apps(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     let scope = scope_org_filter(&db, &user).await;
-    list_apps_scoped(q, scope).await
+    list_apps_scoped((q, scope), sink.as_ref()).await
 }
 
 /// The registry list, with an explicit org filter — `None` for a grant with no scope.
@@ -460,8 +456,8 @@ pub async fn list_apps(
 /// fabricate a principal, and fabricated principals are how authorization models start
 /// lying.
 pub async fn list_apps_scoped(
-    q: ListAppsQuery,
-    scope: Option<Vec<Uuid>>,
+    (q, scope): (ListAppsQuery, Option<Vec<Uuid>>),
+    sink: &dyn oxy_custom_apps::usage_airhouse::UsageSink,
 ) -> Result<Json<ListAppsResponse>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("DB connection error: {e}");
@@ -508,12 +504,15 @@ pub async fn list_apps_scoped(
             workspace_id: r.project_id,
         })
         .collect();
-    let last_active = crate::custom_apps_activity::last_active_at_by_app(&db, &page)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!("last_active_at_by_app failed (filling Nones): {e}");
-            Default::default()
-        });
+    let last_active = crate::custom_apps_activity::last_active_at_by_app(
+        oxy_custom_apps::usage_reads::Reads { db: &db, sink },
+        &page,
+    )
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!("last_active_at_by_app failed (filling Nones): {e}");
+        Default::default()
+    });
     // Map each app → its last promoter, then resolve those user ids to emails
     // in one query (same N+1-avoidance as last_active). A failed lookup falls
     // back to no attribution rather than 500ing the list.

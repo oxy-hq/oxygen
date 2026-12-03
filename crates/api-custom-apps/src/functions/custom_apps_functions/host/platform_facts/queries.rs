@@ -32,14 +32,15 @@
 
 use chrono::{DateTime, Utc};
 use sea_orm::{
-    AccessMode, ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbErr, FromQueryResult,
-    IsolationLevel, Statement, TransactionTrait, Value,
+    AccessMode, ConnectionTrait, DatabaseTransaction, DbErr, FromQueryResult, IsolationLevel,
+    Statement, TransactionTrait, Value,
 };
 use uuid::Uuid;
 
 use super::Windows;
 use super::app_use::{self, AppAtRow, AppCountRow, OrgPersonRow};
 use super::llm_cost::{self, LlmCostRow};
+use oxy_custom_apps::usage_reads::Reads;
 use oxy_usage_report::customer_runs::exclude_daemon_runs;
 
 const ORGS_SQL: &str = "\
@@ -253,12 +254,13 @@ pub(super) struct Sources {
 /// Every source: the Postgres ones from one snapshot, then the app page views
 /// from each workspace's usage store. `staff_orgs` is the internal orgs.
 pub(super) async fn read_all(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     staff_orgs: &[Uuid],
     windows: &Windows,
     activity_since: DateTime<Utc>,
 ) -> Result<Sources, DbErr> {
-    let txn = db
+    let txn = reads
+        .db
         .begin_with_config(
             Some(IsolationLevel::RepeatableRead),
             Some(AccessMode::ReadOnly),
@@ -268,7 +270,7 @@ pub(super) async fn read_all(
     let read = read_sources(&txn, staff_orgs, windows, activity_since).await?;
     txn.commit().await?;
     let views = app_use::read(
-        db,
+        reads,
         &read.sources.apps,
         &read.staff,
         windows,

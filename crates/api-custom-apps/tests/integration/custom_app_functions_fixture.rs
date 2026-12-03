@@ -493,12 +493,23 @@ pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 /// The serve route's required state as the tests mount it: the data-plane
-/// executor below and no preagg cache (no rebuild worker runs here).
+/// executor below, no preagg cache (no rebuild worker runs here) and
+/// production's usage sink.
 pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
     oxy_api_custom_apps::serve::ServeState::new(
         query_executor(),
         oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        usage_sink(),
+    )
+}
+
+/// Production's custom-app usage sink (domain CA8), which in a test process,
+/// with no token broker, reaches no Airhouse: usage reads answer from Postgres,
+/// as they did before the sink was a required argument.
+pub(crate) fn usage_sink() -> std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink> {
+    std::sync::Arc::new(
+        oxy_api_custom_apps::usage::airhouse_usage_sink::AirhouseUsageSink::default(),
     )
 }
 

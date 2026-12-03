@@ -36,12 +36,24 @@ fn org_json(reply: &serde_json::Value, id: Uuid) -> &serde_json::Value {
         .unwrap_or_else(|| panic!("org {id} missing from the reply"))
 }
 
+/// What a facts read reads through: `db` and the sink production hands in.
+fn reads<'a>(
+    db: &'a sea_orm::DatabaseConnection,
+    sink: &'a std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+) -> oxy_custom_apps::usage_reads::Reads<'a> {
+    oxy_custom_apps::usage_reads::Reads {
+        db,
+        sink: sink.as_ref(),
+    }
+}
+
 /// The internal app lives in an internal org: it passes the gate and gets
 /// every org, in the contract's camelCase. A customer's app that declares the
 /// capability is still refused.
 #[tokio::test]
 async fn an_internal_org_gets_the_facts_and_a_customer_org_does_not() {
     let w = World::new().await;
+    let sink = crate::usage_sink();
     // nextest runs each test in a process of its own, so this env is ours.
     unsafe { std::env::set_var(INTERNAL_ORGS_ENV, w.staff_org.to_string()) };
 
@@ -57,7 +69,9 @@ async fn an_internal_org_gets_the_facts_and_a_customer_org_does_not() {
         "the gate hands on the list it read"
     );
 
-    let reply = load_reply(&w.db, internal, 2, now()).await.expect("facts");
+    let reply = load_reply(reads(&w.db, &sink), internal, 2, now())
+        .await
+        .expect("facts");
     assert_eq!(
         reply["weeks"],
         serde_json::json!(["2026-09-28", "2026-10-05"])
@@ -75,8 +89,11 @@ async fn an_internal_org_gets_the_facts_and_a_customer_org_does_not() {
 #[tokio::test]
 async fn a_second_call_inside_the_window_is_answered_from_the_cache() {
     let w = World::new().await;
+    let sink = crate::usage_sink();
     let internal = [w.staff_org];
-    let first = cached_reply(&w.db, &internal, 2).await.expect("facts");
+    let first = cached_reply(reads(&w.db, &sink), &internal, 2)
+        .await
+        .expect("facts");
     let late = Uuid::new_v4();
     organizations::ActiveModel {
         id: Set(late),
@@ -88,9 +105,13 @@ async fn a_second_call_inside_the_window_is_answered_from_the_cache() {
     .await
     .expect("seed org");
 
-    let second = cached_reply(&w.db, &internal, 2).await.expect("facts");
+    let second = cached_reply(reads(&w.db, &sink), &internal, 2)
+        .await
+        .expect("facts");
     assert_eq!(second, first, "the same reply, not a rebuild");
-    let fresh = load_reply(&w.db, &internal, 2, now()).await.expect("facts");
+    let fresh = load_reply(reads(&w.db, &sink), &internal, 2, now())
+        .await
+        .expect("facts");
     assert!(
         fresh["orgs"].as_array().unwrap().len() > first["orgs"].as_array().unwrap().len(),
         "a build would have seen the new org"
@@ -103,8 +124,9 @@ async fn a_second_call_inside_the_window_is_answered_from_the_cache() {
 #[tokio::test]
 async fn a_database_error_reaches_the_function_as_the_fixed_message() {
     let db = fresh_db(Schema::Central).await.0;
+    let sink = crate::usage_sink();
     let internal = [Uuid::new_v4()];
-    let raw = build_platform_facts(&db, &internal, 2, now())
+    let raw = build_platform_facts(reads(&db, &sink), &internal, 2, now())
         .await
         .expect_err("the central schema alone cannot answer the agent-run read")
         .to_string();
@@ -112,7 +134,7 @@ async fn a_database_error_reaches_the_function_as_the_fixed_message() {
         raw.contains("does not exist"),
         "the build's own error carries Postgres's text: {raw}"
     );
-    let reply = load_reply(&db, &internal, 2, now()).await;
+    let reply = load_reply(reads(&db, &sink), &internal, 2, now()).await;
     assert_eq!(reply, Err(UNAVAILABLE.to_string()));
 }
 
@@ -166,7 +188,7 @@ fn staging_host(
     into_arc(ProjectFunctionHost::new(
         project,
         crate::query_executor(),
-        db.clone(),
+        (db.clone(), crate::usage_sink()),
         Vec::new(),
         Uuid::new_v4(),
         Uuid::new_v4(),

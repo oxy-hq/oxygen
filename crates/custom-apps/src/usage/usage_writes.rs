@@ -30,18 +30,18 @@ use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, FromQueryResult, Statement};
 use uuid::Uuid;
 
-use crate::usage_airhouse as sink;
+use crate::usage_airhouse::{self, UsageSink};
 
 /// The workspaces among `workspace_ids` that write their usage to Airhouse
-/// only. Empty when no sink is enabled. `None` when the database could not say:
+/// only. Empty when `sink` is not enabled. `None` when the database could not say:
 /// the caller then writes Postgres, which is always safe, and marks any row
 /// whose Airhouse copy did not land with [`park_apps`], so a backfill pass
 /// copies it if its workspace turns out to read Airhouse.
 pub async fn airhouse_only(
-    db: &DatabaseConnection,
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
     workspace_ids: &[Uuid],
 ) -> Option<HashSet<Uuid>> {
-    if workspace_ids.is_empty() || !sink::enabled() {
+    if workspace_ids.is_empty() || !sink.enabled() {
         return Some(HashSet::new());
     }
     #[derive(FromQueryResult)]
@@ -81,11 +81,14 @@ static HOMES: LazyLock<Mutex<HashMap<Uuid, (Instant, Home)>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The workspace and org of `app_id` when that workspace writes Airhouse only.
-/// `None` for every other app, an app that no longer exists, and on a database
-/// error. One query, remembered for [`HOME_TTL`]: `record_event` asks on every
+/// `None` for every other app, an app that no longer exists, where `sink` is
+/// not enabled, and on a database error. One query, remembered for [`HOME_TTL`]: `record_event` asks on every
 /// SDK event.
-pub async fn airhouse_only_home(db: &DatabaseConnection, app_id: Uuid) -> Home {
-    if !sink::enabled() {
+pub async fn airhouse_only_home(
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    app_id: Uuid,
+) -> Home {
+    if !sink.enabled() {
         return None;
     }
     let now = Instant::now();
@@ -144,7 +147,7 @@ pub async fn park(db: &DatabaseConnection, oldest: &HashMap<Uuid, DateTime<Utc>>
                 "UPDATE custom_app_usage_backfill \
                  SET parked_since = LEAST(COALESCE(parked_since, $2), $2), updated_at = now() \
                  WHERE workspace_id = $1",
-                [(*workspace_id).into(), sink::micros(*at).into()],
+                [(*workspace_id).into(), usage_airhouse::micros(*at).into()],
             ))
             .await;
         if let Err(e) = result {
@@ -165,7 +168,10 @@ pub async fn park_apps(db: &DatabaseConnection, oldest: &HashMap<Uuid, DateTime<
         return;
     }
     let apps: Vec<Uuid> = oldest.keys().copied().collect();
-    let times: Vec<DateTime<Utc>> = apps.iter().map(|a| sink::micros(oldest[a])).collect();
+    let times: Vec<DateTime<Utc>> = apps
+        .iter()
+        .map(|a| usage_airhouse::micros(oldest[a]))
+        .collect();
     let result = db
         .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,

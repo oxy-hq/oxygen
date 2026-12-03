@@ -312,6 +312,7 @@ pub(crate) fn spawn_driver(
             db: db.clone(),
             preagg: Default::default(),
             executor: crate::query_executor(),
+            usage_sink: crate::usage_sink(),
         }),
     );
     let registry = Arc::new(registry);

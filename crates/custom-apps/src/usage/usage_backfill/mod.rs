@@ -49,7 +49,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use crate::usage_airhouse::{self as airhouse_sink, SinkError, UsageSink};
+use crate::usage_airhouse::{SinkError, UsageSink};
 
 mod batch;
 use batch::{Position, app_homes, event_batch, parked_batch, save, view_batch};
@@ -96,21 +96,14 @@ pub enum BackfillError {
     Sink(String),
 }
 
-/// Run a pass over `workspace_id` on the process's sink, for at most `budget`
+/// Run a pass over `workspace_id` on `sink`, for at most `budget`
 /// (checked between batches).
 pub async fn run(
-    db: &DatabaseConnection,
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
     workspace_id: Uuid,
     budget: Duration,
 ) -> Result<Pass, BackfillError> {
-    run_with(
-        db,
-        airhouse_sink::sink().as_ref(),
-        workspace_id,
-        budget,
-        BATCH_ROWS,
-    )
-    .await
+    run_with(db, sink, workspace_id, budget, BATCH_ROWS).await
 }
 
 /// [`run`] on a given sink and batch size.

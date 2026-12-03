@@ -25,7 +25,10 @@ pub(super) trait LoaderHosts: Send + Sync {
 }
 
 /// The real one: the workspace's semantic model and warehouse, read-only.
-struct WorkspaceLoaderHosts(Arc<dyn FunctionQueryExecutor>);
+struct WorkspaceLoaderHosts(
+    Arc<dyn FunctionQueryExecutor>,
+    Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+);
 
 #[async_trait::async_trait]
 impl LoaderHosts for WorkspaceLoaderHosts {
@@ -33,7 +36,7 @@ impl LoaderHosts for WorkspaceLoaderHosts {
         &self,
         req: &OpenDecisionModule,
     ) -> Result<Arc<dyn FunctionHost>, DecisionHostError> {
-        workspace_host::loader_host(&self.0, req).await
+        workspace_host::loader_host((&self.0, &self.1), req).await
     }
 }
 
@@ -44,10 +47,14 @@ pub struct DecisionHost {
 }
 
 impl DecisionHost {
-    /// `executor` is the data-plane query executor a function's host uses.
-    pub fn new(executor: Arc<dyn FunctionQueryExecutor>) -> Self {
+    /// `executor` is the data-plane query executor a function's host uses,
+    /// `usage_sink` the usage store it reads through (CA8).
+    pub fn new(
+        executor: Arc<dyn FunctionQueryExecutor>,
+        usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    ) -> Self {
         Self {
-            loaders: Arc::new(WorkspaceLoaderHosts(executor)),
+            loaders: Arc::new(WorkspaceLoaderHosts(executor, usage_sink)),
         }
     }
 

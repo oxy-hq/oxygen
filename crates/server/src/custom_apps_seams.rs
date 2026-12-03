@@ -200,6 +200,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(custom_apps_usage_backfill::UsageBackfillExecutor {
                     db: deps.db.clone(),
+                    sink: custom_apps_usage_sink(),
                 })
             },
         },
@@ -211,6 +212,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(custom_apps_usage_purge::UsagePurgeExecutor {
                     db: deps.db.clone(),
+                    sink: custom_apps_usage_sink(),
                 })
             },
         },
@@ -271,7 +273,47 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
             renewal_threshold_secs: state.preagg_renewal_threshold_secs,
         },
         publisher: custom_apps_publisher(),
+        usage_sink: custom_apps_usage_sink(),
     }
+}
+
+/// The custom-app usage sink (`oxy_custom_apps::usage_airhouse::UsageSink`,
+/// domain CA8) over the workspace's Airhouse: the one implementation, which
+/// the state, the drain and the backfill each take from this door.
+pub fn custom_apps_usage_sink() -> Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink> {
+    Arc::new(oxy_api_custom_apps::usage::airhouse_usage_sink::AirhouseUsageSink::default())
+}
+
+/// The weekly custom-app usage report's pass (`oxy_api_billing::usage_report::job`),
+/// run by the global driver once per iteration of its loop (`TickPass::EveryLoop`):
+/// where `router::recovery` called `job::tick` inline before the move, after
+/// the pass and the previews sweep, on every process that runs the driver
+/// (an `all`/`ide` serve with `OXY_INPROC_GLOBAL_WORKER` on, each `oxy
+/// worker`), in both modes and whatever that node claimed.
+///
+/// Not `TickPass::AfterSchedules`: in the cloud pass that runs only on a node
+/// that claimed a workspace, and the report belongs to none — a deployment
+/// with no workspace to claim would never write one. The job throttles itself
+/// to once per ten minutes per process and claims its work by unique rows, so
+/// every driver running it writes one report and sends one mail between them.
+/// It reports nothing advanced: it logs its own outcome, as it did.
+///
+/// Here, not in `oxy-api-billing`, since domain CA8: the pass reads usage
+/// through the custom-app usage sink, which this composition builds, and a
+/// tick is a plain `fn` that can capture nothing. Each run takes a fresh
+/// sink; a throttled run returns before it reads anything.
+pub(crate) fn usage_report_ticks() -> Vec<oxy_app_core::seams::GlobalTickSeam> {
+    vec![oxy_app_core::seams::GlobalTickSeam {
+        name: "usage_report",
+        pass: oxy_app_core::seams::TickPass::EveryLoop,
+        tick: |db, _now| {
+            Box::pin(async move {
+                let sink = custom_apps_usage_sink();
+                oxy_api_billing::usage_report::job::tick((db, sink.as_ref())).await;
+                0
+            })
+        },
+    }]
 }
 
 /// The publish saga's carrier (`oxy_custom_apps::publisher`, domain CA3), over
@@ -330,6 +372,7 @@ pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRunt
     Arc::new(oxy_api_custom_apps::function_runtime::Runtime::new(
         query_executor(drivers),
         crate::runtime_host::compile_host(),
+        custom_apps_usage_sink(),
     ))
 }
 
@@ -348,7 +391,10 @@ pub(crate) fn query_executor(drivers: &AgenticDrivers) -> Arc<dyn FunctionQueryE
 pub(crate) fn decision_host(
     drivers: &AgenticDrivers,
 ) -> Option<Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>> {
-    oxy_api_custom_apps::function_runtime::decision_host(query_executor(drivers))
+    oxy_api_custom_apps::function_runtime::decision_host(
+        query_executor(drivers),
+        custom_apps_usage_sink(),
+    )
 }
 
 /// The staff console's publish and unpublish, for the partner console to call.
@@ -410,6 +456,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                 Some(custom_apps_usage_queue::spawn_usage_drain(
                     deps.shutdown.clone(),
                     Arc::new(oxy_platform::ProcessPlatformDb),
+                    custom_apps_usage_sink(),
                 ))
             },
         },
@@ -656,6 +703,7 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
             query_executor(drivers),
             preagg_ctx,
             crate::runtime_host::compile_host(),
+            custom_apps_usage_sink(),
         ))
 }
 

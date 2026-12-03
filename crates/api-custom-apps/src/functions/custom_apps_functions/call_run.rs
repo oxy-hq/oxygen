@@ -136,7 +136,11 @@ pub(crate) async fn run_call(
     mut call: CallRun,
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
-    query_exec: std::sync::Arc<dyn super::seam::FunctionQueryExecutor>,
+    // The query executor and the usage sink, both the caller's.
+    (query_exec, usage_sink): (
+        std::sync::Arc<dyn super::seam::FunctionQueryExecutor>,
+        std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    ),
     preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
 ) -> Result<QueuedReport, CallFailure> {
     let door = pipeline::Door::Queued {
@@ -186,6 +190,7 @@ pub(crate) async fn run_call(
         invocation_id,
         cancel,
         query_exec,
+        usage_sink,
         preagg,
         event_run: None,
         call: Some(call),

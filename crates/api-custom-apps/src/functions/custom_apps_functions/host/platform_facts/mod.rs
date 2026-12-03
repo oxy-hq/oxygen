@@ -42,8 +42,8 @@ pub use serve::{
 };
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
+use oxy_custom_apps::usage_reads::Reads;
 use oxy_shared::errors::OxyError;
-use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -244,7 +244,7 @@ impl Windows {
 /// `internal` is the deployment's internal orgs: it marks orgs `internal` and
 /// defines staff.
 pub async fn build_platform_facts(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     internal: &[Uuid],
     weeks: u32,
     now: DateTime<Utc>,
@@ -252,7 +252,7 @@ pub async fn build_platform_facts(
     let weeks = completed_week_starts(now, clamp_weeks(weeks));
     let windows = Windows::new(&weeks, now);
     let activity_since = now - Duration::days(LAST_ACTIVITY_HORIZON_DAYS);
-    let sources = queries::read_all(db, internal, &windows, activity_since)
+    let sources = queries::read_all(reads, internal, &windows, activity_since)
         .await
         .map_err(|e| OxyError::DBError(format!("platform facts: {e}")))?;
     Ok(OxyPlatformFacts {

@@ -150,11 +150,21 @@ pub mod custom_apps_usage_queue {
     pub use oxy_custom_apps::usage_queue::*;
 
     /// `oxy_custom_apps::usage_queue::flush` over this process's platform
-    /// database (domain CA7). Shadows the glob.
+    /// database (domain CA7) and production's usage sink, the workspace's
+    /// Airhouse (domain CA8). Shadows the glob.
     pub async fn flush() -> usize {
+        let sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink> =
+            std::sync::Arc::new(crate::usage::airhouse_usage_sink::AirhouseUsageSink::default());
+        flush_with(&sink).await
+    }
+
+    /// [`flush`] through `sink`: a test's fake Airhouse.
+    pub async fn flush_with(
+        sink: &std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    ) -> usize {
         let platform: oxy_custom_apps::PlatformDatabase =
             std::sync::Arc::new(oxy_platform::ProcessPlatformDb);
-        oxy_custom_apps::usage_queue::flush(&platform).await
+        oxy_custom_apps::usage_queue::flush(&platform, sink).await
     }
 }
 pub use oxy_custom_apps::usage_reads as custom_apps_usage_reads;

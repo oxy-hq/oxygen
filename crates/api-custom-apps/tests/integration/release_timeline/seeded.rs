@@ -16,7 +16,9 @@ async fn read(
     app: &entity::apps::Model,
     days: i64,
 ) -> Value {
-    let timeline = releases_of(&t.db, app, days, now(), true)
+    // Production's sink, which reaches no Airhouse here: Postgres answers.
+    let sink = oxy_api_custom_apps::usage::airhouse_usage_sink::AirhouseUsageSink::default();
+    let timeline = releases_of((&t.db, &sink), app, days, now(), true)
         .await
         .expect("the timeline");
     serde_json::to_value(timeline).expect("serialize")

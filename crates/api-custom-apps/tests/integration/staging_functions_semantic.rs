@@ -224,6 +224,7 @@ fn serve_with_rollups() -> Router {
             crate::query_executor(),
             preagg,
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            crate::usage_sink(),
         ))
 }
 

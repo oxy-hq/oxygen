@@ -107,10 +107,15 @@ fn a_bad_weeks_is_the_apps_own_error_and_never_pages() {
 #[tokio::test]
 async fn a_database_failure_reaches_the_function_as_the_fixed_message() {
     let db = sea_orm::DatabaseConnection::default();
+    let sink = crate::usage::airhouse_usage_sink::AirhouseUsageSink::default();
+    let reads = oxy_custom_apps::usage_reads::Reads {
+        db: &db,
+        sink: &sink,
+    };
     let internal = [uuid(STAFF_ORG)];
-    let loaded = load_reply(&db, &internal, 2, Utc::now()).await;
+    let loaded = load_reply(reads, &internal, 2, Utc::now()).await;
     assert_eq!(loaded, Err(UNAVAILABLE.to_string()));
-    let cached = cached_reply(&db, &internal, 2).await;
+    let cached = cached_reply(reads, &internal, 2).await;
     assert_eq!(cached, Err(UNAVAILABLE.to_string()));
 }
 

@@ -31,7 +31,9 @@ use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures::FutureExt;
-use oxy_custom_apps::usage_airhouse::{self, SinkError};
+use std::sync::Arc;
+
+use oxy_custom_apps::usage_airhouse::{SinkError, UsageSink};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -143,11 +145,11 @@ pub async fn requeue_owed(db: &DatabaseConnection) -> Result<u64, DbErr> {
 
 /// Delete the app's facts. `Ok(summary)`, or `Err(why not)`, and then the
 /// queue retries. A workspace with no Airhouse has no facts: done.
-pub async fn run(db: &DatabaseConnection, task: &UsagePurgeTask) -> Result<String, String> {
-    match usage_airhouse::sink()
-        .delete_app(db, task.workspace_id, task.app_id)
-        .await
-    {
+pub async fn run(
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    task: &UsagePurgeTask,
+) -> Result<String, String> {
+    match sink.delete_app(db, task.workspace_id, task.app_id).await {
         Ok(()) => Ok(format!("deleted the usage facts of app {}", task.app_id)),
         Err(SinkError::NotConfigured) => Ok(format!(
             "workspace {} has no Airhouse; no usage facts to delete",
@@ -161,11 +163,11 @@ pub async fn run(db: &DatabaseConnection, task: &UsagePurgeTask) -> Result<Strin
 /// ledger failing to record is logged and the run's own result returned: a row
 /// left open is requeued by the sweep, which a deleted fact makes harmless.
 pub async fn attempt(
-    db: &DatabaseConnection,
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
     task: &UsagePurgeTask,
     now: DateTime<Utc>,
 ) -> Result<String, String> {
-    let result = run(db, task).await;
+    let result = run((db, sink), task).await;
     let app_id = task.app_id;
     match &result {
         Ok(_) => {
@@ -191,6 +193,8 @@ pub async fn attempt(
 /// Runs a queued [`UsagePurgeTask`] on the worker fleet.
 pub struct UsagePurgeExecutor {
     pub db: DatabaseConnection,
+    /// The workspace's Airhouse the facts are deleted from (domain CA8).
+    pub sink: Arc<dyn UsageSink>,
 }
 
 #[async_trait]
@@ -200,8 +204,9 @@ impl TaskExecutor for UsagePurgeExecutor {
         let (event_tx, event_rx) = mpsc::channel(1);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let db = self.db.clone();
+        let sink = self.sink.clone();
         tokio::spawn(async move {
-            let outcome = run_guarded(&db, &task).await;
+            let outcome = run_guarded((&db, sink.as_ref()), &task).await;
             let _ = outcome_tx.send(outcome).await;
             drop(event_tx);
         });
@@ -216,9 +221,12 @@ impl TaskExecutor for UsagePurgeExecutor {
 
 /// The task's outcome. A panic still ends in `Failed`, or the run would stay
 /// `running` with no terminal event.
-async fn run_guarded(db: &DatabaseConnection, task: &UsagePurgeTask) -> TaskOutcome {
+async fn run_guarded(
+    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    task: &UsagePurgeTask,
+) -> TaskOutcome {
     let app_id = task.app_id;
-    match std::panic::AssertUnwindSafe(attempt(db, task, Utc::now()))
+    match std::panic::AssertUnwindSafe(attempt((db, sink), task, Utc::now()))
         .catch_unwind()
         .await
     {

@@ -100,7 +100,7 @@ async fn world() -> World {
         seed_app(&db, org_id, workspace_id).await
     }];
     let fake = FakeAirhouse::new();
-    fake.with_airhouse(workspace_id).install();
+    fake.with_airhouse(workspace_id);
     let world = World {
         db,
         actor,
@@ -260,7 +260,7 @@ async fn deleting_an_app_writes_an_audit_row_and_queues_the_purge_of_its_facts()
 
     assert!(w.row(0).await.completed_at.is_none(), "owed until it runs");
 
-    attempt(&w.db, &w.task(0), Utc::now())
+    attempt((&w.db, w.fake.sink().as_ref()), &w.task(0), Utc::now())
         .await
         .expect("the purge runs");
     assert!(
@@ -303,7 +303,9 @@ async fn a_workspace_without_an_airhouse_has_nothing_to_purge() {
         app_id: w.apps[0],
         workspace_id: Uuid::new_v4(),
     };
-    let summary = run(&w.db, &task).await.expect("nothing to delete is done");
+    let summary = run((&w.db, w.fake.sink().as_ref()), &task)
+        .await
+        .expect("nothing to delete is done");
     assert!(summary.contains("no Airhouse"), "{summary}");
     assert_eq!(w.facts_of(0), 1);
 }
@@ -325,7 +327,7 @@ fn the_purge_kind_is_handed_to_the_fleet_and_is_a_platform_daemon() {
     assert!(
         tasks.contains(
             "TaskSeam{kind:USAGE_PURGE_KIND,\
-             build:|deps|{Arc::new(custom_apps_usage_purge::UsagePurgeExecutor{db:deps.db.clone(),})},}"
+             build:|deps|{Arc::new(custom_apps_usage_purge::UsagePurgeExecutor{db:deps.db.clone(),sink:custom_apps_usage_sink(),})},}"
         ),
         "`custom_apps_seams::tasks` no longer hands in the usage purge's executor"
     );

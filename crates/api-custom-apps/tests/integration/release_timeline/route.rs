@@ -152,9 +152,17 @@ async fn read_as(
     marker: Option<Extension<AppPublishTokenAuth>>,
 ) -> Value {
     let query = Ok(Query(ReleaseQuery { days: Some(7) }));
-    let axum::Json(body) = list_app_releases(who, marker, Path(agent.app.id), query)
-        .await
-        .expect("production is readable by whoever the mount admits");
+    let axum::Json(body) = list_app_releases(
+        axum::extract::State(std::sync::Arc::new(
+            oxy_api_custom_apps::usage::airhouse_usage_sink::AirhouseUsageSink::default(),
+        )),
+        who,
+        marker,
+        Path(agent.app.id),
+        query,
+    )
+    .await
+    .expect("production is readable by whoever the mount admits");
     serde_json::to_value(body).expect("serialize")
 }
 
