@@ -62,14 +62,59 @@ async fn a_queued_chat_is_prepared_as_its_requester_at_the_recorded_role() {
         let run_id = queued_chat(&f, Some(&requester(&f, recorded))).await;
         let run = crud::get_run(&f.db, &run_id).await.unwrap().unwrap();
 
-        let prepared = prepare(&f.db, &run, &HOST)
+        let built = Built::default();
+        let prepared = prepare(&f.db, &run, &built)
             .await
             .expect("the requester's context");
 
-        assert_eq!(prepared.context.subject(), Some(f.user_id), "{recorded:?}");
-        assert_eq!(prepared.context.role(), expected, "{recorded:?}");
+        let (subject, role) = built.take().expect("prepare built the requester's context");
+        assert_eq!(subject, Some(f.user_id), "{recorded:?}");
+        assert_eq!(role, expected, "{recorded:?}");
         assert_eq!(prepared.chat.agent_id, AGENT);
         assert_eq!(prepared.chat.workspace_id, f.workspace_id);
+    }
+}
+
+/// The requester-context port, over the workspace runtime's builder exactly
+/// as `oxy-server`'s adapter is, remembering the subject and role of the
+/// context it built: [`prepare`] hands its caller only the platform face, and
+/// these are what the test above holds it to.
+#[derive(Default)]
+struct Built(std::sync::Mutex<Option<(Option<Uuid>, Option<WorkspaceRole>)>>);
+
+impl Built {
+    fn take(&self) -> Option<(Option<Uuid>, Option<WorkspaceRole>)> {
+        self.0.lock().expect("not poisoned").take()
+    }
+}
+
+#[async_trait::async_trait]
+impl oxy_api_threads::ports::RequesterContexts for Built {
+    async fn context(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        workspace_id: Uuid,
+        requester: &Requester,
+    ) -> Result<Arc<dyn PlatformContext>, oxy_api_threads::ports::RequesterContextError> {
+        let ctx = oxy_workspace_runtime::queued_analytics::requester::requester_context(
+            db,
+            workspace_id,
+            requester,
+            &HOST,
+        )
+        .await
+        .map_err(|e| oxy_api_threads::ports::RequesterContextError::Unreadable(e.to_string()))?;
+        *self.0.lock().expect("not poisoned") = Some((ctx.subject(), ctx.role()));
+        Ok(Arc::new(ctx))
+    }
+
+    async fn platform(
+        &self,
+        _db: &sea_orm::DatabaseConnection,
+        _root: &agentic_runtime::entity::run::Model,
+    ) -> Result<Option<Arc<dyn PlatformContext>>, oxy_api_threads::ports::RequesterContextError>
+    {
+        unreachable!("prepare builds the context from the recorded requester")
     }
 }
 

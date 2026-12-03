@@ -10,9 +10,9 @@ use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post};
-use oxy_app_core::sub_states::RuntimePorts;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::RouteRoleDecl;
+use std::sync::Arc;
 
 use crate::{ask, ask_sessions, categories, handlers, manage, review, search, shelf, versions};
 
@@ -25,7 +25,7 @@ use crate::{ask, ask_sessions, categories, handlers, manage, review, search, she
 /// `state` is applied here, so the handlers' code is generated in this crate,
 /// not in the crate that mounts it. The state is exactly what the handlers and
 /// extractors take, never `AppState`: [`DocumentsState`], the
-/// [`RuntimePorts`] `/documents/ask` builds its runtime host from and the
+/// [`crate::ports::DocumentWorkspaces`] port `/documents/ask` opens the agent's workspace through and the
 /// platform database port the role guards and `org_middleware` read through.
 /// `oxy-server` builds it from its `AppState` at the mount.
 pub fn routes(drivers: &AgenticDrivers, state: DocumentsState) -> Router {
@@ -37,16 +37,17 @@ pub fn routes(drivers: &AgenticDrivers, state: DocumentsState) -> Router {
 /// middleware take, each handed out through its own `FromRef`.
 #[derive(Clone)]
 pub struct DocumentsState {
-    /// What `/documents/ask` builds its runtime host from.
-    pub runtime: RuntimePorts,
+    /// What `/documents/ask` opens the document agent's workspace through
+    /// (domain S3-3; `oxy-server`'s adapter over the workspace runtime).
+    pub workspaces: Arc<dyn crate::ports::DocumentWorkspaces>,
     /// The platform database port (domain wave D): the role guards' facts and
     /// `org_middleware`'s org and membership are read through it.
     pub platform: oxy_server_authz::PlatformDatabase,
 }
 
-impl FromRef<DocumentsState> for RuntimePorts {
+impl FromRef<DocumentsState> for Arc<dyn crate::ports::DocumentWorkspaces> {
     fn from_ref(state: &DocumentsState) -> Self {
-        state.runtime.clone()
+        state.workspaces.clone()
     }
 }
 

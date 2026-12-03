@@ -64,6 +64,7 @@ pub mod dto;
 pub mod handlers;
 pub mod hydrate;
 pub mod manage;
+pub mod ports;
 pub mod review;
 mod router;
 pub mod search;
@@ -72,4 +73,5 @@ pub mod storage;
 pub mod versions;
 pub mod visibility;
 
+pub use ports::{DocumentWorkspace, DocumentWorkspaces};
 pub use router::{DocumentsState, route_roles, routes};

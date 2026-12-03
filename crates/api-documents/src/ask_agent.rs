@@ -32,6 +32,7 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOr
 use tracing::warn;
 use uuid::Uuid;
 
+use super::ports::DocumentWorkspaces;
 use super::search::{Answer, DocumentSearch, MatchMode, PostgresSearch, Turn};
 use super::visibility::ReadStanding;
 
@@ -76,32 +77,30 @@ impl DocumentAgent {
         db: &DatabaseConnection,
         org_id: Uuid,
         caller: Uuid,
-        host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+        workspaces: &dyn DocumentWorkspaces,
         analytics: Arc<dyn AnalyticsRuns>,
     ) -> Option<Self> {
         let workspace = org_workspace(db, org_id).await?;
         let project_id = workspace.id;
 
-        let ctx = oxy_workspace_runtime::custom_apps_gates::build_project_context(
-            &workspace, caller, project_id, host,
-        )
-        .await
-        .map_err(|resp| {
-            warn!(
-                %org_id, %project_id, status = %resp.status(),
-                "could not build a project context to answer from"
-            );
-        })
-        .ok()?;
+        let opened = workspaces
+            .open(&workspace, caller)
+            .await
+            .map_err(|status| {
+                warn!(
+                    %org_id, %project_id, %status,
+                    "could not build a project context to answer from"
+                );
+            })
+            .ok()?;
 
         let agent_ref =
             std::env::var(AGENT_REF_ENV).unwrap_or_else(|_| AGENT_REF_DEFAULT.to_string());
-        let ctx = Arc::new(ctx);
         // Looked up the way every agent run looks one up
         // (`ConfigManager::agent_by_ref`): the compiled row on a pinned
         // revision, so this works on a pod with no working copy. Only whether
         // it exists is decided here; the run reads it again by the same ref.
-        match ctx.workspace_manager().agent_by_ref(&agent_ref).await {
+        match opened.source.agent_by_ref(&agent_ref).await {
             Ok(Some(_)) => {}
             Ok(None) => {
                 warn!(%org_id, agent_ref, "no document agent in this workspace");
@@ -117,7 +116,7 @@ impl DocumentAgent {
         }
 
         Some(Self {
-            platform: ctx,
+            platform: opened.platform,
             analytics,
             agent_ref,
             retrieval: PostgresSearch,

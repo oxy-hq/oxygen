@@ -63,7 +63,9 @@ fn documents_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<
     oxy_api_documents::routes(
         drivers,
         oxy_api_documents::DocumentsState {
-            runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+            workspaces: crate::surface_contexts::documents::DocumentWorkspacesAdapter::port(
+                &oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+            ),
             platform: state.platform_db.clone(),
         },
     )

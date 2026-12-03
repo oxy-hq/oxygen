@@ -182,7 +182,9 @@ fn register_agent_runs(
         agentic_runtime::queued_run::CHAT_RUN_KIND,
         Arc::new(oxy_api_threads::chat_run::ChatRunExecutor {
             db: deps.db.clone(),
-            host: host(deps),
+            requesters: crate::surface_contexts::threads::RequesterContextsAdapter::port(host(
+                deps,
+            )),
             analytics: drivers.analytics.clone(),
         }),
     );
@@ -191,7 +193,9 @@ fn register_agent_runs(
         agentic_runtime::queued_run::memory_merge::MEMORY_MERGE_KIND,
         Arc::new(oxy_api_threads::memory_merge::MemoryMergeExecutor {
             db: deps.db.clone(),
-            host: host(deps),
+            requesters: crate::surface_contexts::threads::RequesterContextsAdapter::port(host(
+                deps,
+            )),
             analytics: drivers.analytics.clone(),
         }),
     );

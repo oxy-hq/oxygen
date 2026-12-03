@@ -18,9 +18,9 @@ oxy-workspace-request = { workspace = true }
 oxy-compile = { workspace = true }
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server mounts this crate.
-# The workspace-context extractors and the runtime artifact mirror the chart and
-# result-file reads fall back to.
-oxy-workspace-runtime = { workspace = true }
+# No oxy-workspace-runtime (domain S3-3): the drivers build a run's requester
+# context through `ports::RequesterContexts`, which oxy-server implements over
+# it, and the runtime-artifact mirror is `oxy_compile::runtime_artifact`.
 oxy-app-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
@@ -64,6 +64,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `crates/server/src/surface_contexts/threads.rs`, `#[path]`-included by the
+# integration group: the real requester-context adapter over the workspace
+# runtime (domain S3-3), and the runtime host its fixtures build.
+oxy-workspace-runtime = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

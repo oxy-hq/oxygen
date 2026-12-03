@@ -31,12 +31,12 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use crate::ports::DocumentWorkspaces;
 use agentic_runtime::drivers::AnalyticsRuns;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use entity::documents;
-use oxy_app_core::sub_states::RuntimePorts;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, DbErr};
@@ -145,7 +145,11 @@ type AskFuture = Pin<Box<dyn Future<Output = Result<Json<AskResponse>, StatusCod
 // route mounted without the port does not compile. The body is [`ask`].
 pub fn ask_with(
     analytics: Arc<dyn AnalyticsRuns>,
-) -> impl Fn(State<RuntimePorts>, AuthenticatedUserExtractor, Json<AskRequest>) -> AskFuture
+) -> impl Fn(
+    State<Arc<dyn DocumentWorkspaces>>,
+    AuthenticatedUserExtractor,
+    Json<AskRequest>,
+) -> AskFuture
 + Clone
 + Send
 + Sync
@@ -157,7 +161,7 @@ pub fn ask_with(
 #[instrument(skip_all, fields(org = %req.org_id, session = ?req.session_id))]
 pub async fn ask(
     analytics: Arc<dyn AnalyticsRuns>,
-    State(ports): State<RuntimePorts>,
+    State(workspaces): State<Arc<dyn DocumentWorkspaces>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(req): Json<AskRequest>,
 ) -> Result<Json<AskResponse>, StatusCode> {
@@ -180,29 +184,9 @@ pub async fn ask(
         return Err(StatusCode::NOT_FOUND);
     }
 
-    let history: Vec<Turn> = match req.session_id {
-        // A stored session is the authority on its own past. Reading it here
-        // rather than trusting what the client sent is also what applies the
-        // drop rule in `turns_of`: a turn whose documents the caller can no
-        // longer open is not replayed into a new prompt.
-        Some(id) => ask_sessions::turns_of(&db, id, req.org_id, user.id, &standing)
-            .await
-            .map_err(db_err)?,
-        None => req
-            .history
-            .iter()
-            .rev()
-            .take(HISTORY_TURNS)
-            .rev()
-            .map(|t| Turn {
-                question: t.question.clone(),
-                answer: t.answer.clone(),
-                cited: t.cited.clone(),
-            })
-            .collect(),
-    };
+    let history = history_of(&db, &req, user.id, &standing).await?;
 
-    let engine = answering_engine(&db, req.org_id, user.id, &ports, analytics).await;
+    let engine = answering_engine(&db, req.org_id, user.id, &workspaces, analytics).await;
     let (rows, answer) = retrieve_and_answer(
         &db,
         engine.as_ref(),
@@ -362,6 +346,36 @@ pub async fn retrieve_and_answer(
     Ok((rows, answer))
 }
 
+/// The turns a new question is asked after.
+async fn history_of(
+    db: &DatabaseConnection,
+    req: &AskRequest,
+    user_id: Uuid,
+    standing: &ReadStanding,
+) -> Result<Vec<Turn>, StatusCode> {
+    Ok(match req.session_id {
+        // A stored session is the authority on its own past. Reading it here
+        // rather than trusting what the client sent is also what applies the
+        // drop rule in `turns_of`: a turn whose documents the caller can no
+        // longer open is not replayed into a new prompt.
+        Some(id) => ask_sessions::turns_of(db, id, req.org_id, user_id, standing)
+            .await
+            .map_err(db_err)?,
+        None => req
+            .history
+            .iter()
+            .rev()
+            .take(HISTORY_TURNS)
+            .rev()
+            .map(|t| Turn {
+                question: t.question.clone(),
+                answer: t.answer.clone(),
+                cited: t.cited.clone(),
+            })
+            .collect(),
+    })
+}
+
 /// The engine this deployment answers with, or the one that admits it cannot.
 ///
 /// Resolution can fail for ordinary reasons — an org with no workspace, a
@@ -373,25 +387,10 @@ async fn answering_engine(
     db: &DatabaseConnection,
     org_id: Uuid,
     caller: Uuid,
-    ports: &RuntimePorts,
+    workspaces: &Arc<dyn DocumentWorkspaces>,
     analytics: Arc<dyn AnalyticsRuns>,
 ) -> Box<dyn DocumentSearch> {
-    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: ports.compile_host.clone(),
-            dispatcher: ports.compile_dispatcher.clone(),
-            monitoring: ports.monitoring.clone(),
-            revisions: ports.compiled_revisions.clone(),
-            pool_ceiling: oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-            workspace_opener: ports.workspace_opener.clone(),
-            local_duckdb: ports.local_duckdb,
-            feature_flags: ports.feature_flags,
-            metric_usage: ports.metric_usage,
-        },
-    );
-    match DocumentAgent::resolve(db, org_id, caller, &host, analytics).await {
+    match DocumentAgent::resolve(db, org_id, caller, workspaces.as_ref(), analytics).await {
         Some(agent) => Box::new(agent),
         None => Box::new(PostgresSearch),
     }

@@ -146,6 +146,11 @@ mod publishing;
 mod workspace_ports {
     pub(crate) use oxy_server::workspace_ports::*;
 }
+/// `oxy-server`'s threads requester-context adapter (domain S3-3), under the
+/// name the threads fixtures use.
+mod requester_contexts {
+    pub(crate) use oxy_server::surface_contexts::threads::*;
+}
 #[cfg(feature = "dev-tools")]
 #[path = "../../../api-custom-apps/tests/integration/custom_app_functions_fixture.rs"]
 #[allow(dead_code)]

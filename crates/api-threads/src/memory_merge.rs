@@ -5,7 +5,7 @@
 //! port the merge runs through (`AnalyticsRuns::memory_merge`, depth
 //! agentic-4 B3), like the health-eval executor; `oxy-server`'s
 //! `drivers::driver_tasks` registers it. Each task rebuilds the context its triggering run
-//! was requested in ([`requester_platform`]), so the merge reads the agent and
+//! was requested in ([`RequesterContexts::platform`]), so the merge reads the agent and
 //! its model key as that user, and the note owner is that user.
 //!
 //! Up from `oxy-workspace-runtime`'s `memory_merge_executor` in depth E6
@@ -24,8 +24,7 @@ use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use oxy_workspace_runtime::queued_analytics::requester::requester_platform;
-use oxy_workspace_runtime::runtime_host::RuntimeHost;
+use crate::ports::RequesterContexts;
 
 /// How long a merge waits before its context is tried again (the workspace
 /// is not compiled on this node yet, or a lookup failed), and for how long in
@@ -35,8 +34,9 @@ const MAX_WAIT_SECS: u64 = 30 * 60;
 
 pub struct MemoryMergeExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the requester's context is built with (depth E3).
-    pub host: RuntimeHost,
+    /// What the requester's context is built through (domain S3-3;
+    /// `oxy-server`'s adapter over the workspace runtime).
+    pub requesters: Arc<dyn RequesterContexts>,
     /// The analytics driver port the merge runs through (depth agentic-4, B3).
     pub analytics: Arc<dyn AnalyticsRuns>,
 }
@@ -48,10 +48,10 @@ impl TaskExecutor for MemoryMergeExecutor {
         let (_event_tx, events) = mpsc::channel(1);
         let (outcome_tx, outcomes) = mpsc::channel(1);
         let db = self.db.clone();
-        let host = self.host.clone();
+        let requesters = self.requesters.clone();
         let analytics = self.analytics.clone();
         agentic_core::hub_task::spawn_with_hub(async move {
-            let outcome = merge(&db, &host, analytics.as_ref(), &request).await;
+            let outcome = merge(&db, requesters.as_ref(), analytics.as_ref(), &request).await;
             if outcome_tx.send(outcome).await.is_err() {
                 tracing::warn!("react memory merge: outcome dropped");
             }
@@ -79,7 +79,7 @@ fn request_of(spec: &TaskSpec) -> Result<MemoryMergeRequest, String> {
 /// is gone ends the task with nothing done: there is no one to merge as.
 async fn merge(
     db: &DatabaseConnection,
-    host: &RuntimeHost,
+    requesters: &dyn RequesterContexts,
     analytics: &dyn AnalyticsRuns,
     request: &MemoryMergeRequest,
 ) -> TaskOutcome {
@@ -93,13 +93,13 @@ async fn merge(
         Ok(None) => return skipped("source run gone"),
         Err(e) => return retry(format!("source run lookup failed: {e}")),
     };
-    let platform = match requester_platform(db, &run, host).await {
+    let platform = match requesters.platform(db, &run).await {
         Ok(Some(platform)) => platform,
         Ok(None) => return skipped("no requester"),
         Err(e) if e.is_transient() => return retry(e.to_string()),
         Err(e) => return TaskOutcome::Failed(format!("requester context: {e}")),
     };
-    match analytics.memory_merge(&platform, request).await {
+    match analytics.memory_merge(platform.as_ref(), request).await {
         Ok(outcome) => {
             if let MergeOutcome::Merged(r) = &outcome {
                 tracing::info!(before = r.before, after = r.after, "react memory merged");

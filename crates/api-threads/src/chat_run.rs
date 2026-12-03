@@ -54,16 +54,13 @@ use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use tracing::Instrument;
 
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::queued_analytics::requester::{
-    RequesterContextError, requester_context,
-};
-use oxy_workspace_runtime::runtime_host::RuntimeHost;
+use crate::ports::{RequesterContextError, RequesterContexts};
 
 pub struct ChatRunExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the requester's context is built with (depth E3).
-    pub host: RuntimeHost,
+    /// What the requester's context is built through (domain S3-3;
+    /// `oxy-server`'s adapter over the workspace runtime).
+    pub requesters: Arc<dyn RequesterContexts>,
     /// The analytics driver port the chat is started on, and whose execution
     /// stamp the attempt takes the run with (depth agentic-4, B3).
     pub analytics: Arc<dyn AnalyticsRuns>,
@@ -89,7 +86,7 @@ impl TaskExecutor for ChatRunExecutor {
             self.analytics.execution_stamp(),
             run_id,
             |run| async move {
-                prepare(&self.db, &run, &self.host)
+                prepare(&self.db, &run, self.requesters.as_ref())
                     .await
                     .map_err(|e| unprepared(run_id, e))
             },
@@ -107,7 +104,7 @@ impl ChatRunExecutor {
             chat,
             context,
         } = prepared;
-        let start = chat_start(&chat, Arc::new(context), run_id.clone());
+        let start = chat_start(&chat, context, run_id.clone());
         // Awaited here, in this attempt's future: the port spawns nothing
         // before it returns. Boxed: the start's future is a large one, and
         // this runs on a driver task's stack beside the claim loop's.
@@ -147,7 +144,7 @@ pub struct PreparedChat {
     pub run_id: String,
     pub chat: ChatStart,
     /// Built for the requester: their id as subject, at their recorded role.
-    pub context: OxyProjectContext,
+    pub context: Arc<dyn PlatformContext>,
 }
 
 /// Why a claimed chat run could not be prepared.
@@ -165,7 +162,7 @@ pub enum PrepareError {
 pub async fn prepare(
     db: &DatabaseConnection,
     run: &run::Model,
-    host: &RuntimeHost,
+    requesters: &dyn RequesterContexts,
 ) -> Result<PreparedChat, PrepareError> {
     let chat = ChatStart::from_run(run).map_err(PrepareError::NotAChat)?;
     let requester = Requester::recorded(run.metadata.as_ref())
@@ -175,7 +172,7 @@ pub async fn prepare(
                 "the run records no requester, so there is nobody to run it as".to_string(),
             )
         })?;
-    let context = requester_context(db, run.workspace_id, &requester, host).await?;
+    let context = requesters.context(db, run.workspace_id, &requester).await?;
     Ok(PreparedChat {
         run_id: run.id.clone(),
         chat,
