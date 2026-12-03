@@ -19,9 +19,12 @@ test-fixtures = ["dep:duckdb"]
 # the run and queue rows through (domain R7); and, in the in-source DB tests, a
 # held run queued as a task spec.
 agentic-core = { workspace = true }
-# `sql-rules`: an Airhouse migration file's DDL rules (`app_migrations::airhouse_rules`,
-# domain CA3).
-airhouse = { workspace = true, features = ["tenant", "sql-rules"] }
+# `tenant`: the usage sink's per-tenant clients (`usage_airhouse`), until the
+# sink moves behind its port.
+airhouse = { workspace = true, features = ["tenant"] }
+# The kernel SQL rules: an Airhouse migration file's DDL rules
+# (`app_migrations::airhouse_rules`) and the event-table read check (domain A1).
+oxy-sql-rules = { workspace = true }
 # The enforcement port: every authorization read this crate makes goes through
 # the caller's enforcer (`caller.authz()`), and the role caps (C3b).
 contracts-authz = { workspace = true }

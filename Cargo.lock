@@ -10663,6 +10663,7 @@ dependencies = [
  "oxy-platform",
  "oxy-server-authz",
  "oxy-shared",
+ "oxy-sql-rules",
  "oxy-telemetry",
  "oxy-test-utils",
  "parking_lot 0.13.0",

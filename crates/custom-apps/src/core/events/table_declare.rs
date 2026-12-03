@@ -11,11 +11,11 @@
 //!   function that declares the `airhouse` capability.
 
 use crate::events::table::{TableRef, function_table_watches};
-use airhouse::app_schema::is_environment_schema;
+use oxy_sql_rules::app_schema::is_environment_schema;
 use serde_json::Value;
 
 /// Whether the app's own `ctx.airhouse.query` could read `table`: the same
-/// `airhouse::sql_rules` read check, on the `SELECT` the platform would send.
+/// `oxy_sql_rules::sql_rules` read check, on the `SELECT` the platform would send.
 /// DuckLake's internal schemas (`__ducklake_metadata_*`), `information_schema`
 /// and any other the rules refuse are therefore refused here too, without a
 /// list kept in step by hand. Run at publish and again before every read.
@@ -26,7 +26,7 @@ pub fn check_readable(table: &TableRef) -> Result<(), String> {
         table.schema.replace('"', "\"\""),
         table.table.replace('"', "\"\"")
     );
-    airhouse::sql_rules::check(&sql, &table.schema, airhouse::sql_rules::Access::Read)
+    oxy_sql_rules::sql_rules::check(&sql, &table.schema, oxy_sql_rules::sql_rules::Access::Read)
         .map(|_| ())
         .map_err(|e| {
             format!(

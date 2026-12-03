@@ -1,7 +1,7 @@
 //! What an Airhouse migration file is held to: the app's own schema (the one
 //! `ctx.airhouse` writes) and DuckLake's DDL rules.
 
-use airhouse::sql_rules::{self, Access};
+use oxy_sql_rules::sql_rules::{self, Access};
 
 use super::types::{DeclaredMigration, MigrationError};
 
