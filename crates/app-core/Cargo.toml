@@ -42,12 +42,14 @@ oxy-observability = { workspace = true }
 agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 
-# `function_seam`: the custom-app function seam traits name it. Already in
-# this crate's graph through `oxy`.
+# `AppState::local_duckdb` and the sub-states that carry it
+# (`agentic_connector::LocalDuckDb`). `function_seam` names the connector
+# contract from agentic-core since domain S2-a.
 agentic-connector = { workspace = true }
 
-# `AppState::agentic_state` (`agentic_state::AgenticState`) and
-# `function_seam`'s `StartAirwayRequest`.
+# `AppState::agentic_state` (`agentic_state::AgenticState`), the compile
+# dispatcher, `listener` and `seams`' `TaskExecutor`. (`function_seam`'s
+# `StartAirwayRequest` is agentic-core's since domain S2-a.)
 agentic-runtime = { workspace = true }
 
 # (`notifications`, `widgets` and `audience` left for `oxy-notifications` in

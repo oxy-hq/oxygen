@@ -61,7 +61,7 @@ pub type FunctionResponse<'a> = Pin<Box<dyn Future<Output = Response> + Send + '
 pub trait FunctionQueryExecutor: Send + Sync {
     async fn execute(
         &self,
-        connector: Arc<dyn agentic_connector::DatabaseConnector>,
+        connector: Arc<dyn agentic_core::connector::DatabaseConnector>,
         sql: &str,
         max_rows: usize,
     ) -> Result<Vec<serde_json::Value>, String>;
@@ -125,7 +125,7 @@ pub trait FunctionProjectContext: Send + Sync {
     async fn build_connector_for(
         &self,
         db_name: &str,
-    ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, oxy_shared::errors::OxyError>;
+    ) -> Result<Arc<dyn agentic_core::connector::DatabaseConnector>, oxy_shared::errors::OxyError>;
 
     /// The Airhouse connection `ctx.airhouse` writes an app's own facts through:
     /// minted for the app whoever invoked it, and asked to be confined to
@@ -134,7 +134,7 @@ pub trait FunctionProjectContext: Send + Sync {
         &self,
         app_slug: &str,
         schema: &str,
-    ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, oxy_shared::errors::OxyError>;
+    ) -> Result<Arc<dyn agentic_core::connector::DatabaseConnector>, oxy_shared::errors::OxyError>;
 
     /// An unscoped Reader for the app, which `ctx.airhouse.query` reads on
     /// under the `snapshot` mode: Airhouse refuses time travel on a
@@ -144,7 +144,8 @@ pub trait FunctionProjectContext: Send + Sync {
         &self,
         app_slug: &str,
         schema: &str,
-    ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, oxy_shared::errors::OxyError> {
+    ) -> Result<Arc<dyn agentic_core::connector::DatabaseConnector>, oxy_shared::errors::OxyError>
+    {
         let _ = (app_slug, schema);
         Err(oxy_shared::errors::OxyError::ConfigurationError(
             "ctx.airhouse: this context cannot mint an app Reader".into(),
@@ -155,7 +156,7 @@ pub trait FunctionProjectContext: Send + Sync {
     async fn start_airway_seed(
         &self,
         db: &sea_orm::DatabaseConnection,
-        request: agentic_runtime::airway_request::StartAirwayRequest,
+        request: agentic_core::airway_request::StartAirwayRequest,
     ) -> Result<String, String>;
 
     /// Queue a decision run as the app `start` names (`ctx.math.simulate` /

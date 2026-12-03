@@ -181,16 +181,6 @@ pub async fn take(db: &DatabaseConnection, key: &str, limit: u64, window: Durati
     take_at(db, key, limit, window, Utc::now()).await
 }
 
-/// [`take`] on the process's pooled connection, for a limiter that has no
-/// `db` of its own at hand. No connection is the same fail-open as a refused
-/// statement, counted and logged the same way.
-pub async fn take_with_default_db(key: &str, limit: u64, window: Duration) -> Decision {
-    match oxy_platform::db::establish_connection().await {
-        Ok(db) => take(&db, key, limit, window).await,
-        Err(e) => fail_open(key, "connect", &e),
-    }
-}
-
 /// [`take`] at an explicit `now`.
 pub async fn take_at(
     db: &DatabaseConnection,
