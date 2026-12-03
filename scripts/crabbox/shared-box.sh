@@ -9,7 +9,8 @@
 #   shared-box.sh warm <slots> [<cmd...>]                            build the tree `rjust warm-seed` staged in
 #                                                                     /work/rjust/seed-src in $BASE (default cmd:
 #                                                                     just test-build), so new directories seed warm
-#                                                                     (RJUST_WARM_SWEEP=1: then delete the units it did not read)
+#                                                                     and delete what it did not use (RJUST_WARM_SWEEP, on
+#                                                                     unless 0)
 #   shared-box.sh seed-commit                                         the commit a warm last built or tried in $BASE
 #   shared-box.sh forget <dir>                                        remove a worktree directory (rjust forget)
 #   shared-box.sh gc <budget-gb> <max-days>                           remove idle directories of worktrees no longer
@@ -316,14 +317,33 @@ warm_once() {
   publish_settled
 }
 
-# --- the sweep (RJUST_WARM_SWEEP=1): delete the build units the warm build did not read -----------------
-# Cargo never deletes a superseded unit: an old test binary's hash, an old dependency version. cargo-sweep
-# would, but 0.8.0 looks for target/debug/.fingerprint, which cargo 1.100's layout
-# (target/debug/build/<pkg>/<hash>/{out,fingerprint}) does not have, so it cleans nothing. This applies
-# its rule to that layout: a unit is live when the build read a file in its fingerprint/ after the stamp,
-# by atime. /work is mounted noatime (prepare-workdir.sh), so sweep_stamp remounts it strictatime,lazytime
-# and checks that a second read moves the atime (relatime moves it only once a day). Fails closed: no
-# stamp, no sweep. incremental/ is left alone; the atime of a fresh unit's session does not move.
+# --- the sweep: delete what the warm build did not use (RJUST_WARM_SWEEP, on unless 0) ------------------
+# Cargo never deletes a superseded unit: an old test binary's hash, an old dependency version. Each warm at
+# a new main left the last one's behind, and new worktrees clone the whole seed: on 2026-12-03 it grew from
+# 75 to 103 GiB in a day (69 GiB build/, 34 GiB incremental/; build/oxy-server alone held 53 hashes, 21 GiB).
+# The settled copy needs only the latest build's outputs. cargo-sweep would do this, but 0.8.0 looks for
+# target/debug/.fingerprint, which cargo 1.100's layout (target/debug/build/<pkg>/<hash>/{out,fingerprint};
+# no deps/ or .fingerprint/ at all) does not have, so it cleans nothing.
+# How a build records use, per directory:
+#   - build/<pkg>/<hash>: cargo READS a fresh unit's fingerprint/ files to decide it is fresh and writes
+#     nothing, so a unit the build needed but did not rebuild keeps its old mtime. mtime would delete
+#     every fresh unit; the read is the only mark. So a unit is live when a file in its fingerprint/ was
+#     read after the stamp, by atime. /work is mounted noatime (prepare-workdir.sh), so sweep_stamp
+#     remounts it strictatime,lazytime and checks that a second read moves the atime (relatime moves it
+#     only once a day). Fails closed: no stamp, no sweep.
+#   - incremental/<crate>-<hash>: rustc alone touches it, and only when it compiles that crate (a new
+#     session directory moves the directory's mtime); for a fresh unit nothing reads it, and its name
+#     (rustc's StableCrateId) cannot be tied to a unit's hash. Each warm at a new main makes new ones
+#     (build/oxy-server had 53 hashes, incremental/ 15 oxy_server-* of about 200 MB each). Names are not
+#     unique per target: the `oxy` lib (crates/core) and the `oxy` bin (crates/server) share one, every
+#     build script is `build_script_build`, every integration test binary `integration`. So per name, as
+#     pack-cache.sh prunes: count the workspace targets with that name (cargo metadata --no-deps; a lib or
+#     bin twice, for its test build), and always keep that many newest directories. Beyond those, one goes
+#     when it was written before the stamp and more than RJUST_SWEEP_INCR_WINDOW seconds (default 1800,
+#     longer than a warm build) before the name's newest: an earlier main's. A name no workspace target
+#     has is left alone, and without cargo metadata no incremental directory is swept. Deleting one never
+#     makes cargo rebuild anything (fingerprints do not name it); at worst the next edit of that crate
+#     compiles it from scratch, once.
 
 atime_tracks() {
   local f=$RJ_ROOT/atime-probe a1 a2
@@ -336,7 +356,7 @@ atime_tracks() {
 
 # Prints the stamp (epoch seconds) when the sweep is on and /work records reads, else nothing.
 sweep_stamp() {
-  [ "${RJUST_WARM_SWEEP:-0}" = 1 ] || return 0
+  [ "${RJUST_WARM_SWEEP:-1}" != 0 ] || return 0
   if ! atime_tracks && ! { sudo mount -o remount,strictatime,lazytime /work && atime_tracks; }; then
     echo "rjust (box): /work does not record reads; not sweeping this round" >&2
     return 0
@@ -350,12 +370,26 @@ sweep_stamp() {
 sweep_units() {
   local stamp=$1 before
   [ -n "$stamp" ] || return 0
-  before=$(df -B1M --output=used /work | tail -1)
-  python3 - "$BASE/target/debug/build" "$stamp" <<'SWEEP'
-import os, shutil, sys
-build, stamp = sys.argv[1], float(sys.argv[2])
-swept = kept = 0
-for pkg in os.listdir(build):
+  before=$(df -B1M --output=used "$BASE" | tail -1)
+  local meta=$RJ_ROOT/sweep-metadata.json
+  (cd "$BASE" && cargo metadata --no-deps --format-version 1 --offline) >"$meta" 2>/dev/null || rm -f "$meta"
+  python3 - "$BASE/target/debug" "$stamp" "$meta" <<'SWEEP'
+import collections, json, os, shutil, sys
+debug, stamp, meta = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+build, incr = os.path.join(debug, "build"), os.path.join(debug, "incremental")
+
+def size(path):
+    total = 0
+    for root, _, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+swept = kept = freed = 0
+for pkg in sorted(os.listdir(build)) if os.path.isdir(build) else []:
     pdir = os.path.join(build, pkg)
     for h in os.listdir(pdir) if os.path.isdir(pdir) else []:
         fp = os.path.join(pdir, h, "fingerprint")
@@ -363,11 +397,54 @@ for pkg in os.listdir(build):
         if not names or max(os.stat(os.path.join(fp, x)).st_atime for x in names) >= stamp:
             kept += 1
             continue
+        freed += size(os.path.join(pdir, h))
         shutil.rmtree(os.path.join(pdir, h))
         swept += 1
-print(f"rjust (box): swept {swept} build units the warm build did not read, kept {kept}")
+print(f"rjust (box): swept {swept} build units the warm build did not read ({freed / 2**30:.1f} GiB), kept {kept}")
+
+def touched(d):
+    """When rustc last wrote into an incremental directory: its own mtime or a session's inside it."""
+    t = os.stat(d).st_mtime
+    for s in os.listdir(d):
+        try:
+            t = max(t, os.stat(os.path.join(d, s)).st_mtime)
+        except OSError:
+            pass
+    return t
+
+window = float(os.environ.get("RJUST_SWEEP_INCR_WINDOW", "1800"))
+targets = collections.Counter()
+try:
+    for p in json.load(open(meta))["packages"]:
+        for t in p["targets"]:
+            if "custom-build" in t["kind"]:
+                targets["build_script_build"] += 1
+                continue
+            twice = t.get("test", True) and any(k in ("lib", "rlib", "proc-macro", "bin") for k in t["kind"])
+            targets[t["name"].replace("-", "_")] += 2 if twice else 1
+except (OSError, ValueError, KeyError):
+    print("rjust (box): no cargo metadata for the workspace; not sweeping incremental/")
+    incr = None
+by_crate = {}
+for name in os.listdir(incr) if incr and os.path.isdir(incr) else []:
+    d = os.path.join(incr, name)
+    if os.path.isdir(d) and "-" in name:
+        by_crate.setdefault(name.rsplit("-", 1)[0], []).append((touched(d), d))
+swept = kept = freed = 0
+for crate, dirs in by_crate.items():
+    dirs.sort(reverse=True)
+    newest, keep = dirs[0][0], targets[crate]
+    for i, (t, d) in enumerate(dirs):
+        if keep and i >= keep and t < stamp and t < newest - window:
+            freed += size(d)
+            shutil.rmtree(d)
+            swept += 1
+        else:
+            kept += 1
+print(f"rjust (box): swept {swept} incremental caches older than their crate's newest build ({freed / 2**30:.1f} GiB), kept {kept}")
 SWEEP
-  echo "rjust (box): the sweep freed $(((before - $(df -B1M --output=used /work | tail -1)) / 1024)) GiB on /work"
+  # Less than the sweep's own count while the settled copy and worktree clones still share those extents.
+  echo "rjust (box): the sweep freed $(((before - $(df -B1M --output=used "$BASE" | tail -1)) / 1024)) GiB on /work"
 }
 
 # crates/server embeds web-app/dist (include_dir!, through crates/server/dist), and its static_assets
@@ -416,7 +493,7 @@ hold_dir() {
   # gc or forget may have renamed this directory away while this waited for the lock.
   [ "$(stat -c %i .)" = "$(stat -c %i "$dir" 2>/dev/null)" ] || die "$dir was removed by rjust forget or gc while this waited; run again"
   touch "$LAST_RUN"
-  [ -d target/debug/build ] || gc "${RJUST_DISK_BUDGET_GB:-300}" "${RJUST_IDLE_DAYS:-3}" "$dir" ||
+  [ -d target/debug/build ] || gc "${RJUST_DISK_BUDGET_GB:-auto}" "${RJUST_IDLE_DAYS:-3}" "$dir" ||
     die "not seeding $dir: the disk is over budget (above)"
 }
 
@@ -487,6 +564,16 @@ forget() {
   evict "$dir" "rjust forget"
 }
 
+# disk_budget_gb <budget>: a number as it is; "auto" scales with the disk, 68% of /work's size. That was
+# the fixed 300 GB of an m9gd.2xlarge's 442 GB; a c9gd.4xlarge's 950 GB gets about 645 rather than
+# refusing new directories with half its disk free (2026-12-03: 329 of 300 used on a 442 GB box).
+disk_budget_gb() {
+  case $1 in
+    auto) echo $(($(df -BG --output=size /work | tail -1 | tr -dc 0-9) * 68 / 100)) ;;
+    *) echo "$1" ;;
+  esac
+}
+
 # gc <budget-gb> <max-days> [<keep>]: removes only directories whose worktree no longer exists on the
 # laptop (RJUST_LIVE_DIRS, the directory names of every worktree rjust's repository has, sent by rjust)
 # and whose last recipe ran at least RJUST_GC_MIN_IDLE_HOURS ago (default 2): first any idle longer than
@@ -495,7 +582,8 @@ forget() {
 # an agent's active slot between two of its recipes. Without RJUST_LIVE_DIRS every directory counts as
 # live. Fails (exit 1) when /work is still over budget, so run() refuses to seed rather than fill the disk.
 gc() {
-  local budget=$1 days=$2 keep=${3:-} min_idle=$((${RJUST_GC_MIN_IDLE_HOURS:-2} * 3600)) used d age
+  local budget days=$2 keep=${3:-} min_idle=$((${RJUST_GC_MIN_IDLE_HOURS:-2} * 3600)) used d age
+  budget=$(disk_budget_gb "$1")
   [ -d "$WT_ROOT" ] || return 0
   rm -rf "$WT_ROOT"/.gone-*   # an interrupted evict's leftovers; nothing uses a .gone- directory
   while read -r age d; do
@@ -593,6 +681,7 @@ case $cmd in
   warm) warm "$@" ;;
   seed-commit) seed_commit ;;
   warm-held) warm_held "$@" ;;
+  sweep-units) sweep_units "$@" ;;   # the sweep alone, on $BASE (shared-box.test.py)
   seed-dir) cd "${1:?usage: shared-box.sh seed-dir <dir>}" && mkdir -p target && seed ;;   # run's seeding alone (shared-box.test.py)
   fixed-path) in_fixed_path "$@" ;;
   fixed-path-inner) fixed_path_inner "$@" ;;

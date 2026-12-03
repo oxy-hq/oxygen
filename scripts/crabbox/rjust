@@ -21,7 +21,8 @@
 #   RJUST_MIN_FREE_GB=<n>      warn when the box's build disk has less free (default 60)
 #   RJUST_DISK_BUDGET_GB=<n>   before seeding a new directory, remove the least recently built directories
 #                              of worktrees not in use (gone, or released slots) while /work uses more; refuse
-#                              to seed when still over it (default 300, of a 442 GB disk)
+#                              to seed when still over it (default auto: 68% of /work, which was 300 of the
+#                              m9gd.2xlarge's 442 GB and is about 645 of a c9gd.4xlarge's 950)
 #   RJUST_IDLE_DAYS=<n>        ... and any such directory no recipe ran in for this many days (default 3)
 #   RJUST_GC_MIN_IDLE_HOURS=<n>  never remove a directory whose last recipe ran within this (default 2)
 #   RJUST_LEASE_FROM_WORKTREE=1  lease even when this worktree's crabbox scripts differ from origin/main's
@@ -29,8 +30,9 @@
 #   RJUST_WARM_SEED=<n>        after each recipe, warm the seed in the background when origin/main is
 #                              n or more merges past it (default 1; 0 never, and warm-seed by hand still works)
 #   RJUST_WARM_RECIPE=<recipe> what warm-seed builds in the seed (default test-build)
-#   RJUST_WARM_SWEEP=1         after a warm build, delete the seed's build units it did not read; remounts
-#                              the box's /work strictatime to see reads (default 0; see shared-box.sh)
+#   RJUST_WARM_SWEEP=<0|1>     after a warm build, delete the seed's build units and incremental caches it did
+#                              not use (default 1; shared-box.sh, "the sweep"). Remounts the box's /work
+#                              strictatime,lazytime to see reads
 set -euo pipefail
 
 crabbox_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -67,7 +69,7 @@ live_dirs=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{p=subs
     fi
     printf '%s-%s ' "$(basename "$p" | sanitize)" "$(printf '%s' "$p" | shasum -a 256 | cut -c1-8)"
   done)
-gc_env="env RJUST_DISK_BUDGET_GB=$(printf %q "${RJUST_DISK_BUDGET_GB:-300}") RJUST_IDLE_DAYS=$(printf %q "${RJUST_IDLE_DAYS:-3}") RJUST_GC_MIN_IDLE_HOURS=$(printf %q "${RJUST_GC_MIN_IDLE_HOURS:-2}")"
+gc_env="env RJUST_DISK_BUDGET_GB=$(printf %q "${RJUST_DISK_BUDGET_GB:-auto}") RJUST_IDLE_DAYS=$(printf %q "${RJUST_IDLE_DAYS:-3}") RJUST_GC_MIN_IDLE_HOURS=$(printf %q "${RJUST_GC_MIN_IDLE_HOURS:-2}")"
 # Not sent when git cannot list them: the box then counts every directory as live.
 [ -z "$live_dirs" ] || gc_env="$gc_env RJUST_LIVE_DIRS=$(printf %q "$live_dirs")"
 
@@ -320,7 +322,7 @@ warm_seed() {
   rm -rf "$tmp"
   log "staged ${commit:0:9} for the seed in $((SECONDS - start))s"
   # RJUST_WARM_RECIPE is split into words on the box: a recipe and its arguments.
-  warm_cmd="env RJUST_WARM_SWEEP=$(q "${RJUST_WARM_SWEEP:-0}") bash $box_script warm $(q "$slots") just ${RJUST_WARM_RECIPE:-test-build}"
+  warm_cmd="env RJUST_WARM_SWEEP=$(q "${RJUST_WARM_SWEEP:-1}") bash $box_script warm $(q "$slots") just ${RJUST_WARM_RECIPE:-test-build}"
   if [ "$background" = 1 ]; then
     box_ssh "setsid nohup $warm_cmd >>~/.rjust/warm.log 2>&1 </dev/null &"
     log "warming the seed on the box in the background (log: ~/.rjust/warm.log on the box)"

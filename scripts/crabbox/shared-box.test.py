@@ -13,6 +13,7 @@ on XFS; this runs every case on a loop-mounted XFS, as the box's /work is:
 """
 
 import fcntl
+import json
 import os
 import shutil
 import subprocess
@@ -165,6 +166,103 @@ class SeedLocks(unittest.TestCase):
         self.assertLess(time.time() - start, BUILD_SECONDS, "the recipe must take the free slot at once")
         w.communicate(timeout=30)
 
+
+def stub_bin(tmp, stubs):
+    """A directory of executable stubs, put first on PATH: {name: bash body}."""
+    d = os.path.join(tmp, "bin")
+    os.makedirs(d, exist_ok=True)
+    for name, body in stubs.items():
+        with open(os.path.join(d, name), "w") as f:
+            f.write("#!/usr/bin/env bash\n" + body + "\n")
+        os.chmod(os.path.join(d, name), 0o755)
+    return d
+
+
+class Sweep(unittest.TestCase):
+    """shared-box.sh "the sweep": what a warm build did not use goes; everything it used stays."""
+    STAMP, OLD, NEW = 1_000_000, 900_000, 1_100_000
+    # Two targets share the name oxy, a lib (crates/core) and a bin (crates/server); each counts twice for its
+    # test build, so oxy has 4 live directories and oxy_server 2.
+    META = {"packages": [
+        {"targets": [{"name": "oxy-server", "kind": ["lib"]}, {"name": "oxy", "kind": ["bin"]},
+                     {"name": "build-script-build", "kind": ["custom-build"]}]},
+        {"targets": [{"name": "oxy", "kind": ["lib"]}]},
+        {"targets": [{"name": "oxy_auth", "kind": ["lib"]}]},
+        {"targets": [{"name": "serde", "kind": ["lib"]}]}]}
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.base = os.path.join(self.tmp, "base")
+        self.debug = os.path.join(self.base, "target/debug")
+        os.makedirs(os.path.join(self.tmp, "rj"))
+        with open(os.path.join(self.tmp, "meta.json"), "w") as f:
+            json.dump(self.META, f)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def unit(self, pkg, h, atime):
+        fp = os.path.join(self.debug, "build", pkg, h, "fingerprint")
+        os.makedirs(fp)
+        os.makedirs(os.path.join(self.debug, "build", pkg, h, "out"))
+        f = os.path.join(fp, "lib-" + pkg)
+        open(f, "w").close()
+        os.utime(f, (atime, self.OLD))   # mtime old in every case: a fresh unit is read, not written
+
+    def incr(self, name, mtime):
+        d = os.path.join(self.debug, "incremental", name)
+        os.makedirs(os.path.join(d, "s-session"))
+        os.utime(os.path.join(d, "s-session"), (mtime, mtime))
+        os.utime(d, (mtime, mtime))
+
+    def sweep(self):
+        cargo = stub_bin(self.tmp, {"cargo": "cat " + os.path.join(self.tmp, "meta.json")})
+        r = subprocess.run(["bash", os.path.join(REPO, "scripts/crabbox/shared-box.sh"), "sweep-units",
+                            str(self.STAMP)],
+                           env=dict(os.environ, HOME=self.tmp, RJUST_BOX_BASE=self.base,
+                                    PATH=cargo + ":" + os.environ["PATH"], RJUST_BOX_RJ_ROOT=os.path.join(self.tmp, "rj")),
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def left(self, sub):
+        return sorted(os.listdir(os.path.join(self.debug, sub)))
+
+    def test_build_units_go_by_what_the_build_read(self):
+        self.unit("oxy-server", "aaaa", self.NEW)   # rebuilt or fresh: read by this build
+        self.unit("oxy-server", "bbbb", self.OLD)   # an earlier main's hash
+        self.unit("serde", "cccc", self.NEW)        # fresh: read, never written
+        self.assertIn("swept 1 build units", self.sweep())
+        self.assertEqual(self.left("build/oxy-server"), ["aaaa"])
+        self.assertEqual(self.left("build/serde"), ["cccc"])
+
+    def test_incremental_keeps_one_per_target_and_its_last_build(self):
+        old, new = self.OLD, self.NEW
+        self.incr("oxy_server-new1", new)       # compiled into by this build
+        self.incr("oxy_server-old1", old)       # its lib test's: two targets have the name, so kept
+        self.incr("oxy_server-old2", old - 7200)  # a third, from an earlier main: swept
+        self.incr("serde-only1", old)           # not compiled this time: kept, so its next edit is incremental
+        self.incr("oxy_auth-lib1", old)         # not compiled this time; its last build wrote both,
+        self.incr("oxy_auth-test1", old - 600)  # ten minutes apart: kept
+        self.incr("oxy_auth-prev1", old - 7200)  # an earlier main's: swept
+        self.incr("oxy-bin1", new)              # only the bin was rebuilt ...
+        self.incr("oxy-bintest1", new)
+        self.incr("oxy-lib1", old)              # ... so the lib's two, hours older, stay
+        self.incr("oxy-libtest1", old)
+        self.incr("oxy-prev1", old - 7200)      # a fifth, one more than the targets: swept
+        self.incr("vendored_dep-x1", old - 7200)  # no workspace target has this name: left alone
+        self.assertIn("swept 3 incremental caches", self.sweep())
+        self.assertEqual(self.left("incremental"), [
+            "oxy-bin1", "oxy-bintest1", "oxy-lib1", "oxy-libtest1", "oxy_auth-lib1", "oxy_auth-test1",
+            "oxy_server-new1", "oxy_server-old1", "serde-only1", "vendored_dep-x1"])
+
+    def test_without_cargo_metadata_no_incremental_cache_goes(self):
+        with open(os.path.join(self.tmp, "meta.json"), "w") as f:
+            f.write("{}")
+        self.incr("oxy-new1", self.NEW)
+        self.incr("oxy-prev1", self.OLD - 7200)
+        self.assertIn("not sweeping incremental", self.sweep())
+        self.assertEqual(self.left("incremental"), ["oxy-new1", "oxy-prev1"])
 
 if __name__ == "__main__":
     unittest.main()
