@@ -298,8 +298,10 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 ```
 
 `rjust` leases the box with `up.sh --no-app` the first time, syncs the worktree into its own directory
-on the box (`/work/wt/<worktree>-<hash8>`), seeds that directory from the build cache by hardlink on its
-first run, and runs the recipe there under the build lease (2 slots). Output streams back and `rjust`
+on the box (`/work/wt/<worktree>-<hash8>`), seeds that directory on its first run with a copy-on-write
+clone of the box's build cache (incremental caches included), and runs the recipe there under the build
+lease (2 slots), at the cache's own path so the clone's incremental caches apply. `just wt-release`
+removes the slot's directory from the box, and idle directories are removed when the disk is over budget. Output streams back and `rjust`
 exits with the recipe's exit code. It does not run the app, and it never uses `crabbox run`, so do not
 point `crabbox run` or `rebuild-app.sh` at the shared box. The worktree directories go with the box;
 the next `rjust` leases a new one and seeds again. How it works, what it measured and what it does not

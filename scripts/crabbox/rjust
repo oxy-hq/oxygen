@@ -5,6 +5,7 @@
 #   scripts/crabbox/rjust unit oxy-auth          # any just recipe and its arguments
 #   scripts/crabbox/rjust status                 # slots, queue, worktree directories, disk, memory
 #   scripts/crabbox/rjust down                   # stop the box (down.sh, from the claim checkout)
+#   scripts/crabbox/rjust forget                 # remove this worktree's directory from the box
 #   scripts/crabbox/rjust warm-seed [<ref>]      # build origin/main (or <ref>) in the box's seed, so
 #                                                # new worktree directories start from it (see below)
 #
@@ -18,6 +19,9 @@
 #   RJUST_SLUG=<slug>          the box (default: <user>-shared)
 #   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default 2; the crabbox skill says why)
 #   RJUST_MIN_FREE_GB=<n>      warn when the box's build disk has less free (default 60)
+#   RJUST_DISK_BUDGET_GB=<n>   before seeding a new directory, remove the least recently built worktree
+#                              directories while /work uses more than this (default 120)
+#   RJUST_IDLE_DAYS=<n>        ... and any directory no recipe ran in for this many days (default 3)
 #   RJUST_DRY_RUN=1            print the sync and run commands, touch nothing
 #   RJUST_WARM_SEED=<n>        after each recipe, warm the seed in the background when origin/main is
 #                              n or more merges past it (default 0: never; warm-seed by hand still works)
@@ -45,6 +49,7 @@ state=${XDG_CACHE_HOME:-$HOME/.cache}/rjust/$slug
 slots=${RJUST_BUILD_SLOTS:-2}
 min_free_gb=${RJUST_MIN_FREE_GB:-60}
 dry=${RJUST_DRY_RUN:-0}
+gc_env="env RJUST_DISK_BUDGET_GB=$(printf %q "${RJUST_DISK_BUDGET_GB:-120}") RJUST_IDLE_DAYS=$(printf %q "${RJUST_IDLE_DAYS:-3}")"
 
 cd "$root"
 # shellcheck source=scripts/crabbox/lib.sh
@@ -166,12 +171,19 @@ push_git_deps() {
   COPYFILE_DISABLE=1 tar -C "$cargo_home" -czf - "${dirs[@]}" | box_ssh 'mkdir -p ~/.cargo && tar -xzf - -C ~/.cargo'
 }
 
-upload_box_script() { box_ssh 'mkdir -p ~/.rjust && cat >~/.rjust/shared-box.sh' <"$crabbox_dir/shared-box.sh"; }
+# Content-addressed, so a box script that is running (a recipe at the fixed path re-runs it) is never
+# overwritten by another worktree's rjust carrying another version. Written to a temporary name, then
+# renamed, so nobody runs a half-written copy.
+# shellcheck disable=SC2088  # the tilde is for the box's shell, which expands it
+box_script="~/.rjust/shared-box-$(shasum -a 256 "$crabbox_dir/shared-box.sh" | cut -c1-12).sh"
+upload_box_script() {
+  box_ssh "mkdir -p ~/.rjust && [ -s $box_script ] || { cat >$box_script.\$\$ && mv $box_script.\$\$ $box_script; }" <"$crabbox_dir/shared-box.sh"
+}
 
 prepare() {
   local rc=0
   # shellcheck disable=SC2046  # word splitting is the point: "<repo> <rev>" pairs become arguments
-  box_ssh "bash ~/.rjust/shared-box.sh prepare $(q "$remote_dir") $(private_git_revs | tr '\n' ' ')" || rc=$?
+  box_ssh "bash $box_script prepare $(q "$remote_dir") $(private_git_revs | tr '\n' ' ')" || rc=$?
   case $rc in
     0) ;;
     3) push_git_deps ;;
@@ -184,7 +196,7 @@ sync_cmd() {
 }
 run_cmd() {
   echo "$state/ssh" "$(cat "$state/dest" 2>/dev/null || echo '<user@box>')" \
-    "bash ~/.rjust/shared-box.sh run $(q "$remote_dir" "${rel:-.}" "$slots" "$min_free_gb") -- $(q just "$@")"
+    "$gc_env bash $box_script run $(q "$remote_dir" "${rel:-.}" "$slots" "$min_free_gb") -- $(q just "$@")"
 }
 
 # --- the seed: /work/oxygen-internal, which new worktree directories are seeded from ------------------
@@ -207,7 +219,7 @@ warm_seed() {
   # That tree's private git dependencies must be on the box too.
   revs=$(cd "$tmp" && private_git_revs | tr '\n' ' ')
   # shellcheck disable=SC2086  # "<repo> <rev>" pairs become arguments
-  box_ssh "bash ~/.rjust/shared-box.sh prepare /work/rjust/seed-src $revs" || rc=$?
+  box_ssh "bash $box_script prepare /work/rjust/seed-src $revs" || rc=$?
   case $rc in
     0) ;;
     3) (cd "$tmp" && push_git_deps) ;;
@@ -219,7 +231,7 @@ warm_seed() {
   rm -rf "$tmp"
   log "staged ${commit:0:9} for the seed in $((SECONDS - start))s"
   # RJUST_WARM_RECIPE is split into words on the box: a recipe and its arguments.
-  warm_cmd="env RJUST_WARM_SWEEP=$(q "${RJUST_WARM_SWEEP:-0}") bash ~/.rjust/shared-box.sh warm $(q "$slots") just ${RJUST_WARM_RECIPE:-test-build}"
+  warm_cmd="env RJUST_WARM_SWEEP=$(q "${RJUST_WARM_SWEEP:-0}") bash $box_script warm $(q "$slots") just ${RJUST_WARM_RECIPE:-test-build}"
   if [ "$background" = 1 ]; then
     box_ssh "setsid nohup $warm_cmd >>~/.rjust/warm.log 2>&1 </dev/null &"
     log "warming the seed on the box in the background (log: ~/.rjust/warm.log on the box)"
@@ -239,7 +251,7 @@ warm_seed() {
 auto_warm_seed() {
   local built behind=9999
   git fetch --quiet origin main || return 0
-  built=$(box_ssh "bash ~/.rjust/shared-box.sh seed-commit") || return 0
+  built=$(box_ssh "bash $box_script seed-commit") || return 0
   [ -z "$built" ] || behind=$(git rev-list --first-parent --count "$built..origin/main" 2>/dev/null || echo 9999)
   [ "$behind" -ge "$1" ] || return 0
   log "the seed is $behind merges behind origin/main; warming it"
@@ -253,7 +265,7 @@ if [ "$dry" = 1 ]; then
   echo "worktree:   $root (dir: ${rel:-.})"
   echo "remote dir: $remote_dir"
   echo "sync:       $(sync_cmd)"
-  if [ "$1" = status ]; then echo "status:     $state/ssh <user@box> bash ~/.rjust/shared-box.sh status"; else echo "run:        $(run_cmd "$@")"; fi
+  if [ "$1" = status ]; then echo "status:     $state/ssh <user@box> bash $box_script status"; else echo "run:        $(run_cmd "$@")"; fi
   exit 0
 fi
 
@@ -269,8 +281,19 @@ if [ "$1" = status ]; then
   box_answers || resolve_ssh
   upload_box_script
   echo "box $slug ($(cat "$state/dest"))"
-  box_ssh "bash ~/.rjust/shared-box.sh status $(q "$slots")"
+  box_ssh "bash $box_script status $(q "$slots")"
   exit 0
+fi
+
+# Remove this worktree's directory from the box (just wt-release runs it). Never leases a box: with none
+# leased, or one that does not answer, there is nothing to remove.
+if [ "$1" = forget ]; then
+  box_is_leased || exit 0
+  box_answers || resolve_ssh
+  box_answers || { log "the box for $(box_id) does not answer; nothing removed"; exit 0; }
+  upload_box_script
+  box_ssh "bash $box_script forget $(q "$remote_dir")"
+  exit $?
 fi
 
 if [ "$1" = warm-seed ]; then
@@ -314,7 +337,7 @@ trap 'exit 130' INT TERM HUP
 # trap exits, and cleanup kills ssh and the fifo's writer, which closes the remote stdin.
 # The wrapper, not the box_ssh function, so that $! is ssh itself (the wrapper execs it).
 "$state/ssh" "$(cat "$state/dest")" \
-  "bash ~/.rjust/shared-box.sh run $(q "$remote_dir" "${rel:-.}" "$slots" "$min_free_gb") -- $(q just "$@")" <"$tmp/stdin" &
+  "$gc_env bash $box_script run $(q "$remote_dir" "${rel:-.}" "$slots" "$min_free_gb") -- $(q just "$@")" <"$tmp/stdin" &
 sshpid=$!
 rc=0
 wait "$sshpid" || rc=$?

@@ -149,8 +149,42 @@ def cmd_release(args, main):
         os.remove(claim_file(slot))
     except FileNotFoundError:
         pass
+    forget_on_crabbox(slot, main)
     print(f"released {slot}")
     return 0
+
+
+def forget_on_crabbox(slot, main):
+    """Remove the slot's directory from the shared Crabbox box, in the background.
+
+    On the box a worktree directory pins whatever it shares with the seed (reflinked extents or
+    hardlinked inodes), so a released one is disk nobody uses; the next claim re-clones it in about a
+    second (scripts/crabbox/shared-box.sh, "THE FIXED PATH"). Only when this laptop has used rjust (its
+    state directory exists). Output goes to the state directory; release never waits for it or fails
+    because of it.
+
+    The rjust it runs must have `forget`: an rjust without it (a slot on a branch older than it) would
+    take "forget" for a just recipe, and lease, sync and seed a box. So it uses the main checkout's or
+    the slot's, whichever has the subcommand, and none otherwise. `rjust forget` itself never leases.
+    rjust's directory name hashes the worktree's path, so running it with cwd=slot names the slot's.
+    """
+    state = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "rjust")
+    if not os.path.isdir(state):
+        return
+    for root in (main, slot):
+        rjust = os.path.join(root, "scripts", "crabbox", "rjust")
+        try:
+            with open(rjust) as f:
+                has_forget = 'if [ "$1" = forget ]' in f.read()
+        except OSError:
+            continue
+        if has_forget and os.access(rjust, os.X_OK):
+            break
+    else:
+        return
+    with open(os.path.join(state, "forget.log"), "a") as log:
+        subprocess.Popen([rjust, "forget"], cwd=slot, stdin=subprocess.DEVNULL, stdout=log,
+                         stderr=log, start_new_session=True)
 
 
 def cmd_list(_args, main):

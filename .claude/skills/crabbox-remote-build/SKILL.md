@@ -315,11 +315,13 @@ so run `cargo fetch` once on the laptop if it says so.
    Crabbox, tracked files and untracked files git does not ignore reach the box; a gitignored secrets
    file does not. Check `git status` for an untracked secrets file that is not ignored. Nothing in the
    build reads `.git` (`crates/server/build.rs` takes the commit from `GITHUB_SHA`).
-4. **Seed a new directory** from `/work/oxygen-internal`, where Crabbox restored its build cache:
-   `scripts/seed-target.py` hardlinks the artifacts, the mtime manifest the cache was built against is
-   copied in, and `web-app/dist` is copied (`crates/server` embeds it; after `--no-app` it holds only
+4. **Seed a new directory** from `/work/oxygen-internal`, where Crabbox restored its build cache. On an
+   XFS `/work` (a box leased since this change, when the instance has a local disk and `mkfs.xfs`) its whole `target/`, `incremental/` included, is a
+   copy-on-write clone (`cp -a --reflink=always`, about 1 s); on an older ext4 box
+   `scripts/seed-target.py` hardlinks the artifacts and copies in the mtime manifest. `web-app/dist` is copied (`crates/server` embeds it; after `--no-app` it holds only
    the tracked files, so a recipe that builds `oxy-server` rebuilds that crate once).
-5. **Run the recipe** in the matching subdirectory, with `OXY_BUILD_SLOTS` and
+5. **Run the recipe** in the matching subdirectory, at the fixed path when the directory was cloned (see
+   "What seeding buys" below), with `OXY_BUILD_SLOTS` and
    `CARGO_PROFILE_DEV_DEBUG=0` set. Before it runs, `scripts/crabbox/source-mtimes.py` gives every file
    whose content the manifest knows its recorded mtime back and stamps changed files now, as Crabbox's
    own `cargo.sh` does after its sync. `setup-box.sh` installs CI's nextest. If you interrupt `rjust`
@@ -430,10 +432,16 @@ two slots under real compile load.
 Seeding hands over every artifact the cache has, so a new worktree directory does not compile the
 dependency graph again. It does not hand over a warm edit loop:
 
-- **Incremental caches are tied to the absolute path.** rustc's incremental data under
-  `target/debug/incremental` was built at `/work/oxygen-internal`; at `/work/wt/<name>` it does not
-  apply. The first build of each workspace crate in a new directory is a full compile of that crate.
-  From the second build on, the directory has its own incremental cache at its own fixed path.
+- **Incremental caches are tied to the absolute path, so every directory builds at the same one.**
+  rustc rejects an incremental cache made at another working directory (`working_dir` is `[TRACKED]` in
+  rustc's `options.rs`; `--remap-path-prefix` is tracked too, and its value would differ per worktree,
+  so it cannot help). So on an XFS box `shared-box.sh` runs each recipe in a private mount namespace with
+  the worktree directory bind-mounted over `/work/oxygen-internal`: every directory, and the seed, build
+  at that one path, and the cloned `incremental/` applies. Only that recipe's processes see the mount, so
+  two directories build at the path at once, each in its own namespace, and the seed stays the seed for
+  everyone else. Because no path differs, the clone needs none of `seed-target.py`'s path rewriting, and
+  copy-on-write makes a write on either side private to it. On an ext4 box (hardlinks) a directory builds
+  at its own path, and the first build of each workspace crate there is a full compile of that crate.
 - **The cache holds what `cargo build -p oxy-server` builds.** Recipes that resolve another feature set
   can need units the cache does not have, and build them on their first run. In the pilot
   `just unit oxy-auth` and `just unit oxy-shared` needed none: only the crate under test compiled.
@@ -521,7 +529,38 @@ What the seed is made of, and what the sweep removes (same box, 2026-12-02; each
 
 After the sweep, a no-op `test-build` in the seed compiled 0 crates, and a new directory's first
 `test-build` compiled 5 in 115 s (127 s without the sweep). A sweep frees less on a busy box: the seed's
-files are hardlinked into every worktree directory seeded from it.
+files are hardlinked (or, on XFS, reflinked) into every worktree directory seeded from it, which is what
+`rjust forget` and the gc (below) reclaim.
+
+### Copy-on-write seeding and worktree cleanup (measured 2026-12-02)
+
+One m9gd.2xlarge box, no other build running. The seed was built at `main` (c2c483832) by
+`RJUST_WARM_RECIPE=build-backend rjust warm-seed` (410 s cold: that lease's cache restore had failed),
+and every row starts from that same seed. The XFS rows ran on an XFS image loop-mounted on the ext4
+disk, so their times are if anything slow. The edit is one line appended to `crates/core` (crate `oxy`;
+it and 13 dependents rebuild), then `cargo build -p oxy-server` under the build lease.
+
+| How the directory was seeded | Seed time | Disk added | First build | First edit | Second edit |
+| ---- | ---- | ---- | ---- | ---- | ---- |
+| hardlinks, own path (`seed-target.py`, ext4: what rjust did) | 1 s | 2.4 GiB after the first build, 4.0 after the edits | 20 s (2 crates) | 25 s | 10 s |
+| reflink clone of all of `target/`, fixed path (XFS) | 1.0 s | 0.66 GiB (the tree and metadata), 2.3 after the edits | 2 s (0 crates) | **10 s** | 8 s |
+| the same clone without `incremental/`, fixed path | 1.2 s | 0.64 GiB | 1 s (0 crates) | 39 s | 9 s |
+| full copy, fixed path (ext4, no reflink) | 17 s | 13.5 GiB | 12 s | 8 s | |
+
+- **The clone carries the edit loop**: 10 s for the first edit where the hardlinked directory took 25 s
+  and the clone without `incremental/` 39 s. The fixed path alone does the same, but at a full copy's
+  13.5 GiB per directory.
+- **A clone is write-safe.** After the seed was rebuilt (the same edit, 14 crates), the stale clone's
+  `.rlib`/`.rmeta` checksums were unchanged.
+- **A stale directory pins the seed's old data.** Deleting one clone after that one seed rebuild freed
+  2.3 GiB. Hardlinks pin the same way: a swept or rebuilt seed unit's inode lives on in every directory
+  linked to it, on top of the 2.4 to 4 GiB each hardlinked directory compiled itself. So the disk
+  policy is deleting idle directories:
+  - `just wt-release` runs `rjust forget` in the background, which removes that worktree's directory
+    (never while a recipe runs there). The next claim of the slot re-clones it in about a second.
+  - Before seeding a new directory, `shared-box.sh` removes the least recently built directories while
+    `/work` uses more than `RJUST_DISK_BUDGET_GB` (120), and any no recipe ran in for `RJUST_IDLE_DAYS`
+    (3). A directory whose recipe is running holds a lock that both skip.
 
 ### Exit codes
 
@@ -537,6 +576,8 @@ when the code matters.
 | `RJUST_USER` | `$USER` | the `<user>` in the slug |
 | `RJUST_BUILD_SLOTS` | 2 | `OXY_BUILD_SLOTS` on the box |
 | `RJUST_MIN_FREE_GB` | 60 | warn below this much free disk |
+| `RJUST_DISK_BUDGET_GB` | 120 | before seeding a new directory, remove the least recently built worktree directories while `/work` uses more |
+| `RJUST_IDLE_DAYS` | 3 | ... and any directory no recipe ran in for this many days |
 | `RJUST_DRY_RUN` | unset | `1` prints the sync and run commands and touches nothing |
 | `RJUST_WARM_SEED` | 0 | `n` warms the seed in the background after a recipe when `origin/main` is `n` or more merges past it; 0 never |
 | `RJUST_WARM_RECIPE` | `test-build` | what `warm-seed` builds in the seed |
@@ -545,8 +586,9 @@ when the code matters.
 ### Files
 
 - `rjust`, on the laptop. Leases with `up.sh --no-app`, reads `lib.sh`, stops with `down.sh`.
-- `shared-box.sh`, on the box. `rjust` copies it to `~/.rjust/shared-box.sh` on every call, so the box
-  always runs the laptop's version. Calls `scripts/seed-target.py` and `source-mtimes.py` from
+- `shared-box.sh`, on the box. `rjust` copies it to `~/.rjust/shared-box-<sha>.sh`, named by its
+  content, so the box always runs the laptop's version and a running copy is never overwritten by
+  another worktree's rjust. Calls `scripts/seed-target.py` and `source-mtimes.py` from
   `/work/oxygen-internal`.
 
 ## Crabbox's own skill and commands

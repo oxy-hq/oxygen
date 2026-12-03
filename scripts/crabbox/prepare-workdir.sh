@@ -44,14 +44,20 @@ pin() {
   cd /
   disk=$(local_disk)
   if [ -n "$disk" ]; then
-    # Lazy init and no discard: formatting 474 GB takes about 2 s this way. Nothing here survives the box.
-    sudo mkfs.ext4 -q -F -m 0 -E lazy_itable_init=1,lazy_journal_init=1,nodiscard "$disk"
+    # XFS with reflink, so rjust can give every worktree directory a copy-on-write clone of the seed's
+    # target/ (shared-box.sh, "THE FIXED PATH"). No discard: formatting takes seconds. Nothing here
+    # survives the box. ext4 (lazy init, no discard) where mkfs.xfs is missing; rjust then hardlinks.
+    if command -v mkfs.xfs >/dev/null; then
+      sudo mkfs.xfs -q -f -K -m reflink=1 "$disk"
+    else
+      sudo mkfs.ext4 -q -F -m 0 -E lazy_itable_init=1,lazy_journal_init=1,nodiscard "$disk"
+    fi
     # /work already holds Crabbox's workroot, this lease directory included: copy it onto the disk
     # first, then mount the disk over /work. This script's own cwd is / by now.
     local staging=/mnt/crabbox-local-disk
     sudo mkdir -p "$staging"
     sudo mount -o noatime "$disk" "$staging"
-    sudo rmdir "$staging/lost+found"
+    [ ! -d "$staging/lost+found" ] || sudo rmdir "$staging/lost+found"   # ext4 only
     sudo cp -a /work/. "$staging/"
     sudo umount "$staging"
     sudo mount -o noatime "$disk" /work

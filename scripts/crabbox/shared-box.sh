@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs on the shared Crabbox box. scripts/crabbox/rjust copies it to ~/.rjust/shared-box.sh on every call,
-# so the box always runs the laptop's version.
+# Runs on the shared Crabbox box. scripts/crabbox/rjust copies it to ~/.rjust/shared-box-<sha>.sh, named by
+# its content, so the box always runs the laptop's version and a running copy is never overwritten.
 #
 #   shared-box.sh prepare <dir> [<repo> <rev>]...                     before the sync; exits 3 if a private git
 #                                                                     dependency is missing from ~/.cargo
@@ -11,9 +11,20 @@
 #                                                                     just test-build), so new directories seed warm
 #                                                                     (RJUST_WARM_SWEEP=1: then delete the units it did not read)
 #   shared-box.sh seed-commit                                         the commit a warm last built or tried in $BASE
+#   shared-box.sh forget <dir>                                        remove a worktree directory (rjust forget)
+#   shared-box.sh gc <budget-gb> <max-days>                           evict idle worktree directories (run does it too)
 #
 # Worktree directories live in /work/wt, beside Crabbox's build path and on the same filesystem, because
-# seeding hardlinks from it: prepare-workdir.sh mounts the local NVMe at /work.
+# seeding copies from it: prepare-workdir.sh mounts the local NVMe at /work.
+#
+# THE FIXED PATH. rustc's incremental cache is valid only at the absolute path it was built at (rustc's
+# options.rs: `working_dir` is [TRACKED]; `--remap-path-prefix` is tracked too, so it cannot help). When
+# /work is XFS (prepare-workdir.sh), a new directory's target/ is a reflink clone of $BASE's, incremental/
+# included, and every recipe runs in a private mount namespace with its directory bind-mounted over
+# $BASE. So every worktree builds at the same path as the seed and reuses the seed's incremental cache,
+# and no artifact needs its paths rewritten, which is why a plain copy-on-write clone is a faithful one.
+# On ext4 (a box leased before this, or one without a local disk) it falls back to seed-target.py's
+# hardlinks and builds at the directory's own path.
 set -euo pipefail
 BASE=/work/oxygen-internal
 WT_ROOT=/work/wt
@@ -30,6 +41,12 @@ RUN_LOCK=$RJ_ROOT/warm-run.lock
 WARM_ATTEMPT=$RJ_ROOT/warm-attempt
 WARM_MARK=$BASE/target/.rjust-warm.json
 # What rjust's sync leaves alone in a worktree directory, plus what only $BASE holds.
+# A directory's own files: when its recipe last ran (gc evicts the oldest), the lock its recipe holds
+# shared (gc and forget never take a directory a recipe holds), and how its target/ was seeded.
+# All in target/, which rjust's sync leaves alone (--delete would remove them anywhere else).
+LAST_RUN=target/.rjust-last-run
+BUSY=target/.rjust-busy
+SEEDED=target/.rjust-seeded
 WARM_EXCLUDES=(--exclude=/target/ --exclude=node_modules/ --exclude=/web-app/dist/ --exclude=/.oxy-dev/
   --exclude=/.crabbox/ --exclude=/.pnpm-store/ --exclude=/.rjust-commit)
 
@@ -62,7 +79,55 @@ prepare() {
   [ -z "$missing" ] || { echo "rjust (box): private git dependencies missing:$missing" >&2; exit 3; }
 }
 
-# A new directory gets the artifacts Crabbox restored and built in $BASE: hardlinked by seed-target.py,
+# True when /work can clone a file without copying it (XFS with reflink, prepare-workdir.sh).
+reflink_ok() {
+  local probe=$RJ_ROOT/reflink-probe rc=0
+  [ "$(stat -f -c %T /work)" = xfs ] || return 1
+  own_dir "$RJ_ROOT"
+  echo probe >"$probe"
+  cp --reflink=always "$probe" "$probe.clone" 2>/dev/null || rc=1
+  rm -f "$probe" "$probe.clone"
+  return "$rc"
+}
+
+# in_fixed_path <dir> <rel> <cmd...>: run cmd in <dir>/<rel> with <dir> bind-mounted over $BASE, in a
+# private mount namespace, as this user. Only this process tree sees the mount: $BASE stays the seed for
+# everyone else, and two directories can build at $BASE at once, each in its own namespace.
+in_fixed_path() {
+  local dir=$1 rel=$2 envf
+  shift 2
+  # sudo resets the environment (and refuses --preserve-env here), and the recipe needs all of it:
+  # CARGO_PROFILE_DEV_DEBUG=0 above all, which is in cargo's profile hash, so without it every unit is
+  # built again under another hash. So this user's exported variables go through a file the inner
+  # step sources (fixed_path_inner) and then deletes.
+  envf=$(mktemp /tmp/rjust-env.XXXXXX)
+  # The inner step deletes it; this covers a failure before it runs (sudo, unshare, the mount) and a
+  # kill. This process runs only this function (the fixed-path subcommand), so EXIT is the right time.
+  # shellcheck disable=SC2064  # expand now: envf is local
+  trap "rm -f '$envf'" EXIT
+  trap 'exit 143' TERM HUP INT   # so a kill exits through the EXIT trap
+  export -p | grep -v '^declare -[a-zA-Z]*r' >"$envf"
+  sudo unshare --mount --propagation private -- bash -c '
+    mount --bind "$1" "$2" || exit 125
+    self=$3 dest=$2/$4 user=$5 group=$6 envf=$7
+    shift 7
+    exec setpriv --reuid="$user" --regid="$group" --init-groups bash "$self" fixed-path-inner "$envf" "$dest" "$@"' \
+    _ "$dir" "$BASE" "${BASH_SOURCE[0]}" "$rel" "$(id -u)" "$(id -g)" "$envf" "$@"
+}
+
+# fixed_path_inner <env-file> <dir> <cmd...>: as this user, inside the namespace.
+fixed_path_inner() {
+  local envf=$1 dest=$2
+  shift 2
+  # shellcheck disable=SC1090  # written by in_fixed_path
+  . "$envf"
+  rm -f "$envf"
+  cd "$dest" || exit 125
+  exec "$@"
+}
+
+# A new directory gets the artifacts Crabbox restored and built in $BASE: reflink-cloned or hardlinked
+# by seed-target.py (see "THE FIXED PATH" above),
 # then the mtimes $BASE's artifacts were built against (seed-target.py normalizes mtimes with git, and
 # the sync carries no .git). crates/server embeds web-app/dist, which rjust does not sync.
 seed() {
@@ -78,8 +143,14 @@ seed() {
     echo "rjust (box): warm-seed done after $((SECONDS - start))s" >&2
   fi
   [ -d "$BASE/web-app/dist" ] && [ ! -e web-app/dist ] && cp -a "$BASE/web-app/dist" web-app/dist
-  if python3 "$BASE/scripts/seed-target.py" "$BASE" --dest "$PWD"; then
+  # Into the existing target/ (it holds only run's lock and stamp so far), never target/target.
+  if reflink_ok && cp -a --reflink=always "$BASE/target/." target/; then
+    # The whole target/, incremental/ included, shared block for block until either side writes.
+    echo clone >"$SEEDED"
+    echo "rjust (box): cloned $BASE/target into $PWD in $((SECONDS - start))s (copy-on-write; builds at $BASE)"
+  elif python3 "$BASE/scripts/seed-target.py" "$BASE" --dest "$PWD"; then
     [ ! -f "$BASE/target/.source-mtimes.json" ] || cp "$BASE/target/.source-mtimes.json" target/
+    echo hardlink >"$SEEDED"
     echo "rjust (box): seeded $PWD from $BASE in $((SECONDS - start))s"
   else
     echo "rjust (box): seeding failed; this directory builds cold" >&2
@@ -225,15 +296,29 @@ run_watched() {
   return "$rc"
 }
 
+# hold_dir <dir>, from inside it: take its busy lock shared on fd 6 until the recipe ends (gc and forget
+# skip a directory whose recipe is running), stamp it, and before a new directory is seeded run gc.
+hold_dir() {
+  local dir=$1
+  mkdir -p target
+  exec 6>"$BUSY"
+  flock -s 6
+  # gc or forget may have renamed this directory away while this waited for the lock.
+  [ "$(stat -c %i .)" = "$(stat -c %i "$dir" 2>/dev/null)" ] || die "$dir was removed by rjust forget or gc while this waited; run again"
+  touch "$LAST_RUN"
+  [ -d target/debug/build ] || gc "${RJUST_DISK_BUDGET_GB:-120}" "${RJUST_IDLE_DAYS:-3}" "$dir"
+}
+
 run() {
   local dir=$1 rel=$2 slots=$3 min_free=$4 free
   shift 4
-  [ "${1:-}" = -- ] && shift
+  [ "${1:-}" != "--" ] || shift
   cd "$dir" || die "no $dir"
   cd "$(pwd -P)"
   # Keep git (seed-target.py asks it for the checkout root) from walking up out of the directory.
   export GIT_CEILING_DIRECTORIES=$WT_ROOT
   [ -f Cargo.toml ] || die "$dir holds no synced tree"
+  hold_dir "$dir"
   seed
   # The sync carries the laptop's mtimes. Give every file whose content the manifest knows its recorded
   # mtime back, and stamp changed ones now; otherwise cargo can call a changed crate fresh. Crabbox's
@@ -247,8 +332,76 @@ run() {
   # CARGO_PROFILE_DEV_DEBUG=0: the cache was built with it (scripts/crabbox/cargo.sh), and it is part of
   # cargo's profile hash, so without it nothing restored is reused.
   export CARGO_PROFILE_DEV_DEBUG=0 OXY_BUILD_SLOTS=$slots
-  cd "$rel"
-  run_watched "$@"
+  if [ "$(cat "$SEEDED" 2>/dev/null)" = clone ]; then
+    # A subcommand, not the function: run_watched starts its command with setsid, which needs a program.
+    run_watched bash "${BASH_SOURCE[0]}" fixed-path "$PWD" "$rel" "$@"
+  else
+    cd "$rel"
+    run_watched "$@"
+  fi
+}
+
+# --- worktree directories: forget and gc -------------------------------------------------------------
+# A directory pins what it shares with the seed: hardlinks keep a swept or rebuilt seed unit's inode, a
+# reflink clone keeps its extents. So a directory nobody builds in any more is the box's disk growth, and
+# deleting it is the reclaim. `rjust forget` (just wt-release runs it) deletes one directory; gc deletes the
+# least recently built ones when the disk is over budget, and any idle longer than <max-days>.
+
+# Takes the directory's busy lock exclusively, without waiting (a recipe running there holds it shared),
+# and renames the directory away while still holding it, so no recipe can start in it mid-delete: one
+# that was waiting for the lock finds its directory gone (run checks) and stops. The rename target is
+# a dot name, which gc's glob never lists; gc removes leftovers of an interrupted delete.
+evict() {
+  local dir=$1 why=$2 gone
+  [ -d "$dir" ] || return 0
+  if [ -d "$dir/target" ]; then
+    exec 9>>"$dir/$BUSY"
+    if ! flock -n -x 9; then
+      exec 9>&-
+      echo "rjust (box): not removing $dir: a recipe is running there" >&2
+      return 1
+    fi
+  fi
+  gone=$(dirname "$dir")/.gone-$(basename "$dir")-$$
+  mv "$dir" "$gone"
+  exec 9>&-
+  rm -rf "$gone"
+  echo "rjust (box): removed $dir ($why)" >&2
+}
+
+forget() {
+  local dir=${1:?usage: shared-box.sh forget <dir>}
+  case $dir in "$WT_ROOT"/?*) ;; *) die "forget: $dir is not under $WT_ROOT" ;; esac
+  evict "$dir" "rjust forget"
+}
+
+# gc <budget-gb> <max-days> [<keep>]: oldest first by the time its recipe last ran. Never <keep> (the
+# directory asking), never one a recipe holds.
+gc() {
+  local budget=$1 days=$2 keep=${3:-} used d age
+  [ -d "$WT_ROOT" ] || return 0
+  rm -rf "$WT_ROOT"/.gone-*   # an interrupted evict's leftovers; nothing uses a .gone- directory
+  while read -r age d; do
+    [ "$d" != "$keep" ] || continue
+    used=$(df -BG --output=used /work | tail -1 | tr -dc 0-9)
+    if [ "$age" -gt $((days * 86400)) ]; then
+      evict "$d" "idle $((age / 86400)) days, over RJUST_IDLE_DAYS=$days" || true
+    elif [ "$used" -gt "$budget" ]; then
+      evict "$d" "/work uses ${used}G, over RJUST_DISK_BUDGET_GB=$budget; idle $((age / 3600)) h" || true
+    fi
+  done < <(dirs_by_idle | sort -rn)
+}
+
+# "<seconds since its recipe last ran> <dir>" for each worktree directory.
+dirs_by_idle() {
+  local now d t
+  now=$(date +%s)
+  for d in "$WT_ROOT"/*/; do
+    d=${d%/}
+    [ -d "$d" ] || continue
+    t=$(stat -c %Y "$d/$LAST_RUN" 2>/dev/null || stat -c %Y "$d")
+    echo "$((now - t)) $d"
+  done
 }
 
 status() {
@@ -288,9 +441,15 @@ for since, cwd, cmd in sorted(waiting):
 if not holders and not waiting:
     print("  idle")
 PY
-  echo "== worktree directories (bytes not shared with $BASE)"
+  echo "== worktree directories (bytes not shared with $BASE; hardlinks counted once, reflinked extents not)"
   if compgen -G "$WT_ROOT/*" >/dev/null; then
     du -sh "$BASE" "$WT_ROOT"/* 2>/dev/null
+    local d now last
+    now=$(date +%s)
+    for d in "$WT_ROOT"/*/; do
+      last=$(stat -c %Y "$d$LAST_RUN" 2>/dev/null || echo "$now")
+      echo "  ${d%/}: seeded $(cat "$d$SEEDED" 2>/dev/null || echo ?), last recipe $(((now - last) / 3600)) h ago"
+    done
   else
     echo "  none"
   fi
@@ -310,5 +469,9 @@ case $cmd in
   status) status "$@" ;;
   warm) warm "$@" ;;
   seed-commit) seed_commit ;;
+  fixed-path) in_fixed_path "$@" ;;
+  fixed-path-inner) fixed_path_inner "$@" ;;
+  forget) forget "$@" ;;
+  gc) gc "$@" ;;
   *) die "unknown command $cmd" ;;
 esac
