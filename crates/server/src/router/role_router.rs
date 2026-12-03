@@ -21,13 +21,16 @@
 //! The declarations accumulated here are what `role_manifest::classify` reads,
 //! so the routing table is a by-product of building the server rather than a
 //! description of it.
+//!
+//! In `oxy-server` since domain S1-6b (2026-12-03), out of `oxy-app-core`'s
+//! `pods`: only the composition root mounts routes through it.
 
 use axum::Router;
 use axum::routing::MethodRouter;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 use super::{FleetState, IdeState};
-use crate::AppState;
+use oxy_app_core::AppState;
 
 /// `(method, path, role)`. `method` is `"*"` unless a path serves two verbs at
 /// different roles — `/app-integrations` lists on GET from Postgres but upserts

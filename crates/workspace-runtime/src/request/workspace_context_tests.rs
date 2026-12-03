@@ -168,26 +168,9 @@ async fn read_only_resolves_without_the_disk_manager() {
         "the capability-free manager is all a read-only handler needs"
     );
     assert!(
-        WorkspaceManagerWorkingCopy::from_request_parts(
-            &mut parts,
-            &oxy_app_core::pods::IdeState(oxy_app_core::app_state::bare_app_state(
-                oxy_app_core::app_state::BareAppStateParts {
-                    authz: oxy_server_authz::enforcer(),
-                    compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    compile_dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                    tenancy: crate::workspace_ports::tenancy_membership(),
-                    platform_db: crate::workspace_ports::platform_db(),
-                }
-            )),
-        )
-        .await
-        .is_err(),
+        WorkspaceManagerWorkingCopy::from_request_parts(&mut parts, &IdeOnlyRoute,)
+            .await
+            .is_err(),
         "a handler asking for a disk must be told there isn't one, not handed an empty one"
     );
 }
@@ -305,3 +288,10 @@ fn layer_sources_match_the_handler_family() {
         );
     }
 }
+
+/// The state of a route declared `IdeOnly`: all the working-copy extractor asks
+/// of its router is the kernel marker (`oxy-server`'s `IdeState` carries it in
+/// the real router, since domain S1-6b out of this crate's reach).
+struct IdeOnlyRoute;
+
+impl oxy_shared::fleet_role::IdeRouterState for IdeOnlyRoute {}

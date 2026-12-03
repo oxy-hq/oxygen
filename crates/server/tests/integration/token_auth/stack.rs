@@ -126,7 +126,7 @@ fn identity_public_routes() -> Router {
     let state = oxy_server::router::bare_app_state();
     oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
         profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
-        observability: oxy_app_core::sub_states::ObservabilityHandle::from_ref(&state),
+        observability: oxy_observability::ObservabilityHandle::new(state.observability.clone()),
         run_queue: oxy_server::runtime_host::run_queue(),
     })
 }

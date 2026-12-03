@@ -24,8 +24,10 @@ mod public;
 // The background drivers (`recovery`, `periodic`, `drive_policy`,
 // `run_retention`, `fleet_jobs`) are `oxy-server`'s `drivers` since decompose
 // BL1 (2026-11-23).
-// `oxy-app-core`'s `pods::role_router` since 2026-11-22 (decompose G3).
-pub(crate) use oxy_app_core::pods::role_router;
+// The pod-typed router and its two states: `oxy-app-core`'s `pods` from
+// 2026-11-22 (decompose G3), back in `oxy-server` since domain S1-6b.
+mod pod_state;
+pub(crate) mod role_router;
 mod workspace;
 
 use axum::Router;
@@ -197,10 +199,9 @@ pub fn route_declarations() -> Vec<role_router::Decl> {
         .collect()
 }
 
-/// The two halves of the split, typed by the pod that may serve a route:
-/// `oxy-app-core`'s `pods` since 2026-11-22, re-exported at the path the
-/// handlers have always used.
-pub use oxy_app_core::pods::{FleetState, IdeState};
+/// The two halves of the split, typed by the pod that may serve a route
+/// (`pod_state`), at the path the handlers have always used.
+pub use pod_state::{FleetState, IdeState};
 
 /// The workspace the workspace middleware resolved. Defined beside that
 /// middleware (base), re-exported here at the path the handlers have always used.

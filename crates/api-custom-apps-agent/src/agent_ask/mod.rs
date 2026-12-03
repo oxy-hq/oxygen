@@ -306,7 +306,7 @@ pub async fn start_ask(
 
     // 3. Agentic state must be available — the custom-app router
     //    populates it; 503 if a deployment shape missed it.
-    let agentic_state = match state.agentic.0.as_ref() {
+    let agentic_state = match state.agentic.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(

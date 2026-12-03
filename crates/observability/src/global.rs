@@ -52,3 +52,26 @@ pub fn require_global() -> Result<&'static Arc<dyn ObservabilityStore>, OxyError
 pub fn get_global() -> Option<&'static Arc<dyn ObservabilityStore>> {
     GLOBAL_STORE.get()
 }
+
+/// The observability store, if this node has one. **Read it through
+/// [`ObservabilityHandle::store`]**, which resolves per call exactly as
+/// `AppState::observability` does: the boot-time snapshot if it was set,
+/// otherwise whatever the global holds now. A handle built when the router is
+/// mounted therefore still sees a store the boot retry registers later.
+///
+/// In this crate since domain S1-6b (2026-12-03), out of `oxy-app-core`'s
+/// `sub_states`.
+#[derive(Clone)]
+pub struct ObservabilityHandle(Option<Arc<dyn ObservabilityStore>>);
+
+impl ObservabilityHandle {
+    /// A handle over the boot-time snapshot (`AppState::observability`).
+    pub fn new(snapshot: Option<Arc<dyn ObservabilityStore>>) -> Self {
+        Self(snapshot)
+    }
+
+    /// The store, resolved per call (see the type).
+    pub fn store(&self) -> Option<&Arc<dyn ObservabilityStore>> {
+        self.0.as_ref().or_else(|| get_global())
+    }
+}

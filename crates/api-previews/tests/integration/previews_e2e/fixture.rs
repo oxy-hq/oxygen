@@ -304,7 +304,7 @@ fn app(user: AuthenticatedUser) -> Router {
             platform_db: crate::workspace_ports::platform_db(),
         });
     let previews = previews_tree(&state);
-    let databases = get(database_names).with_state(oxy_app_core::pods::FleetState(state.clone()));
+    let databases = get(database_names).with_state(state.clone());
     // A write the preview refuses before any handler runs: the stub answers
     // only if the read-only check let it through.
     let rebuild = post(|| async { StatusCode::IM_A_TEAPOT });

@@ -422,3 +422,5 @@ mod tests {
         }
     }
 }
+#[cfg(test)]
+mod sentry_filter_s1_6b_pins_tests;

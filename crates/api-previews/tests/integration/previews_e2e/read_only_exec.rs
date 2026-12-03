@@ -46,15 +46,11 @@ pub(super) fn branch_files() -> Vec<(&'static str, String)> {
 /// Mounted beside the fixture's `/databases` behind the real workspace
 /// middleware, as `build_protected_routes` mounts them.
 pub(super) fn routes(state: &oxy_app_core::AppState) -> Router {
-    use oxy_app_core::pods::FleetState;
     Router::new()
-        .route(
-            "/sql/query",
-            post(sql_execute).with_state(FleetState(state.clone())),
-        )
+        .route("/sql/query", post(sql_execute).with_state(state.clone()))
         .route(
             "/sql/{pathb64}",
-            post(sql_execute).with_state(FleetState(state.clone())),
+            post(sql_execute).with_state(state.clone()),
         )
         // A GET, so the route table lets it through: what is under test is
         // the platform, not the route.

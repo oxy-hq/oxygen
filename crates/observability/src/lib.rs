@@ -31,7 +31,7 @@ pub use custom_app_sink::{
     spawn_custom_app_bridges,
 };
 pub use duration::{DURATIONS, DurationWindow, RETENTION_DAYS};
-pub use global::{get_global, set_global};
+pub use global::{ObservabilityHandle, get_global, set_global};
 pub use layer::{SpanCollectorLayer, current_trace_id};
 pub use scope::{WORKSPACE_ATTRIBUTE, WorkspaceScope};
 pub use store::ObservabilityStore;

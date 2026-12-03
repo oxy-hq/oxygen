@@ -11,7 +11,8 @@ use oxy_auth::session_key::{self, Purpose};
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use uuid::Uuid;
 
-use oxy_app_core::sub_states::{ObservabilityHandle, ServeProfile};
+use oxy_app_core::sub_states::ServeProfile;
+use oxy_observability::ObservabilityHandle;
 use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
 
 use oxy_app_core::session::{

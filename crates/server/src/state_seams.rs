@@ -22,8 +22,9 @@
 
 use axum::extract::FromRef;
 use oxy_app_core::seams::{AdminNest, AdminSection};
-use oxy_app_core::sub_states::{AgenticHandle, ObservabilityHandle, SemanticCaches, ServeProfile};
+use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
 use oxy_compile::CompileHost;
+use oxy_observability::ObservabilityHandle;
 use oxy_server_authz::PlatformDatabase;
 
 use crate::router::AppState;
@@ -183,7 +184,7 @@ fn semantic_state(state: &AppState) -> oxy_api_semantic::SemanticState {
                 ),
             ),
         },
-        agentic: AgenticHandle::from_ref(state),
+        agentic: state.agentic_state.clone(),
     }
 }
 
@@ -234,7 +235,7 @@ fn world_model_public_routes(state: &AppState) -> axum::Router<AppState> {
 /// still seen.
 fn observability_state(state: &AppState) -> oxy_api_observability::ObservabilityState {
     oxy_api_observability::ObservabilityState {
-        observability: ObservabilityHandle::from_ref(state),
+        observability: ObservabilityHandle::new(state.observability.clone()),
     }
 }
 
@@ -347,7 +348,7 @@ fn notifications_routes(state: &AppState) -> axum::Router<AppState> {
 fn identity_public_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
         profile: ServeProfile::from_ref(state),
-        observability: ObservabilityHandle::from_ref(state),
+        observability: ObservabilityHandle::new(state.observability.clone()),
         run_queue: crate::runtime_host::run_queue(),
     })
     .with_state(())

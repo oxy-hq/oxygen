@@ -27,12 +27,12 @@ use std::sync::OnceLock;
 
 /// The router state of routes that run only on a pod with a working copy.
 ///
-/// `oxy_app_core::pods::IdeState` implements it and `FleetState` does not, so an
+/// `oxy_server::router::IdeState` implements it and `FleetState` does not, so an
 /// extractor that reaches for the working copy (`oxy::adapters::workspace::extract`'s
 /// `WorkspaceManagerWorkingCopy`) is implemented for `S: IdeRouterState` and a
 /// handler that asks for one cannot be mounted on a fleet route: the router does
 /// not compile. A marker trait rather than a generic `IdeState<S>` wrapper,
-/// because the wrapper would make `oxy-app-core`'s `FromRef` impls for its
+/// because the wrapper would make `oxy-server`'s `FromRef` impls for its
 /// wrapped state foreign on both sides (the orphan rule).
 pub trait IdeRouterState {}
 

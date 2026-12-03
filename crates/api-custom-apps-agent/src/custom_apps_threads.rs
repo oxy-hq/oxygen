@@ -276,7 +276,7 @@ pub async fn get_thread_transcript(
         return (StatusCode::NOT_FOUND, "thread not found").into_response();
     }
 
-    let agentic_state = match state.agentic.0.as_ref() {
+    let agentic_state = match state.agentic.as_ref() {
         Some(s) => s,
         None => {
             return (

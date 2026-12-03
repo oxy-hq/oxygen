@@ -18,7 +18,7 @@ edition.workspace = true
 oxy-workspace-request = { workspace = true }
 # No oxy-app: everything comes from the crates below it (R1, 2026-11-23).
 contracts-authz = { workspace = true }    # EffectiveWorkspaceRole
-oxy-app-core = { workspace = true }       # sub_states::AgenticHandle, preagg_cache_ctx, BootConfig
+oxy-app-core = { workspace = true }       # preagg_cache_ctx, BootConfig
 oxy-shared = { workspace = true }         # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
 oxy = { workspace = true }                # config::scan, the workspace manager, state_dir

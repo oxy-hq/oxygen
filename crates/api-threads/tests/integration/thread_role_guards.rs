@@ -31,15 +31,15 @@ fn inject_role(
     }
 }
 
-// `delete_all_threads` asks for a working copy (a best-effort chart sweep), so
-// it resolves from `IdeState` and the test router must carry one.
+// The handlers' guards resolve the authority and platform ports from router
+// state, which `AppState` carries.
 fn build_router(role: WorkspaceRole) -> Router {
     Router::new()
         .route("/threads", delete(delete_all_threads))
         .route("/threads/bulk-delete", post(bulk_delete_threads))
         .layer(middleware::from_fn(inject_role(role)))
-        .with_state(oxy_app_core::pods::IdeState(
-            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+        .with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_app_core::app_state::BareAppStateParts {
                 authz: oxy_server_authz::enforcer(),
                 compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 compile_dispatcher: crate::no_compiles::factory(),
@@ -51,7 +51,7 @@ fn build_router(role: WorkspaceRole) -> Router {
                 metric_usage: crate::workspace_ports::metric_usage(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
                 platform_db: crate::workspace_ports::platform_db(),
-            }),
+            },
         ))
 }
 

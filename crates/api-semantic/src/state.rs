@@ -9,8 +9,10 @@
 //! `PreaggCacheCtx`), keyed on the workspace, and the handlers read them from
 //! there as before.
 
+use std::sync::Arc;
+
+use agentic_runtime::agentic_state::AgenticState;
 use axum::extract::FromRef;
-use oxy_app_core::sub_states::AgenticHandle;
 
 /// What the semantic explorer, the SQL execute, the revision reads and the
 /// pre-aggregation status and rebuild take from router state.
@@ -24,7 +26,7 @@ pub struct SemanticState {
     /// `preagg_cycle` run through (`AppState::agentic_state`). `None` on a
     /// router that runs no agentic surface (the internal API router), where
     /// the rebuild answers 503, as it did reading `AppState`.
-    pub agentic: AgenticHandle,
+    pub agentic: Option<Arc<AgenticState>>,
 }
 
 impl FromRef<SemanticState> for crate::ports::SemanticPorts {
@@ -33,7 +35,7 @@ impl FromRef<SemanticState> for crate::ports::SemanticPorts {
     }
 }
 
-impl FromRef<SemanticState> for AgenticHandle {
+impl FromRef<SemanticState> for Option<Arc<AgenticState>> {
     fn from_ref(state: &SemanticState) -> Self {
         state.agentic.clone()
     }

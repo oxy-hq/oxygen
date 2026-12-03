@@ -53,7 +53,7 @@ use axum::Router;
 use axum::routing::{get, post};
 use std::sync::Arc;
 
-use oxy_app_core::sub_states::{AgenticHandle, RuntimePorts, SemanticCaches};
+use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches};
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
@@ -88,7 +88,7 @@ pub struct CustomAppsAgentState {
     /// The shared agentic state the ask, its cancel and run stream, the
     /// automation run and the thread history read; each answers 503 on `None`,
     /// as it always did.
-    pub agentic: AgenticHandle,
+    pub agentic: Option<Arc<agentic_runtime::agentic_state::AgenticState>>,
     /// The kernel's org-membership port the viewer's reach is asked through
     /// (`/semantic-query`'s reach scope).
     pub tenancy: Arc<dyn TenancyMembership>,

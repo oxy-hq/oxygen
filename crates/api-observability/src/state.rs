@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use oxy_app_core::sub_states::ObservabilityHandle;
+use oxy_observability::ObservabilityHandle;
 use oxy_observability::ObservabilityStore;
 
 /// What every handler here reads: the **product** observability store, the

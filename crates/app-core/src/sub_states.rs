@@ -114,38 +114,3 @@ impl FromRef<AppState> for ServeProfile {
         }
     }
 }
-
-/// The observability store, if this node has one. **Read it through
-/// [`ObservabilityHandle::store`]**, which resolves per call exactly as
-/// [`AppState::observability`] does: the boot-time snapshot if it was set,
-/// otherwise whatever the global holds now. A handle built when the router is
-/// mounted therefore still sees a store the boot retry registers later.
-#[derive(Clone)]
-pub struct ObservabilityHandle(Option<Arc<dyn oxy_observability::ObservabilityStore>>);
-
-impl ObservabilityHandle {
-    /// The store, resolved per call (see the type).
-    pub fn store(&self) -> Option<&Arc<dyn oxy_observability::ObservabilityStore>> {
-        self.0
-            .as_ref()
-            .or_else(|| oxy_observability::global::get_global())
-    }
-}
-
-impl FromRef<AppState> for ObservabilityHandle {
-    fn from_ref(state: &AppState) -> Self {
-        Self(state.observability.clone())
-    }
-}
-
-/// The shared agentic state (runtime, event registry, task router), `None` on
-/// a router that runs no agentic surface. A handler that needs it answers 503
-/// on `None`, as it did reading `AppState::agentic_state`.
-#[derive(Clone)]
-pub struct AgenticHandle(pub Option<Arc<agentic_runtime::agentic_state::AgenticState>>);
-
-impl FromRef<AppState> for AgenticHandle {
-    fn from_ref(state: &AppState) -> Self {
-        Self(state.agentic_state.clone())
-    }
-}

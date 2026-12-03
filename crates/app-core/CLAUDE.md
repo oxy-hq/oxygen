@@ -22,8 +22,9 @@ The rule is S9 in `internal-docs/domain-boundaries.md`, enforced by
 re-exports of `oxy_shared::custom_app_environment` / `oxy_shared::ttl_lru`: new code
 names the `oxy_shared` path. Their rows go when the shims do.
 
-**`pods` is the split-fleet routing authority** (route roles, `RoleRouter`,
-the role middleware, the Factory relay, servability). Invoke
+**`pods` is the split-fleet routing authority** (route roles, the role
+middleware, the Factory relay, servability; `RoleRouter` and its `IdeState` /
+`FleetState` are `oxy-server`'s `router` since domain S1-6b). Invoke
 `/crates/server:oxy-route-classification` before changing it: FS-touching routes
 must be `IdeOnly`, persisted-data reads must stay `FleetOk`.
 

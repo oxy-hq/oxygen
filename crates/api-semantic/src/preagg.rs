@@ -22,7 +22,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use oxy_app_core::sub_states::AgenticHandle;
+use agentic_runtime::agentic_state::AgenticState;
 
 use crate::runtime_pool::{WithPorts, WithState};
 use crate::{SemanticLayerCacheCtx, WorkspaceManagerReadOnly, WorkspacePath};
@@ -1133,7 +1133,7 @@ pub struct PreaggRebuildResponse {
 /// `preagg-status` to watch the row fill in; the run row carries the outcome
 /// for anyone who needs the whole story.
 pub async fn rebuild_preagg(
-    State(AgenticHandle(agentic)): State<AgenticHandle>,
+    State(agentic): State<Option<std::sync::Arc<AgenticState>>>,
     WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts,
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,

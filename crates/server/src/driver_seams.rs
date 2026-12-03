@@ -98,7 +98,7 @@ pub fn custom_apps_agent_state(
     oxy_api_custom_apps_agent::CustomAppsAgentState {
         runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
         caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
-        agentic: oxy_app_core::sub_states::AgenticHandle::from_ref(state),
+        agentic: state.agentic_state.clone(),
         tenancy: state.tenancy.clone(),
         held: oxy_api_custom_apps::staging_held::held_log(),
         run_queue: crate::runtime_host::run_queue(),

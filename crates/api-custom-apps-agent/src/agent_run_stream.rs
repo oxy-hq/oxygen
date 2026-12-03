@@ -90,7 +90,7 @@ pub async fn stream_agent_run(
         Err(resp) => return resp,
     };
 
-    let agentic_state = match state.agentic.0.as_ref() {
+    let agentic_state = match state.agentic.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(

@@ -236,7 +236,7 @@ pub async fn start_automation_run(
         .await;
     }
 
-    let agentic_state = match state.agentic.0.as_ref() {
+    let agentic_state = match state.agentic.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(
@@ -362,7 +362,7 @@ pub async fn poll_automation_run(
         Ok(c) => c,
         Err(resp) => return resp,
     };
-    let agentic_state = match state.agentic.0.as_ref() {
+    let agentic_state = match state.agentic.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(
@@ -471,7 +471,7 @@ pub async fn cancel_automation_run(
         Ok(c) => c,
         Err(resp) => return resp,
     };
-    let agentic_state = match state.agentic.0.as_ref() {
+    let agentic_state = match state.agentic.as_ref() {
         Some(s) => s.clone(),
         None => return err(StatusCode::SERVICE_UNAVAILABLE, "runtime not configured"),
     };

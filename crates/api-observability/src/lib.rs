@@ -237,7 +237,7 @@ pub(crate) fn test_state() -> ObservabilityState {
             platform_db: crate::workspace_ports::platform_db(),
         });
     ObservabilityState {
-        observability: oxy_app_core::sub_states::ObservabilityHandle::from_ref(&app_state),
+        observability: oxy_observability::ObservabilityHandle::new(app_state.observability.clone()),
     }
 }
 
