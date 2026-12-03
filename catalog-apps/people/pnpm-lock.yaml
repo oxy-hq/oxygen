@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@oxy-hq/sdk':
-        specifier: ^2.35.0
-        version: 2.35.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^2.36.0
+        version: 2.36.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -244,8 +244,8 @@ packages:
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
 
-  '@oxy-hq/sdk@2.35.0':
-    resolution: {integrity: sha512-UQhEVfbFMKR0Tq+NcapqyjIt9mI/oMQACjeBXz2grYQ3ci8+1UdcgeLK63aX2tXGPC9A7gIZdXFk9NP6f+eaKA==}
+  '@oxy-hq/sdk@2.36.0':
+    resolution: {integrity: sha512-HlxZZRYVjW+/WDMcbZjfys8MQCwptAyiV7v4QNK7L3OboPdw6F+1pyi1TJnjYsjReQgzxIVMJYW7Vxr1r6Y1eA==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       echarts: ^5.5.0 || ^6.0.0
@@ -1266,7 +1266,7 @@ snapshots:
 
   '@oxc-project/types@0.160.0': {}
 
-  '@oxy-hq/sdk@2.35.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@oxy-hq/sdk@2.36.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@radix-ui/react-tooltip': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1

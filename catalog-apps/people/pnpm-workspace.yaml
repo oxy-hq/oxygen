@@ -5,3 +5,10 @@
 allowBuilds:
   esbuild: false
   '@tailwindcss/oxide': false
+
+# pnpm 11 refuses a version younger than its minimum release age (a day by default), and
+# @oxy-hq/sdk 2.36.0 was published on 2026-12-03 at 15:10 UTC. Without this entry the frozen
+# install `oxyc publish` runs fails with ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION until
+# 2026-12-04 15:11 UTC. Drop it after then.
+minimumReleaseAgeExclude:
+  - '@oxy-hq/sdk@2.36.0'
