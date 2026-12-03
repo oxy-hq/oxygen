@@ -52,7 +52,7 @@ pub async fn verify_token(
     db: &DatabaseConnection,
     token: &str,
 ) -> Result<GithubOidcClaims, OidcError> {
-    let keys = oxy_custom_apps::github_oidc_keys::github_keys();
+    let keys = oxy_auth::github_oidc::process_keys::github_keys();
     github_oidc::verify_token(db, keys, token, OXY_OIDC_AUDIENCE).await
 }
 

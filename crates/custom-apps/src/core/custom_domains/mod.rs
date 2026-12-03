@@ -186,7 +186,7 @@ async fn proved_elsewhere<C: ConnectionTrait>(
 /// the row in place, and Remove can be pressed again. A pending claim's removal
 /// revokes nothing — the hostname's sessions belong to the app that verified it.
 pub async fn remove(
-    db: &DatabaseConnection,
+    (db, sessions): (&DatabaseConnection, &dyn session::DomainSessions),
     app_id: Uuid,
     domain_id: Uuid,
     by: Uuid,
@@ -196,9 +196,9 @@ pub async fn remove(
     let revoked = if row.verified_at.is_some() {
         session::revoke_all(
             &txn,
+            sessions,
             &row.domain,
-            Some(by),
-            session::revoke_reason::DOMAIN_REMOVED,
+            (Some(by), session::revoke_reason::DOMAIN_REMOVED),
         )
         .await
         .map_err(|e| DomainOpError::Db(e.to_string()))?
@@ -207,7 +207,7 @@ pub async fn remove(
     };
     AppCustomDomains::delete_by_id(row.id).exec(&txn).await?;
     txn.commit().await?;
-    revoked.forget();
+    revoked.forget(sessions);
     custom_domain_host::invalidate(&row.domain);
     Ok(row)
 }

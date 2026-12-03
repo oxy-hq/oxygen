@@ -75,6 +75,7 @@ pub mod ci;
 pub mod ci_mint;
 pub mod cli_login;
 pub mod credential;
+pub mod custom_domain_session;
 mod device_approver;
 mod device_ask;
 pub mod device_login;

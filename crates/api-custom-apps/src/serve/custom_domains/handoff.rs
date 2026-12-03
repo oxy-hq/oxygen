@@ -1,5 +1,5 @@
 //! The HTTP half of the custom-domain sign-in (the rules, and why the cookie
-//! is a narrowed token session, are in `oxy_custom_apps::custom_domains::session`).
+//! is a narrowed token session, are in `oxy_auth::token::custom_domain_session`).
 //!
 //! | Step | Route | Host |
 //! | ---- | ----- | ---- |
@@ -30,7 +30,8 @@ use oxy_app_core::custom_domain_host::{self, CustomDomainCtx};
 use oxy_auth::constants::SESSION_COOKIE_NAME;
 use oxy_auth::token::SandboxAgent;
 use oxy_auth::token::browser_session;
-use oxy_custom_apps::custom_domains::{self, session as domain_session};
+use oxy_auth::token::custom_domain_session::{self as domain_session, DomainTarget};
+use oxy_custom_apps::custom_domains;
 use oxy_custom_apps::resolve::{Refusal, resolve_app_request};
 use oxy_platform::db::establish_connection;
 use serde::Deserialize;
@@ -129,7 +130,7 @@ pub async fn authorize(
             "Sign in to Oxygen in this browser to open this app.",
         );
     }
-    match domain_session::open_ticket(&request.db, request.user.id, &ctx).await {
+    match domain_session::open_ticket(&request.db, request.user.id, &target_of(&ctx)).await {
         Ok(ticket) => Redirect::to(&format!(
             "{}://{}{SESSION_PATH}?ticket={}&state={}&next={}",
             domain_scheme(),
@@ -143,6 +144,15 @@ pub async fn authorize(
             tracing::error!(domain = %ctx.domain, "custom domain ticket failed: {e}");
             internal()
         }
+    }
+}
+
+/// The token mechanics' name for the domain a routing answer is for.
+fn target_of(ctx: &CustomDomainCtx) -> DomainTarget {
+    DomainTarget {
+        domain: ctx.domain.clone(),
+        org_id: ctx.org_id,
+        project_id: ctx.project_id,
     }
 }
 

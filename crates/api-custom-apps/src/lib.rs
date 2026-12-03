@@ -150,8 +150,9 @@ pub use oxy_custom_apps::usage_reads as custom_apps_usage_reads;
 /// A sandbox agent token on the custom-app serving paths: the admission rules
 /// (`oxy_custom_apps::agent`) and the usage count that wraps `/fn` and `/logs`.
 pub mod custom_apps_agent {
+    pub use crate::usage::usage_probe::UsageProbe;
     pub use oxy_custom_apps::agent::*;
-    pub use oxy_custom_apps::usage_probe::{UsageProbe, seen};
+    pub use oxy_custom_apps::usage_probe::seen;
 }
 
 /// Who may open an app, and the request-facing flow every handler calls.

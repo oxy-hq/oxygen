@@ -4,16 +4,18 @@
 //! trusted-publishing exchange and trusted access. The cache's policy — refresh
 //! only on an unknown `kid`, at most once per 30 s, keep the keys held when a
 //! refresh fails — is `oxy_auth::github_oidc::keys`; this file is the fetch it
-//! is handed, because that crate holds no HTTP client.
+//! is handed. Moved here from `oxy_custom_apps::github_oidc_keys` (domain
+//! CA5), where it sat only because this crate held no HTTP client: the fetch
+//! goes through the kernel's `oxy_http`, the one outbound client.
 //!
 //! The URL is a constant. Nothing a request carries reaches it, so there is
 //! nothing here for a caller to point elsewhere; redirects are not followed.
 
 use std::time::Duration;
 
+use super::keys::{self, FetchFuture};
+use super::{GITHUB_JWKS_URL, JwksCache};
 use jsonwebtoken::jwk::JwkSet;
-use oxy_auth::github_oidc::keys::{self, FetchFuture};
-use oxy_auth::github_oidc::{GITHUB_JWKS_URL, JwksCache};
 
 /// A stalled fetch must not hold an exchange open: the caller is a CI job
 /// that will retry.

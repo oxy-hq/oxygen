@@ -33,6 +33,7 @@ pub mod claims;
 pub mod jti;
 pub mod keys;
 pub mod matcher;
+pub mod process_keys;
 pub mod publisher;
 pub mod verify;
 

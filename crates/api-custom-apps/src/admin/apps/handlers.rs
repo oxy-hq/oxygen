@@ -939,26 +939,32 @@ pub async fn update_app(
     // In the move's transaction: a failed revoke fails the move, which can be
     // retried, rather than leaving twelve-hour sessions that reach nothing.
     use oxy_custom_apps::custom_domains::session::{Revoked, revoke_for_app, revoke_reason};
+    let sessions = &crate::serve::custom_domains::sessions::OxyAuthDomainSessions;
     let revoked = if moves_workspace {
-        revoke_for_app(&txn, id, Some(user.id), revoke_reason::APP_MOVED)
-            .await
-            .map_err(|e| {
-                tracing::error!("update_app {id}: custom-domain sessions not revoked: {e}");
-                internal(e)
-            })?
+        revoke_for_app(
+            &txn,
+            sessions,
+            id,
+            (Some(user.id), revoke_reason::APP_MOVED),
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("update_app {id}: custom-domain sessions not revoked: {e}");
+            internal(e)
+        })?
     } else {
         Revoked::default()
     };
     txn.commit().await.map_err(internal)?;
     // The caches forget only now: forgetting before the commit would let a
     // request in between re-cache a token that is still live.
-    revoked.forget();
+    revoked.forget(sessions);
     if moves_workspace {
         // Once more after the commit: a sign-in that read the old workspace and
         // minted while the move was in flight committed a token the sweep above
         // could not see. Best effort — the move itself has landed.
-        match revoke_for_app(&db, id, Some(user.id), revoke_reason::APP_MOVED).await {
-            Ok(late) => late.forget(),
+        match revoke_for_app(&db, sessions, id, (Some(user.id), revoke_reason::APP_MOVED)).await {
+            Ok(late) => late.forget(sessions),
             Err(e) => tracing::warn!("update_app {id}: post-move domain sweep failed: {e}"),
         }
     }

@@ -79,7 +79,7 @@ use crate::public_rate_limit::{self, PublicRoute};
 use crate::user_tokens::dto::{GrantDto, grant_dto};
 use crate::user_tokens::error::TokenError;
 use crate::user_tokens::view;
-use oxy_custom_apps::github_oidc_keys::github_keys;
+use oxy_auth::github_oidc::process_keys::github_keys;
 
 #[derive(Deserialize)]
 struct ExchangeBody {

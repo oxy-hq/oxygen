@@ -10,15 +10,27 @@
 use async_trait::async_trait;
 use entity::prelude::{ApiTokenGrants, ApiTokens};
 use entity::{api_token_grants, api_tokens};
+use oxy_api_custom_apps::serve::custom_domains::sessions::OxyAuthDomainSessions;
+use oxy_app_core::custom_domain_host::CustomDomainCtx;
 use oxy_app_core::custom_domain_host::{self, challenge_value};
+use oxy_auth::token::custom_domain_session::{self as auth_session, DomainTarget, RedeemError};
 use oxy_custom_apps::custom_domains::dns::{LookupError, TxtResolver};
-use oxy_custom_apps::custom_domains::session::{self, RedeemError};
+use oxy_custom_apps::custom_domains::session;
 use oxy_custom_apps::custom_domains::{self, DomainOpError};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use super::custom_app_visibility::{seed_app, seed_org, seed_user, seed_workspace};
 use crate::common::test_db;
+
+/// The token mechanics' name for the domain a routing answer is for.
+fn target(ctx: &CustomDomainCtx) -> DomainTarget {
+    DomainTarget {
+        domain: ctx.domain.clone(),
+        org_id: ctx.org_id,
+        project_id: ctx.project_id,
+    }
+}
 
 /// Publishes whatever TXT values it was built with, at every name.
 struct Publishes(Vec<String>);
@@ -137,7 +149,7 @@ async fn the_session_token_is_narrow_and_bound_to_its_domain() {
         .await
         .unwrap();
 
-    let ticket = session::open_ticket(&f.db, f.user_id, &ctx)
+    let ticket = auth_session::open_ticket(&f.db, f.user_id, &target(&ctx))
         .await
         .expect("ticket");
     let token = only_domain_token(&f.db, f.user_id).await;
@@ -150,19 +162,22 @@ async fn the_session_token_is_narrow_and_bound_to_its_domain() {
     assert_eq!(grants.len(), 1, "one workspace grant");
 
     // Carried to another host, the ticket opens nothing — and is spent.
-    let elsewhere = session::redeem(&f.db, &ticket.ticket, "other.acme-test-domains.com").await;
+    let elsewhere =
+        auth_session::redeem(&f.db, &ticket.ticket, "other.acme-test-domains.com").await;
     assert!(
         matches!(elsewhere, Err(RedeemError::WrongBinding)),
         "{elsewhere:?}"
     );
-    let again = session::redeem(&f.db, &ticket.ticket, &ctx.domain).await;
+    let again = auth_session::redeem(&f.db, &ticket.ticket, &ctx.domain).await;
     assert!(
         matches!(again, Err(RedeemError::InvalidTicket)),
         "{again:?}"
     );
 
-    let fresh = session::open_ticket(&f.db, f.user_id, &ctx).await.unwrap();
-    let (redeemed, user) = session::redeem(&f.db, &fresh.ticket, &ctx.domain)
+    let fresh = auth_session::open_ticket(&f.db, f.user_id, &target(&ctx))
+        .await
+        .unwrap();
+    let (redeemed, user) = auth_session::redeem(&f.db, &fresh.ticket, &ctx.domain)
         .await
         .expect("redeem on its own domain");
     assert_eq!(
@@ -179,9 +194,11 @@ async fn removing_a_domain_ends_routing_and_sessions() {
     let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
         .await
         .unwrap();
-    session::open_ticket(&f.db, f.user_id, &ctx).await.unwrap();
+    auth_session::open_ticket(&f.db, f.user_id, &target(&ctx))
+        .await
+        .unwrap();
 
-    custom_domains::remove(&f.db, f.app_id, row.id, f.user_id)
+    custom_domains::remove((&f.db, &OxyAuthDomainSessions), f.app_id, row.id, f.user_id)
         .await
         .expect("remove");
     assert!(
@@ -207,18 +224,20 @@ async fn a_move_ends_the_domains_sessions_and_says_so() {
     let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
         .await
         .unwrap();
-    session::open_ticket(&f.db, f.user_id, &ctx).await.unwrap();
+    auth_session::open_ticket(&f.db, f.user_id, &target(&ctx))
+        .await
+        .unwrap();
 
     let revoked = session::revoke_for_app(
         &f.db,
+        &OxyAuthDomainSessions,
         f.app_id,
-        Some(f.user_id),
-        session::revoke_reason::APP_MOVED,
+        (Some(f.user_id), session::revoke_reason::APP_MOVED),
     )
     .await
     .expect("revoke");
     assert_eq!(revoked.token_count(), 1, "the revoke reports what it ended");
-    revoked.forget();
+    revoked.forget(&OxyAuthDomainSessions);
     let token = only_domain_token(&f.db, f.user_id).await;
     assert!(token.revoked_at.is_some());
     assert_eq!(
@@ -262,7 +281,7 @@ async fn the_handoff_sees_a_move_this_replicas_cache_has_not() {
         .await
         .unwrap();
     assert_eq!(fresh.project_id, new_ws);
-    session::open_ticket(&f.db, f.user_id, &fresh)
+    auth_session::open_ticket(&f.db, f.user_id, &target(&fresh))
         .await
         .unwrap();
     let token = only_domain_token(&f.db, f.user_id).await;
@@ -304,13 +323,18 @@ async fn removing_another_apps_pending_claim_leaves_the_sessions_alone() {
     let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
         .await
         .unwrap();
-    session::open_ticket(&owner.db, owner.user_id, &ctx)
+    auth_session::open_ticket(&owner.db, owner.user_id, &target(&ctx))
         .await
         .unwrap();
 
-    custom_domains::remove(&owner.db, other_app, pending.id, squatter)
-        .await
-        .expect("remove the pending claim");
+    custom_domains::remove(
+        (&owner.db, &OxyAuthDomainSessions),
+        other_app,
+        pending.id,
+        squatter,
+    )
+    .await
+    .expect("remove the pending claim");
     let token = only_domain_token(&owner.db, owner.user_id).await;
     assert!(
         token.revoked_at.is_none(),
@@ -333,10 +357,10 @@ async fn a_token_is_not_reused_after_the_app_moves_workspace() {
     let before = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
         .await
         .unwrap();
-    let first = session::open_ticket(&f.db, f.user_id, &before)
+    let first = auth_session::open_ticket(&f.db, f.user_id, &target(&before))
         .await
         .unwrap();
-    let (first_token, _) = session::redeem(&f.db, &first.ticket, &before.domain)
+    let (first_token, _) = auth_session::redeem(&f.db, &first.ticket, &before.domain)
         .await
         .unwrap();
 
@@ -356,10 +380,10 @@ async fn a_token_is_not_reused_after_the_app_moves_workspace() {
         .unwrap();
     assert_eq!(after.project_id, new_ws);
 
-    let second = session::open_ticket(&f.db, f.user_id, &after)
+    let second = auth_session::open_ticket(&f.db, f.user_id, &target(&after))
         .await
         .unwrap();
-    let (second_token, _) = session::redeem(&f.db, &second.ticket, &after.domain)
+    let (second_token, _) = auth_session::redeem(&f.db, &second.ticket, &after.domain)
         .await
         .unwrap();
     assert_ne!(

@@ -191,7 +191,7 @@ async fn end_domain_session(request_headers: &HeaderMap, ctx: &CustomDomainCtx) 
     let Ok(db) = oxy_platform::db::establish_connection().await else {
         return;
     };
-    oxy_custom_apps::custom_domains::session::end_session(&db, &jwt, &ctx.domain).await;
+    oxy_auth::token::custom_domain_session::end_session(&db, &jwt, &ctx.domain).await;
 }
 
 /// The host-only clear of a custom domain's `oxy_session` (no `Domain`).

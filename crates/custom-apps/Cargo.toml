@@ -59,8 +59,7 @@ hmac = { workspace = true }
 # Header and status types only (the serve resolver takes the request's headers
 # and answers with a status); no framework.
 http = { workspace = true }
-# The fetch behind GitHub's OIDC key cache (`github_oidc_keys`).
-jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
+# The custom-domain TXT lookup's client (`custom_domains::dns`).
 reqwest = { workspace = true, features = ["json"] }
 lru = { workspace = true }
 parking_lot = { workspace = true }

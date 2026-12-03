@@ -279,7 +279,7 @@ async fn principal(
     identity: &Identity,
     credential: Option<CredentialContext>,
 ) -> Result<AuthenticatedUser, Refusal> {
-    crate::usage_probe::seen(credential.as_ref());
+    crate::usage_probe::seen(credential.as_ref().map(|c| c.token_id));
     let user = if agent::is_agent(credential.as_ref()) {
         // Boxed, so the token's branch adds a pointer to this future, which
         // the function route awaits inline.

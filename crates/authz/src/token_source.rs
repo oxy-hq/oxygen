@@ -24,7 +24,7 @@ pub const OXYC: &str = "oxyc";
 /// that edit a token read this.
 pub const OXYC_AGENT: &str = "oxyc_agent";
 /// Minted by the custom-domain sign-in handoff
-/// (`oxy_custom_apps::custom_domains::session`): one workspace, `Member` at
+/// (`oxy_auth::token::custom_domain_session`): one workspace, `Member` at
 /// most, twelve hours, named `custom-domain:<domain>`. What a cookie on a
 /// customer-owned domain carries, so that the domain's owner never holds a
 /// visitor's login.

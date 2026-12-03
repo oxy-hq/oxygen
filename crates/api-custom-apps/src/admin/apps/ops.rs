@@ -653,9 +653,10 @@ pub(super) async fn delete_one(
     // opened on them are tokens, which would not. Best-effort, as above: a
     // leftover token lapses within twelve hours and reaches only the workspace.
     use oxy_custom_apps::custom_domains::session::{revoke_for_app, revoke_reason};
-    match revoke_for_app(db, id, None, revoke_reason::APP_DELETED).await {
+    let sessions = &crate::serve::custom_domains::sessions::OxyAuthDomainSessions;
+    match revoke_for_app(db, sessions, id, (None, revoke_reason::APP_DELETED)).await {
         // Not in a transaction: the revoke has committed, so forget at once.
-        Ok(revoked) => revoked.forget(),
+        Ok(revoked) => revoked.forget(sessions),
         Err(e) => tracing::warn!("delete_one {id}: custom-domain sessions not revoked: {e}"),
     }
     delete_row_and_queue_purge(db, &row).await.map_err(|e| {

@@ -2,8 +2,10 @@
 //! and writes to it: the serve path's wide events and metrics ([`telemetry`]),
 //! the availability reading a list row carries ([`availability`]) and how many
 //! open tabs still run an older build than the live one ([`open_builds`]).
-//! Here since domain CA4, so `oxy-custom-apps` names no observability crate.
+//! Here since domain CA4, so `oxy-custom-apps` names no observability crate;
+//! the `/fn` and `/logs` token usage count ([`usage_probe`]) since CA5.
 
 pub mod availability;
 pub mod open_builds;
 pub mod telemetry;
+pub mod usage_probe;

@@ -21,6 +21,10 @@ entity = { workspace = true }
 
 # Cryptography
 jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
+# The fetch behind GitHub's OIDC key cache (`github_oidc::process_keys`),
+# through the one outbound client.
+oxy-http = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
 # PIN hashing for frontline credentials. Argon2id, not a bare SHA: a 4-digit
 # PIN has 10k possibilities, so the only thing standing between a leaked
 # `user_credentials` dump and every PIN in it is how slow the hash is.

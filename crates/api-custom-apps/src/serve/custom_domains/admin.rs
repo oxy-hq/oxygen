@@ -179,7 +179,13 @@ pub async fn remove_domain(
     Path((app_id, domain_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, DomainHttpError> {
     let db = app_db(app_id).await?;
-    let row = custom_domains::remove(&db, app_id, domain_id, actor.id).await?;
+    let row = custom_domains::remove(
+        (&db, &super::sessions::OxyAuthDomainSessions),
+        app_id,
+        domain_id,
+        actor.id,
+    )
+    .await?;
     tracing::info!(%app_id, domain = %row.domain, actor = %actor.id, "custom domain removed");
     Ok(StatusCode::NO_CONTENT)
 }
