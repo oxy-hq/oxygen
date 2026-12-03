@@ -49,6 +49,7 @@
 //! **Needs** Postgres only.
 
 mod diff;
+mod door;
 pub(crate) mod fixture;
 mod instance;
 mod ownership;

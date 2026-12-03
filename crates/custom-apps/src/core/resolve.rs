@@ -390,19 +390,34 @@ async fn resolve_rows(
     Ok(resolved)
 }
 
+/// **The one place a sandbox agent token skips the production `AppAccess`
+/// door** (decided 2026-12-03, DOMAIN-DESIGN §20.6 option 1).
+///
+/// `Ring::AppAccess` gives the token no tenant standing, so it refuses the token
+/// on every app by design: what the token may open is `Action::AppNonProduction`
+/// on its own environment. `/fn` and `/logs` resolve every caller at production
+/// and decide the environment a token's call runs in afterwards
+/// (`environment_gate`, `may_open_environment`), and the page path refuses the
+/// token at production itself (`ServeContext::prepare`). So at this door the
+/// token is asked what it can hold here, `AppNonProduction` of its own
+/// sandboxes of this app (`may_open_new_sandbox`), not `AppAccess`; production
+/// itself stays closed to it downstream. Every other caller takes
+/// [`user_can_access_app`], `existing && allows(AppAccess)`.
+fn sandbox_agent_skips_app_access(caller: &Caller) -> bool {
+    caller.is_sandbox_agent()
+}
+
 /// Step 5: may this caller open this environment of the app? Production: the
 /// combined access check (org member | grant | staff), cached per
 /// `(user_id, app_id)` — see `custom_apps_auth::user_can_access_app`. Any
 /// other environment: Oxy staff reaching the org, decided by oxy-authz — an
 /// unreleased build is never a customer's to open.
 ///
-/// A sandbox agent token differs on the second arm only: any other environment
-/// is decided for **that** environment, uncached (`may_open_environment`) — a
-/// `dev-*` sandbox it created, or the staging it was granted, and nothing else.
-/// Its production arm is the ordinary one, because `/fn` resolves at
-/// production for every caller and decides the environment it runs in at
-/// `environment_gate`; the page path, which resolves at the environment it
-/// serves, refuses the token at production itself (`ServeContext::prepare`).
+/// A sandbox agent token differs on both arms. Any other environment is decided
+/// for **that** environment, uncached (`may_open_environment`) — a `dev-*`
+/// sandbox it created, or the staging it was granted, and nothing else. At
+/// production it skips `Action::AppAccess` ([`sandbox_agent_skips_app_access`])
+/// and is asked `Action::AppNonProduction` of its own sandboxes instead.
 ///
 /// **The platform checker** (`app_check`) is asked beside both arms: staging's
 /// check wherever staging is resolved (only the bundle path resolves it), and
@@ -417,6 +432,9 @@ async fn authorize(
 ) -> Result<bool, Refusal> {
     let access = async {
         if *environment == AppEnvironment::Production {
+            if sandbox_agent_skips_app_access(caller) {
+                return Ok(crate::non_production::may_open_new_sandbox(db, caller, app).await);
+            }
             // The checker opens production's page, assets and beacon and
             // nothing else; the serve tree's fence keeps it to reads.
             match user_can_access_app(db, caller, app).await {

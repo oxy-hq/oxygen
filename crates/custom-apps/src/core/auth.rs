@@ -98,11 +98,11 @@ pub fn invalidate_access_cache() {
 /// oracle that it subtracts nothing today. The resource names the workspace the
 /// app was published from, so a workspace-scoped token is capped there.
 ///
-/// **A sandbox agent token is decided by the shipped check alone.** The model
-/// gives the token no tenant standing, so `AppAccess` refuses it everywhere by
-/// design; its access is `Action::AppNonProduction` on its own environment,
-/// asked after this door (`non_production::may_open_environment`). It is never
-/// cached here either: it narrows its bearer.
+/// **Every caller, a sandbox agent token included.** The model gives the token
+/// no tenant standing, so `AppAccess` refuses it here by design; the serve
+/// resolver does not ask this of it (`resolve::sandbox_agent_skips_app_access`),
+/// and asks `Action::AppNonProduction` of its own environment instead. It is
+/// never cached here either: it narrows its bearer.
 ///
 /// The verdict cache holds the combined decision, so a hit loads no facts.
 pub async fn user_can_access_app(
@@ -118,7 +118,7 @@ pub async fn user_can_access_app(
         return Ok(v);
     }
     let shipped = shipped_app_access(db, caller, app).await?;
-    let allowed = if shipped && !caller.is_sandbox_agent() {
+    let allowed = if shipped {
         model_app_access(db, caller, app, shipped).await
     } else {
         shipped
