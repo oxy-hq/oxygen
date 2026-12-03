@@ -647,6 +647,31 @@ export type CandidatePlan =
 
 const numbers = (xs: readonly { number: number }[]) => xs.map((x) => `#${x.number}`).join(", ");
 
+/** Whether the candidate's members are the queue's next riders, in order, at their heads. */
+function holdsQueueHead(c: Candidate, riders: readonly Rider[]): boolean {
+  return (
+    c.members.length <= riders.length &&
+    c.members.every((m, i) => riders[i]?.number === m.number && riders[i]?.headSha === m.headSha)
+  );
+}
+
+/**
+ * Main moved under the candidate (a PR merged by hand): the crate rule decides, as it
+ * does for a stale PR. Why the candidate must be tested again on new main, or null when
+ * main's new commits share no unit with it and it can land as it is.
+ */
+function movedUnder(
+  input: CandidateInput,
+  c: Candidate,
+  riders: readonly Rider[],
+  cfg: TrainConfig
+): string | null {
+  const delta = input.mainDelta ?? { behindBy: 1, files: [], complete: false };
+  const files = riders.slice(0, c.members.length).flatMap((r) => r.files);
+  const moved = overlap(files, true, delta, cfg, "the candidate");
+  return moved.refresh ? moved.why : null;
+}
+
 /** What to do with the candidate, given the queue's riders and the candidate's CI. */
 export function planCandidate(input: CandidateInput, cfg: TrainConfig): CandidatePlan {
   const riders = input.riders.slice(0, cfg.batchMax);
@@ -657,22 +682,12 @@ export function planCandidate(input: CandidateInput, cfg: TrainConfig): Candidat
   });
   const c = input.candidate;
   if (!c) return build("no candidate");
-  const inOrder =
-    c.members.length <= riders.length &&
-    c.members.every((m, i) => riders[i]?.number === m.number && riders[i]?.headSha === m.headSha);
-  if (!inOrder)
+  if (!holdsQueueHead(c, riders))
     return build(`the candidate holds ${numbers(c.members)}, not the queue's next green PRs`);
 
-  // Main moved under the candidate (a PR merged by hand): the crate rule decides, as it
-  // does for a stale PR. No shared unit: land on it. Otherwise test again on new main.
-  let exact = true;
-  if (c.base !== input.mainSha) {
-    exact = false;
-    const delta = input.mainDelta ?? { behindBy: 1, files: [], complete: false };
-    const files = riders.slice(0, c.members.length).flatMap((r) => r.files);
-    const moved = overlap(files, true, delta, cfg, "the candidate");
-    if (moved.refresh) return build(`main moved under the candidate (${moved.why})`);
-  }
+  const exact = c.base === input.mainSha;
+  const moved = exact ? null : movedUnder(input, c, riders, cfg);
+  if (moved !== null) return build(`main moved under the candidate (${moved})`);
 
   const report: CheckReport = { red: [], waiting: [], present: 0 };
   const runs = candidateRuns(input.checkRuns, cfg);

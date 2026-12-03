@@ -291,6 +291,36 @@ async function candidateChain(t: Train, tip: string): Promise<GitCommit[]> {
 }
 
 /**
+ * The head and the green PRs queued behind it that can ride with it, up to `batch_max`:
+ * the first PR that is not green or cannot ride ends the batch.
+ */
+async function gatherRiders(
+  t: Train,
+  head: Gathered,
+  rest: readonly QueueEntry[]
+): Promise<Gathered[]> {
+  const riders: Gathered[] = [head];
+  for (const p of rest) {
+    if (riders.length >= t.cfg.batchMax) break;
+    const g = await gather(t, p.number, p.labeledAt);
+    if (g.own.action !== "merge" || !canRide(g.pr, t.cfg)) break;
+    riders.push(g);
+  }
+  return riders;
+}
+
+/** The candidate branch as it stands: its members, main's changes since its base, its CI. */
+async function readCandidate(t: Train, mainSha: string) {
+  const tip = await t.reader.branchSha(t.cfg.candidateBranch);
+  const candidate = tip ? parseCandidate(await candidateChain(t, tip)) : null;
+  const [mainDelta, checkRuns] = await Promise.all([
+    candidate && candidate.base !== mainSha ? t.reader.compare(candidate.base, mainSha) : null,
+    candidate ? t.reader.checkRuns(candidate.sha) : []
+  ]);
+  return { candidate, mainDelta, checkRuns };
+}
+
+/**
  * The head is stale and can ride: test main + the head (+ the green PRs queued behind
  * it) on the candidate branch, and land them when that is green. The PR's branch is
  * never touched.
@@ -301,21 +331,7 @@ async function viaCandidate(t: Train, head: Gathered, rest: readonly QueueEntry[
     t.opts.log(`  before a candidate: ${head.own.action}: ${head.own.why}`);
     return settle(t, head, head.own);
   }
-  const riders: Gathered[] = [head];
-  for (const p of rest) {
-    if (riders.length >= t.cfg.batchMax) break;
-    const g = await gather(t, p.number, p.labeledAt);
-    if (g.own.action !== "merge" || !canRide(g.pr, t.cfg)) break;
-    riders.push(g);
-  }
-  const tip = await t.reader.branchSha(t.cfg.candidateBranch);
-  const candidate = tip ? parseCandidate(await candidateChain(t, tip)) : null;
-  const [mainDelta, checkRuns] = await Promise.all([
-    candidate && candidate.base !== head.mainSha
-      ? t.reader.compare(candidate.base, head.mainSha)
-      : null,
-    candidate ? t.reader.checkRuns(candidate.sha) : []
-  ]);
+  const riders = await gatherRiders(t, head, rest);
   const plan = planCandidate(
     {
       riders: riders.map((g) => ({
@@ -323,15 +339,23 @@ async function viaCandidate(t: Train, head: Gathered, rest: readonly QueueEntry[
         headSha: g.details.headSha,
         files: g.pr.files
       })),
-      candidate,
+      ...(await readCandidate(t, head.mainSha)),
       mainSha: head.mainSha,
-      mainDelta,
-      checkRuns,
       now: t.opts.now
     },
     t.cfg
   );
   t.opts.log(`  candidate: ${plan.action}: ${plan.why}`);
+  return actOnPlan(t, head, riders, plan);
+}
+
+/** Carry out the candidate plan for this batch of riders. */
+async function actOnPlan(
+  t: Train,
+  head: Gathered,
+  riders: readonly Gathered[],
+  plan: CandidatePlan
+): Promise<Outcome> {
   const byNumber = (n: number) => riders.find((g) => g.details.number === n);
   switch (plan.action) {
     case "wait":
@@ -353,6 +377,43 @@ async function viaCandidate(t: Train, head: Gathered, rest: readonly QueueEntry[
   }
 }
 
+/** One member merged onto the scratch branch: its merge commit, or why the build stops there. */
+type Merged = { sha: string } | { leftOut: true } | { outcome: Outcome };
+
+/**
+ * Merge one member onto the scratch branch. `first`: nothing is on it yet, so a member
+ * that cannot be merged decides the whole build rather than being left out.
+ */
+async function mergeMember(
+  t: Train,
+  scratch: string,
+  head: Gathered,
+  g: Gathered,
+  first: boolean
+): Promise<Merged> {
+  const n = g.details.number;
+  try {
+    const sha = await t.writer.mergeInto(
+      scratch,
+      g.details.headSha,
+      memberMessage(n, g.details.headSha)
+    );
+    if (sha !== null) return { sha };
+    if (first) {
+      await eject(t, g, "main already contains its head: there is nothing to merge");
+      return { outcome: "next" };
+    }
+    t.opts.log(`  #${n}: main already contains its head; left out`);
+    return { leftOut: true };
+  } catch (e) {
+    if (first) return { outcome: await cannotBuild(t, head, e) };
+    if (!(e instanceof WriteError)) throw e;
+    // A PR that conflicts only with the ones ahead of it waits for them to land.
+    t.opts.log(`  #${n} left out (${e.message}); it is tried again once the PRs ahead land`);
+    return { leftOut: true };
+  }
+}
+
 /**
  * Build the candidate on a scratch branch, then point the candidate branch at the result
  * in one move: CI runs once, on the finished candidate, never on a half-built one.
@@ -367,30 +428,11 @@ async function build(t: Train, head: Gathered, members: readonly Gathered[]): Pr
   const added: Gathered[] = [];
   let tip: string | null = null;
   for (const g of members) {
-    const n = g.details.number;
-    try {
-      const sha = await t.writer.mergeInto(
-        scratch,
-        g.details.headSha,
-        memberMessage(n, g.details.headSha)
-      );
-      if (sha === null) {
-        if (added.length === 0) {
-          await eject(t, g, "main already contains its head: there is nothing to merge");
-          return "next";
-        }
-        t.opts.log(`  #${n}: main already contains its head; left out`);
-        break;
-      }
-      added.push(g);
-      tip = sha;
-    } catch (e) {
-      if (added.length === 0) return cannotBuild(t, head, e);
-      if (!(e instanceof WriteError)) throw e;
-      // A PR that conflicts only with the ones ahead of it waits for them to land.
-      t.opts.log(`  #${n} left out (${e.message}); it is tried again once the PRs ahead land`);
-      break;
-    }
+    const merged = await mergeMember(t, scratch, head, g, added.length === 0);
+    if ("outcome" in merged) return merged.outcome;
+    if (!("sha" in merged)) break;
+    added.push(g);
+    tip = merged.sha;
   }
   if (!tip) return "stop";
   await t.writer.setBranch(t.cfg.candidateBranch, tip);

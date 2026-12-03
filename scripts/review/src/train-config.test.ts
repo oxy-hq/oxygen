@@ -149,6 +149,47 @@ function onBlock(text: string): string[] {
   return out;
 }
 
+const unquote = (b: string) => b.trim().replace(/^["']|["']$/g, "");
+
+/** The lines indented under `on[at]` (the `push:` key), down to its next sibling key. */
+function pushBody(on: readonly string[], at: number): string[] {
+  const push: string[] = [];
+  for (const l of on.slice(at + 1)) {
+    if (/^ {2}\S/.test(l)) break;
+    push.push(l);
+  }
+  return push;
+}
+
+/** The items of a block list under a `branches:` key, skipping blank and comment lines. */
+function listItems(lines: readonly string[]): string[] {
+  const items: string[] = [];
+  for (const l of lines) {
+    if (/^\s*(#.*)?$/.test(l)) continue;
+    const item = /^ {6}- (.+)$/.exec(l)?.[1];
+    if (!item) break;
+    items.push(unquote(item));
+  }
+  return items;
+}
+
+/** The branches a `push:` body filters to, inline or as a list; null when it names none. */
+function pushBranches(push: readonly string[]): string[] | null {
+  const inline = /^ {4}branches:\s*\[(.*)\]\s*$/m.exec(push.join("\n"))?.[1];
+  if (inline !== undefined) return inline.split(",").map(unquote);
+  const i = push.findIndex((l) => /^ {4}branches:\s*$/.test(l));
+  return i < 0 ? null : listItems(push.slice(i + 1));
+}
+
+/** Whether a `push:` body with filters runs for `branch`. */
+function pushBodyRunsFor(push: readonly string[], branch: string): boolean {
+  const text = push.join("\n");
+  if (/^ {4}branches-ignore:/m.test(text)) return true;
+  const branches = pushBranches(push);
+  if (branches === null) return !/^ {4}tags:/m.test(text);
+  return branches.some((b) => pathMatcher(b).test(branch));
+}
+
 /**
  * Whether a push to `branch` would run this workflow, read conservatively: an inline
  * `on:` naming push, a `push:` with no filter, or a `branches-ignore:` all count as yes.
@@ -160,29 +201,7 @@ function runsOnPushTo(text: string, branch: string): boolean {
   const at = on.findIndex((l) => /^ {2}push:/.test(l));
   if (at < 0) return false;
   if (/^ {2}push:\s*\S/.test(on[at] ?? "")) return true;
-  const push: string[] = [];
-  for (const l of on.slice(at + 1)) {
-    if (/^ {2}\S/.test(l)) break;
-    push.push(l);
-  }
-  const text2 = push.join("\n");
-  if (/^ {4}branches-ignore:/m.test(text2)) return true;
-  const inline = /^ {4}branches:\s*\[(.*)\]\s*$/m.exec(text2)?.[1];
-  let branches: string[];
-  if (inline !== undefined)
-    branches = inline.split(",").map((b) => b.trim().replace(/^["']|["']$/g, ""));
-  else {
-    const i = push.findIndex((l) => /^ {4}branches:\s*$/.test(l));
-    if (i < 0) return !/^ {4}tags:/m.test(text2);
-    branches = [];
-    for (const l of push.slice(i + 1)) {
-      if (/^\s*(#.*)?$/.test(l)) continue;
-      const item = /^ {6}- (.+)$/.exec(l)?.[1];
-      if (!item) break;
-      branches.push(item.trim().replace(/^["']|["']$/g, ""));
-    }
-  }
-  return branches.some((b) => pathMatcher(b).test(branch));
+  return pushBodyRunsFor(pushBody(on, at), branch);
 }
 
 test("candidate_workflows lists only workflows a push to the candidate branch never runs", () => {
