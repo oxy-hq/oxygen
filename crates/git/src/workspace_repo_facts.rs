@@ -13,11 +13,14 @@
 //! checkout, and these columns are what a process *without* one reads
 //! ([`stored_default_branch`]). Such a process never writes them: it has no
 //! checkout to read, so whatever it wrote would be a guess.
+//!
+//! In `oxy-git` since domain S2-b (2026-12-03), out of `oxy-app-core`, beside
+//! the `cli::repo` readers it calls.
 
 use std::path::Path;
 
+use crate::cli::repo::{is_git_repo, remote_default_branch, subdir_in_repo};
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy_git::cli::repo::{is_git_repo, remote_default_branch, subdir_in_repo};
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 

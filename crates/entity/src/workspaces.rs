@@ -129,8 +129,8 @@ impl Model {
     /// string reads as none.
     ///
     /// Here, beside the column, so a crate that reads it needs `entity` and not
-    /// `oxy-app-core` (`oxy_app_core::workspace_repo_facts` re-exports it as a
-    /// free function and keeps the write side, `record_from_checkout`).
+    /// `oxy-git` (`oxy_git::workspace_repo_facts` re-exports it as a free
+    /// function and keeps the write side, `record_from_checkout`).
     pub fn stored_default_branch(&self) -> Option<String> {
         self.default_branch.clone().filter(|b| !b.is_empty())
     }

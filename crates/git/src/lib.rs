@@ -12,7 +12,9 @@ pub mod cli;
 pub mod client;
 pub mod github;
 pub mod types;
+pub mod workspace_default_branch;
 pub mod workspace_path;
+pub mod workspace_repo_facts;
 
 pub use cli::head::{
     DetachedHead, HeadState, detached_label_refusal, detached_label_sha, is_detached_label,

@@ -139,8 +139,8 @@ fn repository_facts(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(strip_url_userinfo);
-    let branch = oxy_app_core::workspace_repo_facts::stored_default_branch(row);
-    let subdir = oxy_app_core::workspace_repo_facts::stored_repo_subdir(row).map(str::to_string);
+    let branch = oxy_git::workspace_repo_facts::stored_default_branch(row);
+    let subdir = oxy_git::workspace_repo_facts::stored_repo_subdir(row).map(str::to_string);
     (remote, branch, subdir)
 }
 

@@ -154,7 +154,8 @@ impl PreviewRequest<'_> {
         // Local git where there is a checkout, the recorded branch where there
         // is none (`server::default_branch`).
         let default =
-            oxy_app_core::default_branch::resolve_default_branch(self.db, self.workspace.id).await;
+            oxy_git::workspace_default_branch::resolve_default_branch(self.db, self.workspace.id)
+                .await;
         if default.as_deref() == Some(self.branch) {
             return Err(PreviewRequestError::DefaultBranch(self.branch.to_string()));
         }

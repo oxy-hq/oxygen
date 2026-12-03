@@ -1,5 +1,9 @@
 //! Per-workspace default-branch resolver.
 //!
+//! In `oxy-git` since domain S2-b (2026-12-03), out of `oxy-app-core`: it
+//! names only this crate, `entity` and the kernel, so moving it here took one
+//! of app-core's `oxy-git` users with it (DOMAIN-DESIGN §21).
+//!
 //! The compile boundary serves Postgres-backed reads only when the
 //! request is for the workspace's *default* branch (typically `main`,
 //! sometimes `master` or a custom name). Non-default branches read
@@ -29,7 +33,7 @@
 //! last saw `origin/HEAD` name, or what GitHub onboarding recorded. A node
 //! that owns its files never reads the column: local git stays the authority
 //! there, and each fresh lookup writes the column back when it has drifted
-//! (see [`super::workspace_repo_facts`]).
+//! (see [`crate::workspace_repo_facts`]).
 //!
 //! `GIT_DEFAULT_BRANCH` still wins on both. The git client applies that
 //! override before it looks at anything, so the stored branch is only read
@@ -41,12 +45,12 @@ use std::sync::OnceLock;
 use std::sync::RwLock;
 use std::time::{Duration, Instant};
 
-use oxy_git::GitClient;
-use oxy_git::cli::repo::default_branch_override;
+use crate::GitClient;
+use crate::cli::repo::default_branch_override;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
-use super::workspace_repo_facts::{record_from_checkout, stored_default_branch};
+use crate::workspace_repo_facts::{record_from_checkout, stored_default_branch};
 
 /// How long a per-workspace default-branch entry is reused before we
 /// re-discover it from the git client. Short enough to pick up a
@@ -90,7 +94,7 @@ pub async fn resolve_default_branch(db: &DatabaseConnection, workspace_id: Uuid)
         return Some(stored);
     }
 
-    let client = oxy_git::cli::CliGitClient::new();
+    let client = crate::cli::CliGitClient::new();
     let branch = client.get_default_branch(workspace_path).await;
     if branch.is_empty() {
         return None;
@@ -115,7 +119,7 @@ pub async fn compile_default_branch(
     workspace_id: Uuid,
     workspace_path: &std::path::Path,
 ) -> Option<String> {
-    if !oxy_git::cli::CliGitClient::new().is_git_repo(workspace_path) {
+    if !crate::cli::CliGitClient::new().is_git_repo(workspace_path) {
         return None;
     }
     resolve_default_branch(db, workspace_id).await

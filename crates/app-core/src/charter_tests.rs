@@ -44,7 +44,6 @@ const CHARTER: &[(&str, Kind)] = &[
     ("config", Request),
     ("decision_ports", Seam),
     ("decision_seam", Seam),
-    ("default_branch", Request),
     ("fleet_claim", Service),
     ("forwarded", Request),
     ("function_seam", Seam),
@@ -68,7 +67,6 @@ const CHARTER: &[(&str, Kind)] = &[
     ("sub_states", Request),
     ("workspace_cache", Request),
     ("workspace_org", Request),
-    ("workspace_repo_facts", Request),
 ];
 
 /// Modules that have an owner, and the crate they belong in. Sorted.

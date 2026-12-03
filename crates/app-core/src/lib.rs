@@ -31,7 +31,6 @@ pub mod custom_domain_host;
 /// The decision engine's seam to the decision-module isolate (errors today).
 pub mod decision_ports;
 pub mod decision_seam;
-pub mod default_branch;
 pub mod emails;
 pub mod fleet_claim;
 pub mod forwarded;
@@ -60,7 +59,6 @@ pub mod sub_states;
 pub mod ttl_lru;
 pub mod workspace_cache;
 pub mod workspace_org;
-pub mod workspace_repo_facts;
 
 pub use app_state::AppState;
 

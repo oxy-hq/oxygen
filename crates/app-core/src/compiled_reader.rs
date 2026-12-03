@@ -539,7 +539,7 @@ fn normalize_branch_hint(branch_hint: Option<&str>) -> Option<&str> {
 
 /// Returns true when `branch` is the workspace's recorded default
 /// branch. Detected lazily and cached per-process by
-/// [`crate::default_branch::resolve_default_branch`].
+/// [`oxy_git::workspace_default_branch::resolve_default_branch`].
 ///
 /// Only called for branch-hinted (IDE) requests — non-IDE callers
 /// pass `None` and bypass this entire check. On any resolver failure
@@ -552,7 +552,7 @@ fn normalize_branch_hint(branch_hint: Option<&str>) -> Option<&str> {
 /// whenever git resolution hiccups — the opposite of what
 /// branch-aware reading is for.
 async fn is_default_branch(db: &DatabaseConnection, workspace_id: Uuid, branch: &str) -> bool {
-    match crate::default_branch::resolve_default_branch(db, workspace_id).await {
+    match oxy_git::workspace_default_branch::resolve_default_branch(db, workspace_id).await {
         Some(default) => branch == default,
         None => false,
     }
