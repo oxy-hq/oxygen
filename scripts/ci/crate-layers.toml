@@ -262,6 +262,17 @@ allowed = [
   "oxy-workspace-runtime -> oxy-platform",      # S3
 ]
 
+[reexports]
+# Re-export leaks (crate_reexports.py), the one coupling the graph above cannot
+# show: a bare `pub use` of another workspace crate hands that crate's item to the
+# exporter's dependents. Allowed by rule: an exporter in T4, or a T0 item, unless
+# a consumer that a `[[rules]]` rule forbids to depend on the owner imports it
+# through the exporter. Every other one is listed, one line per item, in the
+# backlog file below, which only shrinks: an unlisted one fails, and a listed one
+# that is gone fails until its line is deleted. It is a file of its own because it
+# is long (392 items when it started, 2026-12-03).
+backlog = "reexport-backlog.toml"
+
 [kernel]
 # Kernel purity (crate_kernel.py; user decision 2026-11-30). A T0 crate holds
 # vocabulary only: types, traits, errors and pure functions. No I/O, no

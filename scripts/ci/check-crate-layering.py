@@ -9,7 +9,9 @@ which only shrinks. And it holds the kernel (T0) crates to vocabulary only
 (crate_kernel.py): their third-party dependencies are allowlisted, with a
 backlog that only shrinks. And it names every domain -> infra (T2 -> T1)
 dependency the domain phase must still invert (crate_domain.py), in a backlog
-that only shrinks too.
+that only shrinks too. And it reads the sources for the one coupling the graph
+cannot show, a `pub use` of another workspace crate (crate_reexports.py), held
+to rules and a backlog of its own that only shrinks.
 
 The dependency-direction rules in internal-docs/backend-architecture.md are
 marked HARD and were enforced by nothing but review. This is the check that
@@ -37,6 +39,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).parent))
 import crate_domain  # noqa: E402  (a sibling module, not an installed package)
+import crate_reexports  # noqa: E402  (a sibling module, not an installed package)
 import crate_kernel  # noqa: E402  (a sibling module, not an installed package)
 import crate_tiers  # noqa: E402  (a sibling module, not an installed package)
 
@@ -264,15 +267,24 @@ def main(argv: list[str]) -> int:
     domain_failures, backlog = _check_domain(raw, tier_config, graph)
     failures += domain_failures
     summary += f"; {backlog} domain -> infra dependencies in the backlog"
+    reexport_failures, reexports = crate_reexports.run(
+        crate_reexports.backlog_path(raw, RULES_PATH.parent),
+        metadata, tier_config.tier_of, tier_config.exclude,
+        _forbids(layers, rules, graph),
+    )
+    failures += reexport_failures
+    summary += f"; {reexports} re-exports in the backlog"
     if failures:
         print(
-            "Crate tiers, depth, kernel purity and the domain backlog:", file=sys.stderr
+            "Crate tiers, depth, kernel purity, the domain backlog and re-exports:",
+            file=sys.stderr,
         )
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         print(
             "\nThe tiers, kernel purity, the domain backlog and why: "
-            "internal-docs/crate-tiers.md. A new "
+            "internal-docs/crate-tiers.md; re-exports: backend-architecture.md, "
+            "\"Crate tiers and depth\". A new "
             f"crate goes in a tier in {RULES_PATH.name}; never raise a ratchet number "
             "or add to a backlog.",
             file=sys.stderr,
@@ -281,6 +293,27 @@ def main(argv: list[str]) -> int:
 
     print(f"{len(graph)} crates, {len(rules)} rules, no violations; {summary}")
     return 0
+
+
+def _forbids(
+    layers: dict[str, frozenset[str]],
+    rules: list[Rule],
+    graph: dict[str, frozenset[str]],
+):
+    """(consumer, target) -> the name of a rule forbidding that edge, or None:
+    what the re-export check asks of a crate importing through a re-export."""
+    table = [
+        (rule.name, _sources(rule, layers, graph), _expand(rule, layers))
+        for rule in rules
+    ]
+
+    def forbids(consumer: str, target: str) -> str | None:
+        for name, sources, forbidden in table:
+            if consumer != target and consumer in sources and target in forbidden:
+                return name
+        return None
+
+    return forbids
 
 
 def _check_domain(
@@ -595,12 +628,22 @@ def _self_test() -> int:
     passed += _self_test_parsing() + _self_test_config()
     passed += crate_tiers.self_test() + crate_kernel.self_test()
     passed += crate_domain.self_test() + _self_test_domain_dev_deps()
+    passed += crate_reexports.self_test()
+    # The shipped rules forbid the edge the re-export check exists to catch.
+    layers, rules = load_rules(RULES_PATH)
+    forbids = _forbids(layers, rules, {"agentic-http": frozenset()})
+    assert forbids("agentic-http", "agentic-core") == "transport-enters-through-the-facade"
+    assert forbids("agentic-http", "agentic-runtime") is None
+    passed += 1
     with open(RULES_PATH, "rb") as f:
         raw = tomllib.load(f)
     crate_tiers.load_tiers(raw)  # the shipped tier map parses
     crate_kernel.load_kernel(raw)  # and so does the shipped kernel allowlist
     crate_domain.load_domain(raw)  # and the shipped domain backlog
-    passed += 3
+    crate_reexports.load_backlog(  # and the shipped re-export backlog
+        crate_reexports.backlog_path(raw, RULES_PATH.parent)
+    )
+    passed += 4
     print(f"self-test: {passed} cases passed")
     return 0
 

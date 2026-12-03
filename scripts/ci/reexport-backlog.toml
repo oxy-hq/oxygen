@@ -1,0 +1,516 @@
+# The re-export backlog (scripts/ci/crate_reexports.py; why: backend-architecture.md,
+# "Crate tiers and depth"). A bare `pub use` of another workspace crate hands that
+# crate's item to the exporter's dependents, a coupling the dependency graph cannot
+# see. One is allowed by rule when the exporter is T4 or the item is T0 kernel
+# vocabulary, unless a consumer that a `[[rules]]` rule forbids to depend on the
+# owner imports it this way (laundering). Every other one is listed here, one line
+# per item, keyed `<exporter>[::<module>] <- <source path>`. This list only shrinks.
+# - A re-export NOT listed here fails the check. Never add one to make a build pass:
+#   import the item from the crate that owns it (or make it `pub(crate) use`).
+# - A listed one that is gone, or now allowed by rule, also fails: the PR that
+#   removed it deletes its line. Two PRs removing different items delete different
+#   lines, so they never conflict.
+# Each group's comment names the pair, why the re-export exists and how it goes.
+# 392 items on 2026-12-03, when the check started.
+allowed = [
+  # agentic-runtime -> agentic-core (12): LAUNDERED. agentic-http imports these
+  # through agentic-runtime, and rule `transport-enters-through-the-facade` forbids
+  # agentic-http to depend on agentic-core. They are the old
+  # `agentic_runtime::<module>` paths left when the kernel took them (domain R5).
+  # Remove: agentic-http reaches them through a runtime driver port, or the rule is
+  # changed, with its reason, to let the transport name the kernel.
+  "agentic-runtime <- agentic_core::airway_request",
+  "agentic-runtime <- agentic_core::hub_task",
+  "agentic-runtime <- agentic_core::requester",
+  "agentic-runtime <- agentic_core::thinking_mode",
+  "agentic-runtime <- agentic_core::workspace_host",
+  "agentic-runtime::airway <- agentic_core::airway_reset as reset",
+  "agentic-runtime::automation_run <- agentic_core::automation_runs::SOURCE_TYPE",
+  "agentic-runtime::drivers <- agentic_core::human_input::AutoAcceptInputProvider",
+  "agentic-runtime::react <- agentic_core::react::ArchiveError",
+  "agentic-runtime::react <- agentic_core::react::ArchiveKey",
+  "agentic-runtime::react <- agentic_core::react::PageRequest",
+  "agentic-runtime::react <- agentic_core::react::page",
+  # agentic-analytics -> agentic-llm (2): T2 over T1, for this crate's own tests.
+  # Remove: `pub(crate) use`, or import in the test.
+  "agentic-analytics::llm <- agentic_llm::LlmClient",
+  "agentic-analytics::llm <- agentic_llm::ProviderClientFactory",
+  # agentic-http -> agentic-runtime (52): the transport's `db` module re-states
+  # runtime CRUD types at `agentic_http::db` paths. Remove: import from agentic-
+  # runtime at the use site.
+  "agentic-http::db <- agentic_runtime::crud::AirwayTableSummary",
+  "agentic-http::db <- agentic_runtime::crud::AutomationStepSummary",
+  "agentic-http::db <- agentic_runtime::crud::EventRow",
+  "agentic-http::db <- agentic_runtime::crud::LlmTokenSummary",
+  "agentic-http::db <- agentic_runtime::crud::LlmTokenSummaryByRun",
+  "agentic-http::db <- agentic_runtime::crud::QueueStats",
+  "agentic-http::db <- agentic_runtime::crud::QueueTaskRow",
+  "agentic-http::db <- agentic_runtime::crud::ScheduleDurationBaseline",
+  "agentic-http::db <- agentic_runtime::crud::TimedEventRow",
+  "agentic-http::db <- agentic_runtime::crud::ToolExchangeRow",
+  "agentic-http::db <- agentic_runtime::crud::airway_table_summary_for_run",
+  "agentic-http::db <- agentic_runtime::crud::automation_step_summary_for_run",
+  "agentic-http::db <- agentic_runtime::crud::batch_insert_events",
+  "agentic-http::db <- agentic_runtime::crud::cleanup_stale_runs",
+  "agentic-http::db <- agentic_runtime::crud::delete_events_from_seq",
+  "agentic-http::db <- agentic_runtime::crud::fetch_duration_baselines",
+  "agentic-http::db <- agentic_runtime::crud::get_all_events",
+  "agentic-http::db <- agentic_runtime::crud::get_all_events_for_runs",
+  "agentic-http::db <- agentic_runtime::crud::get_effective_run_state",
+  "agentic-http::db <- agentic_runtime::crud::get_events_after",
+  "agentic-http::db <- agentic_runtime::crud::get_max_seq",
+  "agentic-http::db <- agentic_runtime::crud::get_outcomes_for_parent",
+  "agentic-http::db <- agentic_runtime::crud::get_queue_stats",
+  "agentic-http::db <- agentic_runtime::crud::get_run",
+  "agentic-http::db <- agentic_runtime::crud::get_run_by_thread",
+  "agentic-http::db <- agentic_runtime::crud::get_runs_by_thread",
+  "agentic-http::db <- agentic_runtime::crud::get_suspension",
+  "agentic-http::db <- agentic_runtime::crud::get_thread_history_with_events",
+  "agentic-http::db <- agentic_runtime::crud::insert_event",
+  "agentic-http::db <- agentic_runtime::crud::list_active_runs",
+  "agentic-http::db <- agentic_runtime::crud::list_recent_runs",
+  "agentic-http::db <- agentic_runtime::crud::list_runs_filtered",
+  "agentic-http::db <- agentic_runtime::crud::llm_usage_for_run",
+  "agentic-http::db <- agentic_runtime::crud::llm_usage_for_runs",
+  "agentic-http::db <- agentic_runtime::crud::load_task_tree",
+  "agentic-http::db <- agentic_runtime::crud::load_task_tree_in_workspace",
+  "agentic-http::db <- agentic_runtime::crud::runs_in_workspace",
+  "agentic-http::db <- agentic_runtime::crud::transition_run",
+  "agentic-http::db <- agentic_runtime::crud::update_run_failed",
+  "agentic-http::db <- agentic_runtime::crud::update_run_running",
+  "agentic-http::db <- agentic_runtime::crud::update_run_suspended",
+  "agentic-http::db <- agentic_runtime::crud::update_run_terminal_from_events",
+  "agentic-http::db <- agentic_runtime::crud::upsert_suspension",
+  "agentic-http::db <- agentic_runtime::crud::user_facing_status",
+  "agentic-http::routes <- agentic_runtime::thinking_mode::ThinkingMode",
+  "agentic-http::routes::run <- agentic_runtime::lifecycle::run_stream::ROW_CHECK_EVERY_N_TIMED_WAKES",
+  "agentic-http::routes::run <- agentic_runtime::lifecycle::run_stream::poll_after",
+  "agentic-http::routes::run <- agentic_runtime::lifecycle::run_stream::terminal_event_for_status",
+  "agentic-http::state <- agentic_runtime::agentic_state::AgenticState",
+  "agentic-http::state <- agentic_runtime::state::RunError",
+  "agentic-http::state <- agentic_runtime::state::RunStatus",
+  "agentic-http::state <- agentic_runtime::state::RuntimeState",
+  # agentic-pipeline -> agentic-airway (11): the composition hands domain items to
+  # oxy-server and the executor's doc paths. Remove: oxy-server names agentic-airway
+  # itself.
+  "agentic-pipeline <- agentic_airway::AirwayMigrator",
+  "agentic-pipeline <- agentic_airway::DiscoveredColumn",
+  "agentic-pipeline <- agentic_airway::DiscoveredTable",
+  "agentic-pipeline <- agentic_airway::SOURCE_TYPE as AIRWAY_SOURCE_TYPE",
+  "agentic-pipeline <- agentic_airway::event_handler as airway_event_handler",
+  "agentic-pipeline <- agentic_airway::preview as airway_preview",
+  "agentic-pipeline::executor <- agentic_airway::task_spec::WINDOWED_BACKFILL_KINDS",
+  "agentic-pipeline::executor::cursor_reset <- agentic_airway::reset::ClearedCursors",
+  "agentic-pipeline::executor::cursor_reset <- agentic_airway::reset::CursorResetRefusal",
+  "agentic-pipeline::executor::cursor_reset <- agentic_airway::reset::CursorScope",
+  "agentic-pipeline::executor::preview_sample <- agentic_airway::preview::PREVIEW_AIRWAY_SAMPLE",
+  # agentic-pipeline -> agentic-analytics (8): "so HTTP/CLI don't import domain crates
+  # directly": the composition re-states domain items for oxy-server. Remove: oxy-
+  # server names the domain itself.
+  "agentic-pipeline <- agentic_analytics::AnalyticsMetricSink",
+  "agentic-pipeline <- agentic_analytics::AnalyticsRunMeta",
+  "agentic-pipeline <- agentic_analytics::SharedMetricSink",
+  "agentic-pipeline <- agentic_analytics::extension::AnalyticsMigrator",
+  "agentic-pipeline::run_execution <- agentic_analytics::extension::RunExecution",
+  "agentic-pipeline::run_execution <- agentic_analytics::extension::beat_execution",
+  "agentic-pipeline::run_execution <- agentic_analytics::extension::begin_execution",
+  "agentic-pipeline::run_execution <- agentic_analytics::extension::get_run_execution",
+  # agentic-pipeline -> agentic-automation (4): the composition re-states domain items
+  # for oxy-server. Remove: oxy-server names the domain itself.
+  "agentic-pipeline <- agentic_automation::AutomationMigrator",
+  "agentic-pipeline <- agentic_automation::SOURCE_TYPE as WORKFLOW_SOURCE_TYPE",
+  "agentic-pipeline <- agentic_automation::WorkspaceContext as WorkflowWorkspaceContext",
+  "agentic-pipeline <- agentic_automation::WorkspaceReadError",
+  # agentic-pipeline -> agentic-llm (4): the composition re-states LLM client items
+  # for oxy-server. Remove: import from agentic-llm.
+  "agentic-pipeline <- agentic_llm::AnthropicProvider",
+  "agentic-pipeline <- agentic_llm::LlmClient",
+  "agentic-pipeline <- agentic_llm::OpenAiProvider",
+  "agentic-pipeline <- agentic_llm::one_shot",
+  # agentic-pipeline -> agentic-runtime (61): old `agentic_pipeline::` paths kept when
+  # the runtime took the types (agentic-4 C1, stage B). Remove: callers import from
+  # agentic-runtime.
+  "agentic-pipeline <- agentic_runtime::app_function_task",
+  "agentic-pipeline <- agentic_runtime::crud::TaskScope",
+  "agentic-pipeline <- agentic_runtime::queued_answer",
+  "agentic-pipeline::airway_run <- agentic_runtime::airway_request::StartAirwayRequest",
+  "agentic-pipeline::automation_run <- agentic_runtime::automation_request::StartAutomationRequest",
+  "agentic-pipeline::automation_run <- agentic_runtime::automation_run::AutomationRunError",
+  "agentic-pipeline::backfill_task <- agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND",
+  "agentic-pipeline::executor <- agentic_runtime::worker::no_custom_executor",
+  "agentic-pipeline::headless <- agentic_runtime::errors::CLARIFYING_QUESTION_PREFIX",
+  "agentic-pipeline::headless <- agentic_runtime::errors::HeadlessError",
+  "agentic-pipeline::platform <- agentic_runtime::platform::CompileDispatcher",
+  "agentic-pipeline::platform <- agentic_runtime::platform::ConnectorProvider",
+  "agentic-pipeline::platform <- agentic_runtime::platform::PlatformContext",
+  "agentic-pipeline::platform <- agentic_runtime::platform::ProjectContext",
+  "agentic-pipeline::platform <- agentic_runtime::platform::Requester",
+  "agentic-pipeline::platform <- agentic_runtime::platform::ResolvedPipelineDestination",
+  "agentic-pipeline::platform <- agentic_runtime::platform::SemanticWorkspace",
+  "agentic-pipeline::platform <- agentic_runtime::platform::ThreadOwnerLookup",
+  "agentic-pipeline::platform <- agentic_runtime::platform::WorkspaceHost",
+  "agentic-pipeline::platform::preview <- agentic_runtime::platform::AirwayStepMode",
+  "agentic-pipeline::platform::preview <- agentic_runtime::platform::IdentityResolver",
+  "agentic-pipeline::platform::preview <- agentic_runtime::platform::PreviewScope",
+  "agentic-pipeline::platform::preview <- agentic_runtime::platform::RunPlatformResolver",
+  "agentic-pipeline::platform::preview_stamp <- agentic_runtime::crud::is_preview_stamped as is_stamped",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::AutomationAdmission",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::CHAT_RUN_KIND",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::ChatAdmission",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::ChatStart",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::INTERRUPTED_MESSAGE",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::QueueChatError",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::QueuedAnalyticsRun",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::chat_run_spec",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::close_if_never_claimed",
+  "agentic-pipeline::queued_run <- agentic_runtime::queued_run::held_by_the_queue",
+  "agentic-pipeline::react_memory <- agentic_runtime::eval_memory::EvalMemory",
+  "agentic-pipeline::react_memory_merge_task <- agentic_runtime::queued_run::memory_merge::MemoryMergeRequest",
+  "agentic-pipeline::react_memory_merge_task <- agentic_runtime::queued_run::memory_merge::MergeOutcome",
+  "agentic-pipeline::retry <- agentic_runtime::retry::RetryError",
+  "agentic-pipeline::scheduler <- agentic_runtime::app_function_queue::enqueue_app_function_job",
+  "agentic-pipeline::scheduler <- agentic_runtime::app_function_queue::enqueue_app_function_job_in",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedule_fire::BackfillRequest",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::HEALTH_SCHEDULE_NAME",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::PREAGG_SCHEDULE_NAME",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::ScheduleError",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::ScheduleInput",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::create_schedule",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::delete_schedule",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::delete_workspace_schedules",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::enqueue_health_eval",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::enqueue_health_eval_run_now",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::enqueue_preagg_cycle",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::enqueue_preagg_cycle_for_promote",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::get_schedule",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::health_interval_cron",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::list_schedules",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::next_after",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::reconcile_health_schedule",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::reconcile_preagg_schedule",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::stamp_trigger_metadata",
+  "agentic-pipeline::scheduler <- agentic_runtime::schedules::update_schedule",
+  "agentic-pipeline::state <- agentic_runtime::agentic_state::AgenticState",
+  # oxy -> oxy-platform (7): T2 over T1: the legacy `oxy::adapters::secrets` and
+  # `oxy::database::client` shims over oxy-platform (S7). Remove: callers import from
+  # oxy-platform.
+  "oxy::adapters::secrets <- oxy_platform::secrets::envelope",
+  "oxy::adapters::secrets <- oxy_platform::secrets::key_check",
+  "oxy::adapters::secrets <- oxy_platform::secrets::master_key",
+  "oxy::adapters::secrets <- oxy_platform::secrets::store::SecretsManager",
+  "oxy::database::client <- oxy_platform::db::establish_connection",
+  "oxy::service::secret_manager <- oxy_platform::secrets::secret_manager::CreateSecretParams",
+  "oxy::service::secret_manager <- oxy_platform::secrets::secret_manager::SecretManagerService",
+  # oxy-api-admin -> oxy-server-authz (2): the assume-role shim over oxy-server-authz.
+  # Remove: import from oxy-server-authz.
+  "oxy-api-admin::assume::authz <- oxy_server_authz::*",
+  "oxy-api-admin::assume::authz <- oxy_server_authz::loader",
+  # oxy-api-airway -> agentic-airway (1): the surface over a lower crate: old paths
+  # kept when the code moved down to agentic-airway. Remove: callers import from
+  # agentic-airway.
+  "oxy-api-airway::source_upload <- agentic_airway::upload_zone::UPLOADABLE_SOURCE_KINDS",
+  # oxy-api-custom-apps -> agentic-runtime (1): the surface over a lower crate: old
+  # paths kept when the code moved down to agentic-runtime. Remove: callers import
+  # from agentic-runtime.
+  "oxy-api-custom-apps::functions::app_function_executor <- agentic_runtime::app_function_task::APP_FUNCTION_KIND",
+  # oxy-api-custom-apps -> airhouse (3): the surface over a lower crate: old paths
+  # kept when the code moved down to airhouse. Remove: callers import from airhouse.
+  "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::airhouse_lock_key",
+  "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::apply_airhouse_over",
+  "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::apply_airhouse_over_until",
+  # oxy-api-custom-apps -> oxy-app-core (2): the surface over a lower crate: old paths
+  # kept when the code moved down to oxy-app-core. Remove: callers import from oxy-
+  # app-core.
+  "oxy-api-custom-apps <- oxy_app_core::agent_body as custom_apps_agent_body",
+  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_app_core::function_seam as seam",
+  # oxy-api-custom-apps -> oxy-auth (6): the OIDC verifier's old publish-module paths,
+  # kept when it moved to oxy-auth. Remove: import from oxy-auth.
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::GithubOidcClaims",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::OidcError",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::OidcReject",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::PublisherConfig",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::machine_identity",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::verify_claims",
+  # oxy-api-custom-apps -> oxy-compile (1): the surface over a lower crate: old paths
+  # kept when the code moved down to oxy-compile. Remove: callers import from oxy-
+  # compile.
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_compile::servability::PinRefusal",
+  # oxy-api-custom-apps -> oxy-custom-apps (64): the surface over a lower crate: old
+  # paths kept when the code moved down to oxy-custom-apps. Remove: callers import
+  # from oxy-custom-apps.
+  "oxy-api-custom-apps <- oxy_custom_apps::asset_manifest as custom_apps_asset_manifest",
+  "oxy-api-custom-apps <- oxy_custom_apps::build_state as custom_apps_build_state",
+  "oxy-api-custom-apps <- oxy_custom_apps::build_store as custom_apps_build_store",
+  "oxy-api-custom-apps <- oxy_custom_apps::bundle_cache as custom_apps_bundle_cache",
+  "oxy-api-custom-apps <- oxy_custom_apps::cache as custom_apps_cache",
+  "oxy-api-custom-apps <- oxy_custom_apps::call_trace as custom_apps_call_trace",
+  "oxy-api-custom-apps <- oxy_custom_apps::call_trace_store as custom_apps_call_trace_store",
+  "oxy-api-custom-apps <- oxy_custom_apps::env_resolve as custom_apps_env_resolve",
+  "oxy-api-custom-apps <- oxy_custom_apps::environments as custom_apps_environments",
+  "oxy-api-custom-apps <- oxy_custom_apps::manifest as custom_apps_manifest",
+  "oxy-api-custom-apps <- oxy_custom_apps::non_production as custom_apps_non_production",
+  "oxy-api-custom-apps <- oxy_custom_apps::precompress as custom_apps_precompress",
+  "oxy-api-custom-apps <- oxy_custom_apps::publish_authz as custom_apps_publish_authz",
+  "oxy-api-custom-apps <- oxy_custom_apps::sandbox_instance as custom_apps_sandbox_instance",
+  "oxy-api-custom-apps <- oxy_custom_apps::source as custom_apps_source",
+  "oxy-api-custom-apps <- oxy_custom_apps::storage as custom_apps_storage",
+  "oxy-api-custom-apps <- oxy_custom_apps::sync as custom_apps_sync",
+  "oxy-api-custom-apps <- oxy_custom_apps::tracking as custom_apps_tracking",
+  "oxy-api-custom-apps <- oxy_custom_apps::updates as custom_apps_updates",
+  "oxy-api-custom-apps <- oxy_custom_apps::usage_airhouse as custom_apps_usage_airhouse",
+  "oxy-api-custom-apps <- oxy_custom_apps::usage_reads as custom_apps_usage_reads",
+  "oxy-api-custom-apps::admin::apps::releases::vitals <- oxy_custom_apps::usage_reads::MAX_SCREENS",
+  "oxy-api-custom-apps::admin::apps::releases::vitals <- oxy_custom_apps::usage_reads::VitalsRow",
+  "oxy-api-custom-apps::custom_apps_agent <- oxy_custom_apps::agent::*",
+  "oxy-api-custom-apps::custom_apps_agent <- oxy_custom_apps::usage_probe::seen",
+  "oxy-api-custom-apps::custom_apps_auth <- oxy_custom_apps::auth::*",
+  "oxy-api-custom-apps::custom_apps_auth <- oxy_custom_apps::authenticate::*",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::EnvironmentPin",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::PinNotReady",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::SemanticPinNotice",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::effective_pin",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::environment_pin",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::pin_drift",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::pinned_revision_for",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::request",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::request::APP_HEADER",
+  "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::request::staging_pin_for_data_request",
+  "oxy-api-custom-apps::custom_apps_usage_queue <- oxy_custom_apps::usage_queue::*",
+  "oxy-api-custom-apps::environments::custom_apps_nonproduction::staging_task <- oxy_custom_apps::staging_build::StagingBuild",
+  "oxy-api-custom-apps::environments::staging_held <- oxy_custom_apps::staging_held::HeldActor",
+  "oxy-api-custom-apps::environments::staging_held <- oxy_custom_apps::staging_held::HeldLog",
+  "oxy-api-custom-apps::environments::staging_held <- oxy_custom_apps::staging_held::HeldRow",
+  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_custom_apps::write_record",
+  "oxy-api-custom-apps::functions::custom_apps_functions::env_policy::airhouse_overlay <- oxy_custom_apps::planes::airhouse::pin_refusal",
+  "oxy-api-custom-apps::functions::custom_apps_functions::env_policy::airhouse_overlay <- oxy_custom_apps::planes::airhouse::snapshot_window",
+  "oxy-api-custom-apps::oltp::custom_apps_migrations::stored <- oxy_custom_apps::app_migrations::declared::StoredMigrations",
+  "oxy-api-custom-apps::oltp::custom_apps_migrations::stored <- oxy_custom_apps::app_migrations::declared::declared_in_build",
+  "oxy-api-custom-apps::oltp::custom_apps_migrations::stored <- oxy_custom_apps::app_migrations::declared::files_not_in",
+  "oxy-api-custom-apps::oltp::oltp_changes::install <- oxy_custom_apps::oltp_changes::install::InstallError",
+  "oxy-api-custom-apps::oltp::oltp_changes::install <- oxy_custom_apps::oltp_changes::install::InstallSummary",
+  "oxy-api-custom-apps::publish::custom_app_template <- oxy_custom_apps::app_templates as registry",
+  "oxy-api-custom-apps::publish::custom_apps_agent_built <- oxy_custom_apps::agent_built::*",
+  "oxy-api-custom-apps::publish::custom_apps_promote::functions_diff <- oxy_custom_apps::promotion::FunctionChanges",
+  "oxy-api-custom-apps::publish::custom_apps_promote::plan <- oxy_custom_apps::promotion::BuildRef",
+  "oxy-api-custom-apps::publish::custom_apps_promote::plan <- oxy_custom_apps::promotion::MigrationPlan",
+  "oxy-api-custom-apps::publish::custom_apps_promote::production_diff <- oxy_custom_apps::promotion::ProductionDiff",
+  "oxy-api-custom-apps::publish::custom_apps_promote::schedules <- oxy_custom_apps::promotion::Cadence",
+  "oxy-api-custom-apps::publish::custom_apps_promote::schedules <- oxy_custom_apps::promotion::CadenceChange",
+  "oxy-api-custom-apps::publish::custom_apps_promote::schedules <- oxy_custom_apps::promotion::ScheduleChanges",
+  "oxy-api-custom-apps::publish::custom_apps_promote::unattended_audit <- oxy_custom_apps::promotion::Unattended",
+  "oxy-api-custom-apps::publish::custom_apps_publish <- oxy_custom_apps::catalog::CATALOG_INSTALL_CODE",
+  "oxy-api-custom-apps::serve::custom_apps_gates <- oxy_custom_apps::gate::CustomAppContext",
+  "oxy-api-custom-apps::serve::custom_apps_gates <- oxy_custom_apps::gate::frontline_worker_with_app_grant",
+  "oxy-api-custom-apps::usage::telemetry <- oxy_custom_apps::call_trace::InvocationMeters",
+  # oxy-api-custom-apps -> oxy-notifications (1): the surface over a lower crate: old
+  # paths kept when the code moved down to oxy-notifications. Remove: callers import
+  # from oxy-notifications.
+  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_notifications::audience",
+  # oxy-api-custom-apps-agent -> agentic-runtime (1): the surface over a lower crate:
+  # old paths kept when the code moved down to agentic-runtime. Remove: callers import
+  # from agentic-runtime.
+  "oxy-api-custom-apps-agent::agent_ask::executor <- agentic_runtime::queued_run::INTERRUPTED_MESSAGE",
+  # oxy-api-custom-apps-agent -> oxy-custom-apps (7): the surface over a lower crate:
+  # old paths kept when the code moved down to oxy-custom-apps. Remove: callers import
+  # from oxy-custom-apps.
+  "oxy-api-custom-apps-agent::automation_run <- oxy_custom_apps::automation_run::automation_error_to_code",
+  "oxy-api-custom-apps-agent::automation_run <- oxy_custom_apps::automation_run::settle",
+  "oxy-api-custom-apps-agent::custom_apps_gates <- oxy_custom_apps::gate::CustomAppContext",
+  "oxy-api-custom-apps-agent::custom_apps_gates <- oxy_custom_apps::gate::frontline_worker_with_app_grant",
+  "oxy-api-custom-apps-agent::custom_apps_threads <- oxy_custom_apps::thread_source::PRODUCTION_THREAD_SOURCE",
+  "oxy-api-custom-apps-agent::custom_apps_threads <- oxy_custom_apps::thread_source::sandbox_thread_source",
+  "oxy-api-custom-apps-agent::custom_apps_threads <- oxy_custom_apps::thread_source::staging_thread_source",
+  # oxy-api-custom-apps-build-checks -> oxy-custom-apps (8): the surface over a lower
+  # crate: old paths kept when the code moved down to oxy-custom-apps. Remove: callers
+  # import from oxy-custom-apps.
+  "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::dto",
+  "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::kind",
+  "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::queue",
+  "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::settings",
+  "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::stalled",
+  "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::store",
+  "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::task",
+  "oxy-api-custom-apps-build-checks::environment <- oxy_custom_apps::build_checks::environment::*",
+  # oxy-api-data-plane -> airhouse (1): the surface over a lower crate: old paths kept
+  # when the code moved down to airhouse. Remove: callers import from airhouse.
+  "oxy-api-data-plane::admin::airhouse::inner <- airhouse::provisioner::tenant_name_for_workspace",
+  # oxy-api-decision -> oxy-app-core (1): the surface over a lower crate: old paths
+  # kept when the code moved down to oxy-app-core. Remove: callers import from oxy-
+  # app-core.
+  "oxy-api-decision::api::gates <- oxy_app_core::decision_ports::AppCaller as CustomAppContext",
+  # oxy-api-identity -> oxy-server-authz (3): the surface's `authz` shim over oxy-
+  # server-authz, which every surface may depend on. Remove: import from oxy-server-
+  # authz.
+  "oxy-api-identity::authz <- oxy_server_authz::*",
+  "oxy-api-identity::authz <- oxy_server_authz::globals",
+  "oxy-api-identity::authz <- oxy_server_authz::loader",
+  # oxy-api-metric-monitoring -> oxy-metric-monitoring (39): the surface over a lower
+  # crate: old paths kept when the code moved down to oxy-metric-monitoring. Remove:
+  # callers import from oxy-metric-monitoring.
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::BaselineInstance",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::BaselineReads",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::BaselineRequest",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::BaselineResponse",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::DistributionRequest",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::DrillRequest",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::DrillResponse",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::ExplainConfigOverride",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::ExplainRequest",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::OPPORTUNITY_MIN_SUPPORT",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::OpportunityInstance",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::OpportunityRequest",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::OpportunityResponse",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::PredictChange",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::PredictRequest",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::TimeDimensionsResponse",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::UnvaluedNode",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::UnvaluedReason",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::baseline_failure",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::baseline_note",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::baseline_reads",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::classify_unvalued",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::count_measure_id",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::derive_baseline_period",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::explain_config",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::predict_dialect",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::reject_lever_conflicts",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::target_supports_rate_basis",
+  "oxy-api-metric-monitoring::metric_tree <- oxy_metric_monitoring::metric_tree_scenario::time_dimensions_of",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::ForecastPoint",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::HistoryPoint",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::MAX_PROJECTION_HORIZON",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::MeasureProjection",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::ProjectionRefusal",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::ProjectionRequest",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::ProjectionResponse",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection::parse_series",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection_run::ProjectionOutcome",
+  "oxy-api-metric-monitoring::metric_tree_projection <- oxy_metric_monitoring::metric_tree_projection_run::run_projection",
+  # oxy-api-notifications -> oxy-app-core (2): the surface over a lower crate: old
+  # paths kept when the code moved down to oxy-app-core. Remove: callers import from
+  # oxy-app-core.
+  "oxy-api-notifications::action_call <- oxy_app_core::function_answer::Outcome",
+  "oxy-api-notifications::action_call <- oxy_app_core::function_answer::read_stream",
+  # oxy-api-notifications -> oxy-notifications (16): the surface over a lower crate:
+  # old paths kept when the code moved down to oxy-notifications. Remove: callers
+  # import from oxy-notifications.
+  "oxy-api-notifications::catalog::model <- oxy_notifications::catalog::model::*",
+  "oxy-api-notifications::catalog::parse <- oxy_notifications::catalog::parse::*",
+  "oxy-api-notifications::catalog::validate <- oxy_notifications::catalog::validate::*",
+  "oxy-api-notifications::compose <- oxy_notifications::compose::*",
+  "oxy-api-notifications::input <- oxy_notifications::input::*",
+  "oxy-api-notifications::links <- oxy_notifications::links::*",
+  "oxy-api-notifications::platform <- oxy_notifications::platform::kinds",
+  "oxy-api-notifications::platform <- oxy_notifications::platform::people",
+  "oxy-api-notifications::platform <- oxy_notifications::platform::send",
+  "oxy-api-notifications::platform <- oxy_notifications::platform::workspace_ready",
+  "oxy-api-notifications::platform::cli_approval <- oxy_notifications::platform::cli_approval::notify_cli_approval",
+  "oxy-api-notifications::platform::self_test <- oxy_notifications::platform::self_test::COOLDOWN",
+  "oxy-api-notifications::platform::self_test <- oxy_notifications::platform::self_test::cooldown_left",
+  "oxy-api-notifications::recipients <- oxy_notifications::recipients::*",
+  "oxy-api-notifications::send <- oxy_notifications::send::*",
+  "oxy-api-notifications::task <- oxy_notifications::task::*",
+  # oxy-api-operating-graph -> oxy-app-core (8): the surface over a lower crate: old
+  # paths kept when the code moved down to oxy-app-core. Remove: callers import from
+  # oxy-app-core.
+  "oxy-api-operating-graph <- oxy_app_core::operating_graph::binding",
+  "oxy-api-operating-graph <- oxy_app_core::operating_graph::dto",
+  "oxy-api-operating-graph <- oxy_app_core::operating_graph::reach",
+  "oxy-api-operating-graph::assignments <- oxy_app_core::operating_graph::assignments::*",
+  "oxy-api-operating-graph::assignments <- oxy_app_core::operating_graph::readers::by_user",
+  "oxy-api-operating-graph::assignments <- oxy_app_core::operating_graph::readers::rows",
+  "oxy-api-operating-graph::locations <- oxy_app_core::operating_graph::readers::location_rows",
+  "oxy-api-operating-graph::locations <- oxy_app_core::operating_graph::readers::to_row",
+  # oxy-api-previews -> agentic-runtime (1): the surface over a lower crate: old paths
+  # kept when the code moved down to agentic-runtime. Remove: callers import from
+  # agentic-runtime.
+  "oxy-api-previews::sample <- agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND",
+  # oxy-api-previews -> oxy-previews (19): the surface over a lower crate: old paths
+  # kept when the code moved down to oxy-previews. Remove: callers import from oxy-
+  # previews.
+  "oxy-api-previews::analyze <- oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND",
+  "oxy-api-previews::analyze <- oxy_previews::queue::analyze::enqueue_after_staging_compile",
+  "oxy-api-previews::analyze <- oxy_previews::queue::analyze::ensure_enqueued",
+  "oxy-api-previews::compare <- oxy_previews::queue::compare::PREVIEW_COMPARE_KIND",
+  "oxy-api-previews::compare <- oxy_previews::queue::compare::enqueue_compares",
+  "oxy-api-previews::runs <- oxy_previews::queue::ceiling::MAX_MINUTES_ENV",
+  "oxy-api-previews::runs <- oxy_previews::queue::ceiling::max_minutes",
+  "oxy-api-previews::runs <- oxy_previews::queue::ceiling::retire_overdue",
+  "oxy-api-previews::runs <- oxy_previews::queue::lifecycle::TERMINAL_RUN_STATUSES",
+  "oxy-api-previews::runs <- oxy_previews::queue::lifecycle::cancel_queued",
+  "oxy-api-previews::runs <- oxy_previews::queue::lifecycle::cancel_queued_at",
+  "oxy-api-previews::runs <- oxy_previews::queue::run::RUNS_FLAG_ENV",
+  "oxy-api-previews::runs <- oxy_previews::queue::run::advance",
+  "oxy-api-previews::runs <- oxy_previews::queue::run::runs_enabled",
+  "oxy-api-previews::runs <- oxy_previews::queue::sweep::mark_finished",
+  "oxy-api-previews::runs <- oxy_previews::queue::sweep::sweep",
+  "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::RUN_KIND",
+  "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::SampleSeed",
+  "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::seed",
+  # oxy-api-semantic -> oxy-preagg (2): the surface over a lower crate: old paths kept
+  # when the code moved down to oxy-preagg. Remove: callers import from oxy-preagg.
+  "oxy-api-semantic::preagg_executor <- oxy_preagg::cycle::PreaggCycleRequest",
+  "oxy-api-semantic::preagg_executor <- oxy_preagg::cycle::RollupTarget",
+  # oxy-api-slack -> oxy-slack (4): the surface over a lower crate: old paths kept
+  # when the code moved down to oxy-slack. Remove: callers import from oxy-slack.
+  "oxy-api-slack <- oxy_slack::config",
+  "oxy-api-slack::linking <- oxy_slack::by_email",
+  "oxy-api-slack::services <- oxy_slack::installations",
+  "oxy-api-slack::services <- oxy_slack::user_links",
+  # oxy-api-slack -> oxy-slack-client (1): the old `client::` path, kept when the
+  # client moved to oxy-slack-client. Remove: import from oxy-slack-client.
+  "oxy-api-slack <- oxy_slack_client as client",
+  # oxy-api-tenancy -> oxy-tenancy (9): the surface over a lower crate: old paths kept
+  # when the code moved down to oxy-tenancy. Remove: callers import from oxy-tenancy.
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::APP_ACCESS_CHANGED",
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::AccessAction",
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_CREATED",
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_DELETED",
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_MEMBER_ADDED",
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_MEMBER_REMOVED",
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_UPDATED",
+  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::Target",
+  "oxy-api-tenancy::org_teams::service <- oxy_tenancy::org_teams::service::*",
+  # oxy-api-workspaces -> oxy-server-authz (1): the surface's `authz` shim over oxy-
+  # server-authz. Remove: import from oxy-server-authz.
+  "oxy-api-workspaces::authz <- oxy_server_authz::*",
+  # oxy-compile-runtime -> oxy-compile (15): old paths kept when the compile domain
+  # took the reads (S6). Remove: callers import from oxy-compile.
+  "oxy-compile-runtime::maintenance <- oxy_compile::served_revision::REVISION_IN_USE",
+  "oxy-compile-runtime::preagg_promote <- oxy_compile::served_revision::promoted_revision",
+  "oxy-compile-runtime::reconcile::enqueue <- oxy_compile::LAZY_COMPILE_BACKOFF_SECS",
+  "oxy-compile-runtime::reconcile::push <- oxy_compile::push::Handled",
+  "oxy-compile-runtime::reconcile::push <- oxy_compile::push::PushCommit",
+  "oxy-compile-runtime::reconcile::push <- oxy_compile::push::PushEvent",
+  "oxy-compile-runtime::reconcile::push <- oxy_compile::push::PushRepository",
+  "oxy-compile-runtime::request <- oxy_compile::compile_status::CompileState",
+  "oxy-compile-runtime::request <- oxy_compile::compile_status::compile_task_in_flight",
+  "oxy-compile-runtime::request <- oxy_compile::compile_status::status",
+  "oxy-compile-runtime::request <- oxy_compile::request::MainSource",
+  "oxy-compile-runtime::request <- oxy_compile::request::NotFromGit",
+  "oxy-compile-runtime::request <- oxy_compile::request::Refusal",
+  "oxy-compile-runtime::request <- oxy_compile::request::Target",
+  "oxy-compile-runtime::request::from_git <- oxy_compile::request::NotFromGit",
+  # oxy-previews -> airhouse (8): T2 over T1: the shadow map's old `oxy_previews`
+  # paths, kept when it moved to airhouse::preview_sql (D). Remove: import from
+  # airhouse, or put a port in the domain.
+  "oxy-previews::namespace <- airhouse::preview_sql::PreviewNamespace",
+  "oxy-previews::registry <- airhouse::preview_sql::registry::clear_shadow",
+  "oxy-previews::registry <- airhouse::preview_sql::registry::load_shadow",
+  "oxy-previews::registry <- airhouse::preview_sql::registry::parse_state",
+  "oxy-previews::registry <- airhouse::preview_sql::registry::record_step",
+  "oxy-previews::registry <- airhouse::preview_sql::registry::shadow_changes",
+  "oxy-previews::registry <- airhouse::preview_sql::registry::state_str",
+  "oxy-previews::registry <- airhouse::preview_sql::registry::upsert_shadow",
+  # oxy-workspace-runtime -> agentic-connector (1): T2 over T1: a workspace port re-
+  # stated so a surface builds a host through the runtime (depth G5b). Remove: the
+  # surface names agentic-connector, or the runtime owns the port.
+  "oxy-workspace-runtime::runtime_host <- agentic_connector::LocalDuckDb",
+  # oxy-workspace-runtime -> oxy-compile (3): T2 over T1: the compile ports re-stated
+  # so a surface names them through the runtime without its own oxy-compile dependency
+  # (S3). That hidden edge is what this list exists to show. Remove: the surface
+  # declares oxy-compile.
+  "oxy-workspace-runtime::runtime_artifact <- oxy_compile::runtime_artifact::*",
+  "oxy-workspace-runtime::runtime_host <- oxy_compile::CompileHost",
+  "oxy-workspace-runtime::runtime_host <- oxy_compile::CompiledRevisions",
+]
