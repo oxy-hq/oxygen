@@ -156,6 +156,7 @@ Authoritative: `runner/judge.ts`.
 - assert: "selector <sel> is visible"
 - assert: "selector <sel> is not visible"
 - assert: "selector <sel> has attribute <attr>=<value>"
+- assert: "selector <sel> count is <n>"   # every match; "exactly one" without a judge
 - assert: "selector <sel> has a non-empty value"   # inputValue(); controlled inputs
 - assert: "selector <sel> does not contain text \"<text>\""  # textContent(); non-inputs
 - assert: "text \"<exact text>\" is visible"

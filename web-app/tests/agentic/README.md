@@ -221,6 +221,9 @@ Only the six state-changing tools (`click`, `type`, `press_key`, `keyboard_type`
 - `assert: <claim>` — deterministic, evaluated by `runner/judge.ts`. Supported forms:
   - `selector <sel> is visible` / `is not visible`
   - `selector <sel> has attribute <attr>=<value>`
+  - `selector <sel> count is <n>` — how many elements match, visible or not.
+    The other selector forms read only the first match, so this is the one
+    that can say "exactly one". Use it rather than asking a judge to count.
   - `selector <sel> has a non-empty value` — reads `inputValue()`. Use this for
     pre-filled inputs: a controlled React input sets the value *property*, so
     `has attribute value=` cannot see it.

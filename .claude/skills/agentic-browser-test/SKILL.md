@@ -136,6 +136,8 @@ steps:
 - `assert: <claim>` — deterministic, $0. Supported forms (read `runner/judge.ts`):
   - `selector <sel> is visible` / `is not visible`
   - `selector <sel> has attribute <attr>=<value>`
+  - `selector <sel> count is <n>` (every match, visible or not; the other
+    forms read only the first, so a "one X" claim belongs here, not in a judge)
   - `selector <sel> has a non-empty value` (via `inputValue()` — a controlled
     React input sets the value *property*, so `has attribute value=` misses it)
   - `selector <sel> does not contain text "<text>"` (via `textContent()`, for

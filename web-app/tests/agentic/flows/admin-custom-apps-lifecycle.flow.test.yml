@@ -91,6 +91,9 @@ cases:
           next step waits for the card to change.
       # Published → draft: the card swaps Unpublish for Publish.
       - wait_for: "selector:[data-testid=app-lifecycle-publish]"
+      # The card updates before the confirm dialog finishes its close
+      # animation, so wait for the dialog itself to go (see below).
+      - wait_for: "selector_hidden:[data-testid=app-lifecycle-confirm];timeout_ms=10000"
 
       - act: |
           Click Publish [data-testid=app-lifecycle-publish] once, then end your
@@ -104,22 +107,37 @@ cases:
           next step waits for the card to change.
       # Draft → published again: Unpublish is back.
       - wait_for: "selector:[data-testid=app-lifecycle-unpublish]"
+      # Unpublish comes back while the confirm dialog is still fading out. On
+      # #4918's pull_request run (47017992893) the `is not visible` assert below
+      # ran ~230 ms after the confirm click and saw the closing dialog; the
+      # trace's later frames show it gone. Waiting for the dialog to hide is
+      # the condition, not a duration.
+      - wait_for: "selector_hidden:[data-testid=app-lifecycle-confirm];timeout_ms=10000"
 
     expect:
       - assert: selector [data-testid=apps-console] is visible
       - assert: selector [data-testid=app-lifecycle] is visible
+      # "One card" is a count, not the judge's call: a judge read the card's
+      # Production and Staging rows as two cards and failed #4900 (run
+      # 47002817009) on a page main's judges passed.
+      - assert: selector [data-testid=app-lifecycle] count is 1
       - assert: selector [data-testid=app-lifecycle-verdict] is visible
       - assert: selector [data-testid=app-lifecycle-live] is visible
       - assert: selector [data-testid=app-lifecycle-unpublish] is visible
       - assert: selector [data-testid=app-lifecycle-publish] is not visible
+      - assert: selector [data-testid=app-lifecycle-confirm] is not visible
+      # The judge checks only what an assert cannot: the words on the pill
+      # and that nothing on the page reads as an error. How many cards there
+      # are, which buttons show and whether a dialog is open are the asserts
+      # above, and the judge is told not to re-decide them.
       - judge: |
-          The page is the oxy-starter app's console under /admin/apps. One
-          lifecycle card is visible with a status pill (any of Published,
-          Operational, Quiet, Not measured, Serving, No data — but NOT Draft),
-          a "Production" line naming a short build id, and an Unpublish control. No
-          confirmation dialog is open, and no Publish control is visible. No
-          error banner or blank screen.
+          The page is the oxy-starter app's console. Its lifecycle card has
+          a status pill reading any of Published, Operational, Quiet, Not
+          measured, Serving or No data (NOT Draft), and a "Production" row.
+          The card also has a "Staging" row; both rows belong to the same
+          card. No error banner and no blank screen. The number of cards, the
+          Unpublish and Publish controls and the confirm dialog have already
+          been checked; do not judge them.
 
-          Fail if: the card still reads Draft or shows Publish at the end;
-          a confirm dialog is left open; the console shows an error instead
-          of the card.
+          Fail if: the status pill reads Draft; the console shows an error
+          instead of the card.

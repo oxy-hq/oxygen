@@ -116,7 +116,28 @@ async function runPageAssert(
     return { passed: visible, evidence: `text(${text})=${visible}` };
   }
 
-  return null;
+  // Chained here rather than called from `runAssert`, which is at its
+  // complexity limit.
+  return runCountAssert(page, claim);
+}
+
+// How many elements match, visible or not. Every other selector assert reads
+// `.first()`, so none of them can say "exactly one": a judge asked whether
+// "one lifecycle card" is on screen read the card's Production and Staging
+// rows as two cards (#4900). A count is the deterministic form of that claim.
+async function runCountAssert(
+  page: Page,
+  claim: string
+): Promise<{ passed: boolean; evidence: string } | null> {
+  const countMatch = claim.match(/^selector\s+(.+?)\s+count is\s+(\d+)$/i);
+  if (!countMatch) return null;
+  const sel = countMatch[1].trim();
+  const want = Number(countMatch[2]);
+  const got = await page
+    .locator(sel)
+    .count()
+    .catch(() => -1);
+  return { passed: got === want, evidence: `count(${sel})=${got}` };
 }
 
 async function runAssert(

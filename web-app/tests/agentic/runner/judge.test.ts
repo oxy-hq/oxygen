@@ -163,3 +163,38 @@ describe("url matches assert", () => {
     expect(results[0].evidence).toMatch(/Invalid regular expression/);
   });
 });
+
+describe("selector count assert", () => {
+  const withCount = (n: number | Error) =>
+    ({
+      locator: () => ({
+        count: () => (n instanceof Error ? Promise.reject(n) : Promise.resolve(n))
+      })
+    }) as unknown as Page;
+  const claim = "selector [data-testid=app-lifecycle] count is 1";
+  const opts = { apiKey: "test", model: "claude-haiku-4-5-20251001" };
+
+  it("passes on exactly the stated count", async () => {
+    const { results } = await evaluateExpectations(withCount(1), [{ assert: claim }], opts);
+    expect(results[0].passed).toBe(true);
+    expect(results[0].evidence).toBe("count([data-testid=app-lifecycle])=1");
+  });
+
+  it("fails on more, and on none", async () => {
+    for (const n of [0, 2]) {
+      const { results } = await evaluateExpectations(withCount(n), [{ assert: claim }], opts);
+      expect(results[0].passed).toBe(false);
+      expect(results[0].evidence).toBe(`count([data-testid=app-lifecycle])=${n}`);
+    }
+  });
+
+  it("fails, reporting -1, when the locator throws", async () => {
+    const { results } = await evaluateExpectations(
+      withCount(new Error("bad selector")),
+      [{ assert: claim }],
+      opts
+    );
+    expect(results[0].passed).toBe(false);
+    expect(results[0].evidence).toBe("count([data-testid=app-lifecycle])=-1");
+  });
+});
