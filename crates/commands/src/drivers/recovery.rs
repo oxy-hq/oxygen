@@ -25,15 +25,10 @@ use agentic_runtime::state::RuntimeState;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-// The driver's context builders, `oxy-workspace-runtime`'s `driver_ctx` since
-// decompose W6b (2026-11-23).
-use oxy_workspace_runtime::driver_ctx::worker_ctx;
-use oxy_workspace_runtime::driver_ctx::{build_commit_compile_ctx, build_local_project_ctx};
-
 // What the loops call at tier 3, handed in by the composition root, shared by
 // every driver loop this process runs (it holds the custom-app task kinds and
 // the driver ports the registry is built from).
-use super::host::{DriverHost, PeriodicTick, RecoverArgs};
+use super::host::{DriverHost, PeriodicTick, RecoverArgs, WorkspaceAt};
 use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 
 /// Handles for the hooks spawned by [`spawn_shutdown_hook`], so the serve
@@ -389,10 +384,10 @@ pub fn spawn_recovery(
     let runtime = agentic_state.runtime.clone();
     let router = agentic_state.router.clone();
     let shutdown = agentic_state.shutdown_token.clone();
-    // §12 FU4c: long-lived cache so repeated periodic ticks (and the
-    // latency worker, below) reuse the per-workspace OxyProjectContext
-    // instead of rebuilding WorkspaceManager every cycle.
-    let ws_cache = super::workspace_cache::new_workspace_context_cache();
+    // §12 FU4c: the long-lived cache, so repeated periodic ticks (and the
+    // latency worker, below) reuse the per-workspace context instead of
+    // rebuilding it every cycle, is the host's: one per driver, as it was one
+    // per `spawn_recovery` here (domain S3-4).
 
     // Which Global runs THIS process drives. Decided ONCE, here, for the life
     // of the process — role and env are both fixed at boot — and handed to
@@ -411,7 +406,7 @@ pub fn spawn_recovery(
     //
     // The cloud-mode branch (added when `agentic_runs.workspace_id`
     // landed) groups pending rows by workspace and routes each to the
-    // right cached `PlatformContext` via `ws_cache`; no need for one
+    // right cached `PlatformContext` via the host's context cache; no need for one
     // worker per workspace.
     if inproc_global_worker_enabled() {
         super::drive_policy::announce(policy);
@@ -424,7 +419,6 @@ pub fn spawn_recovery(
             router.clone(),
             mode,
             shutdown.clone(),
-            ws_cache.clone(),
             preagg.clone(),
             host.clone(),
             policy,
@@ -458,7 +452,6 @@ pub fn spawn_recovery(
                     router.clone(),
                     mode,
                     false, // one-shot startup recovery: every coordinator is dead
-                    ws_cache.clone(),
                     preagg.clone(),
                     host.clone(),
                     policy,
@@ -473,10 +466,9 @@ pub fn spawn_recovery(
                     );
                 }
                 // Once more after the lease TTL — see `LAPSED_LEASE_PASS_DELAY`.
-                let (db, runtime, ws_cache, preagg, shutdown, host) = (
+                let (db, runtime, preagg, shutdown, host) = (
                     db.clone(),
                     runtime.clone(),
-                    ws_cache.clone(),
                     preagg.clone(),
                     shutdown.clone(),
                     host.clone(),
@@ -487,10 +479,8 @@ pub fn spawn_recovery(
                         _ = shutdown.cancelled() => return,
                         _ = tokio::time::sleep(LAPSED_LEASE_PASS_DELAY) => {}
                     }
-                    let recovered = run_recovery(
-                        &db, runtime, router, mode, false, ws_cache, preagg, host, policy,
-                    )
-                    .await;
+                    let recovered =
+                        run_recovery(&db, runtime, router, mode, false, preagg, host, policy).await;
                     if recovered > 0 {
                         tracing::info!(
                             target: "recovery",
@@ -546,7 +536,6 @@ pub fn spawn_recovery(
                         router.clone(),
                         mode,
                         true, // periodic tick: stranded runs only (never poach a live interactive run)
-                        ws_cache.clone(),
                         preagg.clone(),
                         host.clone(),
                         policy,
@@ -589,7 +578,6 @@ pub(super) async fn run_recovery(
     // `true` = periodic global-driver tick (drive stranded runs only);
     // `false` = one-shot startup recovery (drive all resumable runs).
     periodic: bool,
-    ws_cache: Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: PreaggCacheCtx,
     host: Arc<dyn DriverHost>,
     // Applied by both passes: the periodic tick's `recover_stranded_runs`
@@ -600,10 +588,7 @@ pub(super) async fn run_recovery(
 ) -> usize {
     match mode {
         ServeMode::Local => {
-            recover_local(
-                db, runtime, router, periodic, ws_cache, preagg, host, policy,
-            )
-            .await
+            recover_local(db, runtime, router, periodic, preagg, host, policy).await
         }
         // The periodic tick claims a bounded batch of workspaces instead of
         // visiting every one on every node — see `oxy-server`'s
@@ -613,15 +598,12 @@ pub(super) async fn run_recovery(
                 db: db.clone(),
                 runtime,
                 router,
-                ws_cache,
                 preagg,
                 policy,
             })
             .await
         }
-        ServeMode::Cloud => {
-            recover_all_workspaces(db, runtime, router, ws_cache, preagg, host, policy).await
-        }
+        ServeMode::Cloud => recover_all_workspaces(db, runtime, router, preagg, host, policy).await,
     }
 }
 
@@ -630,7 +612,6 @@ async fn recover_local(
     runtime: Arc<RuntimeState>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
     periodic: bool,
-    ws_cache: Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: PreaggCacheCtx,
     host: Arc<dyn DriverHost>,
     policy: DrivePolicy,
@@ -643,12 +624,7 @@ async fn recover_local(
         }
     };
 
-    let Some(project_ctx) = ws_cache
-        .get_or_build(LOCAL_WORKSPACE_ID, || async {
-            build_local_project_ctx(&cwd, db, &preagg.parts(), &host.runtime_host()).await
-        })
-        .await
-    else {
+    let Some(project_ctx) = host.local_context(db, &cwd, &preagg).await else {
         return 0;
     };
     // The run platform, the monitor scan's platform and the Phase 2 scheduler
@@ -733,7 +709,6 @@ async fn recover_all_workspaces(
     db: &DatabaseConnection,
     runtime: Arc<RuntimeState>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
-    ws_cache: Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: PreaggCacheCtx,
     host: Arc<dyn DriverHost>,
     policy: DrivePolicy,
@@ -757,16 +732,12 @@ async fn recover_all_workspaces(
             continue;
         };
 
-        let runtime_host = host.runtime_host();
-        let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
-            db,
-            preagg: &preagg.parts(),
-            host: &runtime_host,
+        let at = WorkspaceAt {
+            id: ws.id,
+            path,
+            revision: ws.current_revision_id,
         };
-        let Some(project_ctx) =
-            worker_ctx::worker_project_ctx(&ws_cache, ws.id, path, ws.current_revision_id, env)
-                .await
-        else {
+        let Some(project_ctx) = host.worker_context(db, &preagg, at).await else {
             // build_cloud_project_ctx_inner already logged the failure cause.
             continue;
         };
@@ -847,7 +818,6 @@ fn spawn_latency_worker(
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
     mode: ServeMode,
     shutdown: tokio_util::sync::CancellationToken,
-    ws_cache: Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: PreaggCacheCtx,
     host: Arc<dyn DriverHost>,
     // The process's one `drive_policy()` value, decided and announced by
@@ -893,7 +863,6 @@ fn spawn_latency_worker(
                                     &db,
                                     &runtime,
                                     &router,
-                                    &ws_cache,
                                     &preagg,
                                     &host,
                                     policy,
@@ -905,7 +874,6 @@ fn spawn_latency_worker(
                                     &db,
                                     &runtime,
                                     &router,
-                                    &ws_cache,
                                     &preagg,
                                     &host,
                                     policy,
@@ -956,7 +924,6 @@ async fn tick_local(
     db: &sea_orm::DatabaseConnection,
     runtime: &Arc<RuntimeState>,
     router: &Arc<dyn agentic_runtime::router::TaskRouter>,
-    ws_cache: &Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: &PreaggCacheCtx,
     host: &Arc<dyn DriverHost>,
     policy: DrivePolicy,
@@ -964,12 +931,7 @@ async fn tick_local(
     let Ok(cwd) = std::env::current_dir() else {
         return 0;
     };
-    let Some(ctx) = ws_cache
-        .get_or_build(LOCAL_WORKSPACE_ID, || async {
-            build_local_project_ctx(&cwd, db, &preagg.parts(), &host.runtime_host()).await
-        })
-        .await
-    else {
+    let Some(ctx) = host.local_context(db, &cwd, preagg).await else {
         return 0;
     };
     host.drive_pending_runs(RecoverArgs {
@@ -1004,7 +966,6 @@ async fn tick_cloud(
     db: &sea_orm::DatabaseConnection,
     runtime: &Arc<RuntimeState>,
     router: &Arc<dyn agentic_runtime::router::TaskRouter>,
-    ws_cache: &Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: &PreaggCacheCtx,
     host: &Arc<dyn DriverHost>,
     policy: DrivePolicy,
@@ -1126,21 +1087,18 @@ async fn tick_cloud(
             }
         };
 
-        let runtime_host = host.runtime_host();
-        let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
-            db,
-            preagg: &preagg.parts(),
-            host: &runtime_host,
+        let at = WorkspaceAt {
+            id: ws_id,
+            path: &path,
+            revision: promoted,
         };
-        let Some(ctx) = worker_ctx::worker_project_ctx(ws_cache, ws_id, &path, promoted, env).await
-        else {
+        let Some(ctx) = host.worker_context(db, preagg, at).await else {
             // Nothing is compiled for this workspace and this node cannot
             // compile a working copy, so no context to run its work under. A
             // commit compile is the one thing that needs none, and it is how a
             // workspace gets its first revision without the Factory.
             if has_commit_compile(&pending, ws_id)
-                && let Some(ctx) =
-                    build_commit_compile_ctx(ws_id, &path, db, &preagg.parts(), &runtime_host).await
+                && let Some(ctx) = host.commit_compile_context(db, preagg, ws_id, &path).await
             {
                 total += host
                     .drive_pending_runs(RecoverArgs {

@@ -10496,6 +10496,7 @@ name = "oxy-commands"
 version = "0.5.163"
 dependencies = [
  "agentic-analytics",
+ "agentic-automation",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10517,7 +10518,6 @@ dependencies = [
  "oxy-previews",
  "oxy-shared",
  "oxy-test-utils",
- "oxy-workspace-runtime",
  "sea-orm",
  "serde",
  "serde_json",

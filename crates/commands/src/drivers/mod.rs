@@ -7,7 +7,8 @@
 //! - `preview_tick`: the preview step of every driver pass.
 //! - [`host`]: what the loops need from the composition root, which
 //!   `oxy-server` implements: `agentic-pipeline`'s recovery and schedule entry
-//!   points, the task registry, the run resolver, the periodic cloud tick.
+//!   points, the task registry, the run resolver, the periodic cloud tick, and
+//!   each workspace's context with the cache it is kept in (domain S3-4).
 //!
 //! The rest of the drivers (the periodic cloud tick, the fleet jobs, the task
 //! registry, the token-usage flush) name the surfaces or `agentic-pipeline`, so
@@ -18,8 +19,3 @@ pub mod host;
 mod preview_tick;
 pub mod recovery;
 mod run_retention;
-
-// The driver's context cache, `oxy-workspace-runtime`'s since decompose W4.
-// Named here so the drivers' `super::workspace_cache::…` paths read as they did
-// under `oxy-app`'s `router`.
-use oxy_workspace_runtime::workspace_cache;

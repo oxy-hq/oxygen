@@ -25,10 +25,12 @@ dev-tools = ["dep:oxy-authz", "dep:clap"]
 [dependencies]
 # `drivers`: the global driver's loops, the startup pass and the shutdown hooks.
 agentic-runtime = { workspace = true }
+# The workspace surface a scheduled automation reads (`WorkspaceContext`), one
+# face of the driver context the host hands the loops (domain S3-4).
+agentic-automation = { workspace = true }
 # `DrivePolicy` and the backfill kind the drive policy names.
 async-trait = { workspace = true }
 oxy-app-core = { workspace = true }
-oxy-workspace-runtime = { workspace = true }
 # The preview step of every driver pass (`drivers::preview_tick`).
 oxy-previews = { workspace = true }
 oxy-custom-apps = { workspace = true }

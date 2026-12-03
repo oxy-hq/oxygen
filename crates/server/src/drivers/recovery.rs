@@ -9,7 +9,9 @@
 //! and the schedule ticks, the run resolver (`super::run_resolver`), the
 //! `TaskSpec::Custom` registry over the surfaces' seams
 //! ([`build_custom_task_registry`]) and the periodic cloud tick
-//! (`super::periodic`). Every recovery entry point the drivers reach is called
+//! (`super::periodic`), and each workspace's context with the per-driver cache
+//! it is kept in (the workspace runtime's `driver_ctx` builders and
+//! `workspace_cache`, domain S3-4). Every recovery entry point the drivers reach is called
 //! here, each handed `super::run_resolver` and the registry, so no driver can
 //! reach one without them.
 //!
@@ -23,11 +25,17 @@ use agentic_http::AgenticState;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_pipeline::recovery::{recover_active_runs, recover_stranded_runs};
 use agentic_runtime::state::RuntimeState;
-use oxy_commands::drivers::host::{DriverHost, PeriodicTick, RecoverArgs};
+use oxy_commands::drivers::host::{
+    DriverContext, DriverHost, PeriodicTick, RecoverArgs, WorkspaceAt,
+};
 use oxy_shared::serve_mode::ServeMode;
 
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_workspace_runtime::driver_ctx::{
+    DriverEnv, build_commit_compile_ctx, build_local_project_ctx,
+};
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use oxy_workspace_runtime::workspace_cache::{WorkspaceContextCache, new_workspace_context_cache};
 // `worker_ctx` is re-exported so `periodic` keeps this path.
 pub(crate) use oxy_workspace_runtime::driver_ctx::worker_ctx;
 
@@ -62,7 +70,10 @@ pub fn spawn_recovery(
         agentic_state,
         mode,
         preagg,
-        Arc::new(ServerDriverHost { custom_tasks }),
+        Arc::new(ServerDriverHost {
+            custom_tasks,
+            ws_cache: new_workspace_context_cache(),
+        }),
         startup,
     );
 }
@@ -72,12 +83,74 @@ pub fn spawn_recovery(
 /// call site built them.
 struct ServerDriverHost {
     custom_tasks: CustomTasks,
+    /// The long-lived context cache every loop of this driver shares (§12
+    /// FU4c), so repeated ticks reuse a workspace's context instead of
+    /// rebuilding it. One per host, as it was one per `spawn_recovery` in the
+    /// loops before domain S3-4: one host is built per call.
+    ws_cache: Arc<WorkspaceContextCache>,
+}
+
+/// Both faces of one built context, as the loops hold it.
+fn driver_context(ctx: Arc<OxyProjectContext>) -> DriverContext {
+    DriverContext {
+        platform: ctx.clone(),
+        workspace: ctx,
+    }
 }
 
 #[async_trait::async_trait]
 impl DriverHost for ServerDriverHost {
-    fn runtime_host(&self) -> oxy_workspace_runtime::runtime_host::RuntimeHost {
-        crate::runtime_host::runtime_host()
+    async fn local_context(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        cwd: &std::path::Path,
+        preagg: &PreaggCacheCtx,
+    ) -> Option<DriverContext> {
+        // The host ports are built on a miss only, as the loops built them.
+        let ctx = self
+            .ws_cache
+            .get_or_build(oxy_shared::serve_mode::LOCAL_WORKSPACE_ID, || async {
+                let host = crate::runtime_host::runtime_host();
+                build_local_project_ctx(cwd, db, &preagg.parts(), &host).await
+            })
+            .await?;
+        Some(driver_context(ctx))
+    }
+
+    async fn worker_context(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        preagg: &PreaggCacheCtx,
+        workspace: WorkspaceAt<'_>,
+    ) -> Option<DriverContext> {
+        let host = crate::runtime_host::runtime_host();
+        let env = DriverEnv {
+            db,
+            preagg: &preagg.parts(),
+            host: &host,
+        };
+        worker_ctx::worker_project_ctx(
+            &self.ws_cache,
+            workspace.id,
+            workspace.path,
+            workspace.revision,
+            env,
+        )
+        .await
+        .map(driver_context)
+    }
+
+    async fn commit_compile_context(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        preagg: &PreaggCacheCtx,
+        workspace_id: uuid::Uuid,
+        path: &str,
+    ) -> Option<DriverContext> {
+        let host = crate::runtime_host::runtime_host();
+        build_commit_compile_ctx(workspace_id, path, db, &preagg.parts(), &host)
+            .await
+            .map(driver_context)
     }
 
     fn announce_reconcile(&self) {
@@ -90,7 +163,7 @@ impl DriverHost for ServerDriverHost {
 
     async fn resume_active_runs(&self, args: RecoverArgs<'_>) -> usize {
         let db = args.db;
-        let platform: Arc<dyn PlatformContext> = args.ctx;
+        let platform: Arc<dyn PlatformContext> = args.ctx.platform;
         recover_active_runs(
             db.clone(),
             args.runtime,
@@ -106,7 +179,7 @@ impl DriverHost for ServerDriverHost {
 
     async fn drive_stranded_runs(&self, args: RecoverArgs<'_>) -> usize {
         let db = args.db;
-        let platform: Arc<dyn PlatformContext> = args.ctx;
+        let platform: Arc<dyn PlatformContext> = args.ctx.platform;
         recover_stranded_runs(
             db.clone(),
             args.runtime,
@@ -124,7 +197,7 @@ impl DriverHost for ServerDriverHost {
         drive_pending(
             args.db,
             &args.runtime,
-            args.ctx,
+            args.ctx.platform,
             &args.router,
             args.workspace_id,
             args.preagg,
@@ -138,22 +211,19 @@ impl DriverHost for ServerDriverHost {
         &self,
         db: &sea_orm::DatabaseConnection,
         workspace_id: uuid::Uuid,
-        ctx: &Arc<OxyProjectContext>,
+        ctx: &DriverContext,
     ) -> usize {
-        // Airway seeds need a workspace surface; `OxyProjectContext` is also a
-        // `WorkflowWorkspaceContext`.
-        let workspace: Arc<dyn agentic_pipeline::WorkflowWorkspaceContext> = ctx.clone();
-        agentic_pipeline::scheduler::tick_schedules(db, workspace_id, workspace.as_ref()).await
+        // Airway seeds need a workspace surface: the context's other face.
+        agentic_pipeline::scheduler::tick_schedules(db, workspace_id, ctx.workspace.as_ref()).await
     }
 
     async fn tick_monitor_schedules(
         &self,
         db: &sea_orm::DatabaseConnection,
         workspace_id: uuid::Uuid,
-        ctx: Arc<OxyProjectContext>,
+        ctx: DriverContext,
     ) -> usize {
-        let platform: Arc<dyn PlatformContext> = ctx;
-        agentic_pipeline::scheduler::tick_monitor_schedules(db, workspace_id, platform).await
+        agentic_pipeline::scheduler::tick_monitor_schedules(db, workspace_id, ctx.platform).await
     }
 
     async fn tick_health_schedules(&self, db: &sea_orm::DatabaseConnection) -> usize {
@@ -169,7 +239,7 @@ impl DriverHost for ServerDriverHost {
             db: tick.db,
             runtime: tick.runtime,
             router: tick.router,
-            ws_cache: tick.ws_cache,
+            ws_cache: self.ws_cache.clone(),
             preagg: tick.preagg,
             custom_tasks: self.custom_tasks.clone(),
             policy: tick.policy,
@@ -293,14 +363,13 @@ pub(super) fn build_custom_task_registry(
 async fn drive_pending(
     db: &sea_orm::DatabaseConnection,
     runtime: &Arc<RuntimeState>,
-    ctx: Arc<OxyProjectContext>,
+    platform: Arc<dyn PlatformContext>,
     router: &Arc<dyn agentic_runtime::router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
     preagg: &PreaggCacheCtx,
     custom_tasks: &CustomTasks,
     policy: agentic_pipeline::recovery::DrivePolicy,
 ) -> usize {
-    let platform: Arc<dyn PlatformContext> = ctx;
     // The latency worker is where freshly-seeded Global runs (incl. per-workspace
     // `health_eval_workspace` Custom tasks) are drained, so inject the host's
     // Custom-kind executors here. Cheap to build per call (a few Arc clones).

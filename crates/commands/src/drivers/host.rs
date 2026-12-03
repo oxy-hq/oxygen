@@ -16,19 +16,42 @@
 //! [`DriverHost::drive_stranded_runs`] and [`DriverHost::drive_pending_runs`]
 //! build them, as every call site did, so a recovery entry point cannot be
 //! reached without them.
+//!
+//! Since domain S3-4 the host also builds each workspace's context
+//! ([`DriverHost::local_context`], [`DriverHost::worker_context`],
+//! [`DriverHost::commit_compile_context`]) and owns the per-driver context
+//! cache those builds go through, so this crate never names the workspace
+//! runtime. The loops hold the context as a [`DriverContext`] and only hand it
+//! back.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use agentic_runtime::drive_policy::DrivePolicy;
+use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::router::TaskRouter;
 use agentic_runtime::state::RuntimeState;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::runtime_host::RuntimeHost;
-use oxy_workspace_runtime::workspace_cache::WorkspaceContextCache;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
+
+/// One workspace's context as the host built it: the run platform, and the
+/// workspace surface a scheduled automation reads, both faces of the one
+/// build (so of one revision). The loops never look into it.
+#[derive(Clone)]
+pub struct DriverContext {
+    pub platform: Arc<dyn PlatformContext>,
+    pub workspace: Arc<dyn agentic_automation::WorkspaceContext>,
+}
+
+/// A cloud workspace a driver builds a context for: its id, its working-copy
+/// path, and the revision it is pinned to (`None`: the default branch's).
+#[derive(Clone, Copy)]
+pub struct WorkspaceAt<'a> {
+    pub id: Uuid,
+    pub path: &'a str,
+    pub revision: Option<Uuid>,
+}
 
 /// One recovery pass over one workspace's runs (or every workspace's, with
 /// `workspace_id: None`), on `ctx`.
@@ -37,7 +60,7 @@ pub struct RecoverArgs<'a> {
     pub runtime: Arc<RuntimeState>,
     /// The workspace's context: the run platform, and what the task registry's
     /// executors rebuild from.
-    pub ctx: Arc<OxyProjectContext>,
+    pub ctx: DriverContext,
     pub router: Arc<dyn TaskRouter>,
     pub workspace_id: Option<Uuid>,
     pub preagg: &'a PreaggCacheCtx,
@@ -46,12 +69,12 @@ pub struct RecoverArgs<'a> {
 }
 
 /// The claimed periodic cloud tick's inputs (`oxy-server`'s
-/// `drivers::periodic::tick`), minus the task kinds the host holds.
+/// `drivers::periodic::tick`), minus the task kinds and the context cache the
+/// host holds.
 pub struct PeriodicTick {
     pub db: DatabaseConnection,
     pub runtime: Arc<RuntimeState>,
     pub router: Arc<dyn TaskRouter>,
-    pub ws_cache: Arc<WorkspaceContextCache>,
     pub preagg: PreaggCacheCtx,
     pub policy: DrivePolicy,
 }
@@ -59,9 +82,35 @@ pub struct PeriodicTick {
 /// The composition root's half of the global driver. See the module docs.
 #[async_trait::async_trait]
 pub trait DriverHost: Send + Sync {
-    /// The workspace runtime's host ports, built fresh per call as before
-    /// (`oxy-server`'s `runtime_host::runtime_host`).
-    fn runtime_host(&self) -> RuntimeHost;
+    /// Local mode's one workspace context, over the working copy at `cwd`:
+    /// from the host's context cache, built on a miss
+    /// (`driver_ctx::build_local_project_ctx`). `None` when it cannot be built.
+    async fn local_context(
+        &self,
+        db: &DatabaseConnection,
+        cwd: &Path,
+        preagg: &PreaggCacheCtx,
+    ) -> Option<DriverContext>;
+
+    /// A cloud workspace's context at its pinned revision, from the host's
+    /// context cache (`driver_ctx::worker_ctx::worker_project_ctx`). `None`
+    /// when nothing is compiled and this node cannot compile a working copy.
+    async fn worker_context(
+        &self,
+        db: &DatabaseConnection,
+        preagg: &PreaggCacheCtx,
+        workspace: WorkspaceAt<'_>,
+    ) -> Option<DriverContext>;
+
+    /// The context a commit compile runs under, for a workspace with nothing
+    /// compiled yet (`driver_ctx::build_commit_compile_ctx`); never cached.
+    async fn commit_compile_context(
+        &self,
+        db: &DatabaseConnection,
+        preagg: &PreaggCacheCtx,
+        workspace_id: Uuid,
+        path: &str,
+    ) -> Option<DriverContext>;
 
     /// Say at boot how the compile reconcile is configured
     /// (`oxy_compile_runtime::reconcile::announce`, tier 3 since domain S6).
@@ -90,7 +139,7 @@ pub trait DriverHost: Send + Sync {
         &self,
         db: &DatabaseConnection,
         workspace_id: Uuid,
-        ctx: &Arc<OxyProjectContext>,
+        ctx: &DriverContext,
     ) -> usize;
 
     /// Enqueue the workspace's due monitor scans
@@ -99,7 +148,7 @@ pub trait DriverHost: Send + Sync {
         &self,
         db: &DatabaseConnection,
         workspace_id: Uuid,
-        ctx: Arc<OxyProjectContext>,
+        ctx: DriverContext,
     ) -> usize;
 
     /// Fire the due workspace-health rows
