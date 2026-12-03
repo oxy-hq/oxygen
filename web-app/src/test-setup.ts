@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
 // `persist-and-sync` (the IDE-branch and database-operation stores) restores a
 // store from storage on a 100 ms timer, and the callback reads `document`. A
@@ -71,4 +71,20 @@ if (typeof window !== "undefined" && !globalThis.localStorage) {
   const storageHost = new JSDOM("", { url: window.location?.href ?? "http://localhost:3000/" });
   globalThis.localStorage = storageHost.window.localStorage;
   globalThis.sessionStorage = storageHost.window.sessionStorage;
+}
+
+// Testing Library unmounts what a test rendered only if it finds a global
+// `afterEach` when it is imported, and this config has no vitest `globals`, so
+// that cleanup never registers. A test that renders a component or a hook and
+// never calls `unmount()` then leaves it mounted after the test ends, and its
+// subscriptions keep going: a react-query notify (a `setTimeout(0)`) can
+// schedule a render after vitest has torn down the file's jsdom. That shows up
+// as `window is not defined` in react-dom's scheduler, an unhandled error that
+// fails a run whose tests all passed (#4911, run 47062208594:
+// `useFrontline.test.tsx`). Registering it once here covers every file; a file
+// that also calls `cleanup()` itself is unaffected, because it is idempotent.
+// jsdom files only, as above: node-environment files render nothing.
+if (typeof window !== "undefined") {
+  const { cleanup } = await import("@testing-library/react");
+  afterEach(cleanup);
 }
