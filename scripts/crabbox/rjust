@@ -22,6 +22,7 @@
 #   RJUST_DISK_BUDGET_GB=<n>   before seeding a new directory, remove the least recently built worktree
 #                              directories while /work uses more than this (default 120)
 #   RJUST_IDLE_DAYS=<n>        ... and any directory no recipe ran in for this many days (default 3)
+#   RJUST_LEASE_FROM_WORKTREE=1  lease even when this worktree's crabbox scripts differ from origin/main's
 #   RJUST_DRY_RUN=1            print the sync and run commands, touch nothing
 #   RJUST_WARM_SEED=<n>        after each recipe, warm the seed in the background when origin/main is
 #                              n or more merges past it (default 0: never; warm-seed by hand still works)
@@ -117,22 +118,68 @@ lock() {
 }
 unlock() { rm -rf "$state/lock"; }
 
-box_is_leased() { running_boxes | awk -v s="$(box_id)" '$1 == s { found = 1 } END { exit !found }'; }
+# The running boxes that are this slug's: <slug> itself, or the <slug>-<4 hex> Crabbox leases when the
+# name is still held by an earlier lease. One box per slug: rjust uses the one that runs, and refuses to
+# lease while any does.
+own_boxes() { running_boxes | awk -v s="$slug" '$1 == s || $1 ~ ("^" s "-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$") { print $1 }'; }
+
+# find_box: when exactly one of this slug's boxes runs, record its slug (box_id) and succeed.
+find_box() {
+  local found
+  found=$(own_boxes)
+  [ -n "$found" ] && [ "$(printf '%s\n' "$found" | wc -l | tr -d ' ')" = 1 ] || return 1
+  mkdir -p "$state"
+  if [ "$found" = "$slug" ]; then rm -f "$state/slug"; else echo "$found" >"$state/slug"; fi
+}
+box_is_leased() { find_box; }
+
+# The box everyone shares is set up by the up.sh, prepare-workdir.sh and setup-box.sh of whichever worktree
+# leases it, and agents' branches lag main: on 2026-12-03 a pre-#4913 worktree leased the shared box, so it
+# came up ext4 without clone seeding for everyone. So rjust leases only when this worktree's lease scripts
+# are origin/main's, uncommitted edits included. RJUST_LEASE_FROM_WORKTREE=1 overrides it, to test
+# changes to the scripts themselves.
+lease_scripts_are_mains() {
+  local paths=(scripts/crabbox .crabbox.yaml scripts/seed-target.py)
+  [ "${RJUST_LEASE_FROM_WORKTREE:-0}" != 1 ] || { log "leasing with this worktree's crabbox scripts (RJUST_LEASE_FROM_WORKTREE=1)"; return 0; }
+  git fetch --quiet origin main || die "cannot fetch origin/main to check the lease scripts against"
+  git diff --quiet origin/main -- "${paths[@]}" && return 0
+  git diff --stat origin/main -- "${paths[@]}" >&2
+  die "not leasing: this worktree's crabbox scripts differ from origin/main's (above), and the box they set up is shared. Lease from a worktree at origin/main (git switch --detach origin/main), or RJUST_LEASE_FROM_WORKTREE=1 to test your own"
+}
+
+# The ssh wrapper and control socket of a box that is gone must not be used for the next one.
+forget_ssh() {
+  [ ! -x "$state/ssh" ] || "$state/ssh" -O exit "$(cat "$state/dest" 2>/dev/null)" 2>/dev/null || true
+  rm -f "$state/ssh" "$state/dest" "$state/cm"
+}
 
 ensure_box() {
   box_answers && return
   lock
   trap unlock EXIT
   if ! box_answers; then
-    if ! box_is_leased; then
+    local found rc=0 leased_as
+    found=$(own_boxes)
+    if [ "$(printf '%s' "$found" | grep -c .)" -gt 1 ]; then
+      die "several boxes run for $slug: $(printf %s "$found" | tr "\n" " "). Keep one: AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh <slug> for the others"
+    fi
+    forget_ssh
+    if [ -n "$found" ]; then
+      find_box
+      log "using the running box $found"
+    else
+      lease_scripts_are_mains
       log "no box for $slug; leasing one with scripts/crabbox/up.sh --no-app (about 2 minutes with the build cache)"
       rm -f "$state/slug"
-      "$crabbox_dir/up.sh" --no-app "$slug" | tee "$state/up.log" >&2
-      leased_as=$(sed -n 's/^CRABBOX_SLUG //p' "$state/up.log" | tail -1)
+      "$crabbox_dir/up.sh" --no-app "$slug" | tee "$state/up.log" >&2 || rc=$?
+      # Recorded whether or not up.sh finished: a box that failed in setup still runs, and the next rjust
+      # must find it (and refuse it, if its restore failed) instead of leasing another.
+      leased_as=$(sed -n 's/^leased [^ ]* slug=\([^ ]*\) .*/\1/p' "$state/up.log" | tail -1)
       [ -z "$leased_as" ] || [ "$leased_as" = "$slug" ] || { echo "$leased_as" >"$state/slug"; log "the box is $leased_as"; }
+      [ "$rc" = 0 ] || die "up.sh failed (exit $rc)${leased_as:+. The box $leased_as still runs: rjust down stops it}"
     fi
     resolve_ssh
-    box_answers || die "the box for $slug does not answer over ssh: $(cat "$state/dest")"
+    box_answers || die "the box $(box_id) runs but does not answer over ssh: $(cat "$state/dest"). Not leasing another; rjust down stops it"
   fi
   unlock
   trap - EXIT
@@ -270,14 +317,15 @@ if [ "$dry" = 1 ]; then
 fi
 
 if [ "$1" = down ]; then
+  find_box || [ -z "$(own_boxes)" ] || die "several boxes run for $slug: $(own_boxes | tr "\n" " "); stop each with AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh <slug>"
   in_claim_root "$crabbox_dir/down.sh" "$(box_id)"
-  [ ! -x "$state/ssh" ] || "$state/ssh" -O exit "$(cat "$state/dest")" 2>/dev/null || true
+  forget_ssh
   rm -rf "$state"
   exit 0
 fi
 
 if [ "$1" = status ]; then
-  box_is_leased || { echo "no box is leased for $(box_id)"; exit 0; }
+  box_is_leased || { echo "no box (or more than one) is leased for $slug: $(own_boxes | tr "\n" " ")"; exit 0; }
   box_answers || resolve_ssh
   upload_box_script
   echo "box $slug ($(cat "$state/dest"))"

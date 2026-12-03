@@ -299,6 +299,15 @@ so run `cargo fetch` once on the laptop if it says so.
    stopped answering), Crabbox leases under a suffixed slug such as `<user>-shared-a804`; `up.sh`
    then uses that slug for its remaining steps and prints `CRABBOX_SLUG <slug>`, and `rjust` keeps it in
    `~/.cache/rjust/<slug>/slug` for ssh, heartbeats, `status` and `down` (`rjust down` clears it).
+   **One box per slug.** Before leasing, `rjust` looks in AWS for a running `<user>-shared` or
+   `<user>-shared-<4 hex>` and uses it; with two or more running it refuses and names them, and it never
+   leases while one runs, even one that does not answer. It records the suffixed slug from up.sh's
+   `leased` line even when a later up.sh step fails, so the next call finds that box instead of leasing
+   another (2026-12-03: three boxes in nine minutes before this). A box whose cache restore failed is
+   refused at its first recipe (`wait-restore.sh`): stop it with `rjust down`. And rjust leases only from
+   a worktree whose `scripts/crabbox/`, `.crabbox.yaml` and `scripts/seed-target.py` match `origin/main`
+   (uncommitted edits count), since those scripts set up the box everyone shares; otherwise it prints
+   the diff and refuses. `RJUST_LEASE_FROM_WORKTREE=1` overrides it, to test changes to those scripts.
 2. **Connect with plain ssh.** `crabbox ssh --id <slug>` prints the ssh command for the box; `rjust`
    keeps it in `~/.cache/rjust/<slug>/` with a control master, so the calls of one run share a
    connection. It never uses `crabbox run`: Crabbox allows one `crabbox run` per box at a time, and
@@ -578,6 +587,7 @@ when the code matters.
 | `RJUST_MIN_FREE_GB` | 60 | warn below this much free disk |
 | `RJUST_DISK_BUDGET_GB` | 120 | before seeding a new directory, remove the least recently built worktree directories while `/work` uses more |
 | `RJUST_IDLE_DAYS` | 3 | ... and any directory no recipe ran in for this many days |
+| `RJUST_LEASE_FROM_WORKTREE` | unset | `1` leases even when this worktree's crabbox scripts differ from `origin/main`'s |
 | `RJUST_DRY_RUN` | unset | `1` prints the sync and run commands and touches nothing |
 | `RJUST_WARM_SEED` | 0 | `n` warms the seed in the background after a recipe when `origin/main` is `n` or more merges past it; 0 never |
 | `RJUST_WARM_RECIPE` | `test-build` | what `warm-seed` builds in the seed |

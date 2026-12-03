@@ -65,6 +65,10 @@ prepare() {
     echo "rjust (box): $BASE holds no restored build cache; the first build in $dir is cold" >&2
   [ "$(stat -c %d /work)" = "$(stat -c %d "$BASE")" ] ||
     die "$BASE is not on the same filesystem as /work (a box leased before prepare-workdir.sh mounted the disk at /work); stop it and lease a new one"
+  # A failed restore leaves a partial target/ that looks like a seed. Refuse the box (wait-restore.sh
+  # also waits for a restore still running, and passes when none was started).
+  bash "$BASE/scripts/crabbox/wait-restore.sh" >&2 ||
+    die "this box's build cache restore failed (above); stop it with rjust down and run rjust again"
   own_dir "$WT_ROOT"
   own_dir "$RJ_ROOT"
   mkdir -p "$dir"

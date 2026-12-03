@@ -127,6 +127,15 @@ trap 'echo "restore: killed by a signal after $((SECONDS - ${start:-SECONDS}))s"
 # fails closed (rc=1), never silently.
 fetch() { curl -fsS --retry 3 --retry-all-errors --retry-delay 2 "$2" | zstd -d | tar -x -C "$1"; }
 start=$SECONDS
+# A second run of this unit (a service restart) would extract over the first run's half-done target/.
+# Nothing should restart it any more (setup-box.sh stops needrestart doing so); if something does, fail
+# with a reason rather than trust that tree.
+if [ -e /tmp/crabbox-restore.started ]; then
+  echo "restore: started a second time (the unit was restarted); not extracting over a partial target/"
+  echo failed >/tmp/crabbox-restore.status
+  exit 1
+fi
+: >/tmp/crabbox-restore.started
 # Name lookup can fail for the first minute after boot (2026-12-03: three "Could not resolve host" for
 # the bucket while the box was joining the private network). Wait for it, at most 60 s, before fetching.
 host=${1#https://}

@@ -83,7 +83,7 @@ if [ "${REUSE_BOX:-}" = 1 ]; then
   # What an earlier check left: its target/ and its restore's markers (prepare-workdir.sh restores
   # into an empty box only).
   crabbox run --id "$slug" --no-hydrate --no-sync --shell \
-    'rm -rf /work/oxygen-internal/target /tmp/crabbox-restore.pid /tmp/crabbox-restore.status /tmp/crabbox-restore.reported'
+    'rm -rf /work/oxygen-internal/target /tmp/crabbox-restore.pid /tmp/crabbox-restore.status /tmp/crabbox-restore.reported /tmp/crabbox-restore.started'
 else
   CRABBOX_CACHE=none scripts/crabbox/up.sh --no-app "$slug"
 fi

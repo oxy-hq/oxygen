@@ -38,6 +38,13 @@ fi
 [ "$(uname -m)" = aarch64 ] || { echo "expected aarch64, got $(uname -m)" >&2; exit 1; }
 [ "$(id -u)" != 0 ] || { echo "run as a non-root user" >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
+# needrestart only lists, never restarts. Its default on this image restarts every service that uses a
+# library apt just upgraded. On 2026-12-03 this script's own apt upgraded libssl while the build cache
+# restore (prepare-workdir.sh's crabbox-restore unit) was downloading: needrestart restarted that unit,
+# which began extracting again over the half-done target/, and systemd-resolved with it, so the second
+# run's downloads failed with "Could not resolve host". It ended rc=1 on a box with 20G of target/.
+sudo mkdir -p /etc/needrestart/conf.d
+echo "\$nrconf{restart} = 'l';" | sudo tee /etc/needrestart/conf.d/90-crabbox.conf >/dev/null
 
 # apt with time limits. On 2026-12-02 the region's mirror sent one package at about 150 KB/s and
 # apt-get took 17 minutes; per-connection timeouts do not catch a slow transfer, only a silent one. So
