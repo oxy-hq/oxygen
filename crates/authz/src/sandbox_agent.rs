@@ -24,6 +24,22 @@ use uuid::Uuid;
 
 use crate::{Action, Resource, ResourceKind};
 
+/// Whether an entry point admits a **sandbox agent token** (`oxy_sbx_`).
+///
+/// An argument with no default, so each call site states its answer and a new
+/// one does not compile until it chooses (sandbox agent credential design
+/// §3.1). `Refuse` answers the token 401, exactly as an unknown one.
+///
+/// Three entry points pass `Admit`: the protected `/api` tree, `/fn` and
+/// `/logs`. Each sits behind the route allow-list (`app_grant_scope`); without
+/// it the token would reach every route its minter's staff standing does.
+/// Moved here from `oxy_auth::token::dispatch` (domain CA5), which re-exports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SandboxAgent {
+    Admit,
+    Refuse,
+}
+
 /// Which environment of a custom app a decision is about.
 ///
 /// Read by nothing but [`covers`], so it can only subtract: a session, a

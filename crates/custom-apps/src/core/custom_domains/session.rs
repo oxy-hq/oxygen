@@ -35,16 +35,16 @@
 //! audit log and every revocation path. Nothing here mints authority the
 //! visitor did not have.
 //!
-//! [`source::CUSTOM_DOMAIN`]: oxy_auth::token::credential::source::CUSTOM_DOMAIN
+//! [`source::CUSTOM_DOMAIN`]: oxy_authz::token_source::CUSTOM_DOMAIN
 
 use chrono::{DateTime, Duration, Utc};
 use entity::api_tokens;
 use entity::prelude::{ApiTokens, Users};
 use entity::users::{self, UserStatus};
 use oxy_auth::token::browser_session::{self, Ticket};
-use oxy_auth::token::credential::{StoredKind, source};
 use oxy_auth::token::personal::{self, GrantSpec, NewToken};
 use oxy_authz::RoleCeiling;
+use oxy_authz::{StoredKind, token_source as source};
 use oxy_host_dispatch::custom_domain_host::CustomDomainCtx;
 use oxy_shared::errors::OxyError;
 use sea_orm::sea_query::Expr;

@@ -50,6 +50,7 @@ pub mod slack_env;
 pub mod sql_literal;
 pub mod state_dir;
 pub mod theme;
+pub mod token_shape;
 pub mod ttl_lru;
 pub mod utils;
 pub mod workspace_fs_probe;

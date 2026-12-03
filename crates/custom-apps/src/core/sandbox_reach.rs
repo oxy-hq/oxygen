@@ -191,7 +191,8 @@ pub fn sandbox_admits(method: &Method, path: &str, granted: impl Fn(Uuid) -> boo
 /// Asked before authentication, so it reads the presented prefix and nothing
 /// from the database. `false` for every other credential.
 pub fn serve_tree_refuses(method: &Method, headers: &HeaderMap, path: &str) -> bool {
-    oxy_auth::token::presents_sandbox_agent(headers) && !serve_tree_admits(method, headers, path)
+    oxy_shared::token_shape::presents_sandbox_agent(headers)
+        && !serve_tree_admits(method, headers, path)
 }
 
 /// What a sandbox agent token reaches on the serve tree, and nothing else: on

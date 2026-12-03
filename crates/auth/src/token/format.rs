@@ -15,14 +15,9 @@
 
 use sha2::{Digest, Sha256};
 
-/// Personal access token prefix.
-pub const PAT_PREFIX: &str = "oxy_pat_";
-/// Service-account token prefix.
-pub const SAT_PREFIX: &str = "oxy_sat_";
-/// Trusted-access (OIDC-exchanged) token prefix (Phase 4; recognised only).
-pub const CI_PREFIX: &str = "oxy_ci_";
-/// Sandbox agent token prefix (sandbox agent credential design §2).
-pub const SBX_PREFIX: &str = "oxy_sbx_";
+pub use oxy_shared::token_shape::{
+    CI_PREFIX, PAT_PREFIX, SAT_PREFIX, SBX_PREFIX, TokenFormat, new_prefix_format,
+};
 
 /// The pattern a secret scanner registers for every new-format token (API-tokens
 /// design §8 Phase 5; sandbox agent credential design §2): each checksummed
@@ -43,60 +38,6 @@ pub const CHECKSUM_LEN: usize = 6;
 const DISPLAY_BODY_CHARS: usize = 4;
 
 const BASE62: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-/// What a presented credential claims to be, judged by its shape alone.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TokenFormat {
-    /// `oxy_pat_…`
-    Personal,
-    /// `oxy_sat_…`
-    ServiceAccount,
-    /// `oxy_ci_…`
-    Ci,
-    /// `oxy_sbx_…`
-    SandboxAgent,
-    /// `oxypublish_<64 hex>`
-    LegacyPublish,
-}
-
-impl TokenFormat {
-    /// True for the four checksummed prefixes — every format that can still
-    /// authenticate a request, now that `oxy_<32 hex>` is gone. They carry the
-    /// no-fallthrough rule (design §4.1).
-    pub fn is_new(self) -> bool {
-        matches!(
-            self,
-            Self::Personal | Self::ServiceAccount | Self::Ci | Self::SandboxAgent
-        )
-    }
-
-    /// The literal prefix for a new format; `None` for the legacy ones.
-    pub fn new_prefix(self) -> Option<&'static str> {
-        match self {
-            Self::Personal => Some(PAT_PREFIX),
-            Self::ServiceAccount => Some(SAT_PREFIX),
-            Self::Ci => Some(CI_PREFIX),
-            Self::SandboxAgent => Some(SBX_PREFIX),
-            Self::LegacyPublish => None,
-        }
-    }
-}
-
-/// The new-format family a value claims by prefix, malformed or not.
-///
-/// Deliberately a prefix test only: a value that *claims* `oxy_pat_` and fails
-/// any later check must still be answered 401 rather than retried as a cookie,
-/// so this must not reject a malformed body.
-pub fn new_prefix_format(candidate: &str) -> Option<TokenFormat> {
-    [
-        TokenFormat::Personal,
-        TokenFormat::ServiceAccount,
-        TokenFormat::Ci,
-        TokenFormat::SandboxAgent,
-    ]
-    .into_iter()
-    .find(|f| f.new_prefix().is_some_and(|p| candidate.starts_with(p)))
-}
 
 /// Strict recognition of every format that can still authenticate. New
 /// prefixes are recognised by prefix (see [`new_prefix_format`]); the publish

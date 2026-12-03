@@ -104,7 +104,7 @@ pub async fn authenticate_and_authorize(
     headers: &http::HeaderMap,
     org_slug: &str,
     app_slug: &str,
-    sandbox_agent: oxy_auth::token::SandboxAgent,
+    sandbox_agent: oxy_authz::SandboxAgent,
     authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
 ) -> Result<AuthOutcome, http::StatusCode> {
     let request = crate::resolve::resolve_app_request(

@@ -67,6 +67,9 @@ const DOORS: &[Door] = &[
             "../app-core/src/audit/actor.rs",
             // The projection that fills them in.
             "../auth/src/caller_parts.rs",
+            // Its oracle test: the split projection against its previous body
+            // (domain CA5).
+            "../auth/src/caller_tests.rs",
             // Their definition and its re-export.
             "../authz/src/caller_parts.rs",
             "../authz/src/lib.rs",

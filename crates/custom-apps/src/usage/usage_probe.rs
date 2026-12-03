@@ -45,12 +45,14 @@ pub struct UsageProbe(Option<(Option<String>, Option<String>)>);
 
 impl UsageProbe {
     pub fn of(headers: &http::HeaderMap) -> Self {
-        Self(oxy_auth::token::presents_api_token(headers).then(|| {
-            (
-                oxy_shared::forwarded::client_ip(headers),
-                oxy_shared::forwarded::user_agent(headers),
-            )
-        }))
+        Self(
+            oxy_shared::token_shape::presents_api_token(headers).then(|| {
+                (
+                    oxy_shared::forwarded::client_ip(headers),
+                    oxy_shared::forwarded::user_agent(headers),
+                )
+            }),
+        )
     }
 
     /// Run `handler`; count its response if the token authenticated.

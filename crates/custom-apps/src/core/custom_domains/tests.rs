@@ -98,7 +98,7 @@ fn tokens_are_random_and_dns_safe() {
 #[test]
 fn a_domain_token_is_bound_to_its_domain() {
     use entity::api_tokens;
-    use oxy_auth::token::credential::source;
+    use oxy_authz::token_source as source;
     let now = Utc::now();
     let token = api_tokens::Model {
         id: Uuid::new_v4(),

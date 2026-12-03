@@ -54,10 +54,11 @@ pub mod factory;
 mod principal;
 mod sandbox_agent;
 mod token;
+pub mod token_source;
 pub use app_access::{AppActionGrant, AppReach};
 pub use caller_parts::{CallerAccount, CallerParts, CallerToken, UnixTime};
 pub use principal::*;
-pub use sandbox_agent::{EnvFacet, SandboxAgentReach, SandboxApp};
+pub use sandbox_agent::{EnvFacet, SandboxAgent, SandboxAgentReach, SandboxApp};
 pub use token::{RoleCeiling, TokenGrant, TokenReach};
 
 #[cfg(test)]

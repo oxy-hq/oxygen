@@ -29,35 +29,52 @@ pub fn caller_parts(
     user: &AuthenticatedUser,
     credential: Option<&CredentialContext>,
 ) -> CallerParts {
-    let credential = credential.or(user.credential.as_ref());
-    let token = credential.and_then(|c| {
-        c.reach().map(|reach| CallerToken {
-            id: c.token_id,
-            reach,
-            expires_at: c.expires_at.map(|at| UnixTime {
-                secs: at.timestamp(),
-                subsec_nanos: at.timestamp_subsec_nanos(),
-            }),
-        })
-    });
-    let account = credential
-        .filter(|c| c.is_service_account())
-        .map(|c| CallerAccount {
-            standing: c.service_account,
-        });
-    let app_publish = credential
-        .map(|c| c.app_publish.clone())
+    let parts = credential
+        .or(user.credential.as_ref())
+        .map(credential_parts)
         .unwrap_or_default();
-    let service = credential
-        .filter(|c| c.kind == StoredKind::Service)
-        .and_then(|c| crate::token::service::standing_of(c.token_id));
+    with_user(parts, user.id, user.email.as_deref())
+}
+
+/// The parts a **credential** contributes to its caller: every field of
+/// [`CallerParts`] but the user's, which are left empty for [`with_user`].
+///
+/// For a domain that authenticates through a port and fills in the user it
+/// reads afterwards (the custom-app gate, which caches users without their
+/// credential): `with_user(credential_parts(c), ..)` is exactly
+/// [`caller_parts`] of that user with `c` attached. `caller_tests` pins it
+/// against the projection's previous body.
+pub fn credential_parts(credential: &CredentialContext) -> CallerParts {
+    let token = credential.reach().map(|reach| CallerToken {
+        id: credential.token_id,
+        reach,
+        expires_at: credential.expires_at.map(|at| UnixTime {
+            secs: at.timestamp(),
+            subsec_nanos: at.timestamp_subsec_nanos(),
+        }),
+    });
+    let account = credential.is_service_account().then_some(CallerAccount {
+        standing: credential.service_account,
+    });
+    let service = (credential.kind == StoredKind::Service)
+        .then(|| crate::token::service::standing_of(credential.token_id))
+        .flatten();
     CallerParts {
-        user_id: user.id,
-        email: user.email.clone().unwrap_or_default(),
+        user_id: uuid::Uuid::nil(),
+        email: String::new(),
         token,
         account,
-        app_publish,
+        app_publish: credential.app_publish.clone(),
         service,
+    }
+}
+
+/// `parts` for the user `user_id` with address `email` (`""` for none).
+pub fn with_user(parts: CallerParts, user_id: uuid::Uuid, email: Option<&str>) -> CallerParts {
+    CallerParts {
+        user_id,
+        email: email.unwrap_or_default().to_owned(),
+        ..parts
     }
 }
 
@@ -110,3 +127,7 @@ pub fn attach_user(
         extensions.insert(credential);
     }
 }
+
+#[cfg(test)]
+#[path = "caller_tests.rs"]
+mod caller_tests;

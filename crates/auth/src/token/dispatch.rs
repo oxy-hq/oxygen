@@ -44,16 +44,18 @@ use oxy_shared::errors::OxyError;
 use super::browser_session;
 use super::cache;
 use super::credential::CredentialContext;
-use super::format::{
-    TokenFormat, hash_token, is_removed_legacy_key, new_prefix_format, verify_checksum,
-};
+use super::format::{TokenFormat, hash_token, is_removed_legacy_key, verify_checksum};
 use super::service;
 use super::store;
 use crate::api_key_infra::require_active_owner;
 use crate::built_in::{auth_configured, extract_session_cookie, guest_identity, session_identity};
-use crate::constants::{AUTHENTICATION_HEADER_KEY, DEFAULT_API_KEY_HEADER};
+use crate::constants::DEFAULT_API_KEY_HEADER;
 use crate::session_key::{self, Purpose};
 use crate::types::Identity;
+use oxy_shared::token_shape::{api_key_header, bearer, new_prefix_token};
+/// The prefix tests a route fence and a usage count read before
+/// authentication runs, defined in the kernel (`oxy_shared::token_shape`).
+pub use oxy_shared::token_shape::{presents_api_token, presents_sandbox_agent};
 
 /// Which credentials a surface accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,20 +68,9 @@ pub enum AuthSurface {
     ApiKeyOnly,
 }
 
-/// Whether an entry point admits a **sandbox agent token** (`oxy_sbx_`).
-///
-/// An argument with no default, so each call site states its answer and a new
-/// one does not compile until it chooses (sandbox agent credential design
-/// §3.1). `Refuse` answers the token 401, exactly as an unknown one.
-///
-/// Three entry points pass `Admit`: the protected `/api` tree, `/fn` and
-/// `/logs`. Each sits behind the route allow-list (`app_grant_scope`); without
-/// it the token would reach every route its minter's staff standing does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SandboxAgent {
-    Admit,
-    Refuse,
-}
+/// Whether an entry point admits a sandbox agent token. Defined in the kernel
+/// (`oxy_authz`), so a domain choosing its answer names no authentication.
+pub use oxy_authz::SandboxAgent;
 
 /// Who the request is, and — when a key or token said so — which credential.
 pub type Authenticated = (Identity, Option<CredentialContext>);
@@ -149,16 +140,6 @@ fn presents_removed_legacy_key(headers: &HeaderMap) -> bool {
         .any(|value| is_removed_legacy_key(&value))
 }
 
-/// Whether the request presents a sandbox agent token (`oxy_sbx_`), judged by
-/// its prefix alone. For a route fence that must decide before authentication
-/// runs (the custom-app serve tree); it reads no database and trusts nothing.
-pub fn presents_sandbox_agent(headers: &HeaderMap) -> bool {
-    matches!(
-        new_prefix_token(headers),
-        Some((_, TokenFormat::SandboxAgent))
-    )
-}
-
 /// Whether the request presents the **platform checker's** service token: a
 /// configured `oxysvc_` service whose role is `app_checker`
 /// (`PlatformRole::AppChecker`). Read from the headers and the installed
@@ -173,18 +154,6 @@ pub fn presents_app_checker(headers: &HeaderMap) -> bool {
         .is_some_and(|entry| entry.role == oxy_authz::PlatformRole::AppChecker)
 }
 
-/// Whether the request presents a **new-format API token** — `oxy_pat_`,
-/// `oxy_sat_`, `oxy_ci_` or `oxy_sbx_` — judged by its prefix alone, exactly
-/// where [`authenticate_request`] looks for one. False for a session, an
-/// anonymous request, a removed legacy key and an `oxypublish_` bearer.
-///
-/// For a path that authenticates inside its handler and wants to know, before
-/// it does and with no database read, whether there will be a token to count
-/// the request against. It says nothing about whether the token is valid.
-pub fn presents_api_token(headers: &HeaderMap) -> bool {
-    new_prefix_token(headers).is_some()
-}
-
 /// A sandbox agent token at an entry point that does not admit one: 401, the
 /// answer an unknown token gets, with no database read.
 fn refuse_sandbox_agent(format: TokenFormat, admitted: SandboxAgent) -> Result<(), OxyError> {
@@ -193,28 +162,6 @@ fn refuse_sandbox_agent(format: TokenFormat, admitted: SandboxAgent) -> Result<(
         return Err(OxyError::AuthenticationError("Invalid API key".to_string()));
     }
     Ok(())
-}
-
-/// The bearer value with an optional (case-insensitive) `Bearer ` scheme
-/// stripped, as `BuiltInAuthenticator` has always read it.
-fn bearer(headers: &HeaderMap) -> Option<String> {
-    let raw = headers
-        .get(AUTHENTICATION_HEADER_KEY)
-        .and_then(|v| v.to_str().ok())?;
-    let token = raw
-        .strip_prefix("Bearer ")
-        .or_else(|| raw.strip_prefix("bearer "))
-        .unwrap_or(raw)
-        .trim();
-    (!token.is_empty()).then(|| token.to_string())
-}
-
-fn api_key_header(headers: &HeaderMap) -> Option<String> {
-    headers
-        .get(DEFAULT_API_KEY_HEADER)
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
 }
 
 /// A login session: the JWT [`session_jwt`] finds, verified with this
@@ -260,14 +207,6 @@ fn authenticate_service(token: &str) -> Result<Authenticated, OxyError> {
         picture: None,
     };
     Ok((identity, Some(service.credential())))
-}
-
-/// A new-prefix token from `Authorization: Bearer`, else from `X-API-Key`.
-fn new_prefix_token(headers: &HeaderMap) -> Option<(String, TokenFormat)> {
-    [bearer(headers), api_key_header(headers)]
-        .into_iter()
-        .flatten()
-        .find_map(|value| new_prefix_format(&value).map(|format| (value, format)))
 }
 
 /// Validate one token: checksum offline, then the ≤30 s cache, then the
