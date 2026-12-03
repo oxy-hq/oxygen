@@ -590,15 +590,15 @@ async fn new_agentic_state(
     // factory closure; no separate refresh loop needed (the listener
     // holds one connection at a time and Postgres doesn't re-auth
     // mid-stream).
-    let factory = oxy_app_core::listener::listener_factory_from_env()
+    let factory = crate::listener::listener_factory_from_env()
         .map_err(|e| OxyError::RuntimeError(format!("listener factory: {e}")))?;
     // Match the connection pool's TLS strictness (OXY_DATABASE_SSL_MODE) so
     // the listener's handshake succeeds where the pool's does — RDS and
     // CloudNativePG CAs aren't in the Mozilla bundle.
-    let tls_verification = oxy_app_core::listener::listener_tls_verification_from_env()
+    let tls_verification = crate::listener::listener_tls_verification_from_env()
         .map_err(|e| OxyError::RuntimeError(format!("listener tls mode: {e}")))?;
     // Chat's cross-replica delivery listener rides the same factory and TLS
-    // posture, built from the same environment (`oxy_app_core::listener`). It is
+    // posture, built from the same environment (`crate::listener`). It is
     // `oxy-api-threads`' since 2026-11-16 and starts with the surfaces'
     // background jobs in `api_router` (`chat_delivery_listener`, which
     // `SurfaceSeams::require_custom_apps` refuses to boot without).

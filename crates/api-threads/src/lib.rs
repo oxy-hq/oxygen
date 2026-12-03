@@ -24,8 +24,10 @@
 //! [`routes`] (chat) rides the api seam, merged at the protected root where
 //! `build_global_routes` had it: cloud only, behind the standard auth stack,
 //! no org gate in the path (membership is in every query; see [`chat`]).
-//! Every chat route is FleetOk, the SSE stream included. [`background`]
-//! starts the delivery listener with the surfaces' other jobs.
+//! Every chat route is FleetOk, the SSE stream included. The delivery
+//! listener ([`chat::delivery::start_listener`]) is started by `oxy-server`'s
+//! `threads_seams` with the surfaces' other jobs (domain S2-e: it rides the
+//! task router's listener settings, which only the composition root names).
 //!
 //! [`openapi`] carries the thread and agent operations the curated OpenAPI
 //! document has always listed, through `SurfaceSeams::openapi`.
@@ -60,7 +62,6 @@ pub mod thread;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::seams::BackgroundSeam;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The staff-console section this crate contributes under `/api/admin`, for
@@ -125,41 +126,6 @@ const ROUTE_ROLES: &[RouteRoleDecl] = &[
     fleet("/chat/channels/{id}/read"),
     fleet("/chat/channels/{id}/stream"),
 ];
-
-/// The job a serve process starts for chat: its delivery listener
-/// (`chat_delivery_listener`, which `oxy-app` refuses to boot without).
-///
-/// It rides the task router's connection settings — the same factory and TLS
-/// posture, built from the same environment (`oxy_app_core::listener`). Two
-/// people in one channel are routinely on different replicas, so an
-/// in-process bus would deliver a message to whoever happened to hit the
-/// replica that accepted the POST and to nobody else — invisible on a dev
-/// box, total in production. Started once per process
-/// ([`chat::delivery::start_listener`] guards it), whatever the caller does,
-/// and bound to the process's shutdown signal. Returns no handle: nothing
-/// needs flushing on shutdown.
-pub fn background() -> Vec<BackgroundSeam> {
-    vec![BackgroundSeam {
-        name: "chat_delivery_listener",
-        start: |deps| {
-            use oxy_app_core::listener::{
-                listener_factory_from_env, listener_tls_verification_from_env,
-            };
-            match (
-                listener_factory_from_env(),
-                listener_tls_verification_from_env(),
-            ) {
-                (Ok(factory), Ok(tls)) => {
-                    chat::delivery::start_listener(factory, tls, deps.shutdown.clone())
-                }
-                (Err(e), _) | (_, Err(e)) => {
-                    tracing::warn!(error = %e, "chat delivery listener not started")
-                }
-            }
-            None
-        },
-    }]
-}
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`.
 ///

@@ -35,7 +35,6 @@ pub mod function_seam;
 pub mod gate_authn;
 pub mod http_cache;
 pub mod internal_orgs;
-pub mod listener;
 pub mod member_authz;
 pub mod operating_graph;
 pub mod origin;

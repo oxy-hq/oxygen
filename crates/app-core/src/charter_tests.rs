@@ -50,7 +50,6 @@ const CHARTER: &[(&str, Kind)] = &[
     // the custom-app gate (domain CA5): no context owns authentication's plumbing.
     ("gate_authn", Authz),
     ("http_cache", Service),
-    ("listener", Service),
     ("member_authz", Authz),
     ("origin", Request),
     ("pagination", Service),

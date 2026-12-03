@@ -230,11 +230,3 @@ async fn every_chat_route_is_mounted() {
         "control"
     );
 }
-
-/// The name `oxy-app`'s boot check (`CHAT_BACKGROUND_JOBS`) refuses to start
-/// without; the two must agree, or every serve process refuses to boot.
-#[test]
-fn the_background_job_is_the_chat_delivery_listener() {
-    let names: Vec<&str> = background().iter().map(|b| b.name).collect();
-    assert_eq!(names, ["chat_delivery_listener"]);
-}

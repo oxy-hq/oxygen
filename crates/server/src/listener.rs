@@ -5,6 +5,11 @@
 //! the `OXY_DATABASE_SSL_MODE` contract, but may not name an `agentic-runtime`
 //! type (`internal-docs/domain-boundaries.md` L2). This crate sits above both,
 //! so the mapping between them lives here.
+//!
+//! Here since domain S2-e (2026-12-03), out of `oxy-app-core`: every caller is
+//! the composition root (the task router, the worker, and the chat delivery
+//! and custom-app tail listeners it starts), and app-core naming two T1
+//! crates for it was domain debt.
 
 use agentic_runtime::router::{ListenerConfigFactory, TlsVerification};
 use oxy_platform::db::{SslMode, listener_ssl_mode_from_env};

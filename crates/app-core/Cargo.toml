@@ -44,7 +44,7 @@ oxy-airlayer-compat = { workspace = true }
 agentic-connector = { workspace = true }
 
 # `AppState::agentic_state` (`agentic_state::AgenticState`), the compile
-# dispatcher, `listener` and `seams`' `TaskExecutor`. (`function_seam`'s
+# dispatcher and `seams`' `TaskExecutor` (`listener` left for oxy-server in domain S2-e). (`function_seam`'s
 # `StartAirwayRequest` is agentic-core's since domain S2-a.)
 agentic-runtime = { workspace = true }
 

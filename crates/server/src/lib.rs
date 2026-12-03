@@ -42,6 +42,7 @@ mod commands;
 pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_seams;
+mod threads_seams;
 pub use custom_apps_seams::{
     custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_publisher,
     custom_apps_state,
@@ -55,6 +56,7 @@ mod drivers;
 mod healthcheck_tests;
 /// The workspace runtime's `IdeForwarder` port (depth E10).
 pub mod ide_forwarder;
+pub(crate) mod listener;
 mod logging;
 // Core's managed-connection port, installed by `cli::prepare` (decompose CLI).
 /// The workspace ports the composition root wires: the opener and the local
@@ -527,7 +529,7 @@ pub fn surface_seams() -> SurfaceSeams {
             .collect(),
         // Chat's delivery listener first: `new_agentic_state` started it
         // ahead of every other listener, before it moved (2026-11-16).
-        background: oxy_api_threads::background()
+        background: threads_seams::background()
             .into_iter()
             .chain(custom_apps_seams::background())
             .chain(oxy_api_world_model::background())
