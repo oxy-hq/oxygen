@@ -19,14 +19,12 @@ use crate::runtime_pool::{
 };
 use crate::sse::create_sse_stream;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy_workspace_runtime::scan_source::ErrorResponse;
+use oxy_workspace_request::refusal::ErrorResponse;
 
 use super::source::*;
 use oxy_world_model::graph::query::*;
 use oxy_world_model::graph::types::*;
-use oxy_world_model::graph::{
-    GraphWarehouse as _, build_world_model_response, instances_core, measure_breakdown_core,
-};
+use oxy_world_model::graph::{build_world_model_response, instances_core, measure_breakdown_core};
 
 /// `GET /{workspace_id}/semantic/world-model`
 ///
@@ -34,11 +32,11 @@ use oxy_world_model::graph::{
 /// semantic model, its own and induced measures (with operator and
 /// additivity metadata), and the promotion edges between entities.
 pub async fn get_world_model(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    ScanInputs(workspace_manager, runtime): ScanInputs,
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
 ) -> Result<extract::Json<WorldModelResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
-    let source = ModelSource::resolve(&workspace_manager, &compile).await?;
+    let source = ModelSource::resolve(&workspace_manager, &runtime).await?;
     let layer = source.layer(&layer_cache).await.map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -61,7 +59,7 @@ pub async fn get_world_model(
 
 /// `GET /{workspace_id}/semantic/world-model/instances`
 pub async fn get_world_model_instances(
-    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -69,7 +67,7 @@ pub async fn get_world_model_instances(
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
     axum::extract::Query(q): axum::extract::Query<WmInstancesQuery>,
 ) -> Result<extract::Json<WmInstancesResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
-    let source = ModelSource::resolve(&workspace_manager, &compile).await?;
+    let source = ModelSource::resolve(&workspace_manager, &runtime).await?;
     let layer = source.layer(&layer_cache).await.map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -107,7 +105,7 @@ pub async fn get_world_model_instances(
 /// only previews as a handful of sample chips. Backs the "+N more" sample
 /// browser popover.
 pub async fn get_world_model_filter_instances(
-    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -116,7 +114,7 @@ pub async fn get_world_model_filter_instances(
 ) -> Result<extract::Json<WmInstancesResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
     let err = |code: StatusCode, message: String| (code, extract::Json(ErrorResponse { message }));
 
-    let (layer, promotions, source) = walkable(&workspace_manager, &layer_cache, &compile).await?;
+    let (layer, promotions, source) = walkable(&workspace_manager, &layer_cache, &runtime).await?;
     let wm_cfg = resolve_world_model_config(&workspace_manager).await?;
     let entity_metas = build_entity_metas(&layer, &promotions, wm_cfg.as_ref());
 
@@ -144,8 +142,8 @@ pub async fn get_world_model_filter_instances(
         warehouse: std::sync::Arc::new(WorkspaceWarehouse {
             workspace_manager: workspace_manager.clone(),
             user_id: user.id,
-            role: role.clone(),
-            local_duckdb: pool,
+            role,
+            sql: pool,
         }),
         scan: source.scan(),
         databases,
@@ -210,13 +208,9 @@ pub async fn get_world_model_filter_instances(
     })?;
 
     // Any failure is an empty page, as it was when this ran the connector inline.
-    let warehouse = WorkspaceWarehouse {
-        workspace_manager: workspace_manager.clone(),
-        user_id: user.id,
-        role,
-        local_duckdb: pool,
-    };
-    let rows = warehouse
+    // The compile's own warehouse: the same workspace, caller and role.
+    let rows = exec
+        .warehouse
         .query(&database_name, sql)
         .await
         .unwrap_or_default();
@@ -253,7 +247,7 @@ pub async fn get_world_model_filter_instances(
 
 /// `POST /{workspace_id}/semantic/world-model/filter-counts`
 pub async fn post_world_model_filter_counts(
-    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -264,7 +258,7 @@ pub async fn post_world_model_filter_counts(
     Sse<impl futures::Stream<Item = Result<Event, axum::Error>>>,
     (StatusCode, extract::Json<ErrorResponse>),
 > {
-    let (layer, promotions, source) = walkable(&workspace_manager, &layer_cache, &compile).await?;
+    let (layer, promotions, source) = walkable(&workspace_manager, &layer_cache, &runtime).await?;
 
     // World-model config supplies per-entity display fields used to render sample
     // labels on descendant cards (mirrors the instance-detail handler).
@@ -375,7 +369,7 @@ pub async fn post_world_model_filter_counts(
     let (tx, rx) = tokio::sync::mpsc::channel::<WmFilterCountEvent>(256);
 
     tokio::spawn(async move {
-        let tx_a = tx.clone();
+        let (tx_a, pool) = (tx.clone(), &pool);
         let tx_b = tx.clone();
 
         tokio::join!(
@@ -1221,7 +1215,7 @@ pub async fn post_world_model_filter_counts(
 /// `init` (attributes) appears first, then `parent`, then individual `child` events,
 /// then `measures`, then `done`.
 pub async fn get_world_model_instance_detail(
-    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -1233,7 +1227,7 @@ pub async fn get_world_model_instance_detail(
     (StatusCode, extract::Json<ErrorResponse>),
 > {
     let (layer, promotions, source) =
-        load_entity_model(&workspace_manager, &layer_cache, &q.entity, &compile).await?;
+        load_entity_model(&workspace_manager, &layer_cache, &q.entity, &runtime).await?;
 
     let view = primary_view_of(&layer, &q.entity).ok_or_else(|| {
         (
@@ -1281,16 +1275,22 @@ pub async fn get_world_model_instance_detail(
     };
 
     // Build the primary connector once for this datasource.
-    let connector = build_connector(&workspace_manager, user.id, role.clone(), &datasource, pool)
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                extract::Json(ErrorResponse {
-                    message: e.to_string(),
-                }),
-            )
-        })?;
+    let connector = build_connector(
+        &workspace_manager,
+        user.id,
+        role.clone(),
+        &datasource,
+        &pool,
+    )
+    .await
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            extract::Json(ErrorResponse {
+                message: e.to_string(),
+            }),
+        )
+    })?;
 
     let databases = database_configs(&workspace_manager);
 
@@ -2052,7 +2052,7 @@ pub async fn get_world_model_instance_detail(
 /// Streams the metric-tree subtree for `measure` at `entity`, valued at the
 /// instance `key`: `init` (structure) → per-node `value` events → `done`.
 pub async fn get_world_model_measure_breakdown(
-    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -2063,7 +2063,7 @@ pub async fn get_world_model_measure_breakdown(
     Sse<impl futures::Stream<Item = Result<Event, axum::Error>>>,
     (StatusCode, extract::Json<ErrorResponse>),
 > {
-    let source = ModelSource::resolve(&workspace_manager, &compile).await?;
+    let source = ModelSource::resolve(&workspace_manager, &runtime).await?;
     let layer = source.layer(&layer_cache).await.map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,

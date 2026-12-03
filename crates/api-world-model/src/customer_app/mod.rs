@@ -10,17 +10,22 @@
 //! ride `SurfaceSeams::public` outside the auth stack, as they did in
 //! `oxy-app`'s public tree. Every read is scoped to the viewer's reach. The
 //! gate, the project context, the compile-boundary scan, the project-scoped
-//! result cache and the error envelope are the data plane's
-//! (`oxy_workspace_runtime::{custom_apps_gates, semantic_boundary}`), shared with the metric-tree
-//! twins in `oxy-api-custom-apps`. The gate itself runs here, in
-//! [`enter_semantic_boundary`], since the workspace runtime takes only its
-//! answer (depth stage C, A2).
+//! result cache are the data plane's (the workspace runtime's
+//! `semantic_boundary`, shared with the metric-tree twins in
+//! `oxy-api-custom-apps`), reached through this crate's
+//! [`crate::ports::CustomAppBoundaries`] (domain S3-3); the error envelope is
+//! `oxy_workspace_request::custom_app_http`. The gate itself runs here, in
+//! [`enter_semantic_boundary`], since the boundary takes only its answer
+//! (depth stage C, A2).
 
+use axum::Json;
 use axum::http::HeaderMap;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use oxy_app_core::operating_graph::reach::Reach;
 use oxy_custom_apps::gate::CustomAppContext;
-use oxy_workspace_runtime::semantic_boundary::{SemanticBoundary, open_semantic_boundary};
+use serde::Serialize;
+
+use crate::ports::{CustomAppBoundaries, CustomAppBoundary};
 use uuid::Uuid;
 
 pub mod cohort;
@@ -56,13 +61,13 @@ fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
 /// another, so each states the two steps, and both answer a refusal with
 /// `oxy_host_dispatch::gate_response::gate_refusal`.
 ///
-/// `ports` are the host ports the surface state carries
-/// ([`crate::WorldModelState::runtime`]).
+/// `boundaries` is the port the surface state carries
+/// ([`crate::WorldModelState::boundaries`]).
 pub async fn enter_semantic_boundary(
     headers: &HeaderMap,
     project_id: Uuid,
-    ports: &oxy_app_core::sub_states::RuntimePorts,
-) -> Result<(CustomAppContext, SemanticBoundary), Response> {
+    boundaries: &dyn CustomAppBoundaries,
+) -> Result<(CustomAppContext, Box<dyn CustomAppBoundary>), Response> {
     // 1. Shared gates (auth → origin → workspace → org membership).
     let app = oxy_custom_apps::gate::check_custom_app_gates(headers, project_id, gate_auth())
         .await
@@ -70,23 +75,26 @@ pub async fn enter_semantic_boundary(
     // 2. The project context and the scan, at the gate's caller and pin.
     //    `gated()` is the one place the gate's answer is built (it carries the
     //    staging pin that picks the result-cache partition).
-    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: ports.compile_host.clone(),
-            dispatcher: ports.compile_dispatcher.clone(),
-            monitoring: ports.monitoring.clone(),
-            revisions: ports.compiled_revisions.clone(),
-            pool_ceiling: oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-            workspace_opener: ports.workspace_opener.clone(),
-            local_duckdb: ports.local_duckdb,
-            feature_flags: ports.feature_flags,
-            metric_usage: ports.metric_usage,
-        },
-    );
-    let boundary = open_semantic_boundary(app.gated(), &host).await?;
+    let boundary = boundaries.open(app.gated()).await?;
     Ok((app, boundary))
+}
+
+/// Serialize `value`, store it in `boundary`'s result cache under `(ns, key)`,
+/// and respond with the JSON body. Only successful responses reach here —
+/// errors are never cached.
+pub(crate) fn cache_store<T: Serialize>(
+    boundary: &dyn CustomAppBoundary,
+    ns: &'static str,
+    key: &str,
+    value: &T,
+) -> Response {
+    match serde_json::to_vec(value) {
+        Ok(bytes) => boundary.cache_store(ns, key, bytes),
+        Err(e) => {
+            tracing::error!("semantic-analysis serialize failed: {e}");
+            Json(value).into_response()
+        }
+    }
 }
 
 /// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the

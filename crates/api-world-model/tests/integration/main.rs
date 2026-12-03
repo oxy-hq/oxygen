@@ -31,3 +31,23 @@ mod no_monitoring;
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;
+
+#[path = "../../../server/src/workspace_metric_executors.rs"]
+// The real metric-executor port (domain S3-2), as `oxy-server` wires it.
+mod workspace_metric_executors;
+#[path = "../../../server/src/workspace_sql.rs"]
+// The real workspace SQL port (domain S3-1), as `oxy-server` wires it.
+mod workspace_sql;
+
+/// The graph handlers' metric-executor port, as `oxy-server` builds it.
+fn executors() -> oxy_api_world_model::Executors {
+    workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        workspace_ports::local_duckdb(),
+    )
+}
+
+/// The graph handlers' workspace SQL port, as `oxy-server` builds it.
+fn sql() -> oxy_api_world_model::Sql {
+    workspace_sql::WorkspaceSqlAdapter::port(workspace_ports::local_duckdb())
+}

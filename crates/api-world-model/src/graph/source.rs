@@ -3,8 +3,10 @@
 //!
 //! Every route in this module is `FleetOk`, so none may read
 //! `semantics_scan_path()` — the working copy — directly: a `serve` replica has
-//! none. The scan root comes from [`resolve_query_scan_source`], the resolution
-//! the metric tree and `execute_semantic_query` use: the compiled revision,
+//! none. The scan root comes from the workspace runtime's
+//! `resolve_query_scan_source`, through the metric-executor port's
+//! `resolve_scan` (domain S3-3), the resolution the metric tree and
+//! `execute_semantic_query` use: the compiled revision,
 //! materialised, on a pod with no files; the working copy on a node that owns
 //! them.
 
@@ -17,10 +19,8 @@ use oxy_airlayer_compat::engine::promotions::Promotions;
 use uuid::Uuid;
 
 use oxy_app_core::pods::servability;
+use oxy_workspace_request::refusal::{ErrorResponse, semantic_err};
 use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
-use oxy_workspace_runtime::scan_source::{
-    ErrorResponse, QueryScanSource, resolve_query_scan_source, semantic_err,
-};
 use oxy_world_model::graph::CachedEngine;
 use oxy_world_model::graph::query::database_configs;
 
@@ -40,7 +40,7 @@ pub(super) type LoadedModel = (
 /// Nothing after that reads the directory: every compile in this module is
 /// handed the parsed layer, or an engine built from it.
 pub(super) struct ModelSource {
-    scan: QueryScanSource,
+    scan: oxy_config::scan_dir::ScanDir,
     /// `Some` only when the scan materialised a compiled revision; `None` for
     /// the working copy. The one value both caches are keyed by.
     revision: Option<Uuid>,
@@ -52,17 +52,20 @@ impl ModelSource {
     /// empty model, which would read as "this workspace models nothing".
     pub(super) async fn resolve<S: DiskSlot>(
         workspace_manager: &WorkspaceManager<S>,
-        compile: &oxy_compile::CompileHost,
+        executors: &crate::runtime_pool::Executors,
     ) -> Result<Self, WmError> {
-        let scan = resolve_query_scan_source(workspace_manager, compile)
+        let scan = executors
+            .resolve_scan(workspace_manager)
             .await
-            .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
-        let revision = scan.source_revision(workspace_manager);
-        Ok(Self { scan, revision })
+            .map_err(|message| semantic_err(StatusCode::SERVICE_UNAVAILABLE, message))?;
+        Ok(Self {
+            scan: scan.scan,
+            revision: scan.source_revision,
+        })
     }
 
     pub(super) fn scan(&self) -> oxy_config::scan_dir::ScanDir {
-        self.scan.scan.clone()
+        self.scan.clone()
     }
 
     /// The parsed model, from the per-workspace layer cache.
@@ -97,9 +100,9 @@ fn internal(e: impl std::fmt::Display) -> WmError {
 pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
-    compile: &oxy_compile::CompileHost,
+    executors: &crate::runtime_pool::Executors,
 ) -> Result<LoadedModel, WmError> {
-    let source = ModelSource::resolve(workspace_manager, compile).await?;
+    let source = ModelSource::resolve(workspace_manager, executors).await?;
     let layer = source.layer(layer_cache).await.map_err(internal)?;
     let promotions = Promotions::build(&layer.views).map_err(internal)?;
     Ok((layer, promotions, source))
@@ -118,9 +121,9 @@ pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
 pub(super) async fn walkable<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
-    compile: &oxy_compile::CompileHost,
+    executors: &crate::runtime_pool::Executors,
 ) -> Result<LoadedModel, WmError> {
-    let loaded = load_layer_and_promotions(workspace_manager, layer_cache, compile).await?;
+    let loaded = load_layer_and_promotions(workspace_manager, layer_cache, executors).await?;
     let every_view = loaded.0.views.iter().map(|v| v.datasource.as_deref());
     refuse_databases_this_pod_cannot_open(workspace_manager, every_view)?;
     Ok(loaded)
@@ -187,9 +190,9 @@ pub(super) async fn load_entity_model<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
     entity: &str,
-    compile: &oxy_compile::CompileHost,
+    executors: &crate::runtime_pool::Executors,
 ) -> Result<LoadedModel, WmError> {
-    let loaded = load_layer_and_promotions(workspace_manager, layer_cache, compile).await?;
+    let loaded = load_layer_and_promotions(workspace_manager, layer_cache, executors).await?;
     refuse_entity_database(workspace_manager, &loaded.0, entity)?;
     Ok(loaded)
 }

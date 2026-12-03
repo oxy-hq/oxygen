@@ -237,21 +237,31 @@ pub fn cache_store<T: Serialize>(
     value: &T,
 ) -> Response {
     match serde_json::to_vec(value) {
-        Ok(bytes) => {
-            let arc = std::sync::Arc::new(bytes);
-            let scope = crate::result_cache::scope_for(boundary.staging_pin);
-            crate::result_cache::put(boundary.project_id(), ns, &scope, key, arc.clone());
-            (
-                [(axum::http::header::CONTENT_TYPE, "application/json")],
-                (*arc).clone(),
-            )
-                .into_response()
-        }
+        Ok(bytes) => cache_store_bytes(boundary, ns, key, bytes),
         Err(e) => {
             tracing::error!("semantic-analysis serialize failed: {e}");
             Json(value).into_response()
         }
     }
+}
+
+/// [`cache_store`] for a body already serialized: store it under
+/// `(project_id, ns, key)` and respond with it. For a caller that serializes
+/// itself (a surface reaching this through its port, domain S3-3d).
+pub fn cache_store_bytes(
+    boundary: &SemanticBoundary,
+    ns: &'static str,
+    key: &str,
+    bytes: Vec<u8>,
+) -> Response {
+    let arc = std::sync::Arc::new(bytes);
+    let scope = crate::result_cache::scope_for(boundary.staging_pin);
+    crate::result_cache::put(boundary.project_id(), ns, &scope, key, arc.clone());
+    (
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        (*arc).clone(),
+    )
+        .into_response()
 }
 
 #[cfg(test)]

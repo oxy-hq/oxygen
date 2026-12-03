@@ -59,6 +59,7 @@ mod foot_traffic;
 mod foot_traffic_seed;
 pub mod graph;
 mod llm_proxy;
+pub mod ports;
 mod runtime_pool;
 mod sse;
 mod state;
@@ -74,6 +75,7 @@ use axum::routing::{get, post};
 use oxy_app_core::seams::BackgroundSeam;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
+pub use runtime_pool::{Executors, ScanInputs, Sql};
 pub use state::WorldModelState;
 
 /// The seven routes both trees serve, relative to `/{workspace_id}`. None of
@@ -123,7 +125,7 @@ pub fn workspace_routes(state: WorldModelState) -> Router {
 }
 
 /// The IDE's World Model Graph and peer cohorts, over the state their
-/// `ScanInputs` and `WithLocalDuckDb` extractors read.
+/// `ScanInputs` and SQL-port extractors read (`runtime_pool`).
 fn graph_routes() -> Router<WorldModelState> {
     Router::new()
         // The World Model Graph. The handlers take `WorkspaceManagerReadOnly`
@@ -340,6 +342,7 @@ mod tests {
     fn test_state() -> WorldModelState {
         use axum::extract::FromRef;
         use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches, ServeProfile};
+        use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};
         let state =
             oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
                 authz: oxy_server_authz::enforcer(),
@@ -354,8 +357,28 @@ mod tests {
                 tenancy: crate::workspace_ports::tenancy_membership(),
                 platform_db: crate::workspace_ports::platform_db(),
             });
+        let ports = RuntimePorts::from_ref(&state);
         WorldModelState {
-            runtime: RuntimePorts::from_ref(&state),
+            sql: crate::workspace_sql::WorkspaceSqlAdapter::port(ports.local_duckdb),
+            executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
+                ports.compile_host.clone(),
+                ports.local_duckdb,
+            ),
+            boundaries: crate::world_model_boundaries::CustomAppBoundariesAdapter::port(
+                RuntimeHost::new(RuntimeHostParts {
+                    compile: ports.compile_host.clone(),
+                    dispatcher: ports.compile_dispatcher.clone(),
+                    monitoring: ports.monitoring.clone(),
+                    revisions: ports.compiled_revisions.clone(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: ports.workspace_opener.clone(),
+                    local_duckdb: ports.local_duckdb,
+                    feature_flags: ports.feature_flags,
+                    metric_usage: ports.metric_usage,
+                }),
+            ),
             caches: SemanticCaches::from_ref(&state),
             tenancy: state.tenancy.clone(),
             profile: ServeProfile::from_ref(&state),
@@ -603,3 +626,20 @@ mod no_monitoring;
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;
+
+// The adapters below name this crate by its external name, as `oxy-server`
+// does; inside the crate's own tests that name must resolve to `crate`.
+#[cfg(test)]
+extern crate self as oxy_api_world_model;
+#[cfg(test)]
+#[path = "../../server/src/workspace_metric_executors.rs"]
+// The real metric-executor port (domain S3-2), as `oxy-server` wires it.
+mod workspace_metric_executors;
+#[cfg(test)]
+#[path = "../../server/src/workspace_sql.rs"]
+// The real workspace SQL port (domain S3-1), as `oxy-server` wires it.
+mod workspace_sql;
+#[cfg(test)]
+#[path = "../../server/src/surface_contexts/world_model.rs"]
+// The real custom-app boundary port (domain S3-3), as `oxy-server` wires it.
+mod world_model_boundaries;

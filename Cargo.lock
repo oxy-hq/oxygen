@@ -11508,6 +11508,7 @@ dependencies = [
  "oxy-config",
  "oxy-shared",
  "serde",
+ "serde_json",
  "tokio",
  "tracing",
  "utoipa",

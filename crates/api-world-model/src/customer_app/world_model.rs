@@ -20,13 +20,12 @@ use axum::response::{IntoResponse, Json, Response};
 use entity::workspace_members::WorkspaceRole;
 use uuid::Uuid;
 
+use super::cache_store;
 use super::enter_semantic_boundary;
 use crate::WorldModelState;
 use crate::graph::WorkspaceWarehouse;
 use agentic_semantic::config::{SemanticFilter, SemanticFilterType};
-use oxy_workspace_runtime::semantic_boundary::{
-    cache_lookup, cache_store, err, err_with_code, load_layer, wants_refresh,
-};
+use oxy_workspace_request::custom_app_http::{err, err_with_code, wants_refresh};
 use oxy_world_model::graph::{
     WmInstanceItem, WmInstanceLocation, WmInstancesQuery, WmMeasureBreakdownQuery,
     build_world_model_response, instances_core, instances_view, measure_breakdown_core,
@@ -41,24 +40,24 @@ pub async fn get_world_model(
     headers: HeaderMap,
 ) -> Response {
     // Gate before cache read so a cached hit can't bypass authorization.
-    let (_app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
-    {
-        Ok(b) => b,
-        Err(resp) => return resp,
-    };
-    if let Some(hit) = cache_lookup(&boundary, "wm-graph", "", wants_refresh(uri.query())) {
+    let (_app, boundary) =
+        match enter_semantic_boundary(&headers, project_id, &*state.boundaries).await {
+            Ok(b) => b,
+            Err(resp) => return resp,
+        };
+    if let Some(hit) = boundary.cache_lookup("wm-graph", "", wants_refresh(uri.query())) {
         return hit;
     }
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let layer = match state.boundaries.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
-    let config = match display_config(boundary.proj_ctx.workspace_manager(), project_id).await {
+    let config = match display_config(&*boundary.source(), project_id).await {
         Ok(config) => config,
         Err(resp) => return resp,
     };
     match build_world_model_response(&layer, config.as_ref()) {
-        Ok(resp) => cache_store(&boundary, "wm-graph", "", &resp),
+        Ok(resp) => cache_store(&*boundary, "wm-graph", "", &resp),
         Err(message) => err_with_code(
             StatusCode::INTERNAL_SERVER_ERROR,
             message,
@@ -111,12 +110,12 @@ pub async fn get_world_model_instances(
     Query(q): Query<WmInstancesQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
-    {
-        Ok(b) => b,
-        Err(resp) => return resp,
-    };
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let (app, boundary) =
+        match enter_semantic_boundary(&headers, project_id, &*state.boundaries).await {
+            Ok(b) => b,
+            Err(resp) => return resp,
+        };
+    let layer = match state.boundaries.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
@@ -142,18 +141,18 @@ pub async fn get_world_model_instances(
         },
         Err((status, message)) => return err(status, message),
     };
-    let workspace_manager = boundary.proj_ctx.workspace_manager();
+    let workspace_manager = boundary.source();
     let warehouse = WorkspaceWarehouse {
-        workspace_manager: boundary.proj_ctx.workspace_source(),
+        workspace_manager: workspace_manager.clone(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
-        local_duckdb: state.runtime.local_duckdb,
+        sql: state.sql.clone(),
     };
     let mut resp = match instances_core(
-        workspace_manager,
+        &*workspace_manager,
         &warehouse,
         &layer,
-        boundary.scan.clone(),
+        boundary.scan(),
         // No engine cache on this path: `enter_semantic_boundary` is
         // headers-driven and carries no engine cache.
         None,
@@ -180,27 +179,27 @@ pub async fn get_measure_breakdown(
     Query(q): Query<WmMeasureBreakdownQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
-    {
-        Ok(b) => b,
-        Err(resp) => return resp,
-    };
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let (app, boundary) =
+        match enter_semantic_boundary(&headers, project_id, &*state.boundaries).await {
+            Ok(b) => b,
+            Err(resp) => return resp,
+        };
+    let layer = match state.boundaries.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
     // The core opens its connection before it returns the channel, so
     // `layer` / `boundary` may drop once the synchronous setup returns.
-    let workspace_manager = boundary.proj_ctx.workspace_manager();
+    let workspace_manager = boundary.source();
     let warehouse = WorkspaceWarehouse {
-        workspace_manager: boundary.proj_ctx.workspace_source(),
+        workspace_manager: workspace_manager.clone(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
-        local_duckdb: state.runtime.local_duckdb,
+        sql: state.sql.clone(),
     };
     // No engine cache on this path: `enter_semantic_boundary` is headers-driven
     // and carries no engine cache. `None` keeps today's per-request build.
-    match measure_breakdown_core(workspace_manager, &warehouse, &layer, None, q).await {
+    match measure_breakdown_core(&*workspace_manager, &warehouse, &layer, None, q).await {
         Ok(rx) => Sse::new(create_sse_stream(rx))
             .keep_alive(KeepAlive::default())
             .into_response(),

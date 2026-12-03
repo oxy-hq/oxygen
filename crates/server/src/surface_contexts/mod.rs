@@ -14,6 +14,7 @@ pub mod health;
 pub mod semantic;
 pub mod slack;
 pub mod threads;
+pub mod world_model;
 
 use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};
 

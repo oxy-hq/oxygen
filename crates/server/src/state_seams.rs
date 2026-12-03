@@ -199,12 +199,21 @@ fn github_public_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_github::public_routes(CompileHost::from_ref(state)).with_state(())
 }
 
-/// `oxy-api-world-model`'s state: the host ports its scans, DuckDB pool and
-/// customer-app boundary take, the preagg cache, the tenancy membership port
-/// the viewer's reach asks, and the serve profile.
+/// `oxy-api-world-model`'s state: the ports its warehouse, scans and
+/// customer-app boundary go through (domain S3-3), the preagg cache, the
+/// tenancy membership port the viewer's reach asks, and the serve profile.
 fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
     oxy_api_world_model::WorldModelState {
-        runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+        sql: crate::workspace_sql::WorkspaceSqlAdapter::port(state.local_duckdb),
+        executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
+            CompileHost::from_ref(state),
+            state.local_duckdb,
+        ),
+        boundaries: crate::surface_contexts::world_model::CustomAppBoundariesAdapter::port(
+            crate::surface_contexts::host_of(&oxy_app_core::sub_states::RuntimePorts::from_ref(
+                state,
+            )),
+        ),
         caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
         tenancy: state.tenancy.clone(),
         profile: oxy_app_core::sub_states::ServeProfile::from_ref(state),

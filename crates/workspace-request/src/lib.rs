@@ -19,6 +19,7 @@
 //! `oxy_shared::workspace_request_facts` keys privately, so the writer and the
 //! readers cannot disagree on a key.
 
+pub mod custom_app_http;
 pub mod metric_executors;
 pub mod refusal;
 pub mod semantic_caches;

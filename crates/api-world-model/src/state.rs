@@ -5,20 +5,25 @@
 
 use std::sync::Arc;
 
-use agentic_connector::LocalDuckDb;
 use axum::extract::FromRef;
-use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches, ServeProfile};
-use oxy_compile::CompileHost;
+use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
 use oxy_shared::domain::tenancy::TenancyMembership;
+
+use crate::ports::CustomAppBoundaries;
+use crate::runtime_pool::{Executors, Sql};
 
 /// What the world-model routes take from router state.
 #[derive(Clone)]
 pub struct WorldModelState {
-    /// The host ports: the compile ports `ScanInputs` resolves the IDE scan
-    /// root through, the local DuckDB pool `WithLocalDuckDb` and the
-    /// customer-app twins hand the executor, and the rest of the
-    /// `RuntimeHost` the twins open the semantic boundary over.
-    pub runtime: RuntimePorts,
+    /// The workspace SQL port the graph's warehouse queries and connects go
+    /// through (domain S3-3).
+    pub sql: Sql,
+    /// The metric-executor port `ScanInputs` resolves the IDE scan through
+    /// and the cohorts build their executors with (domain S3-3).
+    pub executors: Executors,
+    /// What the customer-app twins open their semantic boundary through
+    /// (domain S3-3; `oxy-server`'s adapter over the workspace runtime).
+    pub boundaries: Arc<dyn CustomAppBoundaries>,
     /// The Layer-1 pre-aggregation cache and its renewal threshold, which the
     /// customer-app cohort hands its executor.
     pub caches: SemanticCaches,
@@ -30,15 +35,15 @@ pub struct WorldModelState {
     pub profile: ServeProfile,
 }
 
-impl FromRef<WorldModelState> for CompileHost {
+impl FromRef<WorldModelState> for Executors {
     fn from_ref(state: &WorldModelState) -> Self {
-        state.runtime.compile_host.clone()
+        state.executors.clone()
     }
 }
 
-impl FromRef<WorldModelState> for &'static dyn LocalDuckDb {
+impl FromRef<WorldModelState> for Sql {
     fn from_ref(state: &WorldModelState) -> Self {
-        state.runtime.local_duckdb
+        state.sql.clone()
     }
 }
 

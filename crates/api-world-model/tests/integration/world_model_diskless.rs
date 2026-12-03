@@ -40,8 +40,8 @@ use oxy_auth::types::AuthenticatedUser;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_shared::request_path::WorkspacePath;
 use oxy_shared::workspace_fs_probe::leaks;
+use oxy_workspace_request::refusal::ErrorResponse;
 use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
-use oxy_workspace_runtime::scan_source::ErrorResponse;
 use oxy_world_model::graph::{
     WmFilterCountsRequest, WmInstanceDetailQuery, WmInstancesQuery, WmMeasureBreakdownQuery,
 };
@@ -143,10 +143,7 @@ impl Request {
 
     async fn graph(&self) -> Result<Value, (StatusCode, String)> {
         get_world_model(
-            oxy::adapters::workspace::extract::ScanInputs(
-                self.manager.clone(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            ),
+            oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
             self.layer_cache(),
             Path(WorkspacePath {
                 workspace_id: self.workspace,
@@ -162,11 +159,8 @@ impl Request {
             serde_json::from_value(json!({ "entity": entity })).expect("instances query");
         get_world_model_instances(
             oxy_workspace_request::WithState(
-                oxy::adapters::workspace::extract::ScanInputs(
-                    self.manager.clone(),
-                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                ),
-                crate::workspace_ports::local_duckdb(),
+                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                crate::sql(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
@@ -186,11 +180,8 @@ impl Request {
     async fn filter_counts_refusal(&self, entity: &str) -> Option<(StatusCode, String)> {
         post_world_model_filter_counts(
             oxy_workspace_request::WithState(
-                oxy::adapters::workspace::extract::ScanInputs(
-                    self.manager.clone(),
-                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                ),
-                crate::workspace_ports::local_duckdb(),
+                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                crate::sql(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
@@ -216,11 +207,8 @@ impl Request {
                 .expect("instance-detail query");
         get_world_model_instance_detail(
             oxy_workspace_request::WithState(
-                oxy::adapters::workspace::extract::ScanInputs(
-                    self.manager.clone(),
-                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                ),
-                crate::workspace_ports::local_duckdb(),
+                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                crate::sql(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
@@ -244,11 +232,8 @@ impl Request {
         .expect("measure-breakdown query");
         get_world_model_measure_breakdown(
             oxy_workspace_request::WithState(
-                oxy::adapters::workspace::extract::ScanInputs(
-                    self.manager.clone(),
-                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                ),
-                crate::workspace_ports::local_duckdb(),
+                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                crate::sql(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),

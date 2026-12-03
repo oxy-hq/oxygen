@@ -4,7 +4,6 @@
 
 use std::sync::Arc;
 
-use agentic_connector::DatabaseConnector;
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
@@ -13,8 +12,8 @@ use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
 use oxy_world_model::graph::{GraphConnection, GraphWarehouse};
 use uuid::Uuid;
 
-use crate::runtime_pool::{build_connector, run_via_agentic_connector, run_with_connector};
-use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse};
+use crate::runtime_pool::{Sql, WarehouseConnector, build_connector, run_with_connector};
+use oxy_workspace_request::{SQLParams, SemanticQueryResponse};
 
 /// The workspace a [`WorkspaceWarehouse`] reads, as the read port: the
 /// graph handlers' read-only manager, or a custom app's context's working copy
@@ -45,24 +44,19 @@ pub struct WorkspaceWarehouse<W: WarehouseWorkspace> {
     pub workspace_manager: W,
     pub user_id: Uuid,
     pub role: WorkspaceRole,
-    /// The local DuckDB pool its connects draw on (depth G5b).
-    pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+    /// The workspace SQL port its queries and connects go through (domain
+    /// S3-3; the local DuckDB pool and Airhouse ceiling are the port's).
+    pub sql: Sql,
 }
 
 impl<W: WarehouseWorkspace> WorkspaceWarehouse<W> {
-    /// The warehouse `user_id` reaches as `role`, connecting through
-    /// `local_duckdb` for a local DuckDB database.
-    pub fn new(
-        workspace_manager: W,
-        user_id: Uuid,
-        role: WorkspaceRole,
-        local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
-    ) -> Self {
+    /// The warehouse `user_id` reaches as `role`, through `sql`.
+    pub fn new(workspace_manager: W, user_id: Uuid, role: WorkspaceRole, sql: Sql) -> Self {
         Self {
             workspace_manager,
             user_id,
             role,
-            local_duckdb,
+            sql,
         }
     }
 }
@@ -78,14 +72,15 @@ impl<W: WarehouseWorkspace> GraphWarehouse for WorkspaceWarehouse<W> {
             result_format: None,
             untyped: false,
         };
-        match run_via_agentic_connector(
-            self.workspace_manager.source(),
-            self.user_id,
-            self.role.clone(),
-            &payload,
-            self.local_duckdb,
-        )
-        .await
+        match self
+            .sql
+            .run(
+                self.workspace_manager.source(),
+                self.user_id,
+                self.role.clone(),
+                &payload,
+            )
+            .await
         {
             Ok(SemanticQueryResponse::Json(rows)) => Ok(rows),
             // No `result_format` asks for JSON; anything else is not rows.
@@ -100,7 +95,7 @@ impl<W: WarehouseWorkspace> GraphWarehouse for WorkspaceWarehouse<W> {
             self.user_id,
             self.role.clone(),
             database,
-            self.local_duckdb,
+            &self.sql,
         )
         .await
         .map(|connector| Arc::new(Connection(connector)) as Arc<dyn GraphConnection>)
@@ -108,7 +103,7 @@ impl<W: WarehouseWorkspace> GraphWarehouse for WorkspaceWarehouse<W> {
     }
 }
 
-struct Connection(Arc<dyn DatabaseConnector>);
+struct Connection(WarehouseConnector);
 
 #[async_trait]
 impl GraphConnection for Connection {

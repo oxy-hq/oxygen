@@ -10,13 +10,17 @@
 //! rest:
 //!
 //! - `from_gate` is called only from `crates/custom-apps/src/core/gate.rs`;
-//! - both surfaces that open the semantic boundary (`oxy-api-custom-apps`'
-//!   `custom_apps_gates`, `oxy-api-world-model`'s `customer_app`) pass the
-//!   context's `gated()`, so each gets its `staging_pin` from that constructor.
+//! - every surface that opens the semantic boundary (`oxy-api-custom-apps`'
+//!   `custom_apps_gates` and its agent piece's twin, `oxy-api-world-model`'s
+//!   `customer_app`) passes the context's `gated()`, so each gets its
+//!   `staging_pin` from that constructor.
 //!
 //! And the boundary opens only after a gate: `open_semantic_boundary` runs no
-//! gate itself, so its production callers are exactly those two surface
-//! wrappers, each of which runs `check_custom_app_gates` first
+//! gate itself, so its production callers are exactly the custom-app surface
+//! wrappers, each of which runs `check_custom_app_gates` first, and
+//! `oxy-server`'s adapter of `oxy-api-world-model`'s boundary port (domain
+//! S3-3d), which opens for the caller the port hands it and whose one
+//! production caller is that surface's wrapper, behind its gate
 //! ([`the_semantic_boundary_opens_only_behind_a_gate`]). A hand-built
 //! `CustomAppContext` can't stand in for a gate that ran: its private
 //! `_gate_ran` field means only the gate module builds one.
@@ -32,14 +36,32 @@ const CONSTRUCTOR_CALL: &str = "GatedCaller::from_gate(";
 const THE_ONE_CALLER: &str = "../custom-apps/src/core/gate.rs";
 /// The surfaces that run the gate and then open the semantic boundary, each
 /// with the call that hands it the gate's answer.
-const SURFACES: &[&str] = &[
-    "../api-custom-apps/src/serve/custom_apps_gates.rs",
+const SURFACES: &[(&str, &str)] = &[
+    (
+        "../api-custom-apps/src/serve/custom_apps_gates.rs",
+        SURFACE_CALL,
+    ),
     // Its twin in the agent piece (domain CA3): a surface may not import a
     // sibling, so the data plane's metric-tree twins state the same wrapper.
-    "../api-custom-apps-agent/src/custom_apps_gates.rs",
-    "../api-world-model/src/customer_app/mod.rs",
+    (
+        "../api-custom-apps-agent/src/custom_apps_gates.rs",
+        SURFACE_CALL,
+    ),
+    // Through its boundary port since domain S3-3d: [`PORT_ADAPTER`] opens
+    // the boundary for the caller this call hands it.
+    ("../api-world-model/src/customer_app/mod.rs", PORT_CALL),
 ];
 const SURFACE_CALL: &str = "open_semantic_boundary(app.gated(), &host)";
+/// How `oxy-api-world-model`'s wrapper hands the gate's answer to its port.
+const PORT_CALL: &str = "boundaries.open(app.gated())";
+/// A call of that port's `open`, anywhere.
+const PORT_OPEN_CALL: &str = "boundaries.open(";
+/// The port's one adapter, and the call by which it opens the boundary for
+/// the caller the port was handed (its `open`'s argument), nothing else.
+const PORT_ADAPTER: (&str, &str) = (
+    "../server/src/surface_contexts/world_model.rs",
+    "open_semantic_boundary(caller, &self.host)",
+);
 const BOUNDARY_CALL: &str = "open_semantic_boundary(";
 /// What each surface wrapper runs before [`SURFACE_CALL`].
 const GATE_CALL: &str = "check_custom_app_gates(";
@@ -107,6 +129,32 @@ fn relative(root: &Path, path: &Path) -> String {
     format!("../{}", rel.display())
 }
 
+/// The non-test files under `crates/` (this crate left out) whose production
+/// code calls `needle`, relative to `root`, sorted.
+fn production_callers(root: &Path, needle: &str) -> Vec<String> {
+    let mut files = Vec::new();
+    rust_files(&root.join(".."), &mut files);
+    let guards = root.canonicalize().expect("crates/guards");
+    let mut callers: Vec<String> = files
+        .iter()
+        .filter(|path| !is_test_file(path))
+        .filter(|path| {
+            !path
+                .canonicalize()
+                .map(|p| p.starts_with(&guards))
+                .unwrap_or(false)
+        })
+        .filter(|path| {
+            std::fs::read_to_string(path)
+                .map(|text| production_calls(&text, needle) > 0)
+                .unwrap_or(false)
+        })
+        .map(|path| relative(root, path))
+        .collect();
+    callers.sort();
+    callers
+}
+
 #[test]
 fn gated_caller_has_one_constructor() {
     let root = crate::guards_root();
@@ -148,13 +196,13 @@ fn gated_caller_has_one_constructor() {
 #[test]
 fn both_surfaces_take_the_gates_answer_from_gated() {
     let root = crate::guards_root();
-    for surface in SURFACES {
+    for (surface, call) in SURFACES {
         let path = root.join(surface);
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
         assert!(
-            text.contains(SURFACE_CALL),
-            "{surface} should open the semantic boundary with `{SURFACE_CALL}`, \
+            text.contains(call),
+            "{surface} should open the semantic boundary with `{call}`, \
              so its caller and staging pin come from the one constructor"
         );
         assert!(
@@ -172,43 +220,48 @@ fn both_surfaces_take_the_gates_answer_from_gated() {
 #[test]
 fn the_semantic_boundary_opens_only_behind_a_gate() {
     let root = crate::guards_root();
-    let mut files = Vec::new();
-    rust_files(&root.join(".."), &mut files);
-    let guards = root.canonicalize().expect("crates/guards");
-    let mut callers: Vec<String> = files
+    let mut expected: Vec<String> = SURFACES
         .iter()
-        .filter(|path| !is_test_file(path))
-        .filter(|path| {
-            !path
-                .canonicalize()
-                .map(|p| p.starts_with(&guards))
-                .unwrap_or(false)
-        })
-        .filter(|path| {
-            std::fs::read_to_string(path)
-                .map(|text| production_calls(&text, BOUNDARY_CALL) > 0)
-                .unwrap_or(false)
-        })
-        .map(|path| relative(&root, path))
+        .filter(|(_, call)| *call == SURFACE_CALL)
+        .map(|(s, _)| s.to_string())
+        .chain([PORT_ADAPTER.0.to_string()])
         .collect();
-    callers.sort();
-    let mut expected: Vec<String> = SURFACES.iter().map(|s| s.to_string()).collect();
     expected.sort();
     assert_eq!(
-        callers, expected,
+        production_callers(&root, BOUNDARY_CALL),
+        expected,
         "`open_semantic_boundary` runs no gate, so only the surface wrappers that \
          run `check_custom_app_gates` first may call it. Enter through the \
          surface's `enter_semantic_boundary` instead."
     );
-    for surface in SURFACES {
+    // The port opens the boundary only for the caller it was handed, and
+    // only the world-model wrapper hands it one.
+    let adapter = std::fs::read_to_string(root.join(PORT_ADAPTER.0)).expect("port adapter source");
+    let open = adapter
+        .find("async fn open(")
+        .unwrap_or_else(|| panic!("{} should define the port's `open`", PORT_ADAPTER.0));
+    assert!(
+        adapter[open..].contains(PORT_ADAPTER.1),
+        "{}: the port's `open` must open the boundary with `{}`",
+        PORT_ADAPTER.0,
+        PORT_ADAPTER.1
+    );
+    assert_eq!(
+        production_callers(&root, PORT_OPEN_CALL),
+        vec!["../api-world-model/src/customer_app/mod.rs".to_string()],
+        "the world-model boundary port opens a boundary with no gate of its own, \
+         so only the surface wrapper that runs `check_custom_app_gates` first may \
+         call it"
+    );
+    for (surface, call) in SURFACES {
         let text = std::fs::read_to_string(root.join(surface)).expect("surface source");
         let wrapper = text
             .find("fn enter_semantic_boundary(")
             .unwrap_or_else(|| panic!("{surface} should define `enter_semantic_boundary`"));
         let boundary = wrapper
             + text[wrapper..]
-                .find(SURFACE_CALL)
-                .unwrap_or_else(|| panic!("{surface}'s wrapper should call `{SURFACE_CALL}`"));
+                .find(call)
+                .unwrap_or_else(|| panic!("{surface}'s wrapper should call `{call}`"));
         assert!(
             text[wrapper..boundary].contains(GATE_CALL),
             "{surface}: `enter_semantic_boundary` must run `{GATE_CALL}` before \

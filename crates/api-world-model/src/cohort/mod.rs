@@ -66,17 +66,12 @@ use oxy_airlayer_compat::{DatabaseConfig, SemanticEngine, SemanticLayer};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
-use crate::runtime_pool::connect_now;
+use crate::runtime_pool::{Executors, ScanInputs};
+use agentic_semantic::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_request::WithState;
-use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
-use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
-use oxy_workspace_runtime::preagg_context::RollupFreshness;
-type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
-use oxy_compile::CompileHost;
-use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
+use oxy_workspace_request::WorkspaceMetricExecutors;
+use oxy_world_model::graph::query::database_configs;
 
 /// `POST /api/{workspace_id}/semantic/cohort` — peer-cohort comparison for the
 /// IDE's World Model panel.
@@ -84,7 +79,7 @@ use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 /// Population-wide by construction; see the module docs for why this surface
 /// does not reach-scope the way its customer-app twin does.
 pub async fn post_cohort(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    ScanInputs(workspace_manager, runtime): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -92,7 +87,7 @@ pub async fn post_cohort(
 ) -> Result<Json<CohortResponse>, CohortError> {
     let statistic =
         parse_statistic(req.statistic.as_deref()).map_err(CohortError::InvalidStatistic)?;
-    let prepared = prepare_ide_cohort(&workspace_manager, &req, &compile).await?;
+    let prepared = prepare_ide_cohort(&workspace_manager, &req, &*runtime).await?;
     let preagg = RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -106,7 +101,7 @@ pub async fn post_cohort(
         user_id: user.id,
         role,
         preagg,
-        local_duckdb,
+        executors: runtime,
     };
     run_cohort(prepared, req, statistic, caller).await.map(Json)
 }
@@ -125,8 +120,9 @@ struct Caller {
     user_id: Uuid,
     role: WorkspaceRole,
     preagg: RunnerPreagg,
-    /// The local DuckDB pool its connects draw on (depth G5b).
-    local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+    /// What the executor is built through (domain S3-3; the local DuckDB pool
+    /// and Airhouse ceiling its connects draw on are the port's).
+    executors: Executors,
 }
 
 /// Load the layer, resolve the cohort, install its guard measure and build the
@@ -134,15 +130,16 @@ struct Caller {
 async fn prepare_ide_cohort(
     workspace_manager: &WorkspaceManager<ReadOnly>,
     req: &CohortRequest,
-    compile: &CompileHost,
+    executors: &dyn WorkspaceMetricExecutors,
 ) -> Result<PreparedCohort, CohortError> {
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Same invariant every metric-tree handler keeps — a
     // `spawn_blocking` task outlives handler cancellation, so nothing inside
     // one may read the scan path.
-    let source = resolve_query_scan_source(workspace_manager, compile)
+    let source = executors
+        .resolve_scan(workspace_manager)
         .await
-        .map_err(|e| CohortError::ScanUnavailable(e.message()))?;
+        .map_err(CohortError::ScanUnavailable)?;
     // The text the metric-tree runner's `load_layer_at` gave this refusal.
     let layer = source
         .scan
@@ -163,7 +160,7 @@ async fn prepare_ide_cohort(
         ))
     })?;
 
-    let databases = workspace_databases(workspace_manager);
+    let databases = database_configs(workspace_manager);
     // Not cached, and deliberately: `prepare_cohort_layer` rewrote the layer
     // for this request's entity, so this engine is unique to the request and
     // shares nothing with the workspace's.
@@ -186,24 +183,20 @@ async fn run_cohort(
     statistic: BenchmarkStatistic,
     caller: Caller,
 ) -> Result<CohortResponse, CohortError> {
-    let handle = tokio::runtime::Handle::current();
-    // Read on the request's task: the blocking thread below is off it.
-    let connect = connect_now(caller.local_duckdb);
+    // Made on the request's task (its runtime handle and preview write hold):
+    // the blocking thread below is off it.
+    let executor_for = caller.executors.engine_executor_factory(
+        Arc::new(caller.workspace_manager),
+        caller.user_id,
+        caller.role,
+        caller.preagg,
+    );
 
     let run = tokio::task::spawn_blocking(move || {
         // Unlike the customer-app twin this executor is unwrapped: there is no
         // reach filter to fold into each pull, because this surface answers
         // over the whole workspace population.
-        let executor = build_query_executor(
-            prepared.engine,
-            prepared.databases,
-            Arc::new(caller.workspace_manager),
-            caller.user_id,
-            caller.role,
-            handle,
-            caller.preagg,
-            connect,
-        );
+        let executor = executor_for(prepared.engine, prepared.databases);
         oxy_airlayer_compat::engine::cohort::resolve_cohort(
             &prepared.augmented,
             &req.entity,

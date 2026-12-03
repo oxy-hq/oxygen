@@ -35,13 +35,11 @@ use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter};
 // One definition of the contract, shared with the IDE surface so the two
 // cannot drift. `COHORT_TIMEOUT` is THE deadline, not a copy of it: both
 // surfaces query the same warehouse.
+use super::cache_store;
 use super::enter_semantic_boundary;
 use crate::WorldModelState;
 use oxy_app_core::operating_graph::binding::NO_REACH_SENTINEL;
-use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
-use oxy_workspace_runtime::semantic_boundary::{
-    cache_lookup, cache_store, err_with_code, load_layer, wants_refresh,
-};
+use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
 use oxy_world_model::cohort::{
     COHORT_TIMEOUT, CohortRequest, CohortResponse, parse_statistic, prepare_cohort_layer,
     resolve_cohort_name,
@@ -167,11 +165,11 @@ pub async fn post_cohort(
     body: axum::body::Bytes,
 ) -> Response {
     // Gate before the cache read so a cached hit cannot bypass authorization.
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
-    {
-        Ok(b) => b,
-        Err(resp) => return resp,
-    };
+    let (app, boundary) =
+        match enter_semantic_boundary(&headers, project_id, &*state.boundaries).await {
+            Ok(b) => b,
+            Err(resp) => return resp,
+        };
 
     let req: CohortRequest = match parse_versioned_body(&body) {
         Ok(r) => r,
@@ -182,7 +180,7 @@ pub async fn post_cohort(
         Err(msg) => return err_with_code(StatusCode::BAD_REQUEST, msg, "invalid_statistic"),
     };
 
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let layer = match state.boundaries.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
@@ -281,14 +279,13 @@ pub async fn post_cohort(
         scope_cache_discriminator(&reach),
         String::from_utf8_lossy(&body)
     );
-    if let Some(hit) = cache_lookup(&boundary, "cohort", &cache_key, wants_refresh(uri.query())) {
+    if let Some(hit) = boundary.cache_lookup("cohort", &cache_key, wants_refresh(uri.query())) {
         return hit;
     }
 
     // ── Executor ────────────────────────────────────────────────────────
-    let workspace_manager = boundary.proj_ctx.workspace_source();
-    let databases =
-        oxy_workspace_runtime::metric_tree_exec::workspace_databases(&*workspace_manager);
+    let workspace_manager = boundary.source();
+    let databases = oxy_world_model::graph::query::database_configs(&*workspace_manager);
     let dialects = oxy_airlayer_compat::DatasourceDialectMap::from_config_databases(&databases);
     let engine =
         match oxy_airlayer_compat::SemanticEngine::from_semantic_layer(augmented.clone(), dialects)
@@ -309,21 +306,17 @@ pub async fn post_cohort(
     };
     let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(&*workspace_manager);
 
-    let inner = oxy_workspace_runtime::metric_tree_runner::build_query_executor(
-        engine,
-        databases,
+    let inner = state.executors.engine_executor_factory(
         workspace_manager.into_read_only(),
         app.user.id,
         entity::workspace_members::WorkspaceRole::Viewer,
-        tokio::runtime::Handle::current(),
-        oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
+        agentic_semantic::rollup_freshness::RunnerPreagg {
             cache: preagg_ctx.cache,
             renewal_threshold_secs,
             // A read surface, same as `/semantic-query` and `ctx.semantic`.
-            freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
+            freshness: agentic_semantic::rollup_freshness::RollupFreshness::ServeStale,
         },
-        crate::runtime_pool::connect_now(state.runtime.local_duckdb),
-    );
+    )(engine, databases);
 
     // Wrap rather than pre-filter: `resolve_cohort` builds its own
     // `QueryRequest`s internally (the entity-grain pull and the band-window
@@ -374,7 +367,7 @@ pub async fn post_cohort(
 
     match tokio::time::timeout(COHORT_TIMEOUT, run).await {
         Ok(Ok(Ok(result))) => cache_store(
-            &boundary,
+            &*boundary,
             "cohort",
             &cache_key,
             &CohortResponse::from(&result),
