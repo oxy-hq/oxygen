@@ -1164,6 +1164,22 @@ jobs:
           fi
           echo "canary timeoutSeconds is ${got}s (floor ${floor}s)"
 
+      # THE CRABBOX SCRIPT TESTS: the laptop- and box-side scripts that lease,
+      # cache and share the remote build boxes (scripts/crabbox/). Both need no
+      # box, bucket or credential: aws and crabbox are stubs on PATH, and
+      # shared-box.sh runs against scratch directories. shared-box.test.py's
+      # settled-seed case needs reflinks (XFS) and skips here, as designed; the
+      # module docstring has the docker recipe that runs it. rsync is installed
+      # when the runner lacks it: without it the warm cases fail, not skip.
+      - name: Crabbox cache guards
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: bash scripts/crabbox/cache-guards.test.sh
+      - name: Crabbox shared-box tests
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: |
+          command -v rsync >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq rsync; }
+          python3 scripts/crabbox/shared-box.test.py -v
+
       # THE TRIVY STEPS, moved from security-scan.yaml on 2026-12-02, which
       # had merged its two scans into one job the same day. On every CI run.
       # The vulnerability scan never fails the job (exit-code 0); the secret

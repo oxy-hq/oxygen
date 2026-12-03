@@ -23,6 +23,8 @@ on:
         value: ${{ jobs.changesets.outputs.crate-layering }}
       canary-zoo:
         value: ${{ jobs.changesets.outputs.canary-zoo }}
+      crabbox-scripts:
+        value: ${{ jobs.changesets.outputs.crabbox-scripts }}
       custom-app-canary:
         value: ${{ jobs.changesets.outputs.custom-app-canary }}
       agentic:
@@ -60,6 +62,7 @@ jobs:
       code-metrics: ${{ steps.changes.outputs.code-metrics }}
       crate-layering: ${{ steps.changes.outputs.crate-layering }}
       canary-zoo: ${{ steps.changes.outputs.canary-zoo }}
+      crabbox-scripts: ${{ steps.changes.outputs.crabbox-scripts }}
       custom-app-canary: ${{ steps.changes.outputs.custom-app-canary }}
       agentic: ${{ steps.changes.outputs.agentic }}
       agentic-flows: ${{ steps.agentic-flows.outputs.flows }}
@@ -414,6 +417,16 @@ jobs:
               - ".github/actions/setup-web-app-test-env/**"
               - ".github/scripts/agentic-healing-comment.mjs"
               - "demo_project/**"
+            # `crabbox-scripts` gates the two Crabbox script tests in `quick-checks`
+            # (cache-guards.test.sh and shared-box.test.py). Until 2026-12-03 nothing
+            # ran them, and cache-guards had failed 3 cases since #4852 unseen.
+            # build-lease.py is in it because shared-box.test.py runs the real one.
+            # And the two workflow files, the self-reference the filters above document.
+            crabbox-scripts:
+              - "scripts/crabbox/**"
+              - "scripts/build-lease.py"
+              - ".github/workflows/ci.yaml"
+              - ".github/workflows/changesets.yaml"
             docker:
               - "Dockerfile*"
               - ".dockerignore"

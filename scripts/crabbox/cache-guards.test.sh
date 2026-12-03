@@ -144,7 +144,8 @@ cd "$rc_repo"
 git checkout -q "$c1"
 mkdir -p scripts/crabbox
 cp "$here/refresh-cache.sh" "$here/lib.sh" scripts/crabbox/
-printf '#!/bin/sh\necho "$@" >>"$STUB_CRABBOX_LOG"\n' >scripts/crabbox/up.sh
+# refresh-cache.sh reads the slug it leased from up.sh's CRABBOX_SLUG line (#4852), as the real up.sh prints it.
+printf '#!/bin/sh\necho "$@" >>"$STUB_CRABBOX_LOG"\nfor a; do last=$a; done\necho "CRABBOX_SLUG $last"\n' >scripts/crabbox/up.sh
 printf '#!/bin/sh\necho down "$@" >>"$STUB_CRABBOX_LOG"\n' >scripts/crabbox/down.sh
 printf '#!/bin/sh\necho "put:$3"\n' >scripts/crabbox/presign.py
 chmod +x scripts/crabbox/*
