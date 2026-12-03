@@ -251,13 +251,12 @@ pub async fn resolve_groups(
     ctx: &super::panel::PanelContext,
     entity: &str,
     dimension: &str,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    ports: &crate::ports::ExperimentPorts,
 ) -> Result<GroupMembership, OxyError> {
-    let opened = super::panel_workspace::open(db, ctx, host).await?;
+    let opened = super::panel_workspace::open(db, ctx, ports).await?;
     let (entity, dimension) = (entity.to_string(), dimension.to_string());
-    let (user, handle) = (ctx.requested_by, tokio::runtime::Handle::current());
     tokio::task::spawn_blocking(move || {
-        let (layer, executor) = opened.into_executor(user, handle);
+        let (layer, executor) = opened.into_executor();
         fetch_groups(&layer, &*executor, &entity, &dimension)
     })
     .await

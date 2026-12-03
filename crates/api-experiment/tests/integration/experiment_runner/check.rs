@@ -509,21 +509,7 @@ async fn a_check_that_cannot_run_says_so_on_the_run_and_keeps_what_was_recorded(
             &fx.db,
             run.id,
             switch_at("2026-03-04"),
-            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    revisions: oxy_app_core::app_state::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                },
-            ),
+            &crate::experiment_ports(),
         )
         .await
         .expect_err("no workspace context");

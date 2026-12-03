@@ -22,8 +22,8 @@ use super::{EXPERIMENT_PRICE_KIND, ExperimentPricePayload};
 
 pub struct ExperimentPriceExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the panels' semantic reads ask through (depth E3, E10).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the panels' semantic reads open the workspace through (domain S3-3).
+    pub ports: crate::ports::ExperimentPorts,
 }
 
 pub(super) fn decode(assignment: &TaskAssignment) -> Result<ExperimentPricePayload, String> {
@@ -47,7 +47,7 @@ impl TaskExecutor for ExperimentPriceExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
-        let (db, run_cancel) = ((self.db.clone(), self.host.clone()), cancel.clone());
+        let (db, run_cancel) = ((self.db.clone(), self.ports.clone()), cancel.clone());
         tokio::spawn(async move {
             let outcome = drive(db, payload, event_tx, run_cancel).await;
             let _ = outcome_tx.send(outcome).await;
@@ -62,10 +62,7 @@ impl TaskExecutor for ExperimentPriceExecutor {
 }
 
 async fn drive(
-    (db, host): (
-        DatabaseConnection,
-        oxy_workspace_runtime::runtime_host::RuntimeHost,
-    ),
+    (db, ports): (DatabaseConnection, crate::ports::ExperimentPorts),
     payload: ExperimentPricePayload,
     event_tx: mpsc::Sender<(String, serde_json::Value)>,
     cancel: CancellationToken,
@@ -83,7 +80,7 @@ async fn drive(
     ));
     let panels = WorkspacePanelSource {
         db: db.clone(),
-        host,
+        ports,
     };
     run_guarded(&db, id, &panels).await
 }

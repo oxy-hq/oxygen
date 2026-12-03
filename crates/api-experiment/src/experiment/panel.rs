@@ -262,14 +262,16 @@ pub(crate) fn is_revision_refusal(e: &OxyError) -> bool {
 pub fn check_revision(actual: Option<Uuid>, expected: Uuid) -> Result<(), PanelRefusal> {
     match actual {
         Some(a) if a == expected => Ok(()),
-        Some(a) => Err(PanelRefusal::Revision {
-            expected,
-            actual: a.to_string(),
-        }),
-        None => Err(PanelRefusal::Revision {
-            expected,
-            actual: "none (never promoted)".to_string(),
-        }),
+        other => Err(revision_refusal(other, expected)),
+    }
+}
+
+/// The refusal for a promoted revision (`None`: never promoted) that is not
+/// `expected`.
+pub fn revision_refusal(actual: Option<Uuid>, expected: Uuid) -> PanelRefusal {
+    PanelRefusal::Revision {
+        expected,
+        actual: actual.map_or_else(|| "none (never promoted)".to_string(), |a| a.to_string()),
     }
 }
 
@@ -414,13 +416,12 @@ pub async fn load_panel(
     db: &sea_orm::DatabaseConnection,
     ctx: &PanelContext,
     req: &PanelRequest,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    ports: &crate::ports::ExperimentPorts,
 ) -> Result<PanelOutcome, OxyError> {
-    let opened = super::panel_workspace::open(db, ctx, host).await?;
+    let opened = super::panel_workspace::open(db, ctx, ports).await?;
     let request = req.clone();
-    let (user, handle) = (ctx.requested_by, tokio::runtime::Handle::current());
     tokio::task::spawn_blocking(move || {
-        let (layer, executor) = opened.into_executor(user, handle);
+        let (layer, executor) = opened.into_executor();
         fetch_panel(&layer, &*executor, &request)
     })
     .await

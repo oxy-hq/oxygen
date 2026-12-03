@@ -16,8 +16,8 @@ use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::MetricTreeRunner;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_workspace_request::{
-    DrillExecutorFactory, MetricRunnerOptions, MetricScan, QueryExecutorFactory,
-    WorkspaceMetricExecutors,
+    DrillExecutorFactory, EngineExecutorFactory, MetricRunnerOptions, MetricScan,
+    QueryExecutorFactory, WorkspaceMetricExecutors,
 };
 use oxy_workspace_runtime::connector::{ConnectPolicy, ConnectPorts};
 use oxy_workspace_runtime::metric_tree_runner::{
@@ -147,6 +147,25 @@ impl WorkspaceMetricExecutors for WorkspaceMetricExecutorsAdapter {
                     handle,
                     preagg,
                     connect,
+                )
+            },
+        )
+    }
+
+    fn engine_executor_factory(
+        &self,
+        source: Arc<dyn WorkspaceSource>,
+        user_id: Uuid,
+        role: WorkspaceRole,
+        preagg: RunnerPreagg,
+    ) -> EngineExecutorFactory {
+        let handle = tokio::runtime::Handle::current();
+        let connect = self.connect_now();
+        Box::new(
+            move |engine: Arc<oxy_airlayer_compat::SemanticEngine>,
+                  databases: Vec<oxy_airlayer_compat::DatabaseConfig>| {
+                build_query_executor(
+                    engine, databases, source, user_id, role, handle, preagg, connect,
                 )
             },
         )

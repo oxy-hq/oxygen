@@ -21,7 +21,8 @@ use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::{QueryExecutor, SharedLayer};
 use oxy_airlayer_compat::{
-    DatabaseConfig, DatasourceDialectMap, MetricTreeRunner, SemanticEngineCache, SemanticLayer,
+    DatabaseConfig, DatasourceDialectMap, MetricTreeRunner, SemanticEngine, SemanticEngineCache,
+    SemanticLayer,
 };
 use oxy_config::scan_dir::ScanDir;
 use oxy_config::workspace_source::WorkspaceSource;
@@ -70,6 +71,15 @@ pub type DrillExecutorFactory = Box<
     dyn FnOnce(SharedLayer, DatasourceDialectMap, Vec<DatabaseConfig>) -> Box<QueryExecutor> + Send,
 >;
 
+/// Builds a query executor over an engine the caller built and caches itself,
+/// on the blocking thread a metric-tree op runs on. Made on the caller's task,
+/// like [`QueryExecutorFactory`].
+///
+/// For a reader that keeps its own engine cache keyed by the revision its scan
+/// read (the experiment jobs): the engine is shared, never rebuilt per query.
+pub type EngineExecutorFactory =
+    Box<dyn FnOnce(Arc<SemanticEngine>, Vec<DatabaseConfig>) -> Box<QueryExecutor> + Send>;
+
 /// The metric-tree runtime a surface reads through.
 #[async_trait]
 pub trait WorkspaceMetricExecutors: Send + Sync {
@@ -104,4 +114,13 @@ pub trait WorkspaceMetricExecutors: Send + Sync {
         role: WorkspaceRole,
         preagg: RunnerPreagg,
     ) -> DrillExecutorFactory;
+
+    /// The query executor's factory over a prebuilt engine.
+    fn engine_executor_factory(
+        &self,
+        source: Arc<dyn WorkspaceSource>,
+        user_id: Uuid,
+        role: WorkspaceRole,
+        preagg: RunnerPreagg,
+    ) -> EngineExecutorFactory;
 }

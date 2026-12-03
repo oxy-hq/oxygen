@@ -11,11 +11,11 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# The shared request extractors (domain S3, decision B).
+# The shared request extractors (domain S3, decision B), and the metric-executor
+# port the jobs' warehouse executor comes from (domain S3-2/S3-3).
 oxy-workspace-request = { workspace = true }
 # No oxy-app dependency at all (decompose R1, 2026-11-23, and LIFT for the
 # tests, which take oxy-server instead). oxy-app never depends on this crate.
-oxy-workspace-runtime = { workspace = true } # workspace extractors, the metric-tree executor, the project-context and workspace-manager builders, the scan resolver
 oxy-app-core = { workspace = true }         # AppState (router state), the semantic-engine cache, the seams
 oxy = { workspace = true }                  # database client, config
 oxy-experiment = { workspace = true }       # the file, its refusals and the calendar
@@ -55,6 +55,10 @@ oxy-config = { workspace = true } # Config, ArtifactError, Origin
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The runtime host the tests build `oxy-server`'s experiment adapters over
+# (`experiment_ports` in `tests/integration/main.rs`); since domain S3-3 the
+# shipped crate opens its workspaces through its own port and never names it.
+oxy-workspace-runtime = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

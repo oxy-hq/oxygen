@@ -1,13 +1,12 @@
 //! `TaskSpec::Custom { kind: "experiment_check", payload: { run_id } }`,
-//! drained by the global-run fleet like the health eval. The workspace context
-//! is `build_workspace_ctx`: the promoted revision's semantic model, never a
-//! working copy (a fleet node may not have one, and an IDE node's holds
-//! uncommitted edits).
+//! drained by the global-run fleet like the health eval. The runner is the
+//! workspace port's system runner (`ports::ExperimentWorkspaces`): the promoted
+//! revision's semantic model, never a working copy (a fleet node may not have
+//! one, and an IDE node's holds uncommitted edits).
 
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::platform::ProjectContext;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -24,12 +23,12 @@ use crate::experiment::jobs::CHECK_KIND;
 use crate::experiment::panel::PanelContext;
 use crate::experiment::source::WorkspacePanelSource;
 use crate::experiment::store;
-use oxy_workspace_runtime::driver_ctx::build_workspace_ctx;
+use crate::ports::NoSystemRunner;
 
 pub struct ExperimentCheckExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the check's workspace context is built with (depth E3).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the check opens its workspace through (domain S3-3).
+    pub ports: crate::ports::ExperimentPorts,
 }
 
 pub fn payload_run_id(spec: &TaskSpec) -> Result<Uuid, String> {
@@ -54,10 +53,10 @@ impl TaskExecutor for ExperimentCheckExecutor {
         let run_id = payload_run_id(&assignment.spec)?;
         let (event_tx, event_rx) = mpsc::channel(8);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
-        let (db, host) = (self.db.clone(), self.host.clone());
+        let (db, ports) = (self.db.clone(), self.ports.clone());
         tokio::spawn(async move {
             let _events = event_tx; // no progress events; held open until the outcome
-            let outcome = match check_and_record(&db, run_id, Utc::now(), &host).await {
+            let outcome = match check_and_record(&db, run_id, Utc::now(), &ports).await {
                 Ok(answer) => TaskOutcome::Done {
                     answer,
                     metadata: None,
@@ -81,9 +80,9 @@ pub async fn check_and_record(
     db: &DatabaseConnection,
     run_id: Uuid,
     now: DateTime<Utc>,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    ports: &crate::ports::ExperimentPorts,
 ) -> Result<String, String> {
-    let result = check_workspace(db, run_id, now, host).await;
+    let result = check_workspace(db, run_id, now, ports).await;
     if let Err(reason) = &result {
         if let Err(e) = store::record_check_failure(db, run_id, reason, now).await {
             tracing::warn!(
@@ -99,7 +98,7 @@ async fn check_workspace(
     db: &DatabaseConnection,
     run_id: Uuid,
     now: DateTime<Utc>,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    ports: &crate::ports::ExperimentPorts,
 ) -> Result<String, String> {
     let run = store::run_by_id(db, run_id)
         .await
@@ -109,12 +108,14 @@ async fn check_workspace(
         return Ok(format!("run {} is {}; nothing to check", run.id, run.state));
     }
     let c = store::pinned_config(db, &run).await?;
-    let ctx = build_workspace_ctx(run.workspace_id, db, host)
+    let runner = ports
+        .workspaces
+        .system_runner(db, run.workspace_id)
         .await
-        .ok_or("the workspace context could not be built on this node")?;
-    let runner = ctx
-        .metric_tree_runner_system()
-        .ok_or("the workspace has no metric-tree runner")?;
+        .map_err(|e| match e {
+            NoSystemRunner::NoContext => "the workspace context could not be built on this node",
+            NoSystemRunner::NoRunner => "the workspace has no metric-tree runner",
+        })?;
     let layer = runner
         .load_layer()
         .await
@@ -135,11 +136,11 @@ async fn check_workspace(
     let groups = PanelGroups {
         db: db.clone(),
         ctx,
-        host: host.clone(),
+        ports: ports.clone(),
     };
     let panels = WorkspacePanelSource {
         db: db.clone(),
-        host: host.clone(),
+        ports: ports.clone(),
     };
     let units = PanelUnits {
         panels: &panels,

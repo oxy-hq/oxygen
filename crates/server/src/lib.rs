@@ -52,6 +52,7 @@ pub use custom_apps_seams::{
 #[cfg(feature = "dev-tools")]
 pub mod dev;
 mod drivers;
+pub mod experiment_seams;
 #[cfg(test)]
 mod healthcheck_tests;
 /// The workspace runtime's `IdeForwarder` port (depth E10).
@@ -519,7 +520,7 @@ pub fn surface_seams() -> SurfaceSeams {
         // missing here.
         tasks: custom_apps_seams::tasks()
             .into_iter()
-            .chain(oxy_api_experiment::tasks())
+            .chain(experiment_seams::tasks())
             .chain(oxy_api_notifications::tasks())
             // Insights delivery, queued by a monitor scan's `notify:` block
             // (in-tree in `oxy-app` until 2026-11-21).

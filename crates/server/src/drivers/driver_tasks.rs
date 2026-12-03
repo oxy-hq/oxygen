@@ -76,7 +76,7 @@ pub fn require_custom_apps(seams: &SurfaceSeams) -> Result<(), String> {
 
 /// The host ports an executor's contexts are built with, from `deps`, as a
 /// seam's `build` makes them.
-fn host(deps: &TaskDeps<'_>) -> RuntimeHost {
+pub(crate) fn host(deps: &TaskDeps<'_>) -> RuntimeHost {
     RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
         compile: deps.compile_host.clone(),
         dispatcher: deps.compile_dispatcher.clone(),

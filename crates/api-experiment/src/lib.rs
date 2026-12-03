@@ -12,26 +12,30 @@
 //! warehouse and the task queue — which is why it is a surface over
 //! `oxy-app` and not a module of `oxy-experiment`, which stays pure.
 //!
-//! Three seams into the `oxy-server` composition root:
+//! Two seams into the `oxy-server` composition root:
 //!
 //! * [`workspace_routes`] + [`workspace_route_roles`] — `SurfaceSeams::workspace`,
 //!   merged INSIDE the `/{workspace_id}` nest, so the handlers inherit the auth
 //!   stack and `workspace_middleware` exactly as they did in `oxy-app`'s
 //!   `build_workspace_routes`. Every route is FleetOk — Postgres rows, the
 //!   compile boundary, or an enqueue.
-//! * [`tasks`] — `SurfaceSeams::tasks`: the five `TaskSpec::Custom` kinds the
-//!   worker fleet runs for this context (a simulation run, the price job, the
-//!   read-back check, the estimate, the interim reading).
 //! * [`global_ticks`] — `SurfaceSeams::global_ticks`: `tick_experiments`, which
 //!   the singleton global driver runs each pass beside the schedule ticks;
 //!   exactly-once across replicas by the CAS on `experiment_runs.next_check_at`.
 //!
+//! The five `TaskSpec::Custom` kinds the worker fleet runs for this context
+//! (a simulation run, the price job, the read-back check, the estimate, the
+//! interim reading) are registered by `oxy-server`
+//! (`crates/server/src/experiment_seams.rs`): their executors open the
+//! workspace through [`ports::ExperimentPorts`], whose adapters only the
+//! composition root can build.
+//!
 //! Platform runtime comes from the crates that hold it: the role guards from
-//! `oxy-server-authz`; the workspace context extractors, the project-context
-//! and workspace-manager builders, the compile-boundary scan resolver, and
-//! `metric_tree_runner` — the warehouse executor built from Oxy's connector
-//! pool, with the workspace's database configs — from
-//! `oxy-workspace-runtime`; the seams from `oxy-app-core`. It has no normal
+//! `oxy-server-authz`; the workspace opened at its promoted revision and its
+//! system runner through this crate's own port ([`ports::ExperimentWorkspaces`],
+//! domain S3-3), and the warehouse executor through the metric-executor port
+//! (`oxy-workspace-request`), both implemented by `oxy-server` over the
+//! workspace runtime; the seams from `oxy-app-core`. It has no normal
 //! dependency on `oxy-app` (only its tests do). The metric-tree logic it
 //! uses comes from `oxy-metric-monitoring`; it has no `BACKLOG` row in
 //! `crates/guards/tests/integration/surface_contract.rs`. `oxy-app` never depends
@@ -44,13 +48,12 @@
 
 pub mod api;
 pub mod experiment;
+pub mod ports;
 pub mod simulation;
-
-use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::seams::{GlobalTickSeam, TaskDeps, TaskSeam, TickPass};
+use oxy_app_core::seams::{GlobalTickSeam, TickPass};
 use oxy_shared::fleet_role::RouteRoleDecl;
 
 // The handler modules under the names the route table names them by: the
@@ -169,92 +172,6 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
     &[]
 }
 
-/// The `TaskSpec::Custom` kinds this context queues, each with the executor
-/// that runs it, for `SurfaceSeams::tasks`. The kind strings are the persisted
-/// task-queue contract (`agentic_task_queue` rows), so they never change with
-/// the code that registers them. A kind absent from the registry fails its
-/// tasks as unknown; `oxy-server`'s composition test holds the list to the
-/// enqueue sites.
-pub fn tasks() -> Vec<TaskSeam> {
-    vec![
-        // One declared world, one policy, one replicate: minutes of warehouse
-        // queries, so queued rather than spawned.
-        TaskSeam {
-            kind: simulation::SIMULATION_RUN_KIND,
-            build: |deps| {
-                Arc::new(simulation::SimulationTaskExecutor {
-                    db: deps.db.clone(),
-                })
-            },
-        },
-        // The price job: one per candidate design, settling a `pending`
-        // proposal row.
-        TaskSeam {
-            kind: experiment::EXPERIMENT_PRICE_KIND,
-            build: |deps| {
-                Arc::new(experiment::ExperimentPriceExecutor {
-                    db: deps.db.clone(),
-                    host: crate::task_host(deps),
-                })
-            },
-        },
-        // Read-back and guardrails: the warehouse reads the tick must not make
-        // itself. Context rebuilt per task from the run's workspace.
-        TaskSeam {
-            kind: experiment::jobs::CHECK_KIND,
-            build: |deps| {
-                Arc::new(experiment::check::executor::ExperimentCheckExecutor {
-                    db: deps.db.clone(),
-                    host: crate::task_host(deps),
-                })
-            },
-        },
-        // The sealed report of a closed or aborted run: the tick enqueues one
-        // per run.
-        TaskSeam {
-            kind: experiment::jobs::ESTIMATE_KIND,
-            build: |deps| {
-                Arc::new(experiment::estimate::ExperimentEstimateExecutor::warehouse(
-                    deps.db.clone(),
-                    crate::task_host(deps),
-                ))
-            },
-        },
-        // The interim reading of a live or closing run: on demand, and once a
-        // day by the tick.
-        TaskSeam {
-            kind: experiment::interim::store::INTERIM_KIND,
-            build: |deps| {
-                Arc::new(experiment::interim::ExperimentInterimExecutor::warehouse(
-                    deps.db.clone(),
-                    crate::task_host(deps),
-                ))
-            },
-        },
-    ]
-}
-
-/// The runtime host a task executor here builds its contexts and opens its
-/// panels with: the ports the driver hands every executor (`TaskDeps`), and
-/// the process's Airhouse ceiling.
-fn task_host(deps: &TaskDeps<'_>) -> oxy_workspace_runtime::runtime_host::RuntimeHost {
-    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: deps.compile_host.clone(),
-            dispatcher: deps.compile_dispatcher.clone(),
-            monitoring: deps.monitoring.clone(),
-            revisions: deps.compiled_revisions.clone(),
-            pool_ceiling: oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-            workspace_opener: deps.workspace_opener.clone(),
-            local_duckdb: deps.local_duckdb,
-            feature_flags: deps.feature_flags,
-            metric_usage: deps.metric_usage,
-        },
-    )
-}
-
 /// The singleton work the global driver runs for this context each pass, for
 /// `SurfaceSeams::global_ticks`: the experiment tick, which advances every due
 /// run this replica claims (registration is an explicit action, never the
@@ -271,23 +188,6 @@ pub fn global_ticks() -> Vec<GlobalTickSeam> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The persisted task-queue contract: these strings are in
-    /// `agentic_task_queue` rows, so a change here strands queued work.
-    #[test]
-    fn the_task_kinds_are_the_five_the_fleet_knew() {
-        let kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
-        assert_eq!(
-            kinds,
-            [
-                "simulation_run",
-                "experiment_price",
-                "experiment_check",
-                "experiment_estimate",
-                "experiment_interim",
-            ]
-        );
-    }
 
     /// The seam routes compose on their own: axum rejects a colliding path
     /// eagerly on `.route`, which would otherwise surface only as a boot panic.

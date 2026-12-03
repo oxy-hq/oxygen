@@ -14,13 +14,17 @@ use uuid::Uuid;
 use crate::experiment_pricing::{DRAFT, Fixture, now, seed_design};
 
 /// The price executor reaches the fleet through `SurfaceSeams::tasks`, which
-/// `oxy-server` fills from this crate's `tasks()`: a kind missing there stays
+/// `oxy-server` fills from its `experiment_seams::tasks()` (this crate's own
+/// `tasks()` until domain S3-3): a kind missing there stays
 /// queued forever, and no test that builds its own registry would notice. The
 /// composition root's own test (`oxy-server`, `the_composition_runs_every_experiment_kind`)
 /// checks the hand-over; this one checks the list it hands over.
 #[test]
 fn the_surface_hands_the_price_executor_to_the_composition_root() {
-    let kinds: Vec<&str> = oxy_api_experiment::tasks().iter().map(|t| t.kind).collect();
+    let kinds: Vec<&str> = oxy_server::experiment_seams::tasks()
+        .iter()
+        .map(|t| t.kind)
+        .collect();
     assert!(
         kinds.contains(&EXPERIMENT_PRICE_KIND),
         "kind not handed over: {kinds:?}"

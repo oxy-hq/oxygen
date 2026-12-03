@@ -24,8 +24,8 @@ pub mod semantic_caches;
 pub mod workspace_sql;
 
 pub use metric_executors::{
-    DrillExecutorFactory, MetricRunnerOptions, MetricScan, QueryExecutorFactory,
-    WorkspaceMetricExecutors,
+    DrillExecutorFactory, EngineExecutorFactory, MetricRunnerOptions, MetricScan,
+    QueryExecutorFactory, WorkspaceMetricExecutors,
 };
 pub use semantic_caches::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 pub use workspace_sql::{SqlCaller, WorkspaceSql};
