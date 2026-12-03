@@ -188,7 +188,7 @@ What this adds up to:
 - An instance carries the tags `crabbox=true`, `slug`, `lease`, `state` and `expires_at`. It carries nothing that names the person who leased it. To find out who started a box, look up its `RunInstances` event in CloudTrail.
 - A box that removed itself leaves its EC2 key pair behind. The next `down.sh` anyone runs deletes it (`crabbox cleanup`). No volume or address is left: the root volume is deleted with the instance. The one security group Crabbox created, `crabbox-runners`, stays.
 - `crabbox list --provider aws` shows every box in the account with its slug.
-- Crabbox has limits on active leases and on monthly spend, per person and for everyone, only with its coordinator, which is not deployed. In direct mode, which this setup uses, it has none.
+- Crabbox has limits on active leases and on monthly spend, per person and for everyone, only when its coordinator creates the boxes. Ours does not (see "The coordinator"): the laptop creates each box, and in that mode Crabbox has none.
 
 ## Timings
 
@@ -510,8 +510,9 @@ when the code matters.
 
 Crabbox publishes a generic `crabbox` skill (crabbox.sh, "Agents"; skills-hub) and writes one with
 `crabbox init`. This file replaces it here. The generic one is written for a Crabbox with a
-coordinator and for boxes that clone the repo, and neither holds here: we run direct mode (no
-coordinator is deployed), and the box cannot clone this private repo. It also triggers on any task in
+coordinator that creates the boxes and for boxes that clone the repo, and neither holds here: the laptop
+creates each box itself (the coordinator we run only records them, see "The coordinator"), and the box
+cannot clone this private repo. It also triggers on any task in
 a repo with a `.crabbox.yaml`, which here would be every test run.
 
 What `crabbox init --detect` writes for this repo (run in a scratch copy, 2026-12-02): `class: beast`
@@ -542,7 +543,8 @@ laptop's clock: claiming the lease 5 s, ssh over the private network 7 s, prepar
 | `crabbox warmup` on its own | No private-network key and no box limit; `up.sh` does both. A bare `--class beast` asks for 192 vCPU |
 | `--full-resync`, `--fresh-sync` | Unpins the build path (Rules) |
 | `--fresh-pr`, `--apply-local-patch`, `actions hydrate`, `prewarm`, `--github-runner` | Need GitHub access the box does not have |
-| `history`, `logs`, `results`, `events`, `attach`, `receipt`, `pool`, `login`, `usage --scope org`, brokered `artifacts publish`, `crabbox code` | Need a coordinator. `crabbox history` answers "command requires a configured coordinator" |
+| A bare `crabbox login`, `crabbox config set-broker` | They point the laptop at a coordinator, and a bare `login` sets the mode in which the coordinator creates the box, which ours cannot. Only `scripts/crabbox/coordinator-login.sh` does this, and only when the engineer asks for it |
+| `history`, `logs`, `results`, `events`, `attach`, `receipt`, `pool`, `usage --scope org`, brokered `artifacts publish`, `crabbox code` | Need a coordinator that creates the boxes. Ours only records them, so these have nothing to show. Without any coordinator configured, `crabbox history` answers "command requires a configured coordinator" |
 | `--allow-env`, `--env-from-profile`, `--env-helper` with anything secret | No credential goes to the box (Rules). `env.allow` stays `CI` |
 | `job run`, `init`, `--profile`/`--preset` | Nothing is defined for them here; the scripts are the jobs |
 | desktop, `webvnc`, `vnc`, `screenshot`, `egress`, Windows, Hyper-V, Blacksmith, Cloudflare | Not part of this setup. UI is checked through the tunnel with the laptop's browser |
@@ -550,6 +552,22 @@ laptop's clock: claiming the lease 5 s, ssh over the private network 7 s, prepar
 For a PR's Demo or timings section, add `--timing-json` and `CRABBOX_PHASE:` markers to the run you
 want to report, and `--emit-proof` when the output itself is the evidence. `up.sh` and `rjust` do
 not pass them yet; `up.sh` prints its own per-step seconds.
+
+## The coordinator
+
+Optional, and nothing in this skill depends on it. The team runs a Crabbox coordinator at
+`https://crabbox.ops.oxy.tech`. An engineer who ran `scripts/crabbox/coordinator-login.sh` has every box
+they lease recorded there, with its load, memory and disk shown in a portal; `scripts/crabbox/coordinator.md`
+is the guide.
+
+- It only records. The laptop still creates and deletes each box with its own AWS session, every script
+  here works the same with or without it, and it holds no history of commands or their output.
+- Do not sign a laptop in or out yourself. If the engineer asks, run `coordinator-login.sh` (or
+  `coordinator-login.sh --undo`), never `crabbox login` or `crabbox config set-broker`.
+- A `crabbox` command that prints a warning about the coordinator has not failed. It could not reach or
+  was refused by the coordinator, and it carries on.
+- Crabbox's other mode, in which the coordinator creates the box, is not used: a box made that way cannot
+  join the private network in Crabbox 0.84.0 (infrastructure repo, `docs/crabbox.md`, "The coordinator").
 
 ## Known limits
 
@@ -561,5 +579,5 @@ not pass them yet; `up.sh` prints its own per-step seconds.
 - The build directory is on the instance's local disk. It is not remounted after a reboot, and its contents do not survive a stop. Boxes are disposable, so neither matters unless you reboot one.
 - A prepared AMI was measured and rejected on 2026-11-29. A volume restored from a snapshot read at 5.5 MiB/s (33 MiB/s with 32 parallel readers) and wrote slowly too: the box took 317 s to reach a running app even after all of `target/` had been read once, and the AMI took 48 minutes to create. Crabbox cannot set the volume options that would speed that up.
 - The box has 8 vCPU on purpose. The on-demand vCPU quota in oxy-playground (L-1216C47A) is 64 since 2026-11-29, which is room for about seven 8 vCPU boxes at once. A 16 vCPU box (`serverType: m8gd.4xlarge` in `.crabbox.yaml`; keep the `d`, the build directory needs the local disk) fits, but more cores do not fix a start without the cache: it only shortened the cold build by about a minute and a half, and it halves how many boxes can run. With the cache a 16 vCPU box was not measured.
-- Nothing in AWS stops a fifth box or a larger one; see "Limits on boxes and cost" for what does limit them. Options that were looked at and not built: a service control policy on the account that denies `ec2:RunInstances` for other instance types, a budget for the `crabbox` tag alone (the tag first has to be activated as a cost allocation tag in the management account), and Crabbox's coordinator.
+- Nothing in AWS stops a fifth box or a larger one; see "Limits on boxes and cost" for what does limit them. Options that were looked at and not built: a service control policy on the account that denies `ec2:RunInstances` for other instance types, a budget for the `crabbox` tag alone (the tag first has to be activated as a cost allocation tag in the management account), and having Crabbox's coordinator create the boxes, which is the only mode in which it enforces limits ("The coordinator" says why that mode is not used).
 - Spot boxes were reclaimed after 25 minutes in testing, so the config uses on-demand.

@@ -23,9 +23,9 @@ user=<you> org=oxy-hq auth=github broker=https://crabbox.ops.oxy.tech
 Signed in. Boxes you lease from now on appear at https://crabbox.ops.oxy.tech/portal
 ```
 
-**Run it again when sign-in stops working, which today is about every 8 hours.** Sign-in goes through the
-GitHub App that Argo CD and Grafana use, and its tokens last 8 hours. When yours has lapsed, `crabbox`
-commands print a warning about the coordinator and carry on, and the portal asks you to sign in again.
+Sign-in goes through the GitHub App that Argo CD and Grafana use, and it lasts: you should not need to
+run the script again unless you sign out or leave the organisation. `crabbox whoami` says whether you are
+still signed in.
 
 Run the script, not `crabbox login` by hand. Crabbox's default mode has the coordinator create the box, which
 ours cannot do; the script sets the mode to `registered` first, and `crabbox login` then keeps it.
@@ -81,7 +81,14 @@ minutes). A box nobody is running a command on keeps its last sample.
 ## When the coordinator is down
 
 Every `crabbox` command prints a warning that it could not reach the coordinator and carries on. Boxes lease,
-build and stop as usual; they are just not recorded until it is back.
+build and stop as usual; they are just not recorded until it is back. The warnings look like this, and none
+of them fails the command (checked on 2026-12-03: `up.sh`, `crabbox run` and `down.sh` all exited 0):
+
+```
+warning: coordinator registration failed for cbx_…: … connection refused
+warning: heartbeat failed for cbx_…: …
+warning: coordinator deregistration failed for cbx_…: …
+```
 
 ## Undo
 
@@ -98,7 +105,7 @@ every command would keep trying it and printing a warning.
 | ---- | ---- |
 | `crabbox login` ends with an error from GitHub | You are not in the `oxy-hq` organisation, or your membership there is pending. Ask an organisation owner |
 | The script opens a browser tab that ends on an error about `127.0.0.1` | The sign-in has to finish in a browser on the laptop that runs the script: its last step calls back to the CLI on that machine. A browser on another device, or one that blocks local addresses, cannot finish it |
-| Commands start warning about the coordinator some hours after signing in | The 8-hour token has lapsed. Run `coordinator-login.sh` again |
+| Commands start warning that the coordinator refused you | Your sign-in is no longer valid. Run `coordinator-login.sh` again; if that fails too, see the first row |
 | A box you leased is not in the portal | You leased it before signing in, or the coordinator was unreachable at that moment. Boxes leased from now on are recorded |
 | `broker.mode=registered requires broker.url or coordinator` on every command | The mode is set without the URL. Run `coordinator-login.sh` again, or `coordinator-login.sh --undo` |
 | A lease fails with a message about the coordinator and AWS | Your laptop is in `managed` mode. Run `coordinator-login.sh` again; it sets `registered` |

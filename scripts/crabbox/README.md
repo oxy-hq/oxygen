@@ -267,8 +267,10 @@ the units each warm build did not read, which keeps the seed from growing by abo
 
 - [`.claude/skills/crabbox-remote-build/SKILL.md`](../../.claude/skills/crabbox-remote-build/SKILL.md): what
   agents follow. It also holds the measurements and the reason behind each script.
+- [`coordinator.md`](coordinator.md): optional. Sign in to the team's Crabbox coordinator and see your boxes,
+  with their load, memory and disk, in a portal.
 - `docs/crabbox.md` in the infrastructure repo: limits, cost, the build cache bucket and the private network
   router, for whoever maintains the AWS side.
 - [Crabbox's own documentation](https://crabbox.sh/getting-started.html), for commands this guide does not
-  use. We run it in direct-provider mode on AWS, so its pages about `crabbox login` and coordinators do not
-  apply.
+  use. Here the laptop creates each box itself, so its pages about `crabbox login` and about a coordinator
+  that creates boxes do not apply; our coordinator only records them.
