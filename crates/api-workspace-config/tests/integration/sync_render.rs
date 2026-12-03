@@ -1,5 +1,5 @@
 //! The `.databases/` render behind `POST /api/{workspace_id}/databases/sync`
-//! (`oxy::semantic::render`), against the CI fixture's real databases: the
+//! (`oxy_api_workspace_config::render`, through the workspace SQL port), against the CI fixture's real databases: the
 //! BigQuery `primary_database` (key from `BIGQUERY_SAMPLE_KEY`) and the DuckDB
 //! `local`.
 //!
@@ -12,32 +12,49 @@
 //! so these no longer race each other on `.databases/`.
 
 use oxy::adapters::secrets::SecretsManager;
-use oxy::config::{ConfigBuilder, ConfigManager, OnMissing, Origin, WorkingCopy};
-use oxy::semantic::render::{RenderedFile, render_databases, select_databases};
-use oxy::service::sync::SyncFilter;
+use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy::config::WorkingCopy;
+use oxy_api_workspace_config::render::{RenderedFile, render_databases, select_databases};
+use oxy_api_workspace_config::sync_filter::SyncFilter;
+use oxy_config::workspace_origin::OnMissing;
+use oxy_workspace_request::SqlCaller;
 
-async fn fixture_config() -> ConfigManager<WorkingCopy> {
+async fn fixture() -> WorkspaceManager<WorkingCopy> {
     // The `oxy` binary installs this at startup (`crates/server/src/main.rs`
     // does it for the server); an in-process render has to, or the BigQuery
     // client panics choosing one. Errors only when already installed.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    ConfigBuilder::new()
-        .with_workspace_path(oxy_test_utils::oxy_example_fixture_dir())
-        .expect("fixture workspace")
-        .build_with_working_copy(Origin::Disk, OnMissing::Fail)
+    WorkspaceBuilder::new(uuid::Uuid::nil())
+        .with_working_copy(
+            oxy_test_utils::oxy_example_fixture_dir(),
+            None,
+            OnMissing::Fail,
+        )
         .await
-        .expect("fixture config")
+        .expect("fixture workspace")
+        .with_secrets_manager(SecretsManager::from_environment().expect("secrets"))
+        .build()
+        .await
+        .expect("fixture manager")
 }
 
 async fn render(database: &str, datasets: &[&str]) -> Vec<RenderedFile> {
-    let config = fixture_config().await;
+    let manager = fixture().await;
     let secrets = SecretsManager::from_environment().expect("secrets");
+    let sql =
+        crate::workspace_sql::WorkspaceSqlAdapter::port(crate::workspace_ports::local_duckdb());
     let filter = SyncFilter {
         database: Some(database.to_string()),
         datasets: datasets.iter().map(|d| d.to_string()).collect(),
         tables: vec![],
     };
-    render_databases(&config, &secrets, filter)
+    let connect = |name: String| {
+        let sql = sql.clone();
+        let source = manager.clone();
+        async move { sql.connect(&source, &name, SqlCaller::default()).await }
+    };
+    render_databases(&manager, connect, &secrets, filter)
         .await
         .expect("render")
 }
@@ -91,12 +108,12 @@ async fn bigquery_dataset_renders_its_ddl_and_one_model_per_table() {
 /// which the route answers as 404 before any warehouse is asked.
 #[tokio::test]
 async fn an_unknown_database_is_refused_before_any_warehouse_is_asked() {
-    let config = fixture_config().await;
+    let manager = fixture().await;
     let filter = SyncFilter {
         database: Some("non_existent_database".to_string()),
         ..Default::default()
     };
-    let err = select_databases(&config, filter).unwrap_err();
+    let err = select_databases(&manager, filter).unwrap_err();
     assert!(
         err.to_string()
             .contains("Database 'non_existent_database' not found in config"),

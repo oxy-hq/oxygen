@@ -1,22 +1,3 @@
-#[derive(serde::Serialize, Debug)]
-pub struct ExecuteQueryRequest {
-    pub sql: String,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ColumnMetadata {
-    pub r#type: String,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExecuteQueryResponse {
-    pub metadata: Vec<ColumnMetadata>,
-    pub columns: Vec<String>,
-    pub rows: Vec<Vec<serde_json::Value>>,
-}
-
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetSchemaField {

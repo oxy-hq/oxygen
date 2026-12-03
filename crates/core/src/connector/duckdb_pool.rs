@@ -1,6 +1,6 @@
 //! Process-wide cache for DuckDB connections.
 //!
-//! Before this pool, [`super::duckdb::DuckDB::run_query_with_limit`] called
+//! Before this pool, the legacy DuckDB engine's `run_query_with_limit` called
 //! `init_connection` on every query, which:
 //!   1. Opened a fresh `Connection::open_in_memory()`, and
 //!   2. Re-parsed every CSV/Parquet file in the dataset directory into a
@@ -41,8 +41,7 @@
 //! Such a caller must hand the target back with [`DuckDBPool::release`] when
 //! its lifetime ends — ideally from the `Drop` of whatever owns the directory,
 //! so an early return or a panic releases it too. `release` clears the
-//! `init_locks` entry as well, which [`DuckDBPool::invalidate`] deliberately
-//! does not.
+//! `init_locks` entry as well.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -62,24 +61,6 @@ pub(super) enum PoolTarget {
     /// Local mode: an in-memory DuckDB pre-loaded with one table per file in
     /// `dir`.
     Local { dir: PathBuf },
-    /// File mode: an on-disk DuckDB database.
-    File { path: PathBuf },
-    /// A remote MotherDuck database (`md:<database>`). Identified by database
-    /// name only — the credential is a *generation* of that identity and lives in
-    /// [`PoolKey::credential`], exactly as a file's mtime does, so a rotated token
-    /// replaces the slot instead of accumulating one per token.
-    ///
-    /// **Caveat:** the *account* is not part of the identity, because nothing
-    /// short of the token identifies it and folding the token in would turn a
-    /// rotation into a new slot rather than a replacement. Two accounts using the
-    /// same database name — including the very common `database: None` (`md:`) —
-    /// therefore share one slot with different credentials, and each query evicts
-    /// the other's handle, degrading to the per-query opens this pool replaced.
-    /// Correctness is unaffected: `lookup_fresh` compares the whole key, including
-    /// the credential, so a session is never reused across accounts. Prod has a
-    /// single MotherDuck workspace today, so this is latent rather than live; if
-    /// that changes, key on an account identifier rather than the token.
-    MotherDuck { database: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,37 +70,9 @@ pub(super) struct PoolKey {
     /// depends on. `mtime` is captured as a tuple of `u64` + `u32` so the
     /// key is hashable / comparable (`SystemTime` is not).
     file_signatures: Vec<(PathBuf, u64, u32)>,
-    /// Fingerprint of the credential a token-authenticated handle was opened
-    /// with; `None` for targets whose freshness is decided by file mtimes.
-    ///
-    /// Only the fingerprint, never the token: pool keys sit in a process-global
-    /// map for the lifetime of the process, and a token there would outlive every
-    /// scope that was supposed to own it.
-    credential: Option<u64>,
 }
 
 impl PoolKey {
-    /// Key for a MotherDuck database. `token` is fingerprinted, not stored.
-    ///
-    /// SHA-256 truncated to 64 bits rather than `DefaultHasher`: the fingerprint
-    /// decides whether a cached session may be served, so a collision would hand
-    /// out a handle opened under a *different* credential. `DefaultHasher` is a
-    /// non-cryptographic digest with no collision resistance against a chosen
-    /// input; `sha2` is already a dependency, so the stronger digest is free.
-    pub(super) fn motherduck(database: Option<&str>, token: &str) -> Self {
-        use sha2::{Digest, Sha256};
-        let digest = Sha256::digest(token.as_bytes());
-        let mut head = [0u8; 8];
-        head.copy_from_slice(&digest[..8]);
-        PoolKey {
-            target: PoolTarget::MotherDuck {
-                database: database.map(str::to_owned),
-            },
-            file_signatures: Vec::new(),
-            credential: Some(u64::from_be_bytes(head)),
-        }
-    }
-
     pub(super) fn local(dir: PathBuf, files: &[(String, PathBuf)]) -> Result<Self, OxyError> {
         let mut signatures = Vec::with_capacity(files.len() + 1);
         // Include the directory itself so a `.csv` rename (which preserves
@@ -132,36 +85,6 @@ impl PoolKey {
         Ok(PoolKey {
             target: PoolTarget::Local { dir },
             file_signatures: signatures,
-            credential: None,
-        })
-    }
-
-    pub(super) fn file(path: PathBuf) -> Result<Self, OxyError> {
-        // Canonicalize so two callers passing the same on-disk file via
-        // different path representations (relative vs. absolute, symlink
-        // vs. resolved target, with or without trailing `.`) collapse to
-        // the same `PoolTarget`. `canonicalize` requires the file to exist;
-        // if DuckDB will create it on open, fall back to the raw path —
-        // subsequent calls converge once the file is materialized.
-        let canonical = path.canonicalize().unwrap_or(path);
-        let signatures = match file_signature(&canonical) {
-            Ok(sig) => vec![sig],
-            // File may not exist yet — DuckDB will create it on open. Use a
-            // zero signature so subsequent calls hit the same key until the
-            // file is actually created.
-            Err(e) => {
-                tracing::warn!(
-                    path = %canonical.display(),
-                    error = %e,
-                    "DuckDB pool: file-stat failed; pool invalidation disabled for this path until stat succeeds"
-                );
-                vec![(canonical.clone(), 0, 0)]
-            }
-        };
-        Ok(PoolKey {
-            target: PoolTarget::File { path: canonical },
-            file_signatures: signatures,
-            credential: None,
         })
     }
 }
@@ -317,51 +240,20 @@ impl DuckDBPool {
         Ok(new_entry)
     }
 
-    /// Drop the cached entry for `target`, so the next [`Self::get_or_init`]
-    /// rebuilds it from scratch.
-    ///
-    /// Mtime-based eviction cannot express "the handle itself went bad", which is
-    /// a failure mode only the network-backed targets have: a `Local`/`File`
-    /// primary is in-process and stays valid until dropped, whereas a MotherDuck
-    /// primary is a session the server can end at any time. Callers invoke this
-    /// when a query fails in a way that implicates the handle rather than the SQL.
-    ///
-    /// Two properties this deliberately does **not** have. It only unlinks the
-    /// slot, so a query running concurrently on another thread keeps the clone it
-    /// already checked out and the next caller opens a second primary alongside
-    /// it — briefly more than one handle per database, though never a concurrent
-    /// *init* (`get_or_init` still serialises those on the per-target lock), which
-    /// is the shape that actually SIGSEGVs. And it inherits the name-only identity
-    /// documented on [`PoolTarget::MotherDuck`], so where two accounts share a
-    /// database name, one account's failed query drops the other's slot — a
-    /// wasted reopen, not a correctness problem, since the key comparison still
-    /// includes the credential.
-    ///
-    /// Note that the target's entry in `init_locks` is deliberately left behind:
-    /// a caller may be waiting on it right now, and the map holds one small
-    /// `Arc<Mutex<()>>` per target for the life of the process — bounded by the
-    /// number of distinct targets, not by how often they are invalidated.
-    pub(super) fn invalidate(&self, target: &PoolTarget) {
-        let mut slots = self.slots.lock().expect("DuckDB pool slots mutex poisoned");
-        slots.remove(target);
-    }
-
     /// Drop **everything** the pool holds for `target` — the slot and the
     /// entry in `init_locks` — because the target itself is gone.
     ///
     /// This is the counterpart to a *disposable* target: a dataset directory
     /// that lives for one run (the simulation runner materialises one per run
     /// in a `TempDir`) is a `PoolTarget` nobody will ever check out again.
-    /// [`Self::invalidate`] is the wrong tool there — it deliberately keeps the
-    /// init-lock entry, on the grounds that the map is "bounded by the number
-    /// of distinct targets", and that is exactly the assumption a per-run
-    /// target breaks. Left to the ordinary mechanisms the slot would never be
+    /// Keeping its init-lock entry would be wrong there: the map is "bounded by
+    /// the number of distinct targets" only while targets recur, and that is
+    /// exactly the assumption a per-run target breaks. Left to the ordinary mechanisms the slot would never be
     /// evicted at all: eviction is same-key replacement, and the key never
     /// recurs.
     ///
     /// Callers must only use this when they *own* the target's lifetime and it
-    /// has ended. For a target that may be checked out again, use
-    /// [`Self::invalidate`]: the next `get_or_init` there rebuilds, whereas
+    /// has ended. Never release a target that may be checked out again:
     /// removing the init lock out from under a live target reopens the
     /// duplicate-init window that lock exists to close.
     ///
@@ -477,7 +369,6 @@ mod tests {
                 dir: dir.to_path_buf(),
             },
             file_signatures: vec![(dir.to_path_buf(), 0, 0)],
-            credential: None,
         }
     }
 
@@ -485,104 +376,6 @@ mod tests {
         let conn = Connection::open_in_memory()
             .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
         Ok((conn, vec![]))
-    }
-
-    /// MotherDuck opens a `duckdb_database` handle like any other DuckDB target,
-    /// so it is subject to the same "one handle per database per process" rule
-    /// that [`super::super::duckdb::checkout_file_connection`] documents. Pooling
-    /// it means the second query reuses the first query's session instead of
-    /// opening an independent handle to the same remote database.
-    #[test]
-    fn a_motherduck_target_is_opened_once_per_database() {
-        let pool = DuckDBPool::default();
-        let key = PoolKey::motherduck(Some("personal_data"), "token-a");
-
-        let first = pool.get_or_init(key.clone(), dummy_entry).unwrap();
-        let second = pool
-            .get_or_init(key, || panic!("init must not re-run for a warm target"))
-            .unwrap();
-
-        assert!(
-            Arc::ptr_eq(&first, &second),
-            "the same md: database must share one pooled handle"
-        );
-    }
-
-    /// Credentials are the MotherDuck analogue of a file mtime: the identity of
-    /// the database is unchanged, but a handle opened under the old token must
-    /// not be served after a rotation.
-    #[test]
-    fn rotating_the_motherduck_token_rebuilds_the_handle() {
-        let pool = DuckDBPool::default();
-        let old = pool
-            .get_or_init(
-                PoolKey::motherduck(Some("personal_data"), "token-a"),
-                dummy_entry,
-            )
-            .unwrap();
-        let weak_old = Arc::downgrade(&old);
-        drop(old);
-
-        let fresh = pool
-            .get_or_init(
-                PoolKey::motherduck(Some("personal_data"), "token-b"),
-                dummy_entry,
-            )
-            .unwrap();
-
-        assert!(
-            weak_old.upgrade().is_none(),
-            "a rotated token must evict the session opened under the old credential"
-        );
-        assert_eq!(
-            pool.slots.lock().unwrap().len(),
-            1,
-            "rotation replaces the slot rather than accumulating one per token"
-        );
-        drop(fresh);
-    }
-
-    /// A `md:` primary is a network session the server can end under us. Without
-    /// invalidation every later `try_clone()` hands out a connection on a dead
-    /// handle and the connector stays broken until the process restarts — the
-    /// per-query `Connection::open` this pool replaced was at least self-healing.
-    #[test]
-    fn invalidating_a_motherduck_target_forces_the_next_checkout_to_rebuild() {
-        let pool = DuckDBPool::default();
-        let key = PoolKey::motherduck(Some("personal_data"), "token-a");
-        let target = PoolTarget::MotherDuck {
-            database: Some("personal_data".to_string()),
-        };
-
-        let first = pool.get_or_init(key.clone(), dummy_entry).unwrap();
-        let weak_first = Arc::downgrade(&first);
-        drop(first);
-
-        pool.invalidate(&target);
-
-        assert!(
-            weak_first.upgrade().is_none(),
-            "invalidate must drop the cached session, not merely unlink it"
-        );
-        let mut rebuilt = false;
-        let _second = pool
-            .get_or_init(key, || {
-                rebuilt = true;
-                dummy_entry()
-            })
-            .unwrap();
-        assert!(rebuilt, "the next checkout must reopen the session");
-    }
-
-    /// Pool keys live in a process-global map for the lifetime of the process, so
-    /// the token itself must never be one — only a fingerprint of it.
-    #[test]
-    fn a_motherduck_key_does_not_retain_the_token() {
-        let key = PoolKey::motherduck(Some("personal_data"), "super-secret-token");
-        assert!(
-            !format!("{key:?}").contains("super-secret-token"),
-            "the pool key must fingerprint the token, never store it"
-        );
     }
 
     #[test]
@@ -601,7 +394,6 @@ mod tests {
         let key2 = PoolKey {
             target: PoolTarget::Local { dir: dir.clone() },
             file_signatures: vec![(dir.clone(), 1, 0)],
-            credential: None,
         };
         let entry2 = pool.get_or_init(key2, dummy_entry).unwrap();
 

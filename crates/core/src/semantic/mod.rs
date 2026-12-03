@@ -7,9 +7,7 @@ mod contexts;
 pub mod inspector {
     pub use oxy_config::sql_quoting::sql_string_literal;
 }
-mod loader;
 mod manager;
-pub mod render;
 mod storage;
 pub mod types;
 

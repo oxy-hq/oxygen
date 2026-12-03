@@ -43,6 +43,10 @@ rand = { workspace = true }
 async-stream = { workspace = true }
 axum = { workspace = true }
 futures = { workspace = true }
+# The sync loader (domain S7, F8): the query-builder joins and the DOMO
+# dataset file stems.
+itertools = { workspace = true }
+slugify = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 garde = { workspace = true, features = ["full"] }
 serde = { workspace = true }
@@ -55,6 +59,9 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The sync render test (`tests/integration/sync_render.rs`) renders BigQuery
+# in process, which needs a crypto provider installed.
+rustls = { workspace = true, features = ["aws_lc_rs"] }
 # `crates/server/src/workspace_sql.rs`, `#[path]`-included by the tests: the
 # real workspace SQL port's adapter over the workspace runtime (domain S3-1).
 oxy-workspace-runtime = { workspace = true }

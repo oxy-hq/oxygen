@@ -29,11 +29,6 @@ exclude = [
 ]
 
 [dependencies]
-anyhow = { workspace = true }
-arrow = { workspace = true, features = [
-  "json",
-  "ipc",
-] } # arrow version has to comply with duckdb version
 assert_cmd = { workspace = true }
 aws-config = { workspace = true, features = ["behavior-version-latest"] }
 aws-credential-types = { workspace = true }
@@ -55,13 +50,6 @@ base64 = { workspace = true }
 chrono = { workspace = true }
 chrono-english = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
-clickhouse = { workspace = true, features = ["rustls-tls"] }
-connectorx = { workspace = true, features = [
-  "dst_arrow",
-  "src_bigquery",
-  "src_postgres",
-  "src_mysql",
-] }
 csv = { workspace = true }
 dirs = { workspace = true }
 duckdb = { workspace = true }
@@ -79,7 +67,6 @@ oxy-git = { workspace = true }
 # `oxy-config` crate hit (it was folded back into core/src/config) cannot recur.
 oxy-config = { workspace = true }
 oxy-semantic = { workspace = true }
-oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-platform = { workspace = true }
 # Cannot add higher-level crates (e.g. agentic-* domain crates) here
@@ -108,7 +95,6 @@ serde_arrow = { workspace = true, features = ["arrow-58"] }
 serde_json = { workspace = true }
 serde_urlencoded = { workspace = true }
 slugify = { workspace = true }
-thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-stream = { workspace = true }
 tower = { workspace = true }
@@ -120,22 +106,12 @@ tower-http = { workspace = true, features = [
   "compression-gzip",
 ] }
 uuid = { workspace = true, features = ["v4", "serde"] }
-reqwest = { workspace = true, features = ["json"] }
 secrecy = { workspace = true }
-snowflake-api = { workspace = true }
 serde_with = { workspace = true }
 # we use chrono::DateTimeWithTimeZone, which is not currently supported by utoipa
 # need to use this until this PR is released https://github.com/juhaku/utoipa/pull/1367
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 regex = { workspace = true }
-url = { workspace = true }
-gcp-bigquery-client = { workspace = true }
-fehler = { workspace = true }
-sqlparser = { workspace = true }
-# NOT a stale pin: this is connectorx's own sqlparser, used only to implement
-# its `Dialect` trait in connector/connectorx/bigquery.rs. It must track
-# connectorx (0.4.6 -> `^0.37`), not the workspace `sqlparser` above.
-sqlparser_connectorx = { package = "sqlparser", version = "0.37" }
 backoff = { workspace = true, features = ["tokio"] }
 sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
 semver = { workspace = true }
@@ -157,7 +133,6 @@ serde_yaml = { workspace = true }
 urlencoding = { workspace = true }
 tempfile = { workspace = true }
 xxhash-rust = { workspace = true, features = ["xxh3"] }
-df-interchange = { workspace = true, features = ["arrow_56", "arrow_58"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

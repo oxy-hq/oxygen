@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 /// Which databases, datasets or tables a sync renders
-/// ([`crate::semantic::render::render_databases`]).
+/// (`crate::render::render_databases`). Moved here from `oxy::service::sync`
+/// in domain S7 (F8).
 #[derive(Debug, Clone, Default)]
 pub struct SyncFilter {
     /// Database name to sync (e.g., "clickhouse"). If None, sync all databases.

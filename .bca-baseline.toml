@@ -7413,85 +7413,6 @@ metric = "wmc"
 value = 71.0
 
 [[entry]]
-path = "crates/core/src/connector/clickhouse.rs"
-qualified = "ClickHouse::apply_filters"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "crates/core/src/connector/clickhouse.rs"
-qualified = "ClickHouse::run_query_with_limit"
-metric = "abc"
-value = 46.65833258915282
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1217.0
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1285.0
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "BigQuerySourceParser::produce"
-start_line = 711
-metric = "abc"
-value = 42.46174749112429
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "BigQuerySourceParser::produce"
-start_line = 780
-metric = "abc"
-value = 40.3732584763727
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "BigQuerySourceParser::produce"
-start_line = 855
-metric = "abc"
-value = 42.46174749112429
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "BigQuerySourceParser::produce"
-start_line = 924
-metric = "abc"
-value = 40.3732584763727
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "BigQuerySourceParser::produce"
-start_line = 999
-metric = "abc"
-value = 42.46174749112429
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "BigQuerySourceParser::produce"
-start_line = 1068
-metric = "abc"
-value = 40.3732584763727
-
-[[entry]]
-path = "crates/core/src/connector/connectorx/bigquery.rs"
-qualified = "BigQuerySourceParser::produce"
-start_line = 1143
-metric = "abc"
-value = 43.977266854592045
-
-[[entry]]
-path = "crates/core/src/connector/domo/query.rs"
-qualified = "DOMOQuery<'a>::to_record_batches"
-metric = "abc"
-value = 59.1100668245266
-
-[[entry]]
 path = "crates/core/src/connector/duckdb.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -7502,42 +7423,6 @@ path = "crates/core/src/connector/duckdb.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1241.0
-
-[[entry]]
-path = "crates/core/src/connector/mod.rs"
-qualified = "Connector::from_database"
-metric = "nargs"
-value = 9.0
-
-[[entry]]
-path = "crates/core/src/connector/mod.rs"
-qualified = "Connector::from_db"
-metric = "abc"
-value = 105.60776486603625
-
-[[entry]]
-path = "crates/core/src/connector/mod.rs"
-qualified = "Connector::from_db"
-metric = "cognitive"
-value = 23.0
-
-[[entry]]
-path = "crates/core/src/connector/mod.rs"
-qualified = "Connector::from_db"
-metric = "cyclomatic"
-value = 24.0
-
-[[entry]]
-path = "crates/core/src/connector/mod.rs"
-qualified = "Connector::from_db"
-metric = "nargs"
-value = 10.0
-
-[[entry]]
-path = "crates/core/src/connector/snowflake.rs"
-qualified = "Snowflake::get_connection"
-metric = "abc"
-value = 88.35157044444654
 
 [[entry]]
 path = "crates/commands/src/docker.rs"
@@ -7660,13 +7545,13 @@ metric = "abc"
 value = 44.37341546466758
 
 [[entry]]
-path = "crates/core/src/semantic/loader.rs"
+path = "crates/api-workspace-config/src/loader.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 674.0
 
 [[entry]]
-path = "crates/core/src/semantic/loader.rs"
+path = "crates/api-workspace-config/src/loader.rs"
 qualified = "SchemaLoader::load_schema"
 metric = "abc"
 value = 41.737273509418415

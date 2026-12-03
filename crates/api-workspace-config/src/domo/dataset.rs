@@ -1,8 +1,8 @@
 use std::{collections::HashMap, error::Error};
 
-use crate::connector::{
+use crate::domo::{
     DOMO,
-    domo::types::{DataDictionaryColumn, DatasetDetails, DatasetInfo},
+    types::{DataDictionaryColumn, DatasetDetails, DatasetInfo},
 };
 use oxy_shared::errors::OxyError;
 

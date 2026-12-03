@@ -10,7 +10,7 @@
 #
 # Every query it runs resolves to `oxy_analyst_ro`, read-only, because that is
 # what `type: postgres_managed` returns regardless of who is asking
-# (crates/core/src/connector/mod.rs). The agent cannot write here even if it
+# (the workspace SQL port's builder, crates/workspace-runtime/src/connector.rs). The agent cannot write here even if it
 # decides it wants to — which is the point, since the alternative is an LLM with
 # UPDATE on a customer's live business records.
 #

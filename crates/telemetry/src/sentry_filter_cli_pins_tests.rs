@@ -2,7 +2,8 @@
 //! `oxy` CLI's one-shot commands up from `oxy-app`'s `cli` into `oxy-server`'s
 //! `cli` (`compile`, `migrate`, `migrate-agents`, the dev `compile` and the
 //! one-release stubs, with `SubCommand`, `prepare` and the panic hook), and
-//! `managed_connection_resolver` beside them. Beside `sentry_filter.rs` rather
+//! `managed_connection_resolver` beside them (deleted in domain S7 F8, with the
+//! legacy connector that read its hook, so its pair went too). Beside `sentry_filter.rs` rather
 //! than inside it: that file is over its size budget, and these tests read
 //! only its public API.
 //!
@@ -48,10 +49,6 @@ const PAIRS: &[(&str, &str)] = &[
     (
         "oxy_app::cli::commands::migrate_agents::translate",
         "oxy_server::cli::commands::migrate_agents::translate",
-    ),
-    (
-        "oxy_app::managed_connection_resolver",
-        "oxy_server::managed_connection_resolver",
     ),
 ];
 

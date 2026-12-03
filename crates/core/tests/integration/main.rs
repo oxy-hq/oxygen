@@ -18,7 +18,8 @@ mod omni_query_workflow;
 // which parses the fixture with the type the server runs it as.
 mod serve;
 mod strict_validation;
-mod sync;
+// `sync` moved to `oxy-api-workspace-config`'s integration group
+// (`sync_render`) with the render it drives (domain S7, F8).
 // `validation` pinned the one-release `oxy validate` stub; the stub was
 // deleted 2026-11-26 (its checks live in `oxyc validate`, `validate-parity.test.ts`).
 mod walker_storage_divergence;

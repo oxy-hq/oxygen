@@ -1,22 +1,28 @@
-use std::{collections::HashMap, sync::Arc};
+//! The schema loader behind `POST /databases/sync`: the dialect-specific
+//! `INFORMATION_SCHEMA` queries a sync renders models from, and DOMO's
+//! dataset API.
+//!
+//! Moved here from `oxy::semantic::loader` in domain S7 (F8): it connects
+//! through the workspace SQL port (`oxy_workspace_request::WorkspaceSql`)
+//! instead of `oxy`'s legacy connector, and reads typed rows by column name.
 
-use crate::adapters::secrets::SecretsManager;
-use crate::connector::DOMO;
-use crate::{
-    config::{
-        ConfigManager,
-        model::{Database, DatabaseType, Dimension, SemanticModels},
-    },
-    connector::Connector,
-};
-use oxy_shared::errors::OxyError;
+use std::collections::HashMap;
+use std::future::Future;
+use std::sync::Arc;
 
-use crate::config::ResolveWorkspaceFile;
+use agentic_core::connector::DatabaseConnector;
 use futures::StreamExt;
 use itertools::Itertools;
-use serde::Deserialize;
-use serde_arrow::from_record_batch;
+use oxy_config::model::{Database, DatabaseType, Dimension, SemanticModels};
+use oxy_shared::errors::OxyError;
+use oxy_shared::secret_resolver::SecretResolver;
 use slugify::slugify;
+
+use crate::domo::DOMO;
+use crate::inspector::{Rows, refuse_before_connect, run};
+
+mod rows;
+use rows::{DDLRecord, SchemaRecord, ddl_records, schema_records};
 
 pub struct ColumnNames {
     dataset: String,
@@ -440,182 +446,88 @@ impl GetSchemaQuery for Database {
     }
 }
 
-async fn fetch_schema_models<T: for<'de> Deserialize<'de>>(
+/// Run every query, at most ten at a time, and return their results in the
+/// order of `queries`. Each is one statement read to the end; a result the
+/// connector cut short is an error ([`run`]).
+async fn fetch_results(
     queries: Vec<String>,
-    connector: &Arc<Connector>,
-) -> Result<Vec<T>, OxyError> {
-    let datasets = async_stream::stream! {
-        for (query_idx, query) in queries.into_iter().enumerate() {
-            yield async move {
-                tracing::debug!("Executing query #{}: {}", query_idx + 1, query);
-                let (record_batches, schema) = connector.run_query_with_limit(&query, None).await?;
-                tracing::debug!("Query #{} completed. Schema: {:?}", query_idx + 1, schema);
-
-                let mut results = vec![];
-                for (batch_idx, record_batch) in record_batches.iter().enumerate() {
-                    tracing::debug!("Processing batch #{}: {} rows", batch_idx + 1, record_batch.num_rows());
-                    let records: Vec<T> = from_record_batch(record_batch).map_err(|e| {
-                        OxyError::RuntimeError(format!("Failed to parse schema information: {e}"))
-                    })?;
-                    tracing::debug!("Parsed {} records from batch #{}", records.len(), batch_idx + 1);
-                    results.extend(records);
-                }
-                tracing::debug!("Total records from query #{}: {}", query_idx + 1, results.len());
-                Ok::<_, OxyError>(results)
-            };
+    connector: &Arc<dyn DatabaseConnector>,
+) -> Result<Vec<Rows>, OxyError> {
+    futures::stream::iter(queries.into_iter().enumerate().map(|(query_idx, query)| {
+        let connector = connector.clone();
+        async move {
+            tracing::debug!("Executing query #{}: {}", query_idx + 1, query);
+            let result = run(connector.as_ref(), &query).await?;
+            tracing::debug!(
+                "Total records from query #{}: {}",
+                query_idx + 1,
+                result.rows.len()
+            );
+            Ok::<_, OxyError>(result)
         }
-    }
+    }))
     .buffered(10)
     .collect::<Vec<_>>()
     .await
     .into_iter()
-    .try_collect::<Vec<T>, Vec<_>, _>()?
-    .into_iter()
-    .flatten()
-    .collect();
-    Ok(datasets)
+    .collect()
+}
+
+/// Where a loader reads its schema from.
+enum LoaderSource {
+    /// A SQL database: the `INFORMATION_SCHEMA` (or `system.columns`) queries.
+    Sql(Arc<dyn DatabaseConnector>),
+    /// DOMO: its dataset API, which carries the descriptions and synonyms.
+    Domo(DOMO),
 }
 
 pub struct SchemaLoader {
     database: Database,
-    connector: Arc<Connector>,
-    secrets_manager: SecretsManager,
-}
-
-#[derive(Debug, Deserialize)]
-pub(super) struct SchemaRecord {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    database_name: Option<String>,
-    #[serde(alias = "table_schema", alias = "database", alias = "TABLE_SCHEMA")]
-    dataset: String,
-    #[serde(alias = "table", alias = "TABLE_NAME")]
-    table_name: String,
-    #[serde(alias = "name", alias = "COLUMN_NAME")]
-    column_name: String,
-    #[serde(alias = "type", alias = "DATA_TYPE")]
-    data_type: String,
-    #[serde(
-        alias = "is_in_partition_key",
-        alias = "IS_PARTITIONING_COLUMN",
-        deserialize_with = "deserialize_bool"
-    )]
-    is_partitioning_column: bool,
-    #[serde(alias = "column_comment", alias = "comment", alias = "DESCRIPTION")]
-    description: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-enum IsPartitionTypes {
-    Bool(bool),
-    U8(u8),
-    Utf8(String),
-}
-
-fn deserialize_bool<'de, D>(deserializer: D) -> Result<bool, D::Error>
-where
-    D: serde::de::Deserializer<'de>,
-{
-    let value = IsPartitionTypes::deserialize(deserializer)?;
-    match value {
-        IsPartitionTypes::Bool(value) => Ok(value),
-        IsPartitionTypes::U8(value) => Ok(value > 0),
-        IsPartitionTypes::Utf8(value) => match value.to_lowercase().as_str() {
-            "yes" => Ok(true),
-            "no" => Ok(false),
-            _ => Err(serde::de::Error::custom(
-                "Expected 'yes', 'no', 'YES' or 'NO'",
-            )),
-        },
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub(super) struct DDLRecord {
-    #[serde(alias = "table_schema", alias = "database", alias = "TABLE_SCHEMA")]
-    dataset: String,
-    #[serde(alias = "create_table_query")]
-    ddl: String,
+    source: LoaderSource,
 }
 
 impl SchemaLoader {
-    pub async fn from_database<S>(
+    /// A loader for `database`. `connect` opens it (the handler passes the
+    /// workspace SQL port's `connect`) and is called only after
+    /// `refuse_before_connect` passed, and never for DOMO, which is read
+    /// through its dataset API.
+    pub async fn from_database<C, F>(
         database: &Database,
-        config: &ConfigManager<S>,
-        secrets_manager: &SecretsManager,
+        connect: C,
+        secrets: &dyn SecretResolver,
     ) -> Result<Self, OxyError>
     where
-        ConfigManager<S>: ResolveWorkspaceFile,
+        C: FnOnce() -> F,
+        F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
     {
-        // System-side schema load has no user / workspace context —
-        // `airhouse_managed` can't mint here. Bail with the canonical
-        // friendly message before `from_db` produces its low-level
-        // ConfigurationError.
-        crate::connector::reject_airhouse_managed_for_system_path(
-            config,
-            &database.name,
-            "Schema loading",
-        )?;
-        let connector = Arc::new(
-            Connector::from_database(
-                &database.name,
-                config,
-                secrets_manager,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .await?,
-        );
+        refuse_before_connect(database, "Schema loading")?;
+        let source = match &database.database_type {
+            DatabaseType::DOMO(domo) => {
+                LoaderSource::Domo(DOMO::from_config(secrets, domo.clone()).await?)
+            }
+            _ => LoaderSource::Sql(connect().await?),
+        };
         Ok(SchemaLoader {
             database: database.clone(),
-            connector,
-            secrets_manager: secrets_manager.clone(),
+            source,
         })
+    }
+
+    /// The SQL connector, for every database type but DOMO.
+    fn connector(&self) -> Result<&Arc<dyn DatabaseConnector>, OxyError> {
+        match &self.source {
+            LoaderSource::Sql(connector) => Ok(connector),
+            LoaderSource::Domo(_) => Err(OxyError::RuntimeError(
+                "a DOMO database has no SQL schema queries".to_string(),
+            )),
+        }
     }
 
     pub async fn load_schema(
         &self,
     ) -> Result<HashMap<String, HashMap<String, SemanticModels>>, OxyError> {
         match &self.database.database_type {
-            DatabaseType::DOMO(domo) => {
-                let domo_client =
-                    DOMO::from_config(self.secrets_manager.clone(), domo.clone()).await?;
-                let domo_dataset = domo_client.dataset();
-                let dataset = domo_dataset.info(&domo.dataset_id).await?;
-                let dataset_info = domo_dataset.details(&domo.dataset_id).await?;
-                let file_stem = slugify!(&dataset.name, separator = "_", max_length = 60);
-                Ok(HashMap::from_iter([(
-                    "domo".to_string(),
-                    HashMap::from_iter([(
-                        file_stem,
-                        SemanticModels {
-                            database: self.database.name.clone(),
-                            table: dataset.name,
-                            description: dataset.description,
-                            dimensions: dataset_info
-                                .tables
-                                .into_iter()
-                                .flat_map(|table| table.columns)
-                                .map(|col| Dimension {
-                                    name: col.name,
-                                    description: col.description,
-                                    synonyms: col.synonyms,
-                                    sample: vec![],
-                                    data_type: Some(col.r#type),
-                                    is_partition_key: None,
-                                })
-                                .collect(),
-                            entities: vec![],
-                            measures: vec![],
-                            database_name: "".to_owned(),
-                        },
-                    )]),
-                )]))
-            }
+            DatabaseType::DOMO(domo) => self.load_domo_schema(domo).await,
             DatabaseType::ClickHouse(_)
             | DatabaseType::Bigquery(_)
             | DatabaseType::Snowflake(_)
@@ -624,17 +536,7 @@ impl SchemaLoader {
             | DatabaseType::Postgres(_)
             | DatabaseType::PostgresManaged(_)
             | DatabaseType::Redshift(_) => {
-                let db_type = match &self.database.database_type {
-                    DatabaseType::ClickHouse(_) => "ClickHouse",
-                    DatabaseType::Postgres(_) => "Postgres",
-                    DatabaseType::PostgresManaged(_) => "PostgresManaged",
-                    DatabaseType::Redshift(_) => "Redshift",
-                    DatabaseType::Bigquery(_) => "BigQuery",
-                    DatabaseType::Snowflake(_) => "Snowflake",
-                    DatabaseType::MotherDuck(_) => "MotherDuck",
-                    DatabaseType::DuckDB(_c) => "DuckDB",
-                    _ => "Unknown",
-                };
+                let db_type = db_type_label(&self.database.database_type);
                 tracing::debug!(
                     "Starting schema load for {} database: {}",
                     db_type,
@@ -647,8 +549,10 @@ impl SchemaLoader {
                     tracing::trace!("Query {}: {}", i + 1, query);
                 }
 
-                let records: Vec<SchemaRecord> =
-                    fetch_schema_models(queries, &self.connector).await?;
+                let mut records: Vec<SchemaRecord> = Vec::new();
+                for result in fetch_results(queries, self.connector()?).await? {
+                    records.extend(schema_records(&result)?);
+                }
                 tracing::debug!(
                     "Retrieved {} schema records from {}",
                     records.len(),
@@ -729,6 +633,50 @@ impl SchemaLoader {
         }
     }
 
+    /// A DOMO dataset's one model: its name and description from the dataset
+    /// API, and each column's description and synonyms from the data dictionary.
+    async fn load_domo_schema(
+        &self,
+        domo: &oxy_config::model::DOMO,
+    ) -> Result<HashMap<String, HashMap<String, SemanticModels>>, OxyError> {
+        let LoaderSource::Domo(domo_client) = &self.source else {
+            return Err(OxyError::RuntimeError(
+                "a DOMO database was loaded without its dataset client".to_string(),
+            ));
+        };
+        let domo_dataset = domo_client.dataset();
+        let dataset = domo_dataset.info(&domo.dataset_id).await?;
+        let dataset_info = domo_dataset.details(&domo.dataset_id).await?;
+        let file_stem = slugify!(&dataset.name, separator = "_", max_length = 60);
+        Ok(HashMap::from_iter([(
+            "domo".to_string(),
+            HashMap::from_iter([(
+                file_stem,
+                SemanticModels {
+                    database: self.database.name.clone(),
+                    table: dataset.name,
+                    description: dataset.description,
+                    dimensions: dataset_info
+                        .tables
+                        .into_iter()
+                        .flat_map(|table| table.columns)
+                        .map(|col| Dimension {
+                            name: col.name,
+                            description: col.description,
+                            synonyms: col.synonyms,
+                            sample: vec![],
+                            data_type: Some(col.r#type),
+                            is_partition_key: None,
+                        })
+                        .collect(),
+                    entities: vec![],
+                    measures: vec![],
+                    database_name: "".to_owned(),
+                },
+            )]),
+        )]))
+    }
+
     pub async fn load_ddl(&self) -> Result<HashMap<String, String>, OxyError> {
         match &self.database.database_type {
             // Postgres-family queries are empty (information_schema exposes no
@@ -743,7 +691,10 @@ impl SchemaLoader {
             | DatabaseType::PostgresManaged(_)
             | DatabaseType::Redshift(_) => {
                 let queries = self.database.get_ddl_queries()?;
-                let records: Vec<DDLRecord> = fetch_schema_models(queries, &self.connector).await?;
+                let mut records: Vec<DDLRecord> = Vec::new();
+                for result in fetch_results(queries, self.connector()?).await? {
+                    records.extend(ddl_records(&result)?);
+                }
                 let datasets = records.into_iter().fold(HashMap::new(), |mut acc, record| {
                     let entry: &mut String = acc.entry(record.dataset.clone()).or_default();
                     entry.push_str(&record.ddl);
@@ -759,3 +710,22 @@ impl SchemaLoader {
         }
     }
 }
+
+/// The database type's name, for the loader's debug logs.
+fn db_type_label(database_type: &DatabaseType) -> &'static str {
+    match database_type {
+        DatabaseType::ClickHouse(_) => "ClickHouse",
+        DatabaseType::Postgres(_) => "Postgres",
+        DatabaseType::PostgresManaged(_) => "PostgresManaged",
+        DatabaseType::Redshift(_) => "Redshift",
+        DatabaseType::Bigquery(_) => "BigQuery",
+        DatabaseType::Snowflake(_) => "Snowflake",
+        DatabaseType::MotherDuck(_) => "MotherDuck",
+        DatabaseType::DuckDB(_) => "DuckDB",
+        _ => "Unknown",
+    }
+}
+
+#[cfg(test)]
+#[path = "loader_tests.rs"]
+mod tests;

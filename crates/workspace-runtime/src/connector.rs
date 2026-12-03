@@ -341,8 +341,8 @@ pub(crate) async fn resolve_connector_impl(
 ///
 /// Returns `None` for database shapes that [`agentic-connector`] does not yet
 /// handle — today, Snowflake browser-auth and Snowflake private-key auth
-/// both fall into this bucket. The test-connection handler uses that as a
-/// signal to fall back to the legacy `oxy::connector::Connector` path.
+/// both fall into this bucket. There is no other path to such a database:
+/// `None` means the database cannot be connected to.
 ///
 /// A caller that can report a failure should use
 /// [`try_database_to_connector_config`], which says WHY a database could not

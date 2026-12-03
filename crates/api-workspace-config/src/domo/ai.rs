@@ -1,8 +1,8 @@
 use std::error::Error;
 
-use crate::connector::{
+use crate::domo::{
     DOMO,
-    domo::types::{DataDictionaryInfo, DataDictionaryResponse},
+    types::{DataDictionaryInfo, DataDictionaryResponse},
 };
 use oxy_shared::errors::OxyError;
 

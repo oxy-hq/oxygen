@@ -1,37 +1,36 @@
+//! DOMO's REST API, as the sync loader reads a dataset: its name and
+//! description (`dataset().info`), its columns (`dataset().details`), and the
+//! AI data dictionary's column descriptions and synonyms (`ai()`).
+//!
+//! Moved here from `oxy::connector::domo` in domain S7 (F8) without its query
+//! half, which was `oxy`'s legacy `Engine` and was deleted with it; a DOMO
+//! query runs through the workspace SQL port's DOMO connector.
+
+use oxy_config::model::DOMO as DOMOConfig;
+use oxy_shared::errors::OxyError;
+use oxy_shared::secret_resolver::SecretResolver;
 use reqwest::Client;
 
-use crate::adapters::secrets::SecretsManager;
-use crate::config::model::DOMO as DOMOConfig;
-use crate::connector::Engine;
-use crate::connector::domo::ai::DOMOAI;
-use crate::connector::domo::dataset::DOMODataset;
-use crate::connector::domo::query::DOMOQuery;
-use crate::connector::domo::types::ExecuteQueryRequest;
-use oxy_shared::errors::OxyError;
+use self::ai::DOMOAI;
+use self::dataset::DOMODataset;
 
 mod ai;
 mod dataset;
-mod query;
 pub mod types;
 
 #[derive(Debug)]
 pub struct DOMO {
     client: Client,
     base_url: String,
-    dataset_id: String,
 }
 
 impl DOMO {
-    fn new(client: Client, base_url: String, dataset_id: String) -> Self {
-        Self {
-            client,
-            base_url,
-            dataset_id,
-        }
+    fn new(client: Client, base_url: String) -> Self {
+        Self { client, base_url }
     }
 
     pub async fn from_config(
-        secrets_manager: SecretsManager,
+        secrets_manager: &dyn SecretResolver,
         config: DOMOConfig,
     ) -> Result<Self, OxyError> {
         let mut headers = reqwest::header::HeaderMap::new();
@@ -59,23 +58,12 @@ impl DOMO {
                 OxyError::ConfigurationError(format!("Failed to build HTTP client: {}", err))
             })?;
         let base_url = format!("https://{}.domo.com/api", config.instance);
-        Ok(Self::new(client, base_url, config.dataset_id.to_string()))
-    }
-
-    fn post(&self, endpoint: &str) -> reqwest::RequestBuilder {
-        let url = format!("{}{}", self.base_url, endpoint);
-        self.client
-            .post(&url)
-            .header("Content-Type", "application/json")
+        Ok(Self::new(client, base_url))
     }
 
     fn get(&self, endpoint: &str) -> reqwest::RequestBuilder {
         let url = format!("{}{}", self.base_url, endpoint);
         self.client.get(&url)
-    }
-
-    fn query(&'_ self) -> DOMOQuery<'_> {
-        DOMOQuery::new(self, &self.dataset_id)
     }
 
     pub fn dataset(&self) -> DOMODataset<'_> {
@@ -84,26 +72,5 @@ impl DOMO {
 
     pub fn ai(&self) -> DOMOAI<'_> {
         DOMOAI::new(self)
-    }
-}
-
-impl Engine for DOMO {
-    async fn run_query_with_limit(
-        &self,
-        query: &str,
-        _dry_run_limit: Option<u64>,
-    ) -> Result<
-        (
-            Vec<arrow::record_batch::RecordBatch>,
-            arrow::datatypes::SchemaRef,
-        ),
-        OxyError,
-    > {
-        tracing::debug!("🔍 DOMO query: {}", query);
-        let sql_request = ExecuteQueryRequest {
-            sql: query.to_string(),
-        };
-        let json_response = self.query().execute(&sql_request).await?;
-        self.query().to_record_batches(json_response)
     }
 }

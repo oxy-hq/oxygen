@@ -59,7 +59,6 @@ mod logging;
 /// The workspace ports the composition root wires: the opener and the local
 /// DuckDB pool (depth G5b).
 pub mod decision_ports;
-mod managed_connection_resolver;
 mod metrics_server;
 mod observability_boot;
 mod outer_service;

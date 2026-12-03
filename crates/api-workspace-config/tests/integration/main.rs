@@ -18,3 +18,15 @@ mod common;
 // `secrets_audit`, rehomed with the secrets handlers they drive: a surface may
 // not depend on another, not even for tests.
 mod tenant_secrets;
+
+// The `.databases/` render behind `POST /databases/sync`, against the CI
+// fixture's real databases (domain S7, F8: was `oxy`'s `sync` group module).
+mod sync_render;
+
+// The real workspace SQL port, as `oxy-server` wires it, over its local DuckDB
+// pool: what the sync render connects through.
+#[path = "../../../server/src/workspace_ports.rs"]
+#[allow(dead_code)]
+mod workspace_ports;
+#[path = "../../../server/src/workspace_sql.rs"]
+mod workspace_sql;

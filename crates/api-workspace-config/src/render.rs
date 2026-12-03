@@ -15,22 +15,25 @@
 //!
 //! A `models/` directory belongs to the sync wholly (a stale model in it is
 //! removed by an overwriting sync); the database directory does not.
+//!
+//! Moved here from `oxy::semantic::render` in domain S7 (F8).
 
 use std::collections::HashMap;
 
 use serde::Serialize;
 
-use crate::{
-    adapters::secrets::SecretsManager,
-    config::{
-        ConfigManager, ResolveWorkspaceFile,
-        constants::{DATABASE_SEMANTIC_PATH, SEMANTIC_MODEL_PATH},
-        model::{Database, DatabaseType, SemanticModels},
-    },
-    semantic::loader::SchemaLoader,
-    service::sync::SyncFilter,
-};
+use std::future::Future;
+use std::sync::Arc;
+
+use agentic_core::connector::DatabaseConnector;
+use oxy_config::constants::{DATABASE_SEMANTIC_PATH, SEMANTIC_MODEL_PATH};
+use oxy_config::model::{Database, DatabaseType, SemanticModels};
+use oxy_config::workspace_source::WorkspaceConfig;
 use oxy_shared::errors::OxyError;
+use oxy_shared::secret_resolver::SecretResolver;
+
+use crate::loader::SchemaLoader;
+use crate::sync_filter::SyncFilter;
 
 /// One file a sync writes, `path` relative to the workspace root (always under
 /// `.databases/`, `/`-separated).
@@ -99,16 +102,18 @@ pub fn render_files(
     Ok(files)
 }
 
-/// Introspect one database and render its files.
-pub async fn render_database<S>(
+/// Introspect one database and render its files. `connect` opens it (see
+/// `SchemaLoader::from_database`).
+pub async fn render_database<C, F>(
     database: &Database,
-    config: &ConfigManager<S>,
-    secrets_manager: &SecretsManager,
+    connect: C,
+    secrets: &dyn SecretResolver,
 ) -> Result<Vec<RenderedFile>, OxyError>
 where
-    ConfigManager<S>: ResolveWorkspaceFile,
+    C: FnOnce() -> F,
+    F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
-    let loader = SchemaLoader::from_database(database, config, secrets_manager).await?;
+    let loader = SchemaLoader::from_database(database, connect, secrets).await?;
     let models = loader.load_schema().await?;
     let ddls = loader.load_ddl().await?;
     render_files(&database.name, models, ddls)
@@ -117,8 +122,8 @@ where
 /// The databases a filter selects: the one it names (narrowed to its datasets
 /// or tables), or every configured database. An unknown name is an error
 /// before any warehouse is asked.
-pub fn select_databases<S>(
-    config: &ConfigManager<S>,
+pub fn select_databases(
+    config: &(dyn WorkspaceConfig + Sync),
     filter: SyncFilter,
 ) -> Result<Vec<Database>, OxyError> {
     let (db_filter, schema_tables) = filter.into_filter();
@@ -139,17 +144,23 @@ pub fn select_databases<S>(
 /// nothing: the first database that fails fails the whole render, named in
 /// the error, so a caller never writes half a sync believing it whole. The
 /// route asks for one database per request; `oxyc sync` fans out itself.
-pub async fn render_databases<S>(
-    config: &ConfigManager<S>,
-    secrets_manager: &SecretsManager,
+///
+/// `connect` opens one database by name (the route passes the workspace SQL
+/// port's `connect` over the request's workspace).
+pub async fn render_databases<K, F>(
+    config: &(dyn WorkspaceConfig + Sync),
+    connect: K,
+    secrets: &dyn SecretResolver,
     filter: SyncFilter,
 ) -> Result<Vec<RenderedFile>, OxyError>
 where
-    ConfigManager<S>: ResolveWorkspaceFile,
+    K: Fn(String) -> F,
+    F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
     let mut files = Vec::new();
     for database in select_databases(config, filter)? {
-        let rendered = render_database(&database, config, secrets_manager)
+        let name = database.name.clone();
+        let rendered = render_database(&database, || connect(name), secrets)
             .await
             .map_err(|err| with_database(&database.name, err))?;
         files.extend(rendered);
@@ -174,7 +185,7 @@ fn with_database(database: &str, err: OxyError) -> OxyError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::model::Dimension;
+    use oxy_config::model::Dimension;
 
     fn model(table: &str) -> SemanticModels {
         SemanticModels {
@@ -220,6 +231,47 @@ mod tests {
         let parsed: SemanticModels = serde_yaml::from_str(&files[1].content).unwrap();
         assert_eq!(parsed.table, "analytics.orders");
         assert_eq!(parsed.dimensions[0].name, "id");
+    }
+
+    /// What a DOMO sync writes: the loader's DOMO arm fills the dataset's
+    /// description and each column's description and synonyms from DOMO's
+    /// dataset API, and the rendered model carries all three.
+    #[test]
+    fn a_domo_model_carries_the_dataset_and_column_descriptions_and_synonyms() {
+        let model = SemanticModels {
+            table: "Store Sales".to_string(),
+            database: "domo".to_string(),
+            description: "Daily sales per store".to_string(),
+            entities: vec![],
+            dimensions: vec![Dimension {
+                name: "store_id".to_string(),
+                description: Some("The store's number".to_string()),
+                synonyms: Some(vec!["location".to_string(), "shop".to_string()]),
+                sample: vec![],
+                data_type: Some("LONG".to_string()),
+                is_partition_key: None,
+            }],
+            measures: vec![],
+            database_name: String::new(),
+        };
+        let models = HashMap::from([(
+            "domo".to_string(),
+            HashMap::from([("store_sales".to_string(), model)]),
+        )]);
+        let files = render_files("domo", models, HashMap::new()).unwrap();
+        assert_eq!(files.len(), 1, "DOMO renders no DDL file");
+        assert_eq!(
+            files[0].path,
+            ".databases/domo/domo/models/store_sales.schema.yml"
+        );
+        let parsed: SemanticModels = serde_yaml::from_str(&files[0].content).unwrap();
+        assert_eq!(parsed.description, "Daily sales per store");
+        let dimension = &parsed.dimensions[0];
+        assert_eq!(dimension.description.as_deref(), Some("The store's number"));
+        assert_eq!(
+            dimension.synonyms.as_deref(),
+            Some(&["location".to_string(), "shop".to_string()][..])
+        );
     }
 
     #[test]

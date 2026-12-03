@@ -92,21 +92,20 @@ pub enum InspectEvent {
 /// - **Snowflake with `private_key_path`:** the key is a file in the working
 ///   copy, which no deployed node holds (the Factory is scaled to zero), and
 ///   the workspace SQL port does not read it.
-fn refuse_before_connect(database: &Database) -> Result<(), OxyError> {
+pub(crate) fn refuse_before_connect(database: &Database, operation: &str) -> Result<(), OxyError> {
     match &database.database_type {
-        DatabaseType::AirhouseManaged(_) => Err(OxyError::ConfigurationError(
-            "Schema inspection of airhouse_managed databases is not supported here — \
+        DatabaseType::AirhouseManaged(_) => Err(OxyError::ConfigurationError(format!(
+            "{operation} of airhouse_managed databases is not supported here — \
              this entry point doesn't carry the per-user identity that the \
              credential broker needs. Run the equivalent action inside an \
              `oxy serve` session (the IDE Database panel and agent runs \
              both work)."
-                .to_string(),
-        )),
+        ))),
         DatabaseType::Snowflake(sf)
             if matches!(sf.auth_type, SnowflakeAuthType::PrivateKey { .. }) =>
         {
             Err(OxyError::ConfigurationError(format!(
-                "Schema inspection of '{}' (snowflake): private-key-file auth \
+                "{operation} of '{}' (snowflake): private-key-file auth \
                  (`private_key_path`) is not supported; hold the key in a secret with \
                  `private_key_var`",
                 database.name
@@ -268,7 +267,7 @@ where
     C: FnOnce() -> F,
     F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
-    refuse_before_connect(database)?;
+    refuse_before_connect(database, "Schema inspection")?;
     let start = Instant::now();
     let connector = connect().await?;
 
@@ -331,7 +330,7 @@ where
     C: FnOnce() -> F,
     F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
-    refuse_before_connect(database)?;
+    refuse_before_connect(database, "Schema inspection")?;
     let start = Instant::now();
     let connector = connect().await?;
 
@@ -378,7 +377,7 @@ where
     C: FnOnce() -> F,
     F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
-    refuse_before_connect(database)?;
+    refuse_before_connect(database, "Schema inspection")?;
     let start = Instant::now();
     // Built before the connector: `schema_name` is a request parameter, and a
     // name the engine's grammar refuses must not cost a connection.

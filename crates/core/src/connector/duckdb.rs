@@ -1,193 +1,18 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use arrow::array::RecordBatch;
-use arrow::datatypes::SchemaRef;
-use df_interchange::Interchange;
 use duckdb::Connection;
 use slugify::slugify;
 
 use super::duckdb_pool::{PoolKey, PoolTarget, pool};
-use super::engine::Engine;
-use crate::adapters::secrets::SecretsManager;
-use crate::config::model::{DuckDBOptions, DuckDbS3Mirror, DuckLakeAttach};
 use crate::connector::constants::{
-    CREATE_CONN, CREATE_TEMP_TABLE, EXECUTE_QUERY, PREPARE_DUCKDB_STMT, SET_FILE_SEARCH_PATH,
-    SET_TEMP_DIRECTORY,
+    CREATE_CONN, CREATE_TEMP_TABLE, SET_FILE_SEARCH_PATH, SET_TEMP_DIRECTORY,
 };
-use crate::connector::utils::{connector_internal_error, format_error_chain};
+use crate::connector::utils::connector_internal_error;
 use oxy_shared::errors::OxyError;
 
-#[derive(Debug)]
-pub(super) struct DuckDB {
-    options: DuckDBOptions,
-    /// Compiled-config-only: present on a stateless replica when the local data
-    /// was mirrored to S3 at compile time. Its presence means "read from S3";
-    /// local/IDE reads never carry it.
-    s3_mirror: Option<DuckDbS3Mirror>,
-    secrets_manager: SecretsManager,
-}
-
-impl DuckDB {
-    pub fn new(
-        options: DuckDBOptions,
-        s3_mirror: Option<DuckDbS3Mirror>,
-        secrets_manager: SecretsManager,
-    ) -> Self {
-        DuckDB {
-            options,
-            s3_mirror,
-            secrets_manager,
-        }
-    }
-
-    /// Hand out a connection ready to run a query.
-    ///
-    /// For `Local` and `File` modes, the heavy work (opening the DB, loading
-    /// CSVs into tables, installing extensions) happens exactly once per
-    /// `(target, file mtimes)` key in [`super::duckdb_pool`]. Subsequent
-    /// calls return a cheap `try_clone()` that shares the cached database.
-    ///
-    /// For `DuckLake` mode the per-call attach statements are derived from
-    /// runtime secrets, so we keep the historical "fresh connection per
-    /// query" behavior to avoid serving stale credentials.
-    ///
-    /// The non-DuckLake paths are wrapped in [`tokio::task::spawn_blocking`]
-    /// because DuckDB's Rust binding is fully synchronous (statement
-    /// preparation, CSV scans, file mtime stats). Running them on the async
-    /// runtime would block worker threads — particularly painful on a
-    /// busy `oxy serve` process where one slow CSV import would stall every
-    /// other future on the same worker.
-    pub async fn init_connection(&self) -> Result<Connection, OxyError> {
-        // Stateless-fleet read: the compile worker mirrored this workspace's
-        // local DuckDB data to S3, so the local path doesn't exist here. Read it
-        // over httpfs instead. (config.yml never carries a mirror, so local/IDE
-        // reads fall through to the normal Local/File paths below.)
-        if let Some(mirror) = &self.s3_mirror {
-            let stmts = build_s3_mirror_sql(mirror);
-            return tokio::task::spawn_blocking(move || init_s3_mirror_blocking(stmts))
-                .await
-                .map_err(|e| OxyError::DBError(format!("DuckDB s3-mirror join error: {e}")))?;
-        }
-        match &self.options {
-            DuckDBOptions::Local { file_search_path } => {
-                let path = file_search_path.clone();
-                tokio::task::spawn_blocking(move || checkout_local_blocking(&path))
-                    .await
-                    .map_err(|e| OxyError::DBError(format!("DuckDB checkout join error: {e}")))?
-            }
-            DuckDBOptions::File { path } => {
-                let path = path.clone();
-                let read_only = oxy_shared::file_duckdb_limits::limits_apply();
-                tokio::task::spawn_blocking(move || checkout_file_blocking(&path, read_only))
-                    .await
-                    .map_err(|e| OxyError::DBError(format!("DuckDB checkout join error: {e}")))?
-            }
-            DuckDBOptions::DuckLake(_) => self.init_ducklake().await,
-        }
-    }
-
-    async fn init_ducklake(&self) -> Result<Connection, OxyError> {
-        let DuckDBOptions::DuckLake(config) = &self.options else {
-            unreachable!("init_ducklake called with non-DuckLake options");
-        };
-        // Async: fetch secrets before entering spawn_blocking. The statements
-        // hold credentials, so they are not logged.
-        let attach = config.to_duckdb_attach_stmt(&self.secrets_manager).await?;
-        tokio::task::spawn_blocking(move || init_ducklake_blocking(&attach))
-            .await
-            .map_err(|e| OxyError::DBError(format!("DuckDB ducklake join error: {e}")))?
-    }
-}
-
-/// Synchronous body of [`DuckDB::init_ducklake`]. Runs inside
-/// `spawn_blocking` to avoid blocking Tokio workers during `INSTALL`
-/// (which may fetch extensions from the network on first run).
-fn init_ducklake_blocking(attach: &DuckLakeAttach) -> Result<Connection, OxyError> {
-    let conn = oxy_duckdb_limits::open_in_memory()
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    conn.execute("INSTALL ducklake", [])
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    conn.execute("LOAD ducklake", [])
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    conn.execute("INSTALL postgres", [])
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    conn.execute("LOAD postgres", [])
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    run_attach_statements(&conn, attach)?;
-    install_icu(&conn)?;
-    load_icu(&conn)?;
-    Ok(conn)
-}
-
-/// Run the DuckLake attach statements in order, failing on the first.
-///
-/// Not `connector_internal_error`: that logs the raw error, and a DuckDB
-/// error can quote the statement, credentials included. The error is
-/// scrubbed of the attach's secrets before it is logged or returned.
-fn run_attach_statements(conn: &Connection, attach: &DuckLakeAttach) -> Result<(), OxyError> {
-    for stmt in &attach.statements {
-        conn.execute(stmt, []).map_err(|err| {
-            let chain = attach.redact(&format_error_chain(&err));
-            tracing::error!(error.chain = %chain, "{}", CREATE_CONN);
-            OxyError::DBError(format!("{CREATE_CONN}: {chain}"))
-        })?;
-    }
-    Ok(())
-}
-
-/// The S3-mirror setup SQL, pure, beside the mirror config in `oxy-config`
-/// since depth G5b; re-exported at its old path.
-pub use oxy_config::model::build_s3_mirror_sql;
-
-/// Synchronous body of the S3-mirror path. Fresh in-memory connection per
-/// query (like DuckLake) — `INSTALL` is disk-cached after first run, and the
-/// remaining `LOAD` / secret / view statements are cheap.
-fn init_s3_mirror_blocking(stmts: Vec<String>) -> Result<Connection, OxyError> {
-    let conn = oxy_duckdb_limits::open_in_memory()
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    for stmt in &stmts {
-        tracing::debug!("DuckDB s3-mirror stmt: {}", stmt);
-        conn.execute(stmt, [])
-            .map_err(|err| s3_mirror_setup_error(stmt, &err))?;
-    }
-    install_icu(&conn)?;
-    load_icu(&conn)?;
-    Ok(conn)
-}
-
-/// Turn a DuckDB error from an S3-mirror setup statement into a message that
-/// names the step and what an operator should check. This path only runs on a
-/// stateless replica serving a workspace whose local DuckDB data was mirrored
-/// to S3 at compile time, so the failures are S3/extension-shaped, not the
-/// usual "bad SQL".
-fn s3_mirror_setup_error(stmt: &str, err: &duckdb::Error) -> OxyError {
-    let hint = if stmt.contains("httpfs") {
-        "could not load the DuckDB `httpfs` extension — the node needs outbound network to the \
-         extension repository on first run"
-    } else if stmt.starts_with("SET ") {
-        // `SET http_timeout` / `http_retries` are registered BY `LOAD httpfs`,
-        // so a rejection here is the extension or the setting name drifting
-        // under a DuckDB bump — nothing to do with S3 objects or IAM, which is
-        // what the catch-all below would have told an operator to go check.
-        "the DuckDB build rejected an `httpfs` read-bound setting — the extension may not be \
-         loaded, or the setting name changed in this DuckDB version"
-    } else if stmt.starts_with("ATTACH") {
-        "could not attach the S3-mirrored DuckDB file read-only — the bundled DuckDB may not \
-         support remote ATTACH, the object may be missing, or the pod's IAM role may lack \
-         s3:GetObject on the bucket"
-    } else if stmt.contains("SECRET") {
-        "could not create the S3 credential for the mirrored DuckDB warehouse (expected the pod's \
-         instance role via the credential chain)"
-    } else {
-        "could not register an S3-mirrored DuckDB table — check the mirrored object exists and \
-         the pod's IAM role can read it"
-    };
-    OxyError::DBError(format!("DuckDB S3 mirror: {hint}. Underlying error: {err}"))
-}
-
-/// Synchronous body of [`DuckDB::init_connection`] for `Local` mode. Lives
-/// outside the async fn so it can run inside `spawn_blocking`.
+/// Check out (initialising on first use) the pooled in-memory database for a
+/// local dataset directory. Synchronous, so it runs inside `spawn_blocking`.
 fn checkout_local_blocking(file_search_path: &str) -> Result<Connection, OxyError> {
     let canonical_dir = canonicalize_local_dir(file_search_path)?;
     let files = collect_supported_files(&canonical_dir)?;
@@ -219,20 +44,6 @@ fn checkout_local_blocking(file_search_path: &str) -> Result<Connection, OxyErro
         Ok((conn, setup))
     })?;
     entry.checkout()
-}
-
-/// Check out a connection to a DuckDB file database from the process-wide
-/// pool, initialising it if this is the first call for `path`.
-///
-/// The returned connection shares the same underlying `duckdb_database`
-/// handle as every other connection checked out from the pool for this path.
-/// Callers (e.g. the airform integration) must use this instead of opening a
-/// fresh `Connection::open(path)` to avoid having two independent
-/// `duckdb_database` handles on the same file in the same process — a
-/// situation that bypasses OS advisory locking and causes SIGSEGV in
-/// DuckDB's native code.
-pub fn checkout_file_connection(path: &str) -> Result<Connection, OxyError> {
-    checkout_file_blocking(path, oxy_shared::file_duckdb_limits::limits_apply())
 }
 
 /// Check out a pooled connection for a local directory database (CSV/Parquet
@@ -282,50 +93,6 @@ pub fn release_local_connection(dataset_dir: impl AsRef<Path>) {
         }
     };
     pool().release(&PoolTarget::Local { dir });
-}
-
-/// Synchronous body of [`DuckDB::init_connection`] for `File` mode.
-///
-/// `read_only` is set on the cloud roles (`oxy_shared::file_duckdb_limits`): there a
-/// file DuckDB is deprecated and only revisions compiled before its refusal
-/// still reach it, and opening it read-only makes a write fail at DuckDB rather
-/// than land in a file nobody else reads. The single-process role opens it read-write, as it always has.
-fn checkout_file_blocking(path: &str, read_only: bool) -> Result<Connection, OxyError> {
-    // `Connection::open` on a missing path silently CREATES an empty database,
-    // which then fails every query with a confusing "table not found". Catch it
-    // here with an actionable message instead — this is the common shape on a
-    // stateless replica whose `.duckdb` wasn't mirrored to S3.
-    if !Path::new(path).exists() {
-        return Err(OxyError::DBError(format!(
-            "DuckDB database file '{path}' was not found. If this is a stateless / cloud \
-             deployment, the file must be mirrored to S3 by the compile worker — set \
-             OXY_COMPILE_BLOB_S3_BUCKET and recompile (files over 256 MiB are skipped and stay \
-             local-only). Otherwise check the path."
-        )));
-    }
-    let key = PoolKey::file(PathBuf::from(path))?;
-    let path_owned = path.to_owned();
-    let entry = pool().get_or_init(key, move || {
-        let conn = open_file_database(&path_owned, read_only)?;
-        install_icu(&conn)?;
-        // `LOAD icu` is per-session; re-run on every clone.
-        Ok((conn, vec!["LOAD icu".to_string()]))
-    })?;
-    entry.checkout()
-}
-
-/// Open a `.duckdb` file, read-only when `read_only` is set, bounded as every
-/// server-side DuckDB is (`oxy_duckdb_limits`).
-fn open_file_database(path: &str, read_only: bool) -> Result<Connection, OxyError> {
-    let mut config =
-        oxy_duckdb_limits::config().map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    if read_only {
-        config = config
-            .access_mode(duckdb::AccessMode::ReadOnly)
-            .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    }
-    Connection::open_with_flags(path, config)
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))
 }
 
 /// First-time initialization for a `Local` mode database. Builds an
@@ -426,12 +193,6 @@ fn install_icu(conn: &Connection) -> Result<(), OxyError> {
     Ok(())
 }
 
-fn load_icu(conn: &Connection) -> Result<(), OxyError> {
-    conn.execute("LOAD icu", [])
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
-    Ok(())
-}
-
 /// Escape single quotes for inclusion inside a DuckDB single-quoted string literal.
 fn escape_sql_string(s: &str) -> String {
     s.replace('\'', "''")
@@ -522,56 +283,6 @@ fn collect_supported_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, OxyErro
         .collect())
 }
 
-impl Engine for DuckDB {
-    async fn run_query_with_limit(
-        &self,
-        query: &str,
-        _dry_run_limit: Option<u64>,
-    ) -> Result<(Vec<RecordBatch>, SchemaRef), OxyError> {
-        let query = query.to_string();
-
-        // S3-mirror views read Parquet/CSV from S3 lazily, so a missing object
-        // or a credentials problem surfaces here at execution, not at setup.
-        let s3_mirror = self.s3_mirror.is_some();
-        let conn = self.init_connection().await?;
-        let mut stmt = conn
-            .prepare(&query)
-            .map_err(|err| connector_internal_error(PREPARE_DUCKDB_STMT, &err))?;
-        let arrow_stream = stmt.query_arrow([]).map_err(|err| {
-            let base = connector_internal_error(EXECUTE_QUERY, &err);
-            if s3_mirror {
-                OxyError::DBError(format!(
-                    "{base} — this DuckDB warehouse is served from S3 on this node; verify the \
-                     mirrored objects exist and the pod's IAM role can read them (s3:GetObject)."
-                ))
-            } else {
-                base
-            }
-        })?;
-        let duckdb_chunks: Vec<_> = arrow_stream.collect();
-        tracing::debug!("Query results: {:?}", duckdb_chunks);
-        // `Interchange::from_arrow_58` indexes `df[0]` without an empty
-        // guard (df-interchange-0.3.3/src/from_arrow.rs:19), so a
-        // zero-chunk result — zero-row queries, some startup metadata
-        // calls — panics. Return the empty-result shape directly.
-        if duckdb_chunks.is_empty() {
-            return Ok((
-                Vec::new(),
-                std::sync::Arc::new(arrow::datatypes::Schema::empty()),
-            ));
-        }
-        let arrow_chunks = Interchange::from_arrow_58(duckdb_chunks)
-            .map_err(|err| connector_internal_error(EXECUTE_QUERY, &err))?
-            .to_arrow_58()
-            .map_err(|err| connector_internal_error(EXECUTE_QUERY, &err))?;
-        let schema: SchemaRef = arrow_chunks
-            .first()
-            .map(|b| b.schema())
-            .unwrap_or_else(|| std::sync::Arc::new(arrow::datatypes::Schema::empty()));
-        Ok((arrow_chunks, schema))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -582,55 +293,6 @@ mod tests {
         let path = dir.join(name);
         fs::write(&path, contents).unwrap();
         path
-    }
-
-    /// A credential the attach did not list (`secret_values` empty) is still
-    /// scrubbed from the `OxyError` by its shape. Parser error, so no extension
-    /// is downloaded.
-    #[test]
-    fn a_failed_ducklake_attach_error_carries_no_unlisted_password() {
-        let conn = Connection::open_in_memory().unwrap();
-        let attach = DuckLakeAttach {
-            statements: vec![
-                "ATTACH 'ducklake:postgres:password=synthetic-Pa55 host=db.internal' 'x' AS d"
-                    .to_string(),
-            ],
-            secret_values: Vec::new(),
-        };
-
-        let err = run_attach_statements(&conn, &attach)
-            .unwrap_err()
-            .to_string();
-
-        assert!(!err.contains("Pa55"), "{err}");
-        assert!(err.contains("host=db.internal"), "{err}");
-    }
-
-    /// A failed DuckLake attach statement's error names no credential, even
-    /// though DuckDB's own message quotes the statement (a parser error
-    /// repeats its line). Parser errors, so no extension is downloaded.
-    #[test]
-    fn a_failed_ducklake_attach_error_carries_no_password() {
-        let conn = Connection::open_in_memory().unwrap();
-        for stmt in [
-            "CREATE OR REPLACE SECRET (TYPE postgres PASSWORD 'hunter2-x')",
-            "ATTACH 'ducklake:postgres:password=hunter2-x host=127.0.0.1' 'x' AS ducklake",
-        ] {
-            let attach = DuckLakeAttach {
-                statements: vec![stmt.to_string()],
-                secret_values: vec!["hunter2-x".to_string()],
-            };
-
-            let err = run_attach_statements(&conn, &attach)
-                .unwrap_err()
-                .to_string();
-
-            assert!(!err.contains("hunter2"), "{err}");
-            assert!(
-                err.contains("***"),
-                "the message quoted the statement: {err}"
-            );
-        }
     }
 
     #[test]
@@ -1007,7 +669,7 @@ mod tests {
         assert!(!pool().holds_init_lock(&target));
     }
 
-    use crate::config::model::{DuckDbS3Mirror, DuckDbS3Table};
+    use oxy_config::model::{DuckDbS3Mirror, DuckDbS3Table, build_s3_mirror_sql};
 
     #[test]
     fn s3_mirror_local_mode_builds_httpfs_secret_and_views() {
@@ -1132,49 +794,5 @@ mod tests {
                 .any(|s| s.contains("ENDPOINT 'minio.example.com'") && s.contains("USE_SSL true")),
             "https endpoint should strip scheme + trailing slash and enable SSL: {sql:?}"
         );
-    }
-
-    /// A database file with one row, written through a connection that is
-    /// closed before the test opens it again.
-    fn ledger_file(dir: &Path) -> String {
-        let path = dir.join("ledger.duckdb").display().to_string();
-        let conn = Connection::open(&path).unwrap();
-        conn.execute_batch("CREATE TABLE entries AS SELECT 1 AS id")
-            .unwrap();
-        drop(conn);
-        path
-    }
-
-    /// The cloud roles' open: the file answers reads and refuses writes at
-    /// DuckDB, so nothing lands in a file no other node reads.
-    #[test]
-    fn a_file_database_opened_read_only_reads_and_refuses_writes() {
-        let tmp = TempDir::new().unwrap();
-        let path = ledger_file(tmp.path());
-        let conn = open_file_database(&path, true).unwrap();
-        let n: i64 = conn
-            .query_row("SELECT count(*) FROM entries", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(n, 1);
-        let err = conn
-            .execute("INSERT INTO entries VALUES (2)", [])
-            .expect_err("a read-only database refuses a write");
-        assert!(
-            err.to_string().to_lowercase().contains("read-only"),
-            "{err}"
-        );
-    }
-
-    /// The single-process role (`oxy start`) still writes, as it always has.
-    #[test]
-    fn a_file_database_opened_read_write_still_writes() {
-        let tmp = TempDir::new().unwrap();
-        let path = ledger_file(tmp.path());
-        let conn = open_file_database(&path, false).unwrap();
-        conn.execute("INSERT INTO entries VALUES (2)", []).unwrap();
-        let n: i64 = conn
-            .query_row("SELECT count(*) FROM entries", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(n, 2);
     }
 }

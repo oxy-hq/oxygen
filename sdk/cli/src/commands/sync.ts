@@ -2,10 +2,11 @@
  * `oxyc sync` — write a workspace's `.databases/` files into the local checkout.
  *
  * It was `oxy sync`, which introspected the warehouses from the laptop with the
- * warehouse credentials in hand. Now the SERVER introspects them and renders the
- * files (`oxy::semantic::render`), so the file format stays Rust's and this
- * client never reimplements it. All it knows of the layout is what the paths in
- * the response say:
+ * warehouse credentials in hand. Now the SERVER does it: `POST
+ * /api/{workspace_id}/databases/sync` introspects the database through the
+ * workspace's SQL connection and returns the `.databases/` files to write, so
+ * the file format is the server's and this client never reimplements it. All it
+ * knows of the layout is what the paths in the response say:
  *
  *   GET  /api/{workspace_id}/databases         the configured databases (names)
  *   POST /api/{workspace_id}/databases/sync    { database, datasets?, tables? } →
@@ -55,7 +56,7 @@ import {
   usageError
 } from "../util/errors.js";
 
-/** One file a sync writes — `oxy::semantic::render::RenderedFile`. */
+/** One file a sync writes, as the sync route returns it: a `.databases/` path and its content. */
 export interface RenderedFile {
   path: string;
   content: string;

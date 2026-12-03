@@ -1,7 +1,3 @@
-use std::{fs::File, path::Path};
-
-use arrow::{array::RecordBatch, datatypes::SchemaRef, ipc::writer::FileWriter};
-
 use oxy_shared::errors::OxyError;
 
 /// Wrap a driver-level error into an [`OxyError`] with the full source chain
@@ -38,24 +34,4 @@ pub(super) fn format_error_chain(e: &(dyn std::error::Error + 'static)) -> Strin
         current = src.source();
     }
     parts.join(" | ")
-}
-
-pub fn write_to_ipc<P: AsRef<Path>>(
-    batches: &Vec<RecordBatch>,
-    file_path: P,
-    schema: &SchemaRef,
-) -> anyhow::Result<()> {
-    let file = File::create(file_path)?;
-    if batches.is_empty() {
-        tracing::debug!("Warning: query returned no results.");
-    }
-
-    tracing::debug!("Schema: {:?}", schema);
-    let schema_ref = schema.as_ref();
-    let mut writer = FileWriter::try_new(file, schema_ref)?;
-    for batch in batches {
-        writer.write(batch)?;
-    }
-    writer.finish()?;
-    Ok(())
 }

@@ -47,12 +47,16 @@
 #![recursion_limit = "256"]
 
 pub mod database;
+mod domo;
 pub mod inspector;
 pub mod integration;
 pub mod integrations;
+pub mod loader;
+pub mod render;
 pub mod secrets;
 mod sse;
 pub mod sync;
+pub mod sync_filter;
 
 use axum::Router;
 use axum::extract::FromRef;

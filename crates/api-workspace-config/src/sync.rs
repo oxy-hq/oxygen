@@ -3,7 +3,7 @@
 //! to write into the caller's checkout (it was `oxy sync`, which wrote them
 //! itself; `internal-docs/oxy-cli-to-oxyc.md`).
 //!
-//! The file format is `oxy::semantic::render`'s; this handler only picks the
+//! The file format is [`crate::render`]'s; this handler only picks the
 //! database and maps the outcome to a status. It writes no server state and
 //! reads the served revision's compiled config through
 //! `WorkspaceManagerReadOnly`, so any replica answers (FleetOk). A database
@@ -35,8 +35,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy::semantic::render::{RenderedFile, is_syncable, render_databases};
-use oxy::service::sync::SyncFilter;
+use oxy_workspace_request::{SqlCaller, WithState, WorkspaceSql};
+use std::sync::Arc;
+
+use crate::render::{RenderedFile, is_syncable, render_databases};
+use crate::sync_filter::SyncFilter;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
@@ -87,7 +90,10 @@ impl SyncError {
 )]
 pub async fn sync_database_handler(
     _: WorkspaceAdmin,
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), sql): WithState<
+        WorkspaceManagerReadOnly,
+        Arc<dyn WorkspaceSql>,
+    >,
     Json(request): Json<SyncDatabaseRequest>,
 ) -> Response {
     let config = &workspace_manager.config_manager;
@@ -119,7 +125,21 @@ pub async fn sync_database_handler(
         datasets: request.datasets,
         tables: request.tables,
     };
-    match render_databases(config, &workspace_manager.secrets_manager, filter).await {
+    // Each database through the workspace SQL port, as the system: the loader
+    // refuses the one type that needs a person (`airhouse_managed`) first.
+    let connect = |database: String| {
+        let sql = sql.clone();
+        let source = workspace_manager.clone();
+        async move { sql.connect(&source, &database, SqlCaller::default()).await }
+    };
+    match render_databases(
+        &workspace_manager,
+        connect,
+        &workspace_manager.secrets_manager,
+        filter,
+    )
+    .await
+    {
         Ok(files) => Json(files).into_response(),
         Err(e) => failure(e),
     }
