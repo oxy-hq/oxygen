@@ -839,9 +839,12 @@ async fn answer_run_on(
     // (`AgenticState::queued_starts`). On a host that does not, a chat driven in
     // a request's process that lost its channel (its pod restarted) is resumed
     // here: no driver there would claim a queued answer.
-    let queue_answers =
-        state.queued_starts || started_on_the_queue(&db, &run_id).await.unwrap_or(false);
-    if queue_answers && let Some(resp) = answer_through_the_queue(&db, &scoped, &body.answer).await
+    let queue_answers = state.queued_starts
+        || started_on_the_queue(&db, &*state.task_queue, &run_id)
+            .await
+            .unwrap_or(false);
+    if queue_answers
+        && let Some(resp) = answer_through_the_queue(&state, &scoped, &body.answer).await
     {
         return resp;
     }
@@ -1022,7 +1025,7 @@ fn driven_elsewhere_response() -> Response {
 /// preview's. `None` for any other run — the caller resumes it in process.
 /// What it reads from `run` (kind, parent, metadata) is fixed at the start.
 async fn answer_through_the_queue(
-    db: &sea_orm::DatabaseConnection,
+    state: &AgenticState,
     run: &agentic_runtime::entity::run::Model,
     answer: &str,
 ) -> Option<Response> {
@@ -1037,7 +1040,7 @@ async fn answer_through_the_queue(
     let mut tries = 0;
     loop {
         tries += 1;
-        let result = queue_answer(db, run_id, answer).await;
+        let result = queue_answer(&state.db, &*state.task_queue_tx, run_id, answer).await;
         // Not parked yet: its driver is still writing the suspension (the run
         // reads `running`, or has no checkpoint), or still holds the lease it
         // is about to release.
@@ -1105,7 +1108,7 @@ pub async fn cancel_run(
     // ended. What is left is a run nobody will ever close (its driver died,
     // or it is parked on a person), and failing it is what keeps it from
     // reading `running` for ever.
-    match close_if_undriven(&state.db, &run_id, "cancelled by user").await {
+    match close_if_undriven(&state.db, &*state.task_queue, &run_id, "cancelled by user").await {
         Ok(true) => {
             state.statuses.insert(
                 run_id.clone(),

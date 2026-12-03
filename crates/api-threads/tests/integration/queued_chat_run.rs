@@ -658,9 +658,13 @@ async fn a_cancel_closes_a_never_claimed_workflow_and_leaves_a_claimed_one_to_it
     let entry = crud::get_queue_entry(db, &run_id).await.unwrap().unwrap();
     assert_eq!(entry.queue_status, "cancelled");
     assert!(
-        !agentic_pipeline::queued_run::held_by_the_queue(db, &run_id)
-            .await
-            .unwrap()
+        !agentic_pipeline::queued_run::held_by_the_queue(
+            db,
+            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            &run_id
+        )
+        .await
+        .unwrap()
     );
 
     // Claimed by a driver: left to it.
@@ -687,9 +691,13 @@ async fn a_cancel_closes_a_never_claimed_workflow_and_leaves_a_claimed_one_to_it
         "the flag the driver polls"
     );
     assert!(
-        agentic_pipeline::queued_run::held_by_the_queue(db, &claimed)
-            .await
-            .unwrap()
+        agentic_pipeline::queued_run::held_by_the_queue(
+            db,
+            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            &claimed
+        )
+        .await
+        .unwrap()
     );
 
     // A scoped run whose coordinator is gone: closed here.

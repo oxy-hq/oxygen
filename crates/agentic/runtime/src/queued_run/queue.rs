@@ -6,7 +6,10 @@
 //! runtime's queue and run rows only.
 
 use crate::crud;
-use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
+use crate::run_retire::queue_db_err;
+use agentic_core::airconductor::TaskScope;
+use agentic_core::task_queue::TaskQueue;
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, TransactionTrait};
 
 use crate::errors::PipelineError;
 use crate::platform::{PlatformContext, Requester};
@@ -67,24 +70,36 @@ impl AutomationAdmission {
 /// start seeded and for one whose answer was already queued
 /// ([`crate::queued_answer`]), whatever the entry's status now (a parked root's
 /// claim is `completed`). False for a run driven in its request's process, and
-/// for one with no entry.
-pub async fn started_on_the_queue(db: &DatabaseConnection, run_id: &str) -> Result<bool, DbErr> {
-    Ok(crud::get_queue_entry(db, run_id)
-        .await?
-        .is_some_and(|entry| !entry.scope_owned))
+/// for one with no entry. The entry is read through `queue`; a stored status
+/// no `QueueStatus` names is an error (domain AC1e-0c-2).
+pub async fn started_on_the_queue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseConnection>,
+    run_id: &str,
+) -> Result<bool, DbErr> {
+    Ok(queue
+        .entry(db, run_id)
+        .await
+        .map_err(queue_db_err)?
+        .is_some_and(|entry| entry.scope == TaskScope::Global))
 }
 
 /// Is `run_id` held by the queue — a `Global` entry that is `queued` or
 /// `claimed`, so a driver anywhere has it or is about to take it? Such a run is
 /// that driver's to close on a cancel: it turns the durable flag into a proper
 /// `cancelled` within about 5 s. A scoped entry belongs to a coordinator in the
-/// process that started it, which answers for it there.
-pub async fn held_by_the_queue(db: &DatabaseConnection, run_id: &str) -> Result<bool, DbErr> {
-    Ok(crud::get_queue_entry(db, run_id)
-        .await?
-        .is_some_and(|entry| {
-            !entry.scope_owned && matches!(entry.queue_status.as_str(), "queued" | "claimed")
-        }))
+/// process that started it, which answers for it there. Read through
+/// `queue`, as [`started_on_the_queue`] is.
+pub async fn held_by_the_queue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseConnection>,
+    run_id: &str,
+) -> Result<bool, DbErr> {
+    Ok(queue
+        .entry(db, run_id)
+        .await
+        .map_err(queue_db_err)?
+        .is_some_and(|entry| entry.scope == TaskScope::Global && entry.status.is_live()))
 }
 
 /// Why `agentic_pipeline::queued_run::queue_chat` started nothing.
@@ -117,8 +132,13 @@ pub enum QueueChatError {
 /// The entry is cancelled by a conditional `UPDATE`: a claim that lands first
 /// matches nothing here and wins, and the run is then left alone. Only when
 /// it matched are the rest of the tree's live rows cancelled and the run
-/// transitioned, so the two never disagree.
-pub async fn close_if_never_claimed(db: &DatabaseConnection, run_id: &str) -> Result<bool, DbErr> {
+/// transitioned, so the two never disagree. The tree's other live rows are
+/// cancelled through `queue`, on the same transaction.
+pub async fn close_if_never_claimed(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    run_id: &str,
+) -> Result<bool, DbErr> {
     use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
     let txn = db.begin().await?;
     let pg = DatabaseBackend::Postgres;
@@ -150,7 +170,10 @@ pub async fn close_if_never_claimed(db: &DatabaseConnection, run_id: &str) -> Re
     if root.rows_affected() != 1 {
         return Ok(false);
     }
-    crud::cancel_queued_tasks_for_run(&txn, run_id).await?;
+    queue
+        .cancel_for_run(&txn, run_id)
+        .await
+        .map_err(queue_db_err)?;
     crud::transition_run_in(
         &txn,
         run_id,

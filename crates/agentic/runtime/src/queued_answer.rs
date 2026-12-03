@@ -28,9 +28,13 @@
 //! the row is closed here only when nothing can be driving it.
 
 use crate::crud;
+use crate::run_retire::queue_db_err;
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 
 /// What [`queue_answer`] did with an answer.
@@ -51,9 +55,11 @@ pub enum QueuedAnswer {
 }
 
 /// Deliver `answer` to the root run `run_id`, which is parked on a person with
-/// no driver, by queuing its continuation. See the module docs.
+/// no driver, by queuing its continuation through `queue`, on the answer's
+/// transaction. See the module docs.
 pub async fn queue_answer(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     run_id: &str,
     answer: &str,
 ) -> Result<QueuedAnswer, DbErr> {
@@ -93,20 +99,21 @@ pub async fn queue_answer(
         attempt,
     )
     .await?;
-    crud::enqueue_task(
-        &txn,
+    let spec = TaskSpec::Resume {
+        run_id: run_id.to_string(),
+        resume_data,
+        answer: answer.to_string(),
+    };
+    let task = NewTask {
+        task_id: run_id,
         run_id,
-        run_id,
-        None,
-        &TaskSpec::Resume {
-            run_id: run_id.to_string(),
-            resume_data,
-            answer: answer.to_string(),
-        },
-        None,
-        crud::TaskScope::Global,
-    )
-    .await?;
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    queue.enqueue(&txn, task).await.map_err(queue_db_err)?;
     // The enqueue's upsert keeps an existing row's `scope_owned`, and a root
     // answered in process before has a scoped row (its coordinator's
     // transport assigned the resume `Scoped`). A scoped row is invisible to
@@ -143,13 +150,17 @@ async fn why_not(db: &DatabaseConnection, run_id: &str) -> Result<QueuedAnswer, 
 /// statement closes it (`crud::fail_undriven_run`: not terminal, no live
 /// lease), so a run that finishes or is claimed in between is still never
 /// written over, and a finished run stays as it finished.
+///
+/// The entry is read through `queue`. A stored status no `QueueStatus` names
+/// reads as unknown, so the row is left alone (domain AC1e-0c-2).
 pub async fn close_if_undriven(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseConnection>,
     run_id: &str,
     message: &str,
 ) -> Result<bool, DbErr> {
-    match crud::get_queue_entry(db, run_id).await {
-        Ok(Some(entry)) if matches!(entry.queue_status.as_str(), "queued" | "claimed") => {
+    match queue.entry(db, run_id).await {
+        Ok(Some(entry)) if entry.status.is_live() => {
             return Ok(false);
         }
         Ok(_) => {}

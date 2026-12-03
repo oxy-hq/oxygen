@@ -17,7 +17,7 @@ use std::time::Duration;
 use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::human_input::SuspendedRunData;
 use agentic_pipeline::platform::IdentityResolver;
-use agentic_pipeline::queued_answer::{QueuedAnswer, close_if_undriven, queue_answer};
+use agentic_pipeline::queued_answer::QueuedAnswer;
 use agentic_pipeline::queued_run::{QueuedAnalyticsRun, seed_queued_analytics_run};
 use agentic_pipeline::recovery::DrivePolicy;
 use agentic_runtime::crud;
@@ -31,6 +31,52 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::automation_recovery_test::{FakePlatform, test_db};
+
+/// [`agentic_pipeline::queued_answer::queue_answer`] through the durable
+/// queue, as the routes call it with `AgenticState::task_queue_tx`.
+async fn queue_answer(
+    db: &sea_orm::DatabaseConnection,
+    run_id: &str,
+    answer: &str,
+) -> Result<QueuedAnswer, sea_orm::DbErr> {
+    agentic_pipeline::queued_answer::queue_answer(
+        db,
+        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        run_id,
+        answer,
+    )
+    .await
+}
+
+/// [`agentic_pipeline::queued_answer::close_if_undriven`] through the durable
+/// queue, as the routes call it with `AgenticState::task_queue`.
+async fn close_if_undriven(
+    db: &sea_orm::DatabaseConnection,
+    run_id: &str,
+    message: &str,
+) -> Result<bool, sea_orm::DbErr> {
+    agentic_pipeline::queued_answer::close_if_undriven(
+        db,
+        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        run_id,
+        message,
+    )
+    .await
+}
+
+/// [`agentic_pipeline::queued_run::close_if_never_claimed`] through the
+/// durable queue, as the cancel route calls it.
+async fn close_if_never_claimed(
+    db: &sea_orm::DatabaseConnection,
+    run_id: &str,
+) -> Result<bool, sea_orm::DbErr> {
+    agentic_pipeline::queued_run::close_if_never_claimed(
+        db,
+        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        run_id,
+    )
+    .await
+}
 
 const KIND: &str = "queued_analytics_park_test";
 
@@ -520,7 +566,6 @@ async fn an_interrupted_continuation_is_recovered_not_continued() {
 /// a run under a live lease, not a scoped entry, not one already ended.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancel_closes_a_run_only_while_it_was_never_claimed() {
-    use agentic_pipeline::queued_run::close_if_never_claimed;
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;

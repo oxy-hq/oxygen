@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use agentic_core::run_queue::RunQueue;
 use agentic_core::run_store::RunStore;
+use agentic_core::task_queue::TaskQueue;
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use tokio_util::sync::CancellationToken;
@@ -115,6 +116,13 @@ pub struct AgenticState {
     /// (the kernel `RunQueue` port): the airway backfill routes queue their
     /// range through it (domain AC1e-0c-2).
     pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+    /// The kernel `TaskQueue` port on a connection: the routes read a run's
+    /// queue entry through it (`queued_run`, `queued_answer`; domain
+    /// AC1e-0c-2).
+    pub task_queue: Arc<dyn TaskQueue<DatabaseConnection>>,
+    /// The same port on a caller's transaction: a queued answer and a
+    /// never-claimed close write the queue there.
+    pub task_queue_tx: Arc<dyn TaskQueue<DatabaseTransaction>>,
 }
 
 /// The host's ports an [`AgenticState`] takes, all required: one value so the
@@ -131,6 +139,10 @@ pub struct AgenticHostPorts {
     pub router: Arc<dyn TaskRouter>,
     /// The kernel `RunQueue` port's adapter ([`AgenticState::run_queue`]).
     pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+    /// [`AgenticState::task_queue`].
+    pub task_queue: Arc<dyn TaskQueue<DatabaseConnection>>,
+    /// [`AgenticState::task_queue_tx`].
+    pub task_queue_tx: Arc<dyn TaskQueue<DatabaseTransaction>>,
 }
 
 impl AgenticState {
@@ -149,6 +161,8 @@ impl AgenticState {
             observers,
             router,
             run_queue,
+            task_queue,
+            task_queue_tx,
         } = ports;
         Self {
             runtime: Arc::new(RuntimeState::new(&observers)),
@@ -160,6 +174,8 @@ impl AgenticState {
             queued_starts: false,
             run_store,
             run_queue,
+            task_queue,
+            task_queue_tx,
         }
     }
 

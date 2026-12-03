@@ -27,7 +27,7 @@ use std::time::Duration;
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::react::{Decision, Entry};
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext};
-use agentic_pipeline::queued_answer::{QueuedAnswer, queue_answer};
+use agentic_pipeline::queued_answer::QueuedAnswer;
 use agentic_pipeline::queued_run::{QueuedAnalyticsRun, chat_run_spec, seed_queued_analytics_run};
 use agentic_pipeline::recovery::DrivePolicy;
 use agentic_runtime::crud;
@@ -39,6 +39,22 @@ use uuid::Uuid;
 
 use self::host::{Host, ask_user, latency_pass, turn};
 use crate::automation_recovery_test::test_db;
+
+/// [`agentic_pipeline::queued_answer::queue_answer`] through the durable
+/// queue, as the routes call it with `AgenticState::task_queue_tx`.
+pub(super) async fn queue_answer(
+    db: &sea_orm::DatabaseConnection,
+    run_id: &str,
+    answer: &str,
+) -> Result<QueuedAnswer, sea_orm::DbErr> {
+    agentic_pipeline::queued_answer::queue_answer(
+        db,
+        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        run_id,
+        answer,
+    )
+    .await
+}
 
 const AGENT: &str = "agents/sales.agentic.yml";
 const QUESTION: &str = "which year sold most?";
