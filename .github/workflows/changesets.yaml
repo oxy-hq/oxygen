@@ -414,9 +414,10 @@ jobs:
               - "docker-compose.yml"
 
       # The agentic browser matrix, read here so ci.yaml's call to
-      # agentic-tests.yaml needs no `resolve-matrix` job: that was a RunsOn
-      # launch on every CI run that tested the browser, for six seconds of
-      # `jq`, and this job is running anyway, off the fleet.
+      # agentic-tests.yaml needs no `resolve-matrix` job. That job could only
+      # start after `Build oxy` and needed a runner of its own for six seconds
+      # of `jq`, so every bucket waited for a runner twice; this job has run
+      # long before then.
       #
       # This step NEVER fails. Every job in ci.yaml needs this one, so a red
       # step here would skip them all -- and a skipped job satisfies a

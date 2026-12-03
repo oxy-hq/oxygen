@@ -804,13 +804,17 @@ jobs:
 
   # QUICK CHECKS: every check that is seconds of work, on ONE runner.
   #
-  # The RunsOn licence meters one launch per job, the same for 15 seconds as
-  # for an hour (internal-docs/ci-runners.md, "The licence"). Until 2026-12-02
-  # these were five jobs -- `code-metrics`, `cargo-fmt`, `crate-layering`,
-  # `canary-zoo` here and `trivy` in security-scan.yaml -- each 15-40s, nearly
-  # all of it checkout and setup around a few seconds of checking, and on a
-  # Rust PR all five launched on every push. Now each check is a step behind
-  # its own `changesets` filter, exactly as it was gated as a job.
+  # Until 2026-12-02 these were five jobs -- `code-metrics`, `cargo-fmt`,
+  # `crate-layering`, `canary-zoo` here and `trivy` in security-scan.yaml --
+  # each 15-40s, nearly all of it checkout and setup around a few seconds of
+  # checking. They were merged to save RunsOn's per-launch licence, which ARC
+  # does not have, and stay merged for a different reason: on ARC every job
+  # is a node of its own (one job per node), and a new node takes 41-64s to
+  # start a job. Five jobs would pay that five times for checks that finish
+  # minutes before the Rust leg, the run's critical path, so splitting them
+  # would buy no wall clock (internal-docs/rust-build-performance.md, "Test
+  # partitions on ARC"). Each check is a step behind its own `changesets`
+  # filter, exactly as it was gated as a job.
   #
   # Every step runs `!cancelled()`, so a red check never hides the next one:
   # the job is red when any is, and the red step names which.
@@ -1834,24 +1838,26 @@ jobs:
           cargo nextest archive "${scope[@]}" --archive-file nextest-archive.tar.zst --timings
           ls -lh nextest-archive.tar.zst
 
-          # One partition per ~3,200 tests, at most 5, each on the 8x shape.
-          # Sized by count rather than by a fixed share of the suite.
+          # One partition per ~1,600 tests, at most 10, each on the 8x shape.
+          # Sized by count rather than by a fixed share of the suite, and
+          # counted after nextest's default-filter, from the binaries just
+          # built. `--partition slice:` deals tests round-robin across every
+          # binary, so `Run tests` scales near-linearly with the share, and
+          # every partition gets an even share of the per-partition
+          # `serial-db` and `db-per-test` groups (.config/nextest.toml).
           #
-          # The RunsOn licence meters one launch per job, so the partition
-          # count is a price as well as a speed (internal-docs/ci-runners.md,
-          # "The licence"). From 2026-11-29 to 2026-12-02 this was ~1,600
-          # tests per 4x partition, at most 10: a third of every fleet launch.
-          # Measured over 69 partitions (2026-12-02): `Run tests` took ~125s
-          # whatever the count, and the job ~188s, so ~60s of every partition
-          # was fixed setup (containers 23s, archive 15s, checkout 9s) that
-          # bought no testing. Half the partitions on twice the cores runs the
-          # same tests per core; what does not scale with cores is the
-          # `serial-db` and `db-per-test` groups (.config/nextest.toml), which
-          # are per partition, so their share of a partition doubles. The
-          # measured cost of that is in ci-runners.md. `--partition slice:`
-          # deals tests round-robin across every binary, so every partition
-          # gets an even share of each group. Counted after nextest's
-          # default-filter, from the binaries just built.
+          # Chosen for wall clock on ARC (2026-12-03): four shapes, four
+          # rounds each on the same commit (~16,300 tests), timed from the
+          # archive being ready to the last partition done. 10 on 8x 182-259s
+          # (median 209), 5 on 8x 217-283s (235), 10 on 4x 254-273s (270), 20
+          # on 4x 249-310s. `Run tests` is ~67s on 8x at this share against
+          # ~117s at twice the share; a new 8x node arrives ~20s later than a
+          # 4x one, which the faster tests more than repay. Past 10 the fixed
+          # cost per partition (a node, five service containers, the archive
+          # restore) is most of the job, which 20 on 4x shows. The runs:
+          # internal-docs/rust-build-performance.md, "Test partitions on ARC".
+          # 5 on 8x (2026-12-02 to 12-03) was RunsOn's per-launch licence at
+          # work, which ARC does not have.
           tests=$(cargo nextest list "${scope[@]}" --message-format json 2>/dev/null |
             jq '[.["rust-suites"][].testcases[] | select(.["filter-match"].status == "matches")] | length')
           # Never a real answer here: `always-test` alone puts thousands of
@@ -1863,9 +1869,9 @@ jobs:
             echo "::error::archive built but 0 tests counted; has the 'nextest list' JSON shape changed?"
             exit 1
           fi
-          count=$(( (tests + 3199) / 3200 ))
+          count=$(( (tests + 1599) / 1600 ))
           (( count < 1 )) && count=1
-          (( count > 5 )) && count=5
+          (( count > 10 )) && count=10
           echo "$tests tests in $count partition(s)"
           {
             echo "### Rust test archive"
@@ -1982,16 +1988,16 @@ jobs:
       fail-fast: false
       matrix:
         partition: ${{ fromJSON(needs.cargo-test-archive.outputs.partitions) }}
-    # 8x: half as many partitions, each twice the cores (see the sizing
-    # comment in `cargo-test-archive`). 32 GiB also holds the four service
-    # containers with room to spare.
+    # 8x: the fastest shape measured on ARC (see the sizing comment in
+    # `cargo-test-archive`). 32 GiB also holds the service containers with
+    # room to spare.
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_RUST_RUNNER_8X != '' && vars.CI_RUST_RUNNER_8X_SPOT) ||
       vars.CI_RUST_RUNNER_8X ||
       'warp-ubuntu-latest-arm64-8x' }}
-    # A fifth of the suite (~2-3 minutes of `Run tests`) plus setup; 30m
-    # kills a hang.
+    # A tenth of the suite (~70s of `Run tests`) plus setup; 30m kills a
+    # hang.
     timeout-minutes: 30
     env:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

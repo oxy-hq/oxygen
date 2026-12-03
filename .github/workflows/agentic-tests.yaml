@@ -75,10 +75,12 @@ jobs:
   #
   # FOR A STANDALONE DISPATCH ONLY. `ci.yaml` hands the whole matrix in as
   # `flows`, read from the same file by its `changesets` job, which runs
-  # anyway and off the fleet: this job was a RunsOn launch on every CI run
-  # that tested the browser, for six seconds of `jq` (the licence meters one
-  # launch per job; internal-docs/ci-runners.md). A caller passing `flows`
-  # skips it, and `agentic-tests` takes the matrix from the input.
+  # first anyway. In CI this job could only start after `Build oxy` and
+  # needed a runner of its own for six seconds of `jq`, so every bucket
+  # waited for a runner twice (26-62s from Build oxy done to the first bucket
+  # started, measured; internal-docs/rust-build-performance.md, "Test
+  # partitions on ARC"). A caller passing `flows` skips it, and
+  # `agentic-tests` takes the matrix from the input.
   resolve-matrix:
     # oxygen-internal only, and the guard has to live HERE rather than only in
     # `ci.yaml`'s caller job: this file is independently `workflow_dispatch`-able,
