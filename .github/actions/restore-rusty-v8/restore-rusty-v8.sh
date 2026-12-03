@@ -25,6 +25,11 @@
 # $GITHUB_OUTPUT when it had to download one.
 set -euo pipefail
 
+# The only place the archive may come from. The URL is read out of a restored
+# cache entry, so it is data, not configuration: a URL anywhere else (a
+# tampered or corrupted entry) is refused rather than downloaded and linked.
+allowed_url_prefix='https://github.com/denoland/rusty_v8/releases/download/'
+
 target="${1:-${CARGO_TARGET_DIR:-target}}"
 cache_dir="${RUSTY_V8_CI_CACHE:-$HOME/.cache/rusty-v8-ci}"
 downloaded=false
@@ -33,6 +38,10 @@ if [[ ! -d "$target" ]]; then
   echo "no target dir at $target; nothing to restore"
   exit 0
 fi
+# Both spellings: cargo records the path as it was given, which may run
+# through a symlink (macOS's /tmp is /private/tmp).
+target_abs="$(cd "$target" && pwd)"
+target_real="$(cd "$target" && pwd -P)"
 
 # The build script's recorded stdout. V1 layout: <profile>/build/v8-<hash>/output;
 # cargo 1.100's V2 layout: <profile>/build/v8/<hash>/run/stdout.
@@ -53,6 +62,24 @@ while IFS= read -r output; do
   if [[ -z "$url" || -z "$dir" ]]; then
     echo "::warning title=rusty_v8::$output names no URL or link-search dir; leaving it to cargo"
     continue
+  fi
+  # `..` too: curl collapses dot segments, so a prefix check alone would let
+  # `.../releases/download/../../../other/repo/...` through.
+  if [[ "$url" != "$allowed_url_prefix"* || "$url" == *..* ]]; then
+    echo "::error title=rusty_v8::$output names $url, not a denoland/rusty_v8 release; refusing to download it"
+    exit 1
+  fi
+  # The link-search dir comes from the same entry and is where this writes.
+  case "$dir" in
+    "$target_abs"/* | "$target_real"/*) ;;
+    *)
+      echo "::error title=rusty_v8::$output points rustc at $dir, outside $target_abs; refusing to write there"
+      exit 1
+      ;;
+  esac
+  if [[ "$dir" == *..* ]]; then
+    echo "::error title=rusty_v8::$output points rustc at $dir; refusing a path with .."
+    exit 1
   fi
   lib="$dir/librusty_v8.a"
   sum="$dir/librusty_v8.sum"

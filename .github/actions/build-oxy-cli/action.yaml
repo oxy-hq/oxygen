@@ -109,7 +109,6 @@ runs:
 
     # rust-cache prunes the prebuilt librusty_v8.a; see that action's description.
     - name: Put back the v8 static library rust-cache pruned
-      if: runner.os != 'Windows'
       uses: ./.github/actions/restore-rusty-v8
 
     # Private cargo git deps live under github.com/oxy-hq/* (airway,
