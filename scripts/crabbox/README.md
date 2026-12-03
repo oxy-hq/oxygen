@@ -136,7 +136,7 @@ network* below).
 Edit on the laptop as usual. Then:
 
 ```bash
-crabbox run --id alice-fix-login --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'
+crabbox run --id alice-fix-login --no-hydrate --record-local --shell 'scripts/crabbox/rebuild-app.sh'
 ```
 
 That syncs what changed, rebuilds the server and restarts it: about 70 s for a one-line edit. It ends with:
@@ -152,7 +152,7 @@ If the build fails, the command exits with cargo's exit code and the app keeps r
 Cargo commands go through `cargo.sh`, because bare `cargo` on the box rebuilds everything:
 
 ```bash
-crabbox run --id alice-fix-login --no-hydrate --script scripts/crabbox/cargo.sh -- test -p oxy-auth
+crabbox run --id alice-fix-login --no-hydrate --record-local --script scripts/crabbox/cargo.sh -- test -p oxy-auth
 ```
 
 Output streams to your terminal and the command returns the remote exit code.
@@ -178,7 +178,7 @@ crabbox watch --id alice-fix-login --no-hydrate --idle-exit 30m --shell -- scrip
 Rebuild the web app too, when `web-app/` changed:
 
 ```bash
-crabbox run --id alice-fix-login --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh --web'
+crabbox run --id alice-fix-login --no-hydrate --record-local --shell 'scripts/crabbox/rebuild-app.sh --web'
 ```
 
 Restart the app. The database keeps its data, because Postgres stores it in a Docker volume that outlives
@@ -201,6 +201,41 @@ See every box in the account and whose it is:
 ```bash
 crabbox list --provider aws
 ```
+
+### Read back what an earlier run printed
+
+The commands in this guide pass `--record-local`. It keeps each run's output on your laptop, and nowhere
+else: the last 100 runs, for 30 days. List them, newest first:
+
+```bash
+crabbox history --source local --limit 5
+```
+
+Each line is one run: its id (`run_…`), `status=succeeded` or `status=failed`, the exit code, how long it
+took and the command. A run also prints its id at its end, in the `run details` line. Then read one back:
+
+```bash
+crabbox logs run_<id> --source local --tail 100
+```
+
+Two things to know:
+
+- Keep `--source local`. Once you have signed in to the coordinator ([`coordinator.md`](coordinator.md)),
+  these commands ask it by default, and it keeps no output.
+- A run started without `--record-local` is not recorded, and neither is anything run through `rjust`,
+  which does not go through `crabbox run`. To record every `crabbox run` without the flag, add this to the
+  file that `crabbox config path` prints:
+
+  ```yaml
+  history:
+    local:
+      enabled: true
+  ```
+
+  With that setting a run stays unrecorded only if it says so, with `--record-local=false`. The record
+  keeps the command line as typed, so the scripts here pass that flag on the three runs whose command
+  line carries a presigned URL (in `up.sh`, `refresh-cache.sh` and `verify-ci-cache.sh`). Do the same for
+  any command of your own that has a secret among its arguments.
 
 ### Open the app over the private network (no tunnel)
 

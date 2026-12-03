@@ -57,7 +57,7 @@ For a slug that has no box yet, `up.sh` first counts the Crabbox boxes running i
 Edit locally, then:
 
 ```bash
-crabbox run --id <slug> --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'
+crabbox run --id <slug> --no-hydrate --record-local --shell 'scripts/crabbox/rebuild-app.sh'
 ```
 
 That one run syncs the tree, rebuilds `oxy-server` through `cargo.sh` and restarts the backend. It is one run because every `crabbox run` costs about 20 s on top of its command; as three runs (build, stop, start) the same edit took 119 s, as one it takes 70 s. `rebuild-app.sh`:
@@ -83,7 +83,7 @@ The rest of each run, about 20 s, is what Crabbox spends before and after the co
 Run every other cargo command on the box through `cargo.sh`, never as bare `cargo`:
 
 ```bash
-crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- test -p oxy-auth
+crabbox run --id <slug> --no-hydrate --record-local --script scripts/crabbox/cargo.sh -- test -p oxy-auth
 ```
 
 Bare cargo is correct but slow: it misses `CARGO_PROFILE_DEV_DEBUG=0`, so it shares nothing with the artifacts on the box and compiles all 1,100 crates, and it skips the mtime step below, so after any sync it rebuilds every workspace crate (311 s measured).
@@ -113,6 +113,27 @@ How long the rebuild takes depends on which crate the edit is in. Measured 2026-
 Stopping and starting the app again with `stop-app.sh` and `run-app.sh`, Postgres and seed included, took 35 s. An edit that changes a type many crates use was not measured and will take longer than these.
 
 These are separate from the numbers under "Timings", which come from boxes restored from the cache (m8gd.2xlarge, the tree before that merge): there a one-line edit in `crates/core` rebuilt in 21-22 s as part of `up.sh`, together with the freshly built web bundle (42 crates), and one in `crates/server` in 2.7 s. The table above was not repeated on a restored box.
+
+### Read an earlier run back instead of running it again
+
+Pass `--record-local` on every `crabbox run` you start, as the commands above do and as `up.sh` does for
+its own. Crabbox then keeps that run's output on the laptop (the last 100 runs, 30 days), and a build or
+test whose output you no longer have can be read again without spending another run on the box:
+
+```bash
+crabbox history --source local --limit 5                 # id, status, exit code, duration, command
+crabbox logs run_<id> --source local --tail 100          # that run's stdout and stderr
+crabbox history --source local --state failed --limit 5  # only the runs that failed
+```
+
+- Always pass `--source local`. With the coordinator configured these commands ask it by default, and it
+  holds no runs.
+- The run id is also in the `run details` line each run ends with.
+- The record keeps the command line as typed, so never pass a secret or a presigned URL as an argument to a
+  recorded run. Such a run gets `--record-local=false`, which also holds on a laptop whose user config
+  records every run: `up.sh`, `refresh-cache.sh` and `verify-ci-cache.sh` pass it on the runs that carry
+  presigned URLs. Leaving the flag off is not enough there.
+- `rjust` commands are not recorded: they go over ssh, not through `crabbox run`.
 
 ## View and verify
 
@@ -544,7 +565,7 @@ laptop's clock: claiming the lease 5 s, ssh over the private network 7 s, prepar
 | `--full-resync`, `--fresh-sync` | Unpins the build path (Rules) |
 | `--fresh-pr`, `--apply-local-patch`, `actions hydrate`, `prewarm`, `--github-runner` | Need GitHub access the box does not have |
 | A bare `crabbox login`, `crabbox config set-broker` | They point the laptop at a coordinator, and a bare `login` sets the mode in which the coordinator creates the box, which ours cannot. Only `scripts/crabbox/coordinator-login.sh` does this, and only when the engineer asks for it |
-| `history`, `logs`, `results`, `events`, `attach`, `receipt`, `pool`, `usage --scope org`, brokered `artifacts publish`, `crabbox code` | Need a coordinator that creates the boxes. Ours only records them, so these have nothing to show. Without any coordinator configured, `crabbox history` answers "command requires a configured coordinator" |
+| `history` and `logs` without `--source local`; `results`, `events`, `attach`, `receipt`, `pool`, `usage --scope org`, brokered `artifacts publish`, `crabbox code` | Need a coordinator that creates the boxes. Ours only records them, so these have nothing to show. `history` and `logs` do work on the laptop's own records: see "Read an earlier run back" |
 | `--allow-env`, `--env-from-profile`, `--env-helper` with anything secret | No credential goes to the box (Rules). `env.allow` stays `CI` |
 | `job run`, `init`, `--profile`/`--preset` | Nothing is defined for them here; the scripts are the jobs |
 | desktop, `webvnc`, `vnc`, `screenshot`, `egress`, Windows, Hyper-V, Blacksmith, Cloudflare | Not part of this setup. UI is checked through the tunnel with the laptop's browser |

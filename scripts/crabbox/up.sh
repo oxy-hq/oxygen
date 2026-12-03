@@ -120,8 +120,11 @@ prepare=$(mktemp "${TMPDIR:-/tmp}/crabbox-prepare.XXXXXX")
   cat scripts/crabbox/prepare-workdir.sh
 } >"$prepare"
 # The URLs must not reach the terminal. Crabbox prints the command line, URLs included, on stderr
-# ("running on <ip> --script=..."), so stderr goes through the filter as well.
-step prepare-workdir crabbox run --id "$slug" --no-hydrate --no-sync --script "$prepare" -- ${urls[@]+"${urls[@]}"} 2>&1 |
+# ("running on <ip> --script=..."), so stderr goes through the filter as well. For the same reason this
+# run is never recorded: the local record keeps the command line as it was typed. --record-local=false
+# and not just leaving the flag off, because a laptop can record every run by its user config
+# (history.local.enabled), and only the explicit flag overrides that.
+step prepare-workdir crabbox run --id "$slug" --no-hydrate --no-sync --record-local=false --script "$prepare" -- ${urls[@]+"${urls[@]}"} 2>&1 |
   grep -v 'X-Amz-Signature' | tee "$log"
 rm -f "$prepare"
 state=$(sed -n 's/^CRABBOX_BOX_STATE //p' "$log" | tail -1)
@@ -137,7 +140,7 @@ fi
 # toolchain it takes about 4 s.
 if [ "$no_app" = 1 ]; then
   # One run that syncs the tree, installs the toolchain and waits for the cache. No app.
-  step setup-box crabbox run --id "$slug" --no-hydrate --shell 'scripts/crabbox/setup-box.sh && scripts/crabbox/wait-restore.sh'
+  step setup-box crabbox run --id "$slug" --no-hydrate --record-local --shell 'scripts/crabbox/setup-box.sh && scripts/crabbox/wait-restore.sh'
   if [ "$(json_field "$state" private_git_key)" != "$(private_git_key)" ]; then
     step seed-cargo-git scripts/crabbox/seed-cargo-git.sh "$slug"
   fi
@@ -146,18 +149,19 @@ if [ "$no_app" = 1 ]; then
   exit 0
 elif [ "$(json_field "$state" private_git_key)" = "$(private_git_key)" ]; then
   # One run for setup, build and start: every `crabbox run` costs 15 to 20 s on top of its command. This one syncs the tree.
-  step setup-build-run crabbox run --id "$slug" --no-hydrate --shell \
+  step setup-build-run crabbox run --id "$slug" --no-hydrate --record-local --shell \
     'scripts/crabbox/setup-box.sh && scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
 else
   # The box lacks a private git dependency this Cargo.lock names. Copy it from the laptop between setup and build.
-  step setup-box crabbox run --id "$slug" --no-hydrate --shell 'scripts/crabbox/setup-box.sh && scripts/crabbox/wait-restore.sh'
+  step setup-box crabbox run --id "$slug" --no-hydrate --record-local --shell 'scripts/crabbox/setup-box.sh && scripts/crabbox/wait-restore.sh'
   step seed-cargo-git scripts/crabbox/seed-cargo-git.sh "$slug"
-  step build-and-run crabbox run --id "$slug" --no-hydrate --no-sync --shell 'scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
+  step build-and-run crabbox run --id "$slug" --no-hydrate --no-sync --record-local --shell 'scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
 fi
 
 echo "Total ${SECONDS}s."
 echo "View it:  crabbox tunnel --id $slug --local-port 3000 3000"
 echo "          then open http://127.0.0.1:3000/dev-login?as=staff"
 echo "          or the private URL printed above, http://crabbox-$slug.$CRABBOX_TAILNET_DOMAIN:3000 (no tunnel)"
-echo "After an edit: crabbox run --id $slug --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'"
+echo "After an edit: crabbox run --id $slug --no-hydrate --record-local --shell 'scripts/crabbox/rebuild-app.sh'"
+echo "Read a run back: crabbox history --source local --limit 5, then crabbox logs <run id> --source local --tail 100"
 echo "Stop it:  $stop_cmd"

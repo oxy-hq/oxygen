@@ -97,9 +97,9 @@ crabbox run --id "$slug" --no-hydrate --no-sync --shell \
 urls=()
 for id in "${ids[@]}"; do urls+=("$(signed_url "$id")"); done
 # The status that counts is crabbox's (PIPESTATUS[0]), not the filter's, which keeps the URLs off
-# the terminal.
+# the terminal. --record-local=false keeps them out of the laptop's local run history too (up.sh).
 set +e
-crabbox run --id "$slug" --no-hydrate --no-sync --script scripts/crabbox/prepare-workdir.sh -- "${urls[@]}" 2>&1 |
+crabbox run --id "$slug" --no-hydrate --no-sync --record-local=false --script scripts/crabbox/prepare-workdir.sh -- "${urls[@]}" 2>&1 |
   grep -v -E 'X-Amz-Signature|sig=|[?&]se='
 rc=${PIPESTATUS[0]}
 set -e

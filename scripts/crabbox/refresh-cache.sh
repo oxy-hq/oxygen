@@ -60,7 +60,8 @@ for archive in $CRABBOX_CACHE_ARCHIVES; do
 done
 rust=$(rust_key) private_git=$(private_git_key) cargo_lock=$(cargo_lock_key)
 # 2>&1: Crabbox prints the command line, upload URLs included, on stderr. They must not reach the terminal.
-crabbox run --id "$slug" --no-hydrate --no-sync --script scripts/crabbox/pack-cache.sh -- \
+# --record-local=false: nor the laptop's local run history, which keeps the command line (up.sh says more).
+crabbox run --id "$slug" --no-hydrate --no-sync --record-local=false --script scripts/crabbox/pack-cache.sh -- \
   "$commit" "$rust" "$private_git" "$cargo_lock" "${urls[@]}" 2>&1 | grep -v 'X-Amz-Signature'
 
 for archive in $CRABBOX_CACHE_ARCHIVES; do
