@@ -24,7 +24,7 @@ use super::cache_store;
 use super::enter_semantic_boundary;
 use crate::WorldModelState;
 use crate::graph::WorkspaceWarehouse;
-use agentic_semantic::config::{SemanticFilter, SemanticFilterType};
+use oxy_airlayer_compat::query::config::{SemanticFilter, SemanticFilterType};
 use oxy_workspace_request::custom_app_http::{err, err_with_code, wants_refresh};
 use oxy_world_model::graph::{
     WmInstanceItem, WmInstanceLocation, WmInstancesQuery, WmMeasureBreakdownQuery,
@@ -271,7 +271,7 @@ async fn reach_filter(
     }
     Ok(vec![SemanticFilter {
         field: format!("{}.{}", view.name, key),
-        filter_type: SemanticFilterType::In(agentic_semantic::config::ArrayFilter {
+        filter_type: SemanticFilterType::In(oxy_airlayer_compat::query::config::ArrayFilter {
             values: keys.into_iter().map(serde_json::Value::String).collect(),
         }),
     }])

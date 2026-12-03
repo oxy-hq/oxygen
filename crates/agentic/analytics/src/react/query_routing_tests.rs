@@ -238,7 +238,7 @@ fn semantic_only_def_drops_the_sql_parameter() {
 #[test]
 fn semantic_schema_ops_match_what_deserializes() {
     use agentic_core::react::Tool;
-    use agentic_semantic::config::SemanticQueryConfig;
+    use oxy_airlayer_compat::query::config::SemanticQueryConfig;
     let def = tool(&[("warehouse", Fake::new(1))], Some(account_catalog())).def();
     let semantic = &def.parameters["properties"]["semantic"];
     let branches = semantic["properties"]["filters"]["items"]["anyOf"]

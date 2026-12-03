@@ -29,7 +29,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use crate::ledger as preagg_ledger;
 use crate::rebuild::{mirror_manifest_to_s3, same_rollup_identity};
@@ -277,7 +277,7 @@ pub(crate) fn local_parquet_present(cache_dir: &std::path::Path, rollup_hash: &s
 mod tests {
     use std::sync::{Arc, RwLock};
 
-    use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+    use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
     use super::{Retraction, local_parquet_present, retract_under_publish_lock};
     use crate::ledger::RollupLedger;

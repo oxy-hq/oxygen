@@ -2,9 +2,9 @@
 
 use agentic_runtime::monitor_scan::MonitorScanPort;
 use agentic_runtime::workspace_host::WorkspaceHost;
-use agentic_semantic::MetricWorkspace;
 use async_trait::async_trait;
 use oxy_airlayer_compat::monitoring::{MonitorConfigAt, ScanRequest};
+use oxy_airlayer_compat::query::MetricWorkspace;
 
 use super::OxyProjectContext;
 

@@ -10,13 +10,13 @@
 //! Pipeline:
 //!   1. Shared custom-app gates (auth → origin → workspace → org).
 //!   2. Versioned body parse (`v: 1` honored; absent = v1 backcompat).
-//!   3. Airlayer compile via `agentic_semantic::resolve_and_compile` —
+//!   3. Airlayer compile via `oxy_airlayer_compat::query::resolve_and_compile` —
 //!      same code path the IDE's `/semantic/compile` uses, so bundles
 //!      stay in lockstep with what the rest of oxy renders.
 //!   4. Execute through the same connector layer as `/query` (row cap,
 //!      typed-stream conversion).
 //!
-//! Body shape matches `agentic_semantic::SemanticQueryConfig`:
+//! Body shape matches `oxy_airlayer_compat::query::SemanticQueryConfig`:
 //! `{ topic, dimensions[], measures[], filters[], time_dimensions[],
 //!    orders[], limit?, offset? }`. We deliberately reuse the existing
 //! type rather than declare a parallel one — keeping the bundle's
@@ -26,12 +26,12 @@
 use std::sync::Arc;
 
 use agentic_connector::{ConnectorError, DatabaseConnector};
-use agentic_semantic::compile::CompiledQuery;
-use agentic_semantic::config::SemanticQueryConfig;
 use axum::Json;
 use axum::extract::{Path, Query as AxumQuery, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
+use oxy_airlayer_compat::query::compile::CompiledQuery;
+use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
@@ -468,7 +468,7 @@ pub async fn run_semantic_query(
     let hub = sentry::Hub::current();
     let compiled = match tokio::task::spawn_blocking(move || {
         sentry::Hub::run(hub, || {
-            agentic_semantic::compile::resolve_and_compile_cached(
+            oxy_airlayer_compat::query::compile::resolve_and_compile_cached(
                 &engine_cache,
                 engine_key,
                 &scan,

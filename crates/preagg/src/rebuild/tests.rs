@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use super::*;
 use crate::retract::{Retraction, retract_under_publish_lock};

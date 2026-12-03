@@ -528,7 +528,11 @@ fn layer_seam_extensions(
 fn layer1_preagg_cache(
     startup_cwd: &std::path::Path,
 ) -> (
-    Option<std::sync::Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>>,
+    Option<
+        std::sync::Arc<
+            std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>,
+        >,
+    >,
     Option<u64>,
 ) {
     if startup_cwd.as_os_str().is_empty() {
@@ -536,7 +540,7 @@ fn layer1_preagg_cache(
     }
     (
         Some(std::sync::Arc::new(std::sync::RwLock::new(
-            agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
+            oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache::new(),
         ))),
         None,
     )

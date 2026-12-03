@@ -4,7 +4,7 @@
 //! A rebuild's CTAS writes `{view}__{hash}__{stamp}` into the rollup schema,
 //! the pull reads it once into a local Parquet, and nothing reads it again:
 //! queries are served from that Parquet (this node's file or its S3 mirror,
-//! `agentic_semantic::compile::PreaggSource`), never from the warehouse
+//! `oxy_airlayer_compat::query::compile::PreaggSource`), never from the warehouse
 //! table. oxy never calls airlayer's warehouse tier (`resolve_warehouse`) and
 //! never reads the warehouse `__manifest`.
 //!

@@ -110,7 +110,7 @@ pub trait FunctionHost: MathHost + Send + Sync {
         init: serde_json::Value,
     ) -> Result<serde_json::Value, HostError>;
     /// `ctx.semantic.query(spec)` — airlayer-compiled semantic query.
-    /// `spec` is the JSON-encoded `agentic_semantic::config::SemanticQueryConfig`.
+    /// `spec` is the JSON-encoded `oxy_airlayer_compat::query::config::SemanticQueryConfig`.
     async fn semantic_query(&self, spec: serde_json::Value)
     -> Result<serde_json::Value, HostError>;
 

@@ -143,6 +143,12 @@ sqlx = { workspace = true, optional = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+# `preagg_equivalence_tests` (out of agentic-semantic in V3-b): the compile
+# that picks the rollup and writes its SQL, and the fixtures around it.
+oxy-airlayer-compat = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+uuid = { workspace = true }
 oxy-test-utils = { workspace = true }
 duckdb = { workspace = true }
 # Capturing subscriber for the query-span test in `duckdb`.

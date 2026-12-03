@@ -13,8 +13,8 @@
 //! read-only gate before it runs; a refusal declines the rollup.
 
 use agentic_core::connector::{ExecutionResult, SqlDialect};
-use agentic_semantic::compile::{CompiledQuery, try_resolve_preagg};
 use oxy_airlayer_compat::engine::query::QueryRequest;
+use oxy_airlayer_compat::query::compile::{CompiledQuery, try_resolve_preagg};
 
 use crate::SemanticCatalog;
 // The tier's types live in `preagg_exec`, which the FSM shares; react names

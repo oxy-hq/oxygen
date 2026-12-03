@@ -1,4 +1,4 @@
-//! Host adapter for [`agentic_semantic::AnalyticsMetricSink`]: hands a run's
+//! Host adapter for [`oxy_airlayer_compat::query::AnalyticsMetricSink`]: hands a run's
 //! metric usage (the measures and dimensions from a resolved semantic query)
 //! to the host's [`MetricUsage`] port.
 //!
@@ -7,7 +7,7 @@
 //! observability store is `oxy_observability::metric_usage`'s, which
 //! `oxy-server` wires into the `RuntimeHost` (`RuntimeHostParts::metric_usage`).
 
-use agentic_semantic::AnalyticsMetricSink;
+use oxy_airlayer_compat::query::AnalyticsMetricSink;
 use oxy_shared::metric_usage::{AnalyticsQueryUsage, MetricUsage};
 
 /// Adapter: implements [`AnalyticsMetricSink`] over the host's port.

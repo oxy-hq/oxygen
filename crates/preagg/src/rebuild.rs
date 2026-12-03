@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use agentic_core::connector::{ConnectorProvider, DatabaseConnector, SqlDialect};
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use crate::blob::PreaggBlobStore;
 use crate::warehouse::RollupParquetWriter;

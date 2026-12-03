@@ -53,7 +53,7 @@ pub trait RollupReads: Send + Sync {
     async fn read_rollup(
         &self,
         preagg_sql: String,
-        source: agentic_semantic::PreaggSource,
+        source: oxy_airlayer_compat::query::PreaggSource,
     ) -> Result<Value, RollupReadError>;
 }
 
@@ -253,7 +253,7 @@ pub(crate) mod testing {
         async fn read_rollup(
             &self,
             _: String,
-            _: agentic_semantic::PreaggSource,
+            _: oxy_airlayer_compat::query::PreaggSource,
         ) -> Result<Value, RollupReadError> {
             unreachable!("this test reads no rollup")
         }

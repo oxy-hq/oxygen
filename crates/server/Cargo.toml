@@ -115,7 +115,6 @@ oxy-feature-flags = { workspace = true }
 # (`async-trait`).
 oxy-oltp = { workspace = true }
 oxy-server-authz = { workspace = true }
-agentic-semantic = { workspace = true }
 async-trait = { workspace = true }
 oxy-route-catalog = { path = "../route-catalog" }
 # The bodies of the long-running work that need no `AppState` (domain

@@ -35,7 +35,6 @@ entity = { workspace = true }
 
 # AppState field types (lifted here so the router + surface crates can hold it):
 oxy-observability = { workspace = true }
-agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 
 # `AppState::local_duckdb` and the sub-states that carry it

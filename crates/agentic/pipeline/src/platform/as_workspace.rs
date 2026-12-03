@@ -74,11 +74,11 @@ where
         SemanticWorkspace::preagg_workspace_id(&*self.0)
     }
 
-    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+    fn rollup_manifests(&self) -> Option<Arc<dyn oxy_airlayer_compat::query::RollupManifests>> {
         SemanticWorkspace::rollup_manifests(&*self.0)
     }
 
-    fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
+    fn preagg_blob(&self) -> Option<oxy_airlayer_compat::query::BlobConfig> {
         SemanticWorkspace::preagg_blob(&*self.0)
     }
 
@@ -92,7 +92,7 @@ where
         SemanticWorkspace::semantic_engine_cache(&*self.0)
     }
 
-    fn preagg_context(&self) -> Option<agentic_semantic::PreaggContext> {
+    fn preagg_context(&self) -> Option<oxy_airlayer_compat::query::PreaggContext> {
         SemanticWorkspace::preagg_context(&*self.0)
     }
 }

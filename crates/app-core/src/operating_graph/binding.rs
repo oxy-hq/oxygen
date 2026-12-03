@@ -9,10 +9,10 @@
 //! turning a caller's reach into a WHERE. `internal-docs/operating-graph.md`
 //! §3.6.
 
-use agentic_semantic::config::{
+use entity::{location_external_ids as ext, locations};
+use oxy_airlayer_compat::query::config::{
     ArrayFilter, SemanticFilter, SemanticFilterType, SemanticQueryConfig,
 };
-use entity::{location_external_ids as ext, locations};
 use oxy_airlayer_compat::{BoundView, SemanticLayer, bound_views};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde::Serialize;

@@ -12,8 +12,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use agentic_semantic::RollupManifests;
-use agentic_semantic::compile::{BlobConfig, PreaggContext, PreaggSource};
+use oxy_airlayer_compat::query::RollupManifests;
+use oxy_airlayer_compat::query::compile::{BlobConfig, PreaggContext, PreaggSource};
 
 /// [`RollupManifests`] over this process's state directory, where the rebuild
 /// (`oxy_preagg::local_cache`) writes each workspace's manifest and Parquet:
@@ -80,7 +80,7 @@ fn env_non_empty(key: &str) -> Option<String> {
 /// The node's Layer-1 refresh-key cache, as the workspace middleware and the
 /// background worker share it.
 pub type SharedRefreshKeyCache =
-    Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>;
+    Arc<std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>;
 
 /// A context's rollup short-circuit as plain values: the node's Layer-1 cache
 /// (`None` when no preagg worker runs) and the renewal threshold the process
@@ -113,9 +113,9 @@ pub fn renewal_threshold_secs_or(
 }
 
 /// What a caller wants done with a rollup the freshness check calls stale:
-/// `agentic_semantic::rollup_freshness`'s since domain S3-2, re-exported here
+/// `oxy_airlayer_compat::query::rollup_freshness`'s since domain S3-2, re-exported here
 /// at its old path.
-pub use agentic_semantic::rollup_freshness::RollupFreshness;
+pub use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 
 /// Assemble the rollup short-circuit for one request.
 ///
@@ -129,7 +129,9 @@ pub use agentic_semantic::rollup_freshness::RollupFreshness;
 /// from a process-wide default.
 pub fn preagg_context(
     workspace_id: uuid::Uuid,
-    cache: Option<Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>>,
+    cache: Option<
+        Arc<std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>,
+    >,
     renewal_threshold_secs: Option<u64>,
     freshness: RollupFreshness,
 ) -> Option<PreaggContext> {
@@ -154,7 +156,9 @@ pub fn preagg_context(
 
 #[cfg(test)]
 mod tests {
-    use agentic_semantic::compile::{BlobConfig, PreaggContext, PreaggSource, try_resolve_preagg};
+    use oxy_airlayer_compat::query::compile::{
+        BlobConfig, PreaggContext, PreaggSource, try_resolve_preagg,
+    };
     use oxy_shared::pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
     use uuid::Uuid;
 
@@ -171,7 +175,7 @@ mod tests {
             super::preagg_context(
                 Uuid::nil(),
                 Some(std::sync::Arc::new(std::sync::RwLock::new(
-                    agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
+                    oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache::new(),
                 ))),
                 None,
                 super::RollupFreshness::ServeStale,
@@ -258,7 +262,7 @@ mod tests {
         PreaggContext {
             workspace_id,
             cache: std::sync::Arc::new(std::sync::RwLock::new(
-                agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
+                oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache::new(),
             )),
             manifests: std::sync::Arc::new(super::StateDirRollups),
             renewal_threshold_secs: 0,
@@ -352,7 +356,8 @@ mod tests {
         let preagg = blob_preagg(workspace_id, false);
         let compiled = try_resolve_preagg(&preagg, &request, "SELECT 'unused'", "local", None)
             .expect("the blob tier resolves");
-        let agentic_semantic::compile::CompiledQuery::Preaggregation { source, .. } = compiled
+        let oxy_airlayer_compat::query::compile::CompiledQuery::Preaggregation { source, .. } =
+            compiled
         else {
             panic!("expected a rollup resolution");
         };
@@ -372,7 +377,7 @@ mod tests {
     /// counts as this node holding the Parquet.
     #[test]
     fn state_dir_rollups_reads_the_manifest_and_probes_the_parquet() {
-        use agentic_semantic::RollupManifests;
+        use oxy_airlayer_compat::query::RollupManifests;
         let rollups = super::StateDirRollups;
         let workspace_id = uuid::Uuid::from_u128(1237);
         let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
@@ -418,7 +423,7 @@ mod tests {
         );
     }
 
-    /// `agentic_semantic::sql_escape` is a copy of
+    /// `oxy_airlayer_compat::query::sql_escape` is a copy of
     /// `oxy_shared::duckdb_s3::escape_string` (agentic-semantic takes no
     /// workspace crate since domain R6 part 2). This crate sees both, so it
     /// holds them equal: the function's text, byte for byte, and its answers.
@@ -433,11 +438,13 @@ mod tests {
         #[test]
         fn the_semantic_copy_is_the_original_code() {
             let original = function_of(include_str!("../../shared/src/duckdb_s3.rs"));
-            let copy = function_of(include_str!("../../agentic/semantic/src/sql_escape.rs"));
+            let copy = function_of(include_str!(
+                "../../infrastructure/semantic/src/query/sql_escape.rs"
+            ));
             assert!(original.contains("replace"), "the scan lost the original");
             assert!(
                 original == copy,
-                "agentic-semantic's sql_escape.rs is no longer a copy of \
+                "oxy-airlayer-compat's query/sql_escape.rs is no longer a copy of \
                  oxy_shared::duckdb_s3::escape_string: copy the original over it"
             );
         }
@@ -457,7 +464,7 @@ mod tests {
                 "\\'",
             ] {
                 assert_eq!(
-                    agentic_semantic::sql_escape::escape_string(text),
+                    oxy_airlayer_compat::query::sql_escape::escape_string(text),
                     oxy_shared::duckdb_s3::escape_string(text),
                     "on {text:?}"
                 );

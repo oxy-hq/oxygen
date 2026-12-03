@@ -63,7 +63,6 @@ agentic = [
   "agentic-llm",
   "agentic-pipeline",
   "agentic-runtime",
-  "agentic-semantic",
 ]
 # Members that are not part of the crate graph proper. workspace-hack is cargo
 # hakari's feature-unification crate: it depends only on third-party crates.
@@ -79,12 +78,13 @@ exclude = ["workspace-hack"]
 # agentic-semantic (the semantic model and its query compile), and
 # contracts-authz (the authorization driver port). Every domain names them, so
 # at T1 each use was a domain -> infra line; here they are vocabulary the
-# domains share. Three still name a kernel crate, which T0 forbids: those
+# domains share. Two still name a kernel crate, which T0 forbids: those
 # edges are `[tier_edges]`' `# V3` backlog until the V3 folds flatten
 # them (DOMAIN-DESIGN §17). oxy-semantic names none since V3-a moved its
-# metric tree module into oxy-airlayer-compat (2026-12-03).
+# metric tree module into oxy-airlayer-compat, and agentic-semantic is gone:
+# V3-b folded it into oxy-airlayer-compat as its `query` module (2026-12-03).
 t0 = [
-  "agentic-core", "agentic-semantic", "contracts-authz", "entity", "oxy-airlayer-compat",
+  "agentic-core", "contracts-authz", "entity", "oxy-airlayer-compat",
   "oxy-authz", "oxy-cli-shim", "oxy-config", "oxy-semantic",
   "oxy-decision-wire", "oxy-duckdb-limits", "oxy-experiment", "oxy-forecast", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
   "oxy-simulation", "oxy-web",
@@ -205,12 +205,11 @@ t4 = ["oxy-server"]
 # Listing those edges (seven at the re-tier) let it land before they are cut. Nothing
 # else may be added: a new kernel -> kernel edge still fails. The list reaches
 # 0 when the V3 folds land (DOMAIN-DESIGN §17.4, §22): oxy-semantic's line went
-# with V3-a (its metric tree moved into oxy-airlayer-compat), agentic-semantic
-# folds into oxy-airlayer-compat, contracts-authz goes flat, and
+# with V3-a (its metric tree moved into oxy-airlayer-compat), agentic-semantic's
+# with V3-b (folded into oxy-airlayer-compat), contracts-authz goes flat, and
 # oxy-config flattens (`SecretResolver` moves in, a boxed config variant on
 # OxyError). Depth stays 4/4 until all four are flat and the tier map flips.
 allowed = [
-  "agentic-semantic -> oxy-airlayer-compat", # V3
   "contracts-authz -> entity",               # V3
   "contracts-authz -> oxy-authz",            # V3
   "oxy-config -> oxy-airlayer-compat",       # V3
@@ -350,8 +349,8 @@ why = "url is `hosts`, the host parsers (`HostsConfig`'s `OXY_API_URL`, a custom
 # `parse_*_file` readers). Each moves to its adapter or behind a port at its
 # next touch; this list only shrinks. Gone: oxy-config's `parser.rs` and
 # `config_impl.rs` directory readers (dead, deleted), and agentic-semantic's
-# `rollup_manifests.rs`, whose reader is test-only (the port's adapter is
-# above the kernel). Precedent: oxy-shared's `state_dir`.
+# `rollup_manifests.rs` (now oxy-airlayer-compat's `query/rollup_manifests.rs`),
+# whose reader is test-only (the port's adapter is above the kernel). Precedent: oxy-shared's `state_dir`.
 [kernel.exceptions.oxy-config]
 crates = ["garde", "minijinja", "schemars", "secrecy", "url", "utoipa"]
 why = "It is the workspace configuration language: garde's Validate rules and schemars' JSON schema are its published contract, utoipa (without axum_extras) its OpenAPI schemas, url parses its connection strings, secrecy is its secret value type, and minijinja its templated values (`Variables`, the prompt syntax check)."
@@ -360,13 +359,9 @@ why = "It is the workspace configuration language: garde's Validate rules and sc
 crates = ["minijinja", "regex", "schemars"]
 why = "It is the semantic model language: views and topics are templated (minijinja, strict undefined), their names and variables are validated by pattern (regex, pure, already compiled in through airlayer), and their YAML schema is published (schemars)."
 
-[kernel.exceptions.agentic-semantic]
-crates = ["chrono-english"]
-why = "Relative date filters ('7 days ago') are part of the semantic query language its compile resolves. It moves with the crate into oxy-airlayer-compat on the V3 fold."
-
 [kernel.exceptions.oxy-airlayer-compat]
-crates = ["airlayer"]
-why = "It is the single door to airlayer (backend-architecture.md, `airlayer` -> one crate only; rule airlayer-has-one-owner): declaring airlayer is its job."
+crates = ["airlayer", "chrono-english"]
+why = "It is the single door to airlayer (backend-architecture.md, `airlayer` -> one crate only; rule airlayer-has-one-owner): declaring airlayer is its job. chrono-english resolves relative date filters ('7 days ago'), part of the semantic query language its `query` compile resolves; it came with agentic-semantic in the V3-b fold (2026-12-03)."
 
 [kernel.backlog]
 # Every other third-party dependency a kernel crate has today, measured from the
@@ -407,15 +402,13 @@ agentic_core = ["agentic-core"]
 # Execution infrastructure: run rows, events, suspensions, the task queue.
 agentic_runtime = ["agentic-runtime"]
 
-# Infrastructure the domains sit on. agentic-semantic is placed here by its
-# dependencies (oxy-airlayer-compat + oxy-shared since domain R6, which moved
-# its DuckDB reads and writes to agentic-connector), not by the table in
-# crates/agentic/CLAUDE.md, which does not mention it.
-agentic_infra = ["agentic-connector", "agentic-llm", "agentic-semantic"]
+# Infrastructure the domains sit on. (agentic-semantic sat here until V3-b
+# folded it into oxy-airlayer-compat, 2026-12-03.)
+agentic_infra = ["agentic-connector", "agentic-llm"]
 
 # Sibling domains. None may import another; cross-domain delegation goes
 # through the agentic-core::subrun contract. agentic-airway is placed here by
-# its dependencies (core + runtime), for the same reason as agentic-semantic.
+# its dependencies (core + runtime), not by the table in crates/agentic/CLAUDE.md.
 agentic_domain = ["agentic-analytics", "agentic-automation", "agentic-airway"]
 
 # The composition. agentic-pipeline (T3, used by oxy-server alone) may depend

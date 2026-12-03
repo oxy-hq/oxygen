@@ -16,9 +16,9 @@
 use std::sync::Arc;
 
 use agentic_connector::rollup::RollupSource;
-use agentic_semantic::compile::{PreaggContext, PreaggSource};
-use agentic_semantic::rollup_freshness::RollupFreshness;
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::compile::{PreaggContext, PreaggSource};
+use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 use oxy_config::model::PreaggConfig;
 use oxy_preagg::cycle::CycleHost;
 use oxy_workspace_request::{WorkspaceMetricExecutors, WorkspaceSql};
@@ -28,7 +28,7 @@ use uuid::Uuid;
 /// The node's Layer-1 refresh-key cache, as the workspace middleware hands it
 /// a handler (`PreaggCacheCtx::cache`).
 pub type RefreshKeyCacheHandle =
-    Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>;
+    Arc<std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>;
 
 /// One workspace opened for a pre-aggregation cycle: what the cycle connects
 /// and reads its views through, and the workspace's `pre_aggregations:` block

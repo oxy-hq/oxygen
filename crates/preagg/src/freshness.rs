@@ -18,7 +18,7 @@ use std::sync::{Arc, RwLock};
 
 use agentic_core::connector::{ConnectorError, ConnectorProvider, DatabaseConnector};
 use agentic_core::result::TypedValue;
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use crate::ledger as preagg_ledger;
 
@@ -314,7 +314,7 @@ pub(crate) async fn eval_sql_refresh_key(
 mod tests {
     use std::sync::{Arc, RwLock};
 
-    use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+    use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
     use crate::ledger as preagg_ledger;
 
@@ -525,7 +525,7 @@ mod tests {
         let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));
 
         // Exactly what a read surface leaves behind when it serves a rollup.
-        agentic_semantic::compile::check_and_seed_freshness(&cache, "hot", None, 120);
+        oxy_airlayer_compat::query::compile::check_and_seed_freshness(&cache, "hot", None, 120);
 
         let (_, stale) = super::eval_every_refresh_key("24h", "hot", dir.path(), &cache);
         assert!(

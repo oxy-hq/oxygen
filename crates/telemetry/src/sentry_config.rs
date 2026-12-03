@@ -164,7 +164,7 @@ fn filter_event(
 /// outright, and `is_data_plane_module` / `keep_log_shape_only` strip a
 /// query-running platform module's line to its shape, since its text is the
 /// warehouse's and the request it served cannot be told here.
-fn filter_log(mut log: sentry::protocol::Log) -> Option<sentry::protocol::Log> {
+pub(crate) fn filter_log(mut log: sentry::protocol::Log) -> Option<sentry::protocol::Log> {
     let module = log
         .attributes
         .get(crate::sentry_filter::LOG_MODULE_ATTRIBUTE)

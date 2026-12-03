@@ -319,7 +319,6 @@ internal-docs/apps-first-shell.md                  @luong-komorebi @NTtanh
 # so every engine upgrade lands here first.
 crates/infrastructure/semantic/                    @haitrr @luong-komorebi
 crates/semantic/                                   @haitrr @luong-komorebi
-crates/agentic/semantic/                           @haitrr @luong-komorebi
 # The semantic surface (`oxy-api-semantic`: semantic, scan and pre-agg routes),
 # out of crates/app/src/server/api/{semantic,semantic_scan,preagg}.rs on
 # 2026-11-16 (#4155); uncovered until 2026-11-23. Tay's commits are the extraction.

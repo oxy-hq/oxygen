@@ -211,7 +211,7 @@ fn write_rollup(workspace: Uuid, root: &std::path::Path) -> CacheDirGuard {
 fn serve_with_rollups() -> Router {
     let preagg = PreaggCacheCtx {
         cache: Some(Arc::new(std::sync::RwLock::new(
-            agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
+            oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache::new(),
         ))),
         renewal_threshold_secs: Some(3600),
     };

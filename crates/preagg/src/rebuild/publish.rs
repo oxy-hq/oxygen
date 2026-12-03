@@ -19,7 +19,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use tokio::sync::OwnedMutexGuard;
 
 use super::staging::StagingFile;

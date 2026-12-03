@@ -1,4 +1,3 @@
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use axum::extract::Path;
 use axum::extract::{Query, State};
 use axum::{
@@ -8,6 +7,7 @@ use axum::{
 };
 use chrono::Utc;
 use entity::workspace_members::WorkspaceRole;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::{
     IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError,

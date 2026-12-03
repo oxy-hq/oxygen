@@ -14,7 +14,6 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::DatabaseConfig;
@@ -25,6 +24,7 @@ use oxy_airlayer_compat::engine::metric_tree_ops::{
     self, ExplainConfig, ExplainResult, OpportunityResult, QueryExecutor,
 };
 use oxy_airlayer_compat::engine::query::{QueryFilter, QueryRequest};
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_airlayer_compat::{MetricTreeRunner, MetricTreeRunnerError};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -40,9 +40,9 @@ use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
 use oxy_config::{scan_dir::ScanDir, workspace_source::WorkspaceConfig};
 
 /// The pre-aggregation short-circuit a runner or executor reads rollups
-/// through: `agentic_semantic::rollup_freshness`'s since domain S3-2,
+/// through: `oxy_airlayer_compat::query::rollup_freshness`'s since domain S3-2,
 /// re-exported here at its old path.
-pub use agentic_semantic::rollup_freshness::RunnerPreagg;
+pub use oxy_airlayer_compat::query::rollup_freshness::RunnerPreagg;
 
 /// Adapter that exposes Oxy's semantic-model + connector pool as a
 /// [`MetricTreeRunner`].
@@ -847,11 +847,11 @@ pub fn build_query_executor(
         // serve from DuckDB instead of the warehouse. Any failure falls through
         // silently to the warehouse path below.
         if let Some(ref preagg) = preagg_ctx
-            && let Some(agentic_semantic::compile::CompiledQuery::Preaggregation {
+            && let Some(oxy_airlayer_compat::query::compile::CompiledQuery::Preaggregation {
                 preagg_sql,
                 source,
                 ..
-            }) = agentic_semantic::compile::try_resolve_preagg(
+            }) = oxy_airlayer_compat::query::compile::try_resolve_preagg(
                 preagg,
                 request,
                 &sql,
@@ -1055,11 +1055,11 @@ pub fn build_drill_query_executor(
         // serve from DuckDB instead of the warehouse. Any failure falls through
         // silently to the warehouse path below.
         if let Some(ref preagg) = preagg_ctx
-            && let Some(agentic_semantic::compile::CompiledQuery::Preaggregation {
+            && let Some(oxy_airlayer_compat::query::compile::CompiledQuery::Preaggregation {
                 preagg_sql,
                 source,
                 ..
-            }) = agentic_semantic::compile::try_resolve_preagg(
+            }) = oxy_airlayer_compat::query::compile::try_resolve_preagg(
                 preagg,
                 request,
                 &sql,
@@ -1509,7 +1509,7 @@ fn is_seasonal_or_key_dim(name: &str) -> bool {
 /// callers log the error and fall back to the warehouse path.
 fn execute_preagg_and_convert(
     preagg_sql: &str,
-    source: &agentic_semantic::compile::PreaggSource,
+    source: &oxy_airlayer_compat::query::compile::PreaggSource,
 ) -> Result<Vec<Map<String, Value>>, String> {
     let json = agentic_connector::rollup::execute_preagg_sql(
         preagg_sql,
@@ -1720,7 +1720,7 @@ mod tests {
 
         let rows = execute_preagg_and_convert(
             &preagg_sql,
-            &agentic_semantic::compile::PreaggSource::Local(parquet_path.clone()),
+            &oxy_airlayer_compat::query::compile::PreaggSource::Local(parquet_path.clone()),
         )
         .expect("preagg convert should succeed");
 
@@ -1734,7 +1734,7 @@ mod tests {
     fn execute_preagg_and_convert_missing_file_returns_err() {
         let result = execute_preagg_and_convert(
             "SELECT 1",
-            &agentic_semantic::compile::PreaggSource::Local(std::path::PathBuf::from(
+            &oxy_airlayer_compat::query::compile::PreaggSource::Local(std::path::PathBuf::from(
                 "/nonexistent/path.parquet",
             )),
         );

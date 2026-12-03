@@ -1,9 +1,9 @@
 //! Compiling `query`'s `semantic` argument, with did-you-mean on bad names.
 
 use agentic_core::react::ToolFailure;
-use agentic_semantic::compile::compile_request_with_engine;
-use agentic_semantic::config::SemanticQueryConfig;
 use oxy_airlayer_compat::engine::query::QueryRequest;
+use oxy_airlayer_compat::query::compile::compile_request_with_engine;
+use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use serde_json::{Value, json};
 
 use super::query::closest;

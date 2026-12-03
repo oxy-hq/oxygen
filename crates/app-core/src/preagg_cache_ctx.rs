@@ -6,9 +6,9 @@
 
 use std::future::Future;
 
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_config::workspace_source::WorkspaceConfig;
 
 /// Layer-1 preagg cache + renewal threshold, attached by the workspace

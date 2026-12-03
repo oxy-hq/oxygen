@@ -18,7 +18,7 @@ use agentic_pipeline::platform::ProjectContext;
 use agentic_runtime::preview_names::scoped;
 use agentic_runtime::step_review::SqlReview;
 use agentic_runtime::workspace_host::{WorkspaceHost, WorkspaceReadError};
-use agentic_semantic::SemanticWorkspace;
+use oxy_airlayer_compat::query::SemanticWorkspace;
 use serde_json::{Value, json};
 
 use super::*;

@@ -22,7 +22,6 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 # `graph` and `cohort`: the cores compile semantic queries and answer with
 # airlayer's model and cohort types.
-agentic-semantic = { workspace = true }
 async-trait = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }

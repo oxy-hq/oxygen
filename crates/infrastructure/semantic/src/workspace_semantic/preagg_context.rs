@@ -1,5 +1,5 @@
 //! [`PreaggContext`] and [`BlobConfig`]: what the rollup short-circuit needs
-//! to find a rollup. Out of `agentic_semantic::compile` in domain R5, with the
+//! to find a rollup. Out of `oxy_airlayer_compat::query::compile` in domain R5, with the
 //! rest of the workspace's semantic contract, so the platform handle in
 //! `agentic-runtime` can name it; `agentic-semantic` re-exports both.
 
@@ -47,7 +47,7 @@ pub struct PreaggContext {
     /// only, which is correct for a single-node deployment and for any
     /// deployment with no blob bucket configured.
     pub blob: Option<BlobConfig>,
-    /// Decline a rollup `agentic_semantic::compile::check_and_seed_freshness` does not call fresh,
+    /// Decline a rollup `oxy_airlayer_compat::query::compile::check_and_seed_freshness` does not call fresh,
     /// instead of serving it while the rebuild catches up.
     ///
     /// **Know what the gate measures.** It is a *cold-cache* guard, not a lag

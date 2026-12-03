@@ -24,9 +24,9 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use agentic_semantic::compile::{CompiledQuery, resolve_and_compile_cached};
-use agentic_semantic::config::SemanticQueryConfig;
 use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile_cached};
+use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::{ResultFormat, SQLParams, SemanticQueryResponse, WithPorts, WithState};
@@ -580,7 +580,7 @@ pub async fn execute_semantic_query(
         workspace_manager.workspace_id,
         preagg_cache.clone(),
         renewal_threshold_secs,
-        agentic_semantic::rollup_freshness::RollupFreshness::ServeStale,
+        oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
     );
     // Keyed on what the scan actually READ, not on the pinned revision: this
     // node may hold a working copy and still be pinned to a revision. The

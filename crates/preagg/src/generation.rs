@@ -10,7 +10,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use crate::ledger as preagg_ledger;
 use crate::retract;

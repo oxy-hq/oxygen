@@ -11,8 +11,8 @@ use agentic_runtime::step_review::HttpReview;
 use agentic_runtime::workspace_host::{
     ContextRoot, IntegrationConfig, WorkspaceHost, WorkspaceReadError,
 };
-use agentic_semantic::SemanticWorkspace;
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::SemanticWorkspace;
 use oxy_config::model::IntegrationType;
 
 use super::{OxyProjectContext, validate_automation_ref_syntax};
@@ -38,7 +38,7 @@ impl ConnectorProvider for OxyProjectContext {
 impl SemanticWorkspace for OxyProjectContext {
     fn refresh_key_cache(
         &self,
-    ) -> Option<Arc<RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>> {
+    ) -> Option<Arc<RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>> {
         self.preagg_cache.clone()
     }
 
@@ -60,11 +60,11 @@ impl SemanticWorkspace for OxyProjectContext {
         Some((cache, self.workspace_manager().workspace_id()))
     }
 
-    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+    fn rollup_manifests(&self) -> Option<Arc<dyn oxy_airlayer_compat::query::RollupManifests>> {
         Some(Arc::new(crate::preagg_context::StateDirRollups))
     }
 
-    fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
+    fn preagg_blob(&self) -> Option<oxy_airlayer_compat::query::BlobConfig> {
         crate::preagg_context::blob_config()
     }
 

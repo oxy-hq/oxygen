@@ -20,9 +20,9 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_semantic::compile::PreaggContext;
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::compile::PreaggContext;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use super::AnalyticsSolver;
 use crate::llm::LlmClient;

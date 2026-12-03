@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use agentic_connector::{DatabaseConnector, PostgresConnector};
 use agentic_runtime::airway_request::StartAirwayRequest;
-use agentic_semantic::compile::{CompiledQuery, resolve_and_compile};
-use agentic_semantic::config::SemanticQueryConfig;
+use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile};
+use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -1881,7 +1881,7 @@ fn enforce_result_byte_cap(result: &serde_json::Value) -> Result<(), String> {
 /// function sees one row ceiling however the question was answered.
 async fn read_rollup(
     preagg_sql: &str,
-    source: &agentic_semantic::compile::PreaggSource,
+    source: &oxy_airlayer_compat::query::compile::PreaggSource,
     max_rows: usize,
 ) -> Result<serde_json::Value, String> {
     // The same wrap `/semantic-query` applies, called rather than copied: the

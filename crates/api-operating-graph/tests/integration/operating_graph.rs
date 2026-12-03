@@ -551,7 +551,7 @@ async fn a_bound_view_resolves_keys_to_places_and_scopes_a_query_to_reach() {
         saved_queries: None,
         metadata: None,
     };
-    let query = |members: &[&str]| -> agentic_semantic::config::SemanticQueryConfig {
+    let query = |members: &[&str]| -> oxy_airlayer_compat::query::config::SemanticQueryConfig {
         serde_json::from_value(serde_json::json!({ "topic": "sales", "measures": members }))
             .unwrap()
     };

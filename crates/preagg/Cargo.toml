@@ -13,7 +13,6 @@ edition.workspace = true
 # cycle emits (in the kernel since domain R1).
 agentic-core = { workspace = true }
 # `RefreshKeyCache`, the Layer-1 refresh-key cache a cycle threads through.
-agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 oxy-shared = { workspace = true }
 

@@ -26,7 +26,7 @@ use std::sync::{Arc, RwLock};
 
 use agentic_core::connector::{ConnectorProvider, DatabaseConnector, StringLiteral};
 use agentic_core::workspace_host::WorkspaceHost;
-use agentic_semantic::SemanticWorkspace;
+use oxy_airlayer_compat::query::SemanticWorkspace;
 
 use crate::refresh_key_cache::RefreshKeyCache;
 pub use crate::review::{HttpReview, SqlReview};
@@ -121,10 +121,10 @@ pub trait WorkspaceContext: Send + Sync {
 
     /// See [`SemanticWorkspace::rollup_manifests`]. No default, for the same
     /// reason.
-    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>>;
+    fn rollup_manifests(&self) -> Option<Arc<dyn oxy_airlayer_compat::query::RollupManifests>>;
 
     /// See [`SemanticWorkspace::preagg_blob`].
-    fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
+    fn preagg_blob(&self) -> Option<oxy_airlayer_compat::query::BlobConfig> {
         None
     }
 
@@ -144,8 +144,8 @@ pub trait WorkspaceContext: Send + Sync {
     }
 
     /// See [`SemanticWorkspace::preagg_context`].
-    fn preagg_context(&self) -> Option<agentic_semantic::PreaggContext> {
-        Some(agentic_semantic::PreaggContext {
+    fn preagg_context(&self) -> Option<oxy_airlayer_compat::query::PreaggContext> {
+        Some(oxy_airlayer_compat::query::PreaggContext {
             workspace_id: self.preagg_workspace_id()?,
             cache: self.refresh_key_cache()?,
             manifests: self.rollup_manifests()?,
@@ -252,11 +252,11 @@ where
         SemanticWorkspace::preagg_workspace_id(self)
     }
 
-    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+    fn rollup_manifests(&self) -> Option<Arc<dyn oxy_airlayer_compat::query::RollupManifests>> {
         SemanticWorkspace::rollup_manifests(self)
     }
 
-    fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
+    fn preagg_blob(&self) -> Option<oxy_airlayer_compat::query::BlobConfig> {
         SemanticWorkspace::preagg_blob(self)
     }
 
@@ -273,7 +273,7 @@ where
         SemanticWorkspace::semantic_engine_cache(self)
     }
 
-    fn preagg_context(&self) -> Option<agentic_semantic::PreaggContext> {
+    fn preagg_context(&self) -> Option<oxy_airlayer_compat::query::PreaggContext> {
         SemanticWorkspace::preagg_context(self)
     }
 

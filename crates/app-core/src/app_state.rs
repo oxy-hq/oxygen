@@ -34,7 +34,9 @@ pub struct AppState {
     /// worker is running (i.e. `startup_cwd` is non-empty). `None` in the
     /// internal API router and when no workspace path is configured.
     pub preagg_cache: Option<
-        std::sync::Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>,
+        std::sync::Arc<
+            std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>,
+        >,
     >,
     /// Renewal threshold (seconds) for the preagg refresh-key cache.
     /// Mirrors the worker's `pre_aggregations.refresh_worker.renewal_threshold`

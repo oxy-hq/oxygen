@@ -1,11 +1,13 @@
 //! The instance listing: a bounded scan of an entity's primary view, for the
 //! instance picker.
 
-use agentic_semantic::compile::{CompiledQuery, resolve_and_compile, resolve_and_compile_cached};
-use agentic_semantic::config::{
+use http::StatusCode;
+use oxy_airlayer_compat::query::compile::{
+    CompiledQuery, resolve_and_compile, resolve_and_compile_cached,
+};
+use oxy_airlayer_compat::query::config::{
     ScalarFilter, SemanticFilter, SemanticFilterType, SemanticOrder, SemanticQueryConfig,
 };
-use http::StatusCode;
 use oxy_config::workspace_source::WorkspaceSource;
 
 use super::GraphError;

@@ -22,8 +22,8 @@ use agentic_automation::ports::{RollupReadError, RollupReads};
 use agentic_connector::rollup::RollupSource;
 use agentic_core::connector::ExecutionResult;
 use agentic_core::hub_task::spawn_blocking_with_hub;
-use agentic_semantic::compile::{PreaggContext, PreaggSource};
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::compile::{PreaggContext, PreaggSource};
 use serde_json::Value;
 
 /// `source` in the engine's terms: the semantic crate and the connector crate
@@ -141,7 +141,7 @@ mod tests {
         );
         let blob = PreaggSource::Blob {
             uri: "s3://bucket/runtime/preagg/w/r.parquet".into(),
-            config: agentic_semantic::BlobConfig {
+            config: oxy_airlayer_compat::query::BlobConfig {
                 bucket: "bucket".into(),
                 region: Some("us-west-2".into()),
                 endpoint_url: Some("http://minio:9000".into()),

@@ -9,11 +9,11 @@
 
 use std::sync::Arc;
 
-use agentic_semantic::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
+use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use oxy_airlayer_compat::{LoadLayer, MetricTreeRunner, SemanticLayer};
 use oxy_config::scan_dir::ScanDir;
 use oxy_config::workspace_source::WorkspaceSource;
@@ -22,7 +22,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 // The one instance-scope rule, shared with the customer-app twins.
-pub use agentic_semantic::instance_scope::{baseline_scope_core, instance_scope_filters};
+pub use oxy_airlayer_compat::query::instance_scope::{baseline_scope_core, instance_scope_filters};
 
 /// The metric-executor port, as router state carries it.
 pub type Executors = Arc<dyn WorkspaceMetricExecutors>;
@@ -126,7 +126,9 @@ pub fn runner(
 /// The rollup short-circuit for a read surface: a rollup a cycle behind is a
 /// late point on a chart, never an assertion about the data.
 pub fn serve_stale(
-    cache: Option<Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>>,
+    cache: Option<
+        Arc<std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>,
+    >,
     renewal_threshold_secs: u64,
 ) -> RunnerPreagg {
     RunnerPreagg {
@@ -139,7 +141,9 @@ pub fn serve_stale(
 /// The rollup short-circuit for a run that persists what it computes (the
 /// anomaly scan and its explain): a stale rollup is declined, never served.
 pub fn require_fresh(
-    cache: Option<Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>>,
+    cache: Option<
+        Arc<std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>,
+    >,
     renewal_threshold_secs: u64,
 ) -> RunnerPreagg {
     RunnerPreagg {

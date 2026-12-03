@@ -221,11 +221,11 @@ pub struct ConditionBranch {
 
 // ── Semantic query config (re-exported from agentic-semantic) ──────────────
 //
-// These types now live in `agentic_semantic::config` so the analytics
+// These types now live in `oxy_airlayer_compat::query::config` so the analytics
 // domain can construct them without taking a dep on `agentic-automation`.
 // Re-exported here to keep existing call sites working.
 
-pub use agentic_semantic::config::{
+pub use oxy_airlayer_compat::query::config::{
     ArrayFilter, DateRangeFilter, ScalarFilter, SemanticFilter, SemanticFilterType, SemanticOrder,
     SemanticQueryConfig, TimeDimensionConfig, TimeGranularity,
 };

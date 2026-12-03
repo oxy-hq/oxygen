@@ -21,7 +21,7 @@ mod value;
 
 /// Where the Parquet a rollup SQL reads lives, as this module needs it.
 ///
-/// `agentic_semantic::compile::PreaggSource` in this crate's own terms: the
+/// `oxy_airlayer_compat::query::compile::PreaggSource` in this crate's own terms: the
 /// semantic crate is beside this one, so neither names the other, and the
 /// caller that holds a `PreaggSource` maps it. The blob arm carries only what
 /// the connection is prepared with; the `s3://` URI is already in the SQL.

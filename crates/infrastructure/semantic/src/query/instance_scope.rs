@@ -20,9 +20,9 @@
 /// that domain (depth E9c). Its signature is the projection's `ScopeFn`, which
 /// both projection surfaces pass this function as.
 pub fn baseline_scope_core(
-    layer: &oxy_airlayer_compat::SemanticLayer,
+    layer: &crate::SemanticLayer,
     instance: Option<(&str, &str)>,
-) -> Result<Vec<oxy_airlayer_compat::engine::query::QueryFilter>, String> {
+) -> Result<Vec<crate::engine::query::QueryFilter>, String> {
     let Some((entity, key)) = instance else {
         return Ok(Vec::new());
     };
@@ -56,12 +56,12 @@ pub fn baseline_scope_core(
 /// key column; several are zipped with the key columns in order. `None` means
 /// the entity has no primary view to pin.
 pub fn instance_scope_filters(
-    layer: &oxy_airlayer_compat::SemanticLayer,
+    layer: &crate::SemanticLayer,
     entity: &str,
     key: &str,
-) -> Option<Vec<oxy_airlayer_compat::engine::query::QueryFilter>> {
-    use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter};
-    use oxy_airlayer_compat::schema::models::EntityType;
+) -> Option<Vec<crate::engine::query::QueryFilter>> {
+    use crate::engine::query::{FilterOperator, QueryFilter};
+    use crate::schema::models::EntityType;
 
     let (view, primary) = layer.views.iter().find_map(|v| {
         v.entities

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, RwLock};
 
 use agentic_core::preagg_event::PreaggEvent;
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use crate::generation::{GenerationSweep, resolve_failed_rollup};
 use crate::rebuild::RebuildOutcome;
@@ -111,7 +111,7 @@ mod tests {
 
     use crate::ledger::RollupLedger;
     use agentic_core::preagg_event::PreaggEvent;
-    use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+    use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
     use super::RebuildTally;
     use crate::generation::GenerationSweep;

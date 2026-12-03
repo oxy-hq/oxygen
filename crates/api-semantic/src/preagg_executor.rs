@@ -22,8 +22,8 @@ use std::sync::{Arc, RwLock};
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;

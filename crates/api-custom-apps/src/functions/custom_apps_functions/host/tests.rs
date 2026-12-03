@@ -551,7 +551,7 @@ async fn read_rollup_shapes_the_result_like_the_warehouse_branch() {
     );
     let result = read_rollup(
         &sql,
-        &agentic_semantic::compile::PreaggSource::Local(path),
+        &oxy_airlayer_compat::query::compile::PreaggSource::Local(path),
         10,
     )
     .await
@@ -573,7 +573,7 @@ async fn read_rollup_caps_rows_and_flags_truncation() {
     );
     let result = read_rollup(
         &sql,
-        &agentic_semantic::compile::PreaggSource::Local(path),
+        &oxy_airlayer_compat::query::compile::PreaggSource::Local(path),
         2,
     )
     .await
@@ -590,7 +590,7 @@ async fn read_rollup_reports_a_missing_parquet_rather_than_zero_rows() {
     let missing = std::path::PathBuf::from("/nonexistent/rollup.parquet");
     let err = read_rollup(
         "SELECT 1",
-        &agentic_semantic::compile::PreaggSource::Local(missing),
+        &oxy_airlayer_compat::query::compile::PreaggSource::Local(missing),
         10,
     )
     .await

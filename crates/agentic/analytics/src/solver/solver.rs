@@ -451,14 +451,14 @@ impl AnalyticsSolver {
                 // and the metric-tree runner have always declined the same
                 // rows — and the status surface now reads "not built" rather
                 // than "cached", which points at the button that fixes it.
-                match agentic_semantic::compile::try_resolve_preagg(
+                match oxy_airlayer_compat::query::compile::try_resolve_preagg(
                     preagg,
                     request,
                     &sql,
                     "",
                     Some(self.catalog.live_rollups()),
                 ) {
-                    Some(agentic_semantic::compile::CompiledQuery::Preaggregation {
+                    Some(oxy_airlayer_compat::query::compile::CompiledQuery::Preaggregation {
                         preagg_sql,
                         source,
                         warehouse_sql,

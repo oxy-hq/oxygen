@@ -20,7 +20,7 @@
 //! **This module is the WRITE half only.** The manifest is small and is read
 //! back through [`fetch_manifest`], but a rollup Parquet is never fetched:
 //! DuckDB reads it in place over `httpfs` from an `s3://` URI
-//! (`agentic_semantic::compile::PreaggSource::Blob`), which skips the download,
+//! (`oxy_airlayer_compat::query::compile::PreaggSource::Blob`), which skips the download,
 //! the staging file, and the local copy entirely, and lets DuckDB push
 //! projections and filters into the scan. [`parquet_key`] is public so the
 //! read side can address the same object.

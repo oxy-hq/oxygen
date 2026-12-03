@@ -13,6 +13,8 @@ publish.workspace = true
 airlayer = { workspace = true, features = ["exec-duckdb"] }
 async-trait = { workspace = true }   # `MetricTreeRunner`, `AnomalyStore`
 chrono = { workspace = true }        # `metric_tree_series`: the bucket dates and the timezone pad/trim
+# `query::compile`: relative date filters ("7 days ago"), out of agentic-semantic (V3-b).
+chrono-english = { workspace = true }
 # `request_caches`: the request extension the semantic caches ride in (domain S3).
 http = { workspace = true }
 lru = { workspace = true }

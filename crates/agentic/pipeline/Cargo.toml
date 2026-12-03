@@ -25,7 +25,6 @@ agentic-runtime = { workspace = true }
 # `platform::*` (depth agentic-4, A1).
 # `MetricWorkspace`, the metric piece the `ProjectContext` blanket impl
 # forwards to (depth E6).
-agentic-semantic = { workspace = true }
 agentic-automation = { workspace = true }
 # `DatabaseConfig` and the engine cache, in `PlatformAsWorkspace`'s forwarding
 # of the semantic piece.

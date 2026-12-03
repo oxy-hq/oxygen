@@ -4,7 +4,7 @@
 //! One of the three pieces `agentic_automation::WorkspaceContext` is made of,
 //! each in the crate that owns its types: [`WorkspaceHost`] here,
 //! `agentic_connector::ConnectorProvider` and
-//! `agentic_semantic::SemanticWorkspace`. A host (`oxy-workspace-runtime`)
+//! `oxy_airlayer_compat::query::SemanticWorkspace`. A host (`oxy-workspace-runtime`)
 //! implements the three pieces and gets `WorkspaceContext` from
 //! automation's blanket impl, so it does not depend on the automation domain
 //! (depth E7). `agentic-automation` re-exports the types below at their old
@@ -191,7 +191,7 @@ impl ContextRoot {
     /// Which layer source this root represents: `Some(revision)` for a
     /// materialised compiled revision, `None` for a working copy.
     ///
-    /// This is the bit `agentic_semantic::SemanticWorkspace::semantic_engine_cache` deliberately
+    /// This is the bit `oxy_airlayer_compat::query::SemanticWorkspace::semantic_engine_cache` deliberately
     /// does NOT hand out — its doc says the source "only the caller knows,
     /// because it depends on the path that caller scans". This accessor is how
     /// the caller knows: it scanned *this* root, so this root reports the

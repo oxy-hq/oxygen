@@ -51,7 +51,7 @@ pub use crate::connector::{
 /// [`ProjectContext`] and
 /// (for the automation runner) the three pieces of automation's
 /// `WorkspaceContext` ([`agentic_connector::ConnectorProvider`],
-/// [`agentic_semantic::SemanticWorkspace`],
+/// [`oxy_airlayer_compat::query::SemanticWorkspace`],
 /// [`agentic_runtime::workspace_host::WorkspaceHost`]).
 ///
 /// Built connectors are cached via a [`tokio::sync::OnceCell`] so the automation
@@ -85,7 +85,8 @@ pub struct OxyProjectContext {
     /// Shared Layer-1 refresh-key cache. The same Arc is held by the
     /// background preagg worker so both layers observe each other's writes.
     /// `None` in CLI, tests, and builder contexts (no background worker).
-    preagg_cache: Option<Arc<RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>>,
+    preagg_cache:
+        Option<Arc<RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>>,
     /// Renewal threshold (seconds) for the preagg refresh-key freshness
     /// check on the query read-path. Mirrors the worker's
     /// `pre_aggregations.refresh_worker.renewal_threshold` so operators who
@@ -247,7 +248,7 @@ impl OxyProjectContext {
     /// observe each other's inserts and invalidations.
     pub fn with_preagg_cache(
         mut self,
-        cache: Arc<RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>,
+        cache: Arc<RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>,
     ) -> Self {
         self.preagg_cache = Some(cache);
         self

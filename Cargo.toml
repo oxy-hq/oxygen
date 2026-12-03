@@ -88,7 +88,6 @@ members = [
   "crates/agentic/http",
   "crates/agentic/pipeline",
   "crates/agentic/runtime",
-  "crates/agentic/semantic",
   "crates/agentic/automation",
   "crates/airform",
   "crates/airhouse",
@@ -126,7 +125,6 @@ agentic-http = { path = "crates/agentic/http" }
 agentic-llm = { path = "crates/agentic/llm" }
 agentic-pipeline = { path = "crates/agentic/pipeline" }
 agentic-runtime = { path = "crates/agentic/runtime" }
-agentic-semantic = { path = "crates/agentic/semantic" }
 agentic-automation = { path = "crates/agentic/automation" }
 airhouse = { path = "crates/airhouse" }
 entity = { path = "crates/entity" }

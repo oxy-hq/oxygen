@@ -14,7 +14,6 @@ duckdb-test = ["dep:duckdb"]
 [dependencies]
 # `agentic_core::connector`: the warehouse connector contract (domain wave R3).
 agentic-core = { workspace = true }
-agentic-semantic = { workspace = true }
 sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
 oxy-migration-tolerance = { workspace = true }

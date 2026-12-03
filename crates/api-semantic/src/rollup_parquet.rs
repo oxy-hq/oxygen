@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use agentic_core::result::QueryResult;
-use agentic_semantic::error::SemanticError;
+use oxy_airlayer_compat::query::error::SemanticError;
 use oxy_preagg::warehouse::RollupParquetWriter;
 
 /// Stateless: each write opens its own bounded in-memory DuckDB.

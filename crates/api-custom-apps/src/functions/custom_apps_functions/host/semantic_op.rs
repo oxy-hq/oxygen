@@ -6,7 +6,7 @@
 //! (`preagg_context`) reads the pin from the task to stand aside for a
 //! branch's model.
 
-use agentic_semantic::compile::PreaggContext;
+use oxy_airlayer_compat::query::compile::PreaggContext;
 
 use super::*;
 

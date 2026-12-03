@@ -183,7 +183,7 @@ pub enum SolutionPayload {
     /// still surfaces the logical query, not the local rewrite.
     Preaggregation {
         preagg_sql: String,
-        source: agentic_semantic::compile::PreaggSource,
+        source: oxy_airlayer_compat::query::compile::PreaggSource,
         warehouse_sql: String,
     },
 }

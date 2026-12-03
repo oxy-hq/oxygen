@@ -6,8 +6,8 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_semantic::SemanticWorkspace;
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::SemanticWorkspace;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use crate::test_support::host;
 

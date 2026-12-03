@@ -36,9 +36,9 @@ mod workspace_forwarding_tests;
 // `agentic_connector::rollup` since domain R6, which a step reaches through
 // `ports::RollupReads`.
 /// The rollup-manifest port a host hands the compile (domain R6 part 2).
-pub use agentic_semantic::RollupManifests;
-pub use agentic_semantic::compile as semantic;
-pub use agentic_semantic::refresh_key_cache;
+pub use oxy_airlayer_compat::query::RollupManifests;
+pub use oxy_airlayer_compat::query::compile as semantic;
+pub use oxy_airlayer_compat::query::refresh_key_cache;
 
 pub use airway_admission::AirwayAdmissionResolver;
 pub use completion_policy::{AutomationCompletionPolicy, AutomationDelegationResolver};

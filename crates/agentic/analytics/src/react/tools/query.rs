@@ -17,9 +17,9 @@ use agentic_core::events::Event;
 use agentic_core::react::{Artifact, Effect, Tool, ToolCx, ToolFailure, ToolReply};
 use agentic_core::result::CellValue;
 use agentic_core::tools::ToolDef;
-use agentic_semantic::config::SemanticQueryConfig;
 use async_trait::async_trait;
 use oxy_airlayer_compat::engine::query::QueryRequest;
+use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use serde_json::{Value, json};
 
 use super::rollup::Rollups;

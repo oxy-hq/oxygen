@@ -16,7 +16,6 @@ edition.workspace = true
 # (domain S3-2).
 oxy-workspace-request = { workspace = true }
 # The rollup short-circuit and the instance-scope rule (domain S3-2).
-agentic-semantic = { workspace = true }
 # `CompileHost`, the compile ports `ScanInputs` resolves through.
 oxy-compile = { workspace = true }
 # No oxy-app dependency (decompose R1, 2026-11-23): the platform runtime comes

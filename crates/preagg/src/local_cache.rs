@@ -3,7 +3,7 @@
 //!
 //! Up from `agentic_semantic::preagg` in domain R6: this crate is the only
 //! one that writes the cache, and the semantic compile keeps no file IO. Its
-//! read of the manifest goes through `agentic_semantic::RollupManifests`,
+//! read of the manifest goes through `oxy_airlayer_compat::query::RollupManifests`,
 //! whose adapter is `oxy_workspace_runtime::preagg_context::StateDirRollups`
 //! (domain R6 part 2): that crate builds every `PreaggContext`, and it cannot
 //! name this one (both are tier 2), so the reader and this writer agree on the
@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use agentic_semantic::error::SemanticError;
+use oxy_airlayer_compat::query::error::SemanticError;
 
 /// Atomically rename `temp_path` → `final_path`.
 ///

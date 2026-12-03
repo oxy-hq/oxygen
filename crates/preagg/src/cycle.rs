@@ -13,7 +13,7 @@ use std::sync::{Arc, RwLock};
 use agentic_core::connector::ConnectorProvider;
 use agentic_core::delegation::TaskOutcome;
 use agentic_core::preagg_event::PreaggEvent;
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;

@@ -1,9 +1,9 @@
 //! The measure breakdown: one instance's measure decomposed along the metric
 //! tree, valued per node and streamed.
 
-use agentic_semantic::config::SemanticQueryConfig;
 use futures::stream::{FuturesUnordered, StreamExt as _};
 use http::StatusCode;
+use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use oxy_config::workspace_source::WorkspaceSource;
 
 use super::GraphError;
@@ -93,7 +93,7 @@ pub async fn measure_breakdown_core(
         };
         cfgs.iter()
             .map(|cfg| {
-                agentic_semantic::compile_with_engine(&engine, cfg)
+                oxy_airlayer_compat::query::compile_with_engine(&engine, cfg)
                     .map_err(|e| {
                         tracing::warn!(error = %e, "measure-breakdown: SQL compile failed");
                     })

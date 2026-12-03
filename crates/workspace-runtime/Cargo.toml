@@ -43,7 +43,6 @@ sqlparser = { workspace = true, features = ["visitor"] }
 # `metric_tree_runner`: the refresh-key cache the preagg short-circuit reads.
 # `SemanticWorkspace`, the semantic piece of `WorkspaceContext`.
 # `metric_sink`: the `AnalyticsMetricSink` port it fills (depth E6).
-agentic-semantic = { workspace = true }
 entity = { workspace = true }
 # The workspace ports this crate reads a workspace through (depth G5a), the
 # opener it opens one with (G5b), and the config types (`model`, `artifacts`,

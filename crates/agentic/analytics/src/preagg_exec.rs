@@ -19,8 +19,8 @@ use std::sync::Arc;
 
 use agentic_core::connector::{ColumnStats, ExecutionResult, ResultSummary};
 use agentic_core::result::{QueryResult, QueryRow};
-use agentic_semantic::compile::{PreaggContext, PreaggSource};
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::compile::{PreaggContext, PreaggSource};
 
 /// A rollup that covers one query: the DuckDB SQL and the Parquet it reads.
 #[derive(Debug, Clone)]
@@ -180,7 +180,7 @@ mod tests {
 pub(crate) mod test_rollups {
     use std::path::PathBuf;
 
-    use agentic_semantic::RollupManifests;
+    use oxy_airlayer_compat::query::RollupManifests;
 
     pub(crate) struct StateDirRollups;
 

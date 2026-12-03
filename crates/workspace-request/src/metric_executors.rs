@@ -16,10 +16,10 @@
 
 use std::sync::Arc;
 
-use agentic_semantic::rollup_freshness::RunnerPreagg;
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::{QueryExecutor, SharedLayer};
+use oxy_airlayer_compat::query::rollup_freshness::RunnerPreagg;
 use oxy_airlayer_compat::{
     DatabaseConfig, DatasourceDialectMap, MetricTreeRunner, SemanticEngine, SemanticEngineCache,
     SemanticLayer,

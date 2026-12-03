@@ -75,8 +75,9 @@ impl FromRef<AppState> for RuntimePorts {
 /// semantic or analytics context hands it.
 #[derive(Clone)]
 pub struct SemanticCaches {
-    pub preagg_cache:
-        Option<Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>>,
+    pub preagg_cache: Option<
+        Arc<std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>,
+    >,
     pub preagg_renewal_threshold_secs: Option<u64>,
     pub semantic_layer_cache: Arc<SemanticLayerCache>,
     pub semantic_engine_cache: Arc<SemanticEngineCache>,

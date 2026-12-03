@@ -41,7 +41,6 @@ airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-pipeline = { workspace = true }      # the harness
-agentic-semantic = { workspace = true }      # operating_graph: the binding's semantic-layer fixture
 oxy-airlayer-compat = { workspace = true }   # operating_graph: the same fixture's schema types
 oxy-cameras = { workspace = true }
 tempfile = { workspace = true }

@@ -11,24 +11,24 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use chrono::{Local, NaiveDate};
-use oxy_airlayer_compat::engine::query::{
+use crate::engine::query::{
     FilterOperator, OrderBy, QueryFilter, QueryRequest, TimeDimensionQuery,
 };
-use oxy_airlayer_compat::schema::models::TopicFilterType;
+use crate::schema::models::TopicFilterType;
+use chrono::{Local, NaiveDate};
 use serde_json::Value as JsonValue;
 
-use oxy_airlayer_compat::{request_dialect, substitute_params};
+use crate::{request_dialect, substitute_params};
 
-use crate::config::{SemanticFilterType, SemanticQueryConfig, TimeGranularity};
-use crate::error::SemanticError;
-use crate::refresh_key_cache::RefreshKeyCache;
+use crate::query::config::{SemanticFilterType, SemanticQueryConfig, TimeGranularity};
+use crate::query::error::SemanticError;
+use crate::query::refresh_key_cache::RefreshKeyCache;
 
-/// The rollup short-circuit's context: `oxy_airlayer_compat::workspace_semantic`'s
+/// The rollup short-circuit's context: `crate::workspace_semantic`'s
 /// since domain R5, re-exported at its old path.
-pub use oxy_airlayer_compat::workspace_semantic::{BlobConfig, PreaggContext};
+pub use crate::workspace_semantic::{BlobConfig, PreaggContext};
 
-pub use crate::engine_compile::{compile_request_with_engine, compile_with_engine};
+pub use crate::query::engine_compile::{compile_request_with_engine, compile_with_engine};
 
 // Public types
 
@@ -103,7 +103,7 @@ impl PreaggSource {
 /// `oxy_shared::state_dir::airlayer_cache_key`, the workspace id;
 /// `oxy_workspace_runtime::preagg_context`'s tests hold the two equal. A free
 /// function since domain R5, when [`PreaggContext`] moved to
-/// `oxy_airlayer_compat::workspace_semantic`.
+/// `crate::workspace_semantic`.
 fn blob_key(preagg: &PreaggContext, file_name: &str) -> String {
     format!("runtime/preagg/{}/{}", preagg.workspace_id, file_name)
 }
@@ -120,12 +120,12 @@ fn blob_key(preagg: &PreaggContext, file_name: &str) -> String {
 /// anything else that can load one — a compiled revision held in memory, which
 /// is what a stateless node with no working copy reads. It is deliberately NOT
 /// the pre-aggregation cache key; that is `PreaggContext::workspace_id`.
-pub fn resolve_and_compile<L: oxy_airlayer_compat::LoadLayer + ?Sized>(
+pub fn resolve_and_compile<L: crate::LoadLayer + ?Sized>(
     scan: &L,
-    databases: &[oxy_airlayer_compat::DatabaseConfig],
+    databases: &[crate::DatabaseConfig],
     task: &SemanticQueryConfig,
     preagg: Option<&PreaggContext>,
-    pre_loaded_layer: Option<oxy_airlayer_compat::SemanticLayer>,
+    pre_loaded_layer: Option<crate::SemanticLayer>,
 ) -> Result<CompiledQuery, SemanticError> {
     let engine = load_and_build(scan, databases, pre_loaded_layer)?;
     compile_against(&engine, task, preagg)
@@ -141,25 +141,25 @@ pub fn resolve_and_compile<L: oxy_airlayer_compat::LoadLayer + ?Sized>(
 ///
 /// `key` must describe the engine, not just the workspace: two callers on the
 /// same workspace reading different layer SOURCES, or deriving dialects
-/// differently, need different entries. See `oxy_airlayer_compat::EngineKey`.
+/// differently, need different entries. See `crate::EngineKey`.
 ///
 /// Note `pre_loaded_layer` is consumed only on a miss. That is safe because
 /// the caller compiles against the returned engine, never against its own
 /// copy of the layer — see `compile_against`, which reads
 /// `engine.semantic_layer()`.
-pub fn resolve_and_compile_cached<L: oxy_airlayer_compat::LoadLayer + ?Sized>(
-    cache: &oxy_airlayer_compat::SemanticEngineCache,
-    key: oxy_airlayer_compat::EngineKey,
+pub fn resolve_and_compile_cached<L: crate::LoadLayer + ?Sized>(
+    cache: &crate::SemanticEngineCache,
+    key: crate::EngineKey,
     scan: &L,
-    databases: &[oxy_airlayer_compat::DatabaseConfig],
+    databases: &[crate::DatabaseConfig],
     task: &SemanticQueryConfig,
     preagg: Option<&PreaggContext>,
-    pre_loaded_layer: Option<oxy_airlayer_compat::SemanticLayer>,
+    pre_loaded_layer: Option<crate::SemanticLayer>,
 ) -> Result<CompiledQuery, SemanticError> {
     let engine = cache
         .get_or_build(key, || {
             load_and_build(scan, databases, pre_loaded_layer)
-                .map_err(|e| oxy_airlayer_compat::SemanticError::Engine(e.to_string()))
+                .map_err(|e| crate::SemanticError::Engine(e.to_string()))
         })
         .map_err(|e| SemanticError::Runtime(format!("semantic engine error: {e}")))?;
     compile_against(&engine, task, preagg)
@@ -167,14 +167,14 @@ pub fn resolve_and_compile_cached<L: oxy_airlayer_compat::LoadLayer + ?Sized>(
 
 /// Parse the layer (unless the caller pre-loaded it), then build the engine.
 ///
-/// The engine build itself is `oxy_airlayer_compat::build_engine`, which owns
+/// The engine build itself is `crate::build_engine`, which owns
 /// deriving the dialect map from the same database list — doing that here
 /// separately is how the call sites drifted apart before #3034.
-fn load_and_build<L: oxy_airlayer_compat::LoadLayer + ?Sized>(
+fn load_and_build<L: crate::LoadLayer + ?Sized>(
     scan: &L,
-    databases: &[oxy_airlayer_compat::DatabaseConfig],
-    pre_loaded_layer: Option<oxy_airlayer_compat::SemanticLayer>,
-) -> Result<oxy_airlayer_compat::SemanticEngine, SemanticError> {
+    databases: &[crate::DatabaseConfig],
+    pre_loaded_layer: Option<crate::SemanticLayer>,
+) -> Result<crate::SemanticEngine, SemanticError> {
     // Use the caller-supplied layer when available (avoids re-reading the
     // workspace from disk on hot paths). Fall back to the canonical
     // shim-based discovery + parse when not provided.
@@ -184,7 +184,7 @@ fn load_and_build<L: oxy_airlayer_compat::LoadLayer + ?Sized>(
             .load_layer()
             .map_err(|e| SemanticError::Runtime(format!("semantic engine error: {e}")))?,
     };
-    oxy_airlayer_compat::build_engine(layer, databases)
+    crate::build_engine(layer, databases)
         .map_err(|e| SemanticError::Runtime(format!("semantic engine error: {e}")))
 }
 
@@ -192,7 +192,7 @@ fn load_and_build<L: oxy_airlayer_compat::LoadLayer + ?Sized>(
 /// pre-aggregation cache — everything both entry points do once they hold an
 /// engine.
 fn compile_against(
-    engine: &oxy_airlayer_compat::SemanticEngine,
+    engine: &crate::SemanticEngine,
     task: &SemanticQueryConfig,
     preagg: Option<&PreaggContext>,
 ) -> Result<CompiledQuery, SemanticError> {
@@ -201,7 +201,7 @@ fn compile_against(
     let topic = resolve_topic(semantic_layer, task)?;
 
     // Get database from views.
-    let views: Vec<&oxy_airlayer_compat::View> = semantic_layer
+    let views: Vec<&crate::View> = semantic_layer
         .views
         .iter()
         .filter(|v| topic.views.contains(&v.name))
@@ -236,8 +236,8 @@ fn compile_against(
     );
 
     // Check local Parquet cache with freshness validation (Layer 1).
-    let live: Vec<&oxy_airlayer_compat::View> = semantic_layer.views.iter().collect();
-    let live = oxy_airlayer_compat::live_rollups_or_decline(&live);
+    let live: Vec<&crate::View> = semantic_layer.views.iter().collect();
+    let live = crate::live_rollups_or_decline(&live);
     if let Some(preagg) = preagg
         && let Some(local) = try_resolve_preagg(preagg, &request, &sql, &database_name, Some(&live))
     {
@@ -262,7 +262,7 @@ fn compile_against(
 /// tiers answer, since it is the same object and the same SQL.
 ///
 /// `live` is the set of rollups the loaded schema still declares, from
-/// [`oxy_airlayer_compat::preagg::live_rollups`]. A manifest row absent from it describes
+/// [`crate::preagg::live_rollups`]. A manifest row absent from it describes
 /// a rollup nobody asks for any more — a measure renamed, a `pre_aggregation:`
 /// block deleted — and is declined rather than served, since the Parquet
 /// beside it still holds the old definition's numbers. Pass `None` only where
@@ -273,12 +273,12 @@ pub fn try_resolve_preagg(
     request: &QueryRequest,
     warehouse_sql: &str,
     warehouse_database: &str,
-    live: Option<&oxy_airlayer_compat::preagg::LiveRollups>,
+    live: Option<&crate::preagg::LiveRollups>,
 ) -> Option<CompiledQuery> {
     // No manifest (or one that does not parse) is no rollup: the warehouse.
     let manifest = preagg.manifests.manifest(preagg.workspace_id)?;
 
-    let entry = oxy_airlayer_compat::preagg::check_coverage(request, &manifest.rollups, live)?;
+    let entry = crate::preagg::check_coverage(request, &manifest.rollups, live)?;
     let is_fresh = check_and_seed_freshness(
         &preagg.cache,
         &entry.rollup_hash,
@@ -306,8 +306,7 @@ pub fn try_resolve_preagg(
     // `generate_reagg_sql` takes the FROM clause as a string, so the same
     // request produces the same projection, grouping and re-aggregation for
     // either tier — only the source differs.
-    let preagg_sql =
-        oxy_airlayer_compat::preagg::generate_reagg_sql(request, entry, &from_clause(&source));
+    let preagg_sql = crate::preagg::generate_reagg_sql(request, entry, &from_clause(&source));
     if source.is_remote() {
         tracing::debug!(
             rollup_hash = %entry.rollup_hash,
@@ -345,10 +344,13 @@ fn from_clause(source: &PreaggSource) -> String {
     match source {
         PreaggSource::Local(path) => format!(
             "read_parquet('{}')",
-            crate::sql_escape::escape_string(&path.to_string_lossy())
+            crate::query::sql_escape::escape_string(&path.to_string_lossy())
         ),
         PreaggSource::Blob { uri, .. } => {
-            format!("read_parquet('{}')", crate::sql_escape::escape_string(uri))
+            format!(
+                "read_parquet('{}')",
+                crate::query::sql_escape::escape_string(uri)
+            )
         }
     }
 }
@@ -386,16 +388,16 @@ pub fn check_and_seed_freshness(
 }
 
 /// Get the database (datasource) name from the first view that has one.
-pub fn get_database_from_views(views: &[oxy_airlayer_compat::View]) -> Option<String> {
+pub fn get_database_from_views(views: &[crate::View]) -> Option<String> {
     views.iter().find_map(|v| v.datasource.clone())
 }
 
 // Internal: topic resolution
 
 pub(crate) fn resolve_topic(
-    semantic_layer: &oxy_airlayer_compat::SemanticLayer,
+    semantic_layer: &crate::SemanticLayer,
     task: &SemanticQueryConfig,
-) -> Result<oxy_airlayer_compat::Topic, SemanticError> {
+) -> Result<crate::Topic, SemanticError> {
     let empty = Vec::new();
     let topics = semantic_layer.topics.as_ref().unwrap_or(&empty);
 
@@ -433,7 +435,7 @@ pub(crate) fn resolve_topic(
                 "No dimensions or measures specified".to_string(),
             ));
         }
-        Ok(oxy_airlayer_compat::Topic {
+        Ok(crate::Topic {
             name: "adhoc_query".to_string(),
             description: Some("Ad-hoc query inferred from views".to_string()),
             views: view_names.into_iter().collect(),
@@ -447,8 +449,8 @@ pub(crate) fn resolve_topic(
 
 // Internal: date field tracking
 
-pub(crate) fn collect_date_fields(views: &[&oxy_airlayer_compat::View]) -> HashSet<String> {
-    use oxy_airlayer_compat::schema::models::DimensionType;
+pub(crate) fn collect_date_fields(views: &[&crate::View]) -> HashSet<String> {
+    use crate::schema::models::DimensionType;
     let mut date_fields = HashSet::new();
     for view in views {
         for dim in &view.dimensions {
@@ -483,7 +485,7 @@ pub(crate) fn build_query_request(
     task: &SemanticQueryConfig,
     topic_name: &str,
     base_view: Option<&String>,
-    default_filters: Option<&Vec<oxy_airlayer_compat::schema::models::TopicFilter>>,
+    default_filters: Option<&Vec<crate::schema::models::TopicFilter>>,
     date_fields: &HashSet<String>,
 ) -> Result<QueryRequest, SemanticError> {
     let mut filters = Vec::new();
@@ -744,7 +746,7 @@ mod tests {
     #[test]
     fn test_get_database_from_views() {
         let views = vec![
-            oxy_airlayer_compat::View {
+            crate::View {
                 name: "v1".into(),
                 description: None,
                 label: None,
@@ -760,7 +762,7 @@ mod tests {
                 refresh_key: None,
                 meta: None,
             },
-            oxy_airlayer_compat::View {
+            crate::View {
                 name: "v2".into(),
                 description: None,
                 label: None,
@@ -815,7 +817,7 @@ mod tests {
     /// tail cleanup only runs on the happy path; a failing assertion unwinds
     /// past it and leaves debris behind, so the cleanup is a `Drop` instead.
     ///
-    /// [`DirManifests`]: crate::rollup_manifests::test_rollups::DirManifests
+    /// [`DirManifests`]: crate::query::rollup_manifests::test_rollups::DirManifests
     struct ScratchCache {
         workspace_id: uuid::Uuid,
         dir: std::path::PathBuf,
@@ -826,7 +828,7 @@ mod tests {
             let workspace_id = uuid::Uuid::new_v4();
             Self {
                 workspace_id,
-                dir: crate::rollup_manifests::test_rollups::cache_dir(workspace_id),
+                dir: crate::query::rollup_manifests::test_rollups::cache_dir(workspace_id),
             }
         }
     }
@@ -841,7 +843,7 @@ mod tests {
         PreaggContext {
             workspace_id,
             cache: Arc::new(RwLock::new(RefreshKeyCache::new())),
-            manifests: Arc::new(crate::rollup_manifests::test_rollups::DirManifests),
+            manifests: Arc::new(crate::query::rollup_manifests::test_rollups::DirManifests),
             renewal_threshold_secs: 120,
             blob,
             // These tests exercise source resolution and SQL generation, not

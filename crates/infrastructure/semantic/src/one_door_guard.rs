@@ -23,19 +23,23 @@ use std::path::{Path, PathBuf};
 
 /// The calls that build an engine from scratch.
 ///
-/// Two spellings, because #3034 made `oxy_airlayer_compat::build_engine` the
-/// canonical one but a few sites still reach for the raw airlayer constructor.
-/// Both are "an engine built outside the cache", which is what this polices.
+/// Three spellings, because #3034 made `oxy_airlayer_compat::build_engine` the
+/// canonical one but a few sites still reach for the raw airlayer constructor,
+/// and this crate's own modules name it `crate::build_engine` (the query
+/// compile has since V3-b folded agentic-semantic in). All are "an engine
+/// built outside the cache", which is what this polices.
 ///
 /// The qualified path matters: `agentic-analytics` has its own unrelated
 /// `build_engine` that constructs a VENDOR engine (Cube et al.), and a bare
-/// substring would report it as an offender forever.
+/// substring would report it as an offender forever. It calls it bare, so the
+/// `crate::` spelling does not claim it either.
 const RAW_BUILDS: &[&str] = &[
     "oxy_airlayer_compat::build_engine(",
+    "crate::build_engine(",
     "SemanticEngine::from_semantic_layer",
 ];
 
-/// Whether `text` constructs an engine by either spelling.
+/// Whether `text` constructs an engine by any of those spellings.
 fn builds_an_engine(text: &str) -> bool {
     RAW_BUILDS.iter().any(|pat| text.contains(pat))
 }
@@ -60,10 +64,10 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ── 1. The door ─────────────────────────────────────────────────────────
     (
-        "crates/agentic/semantic/src/compile.rs",
+        "crates/infrastructure/semantic/src/query/compile.rs",
         "`load_and_build`, the builder both `resolve_and_compile` and \
          `resolve_and_compile_cached` hand to the cache. It parses the layer \
-         and defers the engine build itself to `oxy_airlayer_compat`.",
+         and defers the engine build itself to this crate's `build_engine`.",
     ),
     (
         "crates/workspace-request/src/semantic_caches.rs",
@@ -293,14 +297,14 @@ fn the_scan_actually_sees_the_repo() {
     assert!(
         files
             .iter()
-            .any(|(p, _)| p == "crates/agentic/semantic/src/compile.rs"),
+            .any(|(p, _)| p == "crates/infrastructure/semantic/src/query/compile.rs"),
         "a known engine-building file is missing from the scan",
     );
     // Stripping must not eat the file: `compile.rs` builds an engine outside
     // any test module, so its code must survive `code_only`.
     let (_, compile_rs) = files
         .iter()
-        .find(|(p, _)| p == "crates/agentic/semantic/src/compile.rs")
+        .find(|(p, _)| p == "crates/infrastructure/semantic/src/query/compile.rs")
         .expect("checked above");
     assert!(
         builds_an_engine(compile_rs),

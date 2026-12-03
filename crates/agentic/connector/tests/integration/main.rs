@@ -16,6 +16,7 @@ mod mysql_tests;
 mod postgres_schema_tests;
 mod postgres_tests;
 mod postgres_tx_tests;
+mod preagg_equivalence_tests;
 mod read_only_backstop;
 
 /// Built without `mysql`, `mysql_tests` compiles out entirely. Where

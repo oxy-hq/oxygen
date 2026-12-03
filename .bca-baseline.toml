@@ -2503,19 +2503,19 @@ metric = "abc"
 value = 43.69210454990696
 
 [[entry]]
-path = "crates/agentic/semantic/src/compile.rs"
+path = "crates/infrastructure/semantic/src/query/compile.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 784.0
 
 [[entry]]
-path = "crates/agentic/semantic/src/compile.rs"
+path = "crates/infrastructure/semantic/src/query/compile.rs"
 qualified = "resolve_and_compile_cached"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/agentic/semantic/src/compile.rs"
+path = "crates/infrastructure/semantic/src/query/compile.rs"
 qualified = "resolve_topic"
 metric = "cognitive"
 value = 19.0

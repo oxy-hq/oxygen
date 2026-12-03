@@ -51,7 +51,6 @@ agentic-automation = { workspace = true }
 # domain R5): the ask's start, check, seed and drive (`AnalyticsRuns`), the
 # automation run's (`AutomationRuns`).
 agentic-runtime = { workspace = true }
-agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }   # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through, and the tree's pure ops
 async-trait = { workspace = true }
 futures = { workspace = true }

@@ -18,15 +18,51 @@
 //! is wrong — so a rollup that stored them naively would disagree with the
 //! warehouse exactly here.
 
-#![cfg(test)]
+//!
+//! It lived beside the compile in `agentic-semantic` until V3-b folded that
+//! crate into `oxy-airlayer-compat` (2026-12-03). A kernel crate dev-depending
+//! on `agentic-connector` would build itself twice to run it, so it moved here,
+//! beside the rollup reads it executes through.
+#![cfg(feature = "duckdb")]
 
+use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
 use oxy_airlayer_compat::Dialect;
 use oxy_airlayer_compat::engine::query::QueryRequest;
+use oxy_airlayer_compat::query::compile::{
+    BlobConfig, CompiledQuery, PreaggContext, PreaggSource, try_resolve_preagg,
+};
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::rollup_manifests::RollupManifests;
 
-use crate::compile::{BlobConfig, CompiledQuery, PreaggContext, PreaggSource, try_resolve_preagg};
-use crate::refresh_key_cache::RefreshKeyCache;
+/// Where these tests write one workspace's manifest and Parquet.
+fn cache_dir(workspace_id: uuid::Uuid) -> PathBuf {
+    std::env::temp_dir()
+        .join("preagg-equivalence-tests")
+        .join(workspace_id.to_string())
+}
+
+/// A directory per workspace under the system temp dir, read the way
+/// `StateDirRollups` reads the state dir: the same fake the compile's own
+/// tests use (`query::rollup_manifests::test_rollups`, crate-private there).
+struct DirManifests;
+
+impl RollupManifests for DirManifests {
+    fn manifest(
+        &self,
+        workspace_id: uuid::Uuid,
+    ) -> Option<oxy_airlayer_compat::preagg::LocalManifest> {
+        let content =
+            std::fs::read_to_string(cache_dir(workspace_id).join("manifest.json")).ok()?;
+        serde_json::from_str(&content).ok()
+    }
+
+    fn local_file(&self, workspace_id: uuid::Uuid, file_name: &str) -> Option<PathBuf> {
+        let path = cache_dir(workspace_id).join(file_name);
+        path.is_file().then_some(path)
+    }
+}
 
 /// The source table, one view over it, and one rollup at month grain.
 ///
@@ -171,7 +207,7 @@ struct ScratchWorkspace {
 impl ScratchWorkspace {
     fn new() -> Self {
         let id = uuid::Uuid::new_v4();
-        let dir = crate::rollup_manifests::test_rollups::cache_dir(id);
+        let dir = cache_dir(id);
         std::fs::create_dir_all(&dir).expect("cache dir");
         Self { id, dir }
     }
@@ -187,7 +223,7 @@ fn preagg_ctx(workspace: &ScratchWorkspace, blob: Option<BlobConfig>) -> PreaggC
     PreaggContext {
         workspace_id: workspace.id,
         cache: Arc::new(RwLock::new(RefreshKeyCache::new())),
-        manifests: Arc::new(crate::rollup_manifests::test_rollups::DirManifests),
+        manifests: Arc::new(DirManifests),
         // 0 means "trust nothing cached", which keeps freshness out of what
         // these tests are measuring.
         renewal_threshold_secs: 0,

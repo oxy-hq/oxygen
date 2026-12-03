@@ -10,9 +10,9 @@ use std::sync::{Arc, Mutex, RwLock};
 use agentic_core::connector::{DatabaseConnector, ExecutionResult, ResultSummary};
 use agentic_core::react::{Tool, ToolReply};
 use agentic_core::result::{CellValue, QueryResult, QueryRow};
-use agentic_semantic::compile::PreaggContext;
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::compile::PreaggContext;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use serde_json::{Value, json};
 
 use super::files::{FileEntry, FileKind, WorkspaceFiles};

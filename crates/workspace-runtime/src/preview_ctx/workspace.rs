@@ -11,8 +11,8 @@ use agentic_runtime::step_review::{HttpReview, SqlReview};
 use agentic_runtime::workspace_host::{
     ContextRoot, IntegrationConfig, WorkspaceHost, WorkspaceReadError,
 };
-use agentic_semantic::SemanticWorkspace;
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::SemanticWorkspace;
 use oxy_config::model::DatabaseType;
 
 use super::airhouse_writes::{PreviewAirhouse, Step};
@@ -167,7 +167,7 @@ impl SemanticWorkspace for PreviewPlatformContext {
 
     fn refresh_key_cache(
         &self,
-    ) -> Option<Arc<RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>> {
+    ) -> Option<Arc<RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>> {
         None
     }
 
@@ -182,11 +182,11 @@ impl SemanticWorkspace for PreviewPlatformContext {
 
     /// `None`: a preview reads the branch's model, and rollups are built from
     /// the promoted one (see [`Self::preagg_workspace_id`]).
-    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+    fn rollup_manifests(&self) -> Option<Arc<dyn oxy_airlayer_compat::query::RollupManifests>> {
         None
     }
 
-    fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
+    fn preagg_blob(&self) -> Option<oxy_airlayer_compat::query::BlobConfig> {
         None
     }
 
@@ -202,7 +202,7 @@ impl SemanticWorkspace for PreviewPlatformContext {
         None
     }
 
-    fn preagg_context(&self) -> Option<agentic_semantic::PreaggContext> {
+    fn preagg_context(&self) -> Option<oxy_airlayer_compat::query::PreaggContext> {
         None
     }
 }

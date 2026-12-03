@@ -210,7 +210,9 @@ impl crate::platform::ConnectorProvider for TreeHost {
 
 impl crate::platform::SemanticWorkspace for TreeHost {
     /// No rollup tier: a test host runs no rebuild worker.
-    fn rollup_manifests(&self) -> Option<std::sync::Arc<dyn agentic_semantic::RollupManifests>> {
+    fn rollup_manifests(
+        &self,
+    ) -> Option<std::sync::Arc<dyn oxy_airlayer_compat::query::RollupManifests>> {
         None
     }
 

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use agentic_connector::{ConnectorProvider, DatabaseConnector, DuckDbConnector};
 use agentic_core::result::CellValue;
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 

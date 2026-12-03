@@ -2025,7 +2025,7 @@ mod tests {
         /// No rollup tier: a test host runs no rebuild worker.
         fn rollup_manifests(
             &self,
-        ) -> Option<std::sync::Arc<dyn agentic_semantic::RollupManifests>> {
+        ) -> Option<std::sync::Arc<dyn oxy_airlayer_compat::query::RollupManifests>> {
             None
         }
 

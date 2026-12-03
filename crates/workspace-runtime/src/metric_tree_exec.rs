@@ -20,9 +20,9 @@ use axum::{
 use serde::Deserialize;
 use uuid::Uuid;
 
-use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
+use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_config::workspace_source::{WorkspaceConfig, WorkspaceSource};
 
 use crate::metric_tree_runner::{OxyMetricTreeRunner, RunnerPreagg, build_query_executor};
@@ -129,10 +129,10 @@ pub fn build_engine(
 }
 
 /// The one instance-scope rule ([`baseline_scope_core`], and
-/// [`instance_scope_filters`] beneath it): `agentic_semantic::instance_scope`'s
+/// [`instance_scope_filters`] beneath it): `oxy_airlayer_compat::query::instance_scope`'s
 /// since domain S3-2, so a surface reads it without naming this crate;
 /// re-exported here at its old path.
-pub use agentic_semantic::instance_scope::{baseline_scope_core, instance_scope_filters};
+pub use oxy_airlayer_compat::query::instance_scope::{baseline_scope_core, instance_scope_filters};
 
 // ── Projection ─────────────────────────────────────────────────────────────
 

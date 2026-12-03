@@ -2,8 +2,8 @@ use oxy_airlayer_compat::engine::promotions::Promotions;
 use oxy_airlayer_compat::schema::models::EntityType;
 use std::collections::HashMap;
 
-use agentic_semantic::compile::{CompiledQuery, resolve_and_compile_cached};
-use agentic_semantic::config::{
+use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile_cached};
+use oxy_airlayer_compat::query::config::{
     ArrayFilter, ScalarFilter, SemanticFilter, SemanticFilterType, SemanticQueryConfig,
 };
 
@@ -96,7 +96,7 @@ pub fn entity_keys_in_view(
 pub fn child_fk_filters(
     fk_dim_refs: &[String],
     parent_pk_rows: &[Vec<serde_json::Value>],
-) -> Vec<agentic_semantic::config::SemanticFilter> {
+) -> Vec<oxy_airlayer_compat::query::config::SemanticFilter> {
     fk_dim_refs
         .iter()
         .enumerate()
@@ -110,10 +110,10 @@ pub fn child_fk_filters(
             if values.is_empty() {
                 return None;
             }
-            Some(agentic_semantic::config::SemanticFilter {
+            Some(oxy_airlayer_compat::query::config::SemanticFilter {
                 field: fk_ref.clone(),
-                filter_type: agentic_semantic::config::SemanticFilterType::In(
-                    agentic_semantic::config::ArrayFilter { values },
+                filter_type: oxy_airlayer_compat::query::config::SemanticFilterType::In(
+                    oxy_airlayer_compat::query::config::ArrayFilter { values },
                 ),
             })
         })
@@ -801,9 +801,9 @@ mod wm_config_tests {
         serde_json::Value::String(v.to_string())
     }
 
-    fn in_values(f: &agentic_semantic::config::SemanticFilter) -> Vec<String> {
+    fn in_values(f: &oxy_airlayer_compat::query::config::SemanticFilter) -> Vec<String> {
         match &f.filter_type {
-            agentic_semantic::config::SemanticFilterType::In(a) => {
+            oxy_airlayer_compat::query::config::SemanticFilterType::In(a) => {
                 let mut vs: Vec<String> = a
                     .values
                     .iter()
@@ -1732,8 +1732,8 @@ fn build_pk_filters(
     view_name: &str,
     pk_cols: &[String],
     key_values: &[String],
-) -> Vec<agentic_semantic::config::SemanticFilter> {
-    use agentic_semantic::config::{ScalarFilter, SemanticFilter, SemanticFilterType};
+) -> Vec<oxy_airlayer_compat::query::config::SemanticFilter> {
+    use oxy_airlayer_compat::query::config::{ScalarFilter, SemanticFilter, SemanticFilterType};
     let eq = |field: String, val: &str| SemanticFilter {
         field,
         filter_type: SemanticFilterType::Eq(ScalarFilter {
@@ -1768,7 +1768,7 @@ fn instance_filter_for_view(
     key_values: &[String],
     pk_cols: &[String],
     primary_view: &str,
-) -> Option<Vec<agentic_semantic::config::SemanticFilter>> {
+) -> Option<Vec<oxy_airlayer_compat::query::config::SemanticFilter>> {
     if target_view.name == primary_view {
         return Some(build_pk_filters(&target_view.name, pk_cols, key_values));
     }

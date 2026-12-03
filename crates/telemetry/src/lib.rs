@@ -165,6 +165,10 @@ mod sentry_filter_r5_pins_tests;
 // Domain R5's guard: the contracts that left a data-plane prefix log nothing.
 #[cfg(test)]
 mod sentry_filter_r5_no_log_guard_tests;
+// V3-b: the semantic compile, folded into `oxy_airlayer_compat::query`, stays
+// the data plane. Kept out of the over-budget `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_v3b_pins_tests;
 
 // Sentry pins for depth agentic-4 A1's move (the platform handle out of
 // `agentic_pipeline::platform` into `agentic_ports::platform`, since dissolved

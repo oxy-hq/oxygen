@@ -1,9 +1,9 @@
 //! [`RollupManifests`], the port the compile reads this node's rollup cache
-//! through: `oxy_airlayer_compat::workspace_semantic`'s since domain R5,
+//! through: `crate::workspace_semantic`'s since domain R5,
 //! re-exported here at its old path. The directory-backed fake the compile's
 //! tests read through stays here.
 
-pub use oxy_airlayer_compat::workspace_semantic::RollupManifests;
+pub use crate::workspace_semantic::RollupManifests;
 
 /// The in-crate tests' port: a directory per workspace under the system temp
 /// dir, read the way `StateDirRollups` reads the state dir. The adapter itself
@@ -25,10 +25,7 @@ pub(crate) mod test_rollups {
     pub(crate) struct DirManifests;
 
     impl RollupManifests for DirManifests {
-        fn manifest(
-            &self,
-            workspace_id: uuid::Uuid,
-        ) -> Option<oxy_airlayer_compat::preagg::LocalManifest> {
+        fn manifest(&self, workspace_id: uuid::Uuid) -> Option<crate::preagg::LocalManifest> {
             let content =
                 std::fs::read_to_string(cache_dir(workspace_id).join("manifest.json")).ok()?;
             serde_json::from_str(&content).ok()

@@ -11,8 +11,8 @@ use agentic_runtime::monitor_scan::MonitorScanPort;
 use agentic_runtime::preview_scope::PreviewScope;
 use agentic_runtime::project_host::ProjectHost;
 use agentic_runtime::requester::Requester;
-use agentic_semantic::{MetricWorkspace, SharedMetricSink};
 use async_trait::async_trait;
+use oxy_airlayer_compat::query::{MetricWorkspace, SharedMetricSink};
 
 use super::PreviewPlatformContext;
 

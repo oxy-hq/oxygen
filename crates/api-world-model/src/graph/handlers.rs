@@ -7,7 +7,7 @@ use futures::stream::{FuturesUnordered, StreamExt as _};
 use oxy_airlayer_compat::schema::models::{EntityType, MeasureType};
 use std::collections::HashMap;
 
-use agentic_semantic::config::{
+use oxy_airlayer_compat::query::config::{
     ScalarFilter, SemanticFilter, SemanticFilterType, SemanticOrder, SemanticQueryConfig,
 };
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -298,10 +298,10 @@ pub async fn post_world_model_filter_counts(
             tokio::task::spawn_blocking(move || {
                 let compile_one = |cfg: &SemanticQueryConfig| -> Option<String> {
                     let engine = engine_arc.as_ref()?;
-                    agentic_semantic::compile_with_engine(engine, cfg).ok()
+                    oxy_airlayer_compat::query::compile_with_engine(engine, cfg).ok()
                 };
                 let sqls: Vec<Option<String>> = cfgs.iter().map(compile_one).collect();
-                Ok::<_, agentic_semantic::SemanticError>(sqls)
+                Ok::<_, oxy_airlayer_compat::query::SemanticError>(sqls)
             })
         };
         let total_cfgs: Vec<SemanticQueryConfig> = entity_metas
@@ -470,11 +470,14 @@ pub async fn post_world_model_filter_counts(
                         let sqls: Vec<Option<String>> = match engine_arc {
                             Some(ref engine) => cfgs
                                 .iter()
-                                .map(|cfg| agentic_semantic::compile_with_engine(engine, cfg).ok())
+                                .map(|cfg| {
+                                    oxy_airlayer_compat::query::compile_with_engine(engine, cfg)
+                                        .ok()
+                                })
                                 .collect(),
                             None => vec![None; cfgs.len()],
                         };
-                        Ok::<_, agentic_semantic::SemanticError>(sqls)
+                        Ok::<_, oxy_airlayer_compat::query::SemanticError>(sqls)
                     })
                 };
 
@@ -847,8 +850,10 @@ pub async fn post_world_model_filter_counts(
                     //     pre-resolved FK values as an `IN` filter on the target PK.
                     // First-writer wins per entity so a diamond within one level
                     // still yields a single count.
-                    let mut chosen: HashMap<usize, Vec<agentic_semantic::config::SemanticFilter>> =
-                        HashMap::new();
+                    let mut chosen: HashMap<
+                        usize,
+                        Vec<oxy_airlayer_compat::query::config::SemanticFilter>,
+                    > = HashMap::new();
                     for e_name in &frontier {
                         let Some(nd) = neighbor_data.get(e_name) else {
                             continue;
@@ -895,13 +900,14 @@ pub async fn post_world_model_filter_counts(
                             };
                             chosen.insert(
                                 t_idx,
-                                vec![agentic_semantic::config::SemanticFilter {
+                                vec![oxy_airlayer_compat::query::config::SemanticFilter {
                                     field: pk_field,
-                                    filter_type: agentic_semantic::config::SemanticFilterType::In(
-                                        agentic_semantic::config::ArrayFilter {
-                                            values: values.clone(),
-                                        },
-                                    ),
+                                    filter_type:
+                                        oxy_airlayer_compat::query::config::SemanticFilterType::In(
+                                            oxy_airlayer_compat::query::config::ArrayFilter {
+                                                values: values.clone(),
+                                            },
+                                        ),
                                 }],
                             );
                         }
@@ -1306,33 +1312,36 @@ pub async fn get_world_model_instance_detail(
     // first PK column so the picker flow is unchanged.
     let key_values: Vec<String> =
         serde_json::from_str::<Vec<String>>(&q.key).unwrap_or_else(|_| vec![q.key.clone()]);
-    let pk_filters: Vec<agentic_semantic::config::SemanticFilter> = if key_values.len() == 1 {
-        vec![agentic_semantic::config::SemanticFilter {
-            field: format!(
-                "{}.{}",
-                view.name,
-                pk_cols.first().cloned().unwrap_or_default()
-            ),
-            filter_type: agentic_semantic::config::SemanticFilterType::Eq(
-                agentic_semantic::config::ScalarFilter {
-                    value: serde_json::Value::String(key_values[0].clone()),
-                },
-            ),
-        }]
-    } else {
-        pk_cols
-            .iter()
-            .zip(key_values.iter())
-            .map(|(col, val)| agentic_semantic::config::SemanticFilter {
-                field: format!("{}.{}", view.name, col),
-                filter_type: agentic_semantic::config::SemanticFilterType::Eq(
-                    agentic_semantic::config::ScalarFilter {
-                        value: serde_json::Value::String(val.clone()),
+    let pk_filters: Vec<oxy_airlayer_compat::query::config::SemanticFilter> =
+        if key_values.len() == 1 {
+            vec![oxy_airlayer_compat::query::config::SemanticFilter {
+                field: format!(
+                    "{}.{}",
+                    view.name,
+                    pk_cols.first().cloned().unwrap_or_default()
+                ),
+                filter_type: oxy_airlayer_compat::query::config::SemanticFilterType::Eq(
+                    oxy_airlayer_compat::query::config::ScalarFilter {
+                        value: serde_json::Value::String(key_values[0].clone()),
                     },
                 ),
-            })
-            .collect()
-    };
+            }]
+        } else {
+            pk_cols
+                .iter()
+                .zip(key_values.iter())
+                .map(
+                    |(col, val)| oxy_airlayer_compat::query::config::SemanticFilter {
+                        field: format!("{}.{}", view.name, col),
+                        filter_type: oxy_airlayer_compat::query::config::SemanticFilterType::Eq(
+                            oxy_airlayer_compat::query::config::ScalarFilter {
+                                value: serde_json::Value::String(val.clone()),
+                            },
+                        ),
+                    },
+                )
+                .collect()
+        };
 
     // --- Collect all query configs upfront (pure in-memory, no blocking) ---
     let dim_names: Vec<String> = view.dimensions.iter().map(|d| d.name.clone()).collect();
@@ -1407,10 +1416,10 @@ pub async fn get_world_model_instance_detail(
             if child_pk.is_empty() || fk_in_child.is_empty() {
                 return None;
             }
-            let fk_filter = agentic_semantic::config::SemanticFilter {
+            let fk_filter = oxy_airlayer_compat::query::config::SemanticFilter {
                 field: format!("{}.{}", child_view.name, fk_in_child[0]),
-                filter_type: agentic_semantic::config::SemanticFilterType::Eq(
-                    agentic_semantic::config::ScalarFilter {
+                filter_type: oxy_airlayer_compat::query::config::SemanticFilterType::Eq(
+                    oxy_airlayer_compat::query::config::ScalarFilter {
                         value: serde_json::Value::String(q.key.clone()),
                     },
                 ),
@@ -1661,18 +1670,18 @@ pub async fn get_world_model_instance_detail(
         Vec<SqlOpt>,
     )> = tokio::task::spawn_blocking(move || {
         let engine = engine_for_phase1.ok_or_else(|| {
-            agentic_semantic::SemanticError::Runtime(
+            oxy_airlayer_compat::query::SemanticError::Runtime(
                 "semantic engine unavailable for this workspace".to_string(),
             )
         })?;
         let c = |cfg: &SemanticQueryConfig| {
-            let result = agentic_semantic::compile_with_engine(&engine, cfg);
+            let result = oxy_airlayer_compat::query::compile_with_engine(&engine, cfg);
             if let Err(ref e) = result {
                 tracing::warn!(error = %e, "instance-detail SQL compilation failed");
             }
             result.ok()
         };
-        Ok::<_, agentic_semantic::SemanticError>((
+        Ok::<_, oxy_airlayer_compat::query::SemanticError>((
             c(&attrs_cfg),
             child_sample_cfgs.iter().map(&c).collect(),
             child_count_cfgs.iter().map(&c).collect(),
@@ -1804,14 +1813,14 @@ pub async fn get_world_model_instance_detail(
                         dimensions: parent_disp.dims.clone(),
                         measures: vec![],
                         time_dimensions: vec![],
-                        filters: vec![agentic_semantic::config::SemanticFilter {
+                        filters: vec![oxy_airlayer_compat::query::config::SemanticFilter {
                             field: format!(
                                 "{}.{}",
                                 parent_view.name,
                                 parent_pk.first().cloned().unwrap_or_default()
                             ),
-                            filter_type: agentic_semantic::config::SemanticFilterType::Eq(
-                                agentic_semantic::config::ScalarFilter {
+                            filter_type: oxy_airlayer_compat::query::config::SemanticFilterType::Eq(
+                                oxy_airlayer_compat::query::config::ScalarFilter {
                                     value: serde_json::Value::String(fk_value.clone()),
                                 },
                             ),
@@ -1826,11 +1835,11 @@ pub async fn get_world_model_instance_detail(
                     let engine_for_parent = engine_for_spawn.clone();
                     let parent_sql = tokio::task::spawn_blocking(move || {
                         let engine = engine_for_parent.ok_or_else(|| {
-                            agentic_semantic::SemanticError::Runtime(
+                            oxy_airlayer_compat::query::SemanticError::Runtime(
                                 "semantic engine unavailable for this workspace".to_string(),
                             )
                         })?;
-                        agentic_semantic::compile_with_engine(&engine, &parent_cfg)
+                        oxy_airlayer_compat::query::compile_with_engine(&engine, &parent_cfg)
                     })
                     .await
                     .ok()

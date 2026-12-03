@@ -310,11 +310,11 @@ pub async fn post_cohort(
         workspace_manager.into_read_only(),
         app.user.id,
         entity::workspace_members::WorkspaceRole::Viewer,
-        agentic_semantic::rollup_freshness::RunnerPreagg {
+        oxy_airlayer_compat::query::rollup_freshness::RunnerPreagg {
             cache: preagg_ctx.cache,
             renewal_threshold_secs,
             // A read surface, same as `/semantic-query` and `ctx.semantic`.
-            freshness: agentic_semantic::rollup_freshness::RollupFreshness::ServeStale,
+            freshness: oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
         },
     )(engine, databases);
 

@@ -36,7 +36,6 @@ async-trait = { workspace = true }
 
 # `metric_executors` (domain S3-2): the rollup short-circuit the metric
 # runner and executors read (`agentic_semantic::rollup_freshness`, kernel).
-agentic-semantic = { workspace = true }
 
 axum = { workspace = true }
 # `workspace_sql`: the SQL execute's wire types (`SQLParams`, its response and

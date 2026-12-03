@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use agentic_core::connector::DatabaseConnector;
 use agentic_core::result::QueryResult;
-use agentic_semantic::error::SemanticError;
+use oxy_airlayer_compat::query::error::SemanticError;
 
 /// Writes a pulled rollup to a Parquet file: the local half of
 /// [`pull_rollup`]. A port because the engine (`agentic_connector::rollup`) is

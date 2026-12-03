@@ -10,7 +10,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use crate::refresh_key_cache::RefreshKeyCache;
+use crate::query::refresh_key_cache::RefreshKeyCache;
 
 /// What a caller wants done with a rollup the freshness check calls stale.
 ///

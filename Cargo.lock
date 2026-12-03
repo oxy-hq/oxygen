@@ -234,7 +234,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-llm",
- "agentic-semantic",
  "async-stream",
  "async-trait",
  "chrono",
@@ -273,7 +272,6 @@ name = "agentic-automation"
 version = "0.5.163"
 dependencies = [
  "agentic-core",
- "agentic-semantic",
  "async-trait",
  "base64 0.23.1",
  "chrono",
@@ -313,6 +311,7 @@ dependencies = [
  "duckdb",
  "futures",
  "gcp-bigquery-client",
+ "oxy-airlayer-compat",
  "oxy-duckdb-limits",
  "oxy-http",
  "oxy-shared",
@@ -322,6 +321,7 @@ dependencies = [
  "rustls 0.23.46",
  "serde",
  "serde_json",
+ "serde_yaml",
  "slugify",
  "snowflake-api 0.13.2",
  "sqlx",
@@ -420,7 +420,6 @@ dependencies = [
  "agentic-core",
  "agentic-llm",
  "agentic-runtime",
- "agentic-semantic",
  "airway",
  "async-trait",
  "chrono",
@@ -478,25 +477,6 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "webpki-roots 1.0.12",
- "workspace-hack",
-]
-
-[[package]]
-name = "agentic-semantic"
-version = "0.5.163"
-dependencies = [
- "agentic-connector",
- "chrono",
- "chrono-english",
- "duckdb",
- "oxy-airlayer-compat",
- "serde",
- "serde_json",
- "serde_yaml",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "uuid",
  "workspace-hack",
 ]
 
@@ -8839,6 +8819,7 @@ dependencies = [
  "airlayer",
  "async-trait",
  "chrono",
+ "chrono-english",
  "http 1.5.0",
  "lru 0.19.2",
  "sea-orm",
@@ -9078,7 +9059,6 @@ dependencies = [
  "agentic-http",
  "agentic-pipeline",
  "agentic-runtime",
- "agentic-semantic",
  "airhouse",
  "arrow 58.4.2",
  "async-trait",
@@ -9178,7 +9158,6 @@ dependencies = [
  "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
- "agentic-semantic",
  "async-stream",
  "async-trait",
  "axum",
@@ -9667,7 +9646,6 @@ dependencies = [
  "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
- "agentic-semantic",
  "airhouse",
  "async-trait",
  "axum",
@@ -9819,7 +9797,6 @@ version = "0.5.163"
 dependencies = [
  "agentic-pipeline",
  "agentic-runtime",
- "agentic-semantic",
  "airhouse",
  "axum",
  "chrono",
@@ -9917,7 +9894,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-runtime",
- "agentic-semantic",
  "async-trait",
  "axum",
  "base64 0.23.1",
@@ -10291,7 +10267,6 @@ dependencies = [
  "agentic-llm",
  "agentic-pipeline",
  "agentic-runtime",
- "agentic-semantic",
  "airhouse",
  "async-stream",
  "async-trait",
@@ -10350,7 +10325,6 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-runtime",
- "agentic-semantic",
  "async-trait",
  "aws-config",
  "aws-credential-types",
@@ -11046,7 +11020,6 @@ version = "0.5.163"
 dependencies = [
  "agentic-connector",
  "agentic-core",
- "agentic-semantic",
  "async-trait",
  "chrono",
  "oxy-airlayer-compat",
@@ -11131,7 +11104,6 @@ dependencies = [
  "agentic-llm",
  "agentic-pipeline",
  "agentic-runtime",
- "agentic-semantic",
  "airhouse",
  "assert_cmd",
  "async-trait",
@@ -11494,7 +11466,6 @@ name = "oxy-workspace-request"
 version = "0.5.163"
 dependencies = [
  "agentic-core",
- "agentic-semantic",
  "async-trait",
  "axum",
  "contracts-authz",
@@ -11523,7 +11494,6 @@ dependencies = [
  "agentic-http",
  "agentic-pipeline",
  "agentic-runtime",
- "agentic-semantic",
  "airhouse",
  "arrow 58.4.2",
  "async-trait",
@@ -11589,7 +11559,6 @@ dependencies = [
 name = "oxy-world-model"
 version = "0.5.163"
 dependencies = [
- "agentic-semantic",
  "async-trait",
  "chrono",
  "entity",

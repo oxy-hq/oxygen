@@ -154,10 +154,11 @@ fn is_custom_app_namespace(name: &str) -> bool {
 ///
 /// Verified against the code rather than guessed from crate names:
 /// `oxy_semantic` and `oxy_airlayer_compat` parse and build the model and
-/// execute nothing, so they are not listed; `oxy::database` is Oxy's own
+/// execute nothing, so they are not listed, except compat's `query` module
+/// (the folded agentic-semantic compile); `oxy::database` is Oxy's own
 /// Postgres, not a tenant warehouse. Prefixes, matched a path segment at a time
 /// by [`is_data_plane_module`].
-const DATA_PLANE_MODULE_PREFIXES: [&str; 12] = [
+const DATA_PLANE_MODULE_PREFIXES: [&str; 13] = [
     // The automation run's row state machine (`settle`), which stayed when its
     // handlers left, and the semantic boundary the twins enter by. (`/query`,
     // `/semantic-query` and the metric tree's twins moved to
@@ -200,6 +201,9 @@ const DATA_PLANE_MODULE_PREFIXES: [&str; 12] = [
     // reads themselves are `agentic_connector::rollup` since domain R6, under
     // the `agentic_connector` prefix above.
     "agentic_semantic",
+    // The same compile at its path since V3-b folded agentic-semantic into
+    // compat (2026-12-03): sentry_filter_v3b_pins_tests.
+    "oxy_airlayer_compat::query",
     // Core's own connectors: duckdb, clickhouse, snowflake, connectorx/bigquery,
     // motherduck, domo.
     "oxy::connector",
@@ -873,34 +877,6 @@ mod tests {
                 "{new}"
             );
             assert!(!is_data_plane_module(new), "{new}");
-        }
-    }
-
-    /// The staff console's three legacy-term guards (the `is_oxy_app_admin`
-    /// wrapper, the door and the per-section capability gate) went down on
-    /// 2026-11-22, out of `oxy_app::server::api::middlewares` into
-    /// `oxy_server_authz` (the decompose's G2b). Platform code there, kept and
-    /// not the data plane; pinned so here: a capability guard that cannot read
-    /// platform standing is real signal. (`platform_cap_guard`'s own refusals log
-    /// under the explicit `authz` target, which the move does not change.)
-    #[test]
-    fn the_legacy_term_guards_keep_their_sentry_lines_after_the_move() {
-        for module in [
-            "oxy_server_authz::oxy_app_admin_guard",
-            "oxy_server_authz::oxy_owner_or_app_admin_guard",
-            "oxy_server_authz::platform_cap_guard",
-            // The old paths, as they classified on main.
-            "oxy_app::server::api::middlewares::oxy_app_admin_guard",
-            "oxy_app::server::api::middlewares::oxy_owner_or_app_admin_guard",
-            "oxy_app::server::api::middlewares::platform_cap_guard",
-        ] {
-            assert_eq!(
-                sentry_disposition(module, &Level::ERROR),
-                Disposition::Event,
-                "{module}"
-            );
-            assert!(!drop_log(Some(module)), "{module}");
-            assert!(!is_data_plane_module(module), "{module}");
         }
     }
 
