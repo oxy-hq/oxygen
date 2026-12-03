@@ -263,7 +263,7 @@ jobs:
 
       - name: Open a draft PR for the proposed fix
         if: steps.fix.outputs.has_fix == 'true' && inputs.open_pr != 'false'
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: sentry-fix/${{ github.run_id }}
