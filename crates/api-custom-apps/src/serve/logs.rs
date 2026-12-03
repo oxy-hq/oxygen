@@ -271,7 +271,7 @@ pub async fn get_errors(
         Ok(q) => q,
         Err(invalid) => return invalid.into_response(),
     };
-    if let Err(status) = require_app_admin(&outcome).await {
+    if let Err(status) = require_app_admin(&outcome, &crate::platform_database()).await {
         return error_response(status, "app-admin required");
     }
     let store = match store_or_501() {

@@ -30,6 +30,8 @@ agentic-semantic = { workspace = true }
 oxy-cameras = { workspace = true }      # the camera-domain event sink
 oxy = { workspace = true }
 oxy-platform = { workspace = true }
+# The custom-app gate's Sentry mark (`GateAuth::mark_surface`, domain CA10).
+oxy-telemetry = { workspace = true }
 oxy-git = { workspace = true }
 # The workspace ports the world-model cores take (depth G4c).
 oxy-config = { workspace = true }

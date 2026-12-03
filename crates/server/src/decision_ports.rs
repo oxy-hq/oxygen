@@ -89,6 +89,8 @@ impl DecisionApps for OxyDecisionApps {
                     oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
                 ),
                 hosts: oxy_host_dispatch::hosts::current(),
+                platform: Arc::new(oxy_platform::ProcessPlatformDb),
+                mark_surface: oxy_telemetry::sentry_filter::mark_custom_app_surface,
             },
         )
         .await

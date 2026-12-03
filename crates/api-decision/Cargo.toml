@@ -59,7 +59,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 # The production decision ports (`oxy-server`'s `decision_ports.rs`, included by `#[path]`)
-# and the workspace ports they open the semantic model with.
+# and the workspace ports they open the semantic model with. `oxy-telemetry`:
+# the gate's Sentry mark those ports hand in (`GateAuth::mark_surface`, domain CA10).
+oxy-telemetry = { workspace = true }
 agentic-pipeline = { workspace = true }
 oxy-workspace-runtime = { workspace = true }
 contracts-authz = { workspace = true }

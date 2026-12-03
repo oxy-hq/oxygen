@@ -55,6 +55,8 @@ fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
             oxy_platform::ProcessPlatformDb,
         )),
         hosts: oxy_host_dispatch::hosts::current(),
+        platform: std::sync::Arc::new(oxy_platform::ProcessPlatformDb),
+        mark_surface: oxy_telemetry::sentry_filter::mark_custom_app_surface,
     }
 }
 

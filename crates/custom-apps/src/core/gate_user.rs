@@ -108,13 +108,22 @@ impl Principal for GateUser {
 }
 
 /// What the gate authenticates through: the enforcer the caller is built
-/// with, the authentication port, and the hosts the request's app is named in
-/// (an org subdomain's `Referer`). All required; the surface supplies them
-/// (`ServerAuthz`, `oxy_app_core::gate_authn::PlatformAuthenticator`, and
-/// this process's `HostsConfig`).
+/// with, the authentication port, the hosts the request's app is named in
+/// (an org subdomain's `Referer`), the platform database the gate and the
+/// resolver read through, and the Sentry mark. All required; the surface
+/// supplies them (`ServerAuthz`, `oxy_app_core::gate_authn::PlatformAuthenticator`,
+/// this process's `HostsConfig`, `oxy_platform::ProcessPlatformDb` and
+/// `oxy_telemetry::sentry_filter::mark_custom_app_surface`).
 #[derive(Clone)]
 pub struct GateAuth {
     pub authz: Arc<dyn AuthzEnforcer>,
     pub authn: Arc<dyn RequestAuthenticator>,
     pub hosts: Arc<oxy_shared::hosts::HostsConfig>,
+    /// The platform database (domain CA10): what the gate and the resolver
+    /// connect through, so this crate names no platform crate.
+    pub platform: crate::PlatformDatabase,
+    /// Tags this request's Sentry hub as a custom app's, called first in the
+    /// gate (domain CA10): a plain `fn` the surface hands in, so this crate
+    /// names no telemetry crate and no surface can forget the tag.
+    pub mark_surface: fn(),
 }

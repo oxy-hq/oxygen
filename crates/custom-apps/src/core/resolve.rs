@@ -41,7 +41,6 @@ use entity::prelude::{Apps, Organizations};
 use entity::{apps, organizations};
 use http::HeaderMap;
 use oxy_authz::{Identity, SandboxAgent};
-use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use tracing::Instrument;
 use uuid::Uuid;
@@ -202,7 +201,7 @@ async fn resolve(
     // with the credential `principal` attached, as `Caller::from_user` built it.
     let caller: Caller = user.caller(auth.authz);
 
-    let db = establish_connection().await.map_err(|e| {
+    let db = auth.platform.connect().await.map_err(|e| {
         tracing::error!("DB connection failed serving custom app {org_slug}/{app_slug}: {e}");
         Refusal::internal(None, Some(user.id))
     })?;

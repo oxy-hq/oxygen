@@ -65,7 +65,7 @@ pub(super) async fn admitted(
     if outcome.caller.is_sandbox_agent() {
         return agent_environment(outcome, raw).await;
     }
-    if let Err(status) = require_app_admin(outcome).await {
+    if let Err(status) = require_app_admin(outcome, &crate::platform_database()).await {
         return Err(super::error_response(status, "app-admin required"));
     }
     let environment = log_environment(outcome, raw)

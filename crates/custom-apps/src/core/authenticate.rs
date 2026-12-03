@@ -5,7 +5,6 @@
 //! decisions in [`auth`](crate::auth).
 
 use entity::{app_members, apps};
-use oxy_platform::db::establish_connection;
 use tracing::error;
 use uuid::Uuid;
 
@@ -29,8 +28,13 @@ use crate::auth::resolve_app_role;
 /// The verdict comes from `oxy-authz`'s `Ring::AppAdmin` via
 /// [`resolve_app_role`] — never a hand-rolled staff/owner check here — so it
 /// already covers Oxy staff, the org owner and an app-admin row.
-pub async fn require_app_admin(outcome: &AuthOutcome) -> Result<(), http::StatusCode> {
-    let db = establish_connection().await.map_err(|e| {
+///
+/// `platform` is the platform database the role is read from (domain CA10).
+pub async fn require_app_admin(
+    outcome: &AuthOutcome,
+    platform: &crate::PlatformDatabase,
+) -> Result<(), http::StatusCode> {
+    let db = platform.connect().await.map_err(|e| {
         error!("db connect failed for app-admin check: {e}");
         http::StatusCode::INTERNAL_SERVER_ERROR
     })?;

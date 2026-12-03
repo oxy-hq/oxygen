@@ -47,9 +47,9 @@
 //! The staging pin is per request by design.
 
 use contracts_authz::{RequestAuthenticator, UserLookupError, UserRow};
+use entity::db_failure::DbFailure;
 use entity::prelude::Workspaces;
 use oxy_authz::Identity;
-use oxy_platform::db::DbFailure;
 use oxy_shared::gated_caller::{GatedCaller, NotReady};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tracing::error;
@@ -358,7 +358,8 @@ async fn gates(
     // with an empty `apiBaseUrl`, and its origin is `app.oxygen-hq.com`
     // (canonical `/customer-apps/<org>/<app>/` URL) or an org subdomain,
     // neither of which carries a custom-app host label or a
-    // `/customer-apps/**` path. See `sentry_surface::mark_custom_app_surface`.
+    // `/customer-apps/**` path. See `sentry_surface::mark_custom_app_surface`,
+    // which the surface hands in as `auth.mark_surface`.
     //
     // FIRST, before authentication, so the tag covers everything captured
     // for the rest of this request: the handler's own `error!` on a
@@ -366,7 +367,7 @@ async fn gates(
     // `custom_apps` module path, but the metric-tree, ask and automation
     // handlers still in `oxy-app`'s `projects` are not),
     // `oxy_shared::errors`' `OxyError` report, and a panic.
-    oxy_telemetry::sentry_filter::mark_custom_app_surface();
+    (auth.mark_surface)();
 
     // ── 1. Authenticate ───────────────────────────────────────────────
     // Session cookie (served by oxy) or a bearer token (external/dev).
@@ -403,18 +404,16 @@ async fn gates(
     // No `DbErr` to classify — failing to build the pool at all is unreachable
     // by construction, so state the same code the lookups behind it reach by
     // inspection.
-    let db = oxy_platform::db::establish_connection()
-        .await
-        .map_err(|e| {
-            error!(
-                code = DbFailure::Unreachable.code(),
-                error = %e,
-                "DB connection failed"
-            );
-            GateError::DatabaseUnavailable {
-                code: DbFailure::Unreachable.code(),
-            }
-        })?;
+    let db = auth.platform.connect().await.map_err(|e| {
+        error!(
+            code = DbFailure::Unreachable.code(),
+            error = %e,
+            "DB connection failed"
+        );
+        GateError::DatabaseUnavailable {
+            code: DbFailure::Unreachable.code(),
+        }
+    })?;
 
     // ── 5. Workspace + access: the row and the gate fresh, the term cached ─
     let verdict = gate_verdict(&db, &caller, project_id).await?;

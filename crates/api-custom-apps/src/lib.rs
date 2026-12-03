@@ -891,5 +891,14 @@ pub fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
             oxy_platform::ProcessPlatformDb,
         )),
         hosts: oxy_host_dispatch::hosts::current(),
+        platform: platform_database(),
+        mark_surface: oxy_telemetry::sentry_filter::mark_custom_app_surface,
     }
+}
+
+/// This process's platform database, as `oxy-custom-apps` connects to it
+/// (`oxy_custom_apps::PlatformDatabase`): the gate's, the resolver's and the
+/// app-admin check's (domain CA10).
+pub(crate) fn platform_database() -> oxy_custom_apps::PlatformDatabase {
+    std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
 }

@@ -73,7 +73,7 @@ pub(super) async fn app_reader(
     let outcome = authenticate_and_authorize(headers, org_slug, app_slug, SandboxAgent::Refuse)
         .await
         .map_err(ApiError::from_status)?;
-    require_app_admin(&outcome)
+    require_app_admin(&outcome, &crate::platform_database())
         .await
         .map_err(ApiError::from_status)?;
     let environment = super::reply::environment(environment)?;

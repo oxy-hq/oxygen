@@ -28,7 +28,6 @@ contracts-authz = { workspace = true }
 entity = { workspace = true }
 oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing vocabulary
 oxy-authz = { workspace = true }
-oxy-platform = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-telemetry = { workspace = true }
