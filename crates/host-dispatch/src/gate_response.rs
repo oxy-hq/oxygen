@@ -58,19 +58,10 @@ pub fn refusal(status: u16, message: &str, code: Option<&'static str>) -> Respon
     }
 }
 
-/// What a `503 semantic_branch_not_ready` says: the environment that is
-/// refused, the commit it waits on (`""` when none was recorded) and the way
-/// out.
-#[derive(Debug, Clone, Copy)]
-pub struct NotReady<'a> {
-    pub environment: &'a str,
-    pub git_sha: &'a str,
-    pub fix: &'a str,
-    /// The pin is refused because the environment's `planes` do not parse.
-    /// That is not retryable, so [`pin_refused`] answers it the `409` every
-    /// reader of an unreadable row answers, not this `503`.
-    pub planes_unreadable: bool,
-}
+/// What a `503 semantic_branch_not_ready` says: the kernel's
+/// [`oxy_shared::gated_caller::NotReady`] (domain CA9), so the gate in
+/// `oxy-custom-apps` builds it without naming this crate.
+pub use oxy_shared::gated_caller::NotReady;
 
 /// `503 { "error": "semantic_branch_not_ready", "environment", "message",
 /// "git_sha", "fix" }` with a `Retry-After`: the environment's semantic model

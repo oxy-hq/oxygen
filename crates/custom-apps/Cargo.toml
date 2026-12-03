@@ -27,9 +27,6 @@ oxy-sql-rules = { workspace = true }
 contracts-authz = { workspace = true }
 entity = { workspace = true }
 oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing vocabulary
-# The host dispatch (hosts, the environment a request addresses, custom
-# domains, the gate's refusal shapes, the fleet job claim), below app-core.
-oxy-host-dispatch = { workspace = true }
 oxy-authz = { workspace = true }
 oxy-platform = { workspace = true }
 oxy-http = { workspace = true }

@@ -10656,7 +10656,6 @@ dependencies = [
  "oxy-auth",
  "oxy-authz",
  "oxy-decision-wire",
- "oxy-host-dispatch",
  "oxy-http",
  "oxy-oltp",
  "oxy-platform",

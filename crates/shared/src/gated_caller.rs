@@ -71,3 +71,19 @@ impl<'a, W> GatedCaller<'a, W> {
         self.staging_pin
     }
 }
+
+/// What a `503 semantic_branch_not_ready` says: the environment that is
+/// refused, the commit it waits on (`""` when none was recorded) and the way
+/// out. The gate (`oxy_custom_apps::gate::CustomAppContext::render`) fills it
+/// and each surface answers it with `oxy_host_dispatch::gate_response`.
+/// In the kernel since domain CA9, beside the gate's other answer.
+#[derive(Debug, Clone, Copy)]
+pub struct NotReady<'a> {
+    pub environment: &'a str,
+    pub git_sha: &'a str,
+    pub fix: &'a str,
+    /// The pin is refused because the environment's `planes` do not parse.
+    /// That is not retryable, so `gate_response::pin_refused` answers it the
+    /// `409` every reader of an unreadable row answers, not this `503`.
+    pub planes_unreadable: bool,
+}

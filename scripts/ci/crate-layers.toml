@@ -249,7 +249,6 @@ allowed = [
   "oxy-app-core -> oxy-observability",          # S2
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2
-  "oxy-custom-apps -> oxy-host-dispatch",       # CA
   "oxy-custom-apps -> oxy-platform",            # CA
   "oxy-custom-apps -> oxy-telemetry",           # CA
   "oxy-previews -> airhouse",                   # D

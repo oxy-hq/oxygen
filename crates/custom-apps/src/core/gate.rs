@@ -50,6 +50,7 @@ use contracts_authz::{RequestAuthenticator, UserLookupError, UserRow};
 use entity::prelude::Workspaces;
 use oxy_authz::Identity;
 use oxy_platform::db::DbFailure;
+use oxy_shared::gated_caller::{GatedCaller, NotReady};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tracing::error;
 use uuid::Uuid;
@@ -112,11 +113,11 @@ impl CustomAppContext {
     }
 
     /// The gate's answer as the plain fields the workspace runtime takes
-    /// (`oxy_host_dispatch::gate_response::GatedCaller`). The one place they are
+    /// (`oxy_shared::gated_caller::GatedCaller`). The one place they are
     /// built: every surface that ran the gate asks this, so the runtime can't
     /// be handed a caller or a staging pin the gate didn't establish.
-    pub fn gated(&self) -> oxy_host_dispatch::gate_response::GatedCaller<'_> {
-        oxy_host_dispatch::gate_response::GatedCaller::from_gate(
+    pub fn gated(&self) -> GatedCaller<'_, entity::workspaces::Model> {
+        GatedCaller::from_gate(
             &self.workspace,
             self.user.id,
             self.project_id,
@@ -248,22 +249,18 @@ impl GateError {
     /// out here once and this crate stays free of the web framework.
     pub fn render<R>(
         &self,
-        render: impl for<'a> FnOnce(
-            u16,
-            &'a str,
-            Option<&'static str>,
-            Option<oxy_host_dispatch::gate_response::NotReady<'a>>,
-        ) -> R,
+        render: impl for<'a> FnOnce(u16, &'a str, Option<&'static str>, Option<NotReady<'a>>) -> R,
     ) -> R {
         let fix = self.pin_not_ready().map(|p| p.fix());
-        let not_ready = self.pin_not_ready().zip(fix.as_deref()).map(|(p, fix)| {
-            oxy_host_dispatch::gate_response::NotReady {
+        let not_ready = self
+            .pin_not_ready()
+            .zip(fix.as_deref())
+            .map(|(p, fix)| NotReady {
                 environment: &p.environment,
                 git_sha: p.git_sha(),
                 fix,
                 planes_unreadable: p.is_planes_unreadable(),
-            }
-        });
+            });
         render(self.status(), self.message(), self.code(), not_ready)
     }
 }
