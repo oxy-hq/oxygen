@@ -1114,6 +1114,13 @@ hotspots top="20":
 worklist top="10":
     @python3 scripts/codehealth/worklist.py --top {{ top }}
 
+# Which crates keep changing together in the same PRs (change coupling), from git
+# history alone. A report, not a gate: a strong pair across a domain boundary is
+# a boundary to look at. internal-docs/crate-tiers.md, "Change coupling".
+# `just coupling --min-shared 3 --min-revs 5` loosens the thresholds.
+coupling *args:
+    @git fetch -q origin main && python3 scripts/codehealth/change_coupling.py {{ args }}
+
 # `just brief 2` for the second row of `just worklist`.
 #
 # The brief the loop's agent is handed for one item, rules included.
