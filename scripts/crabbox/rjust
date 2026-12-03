@@ -17,7 +17,8 @@
 # See "One box for all your worktrees" in .claude/skills/crabbox-remote-build/SKILL.md.
 #
 #   RJUST_SLUG=<slug>          the box (default: <user>-shared)
-#   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default 2; the crabbox skill says why)
+#   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default auto: the box sizes it from its vCPUs and
+#                              memory, 2 on an m9gd.2xlarge, 3 on a c9gd.4xlarge; shared-box.sh, "BUILD SLOTS")
 #   RJUST_MIN_FREE_GB=<n>      warn when the box's build disk has less free (default 60)
 #   RJUST_DISK_BUDGET_GB=<n>   before seeding a new directory, remove the least recently built directories
 #                              of worktrees not in use (gone, or released slots) while /work uses more; refuse
@@ -51,7 +52,7 @@ slug=${RJUST_SLUG:-$user-shared}
 hash8=$(printf '%s' "$root" | shasum -a 256 | cut -c1-8)
 remote_dir=/work/wt/$(basename "$root" | sanitize)-$hash8
 state=${XDG_CACHE_HOME:-$HOME/.cache}/rjust/$slug
-slots=${RJUST_BUILD_SLOTS:-2}
+slots=${RJUST_BUILD_SLOTS:-auto}
 min_free_gb=${RJUST_MIN_FREE_GB:-60}
 dry=${RJUST_DRY_RUN:-0}
 # The box directory name of every worktree this repository has on the laptop that is in use, the way

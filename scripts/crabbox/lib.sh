@@ -77,10 +77,13 @@ crabbox_tailnet_key() {
 
 # Where a new box may launch, in order, like CI's arm64 fleet (infrastructure repo,
 # terraform-runs-on/runs-on.tf): Graviton5 only, the types with local NVMe (the build directory needs it)
-# and enough memory (c9gd's 16 GiB is too little, as CI found), across every public subnet of the
-# playground VPC. m9gd first (32 GiB, cheaper), r9gd after (64 GiB). On 2026-12-02 us-west-2a once had no
-# m9gd capacity while us-west-2b had it at once.
-CRABBOX_SERVER_TYPES=${CRABBOX_SERVER_TYPES:-m9gd.2xlarge r9gd.2xlarge}
+# and at least 32 GiB of memory (c9gd.2xlarge's 16 GiB is too little, as CI found), across every public
+# subnet of the playground VPC. c9gd.4xlarge first (16 vCPU, 32 GiB, 950 GB, about $0.85 an hour): the
+# shared rjust box is CPU-bound, and on 2026-12-03 builds waited 2 to 8.5 minutes for one of an
+# m9gd.2xlarge's 2 slots with 4 to 5 agents; it runs 3 (shared-box.sh, "BUILD SLOTS"). m9gd.2xlarge after
+# (8 vCPU, 32 GiB, about $0.52), r9gd.2xlarge last (64 GiB). On 2026-12-02 us-west-2a once had no m9gd
+# capacity while us-west-2b had it at once.
+CRABBOX_SERVER_TYPES=${CRABBOX_SERVER_TYPES:-c9gd.4xlarge m9gd.2xlarge r9gd.2xlarge}
 CRABBOX_SUBNETS=${CRABBOX_SUBNETS:-subnet-0cfb1e8258278b5ab subnet-06ed29145e0c91791 subnet-0ebeb41b0dea0d395} # us-west-2a, 2b, 2c
 
 # lease_box <slug>: crabbox warmup (with --ttl $CRABBOX_LEASE_TTL when set; Crabbox caps it at

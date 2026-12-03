@@ -52,7 +52,7 @@ only through `cargo.sh`; bare `cargo` rebuilds everything.
 For a shell on the box, `crabbox ssh --id <slug>` prints the `ssh` command to run. An open ssh session
 does not count as use, so the box can still remove itself while you are in it.
 
-A box costs about $0.52 an hour, at most 4 run at once, and a forgotten one removes itself within 4 hours.
+A box (c9gd.4xlarge, 16 vCPU) costs about $0.85 an hour ($0.52 for the m9gd.2xlarge fallback), at most 4 run at once, and a forgotten one removes itself within 4 hours.
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
 `.env` stay on the laptop.
 

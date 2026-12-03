@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The seed's lock protocol in scripts/crabbox/shared-box.sh ("THE SEED'S LOCKS"), with a stub build.
+"""The seed's lock protocol in scripts/crabbox/shared-box.sh ("THE SEED'S LOCKS"), with a stub build;
+its sweep, and its build-slot sizing ("BUILD SLOTS") and swap file ("SWAP"), with stub system commands.
 
 Runs `shared-box.sh warm` for real against scratch directories (the RJUST_BOX_* overrides), with the
 real scripts/build-lease.py, and plays a seeder with flock(1) on WARM_LOCK the way seed() takes it.
@@ -263,6 +264,131 @@ class Sweep(unittest.TestCase):
         self.incr("oxy-prev1", self.OLD - 7200)
         self.assertIn("not sweeping incremental", self.sweep())
         self.assertEqual(self.left("incremental"), ["oxy-new1", "oxy-prev1"])
+
+
+class Slots(unittest.TestCase):
+    """shared-box.sh "BUILD SLOTS": auto by vCPUs, capped by memory; a number as it is."""
+
+    def slots(self, want, cpus, mem_gib):
+        tmp = tempfile.mkdtemp()
+        try:
+            meminfo = os.path.join(tmp, "meminfo")
+            with open(meminfo, "w") as f:
+                # MemTotal is a little under the instance's nominal memory, as on the box.
+                f.write(f"MemTotal:       {int(mem_gib * 1048576 * 0.97)} kB\nMemFree:  1 kB\n")
+            path = stub_bin(tmp, {"nproc": f"echo {cpus}"})
+            r = subprocess.run(["bash", os.path.join(REPO, "scripts/crabbox/shared-box.sh"), "slots", want],
+                               env=dict(os.environ, PATH=path + ":" + os.environ["PATH"], HOME=tmp,
+                                        RJUST_BOX_MEMINFO=meminfo),
+                               capture_output=True, text=True)
+            return r.stdout.strip() if r.returncode == 0 else f"exit {r.returncode}"
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_auto_sizes_by_instance(self):
+        self.assertEqual(self.slots("auto", 16, 32), "3", "c9gd.4xlarge")
+        self.assertEqual(self.slots("auto", 8, 32), "2", "m9gd.2xlarge, the fallback")
+        self.assertEqual(self.slots("auto", 8, 64), "2", "r9gd.2xlarge")
+        self.assertEqual(self.slots("auto", 16, 16), "1", "memory caps it")
+        self.assertEqual(self.slots("auto", 2, 4), "1", "never 0")
+
+    def test_a_number_is_used_as_it_is(self):
+        self.assertEqual(self.slots("2", 16, 32), "2")
+        self.assertEqual(self.slots("x", 16, 32), "exit 1")
+        self.assertEqual(self.slots("0", 16, 32), "exit 1")
+
+
+class Swap(unittest.TestCase):
+    """shared-box.sh ensure-swap with stub sudo, findmnt, fallocate, mkswap, swapon and sysctl."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.work, self.rj = os.path.join(self.tmp, "work"), os.path.join(self.tmp, "work/rjust")
+        os.makedirs(self.rj)
+        self.calls, self.active = os.path.join(self.tmp, "calls"), os.path.join(self.tmp, "active")
+        log = f'echo "$(basename "$0") $*" >>{self.calls}'
+        self.path = stub_bin(self.tmp, {
+            "sudo": 'exec "$@"',
+            # /work is on its own disk unless STUB_ROOT_DISK is set
+            "findmnt": 'if [ -n "${STUB_ROOT_DISK:-}" ] || [ "${@: -1}" = / ]; then echo /dev/root; else echo /dev/nvme1n1; fi',
+            "fallocate": f'{log}; truncate -s "$2" "$3"',
+            "mkswap": log,
+            "swapon": f'{log}; if [ "$1" = --show=NAME ]; then cat {self.active} 2>/dev/null; '
+                      f'elif [ -n "${{STUB_SWAPON_FAILS:-}}" ]; then echo "swapon: Invalid argument" >&2; exit 1; '
+                      f'else echo "$1" >>{self.active}; fi',
+            "sysctl": log,
+            "dd": f'{log}; for a; do case $a in of=*) truncate -s 1G "${{a#of=}}" ;; esac; done',
+        })
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def ensure(self, **env):
+        e = dict(os.environ, PATH=self.path + ":" + os.environ["PATH"], HOME=self.tmp,
+                 RJUST_BOX_RJ_ROOT=self.rj, RJUST_BOX_SWAP_FILE=os.path.join(self.work, "swapfile"),
+                 RJUST_SWAP_GB="1", RJUST_BOX_FSTAB=os.path.join(self.tmp, "fstab"),
+                 RJUST_BOX_SWAP_SYSCTL=os.path.join(self.tmp, "sysctl.conf"), **env)
+        r = subprocess.run(["bash", os.path.join(REPO, "scripts/crabbox/shared-box.sh"), "ensure-swap"],
+                           env=e, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stderr
+
+    def calls_of(self, name):
+        try:
+            with open(self.calls) as f:
+                return [c for c in f.read().splitlines() if c.startswith(name + " ")]
+        except FileNotFoundError:
+            return []
+
+    def test_turns_swap_on_once_and_is_idempotent(self):
+        out = self.ensure()
+        self.assertIn("swap on: 1G", out)
+        swapfile = os.path.join(self.work, "swapfile")
+        self.assertEqual(os.path.getsize(swapfile), 1 << 30)
+        self.assertEqual(os.stat(swapfile).st_mode & 0o777, 0o600)
+        with open(os.path.join(self.tmp, "fstab")) as f:
+            self.assertEqual(f.read(), f"{swapfile} none swap sw,nofail 0 0\n")
+        with open(os.path.join(self.tmp, "sysctl.conf")) as f:
+            self.assertEqual(f.read(), "vm.swappiness=10\n")
+        self.assertEqual(self.calls_of("sysctl"), ["sysctl -q vm.swappiness=10"])
+        # Already on: nothing is written again (every rjust prepare runs this).
+        self.ensure()
+        self.assertEqual(len(self.calls_of("fallocate")), 1)
+        self.assertEqual(len(self.calls_of("mkswap")), 1)
+        # A reboot: the file is there, swap is off. It is reused (no new allocation), and fstab keeps one line.
+        os.remove(self.active)
+        self.ensure()
+        self.assertEqual(len(self.calls_of("fallocate")), 1, "the existing file is reused")
+        self.assertEqual(len(self.calls_of("mkswap")), 2)
+        with open(os.path.join(self.tmp, "fstab")) as f:
+            self.assertEqual(len(f.read().splitlines()), 1)
+
+    def test_a_failing_write_never_fails_the_recipe_or_leaves_the_file(self):
+        # dd hitting a full disk, after fallocate was refused: a warning, exit 0, no partial file.
+        self.path = stub_bin(self.tmp, {"fallocate": "exit 1", "dd": f'echo "dd $*" >>{self.calls}; '
+                                        'echo "dd: error writing: No space left on device" >&2; exit 1'})
+        out = self.ensure()
+        self.assertIn("could not turn on swap", out)
+        self.assertIn("No space left on device", out)
+        self.assertFalse(os.path.exists(os.path.join(self.work, "swapfile")))
+        self.assertIn("no swap on this box", self.ensure())
+        self.assertEqual(len(self.calls_of("dd")), 1, "not retried")
+
+    def test_never_on_the_root_volume(self):
+        self.ensure(STUB_ROOT_DISK="1")
+        self.assertEqual(self.calls_of("fallocate") + self.calls_of("mkswap"), [])
+        self.assertFalse(os.path.exists(os.path.join(self.work, "swapfile")))
+
+    def test_a_box_that_refuses_swap_is_warned_about_and_not_retried(self):
+        out = self.ensure(STUB_SWAPON_FAILS="1")
+        self.assertIn("could not turn on swap", out)
+        self.assertFalse(os.path.exists(os.path.join(self.work, "swapfile")), "no 16 GB file left behind")
+        self.assertEqual(len(self.calls_of("dd")), 1, "dd is the fallback when fallocate's file is refused")
+        self.assertTrue(os.path.exists(os.path.join(self.rj, "swap-failed")))
+        out = self.ensure(STUB_SWAPON_FAILS="1")
+        self.assertIn("no swap on this box", out)
+        self.assertEqual(len(self.calls_of("dd")), 1, "not written again on every recipe")
+
 
 if __name__ == "__main__":
     unittest.main()

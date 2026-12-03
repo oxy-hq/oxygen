@@ -13,6 +13,9 @@
 #                                                                     unless 0)
 #   shared-box.sh seed-commit                                         the commit a warm last built or tried in $BASE
 #   shared-box.sh forget <dir>                                        remove a worktree directory (rjust forget)
+#   shared-box.sh slots <slots>                                       the build slots <slots> means here ("auto": by
+#                                                                     the box's vCPUs and memory, below)
+#   shared-box.sh ensure-swap                                         add the swap file (prepare runs it)
 #   shared-box.sh gc <budget-gb> <max-days>                           remove idle directories of worktrees no longer
 #                                                                     in use (RJUST_LIVE_DIRS names the live ones;
 #                                                                     unset, every directory counts as live)
@@ -29,7 +32,8 @@
 # On ext4 (a box leased before this, or one without a local disk) it falls back to seed-target.py's
 # hardlinks and builds at the directory's own path.
 set -euo pipefail
-# The RJUST_BOX_* overrides exist for scripts/crabbox/shared-box.test.py; nothing else sets them.
+# The RJUST_BOX_* overrides (here, and the swap and slot ones below) exist for scripts/crabbox/shared-box.test.py;
+# nothing else sets them.
 BASE=${RJUST_BOX_BASE:-/work/oxygen-internal}
 WT_ROOT=${RJUST_BOX_WT_ROOT:-/work/wt}
 LEASE_DIR=$HOME/.cache/oxy/build-lease
@@ -75,6 +79,92 @@ die() { echo "rjust (box): $*" >&2; exit 1; }
 # shellcheck disable=SC1091
 [ ! -f "$HOME/.cargo/env" ] || . "$HOME/.cargo/env"
 
+# BUILD SLOTS. rjust sends "auto" (RJUST_BUILD_SLOTS) and the box sizes its own: (vCPUs + 4) / 6 slots
+# (8 -> 2, 16 -> 3, 32 -> 6), and at most one per 10 GiB of memory. Memory, because a slot's peak is its
+# link: on 2026-12-03 an m9gd.2xlarge (8 vCPU, 32 GiB) with 2 builds linking peaked at 18.6 GB used (p99
+# 16 GB), so 3 slots on a c9gd.4xlarge (16 vCPU, 32 GiB) come to about 28 GB at peak. CPU decides the
+# count; memory only caps it, and the swap file below catches a peak over it. build-lease.py's own
+# default (one per 6 cores and 8 GiB, rounded down) gives 1 on 8 vCPUs, which is why rjust passes a value.
+# A number is used as it is.
+slot_count() {
+  local want=$1 cpus mem_gib by_cpu by_mem
+  case $want in
+    auto) ;;
+    '' | *[!0-9]* | 0) die "build slots: $want is neither auto nor a positive number" ;;
+    *) echo "$want"; return ;;
+  esac
+  cpus=$(nproc)
+  mem_gib=$(($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' "${RJUST_BOX_MEMINFO:-/proc/meminfo}") / 1048576))
+  by_cpu=$(((cpus + 4) / 6))
+  by_mem=$((mem_gib / 10))
+  [ "$by_cpu" -ge 1 ] || by_cpu=1
+  [ "$by_mem" -ge 1 ] || by_mem=1
+  echo $((by_cpu < by_mem ? by_cpu : by_mem))
+}
+
+# SWAP, the OOM guard. 3 slots on 32 GiB leave about 4 GB of headroom at a link peak, and when that runs
+# out the kernel kills a link (a recipe fails with signal 9, which reads like a compiler crash). A swap
+# file on the local NVMe that /work is on (the gd instances' disk, 474 to 950 GB) lets that peak spill a
+# few GB instead. swappiness 10: anonymous pages move out only under real pressure, so a build that fits
+# never touches it. It is the safety net, not room for more slots: the box is CPU-bound.
+# Idempotent and under a lock (several rjust prepare at once): an active swap file is left alone; one
+# left from an earlier run is reused (mkswap again, which is instant); a reboot keeps the file and the
+# fstab line (nofail) turns it back on once /work is mounted, and the next prepare does it otherwise.
+# The file lives at /work/swapfile, beside $BASE and $WT_ROOT, where no seed, sync or gc looks; gc's disk
+# budget leaves it out (work_used_gb).
+SWAP_FILE=${RJUST_BOX_SWAP_FILE:-/work/swapfile}
+SWAP_GB=${RJUST_SWAP_GB:-16}
+FSTAB=${RJUST_BOX_FSTAB:-/etc/fstab}
+SWAP_SYSCTL=${RJUST_BOX_SWAP_SYSCTL:-/etc/sysctl.d/90-rjust-swap.conf}
+# swap_from <how>: make $SWAP_FILE with <how> (fallocate or dd) and turn it on. Any step failing returns
+# non-zero with its error on stderr; the file is then removed, so a half-written one never holds the disk.
+swap_from() {
+  local made
+  if [ "$1" = fallocate ]; then made="sudo fallocate -l ${SWAP_GB}G $SWAP_FILE"; else made="sudo dd if=/dev/zero of=$SWAP_FILE bs=1M count=$((SWAP_GB * 1024)) status=none"; fi
+  if $made && sudo chmod 600 "$SWAP_FILE" && sudo mkswap -q "$SWAP_FILE" >/dev/null && sudo swapon "$SWAP_FILE"; then
+    return 0
+  fi
+  sudo rm -f "$SWAP_FILE"
+  return 1
+}
+
+# The swap file's fstab line (nofail: a boot before /work is mounted goes on without it) and swappiness.
+persist_swap() {
+  { grep -qs "^$SWAP_FILE " "$FSTAB" || echo "$SWAP_FILE none swap sw,nofail 0 0" | sudo tee -a "$FSTAB" >/dev/null; } &&
+    echo "vm.swappiness=10" | sudo tee "$SWAP_SYSCTL" >/dev/null && sudo sysctl -q vm.swappiness=10
+}
+
+# Never fails: swap is a safety net, so a box that cannot have it builds without it (prepare calls it with
+# `|| true` as well).
+ensure_swap() {
+  local root
+  root=$(dirname "$SWAP_FILE")
+  [ -d "$root" ] || return 0
+  # Only on the local disk: on the root volume (gp3, 125 MB/s) swap would stall a link worse than an OOM.
+  [ "$(findmnt -n -o SOURCE --target "$root" 2>/dev/null)" != "$(findmnt -n -o SOURCE /)" ] || return 0
+  ( flock 9
+    swapon --show=NAME --noheadings 2>/dev/null | grep -qx "$SWAP_FILE" && exit 0
+    # Tried and failed on this box: say so once per recipe, but do not write 16 GB again each time.
+    [ ! -e "$RJ_ROOT/swap-failed" ] || { echo "rjust (box): WARNING no swap on this box (see $RJ_ROOT/swap-failed)" >&2; exit 0; }
+    # A file of the right size from an earlier run (a reboot) only needs mkswap and swapon again.
+    if [ "$(stat -c %s "$SWAP_FILE" 2>/dev/null || echo 0)" = $((SWAP_GB * 1073741824)) ] &&
+      sudo mkswap -q "$SWAP_FILE" >/dev/null 2>&1 && sudo swapon "$SWAP_FILE" 2>/dev/null; then
+      :
+    else
+      sudo rm -f "$SWAP_FILE"
+      # fallocate is instant; XFS swaps from its unwritten extents. dd when the filesystem refuses either.
+      swap_from fallocate 2>/dev/null || swap_from dd 2>"$RJ_ROOT/swap-failed" || {
+        echo "rjust (box): WARNING could not turn on swap at $SWAP_FILE ($(tr '\n' ' ' <"$RJ_ROOT/swap-failed")); builds run without it" >&2
+        exit 0
+      }
+      rm -f "$RJ_ROOT/swap-failed"
+    fi
+    persist_swap || echo "rjust (box): WARNING swap is on, but its fstab line or vm.swappiness=10 was not written" >&2
+    echo "rjust (box): swap on: ${SWAP_GB}G at $SWAP_FILE, vm.swappiness=$(cat /proc/sys/vm/swappiness 2>/dev/null)" >&2
+  ) 9>"$RJ_ROOT/swap.lock" || echo "rjust (box): WARNING swap setup failed; builds run without it" >&2
+  return 0
+}
+
 own_dir() { [ -d "$1" ] || { sudo mkdir -p "$1" && sudo chown "$(id -u):$(id -g)" "$1"; }; }
 
 # prefill <dir>: a new worktree directory starts as a copy of the seed's tree, so rjust's first sync sends
@@ -115,6 +205,7 @@ prepare() {
     die "this box's build cache restore failed (above); stop it with rjust down and run rjust again"
   own_dir "$WT_ROOT"
   own_dir "$RJ_ROOT"
+  ensure_swap || true
   prefill "$dir"
   while [ "$#" -ge 2 ]; do
     found=0
@@ -255,7 +346,8 @@ seed_commit() {
 # tree staged while a build runs is built next, and an older one is never built over a newer one. The
 # locks are THE SEED'S LOCKS above. A failed build leaves the mark where it was.
 warm() {
-  local slots=$1 staged built
+  local slots staged built
+  slots=$(slot_count "$1")
   shift
   [ "$#" -gt 0 ] || set -- just test-build
   own_dir "$RJ_ROOT"
@@ -475,12 +567,28 @@ run_watched() {
   # A background job's stdin is /dev/null unless redirected, so hand the watcher ssh's stdin as fd 3.
   exec 3<&0
   setsid "$@" </dev/null &
-  local pid=$! rc=0
+  local pid=$! rc=0 since
+  since=$(date +%s)
   (cat <&3 >/dev/null; kill -TERM -- "-$pid" 2>/dev/null) &
   local watcher=$!
   wait "$pid" || rc=$?
   kill "$watcher" 2>/dev/null || true
+  [ "$rc" = 0 ] || report_oom "$since"
   return "$rc"
+}
+
+# report_oom <since>: when a recipe failed and the kernel killed a process for memory meanwhile, say so,
+# because cargo reports a killed rustc or linker only as "signal: 9, SIGKILL" (see SWAP above). Any
+# recipe's kill on the box counts: a link killed in another directory explains a neighbour's failure too.
+report_oom() {
+  local kills
+  kills=$(sudo -n journalctl -k -q --no-pager --since "@$1" 2>/dev/null | grep -i 'killed process' || true)
+  [ -n "$kills" ] || return 0
+  {
+    echo "rjust (box): the kernel ran out of memory during this recipe and killed:"
+    printf '%s\n' "$kills" | sed 's/^/  /'
+    echo "rjust (box): that is the box's memory, not your code; run the recipe again, or with fewer slots (RJUST_BUILD_SLOTS)"
+  } >&2
 }
 
 # hold_dir <dir>, from inside it: take its busy lock shared on fd 6 until the recipe ends (gc and forget
@@ -498,7 +606,8 @@ hold_dir() {
 }
 
 run() {
-  local dir=$1 rel=$2 slots=$3 min_free=$4 free
+  local dir=$1 rel=$2 slots min_free=$4 free
+  slots=$(slot_count "$3")
   shift 4
   [ "${1:-}" != "--" ] || shift
   cd "$dir" || die "no $dir"
@@ -589,18 +698,27 @@ gc() {
   while read -r age d; do
     [ "$d" != "$keep" ] && [ "$age" -ge "$min_idle" ] || continue
     case " ${RJUST_LIVE_DIRS-$(basename "$d")} " in *" $(basename "$d") "*) continue ;; esac
-    used=$(df -BG --output=used /work | tail -1 | tr -dc 0-9)
+    used=$(work_used_gb)
     if [ "$age" -gt $((days * 86400)) ]; then
       evict "$d" "its worktree is gone; idle $((age / 86400)) days, over RJUST_IDLE_DAYS=$days" || true
     elif [ "$used" -gt "$budget" ]; then
       evict "$d" "its worktree is gone; /work uses ${used}G, over RJUST_DISK_BUDGET_GB=$budget; idle $((age / 3600)) h" || true
     fi
   done < <(dirs_by_idle | sort -rn)
-  used=$(df -BG --output=used /work | tail -1 | tr -dc 0-9)
+  used=$(work_used_gb)
   [ "$used" -le "$budget" ] || {
     echo "rjust (box): /work uses ${used}G, over RJUST_DISK_BUDGET_GB=$budget, and every other directory belongs to a live worktree or ran a recipe in the last ${RJUST_GC_MIN_IDLE_HOURS:-2} h; release a slot (just wt-release removes its directory) or raise the budget" >&2
     return 1
   }
+}
+
+# What /work uses for builds, in GiB: df's used less the swap file, which is not build output and which
+# would otherwise eat 16 of the budget's GB (2026-12-03: 326 GB used against 300 refused a new directory).
+work_used_gb() {
+  local used swap
+  used=$(df -BG --output=used /work | tail -1 | tr -dc 0-9)
+  swap=$(($(stat -c %s "$SWAP_FILE" 2>/dev/null || echo 0) / 1073741824))
+  echo $((used - swap))
 }
 
 # "<seconds since its recipe last ran> <dir>" for each worktree directory.
@@ -616,8 +734,9 @@ dirs_by_idle() {
 }
 
 status() {
-  local slots=$1
-  echo "== build lease (OXY_BUILD_SLOTS=$slots)"
+  local slots
+  slots=$(slot_count "$1")
+  echo "== build lease (OXY_BUILD_SLOTS=$slots, from ${1}: $(nproc) vCPUs, $(free -g | awk '/^Mem:/ {print $2}') GiB)"
   python3 - "$LEASE_DIR" <<'PY'
 import fcntl, glob, json, os, re, sys, time
 lease_dir, holders = sys.argv[1], set()
@@ -668,7 +787,8 @@ PY
   if [ -f "$WARM_MARK" ]; then cat "$WARM_MARK"; else echo "  as restored from the build cache: $(cat "$BASE/target/.crabbox-cache.json" 2>/dev/null || echo none)"; fi
   echo "== disk and memory"
   df -h "$BASE" | tail -1
-  free -g | sed -n '1,2p'
+  free -g | sed -n '1,3p'
+  echo "swap: $(swapon --show=NAME,SIZE,USED --noheadings 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' | grep . || echo none), vm.swappiness=$(cat /proc/sys/vm/swappiness)"
   echo "load: $(cut -d' ' -f1-3 /proc/loadavg) on $(nproc) vCPUs"
 }
 
@@ -687,5 +807,7 @@ case $cmd in
   fixed-path-inner) fixed_path_inner "$@" ;;
   forget) forget "$@" ;;
   gc) gc "$@" ;;
+  slots) slot_count "${1:?usage: shared-box.sh slots <slots>}" ;;
+  ensure-swap) own_dir "$RJ_ROOT" && ensure_swap ;;
   *) die "unknown command $cmd" ;;
 esac

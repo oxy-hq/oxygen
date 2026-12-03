@@ -3,17 +3,19 @@
 provider: aws
 target: linux
 architecture: arm64
-# 8 vCPU on purpose: the oxy-playground on-demand quota (L-1216C47A) is 64 vCPUs, room for about seven such boxes,
-# and 16 vCPU only shortened the cold build by a minute and a half. Crabbox's own default class is 192 vCPU, so the
-# type is pinned.
-# Graviton5 (m9gd), the generation CI's Rust and web jobs run on (infrastructure repo,
-# terraform-runs-on/runs-on.tf). The "d" matters: m9gd has a 474 GB local NVMe disk, and
+# 16 vCPU (c9gd.4xlarge), with m9gd.2xlarge (8 vCPU) as the fallback (lib.sh, CRABBOX_SERVER_TYPES). The
+# box rjust shares between 4 or 5 agents is CPU-bound: on 2026-12-03 builds waited 2 to 8.5 minutes for a
+# build slot on 8 vCPUs. A 16 vCPU box runs 3 slots (scripts/crabbox/shared-box.sh, "BUILD SLOTS"). The
+# oxy-playground on-demand quota (L-1216C47A) is 64 vCPUs, room for four such boxes, which is also up.sh's
+# box limit. Crabbox's own default class is 192 vCPU, so the type is pinned.
+# Graviton5, the generation CI's Rust and web jobs run on (infrastructure repo, terraform-runs-on/runs-on.tf).
+# The "d" matters: c9gd.4xlarge has a 950 GB local NVMe disk (m9gd.2xlarge 474 GB), and
 # scripts/crabbox/prepare-workdir.sh puts the build directory on it. The root volume is gp3 at 125 MB/s,
 # too slow to restore the 16 GB build cache onto.
 # This type and the subnet below are only the first choice, used as they are by a bare `crabbox warmup`.
 # scripts/crabbox/up.sh falls back across types and zones on a capacity error (CRABBOX_SERVER_TYPES and
 # CRABBOX_SUBNETS in lib.sh), as CI's fleet does.
-serverType: m9gd.2xlarge
+serverType: c9gd.4xlarge
 idleTimeout: 60m
 ttl: 4h
 warmup:
