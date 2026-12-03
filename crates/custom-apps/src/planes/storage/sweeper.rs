@@ -311,10 +311,15 @@ pub const SWEEP_JOB: &str = "custom_app_storage_sweeper";
 /// Run [`sweep_once`] once per interval across the fleet until shutdown.
 ///
 /// Every replica that runs singleton work starts it (the `oxy worker` fleet,
-/// or an `all`/`ide` process); the [`fleet_claim`](oxy_host_dispatch::fleet_claim)
-/// row makes one of them sweep per interval. Each replica sweeping would
-/// multiply the S3 LIST cost by the replica count for identical results.
-pub fn spawn_periodic_sweep(db: DatabaseConnection, shutdown: tokio_util::sync::CancellationToken) {
+/// or an `all`/`ide` process); the fleet's claim ([`FleetClaims`]) makes one of
+/// them sweep per interval. Each replica sweeping would multiply the S3 LIST
+/// cost by the replica count for identical results.
+///
+/// [`FleetClaims`]: super::fleet_claims::FleetClaims
+pub fn spawn_periodic_sweep(
+    (db, shutdown): (DatabaseConnection, tokio_util::sync::CancellationToken),
+    claims: std::sync::Arc<dyn super::fleet_claims::FleetClaims>,
+) {
     if super::bucket().is_none() {
         // The filesystem fallback would "work" but measure a dev laptop's temp
         // dir, so the numbers would be meaningless rather than merely absent.
@@ -324,16 +329,19 @@ pub fn spawn_periodic_sweep(db: DatabaseConnection, shutdown: tokio_util::sync::
         return;
     }
     let pass_db = db.clone();
-    tokio::spawn(oxy_host_dispatch::fleet_claim::run_claimed(
-        db,
-        SWEEP_JOB,
-        interval(),
-        shutdown.cancelled_owned(),
-        move || {
-            let db = pass_db.clone();
-            async move { sweep_and_log(&db).await }
-        },
-    ));
+    tokio::spawn(async move {
+        claims
+            .run_claimed(
+                (db, shutdown),
+                SWEEP_JOB,
+                interval(),
+                Box::new(move || -> super::fleet_claims::Pass {
+                    let db = pass_db.clone();
+                    Box::pin(async move { sweep_and_log(&db).await })
+                }),
+            )
+            .await;
+    });
 }
 
 /// One periodic pass, logged. `None` scope — the periodic sweep runs with no

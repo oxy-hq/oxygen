@@ -467,6 +467,43 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
     ]
 }
 
+/// The storage jobs' fleet claims (`oxy_custom_apps::storage::fleet_claims`,
+/// domain CA6) over `oxy_host_dispatch::fleet_claim` and `fleet_job_claims`:
+/// the port's one implementation.
+pub(crate) struct FleetClaimRows;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps::storage::fleet_claims::FleetClaims for FleetClaimRows {
+    async fn claim_once(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        job: &str,
+        key: &str,
+    ) -> Result<bool, sea_orm::DbErr> {
+        oxy_host_dispatch::fleet_claim::claim_once(db, job, key).await
+    }
+
+    async fn run_claimed(
+        &self,
+        (db, shutdown): (
+            sea_orm::DatabaseConnection,
+            tokio_util::sync::CancellationToken,
+        ),
+        job: &'static str,
+        interval: std::time::Duration,
+        pass: Box<dyn FnMut() -> oxy_custom_apps::storage::fleet_claims::Pass + Send>,
+    ) {
+        oxy_host_dispatch::fleet_claim::run_claimed(
+            db,
+            job,
+            interval,
+            shutdown.cancelled_owned(),
+            pass,
+        )
+        .await
+    }
+}
+
 /// The custom-app jobs whose answer is global rather than per replica. Every
 /// process that runs singleton work starts them — each `oxy worker`, and an
 /// `all`/`ide` serve — and each claims its interval in `fleet_job_claims`, so
@@ -477,13 +514,23 @@ pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
         // stamps on objects: once per build across the fleet.
         FleetJobSeam {
             name: "custom_app_asset_lifecycle_verify",
-            start: |deps| retention::spawn_lifecycle_verify(deps.db.clone(), crate::BUILD_COMMIT),
+            start: |deps| {
+                retention::spawn_lifecycle_verify(
+                    (deps.db.clone(), crate::BUILD_COMMIT),
+                    Arc::new(FleetClaimRows),
+                )
+            },
         },
         // Re-measure each app's asset silo into `app_storage_usage`. Claimed per
         // interval, or every replica would multiply the S3 LIST cost.
         FleetJobSeam {
             name: "custom_app_storage_sweeper",
-            start: |deps| sweeper::spawn_periodic_sweep(deps.db.clone(), deps.shutdown.clone()),
+            start: |deps| {
+                sweeper::spawn_periodic_sweep(
+                    (deps.db.clone(), deps.shutdown.clone()),
+                    Arc::new(FleetClaimRows),
+                )
+            },
         },
         // Queue the usage backfill for each workspace that has an Airhouse and
         // is not yet marked finished. Claimed per interval: two replicas

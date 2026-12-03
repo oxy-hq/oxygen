@@ -508,7 +508,7 @@ pub const LIFECYCLE_VERIFY_JOB: &str = "custom_app_asset_lifecycle_verify";
 /// storage that quietly never shrinks — is otherwise invisible until the bill.
 ///
 /// Once per build across the fleet: every replica that runs singleton work
-/// starts it, and the [`fleet_claim`](oxy_host_dispatch::fleet_claim) row, keyed by
+/// starts it, and the fleet's claim ([`FleetClaims`](super::fleet_claims::FleetClaims)), keyed by
 /// this build's version, lets the first of them make the call. The answer is
 /// the same from every replica; the TTL classes it checks change with the build.
 ///
@@ -516,7 +516,10 @@ pub const LIFECYCLE_VERIFY_JOB: &str = "custom_app_asset_lifecycle_verify";
 /// `""` for a local build. Passed in rather than read with `option_env!` here,
 /// which made this crate's output, and so every crate above it, change on every
 /// CI commit.
-pub fn spawn_lifecycle_verify(db: sea_orm::DatabaseConnection, build_commit: &'static str) {
+pub fn spawn_lifecycle_verify(
+    (db, build_commit): (sea_orm::DatabaseConnection, &'static str),
+    claims: std::sync::Arc<dyn super::fleet_claims::FleetClaims>,
+) {
     let Some(bucket) = super::bucket() else {
         tracing::info!(
             "custom-app asset retention: no OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET, so there \
@@ -530,7 +533,7 @@ pub fn spawn_lifecycle_verify(db: sea_orm::DatabaseConnection, build_commit: &'s
         // the commit tells those apart where CI stamped it.
         let build =
             super::lifecycle_key::lifecycle_build_key(env!("CARGO_PKG_VERSION"), build_commit);
-        match oxy_host_dispatch::fleet_claim::claim_once(&db, LIFECYCLE_VERIFY_JOB, &build).await {
+        match claims.claim_once(&db, LIFECYCLE_VERIFY_JOB, &build).await {
             Ok(true) => {}
             Ok(false) => {
                 tracing::debug!(%build, "custom-app asset retention: already verified for this build");

@@ -21,29 +21,10 @@ use super::{
 };
 use oxy_shared::custom_app_environment::AppEnvironment;
 
-/// Whether the `workspace-actions` plane of an environment is `held`.
-#[async_trait]
-pub trait WorkspaceActions: Send + Sync {
-    /// `Ok(true)`: the plane of `environment`, for the app the request names,
-    /// is `held`. `Ok(false)`: it is `refused`, or the request names no app
-    /// (the guard then answers as it always did, `403`). `Err(detail)`: the
-    /// plane could not be read; the request is refused and the defaults are
-    /// never a fallback for a choice nobody could read.
-    async fn held(&self, headers: &HeaderMap, environment: &AppEnvironment)
-    -> Result<bool, String>;
-
-    /// `Ok(true)`: the plane is `preview`, so the bundle's automation runs are
-    /// real and their cancel may pass ([`is_preview_run_cancel`]). The same
-    /// `Err` as [`Self::held`]. A lookup that previews nothing keeps the
-    /// default.
-    async fn previews(
-        &self,
-        _headers: &HeaderMap,
-        _environment: &AppEnvironment,
-    ) -> Result<bool, String> {
-        Ok(false)
-    }
-}
+/// The planes lookup the guard asks: defined in the kernel
+/// (`oxy_shared::workspace_actions`, domain CA6) so `oxy-custom-apps`, which
+/// implements it, names no host dispatch; re-exported here.
+pub use oxy_shared::workspace_actions::WorkspaceActions;
 
 /// A lookup that holds nothing: every held surface answers `403` outside
 /// production. For a stack with no app database behind it.

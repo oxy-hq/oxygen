@@ -53,6 +53,7 @@ pub mod theme;
 pub mod token_shape;
 pub mod ttl_lru;
 pub mod utils;
+pub mod workspace_actions;
 pub mod workspace_fs_probe;
 pub mod workspace_request_facts;
 

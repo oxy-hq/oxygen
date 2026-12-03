@@ -23,9 +23,9 @@ use async_trait::async_trait;
 use entity::apps;
 use entity::platform_db::PlatformDb;
 use http::HeaderMap;
-use oxy_host_dispatch::custom_app_env_request::WorkspaceActions;
 use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_shared::hosts::HostsConfig;
+use oxy_shared::workspace_actions::WorkspaceActions;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
