@@ -17,6 +17,11 @@ on:
     branches:
       - main
       - trigger-ci-workflow
+      # The merge train's candidate: main plus the PRs it is testing together
+      # (.github/merge-train.yml, `candidate_branch`). The train deletes and
+      # recreates it, so `github.event.before` is always zeros there; the steps
+      # that diff take their base from the merge base with main instead.
+      - merge-train/candidate
     paths-ignore:
       - "docs/**"
       - "internal-docs/**"
@@ -129,8 +134,71 @@ defaults:
 jobs:
   # Every other job needs this one, so the repository gate here keeps the public
   # oxy-hq/oxygen mirror from re-running CI on commits oxygen-internal already tested.
-  changesets:
+  # A push to main that the merge train landed from a green candidate carries the
+  # trailer `Merge-Train-Tested: <candidate commit>` (scripts/review/src/train.ts,
+  # TESTED_TRAILER). When that commit's tree is exactly the pushed tree, CI already
+  # ran on it on the candidate branch, so every job below is skipped. Anything else
+  # runs CI as before: a direct merge, a merge by hand, a push of several commits, a
+  # trailer naming a commit that cannot be fetched or has another tree. This job
+  # failing runs CI too (`!cancelled()` on changesets). Skipping tests is not a
+  # security boundary here: promote.ts reads main's CI only to warn.
+  #
+  # A consequence: main is the only ref that saves the cargo cache, so the cache is
+  # refreshed by the main runs that remain, not by every merge.
+  train-tested:
+    name: Merge train tested this tree
     if: |
+      github.repository == 'oxy-hq/oxygen-internal' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - name: Is the pushed tree one a green candidate tested?
+        id: check
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -uo pipefail
+          tested=false
+          trap 'echo "tested=${tested}" >> "$GITHUB_OUTPUT"' EXIT
+          if [[ "$(git rev-parse HEAD^ 2>/dev/null)" != "$BEFORE" ]]; then
+            echo "this push is not one commit on top of the last; CI runs"
+            exit 0
+          fi
+          candidate=$(printf '%s\n' "$MESSAGE" |
+            sed -n 's/^Merge-Train-Tested: \([0-9a-f]\{40\}\)$/\1/p' | tail -1)
+          if [[ -z "$candidate" ]]; then
+            echo "no Merge-Train-Tested trailer; CI runs"
+            exit 0
+          fi
+          if ! git fetch --quiet --no-tags --depth=1 origin "$candidate"; then
+            echo "::warning::cannot fetch candidate commit ${candidate}; CI runs"
+            exit 0
+          fi
+          if ! git log -1 --format=%s "$candidate" | grep -qE '^merge-train: #[0-9]+ [0-9a-f]{40}$'; then
+            echo "::warning::${candidate} is not a merge train candidate commit; CI runs"
+            exit 0
+          fi
+          pushed=$(git rev-parse 'HEAD^{tree}')
+          if [[ "$(git rev-parse "${candidate}^{tree}")" != "$pushed" ]]; then
+            echo "::warning::the pushed tree ${pushed} is not candidate ${candidate}'s; CI runs"
+            exit 0
+          fi
+          tested=true
+          echo "::notice::tree ${pushed} was tested on the merge train candidate ${candidate}; the rest of CI is skipped"
+
+  changesets:
+    needs: [train-tested]
+    if: |
+      !cancelled() && needs.train-tested.outputs.tested != 'true' &&
       github.repository == 'oxy-hq/oxygen-internal' &&
       !(github.event_name == 'push' &&
         github.ref == 'refs/heads/main' &&
@@ -251,9 +319,13 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
       - name: Run lint-staged
         shell: bash
+        env:
+          REF: ${{ github.ref }}
         run: |
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             pnpm lint-staged --diff="origin/${{ github.base_ref }}...origin/${{ github.head_ref }}"
+          elif [[ "$REF" == "refs/heads/merge-train/candidate" ]]; then
+            pnpm lint-staged --diff="origin/main...HEAD"
           elif [[ "${{ github.event_name }}" == "push" ]]; then
             pnpm lint-staged --diff="${{ github.event.before }}...${{ github.event.after }}"
           fi
@@ -975,6 +1047,7 @@ jobs:
           # merges to main. Through env, never inline in the script.
           PR_BASE: ${{ github.base_ref }}
           PUSH_BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref }}
         run: |
           set -euo pipefail
           bin=$(scripts/ci/install-bca.sh)
@@ -982,6 +1055,9 @@ jobs:
           base=""
           if [ -n "${PR_BASE:-}" ]; then
             base="origin/${PR_BASE}"
+          elif [ "$REF" = "refs/heads/merge-train/candidate" ]; then
+            # The merge train's candidate: judged against the main it was built on.
+            base=$(git merge-base origin/main HEAD)
           elif [ -n "${PUSH_BEFORE:-}" ] &&
                [ "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]; then
             base="${PUSH_BEFORE}"
@@ -1198,13 +1274,17 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref }}
         run: |
           # A PR is measured against its base branch; a push against the commit
           # it replaced. A push with no predecessor (a new branch) and a
-          # dispatch have neither, so they are measured against main.
+          # dispatch have neither, so they are measured against main. The merge
+          # train's candidate is measured against the main it was built on.
           base="origin/main"
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             base="origin/$BASE_REF"
+          elif [[ "$REF" == "refs/heads/merge-train/candidate" ]]; then
+            base=$(git merge-base origin/main HEAD)
           elif [[ "$EVENT_NAME" == "push" && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
             base="$BEFORE"
           fi
@@ -2775,7 +2855,10 @@ jobs:
         github.event_name == 'workflow_dispatch' ||
         github.event_name == 'pull_request' ||
         github.event_name == 'push'
-      )
+      ) &&
+      github.ref != 'refs/heads/merge-train/candidate'
+    # Not on the merge train's candidate: the suite is advisory (the train ignores it)
+    # and priced per run, and each PR on a candidate already ran it on its own head.
     uses: ./.github/workflows/agentic-tests.yaml
     # The matrix, so the called workflow skips its own `resolve-matrix` launch.
     with:

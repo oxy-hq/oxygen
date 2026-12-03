@@ -40,6 +40,17 @@ export const run = (name: string, status: string, conclusion: string | null): Ch
   workflow: PR_RUN
 });
 export const ok = (name: string): CheckRun => run(name, "completed", "success");
+/** The same check run, from ci.yaml's run on a push to the candidate branch. */
+export const candidateRun = (r: CheckRun): CheckRun => ({
+  ...r,
+  workflow: {
+    path: CI,
+    event: "push",
+    suiteId: 7,
+    createdAt: "2026-12-03T10:06:00Z",
+    headBranch: cfg.candidateBranch
+  }
+});
 export const skipped = (name: string): CheckRun => run(name, "completed", "skipped");
 export const GATE_BOT = { login: "github-actions[bot]" };
 /** The run review-gate.yaml's statuses link to: the default branch's copy. */

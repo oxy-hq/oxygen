@@ -29,6 +29,15 @@ export interface TrainConfig {
   statusCreators: string[];
   /** Workflow files whose runs a counted status's `target_url` must name. */
   statusWorkflows: string[];
+  /** The branch the train builds merge results on; ci.yaml runs on a push to it. */
+  candidateBranch: string;
+  /** The most PRs one candidate holds. */
+  batchMax: number;
+  /**
+   * Workflow files a PR may change and still ride the candidate: ones a push to the
+   * candidate branch never runs. Any other workflow change keeps the PR on update-branch.
+   */
+  candidateWorkflows: string[];
 }
 
 type Raw = Map<string, string | string[]>;
@@ -129,8 +138,26 @@ const KEYS = [
   "check_app",
   "check_workflows",
   "status_creators",
-  "status_workflows"
+  "status_workflows",
+  "candidate_branch",
+  "batch_max",
+  "candidate_workflows"
 ];
+
+/** The candidate branch is force-moved by the train, so it may never be main or a release. */
+function candidateBranch(name: string): string {
+  if (!/^merge-train\/[a-z0-9-]+$/.test(name))
+    throw new Error(`merge-train.yml: candidate_branch ${name} must be merge-train/<name>`);
+  return name;
+}
+
+/** Exact workflow file paths, never a glob: each one is a decision about one file. */
+function workflowFiles(paths: string[]): string[] {
+  for (const p of paths)
+    if (!/^\.github\/workflows\/[a-z0-9-]+\.ya?ml$/.test(p))
+      throw new Error(`merge-train.yml: candidate_workflows entry ${p} is not one workflow file`);
+  return paths;
+}
 
 export function parseTrainConfig(text: string): TrainConfig {
   const raw = parseSubset(text);
@@ -154,7 +181,10 @@ export function parseTrainConfig(text: string): TrainConfig {
     checkApp: str(raw, "check_app"),
     checkWorkflows: strings(raw, "check_workflows"),
     statusCreators: strings(raw, "status_creators"),
-    statusWorkflows: strings(raw, "status_workflows")
+    statusWorkflows: strings(raw, "status_workflows"),
+    candidateBranch: candidateBranch(str(raw, "candidate_branch")),
+    batchMax: int(raw, "batch_max"),
+    candidateWorkflows: workflowFiles(strings(raw, "candidate_workflows"))
   };
 }
 

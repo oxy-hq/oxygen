@@ -5,7 +5,8 @@
 // internal-docs/code-review.md, "Merge train", says how to use it.
 //
 //   node scripts/review/merge-train.ts                    dry run of the queue (the default)
-//   node scripts/review/merge-train.ts --live             act: update-branch, merge, eject
+//   node scripts/review/merge-train.ts --live             act: build a candidate, update-branch,
+//                                                         merge, eject
 //   node scripts/review/merge-train.ts --prs 4901,4902    dry run: what the train would
 //                                                         decide for each, were it at the head
 //   node scripts/review/merge-train.ts --all-open         the same for every open PR into main
@@ -21,6 +22,7 @@ import { api, GhApiError, getFileIfExists } from "./src/github.ts";
 import type {
   CheckRun,
   FileChange,
+  GitCommit,
   HeadReview,
   LabelEvent,
   MainDelta,
@@ -108,6 +110,20 @@ const reader: TrainReader = {
   },
   prFiles: (n) =>
     api<FileChange[]>(`repos/${repo}/pulls/${n}/files?per_page=100`, { paginate: true }),
+  async prCommits(n) {
+    const list = await api<
+      {
+        commit: { message: string; author: { name?: string; email?: string } | null };
+        author: { login: string } | null;
+      }[]
+    >(`repos/${repo}/pulls/${n}/commits?per_page=100`, { paginate: true });
+    return list.map((c) => ({
+      message: c.commit.message,
+      authorName: c.commit.author?.name ?? null,
+      authorEmail: c.commit.author?.email ?? null,
+      login: c.author?.login ?? null
+    }));
+  },
   async mainSha(branch) {
     const ref = await api<{ object: { sha: string } }>(`repos/${repo}/git/ref/heads/${branch}`);
     return ref.object.sha;
@@ -130,6 +146,7 @@ const reader: TrainReader = {
             path: string;
             event: string;
             created_at: string;
+            head_branch: string | null;
           }[];
         }[]
       >(`repos/${repo}/actions/runs?head_sha=${sha}&per_page=100`, { paginate: true })
@@ -140,7 +157,13 @@ const reader: TrainReader = {
         .flatMap((p) => p.workflow_runs)
         .map((r) => [
           r.check_suite_id,
-          { path: r.path, event: r.event, suiteId: r.check_suite_id, createdAt: r.created_at }
+          {
+            path: r.path,
+            event: r.event,
+            suiteId: r.check_suite_id,
+            createdAt: r.created_at,
+            headBranch: r.head_branch
+          }
         ])
     );
     return pages.flatMap((p) =>
@@ -191,14 +214,42 @@ const reader: TrainReader = {
       },
       { repo, label, botLogin, since }
     );
+  },
+  async branchSha(branch) {
+    try {
+      return await reader.mainSha(branch);
+    } catch (e) {
+      if (e instanceof GhApiError && e.status === 404) return null;
+      throw e;
+    }
+  },
+  async commit(sha): Promise<GitCommit> {
+    const c = await api<{
+      sha: string;
+      tree: { sha: string };
+      parents: { sha: string }[];
+      message: string;
+      committer: { date: string };
+    }>(`repos/${repo}/git/commits/${sha}`);
+    return {
+      sha: c.sha,
+      tree: c.tree.sha,
+      parents: c.parents.map((p) => p.sha),
+      message: c.message,
+      date: c.committer.date
+    };
   }
 };
 
 // --- The API, write side ------------------------------------------------------------------
 
-async function write(path: string, method: "PUT" | "DELETE" | "POST", body?: unknown) {
+async function write<T = unknown>(
+  path: string,
+  method: "PUT" | "DELETE" | "POST",
+  body?: unknown
+): Promise<T> {
   try {
-    await api(path, body === undefined ? { method } : { method, body });
+    return await api<T>(path, body === undefined ? { method } : { method, body });
   } catch (e) {
     if (e instanceof GhApiError) throw new WriteError(e.message, e.status);
     throw e;
@@ -210,9 +261,15 @@ const liveWriter: TrainWriter = {
     await write(`repos/${repo}/pulls/${n}/update-branch`, "PUT", { expected_head_sha: sha });
     log(`  updated #${n} with main`);
   },
-  // No commit title: the repo's squash default (the PR title and number) applies.
-  async merge(n, sha, method) {
-    await write(`repos/${repo}/pulls/${n}/merge`, "PUT", { sha, merge_method: method });
+  // No commit title: the repo's squash default (the PR title and number) applies. A body,
+  // when given, replaces GitHub's default body; the train rebuilds that default into it
+  // (src/train.ts, squashBody), so only the tested trailer is added.
+  async merge(n, sha, method, body) {
+    await write(`repos/${repo}/pulls/${n}/merge`, "PUT", {
+      sha,
+      merge_method: method,
+      ...(body ? { commit_message: body } : {})
+    });
     log(`  merged #${n} by ${method} at ${sha}`);
   },
   async removeLabel(n, label) {
@@ -223,7 +280,30 @@ const liveWriter: TrainWriter = {
       if (!(e instanceof WriteError && e.status === 404)) throw e;
     }
   },
-  comment: (n, body) => write(`repos/${repo}/issues/${n}/comments`, "POST", { body })
+  async comment(n, body) {
+    await write(`repos/${repo}/issues/${n}/comments`, "POST", { body });
+  },
+  // Delete, then create, never a push onto the old tip: the branch holds only what the
+  // train last built, and ci.yaml finds its diff base from main, not from `before`.
+  async setBranch(branch, sha) {
+    if (!branch.startsWith("merge-train/")) throw new Error(`refusing to move ${branch}`);
+    try {
+      await write(`repos/${repo}/git/refs/heads/${branch}`, "DELETE");
+    } catch (e) {
+      // 422 "Reference does not exist": nothing to delete.
+      if (!(e instanceof WriteError && (e.status === 404 || e.status === 422))) throw e;
+    }
+    await write(`repos/${repo}/git/refs`, "POST", { ref: `refs/heads/${branch}`, sha });
+  },
+  async mergeInto(branch, head, message) {
+    // 201 with the merge commit; 204 (no body) when the branch already contains `head`.
+    const c = await write<{ sha: string } | null | undefined>(`repos/${repo}/merges`, "POST", {
+      base: branch,
+      head,
+      commit_message: message
+    });
+    return c?.sha ?? null;
+  }
 };
 
 // --- Run ----------------------------------------------------------------------------------
@@ -236,7 +316,12 @@ async function openPrsIntoMain(): Promise<number[]> {
   return prs.filter((p) => !p.draft && p.base.ref === "main").map((p) => p.number);
 }
 
-const opts = { now: new Date(), log, ...(args["run-url"] ? { runUrl: args["run-url"] } : {}) };
+const opts = {
+  now: new Date(),
+  log,
+  dryRun,
+  ...(args["run-url"] ? { runUrl: args["run-url"] } : {})
+};
 log(`Merge train on ${repo}: ${dryRun ? "DRY RUN, nothing is written" : "live"}`);
 
 if (args.prs || args["all-open"]) {

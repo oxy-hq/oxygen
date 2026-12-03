@@ -18,6 +18,61 @@ label: merge-train
 # The repo merges by squash (PR_TITLE as the commit title, the repo default).
 merge_method: squash
 
+# Where the train tests a merge result: it force-moves this branch to main, merges
+# the PRs it is testing into it with the merges API, and ci.yaml runs on the push.
+# A PR's own branch is never touched, so its head, its review and its approvals
+# stay as they are. The train owns the branch; nobody else pushes to it.
+candidate_branch: merge-train/candidate
+
+# The most PRs one candidate holds. A red candidate of several is halved, the
+# first half tested again, until one PR alone is red; that one is ejected. 1
+# tests every PR alone. A candidate still unfinished after `timeout_minutes` is
+# treated the same way, so a combination that hangs CI cannot hold the queue.
+batch_max: 4
+
+# Workflow files a PR may change and still ride the candidate. A push to the
+# candidate branch runs none of them (ci.yaml and the workflows it calls are not
+# here), so the PR's edit never runs there; the App only carries it onto the
+# candidate, after an owner approved the PR's exact head (workflows are HIGH_RISK).
+# The train's own and the review workflows are left out on purpose: a change to
+# what decides a merge goes through update-branch on its own PR. A PR that
+# changes any workflow file not listed here does too. A self-test
+# (src/train-config.test.ts) fails when a listed file stops existing, starts
+# running on a push to the candidate branch, or is called by ci.yaml.
+candidate_workflows:
+  - ".github/workflows/airway-bump.yaml"
+  - ".github/workflows/catalog-apps.yaml"
+  - ".github/workflows/clean-up-branches.yaml"
+  - ".github/workflows/clear-cache.yaml"
+  - ".github/workflows/content-changelog.yaml"
+  - ".github/workflows/crabbox-cache.yaml"
+  - ".github/workflows/custom-app-build-checks.yaml"
+  - ".github/workflows/custom-app-checks.yaml"
+  - ".github/workflows/deploy-metrics.yaml"
+  - ".github/workflows/edge-image.yaml"
+  - ".github/workflows/internal-docs-distill.yaml"
+  - ".github/workflows/mobile-release.yaml"
+  - ".github/workflows/mobile.yaml"
+  - ".github/workflows/monthly-dead-code-cleanup.yaml"
+  - ".github/workflows/opensource.yaml"
+  - ".github/workflows/ownership-matrix-refresh.yaml"
+  - ".github/workflows/platform-pulse.yaml"
+  - ".github/workflows/prepare-release.yaml"
+  - ".github/workflows/promote.yaml"
+  - ".github/workflows/public-homebrew-update.yaml"
+  - ".github/workflows/public-image-bump.yaml"
+  - ".github/workflows/public-nightly-cleanup.yml"
+  - ".github/workflows/public-release.yaml"
+  - ".github/workflows/publish-release.yaml"
+  - ".github/workflows/release.yaml"
+  - ".github/workflows/sdk-publish.yaml"
+  - ".github/workflows/sentry-triage.yaml"
+  - ".github/workflows/showcase-release.yaml"
+  - ".github/workflows/showcase.yaml"
+  - ".github/workflows/skills-publish.yaml"
+  - ".github/workflows/update-product-context.yaml"
+  - ".github/workflows/weekly-code-health.yaml"
+
 # Minutes from the later of "label added" and "head committed" with no required
 # check run and no required status on the head: the head is stalled (an outage,
 # a lost webhook). The train ejects it and stops for this tick. It never merges.
@@ -69,6 +124,8 @@ ignored:
   - "SDK typecheck (ratchet)"
   # The browser-test matrix is `continue-on-error`: advisory by ci.yaml's own decision.
   - "Agentic browser tests*"
+  # Runs only on a push to main, where it decides whether the rest of CI runs.
+  - "Merge train tested this tree"
 
 # ci.yaml's `paths-ignore`. A PR whose every file matches gets no CI run at
 # all, so only the statuses are required for it.
@@ -77,7 +134,11 @@ ci_paths_ignore:
   - "internal-docs/**"
 
 # A change here, on main or in the PR, overlaps every crate: a stale PR is
-# always refreshed.
+# always refreshed. `Cargo.lock` stays whole: mapping a lock change to the crates
+# it affects needs the crate-name-to-directory map and the dependency graph, which
+# only `cargo metadata` gives, and this job runs Node with no install. Since the
+# candidate, a refresh costs a share of one batched CI run, not an update-branch,
+# a new automated review and a new owner approval on the PR.
 always_refresh:
   - "Cargo.lock"
   - "Cargo.toml"

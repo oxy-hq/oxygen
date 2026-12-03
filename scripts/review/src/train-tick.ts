@@ -1,5 +1,7 @@
 // One tick of the merge train: read the queue, decide for its head, carry out that one
-// action, and move on only when the PR left the train (merged or ejected). Every tick
+// action, and move on only when the PR left the train (merged or ejected). A stale PR
+// is tested on the candidate branch with the green PRs queued behind it
+// (`viaCandidate`), so one CI run can land several. Every tick
 // re-derives everything from the API, so running it twice, or on any trigger, is safe.
 // Reads and writes come in through `TrainReader` and `TrainWriter`, so the tests drive it
 // with fixtures and a dry run swaps the writer for one that only prints.
@@ -7,16 +9,31 @@
 import { HIGH_RISK } from "../config.ts";
 import { parseCodeowners } from "./codeowners.ts";
 import type {
+  CandidatePlan,
   CheckRun,
   Decision,
   FileChange,
+  GitCommit,
   HeadReview,
   LabelEvent,
   MainDelta,
+  PrCommit,
   PrFacts,
   StatusEntry
 } from "./train.ts";
-import { decide, ejectComment, headApproval, labeledByPerson, order } from "./train.ts";
+import {
+  canRide,
+  decide,
+  ejectComment,
+  headApproval,
+  labeledByPerson,
+  memberMessage,
+  memberOf,
+  order,
+  parseCandidate,
+  planCandidate,
+  squashBody
+} from "./train.ts";
 import type { TrainConfig } from "./train-config.ts";
 
 export interface PrDetails extends Omit<PrFacts, "files" | "filesComplete"> {
@@ -32,6 +49,8 @@ export interface TrainReader {
   labelEvents(n: number): Promise<LabelEvent[]>;
   pr(n: number): Promise<PrDetails>;
   prFiles(n: number): Promise<FileChange[]>;
+  /** The PR's commits, oldest first: their messages rebuild the squash body. */
+  prCommits(n: number): Promise<PrCommit[]>;
   mainSha(branch: string): Promise<string>;
   /** Main's changes the head does not contain: compare head...main. */
   compare(headSha: string, mainSha: string): Promise<MainDelta>;
@@ -49,6 +68,9 @@ export interface TrainReader {
    * comment. Null when neither is found.
    */
   lastDeparture(label: string, since: Date): Promise<Date | null>;
+  /** A branch's tip, or null when there is no such branch. */
+  branchSha(branch: string): Promise<string | null>;
+  commit(sha: string): Promise<GitCommit>;
 }
 
 /** A write's failure, classified by the caller's adapter from the HTTP answer. */
@@ -63,18 +85,29 @@ export class WriteError extends Error {
 
 export interface TrainWriter {
   updateBranch(n: number, expectedHeadSha: string): Promise<void>;
-  merge(n: number, sha: string, method: TrainConfig["mergeMethod"]): Promise<void>;
+  /** `body`, when given, is the squash commit's body; the title stays the repo default. */
+  merge(n: number, sha: string, method: TrainConfig["mergeMethod"], body?: string): Promise<void>;
   removeLabel(n: number, label: string): Promise<void>;
   comment(n: number, body: string): Promise<void>;
+  /** Point a branch the train owns at `sha`: delete it and create it again, never a push onto it. */
+  setBranch(branch: string, sha: string): Promise<void>;
+  /** The merges API: merge `headSha` into `branch`. The new commit, or null when the branch has it already. */
+  mergeInto(branch: string, headSha: string, message: string): Promise<string | null>;
 }
 
 /** The writer for a dry run: prints each write and makes none. */
 export function dryWriter(log: (line: string) => void): TrainWriter {
   return {
     updateBranch: async (n, sha) => log(`  would update-branch #${n} (expected head ${sha})`),
-    merge: async (n, sha, method) => log(`  would merge #${n} by ${method} at ${sha}`),
+    merge: async (n, sha, method, body) =>
+      log(`  would merge #${n} by ${method} at ${sha}${body ? ` with "${body}"` : ""}`),
     removeLabel: async (n, label) => log(`  would remove label ${label} from #${n}`),
-    comment: async (n, body) => log(`  would comment on #${n}: ${body.split("\n").at(-1)}`)
+    comment: async (n, body) => log(`  would comment on #${n}: ${body.split("\n").at(-1)}`),
+    setBranch: async (branch, sha) => log(`  would point ${branch} at ${sha}`),
+    mergeInto: async (branch, sha) => {
+      log(`  would merge ${sha} into ${branch}`);
+      return `dry-run-${sha}`;
+    }
   };
 }
 
@@ -97,14 +130,24 @@ export interface TickOptions {
   log: (line: string) => void;
   /** At most this many PRs leave the train in one tick. */
   maxPrs?: number;
+  /** The writer only prints: nothing a write would change can be read back. */
+  dryRun?: boolean;
 }
 
 type Outcome = "next" | "stop";
 
 interface Gathered {
   details: PrDetails;
+  pr: PrFacts;
   mainSha: string;
   decision: Decision;
+  /** The decision were the PR up to date with main: `merge` means green on its own head. */
+  own: Decision;
+}
+
+interface QueueEntry {
+  number: number;
+  labeledAt: Date | null;
 }
 
 /** What one tick works with: its reads, its writes, its settings and its clock. */
@@ -142,11 +185,10 @@ async function gather(
     highRisk: HIGH_RISK
   });
   const clock = since && since > details.headCommittedAt ? since : details.headCommittedAt;
-  const decision = decide(
-    { pr, checkRuns, statuses, delta, approval, since: clock, now: opts.now },
-    cfg
-  );
-  return { details, mainSha, decision };
+  const input = { pr, checkRuns, statuses, delta, approval, since: clock, now: opts.now };
+  const decision = decide(input, cfg);
+  const own = decide({ ...input, delta: { behindBy: 0, files: [], complete: true } }, cfg);
+  return { details, pr, mainSha, decision, own };
 }
 
 async function eject({ writer, cfg, opts }: Train, g: Gathered, why: string): Promise<void> {
@@ -181,17 +223,27 @@ async function refresh(t: Train, g: Gathered): Promise<Outcome> {
 }
 
 async function merge(t: Train, g: Gathered): Promise<Outcome> {
+  const out = await tryMerge(t, g);
+  if (out === "merged") t.opts.log("  -> the next PR");
+  return out === "stop" ? "stop" : "next";
+}
+
+async function tryMerge(
+  t: Train,
+  g: Gathered,
+  body?: string
+): Promise<"merged" | "ejected" | "stop"> {
   const n = g.details.number;
   try {
-    await t.writer.merge(n, g.details.headSha, t.cfg.mergeMethod);
-    t.opts.log("  -> the next PR");
-    return "next";
+    if (body) await t.writer.merge(n, g.details.headSha, t.cfg.mergeMethod, body);
+    else await t.writer.merge(n, g.details.headSha, t.cfg.mergeMethod);
+    return "merged";
   } catch (e) {
     if (!(e instanceof WriteError)) throw e;
     // A merge that may have happened is checked before anything else is concluded.
     if (await t.reader.isMerged(n)) {
       t.opts.log("  merged (the answer was lost, the PR says so)");
-      return "next";
+      return "merged";
     }
     // 409: the head moved. 405 "Base branch was modified": main moved under the merge.
     // Both are races the next tick re-decides, never a reason to eject.
@@ -202,30 +254,232 @@ async function merge(t: Train, g: Gathered): Promise<Outcome> {
       return "stop";
     }
     await eject(t, g, `the merge was refused: ${e.message}`);
-    return "next";
+    return "ejected";
   }
 }
 
-/** Decide for one PR and act. Main moving between the read and the merge re-decides. */
-async function step(t: Train, n: number, since: Date | null): Promise<Outcome> {
+/** A wait, a stall or an eject: the decisions that neither merge nor refresh. */
+async function settle(t: Train, g: Gathered, d: Decision): Promise<Outcome> {
+  switch (d.action) {
+    case "stall":
+      // An outage stalls every PR alike: stop the tick rather than eject the queue.
+      await eject(t, g, `stalled: ${d.why}`);
+      return "stop";
+    case "eject":
+      await eject(t, g, d.why);
+      // A timeout may be a runner outage holding every PR alike: one per tick, never
+      // the whole queue in one go.
+      return d.halt ? "stop" : "next";
+    default:
+      return "stop";
+  }
+}
+
+// --- The candidate ----------------------------------------------------------------------
+
+/** The candidate's commits, newest first along first parents, down to its base. */
+async function candidateChain(t: Train, tip: string): Promise<GitCommit[]> {
+  const out: GitCommit[] = [];
+  let sha: string | undefined = tip;
+  while (sha && out.length <= t.cfg.batchMax) {
+    const c = await t.reader.commit(sha);
+    out.push(c);
+    if (!memberOf(c)) break;
+    sha = c.parents[0];
+  }
+  return out;
+}
+
+/**
+ * The head is stale and can ride: test main + the head (+ the green PRs queued behind
+ * it) on the candidate branch, and land them when that is green. The PR's branch is
+ * never touched.
+ */
+async function viaCandidate(t: Train, head: Gathered, rest: readonly QueueEntry[]) {
+  // Green on its own head first, so a PR that is red anyway never spends a candidate run.
+  if (head.own.action !== "merge") {
+    t.opts.log(`  before a candidate: ${head.own.action}: ${head.own.why}`);
+    return settle(t, head, head.own);
+  }
+  const riders: Gathered[] = [head];
+  for (const p of rest) {
+    if (riders.length >= t.cfg.batchMax) break;
+    const g = await gather(t, p.number, p.labeledAt);
+    if (g.own.action !== "merge" || !canRide(g.pr, t.cfg)) break;
+    riders.push(g);
+  }
+  const tip = await t.reader.branchSha(t.cfg.candidateBranch);
+  const candidate = tip ? parseCandidate(await candidateChain(t, tip)) : null;
+  const [mainDelta, checkRuns] = await Promise.all([
+    candidate && candidate.base !== head.mainSha
+      ? t.reader.compare(candidate.base, head.mainSha)
+      : null,
+    candidate ? t.reader.checkRuns(candidate.sha) : []
+  ]);
+  const plan = planCandidate(
+    {
+      riders: riders.map((g) => ({
+        number: g.details.number,
+        headSha: g.details.headSha,
+        files: g.pr.files
+      })),
+      candidate,
+      mainSha: head.mainSha,
+      mainDelta,
+      checkRuns,
+      now: t.opts.now
+    },
+    t.cfg
+  );
+  t.opts.log(`  candidate: ${plan.action}: ${plan.why}`);
+  const byNumber = (n: number) => riders.find((g) => g.details.number === n);
+  switch (plan.action) {
+    case "wait":
+      return "stop";
+    case "eject": {
+      const g = byNumber(plan.number);
+      if (!g) return "stop";
+      await eject(t, g, plan.why);
+      return plan.halt ? "stop" : "next";
+    }
+    case "build":
+      return build(
+        t,
+        head,
+        plan.riders.flatMap((r) => byNumber(r.number) ?? [])
+      );
+    case "land":
+      return land(t, plan, riders, head.mainSha);
+  }
+}
+
+/**
+ * Build the candidate on a scratch branch, then point the candidate branch at the result
+ * in one move: CI runs once, on the finished candidate, never on a half-built one.
+ */
+async function build(t: Train, head: Gathered, members: readonly Gathered[]): Promise<Outcome> {
+  const scratch = `${t.cfg.candidateBranch}-build`;
+  try {
+    await t.writer.setBranch(scratch, head.mainSha);
+  } catch (e) {
+    return cannotBuild(t, head, e);
+  }
+  const added: Gathered[] = [];
+  let tip: string | null = null;
+  for (const g of members) {
+    const n = g.details.number;
+    try {
+      const sha = await t.writer.mergeInto(
+        scratch,
+        g.details.headSha,
+        memberMessage(n, g.details.headSha)
+      );
+      if (sha === null) {
+        if (added.length === 0) {
+          await eject(t, g, "main already contains its head: there is nothing to merge");
+          return "next";
+        }
+        t.opts.log(`  #${n}: main already contains its head; left out`);
+        break;
+      }
+      added.push(g);
+      tip = sha;
+    } catch (e) {
+      if (added.length === 0) return cannotBuild(t, head, e);
+      if (!(e instanceof WriteError)) throw e;
+      // A PR that conflicts only with the ones ahead of it waits for them to land.
+      t.opts.log(`  #${n} left out (${e.message}); it is tried again once the PRs ahead land`);
+      break;
+    }
+  }
+  if (!tip) return "stop";
+  await t.writer.setBranch(t.cfg.candidateBranch, tip);
+  const list = added.map((g) => `#${g.details.number}`).join(", ");
+  t.opts.log(`  -> wait for CI on ${t.cfg.candidateBranch} (${list})`);
+  return "stop";
+}
+
+/**
+ * The head could not go on a candidate. A conflict with main ejects it; anything else
+ * (GitHub refusing the App the branch, a ruleset say) falls back to update-branch on the PR.
+ */
+async function cannotBuild(t: Train, head: Gathered, e: unknown): Promise<Outcome> {
+  if (!(e instanceof WriteError)) throw e;
+  if (e.status === null || e.status >= 500) {
+    t.opts.log(`  building the candidate failed transiently (${e.message}); the next tick retries`);
+    return "stop";
+  }
+  if (e.status === 409) {
+    await eject(t, head, "merging it with main hit a merge conflict");
+    return "next";
+  }
+  t.opts.log(`  no candidate (${e.message}); refreshing the PR itself instead`);
+  return refresh(t, head);
+}
+
+/**
+ * Squash-merge the candidate's PRs in order. Before each, main must be where the last
+ * one left it; after each, when the candidate was built on this main, main's tree must
+ * be the candidate's tree at that PR, so what lands is what CI tested. Only then does
+ * the squash carry `TESTED_TRAILER`, which lets main's push CI skip a tested tree.
+ */
+async function land(
+  t: Train,
+  plan: Extract<CandidatePlan, { action: "land" }>,
+  riders: readonly Gathered[],
+  mainSha: string
+): Promise<Outcome> {
+  let expected = mainSha;
+  for (const m of plan.members) {
+    const g = riders.find((r) => r.details.number === m.number);
+    if (!g) return "stop";
+    if (!t.opts.dryRun && (await t.reader.mainSha(g.details.defaultBranch)) !== expected) {
+      t.opts.log("  main moved while landing; the next tick decides again");
+      return "stop";
+    }
+    const body = plan.exact
+      ? squashBody(await t.reader.prCommits(m.number), g.details.author, m.sha)
+      : undefined;
+    const out = await tryMerge(t, g, body);
+    if (out !== "merged") return "stop";
+    if (t.opts.dryRun) continue;
+    expected = await t.reader.mainSha(g.details.defaultBranch);
+    const tree = (await t.reader.commit(expected)).tree;
+    if (plan.exact && tree !== m.tree) {
+      t.opts.log(
+        `::error::#${m.number} landed as ${expected.slice(0, 10)} with tree ${tree.slice(0, 10)}, not the tree CI tested (${m.tree.slice(0, 10)}); the train stops`
+      );
+      return "stop";
+    }
+    t.opts.log(`  merged #${m.number}`);
+  }
+  return "stop";
+}
+
+/**
+ * Decide for the PR at `prs[i]` and act; the PRs after it may ride its candidate. Main
+ * moving between the read and the merge re-decides.
+ */
+async function step(
+  t: Train,
+  prs: readonly QueueEntry[],
+  i: number,
+  since: Date | null
+): Promise<Outcome> {
+  const entry = prs[i];
+  if (!entry) return "stop";
+  const n = entry.number;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const g = await gather(t, n, since);
     const d = g.decision;
     t.opts.log(`#${n} ${g.details.title}\n  ${d.action}: ${d.why}`);
     switch (d.action) {
       case "wait":
-        return "stop";
       case "stall":
-        // An outage stalls every PR alike: stop the tick rather than eject the queue.
-        await eject(t, g, `stalled: ${d.why}`);
-        return "stop";
       case "eject":
-        await eject(t, g, d.why);
-        // A timeout may be a runner outage holding every PR alike: one per tick, never
-        // the whole queue in one go.
-        return d.halt ? "stop" : "next";
+        return settle(t, g, d);
       case "refresh":
-        return refresh(t, g);
+        return canRide(g.pr, t.cfg) ? viaCandidate(t, g, prs.slice(i + 1)) : refresh(t, g);
       case "merge":
         if ((await t.reader.mainSha(g.details.defaultBranch)) !== g.mainSha) {
           t.opts.log("  main moved since the read; deciding again");
@@ -271,9 +525,12 @@ export async function tick(
   // Read back to the oldest label in the queue: a departure before it cannot matter.
   const oldest = prs[0]?.labeledAt ?? opts.now;
   let front = await reader.lastDeparture(cfg.label, oldest);
-  for (const p of prs.slice(0, opts.maxPrs ?? 10)) {
+  const max = Math.min(prs.length, opts.maxPrs ?? 10);
+  for (let i = 0; i < max; i++) {
+    const p = prs[i];
+    if (!p) break;
     const since = front && front > p.labeledAt ? front : p.labeledAt;
-    if ((await step(t, p.number, since)) === "stop") return;
+    if ((await step(t, prs, i, since)) === "stop") return;
     front = opts.now;
   }
 }
@@ -285,6 +542,6 @@ export async function survey(
   prs: readonly number[],
   opts: TickOptions
 ): Promise<void> {
-  const t: Train = { reader, writer: dryWriter(opts.log), cfg, opts };
-  for (const n of prs) await step(t, n, null);
+  const t: Train = { reader, writer: dryWriter(opts.log), cfg, opts: { ...opts, dryRun: true } };
+  for (const n of prs) await step(t, [{ number: n, labeledAt: null }], 0, null);
 }

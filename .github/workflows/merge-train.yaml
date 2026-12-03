@@ -1,10 +1,11 @@
 name: Merge train
 
-# Merges PRs a person labelled `merge-train`, one at a time, oldest label first. Before a
-# merge it brings a stale PR up to date with main and waits for a fresh green run when
-# main has changed a crate the PR also changes since the PR's merge base: two PRs that
-# are each green can break main together (#4813 + #4814, fixed forward in #4835), and
-# GitHub's "mergeable" only catches textual conflicts. How to use it and what it
+# Merges PRs a person labelled `merge-train`, oldest label first. Before a merge it tests
+# a stale PR with main when main has changed a crate the PR also changes since the PR's
+# merge base: two PRs that are each green can break main together (#4813 + #4814, fixed
+# forward in #4835), and GitHub's "mergeable" only catches textual conflicts. The test
+# runs on the `merge-train/candidate` branch (main + that PR + the green PRs queued
+# behind it), so one green run can land several PRs and no PR's branch is touched. How to use it and what it
 # guarantees: internal-docs/code-review.md, "Merge train". Settings:
 # .github/merge-train.yml. Logic: scripts/review/merge-train.ts and src/train*.ts.
 #
@@ -15,8 +16,8 @@ name: Merge train
 # the default branch explicitly either way. The PR is read only through the API, and no
 # event field reaches a shell: every run ignores the payload and re-reads the queue.
 #
-# Every trigger is a "tick": read the queue, decide for its head, act once (refresh,
-# merge, or take the label off with one comment), and exit. Nothing waits inside the job;
+# Every trigger is a "tick": read the queue, decide for its head, act once (build a
+# candidate, refresh, merge, or take the label off with one comment), and exit. Nothing waits inside the job;
 # CI finishing, the review gate finishing, or the schedule starts the next tick. Running
 # it twice, or with nothing to do, changes nothing.
 #
@@ -31,8 +32,8 @@ name: Merge train
 # access set on getting round it.
 #
 # The token: a GitHub App's, never GITHUB_TOKEN, for the writes. GitHub starts no
-# workflow for an event GITHUB_TOKEN causes, so an update-branch made with it would get
-# no CI and no review (the train would wait on that head until the stall timeout), and a
+# workflow for an event GITHUB_TOKEN causes, so a candidate or an update-branch made with
+# it would get no CI and no review (the train would wait on that head until the stall timeout), and a
 # merge made with it would skip main's push CI. The App's key lives only in the
 # `merge-train` environment, which a person limits to the default branch, and the App
 # is on no ruleset's bypass list. Until vars.MERGE_TRAIN_APP_CLIENT_ID and
@@ -40,10 +41,14 @@ name: Merge train
 #
 # The App gets contents, pull requests and workflows write, and actions, checks and
 # statuses read. `workflows` because GitHub refuses an App's update-branch when main's
-# side of the merge changes a workflow file, and main changes them often. It is safe
-# here because the only content the token pushes is update-branch's merge of main, which
-# is already reviewed and merged code; it never writes a file of its own, the key is
-# only readable by default-branch runs of this file, and nothing here runs PR code.
+# side of the merge changes a workflow file, and main changes them often. The token
+# pushes two things: update-branch's merge of main into a PR, and the candidate on
+# `merge-train/*` branches (main plus PR heads merged onto it). update-branch carries
+# only workflow changes already on main. The candidate carries a PR's workflow edit only
+# to files `candidate_workflows` in .github/merge-train.yml lists, which no push to the
+# candidate runs (a self-test holds the list to that), and only once an owner approved
+# that PR's exact head. The token never writes a file of its own, the key is only
+# readable by default-branch runs of this file, and this job runs no PR code.
 
 on:
   pull_request_target:

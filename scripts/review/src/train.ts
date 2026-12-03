@@ -9,6 +9,12 @@
 //   stall   no required check or status at all past `stall_minutes`: never merge
 //   wait    a required check or status not finished yet
 //   merge   every required check and status green on this exact head
+//
+// A refresh is a candidate when the PR can ride one (`planCandidate`): the train tests
+// main plus the stale PR, and the green PRs queued behind it, on a branch of its own,
+// and squash-merges them in order when that run is green. update-branch on the PR
+// itself is left for a PR that changes a workflow file `candidate_workflows` does not
+// list, and for a docs-only PR.
 
 import type { RiskArea } from "../config.ts";
 import type { OwnerRule } from "./codeowners.ts";
@@ -40,6 +46,8 @@ export interface CheckWorkflow {
   event: string;
   suiteId: number;
   createdAt: string;
+  /** The run's branch: a candidate's runs count only from the candidate branch. */
+  headBranch?: string | null;
 }
 
 /** One commit status, from the statuses list (newest first), which names its creator. */
@@ -153,16 +161,27 @@ export interface Staleness {
 
 /** Whether main's changes since the head's merge base overlap the PR's. */
 export function staleness(pr: PrFacts, delta: MainDelta, cfg: TrainConfig): Staleness {
+  return overlap(pr.files, pr.filesComplete, delta, cfg, "the PR");
+}
+
+/** Whether main's changes in `delta` share a crate unit with `files`. */
+function overlap(
+  files: readonly FileChange[],
+  filesComplete: boolean,
+  delta: MainDelta,
+  cfg: TrainConfig,
+  who: string
+): Staleness {
   if (delta.behindBy === 0) return { refresh: false, why: "contains main" };
   const behind = `${delta.behindBy} commit${delta.behindBy === 1 ? "" : "s"} behind main`;
-  if (!delta.complete || !pr.filesComplete)
+  if (!delta.complete || !filesComplete)
     return { refresh: true, why: `${behind}, and a file listing was capped` };
-  const mine = unitsOf(pr.files, cfg);
+  const mine = unitsOf(files, cfg);
   const theirs = unitsOf(delta.files, cfg);
   const mainAll = theirs.get(EVERYTHING);
   if (mainAll) return { refresh: true, why: `${behind}, and main changed ${mainAll}` };
   const prAll = mine.get(EVERYTHING);
-  if (prAll) return { refresh: true, why: `${behind}, and the PR changes ${prAll}` };
+  if (prAll) return { refresh: true, why: `${behind}, and ${who} changes ${prAll}` };
   const shared = [...mine.keys()].filter((u) => theirs.has(u)).sort();
   if (shared.length > 0)
     return { refresh: true, why: `${behind}, and main changed ${shared.join(", ")}` };
@@ -193,10 +212,28 @@ const CI_EVENT = "pull_request";
  * and neither does an older run superseded on the same head.
  */
 export function trustedRuns(runs: readonly CheckRun[], cfg: TrainConfig): CheckRun[] {
+  return newestSuite(runs, cfg, (w) => w.event === CI_EVENT);
+}
+
+/**
+ * The check runs of the newest `push` run of an allowed workflow file on the candidate
+ * branch, made by the configured app. The candidate's sha is unique to it, and the run
+ * must be on that branch, so a run of the same commit pushed elsewhere does not count.
+ */
+export function candidateRuns(runs: readonly CheckRun[], cfg: TrainConfig): CheckRun[] {
+  return newestSuite(runs, cfg, (w) => w.event === "push" && w.headBranch === cfg.candidateBranch);
+}
+
+function newestSuite(
+  runs: readonly CheckRun[],
+  cfg: TrainConfig,
+  accept: (w: CheckWorkflow) => boolean
+): CheckRun[] {
   const eligible = runs.filter(
     (r) =>
       r.app?.slug === cfg.checkApp &&
-      r.workflow?.event === CI_EVENT &&
+      !!r.workflow &&
+      accept(r.workflow) &&
       cfg.checkWorkflows.includes(workflowFile(r.workflow.path))
   );
   let newest: CheckWorkflow | null = null;
@@ -432,6 +469,260 @@ export function decide(input: TickInput, cfg: TrainConfig): Decision {
   if (pr.mergeableState === "unknown" || pr.mergeableState === "")
     return { action: "wait", why: "GitHub is still computing whether it merges cleanly" };
   return { action: "merge", sha: pr.headSha, why: `green on ${short(pr.headSha)}; ${stale.why}` };
+}
+
+// --- The candidate: main plus the PRs under test, on the train's own branch -------------
+//
+// The approach bors, Prow's Tide and gitea-mq take, kept to squash merges: the train
+// builds main + PR (or main + several queued PRs) on `candidate_branch`, ci.yaml runs on
+// that push, and when it is green the train squash-merges each PR in order, checking
+// that each squash leaves main at the tree the candidate holds at that PR. A PR's own
+// branch is never touched, so a stale PR keeps its head, its review and its approvals.
+// A red candidate of several is halved and the first half tested again, as bors-ng
+// bisects a batch, until one PR alone is red; that PR is ejected and the rest land.
+//
+// CI runs on the candidate's tip only. The states main passes through between the first
+// and the last PR of a batch are never tested on their own, and main's push CI skips
+// them too (`TESTED_TRAILER`): bors-ng and mergeloop make the same trade.
+
+/** The workflow files: a PR that changes one rides only when `candidate_workflows` lists it. */
+const WORKFLOW_FILES = pathMatcher(".github/workflows/**");
+
+/**
+ * Whether the train may test this PR on the candidate. Not one that changes a workflow
+ * file outside `candidate_workflows`: CI on the candidate would run that PR's own edited
+ * ci.yaml (or a workflow ci.yaml calls) under a push event. A listed file is one no push
+ * to the candidate runs, so the App only carries the edit, and the PR reached the front
+ * with an owner's approval of its exact head. update-branch, a merge of main into the
+ * PR, still serves the rest. Not one CI never runs on (docs only) either: it gains nothing.
+ */
+export function canRide(pr: Pick<PrFacts, "files" | "filesComplete">, cfg: TrainConfig): boolean {
+  const paths = pr.files.flatMap((f) =>
+    f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]
+  );
+  const unlisted = (p: string) => WORKFLOW_FILES.test(p) && !cfg.candidateWorkflows.includes(p);
+  return !paths.some(unlisted) && !ciSkipsPr(pr, cfg);
+}
+
+/** A PR the train may put on the candidate: green on its own head, in queue order. */
+export interface Rider {
+  number: number;
+  headSha: string;
+  files: FileChange[];
+}
+
+/** A commit as the git data API gives it. */
+export interface GitCommit {
+  sha: string;
+  tree: string;
+  parents: string[];
+  message: string;
+  /** The committer date. */
+  date: string;
+}
+
+/** A PR on the candidate: the merge commit that brought it in, and that commit's tree. */
+export interface CandidateMember {
+  number: number;
+  headSha: string;
+  sha: string;
+  tree: string;
+}
+
+export interface Candidate {
+  sha: string;
+  /** The main commit it was built on. */
+  base: string;
+  /** Oldest first: the order they merge in. */
+  members: CandidateMember[];
+  builtAt: Date;
+}
+
+const MEMBER = /^merge-train: #(\d+) ([0-9a-f]{40})$/;
+
+/**
+ * The trailer the train puts in the body of a squash commit it lands from a green
+ * candidate built on the same main: it names the candidate commit with the same tree.
+ * ci.yaml's first job reads it on the push to main and, when that commit's tree is the
+ * pushed tree, skips the rest of CI: that tree has been tested. Without the trailer (a
+ * direct merge, a merge by hand, a candidate landed on a main that moved) main runs CI.
+ */
+export const TESTED_TRAILER = "Merge-Train-Tested";
+
+export function testedTrailer(candidateCommit: string): string {
+  return `${TESTED_TRAILER}: ${candidateCommit}`;
+}
+
+/** One of a PR's commits, from the PR commits listing. */
+export interface PrCommit {
+  message: string;
+  authorName: string | null;
+  authorEmail: string | null;
+  /** The GitHub login of the commit's author, when GitHub matched one. */
+  login: string | null;
+}
+
+/**
+ * The squash body the train sends when it adds the tested trailer. GitHub's `commit_message`
+ * replaces the whole default body, so the default is rebuilt first: each commit's message
+ * as `* <message>`, blank-line separated (the repo's COMMIT_MESSAGES setting), then a
+ * `Co-authored-by:` line for each other author not already credited, then the trailer,
+ * last, which is the line ci.yaml reads. This follows GitHub's default rather than copying
+ * it byte for byte: GitHub's own rules for co-author lines are not documented.
+ */
+export function squashBody(
+  commits: readonly PrCommit[],
+  prAuthor: string,
+  candidateCommit: string
+): string {
+  const parts = commits.map((c) => `* ${c.message.trim()}`);
+  const text = parts.join("\n\n");
+  const credited = new Set(
+    [...text.matchAll(/^co-authored-by:\s*(.+)$/gim)].map((m) => (m[1] ?? "").trim().toLowerCase())
+  );
+  const coAuthors: string[] = [];
+  for (const c of commits) {
+    if (!c.authorName || !c.authorEmail || c.login === prAuthor) continue;
+    const who = `${c.authorName} <${c.authorEmail}>`;
+    if (credited.has(who.toLowerCase())) continue;
+    credited.add(who.toLowerCase());
+    coAuthors.push(`Co-authored-by: ${who}`);
+  }
+  return [text, coAuthors.join("\n"), testedTrailer(candidateCommit)]
+    .filter((x) => x !== "")
+    .join("\n\n");
+}
+
+/** The message of the merge commit that adds a PR to the candidate; the train reads it back. */
+export function memberMessage(n: number, headSha: string): string {
+  return `merge-train: #${n} ${headSha}\n\nA merge result the merge train is testing. It never lands: the PR is squash-merged.`;
+}
+
+/** The PR a candidate commit merged in, or null when the commit is not one of the train's merges. */
+export function memberOf(c: GitCommit): { number: number; headSha: string } | null {
+  const m = MEMBER.exec(c.message.split("\n")[0] ?? "");
+  if (!m?.[1] || !m[2] || c.parents.length !== 2 || c.parents[1] !== m[2]) return null;
+  return { number: Number(m[1]), headSha: m[2] };
+}
+
+/**
+ * The candidate, read back from its commits, newest first along first parents: each
+ * commit whose message names a PR and whose second parent is that PR's head is a member,
+ * and the first commit that is not one is the base. Null when there is no member.
+ */
+export function parseCandidate(chain: readonly GitCommit[]): Candidate | null {
+  const members: CandidateMember[] = [];
+  for (const c of chain) {
+    const m = memberOf(c);
+    if (m) {
+      members.unshift({ ...m, sha: c.sha, tree: c.tree });
+      continue;
+    }
+    const tip = chain[0];
+    if (members.length === 0 || !tip) return null;
+    return { sha: tip.sha, base: c.sha, members, builtAt: new Date(tip.date) };
+  }
+  return null;
+}
+
+export interface CandidateInput {
+  /** The queue's next PRs that are green on their own heads and can ride, head first. */
+  riders: readonly Rider[];
+  candidate: Candidate | null;
+  mainSha: string;
+  /** Main's changes since the candidate's base; null when main has not moved. */
+  mainDelta: MainDelta | null;
+  /** Check runs on the candidate's tip. */
+  checkRuns: readonly CheckRun[];
+  now: Date;
+}
+
+export type CandidatePlan =
+  | { action: "build"; riders: Rider[]; why: string }
+  | { action: "wait"; why: string }
+  /** `exact`: main is the candidate's base, so each squash must leave main at that PR's tree. */
+  | { action: "land"; members: CandidateMember[]; exact: boolean; why: string }
+  /** `halt`: eject and stop the tick (a timeout: an outage may hold every candidate). */
+  | { action: "eject"; number: number; why: string; halt?: boolean };
+
+const numbers = (xs: readonly { number: number }[]) => xs.map((x) => `#${x.number}`).join(", ");
+
+/** What to do with the candidate, given the queue's riders and the candidate's CI. */
+export function planCandidate(input: CandidateInput, cfg: TrainConfig): CandidatePlan {
+  const riders = input.riders.slice(0, cfg.batchMax);
+  const build = (why: string, these = riders): CandidatePlan => ({
+    action: "build",
+    riders: these,
+    why: `${why}; testing ${numbers(these)}`
+  });
+  const c = input.candidate;
+  if (!c) return build("no candidate");
+  const inOrder =
+    c.members.length <= riders.length &&
+    c.members.every((m, i) => riders[i]?.number === m.number && riders[i]?.headSha === m.headSha);
+  if (!inOrder)
+    return build(`the candidate holds ${numbers(c.members)}, not the queue's next green PRs`);
+
+  // Main moved under the candidate (a PR merged by hand): the crate rule decides, as it
+  // does for a stale PR. No shared unit: land on it. Otherwise test again on new main.
+  let exact = true;
+  if (c.base !== input.mainSha) {
+    exact = false;
+    const delta = input.mainDelta ?? { behindBy: 1, files: [], complete: false };
+    const files = riders.slice(0, c.members.length).flatMap((r) => r.files);
+    const moved = overlap(files, true, delta, cfg, "the candidate");
+    if (moved.refresh) return build(`main moved under the candidate (${moved.why})`);
+  }
+
+  const report: CheckReport = { red: [], waiting: [], present: 0 };
+  const runs = candidateRuns(input.checkRuns, cfg);
+  for (const p of cfg.checks) judgeRuns(p, runs, true, report);
+  for (const p of cfg.mustSucceed) judgeRuns(p, runs, false, report);
+  const at = short(c.sha);
+
+  // A red candidate, or one still unfinished past the timeout, is narrowed: halved and the
+  // first half tested again, down to one PR, which is ejected. A combination that hangs CI
+  // therefore cannot hold the queue forever, and an outage ejects at most one PR per
+  // timeout, as the head's own timeout does.
+  const narrow = (failed: string, single: string, halt: boolean): CandidatePlan => {
+    const [only] = c.members;
+    if (c.members.length === 1 && only)
+      return { action: "eject", number: only.number, why: single, halt };
+    const half = riders.slice(0, Math.ceil(c.members.length / 2));
+    return build(failed, half);
+  };
+  if (report.red.length > 0)
+    return narrow(
+      `CI failed on candidate ${at} (${numbers(c.members)}): ${listed(report.red)}`,
+      `CI failed on main merged with it (candidate ${at}): ${listed(report.red)}`,
+      false
+    );
+  const minutes = (input.now.getTime() - c.builtAt.getTime()) / 60_000;
+  // No CI on the candidate at all (a lost webhook, a run GitHub never started): no PR is
+  // to blame, so none is ejected. Building it again makes a new commit and a new push, so
+  // CI gets another chance; the clock restarts with it, so an outage rebuilds at most once
+  // per `stall_minutes`.
+  if (report.present === 0) {
+    if (minutes >= cfg.stallMinutes)
+      return build(
+        `no CI run on candidate ${at} after ${Math.floor(minutes)} minutes; building it again`,
+        riders.slice(0, c.members.length)
+      );
+    return { action: "wait", why: `CI on candidate ${at} has not reported yet` };
+  }
+  if (report.waiting.length > 0) {
+    if (minutes >= cfg.timeoutMinutes) {
+      const late = `CI on candidate ${at} unfinished after ${Math.floor(minutes)} minutes, waiting for ${listed(report.waiting)}`;
+      return narrow(`${late} (${numbers(c.members)})`, `timed out: ${late}`, true);
+    }
+    return { action: "wait", why: `candidate ${at} waiting for ${listed(report.waiting)}` };
+  }
+  return {
+    action: "land",
+    members: c.members,
+    exact,
+    why: `green on candidate ${at} (${numbers(c.members)})${exact ? "" : "; main's new commits share no crate with it"}`
+  };
 }
 
 // --- The queue --------------------------------------------------------------------------
