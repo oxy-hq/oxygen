@@ -34,13 +34,15 @@ name: Merge train
 # The token: a GitHub App's, never GITHUB_TOKEN, for the writes. GitHub starts no
 # workflow for an event GITHUB_TOKEN causes, so a candidate or an update-branch made with
 # it would get no CI and no review (the train would wait on that head until the stall timeout), and a
-# merge made with it would skip main's push CI. The App's key lives only in the
-# `merge-train` environment, which a person limits to the default branch, and the App
-# is on no ruleset's bypass list. Until vars.MERGE_TRAIN_APP_CLIENT_ID and
-# secrets.MERGE_TRAIN_APP_PRIVATE_KEY are set there, the job runs dry and says so.
+# merge made with it would skip main's push CI. The App is oxyhelper, the one
+# prepare-release.yaml and the other release workflows use (vars.ARGO_APP_CLIENT_ID,
+# secrets.ARGO_APP_PRIVATE_KEY), and it is on no ruleset's bypass list, so its merges go
+# through the `main` ruleset like anyone's. Its key is not the train's alone: every
+# workflow that uses it can act as oxyhelper[bot], which is the login the train trusts for
+# its own merges and eject comments. Without the variable the job runs dry and says so.
 #
-# The App gets contents, pull requests and workflows write, and actions, checks and
-# statuses read. `workflows` because GitHub refuses an App's update-branch when main's
+# The token asks for contents, pull requests and workflows write, and issues, actions,
+# checks and statuses read (the reads run on this token too when it is there). `workflows` because GitHub refuses an App's update-branch when main's
 # side of the merge changes a workflow file, and main changes them often. The token
 # pushes two things: update-branch's merge of main into a PR, and the candidate on
 # `merge-train/*` branches (main plus PR heads merged onto it). update-branch carries
@@ -75,10 +77,13 @@ concurrency:
 
 # GITHUB_TOKEN only reads: every write goes through the App token, and without the App
 # the tick is a dry run. (Read: the PR, its files and reviews; `actions` maps check runs
-# and statuses to the workflow runs that made them.)
+# and statuses to the workflow runs that made them; `issues` lists the labelled PRs, a
+# PR's label events and the train's own eject comments, all of which GitHub serves from
+# the issues API. Without it every tick failed with HTTP 403 on its first call.)
 permissions:
   contents: read
   pull-requests: read
+  issues: read
   actions: read
   checks: read
   statuses: read
@@ -94,20 +99,18 @@ jobs:
     # Off the RunsOn fleet, as review-gate.yaml: a job holding a write token must not share
     # the fleet's `cache/*` namespace with pull-request code. WarpBuild gives it a fresh VM.
     runs-on: warp-ubuntu-latest-x64-2x
-    # Holds the App's key. A person limits the environment's deployment branches to the
-    # default branch, so only default-branch runs of this file can read it.
-    environment: merge-train
     timeout-minutes: 10
     steps:
       - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         id: app-token
-        if: ${{ vars.MERGE_TRAIN_APP_CLIENT_ID != '' }}
+        if: ${{ vars.ARGO_APP_CLIENT_ID != '' }}
         with:
-          client-id: ${{ vars.MERGE_TRAIN_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MERGE_TRAIN_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.ARGO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ARGO_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
+          permission-issues: read
           permission-actions: read
           permission-checks: read
           permission-statuses: read
@@ -137,7 +140,7 @@ jobs:
         run: |
           live=()
           if [[ "$HAS_APP" != "true" ]]; then
-            echo "::warning::vars.MERGE_TRAIN_APP_CLIENT_ID is not set: dry run. A GITHUB_TOKEN write would start no CI."
+            echo "::warning::vars.ARGO_APP_CLIENT_ID is not set: dry run. A GITHUB_TOKEN write would start no CI."
           elif [[ "$DISPATCH_DRY_RUN" == "true" ]]; then
             echo "Dry run, as dispatched."
           else
