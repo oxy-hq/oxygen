@@ -56,7 +56,7 @@ impl Call<'_> {
     /// and the handler already passed the environment guard.
     pub fn headers(&self, caller: &HeaderMap) -> HeaderMap {
         let mut headers = caller.clone();
-        headers.remove(crate::custom_app_env_request::ENV_HEADER);
+        headers.remove(oxy_shared::custom_app_environment::ENV_HEADER);
         headers.remove(header::CONTENT_LENGTH);
         headers.remove(header::TRANSFER_ENCODING);
         headers.remove("idempotency-key");

@@ -29,8 +29,13 @@ const revokeAs = async (probe: KioskDevice | undefined, deviceId: string) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result } = renderHook(() => useRevokeDevice(), { wrapper });
+  const { result, unmount } = renderHook(() => useRevokeDevice(), { wrapper });
   await act(() => result.current.mutateAsync({ orgId: "org-1", deviceId }));
+  // Unmount inside the test: a hook left mounted keeps React's scheduler
+  // working after the file's jsdom is torn down, which CI saw as an uncaught
+  // `window is not defined` from react-dom (no automatic cleanup without
+  // vitest globals).
+  unmount();
   return invalidate;
 };
 

@@ -8,6 +8,11 @@
 
 use std::fmt;
 
+/// The header a bearer-authenticated caller (`oxyc dev`) names an environment
+/// with (`oxy_host_dispatch::custom_app_env_request` reads it). A wire
+/// contract: the CLI sends exactly this name.
+pub const ENV_HEADER: &str = "x-oxy-app-env";
+
 /// Longest dev-slot handle. `dev-` + 12 + `--` + `--` leaves 43 bytes of a 63-byte
 /// DNS label for `<org>` + `<slug>` (spec §3.2).
 pub const DEV_HANDLE_MAX_LEN: usize = 12;

@@ -11,7 +11,7 @@
 //! Now they are started by every process that runs singleton work: each `oxy
 //! worker` replica, and an `all`/`ide` `oxy serve`. The replicas have no leader,
 //! so each job claims its interval in `fleet_job_claims`
-//! ([`oxy_app_core::fleet_claim`]) and runs once per interval across them,
+//! ([`oxy_host_dispatch::fleet_claim`]) and runs once per interval across them,
 //! however many start it.
 
 // The seam types are `oxy_app_core::seams`'s: a surface crate names them, and this

@@ -18,9 +18,9 @@ use axum::http::{HeaderMap, StatusCode};
 use entity::apps;
 use entity::prelude::Apps;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_app_core::custom_apps_host_dispatch::environment_url_for;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_authz::PrincipalFacts;
+use oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
@@ -28,7 +28,8 @@ use std::collections::BTreeSet;
 use uuid::Uuid;
 
 use crate::workspace_custom_apps::{LauncherApp, app_access_resource, launcher_apps};
-use oxy_app_core::session::extract_link_base_for_authenticated_request;
+use oxy_app_core::session::is_request_secure;
+use oxy_host_dispatch::link_base::extract_link_base_for_authenticated_request;
 
 #[derive(Debug, Serialize)]
 pub struct MyAppsResponse {
@@ -81,7 +82,7 @@ pub async fn list_openable_apps(
     let facts = oxy_server_authz::loader::load_principal_facts_scoped(&db, &caller, false)
         .await
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    let base = extract_link_base_for_authenticated_request(&headers);
+    let base = extract_link_base_for_authenticated_request(&headers, is_request_secure(&headers));
     let apps = openable_apps(&db, &facts, &base).await.map_err(|e| {
         tracing::error!("me/apps listing failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR

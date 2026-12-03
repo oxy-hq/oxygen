@@ -8,8 +8,8 @@
 use std::time::Duration;
 
 use entity::{apps, catalog_apps, catalog_install_state, workspaces};
-use oxy_app_core::fleet_claim::run_claimed;
 use oxy_custom_apps::catalog::install_state::StoreState;
+use oxy_host_dispatch::fleet_claim::run_claimed;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};

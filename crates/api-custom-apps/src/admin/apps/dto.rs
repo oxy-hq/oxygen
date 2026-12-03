@@ -249,7 +249,7 @@ impl AppResponse {
         // custom-branded host), which is the only case where the row
         // should be hidden.
         let url_subdomain =
-            oxy_app_core::custom_apps_host_dispatch::subdomain_url_for(org_slug, &m.slug);
+            oxy_host_dispatch::custom_apps_host_dispatch::subdomain_url_for(org_slug, &m.slug);
         Self {
             id: m.id,
             slug: m.slug,
@@ -305,7 +305,7 @@ pub(super) fn staging_url_for(
     if Some(staging_build) == builds.production {
         return None;
     }
-    oxy_app_core::custom_apps_host_dispatch::environment_url_for(
+    oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for(
         &oxy_app_core::custom_app_environment::AppEnvironment::Staging,
         org_slug,
         app_slug,

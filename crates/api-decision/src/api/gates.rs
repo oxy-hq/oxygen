@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use oxy_app_core::gate_response::{err, err_with_code};
+use oxy_host_dispatch::gate_response::{err, err_with_code};
 use serde::Deserialize;
 use uuid::Uuid;
 

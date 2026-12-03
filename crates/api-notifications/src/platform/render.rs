@@ -12,7 +12,7 @@
 use std::collections::{HashMap, HashSet};
 
 use entity::{notifications, organizations};
-use oxy_app_core::custom_apps_host_dispatch::admin_base_url;
+use oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url;
 use oxy_oltp::inbox::InboxMessage;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;

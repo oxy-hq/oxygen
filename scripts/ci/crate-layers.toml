@@ -248,7 +248,6 @@ allowed = [
   "oxy-app-core -> oxy-auth",                   # S2
   "oxy-app-core -> oxy-compile",                # S2
   "oxy-app-core -> oxy-git",                    # S2
-  "oxy-app-core -> oxy-host-dispatch",          # S2
   "oxy-app-core -> oxy-observability",          # S2
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2

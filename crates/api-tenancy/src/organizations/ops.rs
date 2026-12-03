@@ -78,7 +78,7 @@ const RESERVED_ORG_SLUGS: &[&str] = &[
 /// - it collides with a top-level frontend route ([`RESERVED_ORG_SLUGS`]); or
 /// - it contains `--`, the delimiter in custom-app hosts
 ///   (`[<env>--]<org>--<slug>.customer-apps.<zone>`, parsed by
-///   `oxy_app_core::custom_apps_host_dispatch::parse_app_host`). An org slug holding
+///   `oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host`). An org slug holding
 ///   one would make those hosts ambiguous.
 pub fn is_reserved_slug(slug: &str) -> bool {
     RESERVED_ORG_SLUGS.contains(&slug) || slug.contains("--")

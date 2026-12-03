@@ -11,7 +11,7 @@
 use axum::http::HeaderMap;
 use url::Url;
 
-use oxy_app_core::session::{
+use oxy_host_dispatch::link_base::{
     LOCAL_DEFAULT_BASE, origin_named_by_request, pin_org_subdomain_to_app_host,
 };
 
@@ -58,7 +58,7 @@ pub(super) fn magic_link_for(
 ///   `http://localhost:3000`. Either way the link reaches only the recipient's
 ///   own machine.
 fn link_base_for_anonymous_request(headers: &HeaderMap) -> String {
-    let configured = oxy_app_core::custom_apps_host_dispatch::admin_base_url();
+    let configured = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url();
     choose_base(origin_named_by_request(headers).as_deref(), configured)
 }
 
@@ -106,7 +106,7 @@ fn is_this_deployment(named: &str, configured: Option<&str>) -> bool {
         return false;
     };
     configured.and_then(host).as_deref() == Some(named.as_str())
-        || oxy_app_core::org_host_dispatch::parse_org_subdomain(&named).is_some()
+        || oxy_host_dispatch::org_host_dispatch::parse_org_subdomain(&named).is_some()
 }
 
 #[cfg(test)]

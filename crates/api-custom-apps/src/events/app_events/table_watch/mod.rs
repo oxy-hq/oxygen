@@ -227,11 +227,11 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
 
 /// Run [`sweep_once`] (and the event log mirror's pass) once per
 /// [`SWEEP_INTERVAL`] across the fleet until shutdown. Every worker starts it;
-/// the [`fleet_claim`](oxy_app_core::fleet_claim) row lets one of them run per
+/// the [`fleet_claim`](oxy_host_dispatch::fleet_claim) row lets one of them run per
 /// interval.
 pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
     let pass_db = db.clone();
-    tokio::spawn(oxy_app_core::fleet_claim::run_claimed(
+    tokio::spawn(oxy_host_dispatch::fleet_claim::run_claimed(
         db,
         SWEEP_JOB,
         SWEEP_INTERVAL,

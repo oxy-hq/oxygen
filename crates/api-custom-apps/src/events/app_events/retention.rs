@@ -102,10 +102,10 @@ pub struct SweepStats {
 
 /// Run [`sweep_once`] once per [`SWEEP_INTERVAL`] across the fleet until
 /// shutdown. Start it on every replica: the
-/// [`fleet_claim`](oxy_app_core::fleet_claim) row makes it once per interval.
+/// [`fleet_claim`](oxy_host_dispatch::fleet_claim) row makes it once per interval.
 pub fn spawn_retention(db: DatabaseConnection, shutdown: CancellationToken) {
     let pass_db = db.clone();
-    tokio::spawn(oxy_app_core::fleet_claim::run_claimed(
+    tokio::spawn(oxy_host_dispatch::fleet_claim::run_claimed(
         db,
         SWEEP_JOB,
         SWEEP_INTERVAL,

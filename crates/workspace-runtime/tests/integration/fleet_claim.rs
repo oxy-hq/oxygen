@@ -1,4 +1,4 @@
-//! The fleet-job claim (`oxy_app_core::fleet_claim`), against a real Postgres.
+//! The fleet-job claim (`oxy_host_dispatch::fleet_claim`), against a real Postgres.
 //!
 //! Every `oxy worker` replica starts the fleet jobs (the storage sweeper, the
 //! usage-backfill sweep, the bucket lifecycle check, the audit anchor) and this
@@ -13,7 +13,7 @@
 
 use std::time::Duration;
 
-use oxy_app_core::fleet_claim::{claim_interval, claim_once};
+use oxy_host_dispatch::fleet_claim::{claim_interval, claim_once};
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 
 use crate::common::{Schema, test_db_with};

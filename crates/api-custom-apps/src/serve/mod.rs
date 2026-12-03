@@ -52,9 +52,9 @@ use sea_orm::DatabaseConnection;
 use tracing::Instrument;
 use uuid::Uuid;
 
-use oxy_app_core::custom_app_env_request::request_environment;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_app_core::custom_domain_host::CustomDomainCtx;
+use oxy_host_dispatch::custom_app_env_request::request_environment;
+use oxy_host_dispatch::custom_domain_host::CustomDomainCtx;
 
 use oxy_app_core::function_seam::{FunctionQueryExecutor, FunctionRequest};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
@@ -185,7 +185,7 @@ pub async fn serve_dispatch(
 ) -> Response {
     let (parts, body) = request.into_parts();
     // Set by the host dispatcher when the request arrived on a verified
-    // customer-owned domain (`oxy_app_core::custom_domain_host`).
+    // customer-owned domain (`oxy_host_dispatch::custom_domain_host`).
     let custom_domain = parts.extensions.get::<CustomDomainCtx>().cloned();
     let headers = parts.headers;
     let uri = parts.uri;
@@ -1309,7 +1309,7 @@ async fn ingest_beacon(
 /// be able to disagree: the label is cosmetic, but the scope decides whether a
 /// custom app's worker may claim the admin origin.
 fn on_custom_app_subdomain(headers: &HeaderMap) -> bool {
-    oxy_app_core::custom_apps_host_dispatch::parse_subdomain(
+    oxy_host_dispatch::custom_apps_host_dispatch::parse_subdomain(
         headers
             .get(axum::http::header::HOST)
             .and_then(|v| v.to_str().ok())

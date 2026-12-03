@@ -974,7 +974,7 @@ pub async fn update_app(
     // resolving (and the new one 404s) until the TTL expires.
     crate::custom_apps_cache::invalidate_app_resolution_cache();
     // A custom domain's cached answer names the app by its slug.
-    oxy_app_core::custom_domain_host::invalidate_all();
+    oxy_host_dispatch::custom_domain_host::invalidate_all();
 
     let org = Organizations::find_by_id(org_id)
         .one(&db)

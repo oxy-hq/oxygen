@@ -158,7 +158,7 @@ async fn on_staging_host(
 ) -> bool {
     use oxy_app_core::custom_app_environment::AppEnvironment;
     let staging = matches!(
-        oxy_app_core::custom_app_env_request::request_environment(headers),
+        oxy_host_dispatch::custom_app_env_request::request_environment(headers),
         Ok(AppEnvironment::Staging)
     );
     staging && crate::custom_apps_env_resolve::may_open_non_production(db, caller, app).await

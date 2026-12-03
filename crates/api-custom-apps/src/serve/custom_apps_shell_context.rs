@@ -55,7 +55,7 @@ use uuid::Uuid;
 use crate::custom_apps_cache::{cached_org, set_cached_org};
 use crate::custom_apps_gates::{CustomAppContext, check_custom_app_read_gates};
 use crate::workspace_custom_apps::published_app_summaries;
-use oxy_app_core::custom_apps_host_dispatch::{admin_base_url, parse_subdomain};
+use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, parse_subdomain};
 use oxy_shared::domain::tenancy::TenancyMembership;
 
 #[derive(Serialize)]
@@ -269,7 +269,7 @@ pub async fn get_shell_context(
     State(tenancy): State<Arc<dyn TenancyMembership>>,
     Path(project_id): Path<Uuid>,
     axum::extract::Query(query): axum::extract::Query<ShellContextQuery>,
-    on_domain: Option<axum::Extension<oxy_app_core::custom_domain_host::CustomDomainCtx>>,
+    on_domain: Option<axum::Extension<oxy_host_dispatch::custom_domain_host::CustomDomainCtx>>,
     headers: HeaderMap,
 ) -> Response {
     // Gates first — the same chain as /query, which also admits the checker

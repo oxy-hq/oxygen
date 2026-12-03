@@ -65,8 +65,9 @@ use workspace_actions::actions_open;
 pub use workspace_actions::{NoWorkspaceActions, WorkspaceActions, planes_unreadable};
 
 /// The header a bearer-authenticated caller (`oxyc dev`) names an environment
-/// with.
-pub const ENV_HEADER: &str = "x-oxy-app-env";
+/// with. The kernel's since domain S2-c, so app-core's function answer can
+/// drop it without naming this crate.
+pub use oxy_shared::custom_app_environment::ENV_HEADER;
 
 /// The session cookie every app host shares.
 const SESSION_COOKIE: &str = "oxy_session";

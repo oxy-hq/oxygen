@@ -121,7 +121,7 @@ pub async fn get_health_for_host(headers: HeaderMap) -> Response {
         .get(header::HOST)
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default();
-    match oxy_app_core::custom_apps_host_dispatch::parse_app_host(host) {
+    match oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host(host) {
         // Each environment's host reports on the build THAT environment serves:
         // `staging--acme--store…/api/customer-apps/health` is staging's verdict.
         Some(parsed) => {

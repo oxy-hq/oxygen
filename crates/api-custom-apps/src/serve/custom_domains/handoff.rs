@@ -26,13 +26,13 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use chrono::Utc;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_app_core::custom_domain_host::{self, CustomDomainCtx};
 use oxy_auth::constants::SESSION_COOKIE_NAME;
 use oxy_auth::token::SandboxAgent;
 use oxy_auth::token::browser_session;
 use oxy_auth::token::custom_domain_session::{self as domain_session, DomainTarget};
 use oxy_custom_apps::custom_domains;
 use oxy_custom_apps::resolve::{Refusal, resolve_app_request};
+use oxy_host_dispatch::custom_domain_host::{self, CustomDomainCtx};
 use oxy_platform::db::establish_connection;
 use serde::Deserialize;
 
@@ -72,7 +72,7 @@ pub struct TlsAskQuery {
 /// a cookie here. `rest` is the visitor's path on the domain, `/` and up.
 pub fn start(headers: &HeaderMap, ctx: &CustomDomainCtx, rest: &str) -> Response {
     let state = uuid::Uuid::new_v4().simple().to_string();
-    let base = oxy_app_core::custom_apps_host_dispatch::admin_base_url().unwrap_or_default();
+    let base = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url().unwrap_or_default();
     let target = format!(
         "{base}{AUTHORIZE_PATH}?domain={}&state={state}&next={}",
         urlencoding::encode(&ctx.domain),
@@ -158,7 +158,7 @@ fn target_of(ctx: &CustomDomainCtx) -> DomainTarget {
 
 /// The product host's login, coming back to this same authorize URL.
 fn to_login(q: &AuthorizeQuery) -> Response {
-    let base = oxy_app_core::custom_apps_host_dispatch::admin_base_url().unwrap_or_default();
+    let base = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url().unwrap_or_default();
     let back = format!(
         "{base}{AUTHORIZE_PATH}?domain={}&state={}&next={}",
         urlencoding::encode(&q.domain),

@@ -23,8 +23,7 @@ pub async fn start_server_and_web_app(
     // Every deployment variable the app layer reads, parsed once and validated:
     // a value the process cannot use refuses the boot here, naming the variable,
     // instead of being read as absent somewhere down the request path.
-    oxy_app_core::config::BootConfig::init()
-        .map_err(|e| OxyError::ConfigurationError(format!("serve: {e}")))?;
+    crate::boot_config::init().map_err(|e| OxyError::ConfigurationError(format!("serve: {e}")))?;
     // OXY_ROLE → ide | serve | worker | all (default). Read once so the
     // routing middleware can enforce the FS-routing boundary.
     let role = crate::role_manifest::init_process_role_from_env();

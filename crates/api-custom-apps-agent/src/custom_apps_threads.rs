@@ -38,14 +38,14 @@ use uuid::Uuid;
 use crate::CustomAppsAgentState;
 use crate::agent_ask_staging::non_production_app;
 use crate::custom_apps_gates::check_custom_app_gates;
-use oxy_app_core::custom_app_env_request::request_environment;
-use oxy_app_core::custom_app_env_request::{environment_refused, planes_unreadable};
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::gate::GateUser;
 use oxy_custom_apps::planes::WorkspaceActionsMode;
 use oxy_custom_apps::sandbox_instance::{is_of_instance, own_since};
 use oxy_custom_apps::staging_pin::request::staging_app_for;
 use oxy_custom_apps::workspace_actions::workspace_actions_mode;
+use oxy_host_dispatch::custom_app_env_request::request_environment;
+use oxy_host_dispatch::custom_app_env_request::{environment_refused, planes_unreadable};
 use sea_orm::DatabaseConnection;
 
 /// The sandbox agent token `user` authenticated with, if that is their

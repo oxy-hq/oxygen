@@ -30,12 +30,12 @@ impl EnvironmentRefused {
 
     /// `503 semantic_branch_not_ready` with `Retry-After`: the branch may
     /// finish compiling, so the caller can retry (`409` when the planes do not
-    /// parse). The body is the one `oxy_app_core::gate_response` renders for
+    /// parse). The body is the one `oxy_host_dispatch::gate_response` renders for
     /// the data plane too.
     pub(super) fn not_ready_response(&self) -> Response {
         let environment = self.environment.name();
         let fix = self.message();
-        oxy_app_core::gate_response::pin_refused(oxy_app_core::gate_response::NotReady {
+        oxy_host_dispatch::gate_response::pin_refused(oxy_host_dispatch::gate_response::NotReady {
             environment: &environment,
             git_sha: self.pin_not_ready.as_ref().map_or("", PinNotReady::git_sha),
             fix: &fix,

@@ -100,8 +100,12 @@ impl Audience<'_> {
     /// Where the reader acts on the token: their own token list, or the org's
     /// service accounts. `None` when the deployment's URL is unknown
     /// (`OXY_API_URL` unset); the mail then names the place in words.
-    pub fn settings_url(&self) -> Option<String> {
-        let base = crate::custom_apps_host_dispatch::admin_base_url()?;
+    ///
+    /// `admin_base` is the admin host's base URL, which the caller reads from
+    /// the hosts (`oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url`;
+    /// passed in since domain S2-c, when app-core stopped reading the hosts).
+    pub fn settings_url(&self, admin_base: Option<&str>) -> Option<String> {
+        let base = admin_base?;
         Some(format!("{base}/?settings={}", self.settings_key()))
     }
 

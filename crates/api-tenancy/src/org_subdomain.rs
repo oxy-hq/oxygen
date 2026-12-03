@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy_app_core::org_host_dispatch;
+use oxy_host_dispatch::org_host_dispatch;
 
 #[derive(Serialize)]
 pub struct OrgSubdomainStatus {

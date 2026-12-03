@@ -9,7 +9,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use oxy_api_custom_apps::appearance::{ColorMode, store};
 use oxy_api_custom_apps::public_routes;
-use oxy_app_core::custom_app_env_request::{
+use oxy_host_dispatch::custom_app_env_request::{
     NoWorkspaceActions, WorkspaceActions, environment_guard_middleware,
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement};

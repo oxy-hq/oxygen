@@ -188,7 +188,7 @@ pub struct HealthAlert<'a> {
     pub since: Option<DateTime<FixedOffset>>,
     pub now: DateTime<Utc>,
     /// The deployment's admin console origin
-    /// (`oxy_app_core::custom_apps_host_dispatch::admin_base_url`, read by the
+    /// (`oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url`, read by the
     /// caller), which the workspace link points into. `None` renders the raw id.
     pub admin_base_url: Option<&'a str>,
 }

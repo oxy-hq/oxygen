@@ -493,7 +493,7 @@ impl PublishTarget {
             app_id,
             url: format!("/customer-apps/{org_slug}/{}/", input.app_slug),
             channel: channel.to_string(),
-            environment_url: oxy_app_core::custom_apps_host_dispatch::environment_url_for(
+            environment_url: oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for(
                 &environment,
                 org_slug,
                 &input.app_slug,

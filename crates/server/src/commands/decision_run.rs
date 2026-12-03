@@ -14,7 +14,7 @@ pub struct DecisionRunArgs {}
 
 pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Result<(), OxyError> {
     let fail = |what: &str, e: String| OxyError::RuntimeError(format!("decision-run: {what}: {e}"));
-    oxy_app_core::config::BootConfig::init().map_err(|e| fail("config", e.to_string()))?;
+    crate::boot_config::init().map_err(|e| fail("config", e))?;
     crate::role_manifest::init_process_role_from_env_with_default(
         crate::role_manifest::Role::Worker,
     );

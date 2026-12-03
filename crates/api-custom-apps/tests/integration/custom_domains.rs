@@ -11,12 +11,11 @@ use async_trait::async_trait;
 use entity::prelude::{ApiTokenGrants, ApiTokens};
 use entity::{api_token_grants, api_tokens};
 use oxy_api_custom_apps::serve::custom_domains::sessions::OxyAuthDomainSessions;
-use oxy_app_core::custom_domain_host::CustomDomainCtx;
-use oxy_app_core::custom_domain_host::{self, challenge_value};
 use oxy_auth::token::custom_domain_session::{self as auth_session, DomainTarget, RedeemError};
 use oxy_custom_apps::custom_domains::dns::{LookupError, TxtResolver};
 use oxy_custom_apps::custom_domains::session;
 use oxy_custom_apps::custom_domains::{self, DomainOpError};
+use oxy_host_dispatch::custom_domain_host::{self, CustomDomainCtx, challenge_value};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

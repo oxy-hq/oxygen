@@ -13,7 +13,7 @@ use oxy_app_core::audit::anchor::{ANCHOR_JOB, AnchorConfig, AnchorError, BUCKET_
 
 /// Spawn the hourly anchor loop: once per interval across the fleet. Every
 /// replica that runs singleton work starts it and the
-/// [`fleet_claim`](oxy_app_core::fleet_claim) row picks one per interval —
+/// [`fleet_claim`](oxy_host_dispatch::fleet_claim) row picks one per interval —
 /// every replica anchoring would write an object per replica per hour under a
 /// compliance lock nobody can delete early, and two in the same minute would
 /// fail the second's `if-none-match` as a spurious error.
@@ -37,7 +37,7 @@ pub fn spawn_audit_anchor_loop(
         );
         // A due claim anchors at the first poll: a fresh deployment should have
         // an anchor within seconds, not an hour.
-        oxy_app_core::fleet_claim::run_claimed(
+        oxy_host_dispatch::fleet_claim::run_claimed(
             db,
             ANCHOR_JOB,
             interval,

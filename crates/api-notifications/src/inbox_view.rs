@@ -185,7 +185,7 @@ impl Links {
         let host = headers
             .get(axum::http::header::HOST)
             .and_then(|v| v.to_str().ok());
-        let admin_base = oxy_app_core::custom_apps_host_dispatch::admin_base_url();
+        let admin_base = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url();
         Self {
             href_base: href_base(host, admin_base.clone()),
             admin_base,
@@ -223,7 +223,7 @@ pub fn absolute(href: Option<&str>, admin_base: Option<&str>) -> Option<String> 
 /// host. Same rule as the shell context's `product_url_base`.
 pub fn href_base(host: Option<&str>, admin_base: Option<String>) -> String {
     let on_app_host = host
-        .and_then(oxy_app_core::custom_apps_host_dispatch::parse_subdomain)
+        .and_then(oxy_host_dispatch::custom_apps_host_dispatch::parse_subdomain)
         .is_some();
     match on_app_host {
         true => admin_base.unwrap_or_default(),

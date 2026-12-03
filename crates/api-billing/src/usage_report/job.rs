@@ -107,7 +107,7 @@ async fn pass(db: &DatabaseConnection, now: DateTime<Utc>) -> Result<Option<Deli
         tracing::debug!("usage report: written, not emailed — this deployment sends no email");
         return Ok(None);
     };
-    let console = oxy_app_core::custom_apps_host_dispatch::admin_base_url();
+    let console = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url();
     let done = delivery::deliver(db, &report, readers, &mailer, console.as_deref()).await?;
     Ok(Some(done))
 }

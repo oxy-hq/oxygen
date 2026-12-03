@@ -158,9 +158,11 @@ pub async fn put_preferences(
     Json(body): Json<Value>,
 ) -> Response {
     // A write: production only, decided from the headers before anything is read.
-    if let Err(refused) =
-        oxy_app_core::custom_app_env_request::guard(&Method::PUT, "/api/home/preferences", &headers)
-    {
+    if let Err(refused) = oxy_host_dispatch::custom_app_env_request::guard(
+        &Method::PUT,
+        "/api/home/preferences",
+        &headers,
+    ) {
         return *refused;
     }
     let who = match asker(&user, &q.org).await {

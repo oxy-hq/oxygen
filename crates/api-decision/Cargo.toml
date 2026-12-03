@@ -16,6 +16,7 @@ edition.workspace = true
 # oxy-server depends back on this crate: `ctx.math` reaches it through the
 # `DecisionRuns` seam oxy-server installs.
 oxy-app-core = { workspace = true }         # AppState, the decision ports and seams
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 oxy-platform = { workspace = true }         # the database client
 # The compiled decision rows (`decision::compiled`): the control-schema path
 # resolution and the boundary's error.

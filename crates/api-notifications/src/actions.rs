@@ -93,7 +93,7 @@ pub async fn run(
     // Production only, decided from the headers alone before anything is read.
     let path = format!("/api/notifications/{id}/actions/{action_id}");
     if let Err(refused) =
-        oxy_app_core::custom_app_env_request::guard(&Method::POST, &path, &headers)
+        oxy_host_dispatch::custom_app_env_request::guard(&Method::POST, &path, &headers)
     {
         return *refused;
     }
@@ -255,7 +255,7 @@ mod tests {
         if let Some(env) = env_header {
             headers.insert("x-oxy-app-env", HeaderValue::from_str(env).unwrap());
         }
-        oxy_app_core::custom_app_env_request::guard(
+        oxy_host_dispatch::custom_app_env_request::guard(
             &Method::POST,
             "/api/notifications/00000000-0000-0000-0000-000000000000/actions/ack",
             &headers,

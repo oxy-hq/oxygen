@@ -163,7 +163,7 @@ pub async fn create_invitation(
             tracing::error!("Failed to lookup inviter: {e}");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
-    let base_url = oxy_app_core::session::extract_link_base_for_authenticated_request(&headers);
+    let base_url = invitation_link_base(&headers);
     let inviter_name = inviter
         .as_ref()
         .map(|u| u.name.clone())
@@ -321,7 +321,7 @@ pub async fn create_bulk_invitations(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
 
-    let base_url = oxy_app_core::session::extract_link_base_for_authenticated_request(&headers);
+    let base_url = invitation_link_base(&headers);
     let inviter_name = inviter
         .as_ref()
         .map(|u| u.name.clone())
@@ -645,4 +645,13 @@ pub async fn accept_invitation(
         .ok_or(StatusCode::NOT_FOUND)?;
 
     Ok(Json(org_response(&org, &invitation.role)))
+}
+
+/// The base of an invitation link: the authenticated link base
+/// (`oxy_host_dispatch::link_base`) at this request's session-cookie posture.
+fn invitation_link_base(headers: &HeaderMap) -> String {
+    oxy_host_dispatch::link_base::extract_link_base_for_authenticated_request(
+        headers,
+        oxy_app_core::session::is_request_secure(headers),
+    )
 }

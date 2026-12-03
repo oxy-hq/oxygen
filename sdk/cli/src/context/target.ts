@@ -31,8 +31,9 @@ export interface ResolvedEnv {
 /**
  * Org-subdomain zones and the product host that serves each.
  *
- * Mirrors the server's one-zone-per-deployment model (`OXY_ORG_SUBDOMAIN_ZONE`
- * in `oxy_app_core::org_host_dispatch`). The CLI cannot read that env var, so
+ * Mirrors the server's one-zone-per-deployment model: `OXY_ORG_SUBDOMAIN_ZONE`
+ * names the zone whose `<org>.<zone>` hosts the server serves as org
+ * subdomains. The CLI cannot read that env var, so
  * the well-known deployments are listed; an unknown zone falls through to
  * "the URL is its own target", which is the honest answer for a self-hosted or
  * preview deployment rather than a guess.

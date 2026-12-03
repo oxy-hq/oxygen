@@ -15,9 +15,9 @@ use oxy_app_core::sub_states::{ObservabilityHandle, ServeProfile};
 use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
 
 use oxy_app_core::session::{
-    AuthResponse, Claims, extract_base_url_from_headers, hydrate_token_session, login_response,
-    validate_return_to_url,
+    AuthResponse, Claims, hydrate_token_session, login_response, validate_return_to_url,
 };
+use oxy_host_dispatch::link_base::extract_base_url_from_headers;
 
 use super::dto::*;
 use super::ops::*;

@@ -25,6 +25,7 @@ pub mod admin;
 pub mod agentic_surface;
 mod app_platform;
 pub mod auth_provider_check;
+mod boot_config;
 pub mod driver_seams;
 // Which build this process is (the image tag, and what `build.rs` stamps): up
 // from `oxy-app`'s `server::build_identity` in decompose BID (2026-11-25).

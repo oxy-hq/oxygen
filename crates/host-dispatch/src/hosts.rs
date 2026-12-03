@@ -4,8 +4,8 @@
 //! process's copy ([`install`], [`current`]).
 //!
 //! This file is the second half of the central config module
-//! (`oxy_app_core::config`, which keeps `HostsConfig` as a field of
-//! `BootConfig` and re-exports it): it moved down with the host dispatch that
+//! (`oxy-server`'s `boot_config`, which validates and installs it
+//! beside `BootConfig::init`; until domain S2-c it was a `BootConfig` field): it moved down with the host dispatch that
 //! reads it (depth D5), and the `env_reads` guard counts it as central.
 //!
 //! # The ambient reader, and why it is still here
@@ -14,7 +14,7 @@
 //! which `oxy-server` builds. About sixty call sites of the zero-argument
 //! helpers (`parse_app_host`, `parse_org_subdomain`, `admin_base_url`, …) do
 //! not have that state, so they read [`current`]: what [`install`] stored at
-//! boot (`BootConfig::init` calls it), or, in a process that never booted a
+//! boot (`oxy-server`'s `boot_config::init` calls it), or, in a process that never booted a
 //! server (a test, a CLI command), a fresh lenient parse of the environment,
 //! exactly as `BootConfig::current` behaves. It fails closed: an unset or
 //! malformed variable derives no zone, so a host matches nothing rather than
@@ -32,8 +32,8 @@ pub fn from_env() -> HostsConfig {
     HostsConfig::parse(&|name| std::env::var(name).ok())
 }
 
-/// Keep `hosts` as this process's hosts. Called by `BootConfig::init` with the
-/// value it validated, so the two never disagree. The first install wins and
+/// Keep `hosts` as this process's hosts. Called by `oxy-server`'s
+/// `boot_config::init` with the value it validated. The first install wins and
 /// later ones are ignored; returns what is stored.
 pub fn install(hosts: HostsConfig) -> Arc<HostsConfig> {
     Arc::clone(INSTALLED.get_or_init(|| Arc::new(hosts)))

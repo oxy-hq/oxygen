@@ -118,7 +118,7 @@ pub async fn list(
     headers: HeaderMap,
 ) -> Response {
     let path = "/api/home/widgets";
-    match oxy_app_core::custom_app_env_request::guard(&Method::GET, path, &headers) {
+    match oxy_host_dispatch::custom_app_env_request::guard(&Method::GET, path, &headers) {
         Err(refused) => return *refused,
         // The home links to production; a staging or sandbox host has no widgets.
         Ok(env) if env != AppEnvironment::Production => {
@@ -275,7 +275,7 @@ pub async fn press(
     // A write: production only, decided from the headers before anything is read.
     let path = format!("/api/home/widgets/{app_id}/{widget}/actions/{action}");
     if let Err(refused) =
-        oxy_app_core::custom_app_env_request::guard(&Method::POST, &path, &headers)
+        oxy_host_dispatch::custom_app_env_request::guard(&Method::POST, &path, &headers)
     {
         return *refused;
     }

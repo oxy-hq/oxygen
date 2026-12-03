@@ -15,6 +15,7 @@ edition.workspace = true
 # GlobalTickSeam, TickPass}`) are oxy-app-core's, and the capability they name
 # (`Action`) oxy-server-authz's.
 oxy-app-core = { workspace = true }     # AppState, admin_db, audit, emails::usage_report, the console's base url, seams
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 oxy-usage-report = { workspace = true } # the report's domain half: period, store, model, email, view
 oxy-custom-apps = { workspace = true }  # `usage_reads`, the Postgres-or-Airhouse usage reads `usage_report::collect` runs
 oxy-auth = { workspace = true }         # the authenticated-user extractor

@@ -1,6 +1,6 @@
 //! The data-plane gate chain, answered as a response: `oxy_custom_apps::gate`
 //! holds the steps and the refusals; this maps a refusal onto the JSON envelope
-//! the SDK reads (`oxy_app_core::gate_response`).
+//! the SDK reads (`oxy_host_dispatch::gate_response`).
 //!
 //! It is also where a gated request meets the workspace runtime. The runtime
 //! takes the gate's answer as plain fields (`GatedCaller`), so it does not
@@ -29,7 +29,7 @@ pub use oxy_custom_apps::gate::{CustomAppContext, frontline_worker_with_app_gran
 
 /// The response for a refusal or failure the decision half reports.
 fn gate_error_response(e: &GateError) -> Response {
-    e.render(oxy_app_core::gate_response::gate_refusal)
+    e.render(oxy_host_dispatch::gate_response::gate_refusal)
 }
 
 /// `oxy_custom_apps::gate::check_custom_app_gates`, with a refusal turned

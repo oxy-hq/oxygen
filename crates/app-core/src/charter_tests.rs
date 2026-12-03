@@ -44,17 +44,14 @@ const CHARTER: &[(&str, Kind)] = &[
     ("config", Request),
     ("decision_ports", Seam),
     ("decision_seam", Seam),
-    ("fleet_claim", Service),
     ("forwarded", Request),
     ("function_seam", Seam),
     // The kernel authentication ports over oxy-auth, which every surface hands
     // the custom-app gate (domain CA5): no context owns authentication's plumbing.
     ("gate_authn", Authz),
-    ("gate_response", Authz),
     ("http_cache", Service),
     ("listener", Service),
     ("member_authz", Authz),
-    ("org_host_dispatch", Request),
     ("origin", Request),
     ("pagination", Service),
     ("pods", Request),
@@ -79,10 +76,7 @@ const BACKLOG: &[(&str, &str)] = &[
         "oxy-custom-apps, once its port returns plain refusal parts instead of an axum \
          `Response` (stage E; crate-tiers.md, follow-ups from D6)",
     ),
-    ("custom_app_env_request", "oxy-custom-apps"),
     ("custom_app_environment", "oxy-custom-apps"),
-    ("custom_apps_host_dispatch", "oxy-custom-apps"),
-    ("custom_domain_host", "oxy-custom-apps"),
     ("emails", "its own P2 vendor-client crate (SES)"),
     ("function_answer", "oxy-custom-apps"),
     ("internal_orgs", "oxy-tenancy"),

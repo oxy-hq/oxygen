@@ -1,6 +1,7 @@
 //! The session plumbing every sign-in path shares: the session JWT and the
 //! `oxy_session` cookie that carries it, the login payload, a token session's
-//! response and hydration, `return_to` validation and the link bases.
+//! response and hydration, and `return_to` validation. (The link bases left
+//! for `oxy_host_dispatch::link_base` in domain S2-c.)
 //!
 //! A `Request` module of the app-core charter (`charter_tests.rs`), not a
 //! context: the sign-in routes themselves (magic link, OAuth, dev sign-in, the
@@ -12,7 +13,7 @@
 //! - [`dto`]: the session's own shapes (`AuthResponse`, `UserInfo`, `OrgInfo`,
 //!   the JWT `Claims`).
 //! - [`ops`]: minting the token, the cookie and its attributes, the login
-//!   response, `return_to` validation and the link bases.
+//!   response and `return_to` validation.
 //! - [`token_session`]: the login response of a session a personal access
 //!   token opened, and its cookie hydration.
 
@@ -22,13 +23,15 @@ mod ops;
 mod token_session;
 
 pub use dto::{AuthResponse, Claims, OrgInfo, UserInfo};
+// The request's link base (`extract_base_url_from_headers`,
+// `extract_link_base_for_authenticated_request`, `origin_named_by_request`,
+// `pin_org_subdomain_to_app_host`, `LOCAL_DEFAULT_BASE`) is
+// `oxy_host_dispatch::link_base`'s since domain S2-c: the pin reads the hosts.
 pub use ops::{
-    LOCAL_DEFAULT_BASE, SESSION_TTL_SECS, SessionCookieAttributes, build_session_cookie,
+    SESSION_TTL_SECS, SessionCookieAttributes, build_session_cookie,
     build_session_cookie_with_max_age, clear_session_cookie, create_auth_token,
-    create_auth_token_with_ttl, extract_base_url_from_headers,
-    extract_link_base_for_authenticated_request, finalize_login, is_request_secure, login_response,
-    origin_named_by_request, pin_org_subdomain_to_app_host, render_session_cookie,
-    session_cookie_attributes, validate_return_to_url,
+    create_auth_token_with_ttl, finalize_login, is_request_secure, login_response,
+    render_session_cookie, session_cookie_attributes, validate_return_to_url,
 };
 pub use token_session::{CallerOf, hydrate as hydrate_token_session, token_session_response};
 

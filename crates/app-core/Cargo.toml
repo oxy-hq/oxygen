@@ -26,10 +26,6 @@ oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
 oxy-authz = { workspace = true }
-# The host cluster (`custom_apps_host_dispatch`, `org_host_dispatch`,
-# `custom_domain_host`, `custom_app_env_request`, `gate_response`,
-# `fleet_claim`, `config::hosts`), re-exported at the old paths for one release.
-oxy-host-dispatch = { workspace = true }
 # The enforcement port: `AppState.authz`, and the login payload's `Caller`
 # (`session`), whose platform-standing flags it reads. Not `oxy-server-authz`
 # since depth D5: the host hands the enforcer in.

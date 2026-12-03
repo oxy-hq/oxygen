@@ -7,8 +7,8 @@ use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::UserService;
 use serde::Serialize;
 
-use oxy_app_core::custom_domain_host::CustomDomainCtx;
 use oxy_app_core::session::clear_session_cookie;
+use oxy_host_dispatch::custom_domain_host::CustomDomainCtx;
 use utoipa::ToSchema;
 
 /// Global profile fields returned by `GET /user`. Role and admin status are

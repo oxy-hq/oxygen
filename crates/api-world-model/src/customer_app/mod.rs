@@ -27,11 +27,11 @@ pub mod cohort;
 pub mod world_model;
 
 /// The response for a refusal or failure the gate's decision half reports:
-/// the same `oxy_app_core::gate_response::gate_refusal` envelope
+/// the same `oxy_host_dispatch::gate_response::gate_refusal` envelope
 /// `oxy-api-custom-apps` answers with (`a_gate_error_becomes_the_response_it_always_was`
 /// pins both).
 fn gate_error_response(e: &oxy_custom_apps::gate::GateError) -> Response {
-    e.render(oxy_app_core::gate_response::gate_refusal)
+    e.render(oxy_host_dispatch::gate_response::gate_refusal)
 }
 
 /// What the custom-app gate authenticates through (domain CA5): the server's
@@ -53,7 +53,7 @@ fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
 /// `oxy-api-custom-apps` runs the same chain for the metric-tree twins
 /// (`custom_apps_gates::enter_semantic_boundary`); a surface may not import
 /// another, so each states the two steps, and both answer a refusal with
-/// `oxy_app_core::gate_response::gate_refusal`.
+/// `oxy_host_dispatch::gate_response::gate_refusal`.
 ///
 /// `ports` are the host ports the surface state carries
 /// ([`crate::WorldModelState::runtime`]).

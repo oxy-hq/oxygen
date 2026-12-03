@@ -115,7 +115,7 @@ pub async fn run_eval_pass_single(
         config: &compiled_config::AppCoreCompiledConfig,
         alerts: ports.alerts.as_ref(),
         availability: &app_availability::ObservabilityAvailability,
-        admin_base_url: oxy_app_core::custom_apps_host_dispatch::admin_base_url(),
+        admin_base_url: oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url(),
         now,
     };
     oxy_workspace_health::eval_pass::run_eval_pass_single(db, workspace_id, force_smoke, runners)

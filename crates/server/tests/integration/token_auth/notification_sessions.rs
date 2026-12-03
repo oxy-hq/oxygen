@@ -42,9 +42,9 @@ fn app_host_stack() -> Router {
             oxy_host_dispatch::custom_apps_host_dispatch::subdomain_rewrite_middleware,
         ))
         .layer(axum::middleware::from_fn_with_state(
-            std::sync::Arc::new(oxy_app_core::custom_app_env_request::NoWorkspaceActions)
-                as std::sync::Arc<dyn oxy_app_core::custom_app_env_request::WorkspaceActions>,
-            oxy_app_core::custom_app_env_request::environment_guard_middleware,
+            std::sync::Arc::new(oxy_host_dispatch::custom_app_env_request::NoWorkspaceActions)
+                as std::sync::Arc<dyn oxy_host_dispatch::custom_app_env_request::WorkspaceActions>,
+            oxy_host_dispatch::custom_app_env_request::environment_guard_middleware,
         ))
 }
 

@@ -2,15 +2,15 @@
 //! (`custom_apps_host_dispatch`), a bare org subdomain (`org_host_dispatch`), a
 //! customer's verified custom domain (`custom_domain_host`) and the app
 //! environment a request addresses (`custom_app_env_request`), plus the gate's
-//! refusal shapes (`gate_response`) and the fleet-wide job claim
-//! (`fleet_claim`).
+//! refusal shapes (`gate_response`), the fleet-wide job claim
+//! (`fleet_claim`) and the base URL of a link a request causes (`link_base`).
 //!
 //! # Where it sits
 //!
 //! T1, over the kernel only (`entity`, its `PlatformDb` port, and
 //! `oxy-shared`), with sea-orm (`internal-docs/crate-tiers.md`, depth D5). It
-//! came out of `oxy-app-core`, which re-exports every module at its old path
-//! for one release, so that `oxy-custom-apps` (T2) can read the hosts without
+//! came out of `oxy-app-core` (whose re-exports at the old paths went in
+//! domain S2-c, when app-core stopped depending on this crate), so that `oxy-custom-apps` (T2) can read the hosts without
 //! depending on app-core, and app-core can re-tier to T2 beside it.
 //!
 //! # Ports
@@ -33,6 +33,7 @@ pub mod custom_domain_host;
 pub mod fleet_claim;
 pub mod gate_response;
 pub mod hosts;
+pub mod link_base;
 pub mod org_host_dispatch;
 
 pub use hosts::HostsConfig;

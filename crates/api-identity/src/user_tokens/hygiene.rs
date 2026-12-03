@@ -63,7 +63,9 @@ async fn notify(db: &DatabaseConnection, row: &api_tokens::Model) -> Result<bool
         display_prefix: &row.display_prefix,
         expires_at,
         audience,
-        extend_url: audience.settings_url(),
+        extend_url: audience.settings_url(
+            oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url().as_deref(),
+        ),
     };
     let mut reached = 0;
     let mut last_error = String::new();

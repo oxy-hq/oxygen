@@ -205,7 +205,7 @@ pub struct FleetJobDeps<'a> {
 }
 
 /// One fleet job an extracted surface hands in. The job claims its own work
-/// through [`fleet_claim`](crate::fleet_claim), so starting it on several replicas
+/// through the fleet claim (`oxy_host_dispatch::fleet_claim`), so starting it on several replicas
 /// at once is safe — that is the contract a job takes on by being one.
 #[derive(Clone, Copy)]
 pub struct FleetJobSeam {

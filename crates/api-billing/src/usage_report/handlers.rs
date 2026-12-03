@@ -95,7 +95,7 @@ pub async fn send_to_me(
     let db = connect().await?;
     let to = address(&actor)?.to_string();
     let scope = reader_scope(&db, &actor).await?;
-    let console = oxy_app_core::custom_apps_host_dispatch::admin_base_url();
+    let console = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url();
     let mode = delivery::send_copy(&db, &to, &scope, console.as_deref())
         .await
         .map_err(copy_error)?;

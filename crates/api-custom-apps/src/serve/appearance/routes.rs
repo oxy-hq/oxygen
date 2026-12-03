@@ -45,7 +45,7 @@ pub async fn put_mine(
 ) -> Response {
     // A write: decided from the headers before anything is read.
     if let Err(refused) =
-        oxy_app_core::custom_app_env_request::guard(&Method::PUT, MINE_PATH, &headers)
+        oxy_host_dispatch::custom_app_env_request::guard(&Method::PUT, MINE_PATH, &headers)
     {
         return *refused;
     }
@@ -88,9 +88,11 @@ pub async fn put_for_app(
         Ok(ctx) => ctx,
         Err(refused) => return refused,
     };
-    if let Err(refused) =
-        oxy_app_core::custom_app_env_request::guard(&Method::PUT, &app_path(project_id), &headers)
-    {
+    if let Err(refused) = oxy_host_dispatch::custom_app_env_request::guard(
+        &Method::PUT,
+        &app_path(project_id),
+        &headers,
+    ) {
         return *refused;
     }
     if !has_mode(ctx.user.email.as_deref()) {

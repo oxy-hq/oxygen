@@ -1,6 +1,6 @@
 //! The data-plane gate chain, answered as a response: `oxy_custom_apps::gate`
 //! holds the steps and the refusals; this maps a refusal onto the JSON envelope
-//! the SDK reads (`oxy_app_core::gate_response`).
+//! the SDK reads (`oxy_host_dispatch::gate_response`).
 //!
 //! **A twin, on purpose.** `oxy-api-custom-apps` states the same chain in its
 //! `custom_apps_gates` for the routes it kept, and `oxy-api-world-model` in
@@ -42,7 +42,7 @@ pub use oxy_custom_apps::gate::{CustomAppContext, frontline_worker_with_app_gran
 
 /// The response for a refusal or failure the decision half reports.
 fn gate_error_response(e: &GateError) -> Response {
-    e.render(oxy_app_core::gate_response::gate_refusal)
+    e.render(oxy_host_dispatch::gate_response::gate_refusal)
 }
 
 /// What the custom-app gate authenticates through (domain CA5): the server's

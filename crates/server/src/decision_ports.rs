@@ -65,14 +65,14 @@ pub struct OxyDecisionApps {
 fn gate_refusal(e: &oxy_custom_apps::gate::GateError) -> Response {
     let fix = e.pin_not_ready().map(|p| p.fix());
     let not_ready = e.pin_not_ready().zip(fix.as_deref()).map(|(p, fix)| {
-        oxy_app_core::gate_response::NotReady {
+        oxy_host_dispatch::gate_response::NotReady {
             environment: &p.environment,
             git_sha: p.git_sha(),
             fix,
             planes_unreadable: p.is_planes_unreadable(),
         }
     });
-    oxy_app_core::gate_response::gate_refusal(e.status(), e.message(), e.code(), not_ready)
+    oxy_host_dispatch::gate_response::gate_refusal(e.status(), e.message(), e.code(), not_ready)
 }
 
 #[async_trait]

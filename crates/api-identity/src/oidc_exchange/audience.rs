@@ -15,8 +15,8 @@
 //! place the value appears on the wire is a `wrong_audience` refusal, which
 //! says what this deployment takes to a caller that asked for something else.
 
-use oxy_app_core::custom_apps_host_dispatch::admin_base_url;
 use oxy_auth::github_oidc::deployment_audience;
+use oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url;
 
 /// The audience the exchange accepts, and the only one: `oxy:<host>` of the
 /// deployment's public base URL, or plain `oxy` where none is configured —

@@ -11,7 +11,7 @@
 //! marks said, catching a write no nudge announced. Its first run is at the
 //! first deploy: a fleet job with no claim row yet is due at once.
 
-use oxy_app_core::fleet_claim::run_claimed;
+use oxy_host_dispatch::fleet_claim::run_claimed;
 use oxy_oltp::entity::tenants::{self as oltp_tenants, TenantStatus};
 use oxy_telemetry::metrics::sources::{SweepHealth, publish_oltp_changes_sweep};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
@@ -118,7 +118,7 @@ async fn alarm_stale(db: &DatabaseConnection, due: &marks::Due) -> bool {
 
 /// Run [`sweep_once`] once per [`SWEEP_INTERVAL`] across the fleet until
 /// shutdown. Every replica that runs singleton work starts it; the
-/// [`fleet_claim`](oxy_app_core::fleet_claim) row lets one of them sweep per
+/// [`fleet_claim`](oxy_host_dispatch::fleet_claim) row lets one of them sweep per
 /// interval.
 pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
     let pass_db = db.clone();

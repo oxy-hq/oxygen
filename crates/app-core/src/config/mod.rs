@@ -28,7 +28,6 @@ pub mod airhouse_pool;
 pub mod app_checks;
 pub mod decision_runs;
 pub mod duckdb;
-pub mod hosts;
 pub mod metering;
 pub mod preagg;
 pub mod retention;
@@ -40,7 +39,6 @@ pub use airhouse_pool::AirhousePoolConfig;
 pub use app_checks::AppChecksConfig;
 pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
-pub use hosts::HostsConfig;
 pub use metering::MeteringConfig;
 pub use retention::RunRetentionSetting;
 pub use role::RoleSetting;
@@ -61,8 +59,10 @@ pub struct ConfigError {
 pub struct BootConfig {
     /// `OXY_ROLE`: this process's fleet role, as the deployment set it.
     pub role: RoleSetting,
-    /// The hosts and zones this deployment answers on.
-    pub hosts: HostsConfig,
+    // The hosts and zones this deployment answers on are not here since
+    // domain S2-c: `oxy_host_dispatch::hosts::HostsConfig` is parsed, validated
+    // and installed by `oxy-server` beside `BootConfig::init`
+    // (`crates/server/src/boot_config.rs`), so app-core names no host crate.
     /// `OXY_INTERNAL_ORGS`: the orgs Oxy operates for itself
     /// (`crate::internal_orgs`). Entries that are not UUIDs are skipped with a
     /// warning there, not here, so one typo never drops the list.
@@ -103,7 +103,6 @@ impl BootConfig {
     pub fn parse(var: &dyn Fn(&str) -> Option<String>) -> Self {
         Self {
             role: RoleSetting::parse(var("OXY_ROLE")),
-            hosts: HostsConfig::parse(var),
             internal_orgs: crate::internal_orgs::parse_internal_orgs(
                 var("OXY_INTERNAL_ORGS").as_deref(),
             ),
@@ -126,7 +125,6 @@ impl BootConfig {
     /// The first value the deployment set that this process cannot use, if any.
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.role.validate()?;
-        self.hosts.validate()?;
         self.run_retention.validate()?;
         self.service_tokens().map(|_| ())
     }
@@ -154,11 +152,7 @@ impl BootConfig {
         }
         let parsed = Self::from_env();
         parsed.validate()?;
-        let stored = Arc::clone(BOOT.get_or_init(|| Arc::new(parsed)));
-        // The host dispatch reads its hosts from its own store (it sits below
-        // this crate); give it the value just validated, so they agree.
-        oxy_host_dispatch::hosts::install(stored.hosts.clone());
-        Ok(stored)
+        Ok(Arc::clone(BOOT.get_or_init(|| Arc::new(parsed))))
     }
 
     /// This process's configuration: what [`BootConfig::init`] stored, or, in a
@@ -199,7 +193,6 @@ mod tests {
     fn an_empty_environment_parses_and_validates() {
         let cfg = parse(&[]);
         assert_eq!(cfg.role, RoleSetting::Unset);
-        assert_eq!(cfg.hosts.api_url, None);
         assert!(cfg.internal_orgs.is_empty());
         assert_eq!(cfg.service_tokens, None);
         assert_eq!(cfg.run_retention.days(), Some(90));
@@ -236,10 +229,6 @@ mod tests {
             ("OXY_INTERNAL_ORGS", "0f8e2b9c-3a51-4d6e-9c1f-2b7a4e5d6c01"),
         ]);
         assert_eq!(cfg.role, RoleSetting::Set(Role::Serve));
-        assert_eq!(
-            cfg.hosts.admin_base_url().as_deref(),
-            Some("https://app-dev.oxygen-hq.com")
-        );
         assert_eq!(cfg.internal_orgs.len(), 1);
         assert_eq!(cfg.validate(), Ok(()));
     }
@@ -253,11 +242,6 @@ mod tests {
             err.to_string().starts_with("OXY_ROLE=\"compile\": "),
             "{err}"
         );
-
-        let err = parse(&[("OXY_API_URL", "not a url")])
-            .validate()
-            .unwrap_err();
-        assert_eq!(err.var, "OXY_API_URL");
     }
 
     /// `current()` before `init()` reads the environment afresh, which is what

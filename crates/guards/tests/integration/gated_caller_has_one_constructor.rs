@@ -1,4 +1,4 @@
-//! The gate's admitted caller (`oxy_app_core::gate_response::GatedCaller`) is
+//! The gate's admitted caller (`oxy_host_dispatch::gate_response::GatedCaller`) is
 //! built in exactly one place: `oxy_custom_apps::gate::CustomAppContext::gated`.
 //!
 //! Its `staging_pin` picks the custom-app result-cache partition

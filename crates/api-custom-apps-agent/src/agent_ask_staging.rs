@@ -39,9 +39,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use axum::http::HeaderMap;
 use axum::response::Response;
-use oxy_app_core::custom_app_env_request::request_environment;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::gate::GateUser;
+use oxy_host_dispatch::custom_app_env_request::request_environment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -53,7 +53,7 @@ use oxy_custom_apps::thread_source::{
 };
 use oxy_custom_apps::write_record::{WriteRecord, plane_for_dialect};
 
-use oxy_app_core::custom_app_env_request::{environment_refused, planes_unreadable};
+use oxy_host_dispatch::custom_app_env_request::{environment_refused, planes_unreadable};
 use oxy_workspace_runtime::sql_kind::StatementKind;
 use oxy_workspace_runtime::write_hold::{HeldSink, HeldStatement, HoldScope};
 /// `oxy_custom_apps::workspace_actions::non_production_app`, asked of

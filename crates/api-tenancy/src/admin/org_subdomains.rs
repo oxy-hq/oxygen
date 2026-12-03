@@ -18,7 +18,7 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrde
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::org_host_dispatch;
+use oxy_host_dispatch::org_host_dispatch;
 
 pub(crate) fn router() -> Router {
     Router::new().route(

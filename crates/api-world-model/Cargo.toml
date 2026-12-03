@@ -19,6 +19,7 @@ oxy-compile = { workspace = true }
 # No dependency on oxy-app (dropped in decompose R1): everything this surface
 # took through oxy-app's surface module comes from the crates below that hold it.
 oxy-app-core = { workspace = true }     # the sub-states (`WorldModelState`'s pieces), the background seam, PreaggCacheCtx, servability, the write hold
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 # The workspace extractors and caches, the scan source, the semantic boundary,
 # the SQL and metric-tree executors the graph and cohort reads run on.
 oxy-workspace-runtime = { workspace = true }

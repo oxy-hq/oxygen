@@ -25,6 +25,7 @@ indexmap = { workspace = true }  # `data_plane::query`: column order in a result
 oxy-workspace-runtime = { workspace = true } # the semantic boundary, gates, metric-tree executor, queued runs
 oxy-previews = { workspace = true }          # the preview run queue and namespace (a preview automation run)
 oxy-app-core = { workspace = true }          # the sub-states (`CustomAppsAgentState`'s pieces), the gate's response envelope, the environment request
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget
 oxy-semantic = { workspace = true }          # the metric tree's pure ops: build, subtree, sensitivity, predict
 oxy-custom-apps = { workspace = true }       # the gate's decision half, planes, staging pin, the held-row port

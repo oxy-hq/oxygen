@@ -285,8 +285,7 @@ pub async fn run_worker(args: WorkerArgs, mut seams: WorkerSeams) -> Result<(), 
     // and `All` is the value that claims the workspace filesystem. A chart that
     // never sets `OXY_ROLE` would otherwise get all three wrong branches below
     // anyway. An explicit `OXY_ROLE` still wins.
-    oxy_app_core::config::BootConfig::init()
-        .map_err(|e| OxyError::ConfigurationError(format!("worker: {e}")))?;
+    crate::boot_config::init().map_err(|e| OxyError::ConfigurationError(format!("worker: {e}")))?;
     let role = crate::role_manifest::init_process_role_from_env_with_default(
         crate::role_manifest::Role::Worker,
     );

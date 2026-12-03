@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use entity::{app_builds, app_environments, apps, users};
 use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
-use oxy_app_core::custom_apps_host_dispatch::environment_url_for;
 use oxy_custom_apps::sandbox_activity as activity;
+use oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 

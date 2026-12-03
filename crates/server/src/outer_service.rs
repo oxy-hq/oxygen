@@ -8,7 +8,7 @@ use tower::ServiceBuilder;
 
 /// The state the two host-dispatch layers read
 /// (`oxy_host_dispatch::HostDispatch`): this process's hosts (what
-/// `BootConfig::init` validated and installed) and its platform database
+/// `boot_config::init` validated and installed) and its platform database
 /// (`oxy_platform::ProcessPlatformDb`, the pool every other platform read
 /// shares). Built here, at the composition root; each layer takes it with
 /// `from_fn_with_state`, so a mount without it does not compile.
@@ -64,8 +64,8 @@ pub(crate) fn wrap_outer_service(
             std::sync::Arc::new(oxy_custom_apps::workspace_actions::PlanesWorkspaceActions {
                 platform: std::sync::Arc::new(oxy_platform::ProcessPlatformDb),
             })
-                as std::sync::Arc<dyn oxy_app_core::custom_app_env_request::WorkspaceActions>,
-            oxy_app_core::custom_app_env_request::environment_guard_middleware,
+                as std::sync::Arc<dyn oxy_host_dispatch::custom_app_env_request::WorkspaceActions>,
+            oxy_host_dispatch::custom_app_env_request::environment_guard_middleware,
         ))
         .layer(axum::middleware::from_fn_with_state(
             dispatch.clone(),

@@ -40,7 +40,7 @@ pub(crate) async fn handle_static_files(
     // project (and skips the org/workspace picker).
     let org_ctx = req
         .extensions()
-        .get::<oxy_app_core::org_host_dispatch::OrgSubdomainCtx>()
+        .get::<oxy_host_dispatch::org_host_dispatch::OrgSubdomainCtx>()
         .cloned();
     let request_headers = req.headers().clone();
     let uri = req.uri().clone();
@@ -223,7 +223,7 @@ fn is_static_file_request(path: &str) -> bool {
 /// share a validator.
 async fn finalize_html(
     response: axum::response::Response,
-    org_ctx: Option<&oxy_app_core::org_host_dispatch::OrgSubdomainCtx>,
+    org_ctx: Option<&oxy_host_dispatch::org_host_dispatch::OrgSubdomainCtx>,
     request_headers: &axum::http::HeaderMap,
 ) -> axum::response::Response {
     let is_html = response
@@ -236,7 +236,9 @@ async fn finalize_html(
     }
 
     let response = match org_ctx {
-        Some(ctx) => oxy_app_core::org_host_dispatch::inject_org_into_response(response, ctx).await,
+        Some(ctx) => {
+            oxy_host_dispatch::org_host_dispatch::inject_org_into_response(response, ctx).await
+        }
         None => response,
     };
 

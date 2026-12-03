@@ -119,6 +119,12 @@ mod sentry_filter_ca3_pins_tests;
 #[cfg(test)]
 mod sentry_filter_ca3_build_checks_pins_tests;
 
+// Sentry pins for domain S2-c's move (the request link bases out of
+// `oxy_app_core::session` into `oxy_host_dispatch::link_base`), kept out of the
+// over-budget `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_s2c_pins_tests;
+
 // Sentry pins for depth E10's moves (the write hold, the statement classifier
 // and the rollup short-circuit out of `oxy-app-core` into
 // `oxy-workspace-runtime`), kept out of the over-budget `sentry_filter.rs`.

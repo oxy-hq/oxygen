@@ -19,6 +19,7 @@ edition.workspace = true
 # this crate writes it (access_audit). oxy-app never
 # depends back on this crate.
 oxy-app-core = { workspace = true }  # AppState (router state) + the audit writer
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 oxy-tenancy = { workspace = true }
 oxy-custom-apps = { workspace = true }  # invalidate_access_cache
 oxy-auth = { workspace = true }      # AuthenticatedUserExtractor + the PIN primitives

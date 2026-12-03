@@ -57,10 +57,9 @@ use super::frontline_kiosk_cookie::{
     append_set_cookies, carries_kiosk_hint, clear_kiosk_cookies_on, kiosk_cookie_parts,
     kiosk_cookies, kiosk_hint_cookie, set_cookie_values,
 };
-use oxy_app_core::session::{
-    extract_base_url_from_headers, is_request_secure, validate_return_to_url,
-};
+use oxy_app_core::session::{is_request_secure, validate_return_to_url};
 use oxy_authz::Action;
+use oxy_host_dispatch::link_base::extract_base_url_from_headers;
 use oxy_server_authz::role_guards::{OrgAdminAction, OrgAdminFor};
 
 /// An enrol link is good for a day. Long enough to walk the tablet to the
@@ -1389,7 +1388,7 @@ pub mod app_ops {
     use oxy_app_core::app_platform_seam::PlatformActionError;
 
     fn link_base() -> String {
-        oxy_app_core::custom_apps_host_dispatch::admin_base_url()
+        oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url()
             .unwrap_or_else(|| enrol_link_base(&HeaderMap::new()))
     }
 

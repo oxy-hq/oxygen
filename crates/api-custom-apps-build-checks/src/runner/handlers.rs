@@ -24,7 +24,6 @@ use axum::http::{HeaderMap, StatusCode};
 use entity::{app_builds, apps};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
-use oxy_app_core::config::BootConfig;
 use oxy_auth::types::AppPublishTokenAuth;
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;
@@ -101,7 +100,7 @@ pub fn request_origin(headers: &HeaderMap) -> String {
 /// This deployment's origin: the configured API URL's (`OXY_API_URL`), else
 /// the request's own.
 fn deployment_origin(headers: &HeaderMap) -> String {
-    match BootConfig::current().hosts.api_url_parsed() {
+    match oxy_host_dispatch::hosts::current().api_url_parsed() {
         Some(api) => api.origin().ascii_serialization(),
         None => request_origin(headers),
     }

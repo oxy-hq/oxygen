@@ -130,7 +130,9 @@ async fn notify(db: &DatabaseConnection, row: &api_tokens::Model, report: &Repor
         audience,
         source: report.source.as_deref(),
         url: report.url.as_deref(),
-        settings_url: audience.settings_url(),
+        settings_url: audience.settings_url(
+            oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url().as_deref(),
+        ),
     };
     for email in &to.emails {
         if let Err(e) = send_leaked_email(email, &mail).await {

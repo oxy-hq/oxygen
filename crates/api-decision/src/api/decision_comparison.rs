@@ -20,7 +20,7 @@ use crate::decision::reach::{SemanticEntityPlaces, scope_view};
 use crate::decision::read;
 use crate::decision::start::{StartRequest, Starter};
 use crate::decision::{Mode, RequestBudgets, RunEnvironment};
-use oxy_app_core::gate_response::{err, err_with_code};
+use oxy_host_dispatch::gate_response::{err, err_with_code};
 use oxy_server_authz::Caller;
 
 /// `POST …/decisions/{name}/comparisons`.

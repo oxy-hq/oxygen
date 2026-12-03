@@ -78,7 +78,7 @@ pub(super) async fn observe(
     let text = message(&PageFacts {
         app,
         org_slug: org_slug.as_deref(),
-        console_base: oxy_app_core::custom_apps_host_dispatch::admin_base_url(),
+        console_base: oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url(),
         key,
         invocation_id,
         failure,
