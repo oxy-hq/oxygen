@@ -18,14 +18,13 @@
 //!   cargo nextest run -p agentic-pipeline --test integration -E 'test(seed_atomicity_test)'
 
 use agentic_pipeline::scheduler::{
-    ScheduleInput, create_schedule, enqueue_app_function_job_in, enqueue_health_eval,
-    enqueue_preagg_cycle, run_schedule_now,
+    ScheduleInput, create_schedule, enqueue_app_function_job_in, run_schedule_now,
 };
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 
 use crate::automation_recovery_test::test_db;
-use crate::scheduler_test::FakeWorkspace;
+use crate::scheduler_test::{FakeWorkspace, enqueue_health_eval, enqueue_preagg_cycle};
 
 /// Refuses every `agentic_task_queue` insert for a run of `workspace_id`.
 struct RefuseEnqueue {

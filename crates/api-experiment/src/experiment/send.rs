@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 use agentic_runtime::automation_request::StartAutomationRequest;
 use agentic_runtime::automation_run::AutomationRunError;
-use agentic_runtime::automation_seed::seed_automation_run;
+use agentic_runtime::automation_seed::{AutomationSeed, seed_automation_run};
 use agentic_runtime::crud::TaskScope;
 use entity::experiment_flips;
 use oxy_experiment::run::LeverState;
@@ -153,15 +153,15 @@ async fn seed_batch(
         return Ok(0);
     }
     let request = lever_request(ctx, b, &lever.file_path, vars);
-    match seed_automation_run(
-        &txn,
-        &task.to_string(),
-        request,
-        TaskScope::Global,
-        ctx.run.workspace_id,
-    )
-    .await
-    {
+    let run_id = task.to_string();
+    let seed = AutomationSeed {
+        run_id: &run_id,
+        scope: TaskScope::Global,
+        workspace_id: ctx.run.workspace_id,
+        requester: None,
+    };
+    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+    match seed_automation_run(&txn, queue, request, seed).await {
         Ok(()) => {
             txn.commit().await?;
             Ok(units.len())

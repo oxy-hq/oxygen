@@ -16,16 +16,55 @@ use std::sync::Arc;
 use agentic_airway::AirwayMigrator;
 use agentic_pipeline::scheduler::{
     ScheduleError, ScheduleInput, create_schedule, delete_schedule, delete_workspace_schedules,
-    enqueue_health_eval, enqueue_health_eval_run_now, enqueue_preagg_cycle,
-    enqueue_preagg_cycle_for_promote, get_schedule, health_interval_cron, list_schedules,
-    reconcile_health_schedule, reconcile_preagg_schedule, run_schedule_now, tick_health_schedules,
-    tick_monitor_schedules, tick_preagg_schedules, tick_schedules, update_schedule,
+    get_schedule, health_interval_cron, list_schedules, reconcile_health_schedule,
+    reconcile_preagg_schedule, run_schedule_now, tick_health_schedules, tick_monitor_schedules,
+    tick_preagg_schedules, tick_schedules, update_schedule,
 };
 use agentic_runtime::migration::RuntimeMigrator;
 use async_trait::async_trait;
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, FromQueryResult, Statement,
 };
+
+/// The durable queue, as the composition hands it to the seeds.
+const QUEUE: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue =
+    &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+
+/// [`agentic_pipeline::scheduler::enqueue_health_eval`] through [`QUEUE`].
+pub(crate) async fn enqueue_health_eval(
+    db: &DatabaseConnection,
+    ws: uuid::Uuid,
+    force_smoke: bool,
+) -> Result<String, String> {
+    agentic_pipeline::scheduler::enqueue_health_eval(db, QUEUE, ws, force_smoke).await
+}
+
+/// [`agentic_pipeline::scheduler::enqueue_health_eval_run_now`] through [`QUEUE`].
+async fn enqueue_health_eval_run_now(
+    db: &DatabaseConnection,
+    ws: uuid::Uuid,
+    schedule_id: &str,
+) -> Result<String, String> {
+    agentic_pipeline::scheduler::enqueue_health_eval_run_now(db, QUEUE, ws, schedule_id).await
+}
+
+/// [`agentic_pipeline::scheduler::enqueue_preagg_cycle`] through [`QUEUE`].
+pub(crate) async fn enqueue_preagg_cycle(
+    db: &DatabaseConnection,
+    ws: uuid::Uuid,
+    target: Option<(String, String)>,
+) -> Result<String, String> {
+    agentic_pipeline::scheduler::enqueue_preagg_cycle(db, QUEUE, ws, target).await
+}
+
+/// [`agentic_pipeline::scheduler::enqueue_preagg_cycle_for_promote`] through
+/// [`QUEUE`].
+async fn enqueue_preagg_cycle_for_promote(
+    db: &DatabaseConnection,
+    ws: uuid::Uuid,
+) -> Result<Option<String>, String> {
+    agentic_pipeline::scheduler::enqueue_preagg_cycle_for_promote(db, QUEUE, ws).await
+}
 
 async fn test_db() -> Option<DatabaseConnection> {
     let url = oxy_test_utils::containers::shared_db_url::<RuntimeMigrator>().await;

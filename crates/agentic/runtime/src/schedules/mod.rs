@@ -20,13 +20,15 @@ pub use crud::{
     list_schedules, next_run_for, record_fire_success, set_schedule_last_error, update_schedule,
 };
 pub use enqueue::{
-    enqueue_health_eval, enqueue_health_eval_run_now, enqueue_preagg_cycle, start_health_eval_run,
+    HealthEvalFire, enqueue_health_eval, enqueue_health_eval_run_now, enqueue_preagg_cycle,
+    start_health_eval_run,
 };
 
+use agentic_core::task_queue::TaskQueue;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
-    FromQueryResult, QueryFilter, Statement, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr,
+    EntityTrait, FromQueryResult, QueryFilter, Statement, TransactionTrait,
 };
 use serde::Deserialize;
 
@@ -368,6 +370,19 @@ pub async fn reconcile_preagg_schedule(
     Ok(())
 }
 
+/// One preagg cycle to seed ([`start_preagg_cycle_run`]): the workspace, the
+/// schedule row it is attributed to (`None` for none), whether to rebuild
+/// regardless of the refresh keys, the rollup it is limited to, and the
+/// trigger the run history labels it with.
+#[derive(Debug, Clone)]
+pub struct PreaggFire<'a> {
+    pub workspace_id: uuid::Uuid,
+    pub schedule_id: Option<&'a str>,
+    pub force: bool,
+    pub target: Option<(String, String)>,
+    pub trigger: &'a str,
+}
+
 /// Seed a `TaskScope::Global` run carrying the per-workspace preagg-cycle
 /// Custom task. The fleet's `PreaggTaskExecutor` (registered via the host's
 /// `CustomTaskRegistry`) drains it, builds a fresh workspace context from
@@ -377,17 +392,23 @@ pub async fn reconcile_preagg_schedule(
 /// Root `task_id == run_id`, same requirement as every other Global seed — see
 /// `start_health_eval_run`'s doc for why a different id makes the run invisible
 /// to the pickup query.
+///
+/// The task is queued through `queue`, on the run row's transaction.
 pub async fn start_preagg_cycle_run(
     db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    schedule_id: Option<&str>,
-    force: bool,
-    target: Option<(String, String)>,
-    trigger: &str,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    fire: PreaggFire<'_>,
 ) -> Result<String, String> {
     use crate::lifecycle::crud::runs::insert_run;
-    use crate::orchestrator::crud::queue::{TaskScope, enqueue_task};
     use agentic_core::delegation::TaskSpec;
+
+    let PreaggFire {
+        workspace_id,
+        schedule_id,
+        force,
+        target,
+        trigger,
+    } = fire;
 
     let run_id = uuid::Uuid::new_v4().to_string();
     // Stamp the trigger (`scheduled` for a cron fire, `manual` for a run-now or
@@ -434,9 +455,19 @@ pub async fn start_preagg_cycle_run(
             "target": target_json,
         }),
     };
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global)
+    let task = agentic_core::task_queue::NewTask {
+        task_id: &run_id,
+        run_id: &run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: agentic_core::airconductor::TaskScope::Global,
+        available_at: None,
+    };
+    queue
+        .enqueue(&txn, task)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| crate::run_retire::queue_db_err(e).to_string())?;
     txn.commit().await.map_err(|e| e.to_string())?;
     Ok(run_id)
 }
@@ -482,8 +513,11 @@ pub async fn start_preagg_cycle_run(
 /// What is left is promote-during-a-running-cycle, which can queue a second —
 /// the same shape the Rebuild button has always had. What bounds it is that
 /// the next promote then joins that queued row rather than adding a third.
+///
+/// The cycle is queued through `queue`.
 pub async fn enqueue_preagg_cycle_for_promote(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     workspace_id: uuid::Uuid,
 ) -> Result<Option<String>, String> {
     if preagg_cycle_is_queued(db, workspace_id).await? {
@@ -492,11 +526,14 @@ pub async fn enqueue_preagg_cycle_for_promote(
     let schedule_id = preagg_schedule_id(db, workspace_id).await?;
     start_preagg_cycle_run(
         db,
-        workspace_id,
-        schedule_id.as_deref(),
-        false,
-        None,
-        "promote",
+        queue,
+        PreaggFire {
+            workspace_id,
+            schedule_id: schedule_id.as_deref(),
+            force: false,
+            target: None,
+            trigger: "promote",
+        },
     )
     .await
     .map(Some)

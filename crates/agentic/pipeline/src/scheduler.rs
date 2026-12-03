@@ -38,12 +38,12 @@ use crate::platform::PlatformContext;
 // preagg-cycle seed, live in `agentic_runtime::schedules` so
 // `oxy-compile-runtime` reaches them without this facade. Re-exported here so
 // every `agentic_pipeline::scheduler::…` path keeps working.
-use agentic_runtime::schedules::start_preagg_cycle_run;
 pub use agentic_runtime::schedules::{
     HEALTH_SCHEDULE_NAME, PREAGG_SCHEDULE_NAME, ScheduleError, ScheduleInput, create_schedule,
     enqueue_preagg_cycle_for_promote, health_interval_cron, next_after, reconcile_health_schedule,
     reconcile_preagg_schedule, stamp_trigger_metadata,
 };
+use agentic_runtime::schedules::{PreaggFire, start_preagg_cycle_run};
 
 // The HTTP layer's CRUD and the daemons' seeds (`agentic_runtime::schedules`)
 // and the custom-app function queue (`agentic_runtime::app_function_queue`),
@@ -53,7 +53,7 @@ pub use agentic_runtime::schedules::{
 pub use agentic_runtime::app_function_queue::{
     enqueue_app_function_job, enqueue_app_function_job_in,
 };
-use agentic_runtime::schedules::start_health_eval_run;
+use agentic_runtime::schedules::{HealthEvalFire, start_health_eval_run};
 pub use agentic_runtime::schedules::{
     delete_schedule, delete_workspace_schedules, enqueue_health_eval, enqueue_health_eval_run_now,
     enqueue_preagg_cycle, get_schedule, list_schedules, update_schedule,
@@ -513,7 +513,19 @@ pub async fn tick_health_schedules(db: &DatabaseConnection) -> usize {
         // A scheduled fire never forces the probes: the smoke cadence is the
         // workspace's own, and overriding it here would bill every workspace the
         // agent-probe token cost on every eval pass.
-        match start_health_eval_run(db, workspace_id, Some(&s.id), false, None).await {
+        let fire = HealthEvalFire {
+            workspace_id,
+            schedule_id: Some(&s.id),
+            force_smoke: false,
+            metadata: None,
+        };
+        match start_health_eval_run(
+            db,
+            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            fire,
+        )
+        .await
+        {
             Ok(run_id) => {
                 fired += 1;
                 record_fire_success(db, &s.id, &run_id).await;
@@ -618,7 +630,19 @@ pub async fn tick_preagg_schedules(db: &DatabaseConnection) -> usize {
                 continue;
             }
         };
-        match start_preagg_cycle_run(db, workspace_id, Some(&s.id), false, None, "scheduled").await
+        let fire = PreaggFire {
+            workspace_id,
+            schedule_id: Some(&s.id),
+            force: false,
+            target: None,
+            trigger: "scheduled",
+        };
+        match start_preagg_cycle_run(
+            db,
+            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            fire,
+        )
+        .await
         {
             Ok(run_id) => {
                 fired += 1;
@@ -803,9 +827,19 @@ async fn fire_schedule(
                     s.target_ref
                 )
             })?;
-            start_preagg_cycle_run(db, workspace_id, Some(&s.id), false, None, trigger)
-                .await
-                .map(FireOutcome::Seeded)
+            start_preagg_cycle_run(
+                db,
+                &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                PreaggFire {
+                    workspace_id,
+                    schedule_id: Some(&s.id),
+                    force: false,
+                    target: None,
+                    trigger,
+                },
+            )
+            .await
+            .map(FireOutcome::Seeded)
         }
         // `backfill_schedule` rejects the system-managed kinds
         // (`monitor_scan`, `health_eval`, `preagg_cycle`) before it gets here,

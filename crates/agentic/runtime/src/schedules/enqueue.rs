@@ -6,13 +6,29 @@
 //! the rows and then seed through here, stay with the other ticks. Beside
 //! [`super::start_preagg_cycle_run`], the preagg seed already here.
 
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait};
+use agentic_core::task_queue::TaskQueue;
+use sea_orm::{
+    ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter,
+    TransactionTrait,
+};
 
 use super::{
-    HEALTH_SCHEDULE_NAME, preagg_schedule_id, stamp_trigger_metadata, start_preagg_cycle_run,
+    HEALTH_SCHEDULE_NAME, PreaggFire, preagg_schedule_id, stamp_trigger_metadata,
+    start_preagg_cycle_run,
 };
 use crate::lifecycle::crud::runs::insert_run_with_schedule;
 use crate::lifecycle::entity::schedule;
+
+/// One health eval to seed ([`start_health_eval_run`]): the workspace, the
+/// schedule row it is attributed to (`None` for none), whether the smoke probes
+/// run out of cadence, and the run's metadata.
+#[derive(Debug, Clone)]
+pub struct HealthEvalFire<'a> {
+    pub workspace_id: uuid::Uuid,
+    pub schedule_id: Option<&'a str>,
+    pub force_smoke: bool,
+    pub metadata: Option<serde_json::Value>,
+}
 
 /// Seed a `TaskScope::Global` run carrying the per-workspace health-eval Custom
 /// task. The fleet's `HealthEvalTaskExecutor` (registered via the host's
@@ -33,16 +49,22 @@ use crate::lifecycle::entity::schedule;
 /// (`WHERE schedule_id = $1`) surfaces scheduled fires under the job's "Recent
 /// runs"; a plain `insert_run` leaves `schedule_id` NULL and the fire is
 /// invisible on the job page even though it ran.
+///
+/// The task is queued through `queue`, on the run row's transaction.
 pub async fn start_health_eval_run(
     db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    schedule_id: Option<&str>,
-    force_smoke: bool,
-    metadata: Option<serde_json::Value>,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    fire: HealthEvalFire<'_>,
 ) -> Result<String, String> {
     use crate::lifecycle::crud::runs::insert_run;
-    use crate::orchestrator::crud::queue::{TaskScope, enqueue_task};
     use agentic_core::delegation::TaskSpec;
+
+    let HealthEvalFire {
+        workspace_id,
+        schedule_id,
+        force_smoke,
+        metadata,
+    } = fire;
 
     let run_id = uuid::Uuid::new_v4().to_string();
     // The run row and its queue row commit together: a run committed alone is
@@ -88,9 +110,19 @@ pub async fn start_health_eval_run(
             "force_smoke": force_smoke,
         }),
     };
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global)
+    let task = agentic_core::task_queue::NewTask {
+        task_id: &run_id,
+        run_id: &run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: agentic_core::airconductor::TaskScope::Global,
+        available_at: None,
+    };
+    queue
+        .enqueue(&txn, task)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| crate::run_retire::queue_db_err(e).to_string())?;
     txn.commit().await.map_err(|e| e.to_string())?;
     Ok(run_id)
 }
@@ -113,6 +145,7 @@ pub async fn start_health_eval_run(
 /// `smoke_test: { enabled: false }` still runs none.
 pub async fn enqueue_health_eval(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     workspace_id: uuid::Uuid,
     force_smoke: bool,
 ) -> Result<String, String> {
@@ -124,7 +157,13 @@ pub async fn enqueue_health_eval(
         .await
         .map_err(|e| e.to_string())?
         .map(|r| r.id);
-    start_health_eval_run(db, workspace_id, schedule_id.as_deref(), force_smoke, None).await
+    let fire = HealthEvalFire {
+        workspace_id,
+        schedule_id: schedule_id.as_deref(),
+        force_smoke,
+        metadata: None,
+    };
+    start_health_eval_run(db, queue, fire).await
 }
 
 /// "Run now" on a workspace's `health_eval` schedule row: the same queued
@@ -135,12 +174,19 @@ pub async fn enqueue_health_eval(
 /// ([`enqueue_health_eval`] with `force_smoke`).
 pub async fn enqueue_health_eval_run_now(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     workspace_id: uuid::Uuid,
     schedule_id: &str,
 ) -> Result<String, String> {
     let mut metadata = serde_json::json!({});
     stamp_trigger_metadata(&mut metadata, &Some("manual".into()), &None, &None);
-    start_health_eval_run(db, workspace_id, Some(schedule_id), false, Some(metadata)).await
+    let fire = HealthEvalFire {
+        workspace_id,
+        schedule_id: Some(schedule_id),
+        force_smoke: false,
+        metadata: Some(metadata),
+    };
+    start_health_eval_run(db, queue, fire).await
 }
 
 /// Enqueue an on-demand (operator-triggered) preagg cycle for one workspace and
@@ -157,17 +203,17 @@ pub async fn enqueue_health_eval_run_now(
 /// force one rollup ad hoc).
 pub async fn enqueue_preagg_cycle(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     workspace_id: uuid::Uuid,
     target: Option<(String, String)>,
 ) -> Result<String, String> {
     let schedule_id = preagg_schedule_id(db, workspace_id).await?;
-    start_preagg_cycle_run(
-        db,
+    let fire = PreaggFire {
         workspace_id,
-        schedule_id.as_deref(),
-        true,
+        schedule_id: schedule_id.as_deref(),
+        force: true,
         target,
-        "manual",
-    )
-    .await
+        trigger: "manual",
+    };
+    start_preagg_cycle_run(db, queue, fire).await
 }

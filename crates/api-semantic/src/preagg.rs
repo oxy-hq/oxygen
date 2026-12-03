@@ -1189,10 +1189,10 @@ pub async fn rebuild_preagg(
             "agentic runtime unavailable on this instance".to_string(),
         )
     })?;
-    let run_id =
-        agentic_runtime::schedules::enqueue_preagg_cycle(&agentic.db, workspace_id, target)
-            .await
-            .map_err(|e| semantic_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let (db, queue) = (&agentic.db, &*agentic.task_queue_tx);
+    let run_id = agentic_runtime::schedules::enqueue_preagg_cycle(db, queue, workspace_id, target)
+        .await
+        .map_err(|e| semantic_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok(extract::Json(PreaggRebuildResponse {
         run_id,

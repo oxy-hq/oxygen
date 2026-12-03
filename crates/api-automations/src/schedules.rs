@@ -358,6 +358,7 @@ pub async fn run_now(
         // marks the run done or failed. `target_ref` is the workspace id.
         match agentic_runtime::schedules::enqueue_health_eval_run_now(
             &state.db,
+            &*state.task_queue_tx,
             workspace_id,
             &schedule.id,
         )

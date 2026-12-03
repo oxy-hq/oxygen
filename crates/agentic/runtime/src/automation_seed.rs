@@ -7,7 +7,9 @@
 //! task spec through the functions below, so the two paths cannot drift.
 
 use crate::crud;
+use crate::run_retire::queue_db_err;
 use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use sea_orm::ConnectionTrait;
 use serde_json::Value;
 use uuid::Uuid;
@@ -88,30 +90,33 @@ pub fn stamp_requester(metadata: &mut Value, requester: Option<crate::platform::
     }
 }
 
-/// Insert the `agentic_runs` row and enqueue its root task under `run_id`
-/// (root task id == run id, like every Global seed — see
-/// `scheduler::start_health_eval_run`). Runs on any connection, including an
-/// open transaction, and commits nothing itself.
-pub async fn seed_automation_run(
-    db: &impl ConnectionTrait,
-    run_id: &str,
-    request: StartAutomationRequest,
-    scope: crud::TaskScope,
-    workspace_id: Uuid,
-) -> Result<(), AutomationRunError> {
-    seed_automation_run_as(db, run_id, request, scope, workspace_id, None).await
+/// Who an automation run is seeded for, and where ([`seed_automation_run`]):
+/// its id (the root task's too), its queue scope, its workspace, and who it
+/// was started for, if anyone ([`stamp_requester`]).
+#[derive(Debug, Clone)]
+pub struct AutomationSeed<'a> {
+    pub run_id: &'a str,
+    pub scope: crud::TaskScope,
+    pub workspace_id: Uuid,
+    pub requester: Option<crate::platform::Requester>,
 }
 
-/// [`seed_automation_run`], recording who the run was started for
-/// ([`stamp_requester`]).
-pub async fn seed_automation_run_as(
-    db: &impl ConnectionTrait,
-    run_id: &str,
+/// Insert the `agentic_runs` row and enqueue its root task under `seed.run_id`
+/// (root task id == run id, like every Global seed — see
+/// `scheduler::start_health_eval_run`), the task through `queue`. Runs on any
+/// connection, including an open transaction, and commits nothing itself.
+pub async fn seed_automation_run<C: ConnectionTrait + Sync>(
+    db: &C,
+    queue: &dyn TaskQueue<C>,
     request: StartAutomationRequest,
-    scope: crud::TaskScope,
-    workspace_id: Uuid,
-    requester: Option<crate::platform::Requester>,
+    seed: AutomationSeed<'_>,
 ) -> Result<(), AutomationRunError> {
+    let AutomationSeed {
+        run_id,
+        scope,
+        workspace_id,
+        requester,
+    } = seed;
     request.validate()?;
     ensure_unscheduled(&request)?;
     let thread = thread_uuid(&request)?;
@@ -129,7 +134,16 @@ pub async fn seed_automation_run_as(
     )
     .await?;
     let spec = automation_task_spec(request);
-    crud::enqueue_task(db, run_id, run_id, None, &spec, None, scope).await?;
+    let task = NewTask {
+        task_id: run_id,
+        run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope,
+        available_at: None,
+    };
+    queue.enqueue(db, task).await.map_err(queue_db_err)?;
     Ok(())
 }
 

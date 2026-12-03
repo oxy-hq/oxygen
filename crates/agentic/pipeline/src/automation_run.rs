@@ -104,15 +104,14 @@ pub async fn start_automation_run_as(
     // "never started" to a booting server's cleanup, which fails it.
     let txn = db.begin().await?;
     let Some(schedule_id) = request.schedule_id.clone() else {
-        crate::automation_seed::seed_automation_run_as(
-            &txn,
-            &run_id,
-            request,
+        let seed = crate::automation_seed::AutomationSeed {
+            run_id: &run_id,
             scope,
             workspace_id,
             requester,
-        )
-        .await?;
+        };
+        let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+        crate::automation_seed::seed_automation_run(&txn, queue, request, seed).await?;
         txn.commit().await?;
         return Ok(run_id);
     };
