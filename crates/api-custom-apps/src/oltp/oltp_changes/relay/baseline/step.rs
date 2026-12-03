@@ -346,7 +346,7 @@ async fn sign(org_id: Uuid, t: &Transaction<'_>, schema: &str) -> Result<[u8; 32
         actor: PLATFORM_ACTOR,
         invocation: None,
     };
-    Ok(provenance::sign(org_id, &signer))
+    Ok(provenance::sign(&crate::master_key(), org_id, &signer))
 }
 
 /// Complete `b` (`id`), writing its `c` marker in a pinned owner transaction

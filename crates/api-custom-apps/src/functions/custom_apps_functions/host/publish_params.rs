@@ -23,7 +23,11 @@ impl ProjectFunctionHost {
         writer_role: &str,
     ) -> (Uuid, Vec<Value>) {
         let row = self.row_of(checked);
-        let mac = provenance::sign_hex(self.org_id, &row.signed(checked, writer_role));
+        let mac = provenance::sign_hex(
+            &crate::master_key(),
+            self.org_id,
+            &row.signed(checked, writer_role),
+        );
         let params = vec![
             json!(row.id.to_string()),
             json!(row.environment),
@@ -67,7 +71,12 @@ impl ProjectFunctionHost {
                         .token_id()
                         .map(|t| t.to_string())
                         .unwrap_or_default(),
-                    provenance::sign_invoker_hex(self.org_id, &signed, invoker),
+                    provenance::sign_invoker_hex(
+                        &crate::master_key(),
+                        self.org_id,
+                        &signed,
+                        invoker,
+                    ),
                 )
             }
             None => Default::default(),

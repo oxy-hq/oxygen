@@ -61,7 +61,9 @@ pub(crate) fn wrap_outer_service(
             axum::extract::Request,
         >::new_from_top())
         .layer(axum::middleware::from_fn_with_state(
-            std::sync::Arc::new(oxy_custom_apps::workspace_actions::PlanesWorkspaceActions)
+            std::sync::Arc::new(oxy_custom_apps::workspace_actions::PlanesWorkspaceActions {
+                platform: std::sync::Arc::new(oxy_platform::ProcessPlatformDb),
+            })
                 as std::sync::Arc<dyn oxy_app_core::custom_app_env_request::WorkspaceActions>,
             oxy_app_core::custom_app_env_request::environment_guard_middleware,
         ))

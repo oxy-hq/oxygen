@@ -4222,13 +4222,13 @@ value = 6.0
 
 [[entry]]
 path = "crates/api-custom-apps/tests/integration/app_calls/send_identity.rs"
-qualified = "a_send_from_an_events_delivery_runs_as_the_system_whatever_its_actor::<anon@L259>"
+qualified = "a_send_from_an_events_delivery_runs_as_the_system_whatever_its_actor::<anon@L261>"
 metric = "abc"
 value = 46.57252408878007
 
 [[entry]]
 path = "crates/api-custom-apps/tests/integration/app_calls/send_identity.rs"
-qualified = "a_staff_sender_is_refused_once_their_standing_has_ended::<anon@L530>"
+qualified = "a_staff_sender_is_refused_once_their_standing_has_ended::<anon@L532>"
 metric = "abc"
 value = 48.08326112068523
 

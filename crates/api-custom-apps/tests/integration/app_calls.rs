@@ -604,6 +604,7 @@ async fn forge(
     let id = oxy_custom_apps::events::event_id(t.org_id, "production", &type_, key);
     let data = json!({ "n": 1 });
     let mac = oxy_custom_apps::events::provenance::sign_hex(
+        &oxy_platform::secrets::get_encryption_key(),
         t.org_id,
         &oxy_custom_apps::events::provenance::Provenance {
             id,

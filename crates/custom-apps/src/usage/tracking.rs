@@ -55,6 +55,7 @@ use crate::usage_airhouse;
 use crate::usage_queue;
 use crate::usage_writes;
 use chrono::Utc;
+use entity::platform_db::PlatformDb;
 use entity::{custom_app_event, custom_app_view_event};
 use http::{HeaderMap, header};
 use sea_orm::{
@@ -419,7 +420,9 @@ pub async fn retention_cleanup(db: &DatabaseConnection) -> Result<(u64, u64), se
 /// modes (schema drift, FK breakage) require operator intervention
 /// anyway; logging them is the most we can do without escalating
 /// every transient error into a CrashLoopBackoff.
-pub fn spawn_retention_cleanup() {
+/// `platform` is the platform database the purge connects to on each pass
+/// (domain CA7: a port, so this crate names no platform crate).
+pub fn spawn_retention_cleanup(platform: crate::PlatformDatabase) {
     tokio::spawn(async move {
         // First cleanup after 60s — give startup a chance to finish
         // migrations + the in-proc-worker boot before we run a big
@@ -435,7 +438,7 @@ pub fn spawn_retention_cleanup() {
 
         loop {
             interval.tick().await;
-            let db = match oxy_platform::db::establish_connection().await {
+            let db = match platform.connect().await {
                 Ok(d) => d,
                 Err(e) => {
                     tracing::warn!("custom-app retention cleanup: DB connect failed: {e}");

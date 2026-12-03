@@ -136,7 +136,7 @@ fn invoker(
     }
     let event_type = qualified_type(&app.slug, &row.name);
     let signed = Provenance::of_row(row, &event_type);
-    let invoker = provenance::verified_invoker(app.org_id, &signed, row);
+    let invoker = provenance::verified_invoker(&crate::master_key(), app.org_id, &signed, row);
     if invoker.is_none() && (row.invoker.is_some() || row.invoker_provenance.is_some()) {
         unsigned.note(row.id);
     }
@@ -191,7 +191,12 @@ fn refusal(
 ) -> Option<String> {
     let event_type = qualified_type(&app.slug, &row.name);
     let signed = Provenance::of_row(row, &event_type);
-    if !provenance::verify(app.org_id, &signed, row.provenance.as_deref()) {
+    if !provenance::verify(
+        &crate::master_key(),
+        app.org_id,
+        &signed,
+        row.provenance.as_deref(),
+    ) {
         return Some(unverified(row));
     }
     if let Some(wrong) = wrong_environment {

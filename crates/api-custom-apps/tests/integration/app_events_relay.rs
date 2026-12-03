@@ -218,6 +218,7 @@ impl Relay {
     ) -> String {
         let event_type = qualified_type(&writer_slug(writer), row.name);
         sign_hex(
+            &oxy_platform::secrets::get_encryption_key(),
             self.org(),
             &Provenance {
                 id: row.id,
@@ -2107,6 +2108,7 @@ async fn publish_jsonb_text(r: &Relay, name: &str, key: &str, body: &str) -> Uui
         .get(0);
     let event_type = r.event_type(name);
     let mac = sign_hex(
+        &oxy_platform::secrets::get_encryption_key(),
         r.org(),
         &Provenance {
             id,

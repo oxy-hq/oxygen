@@ -24,7 +24,7 @@
 
 use std::collections::BTreeSet;
 
-use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_shared::app_secret_name::app_secret_name;
 use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
@@ -38,7 +38,7 @@ pub fn environment_segment(environment: &AppEnvironment) -> Option<String> {
 
 /// The storage name of `key` in `environment` of the app.
 pub fn secret_name(app_id: Uuid, environment: &AppEnvironment, key: &str) -> String {
-    SecretManagerService::app_secret_name(app_id, environment_segment(environment).as_deref(), key)
+    app_secret_name(app_id, environment_segment(environment).as_deref(), key)
 }
 
 /// The prefix of the app's keys in `environment`, with its trailing slash.

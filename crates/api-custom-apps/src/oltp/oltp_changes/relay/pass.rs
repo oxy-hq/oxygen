@@ -203,7 +203,9 @@ async fn ship_batch(
         source,
         read.rows,
         &shapes,
-        &|s: &ChangeSigner<'_>, mac: Option<&[u8]>| provenance::verify(org_id, s, mac),
+        &|s: &ChangeSigner<'_>, mac: Option<&[u8]>| {
+            provenance::verify(&crate::master_key(), org_id, s, mac)
+        },
     );
     let held = hold_refused(pass, target, &planned.refused).await?;
     if planned.ready.is_empty() {

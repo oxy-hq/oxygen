@@ -228,11 +228,11 @@ pub async fn find(
 /// `true` when `domain` is a verified custom domain — the TLS edge's question
 /// before it asks a certificate authority for one. Reads through the resolver's
 /// cache, so a probe storm costs one query per name per minute.
-pub async fn is_verified(domain: &str) -> bool {
+pub async fn is_verified(platform: &crate::PlatformDatabase, domain: &str) -> bool {
     let Some(candidate) = custom_domain_host::candidate_host(domain) else {
         return false;
     };
-    custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &candidate)
+    custom_domain_host::resolve(platform.as_ref(), &candidate)
         .await
         .is_some()
 }

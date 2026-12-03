@@ -395,7 +395,7 @@ async fn sign_file(
         actor: &actor,
         invocation: None,
     };
-    let mac = provenance::sign_hex(signing.org_id, &signer);
+    let mac = provenance::sign_hex(&crate::master_key(), signing.org_id, &signer);
     // `''` is no invocation, as the capture trigger reads it.
     let invocation = String::new();
     txn.execute(SIGN_SQL, &[&actor, &invocation, &mac])

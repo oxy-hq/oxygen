@@ -21,6 +21,7 @@
 
 use async_trait::async_trait;
 use entity::apps;
+use entity::platform_db::PlatformDb;
 use http::HeaderMap;
 use oxy_host_dispatch::custom_app_env_request::WorkspaceActions;
 use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
@@ -80,7 +81,10 @@ pub async fn non_production_app(
 /// before authentication, and decides nothing but the guard's `403`: a request that
 /// names no app, or one that does not exist, is not held (the guard's old
 /// answer), and every handler behind it still gates the caller.
-pub struct PlanesWorkspaceActions;
+pub struct PlanesWorkspaceActions {
+    /// The platform database the planes are read from (domain CA7).
+    pub platform: crate::PlatformDatabase,
+}
 
 #[async_trait]
 impl WorkspaceActions for PlanesWorkspaceActions {
@@ -92,7 +96,7 @@ impl WorkspaceActions for PlanesWorkspaceActions {
         // `preview` lets the write through too: the ask is held and the
         // automation run becomes a preview dry run, both behind the guard.
         Ok(matches!(
-            guard_mode(headers, environment).await?,
+            guard_mode(&self.platform, headers, environment).await?,
             Some(WorkspaceActionsMode::Held | WorkspaceActionsMode::Preview)
         ))
     }
@@ -102,17 +106,20 @@ impl WorkspaceActions for PlanesWorkspaceActions {
         headers: &HeaderMap,
         environment: &AppEnvironment,
     ) -> Result<bool, String> {
-        Ok(guard_mode(headers, environment).await? == Some(WorkspaceActionsMode::Preview))
+        Ok(guard_mode(&self.platform, headers, environment).await?
+            == Some(WorkspaceActionsMode::Preview))
     }
 }
 
 /// The `workspace-actions` mode of the app a request names, for the guard:
 /// `None` when it names no app or one that does not exist.
 async fn guard_mode(
+    platform: &crate::PlatformDatabase,
     headers: &HeaderMap,
     environment: &AppEnvironment,
 ) -> Result<Option<WorkspaceActionsMode>, String> {
-    let db = oxy_platform::db::establish_connection()
+    let db = platform
+        .connect()
         .await
         .map_err(|e| format!("database: {e}"))?;
     let Some(app_ref) = staging_app_ref(headers) else {

@@ -245,8 +245,11 @@ pub fn clear_session_cookie(headers: &HeaderMap) -> String {
 /// what stops a stranger pointing any hostname at the edge from making it
 /// issue certificates. Unauthenticated: whether a hostname is connected is
 /// already public in its DNS.
-pub async fn tls_ask(Query(q): Query<TlsAskQuery>) -> StatusCode {
-    if custom_domains::is_verified(&q.domain).await {
+pub async fn tls_ask(
+    axum::extract::State(platform): axum::extract::State<oxy_server_authz::PlatformDatabase>,
+    Query(q): Query<TlsAskQuery>,
+) -> StatusCode {
+    if custom_domains::is_verified(&platform, &q.domain).await {
         StatusCode::OK
     } else {
         StatusCode::NOT_FOUND

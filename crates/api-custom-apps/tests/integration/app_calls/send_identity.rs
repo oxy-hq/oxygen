@@ -75,7 +75,7 @@ async fn forge_send(
         schema_revision: None,
         invocation_id: Some(invocation),
     };
-    let row_mac = provenance::sign_hex(t.org_id, &fields);
+    let row_mac = provenance::sign_hex(&master_key(), t.org_id, &fields);
     let (kind, token, invoker_mac) = match invoker {
         None => (String::new(), String::new(), String::new()),
         Some((invoker, mac)) => (
@@ -85,7 +85,9 @@ async fn forge_send(
                 .map(|t| t.to_string())
                 .unwrap_or_default(),
             match mac {
-                Mac::Host => provenance::sign_invoker_hex(t.org_id, &fields, invoker),
+                Mac::Host => {
+                    provenance::sign_invoker_hex(&master_key(), t.org_id, &fields, invoker)
+                }
                 Mac::V1 => row_mac.clone(),
             },
         ),
@@ -718,4 +720,9 @@ async fn a_login_sessions_identity_stops_at_the_first_hop() {
         assert_ne!(ran[0].user_id, Some(t.guest_id));
     })
     .await;
+}
+
+/// The deployment's master key the host signs provenance under.
+fn master_key() -> [u8; 32] {
+    oxy_platform::secrets::get_encryption_key()
 }

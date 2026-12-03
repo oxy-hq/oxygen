@@ -482,10 +482,7 @@ impl SecretManagerService {
     /// non-production environment of the app. One definition, shared by this
     /// writer and the `ctx.env` reader, so the two cannot drift.
     pub fn app_secret_name(app_id: Uuid, environment: Option<&str>, key: &str) -> String {
-        match environment {
-            None => format!("apps/{app_id}/{key}"),
-            Some(env) => format!("apps/{app_id}/{env}/{key}"),
-        }
+        oxy_shared::app_secret_name::app_secret_name(app_id, environment, key)
     }
 
     /// [`Self::set_app_secret`] into one environment's path of the app

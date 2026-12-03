@@ -394,7 +394,9 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
         BackgroundSeam {
             name: "custom_app_tracking_retention",
             start: |_| {
-                custom_apps_tracking::spawn_retention_cleanup();
+                custom_apps_tracking::spawn_retention_cleanup(Arc::new(
+                    oxy_platform::ProcessPlatformDb,
+                ));
                 None
             },
         },
@@ -407,6 +409,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
             start: |deps| {
                 Some(custom_apps_usage_queue::spawn_usage_drain(
                     deps.shutdown.clone(),
+                    Arc::new(oxy_platform::ProcessPlatformDb),
                 ))
             },
         },

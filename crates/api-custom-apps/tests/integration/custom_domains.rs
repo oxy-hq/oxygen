@@ -23,6 +23,11 @@ use uuid::Uuid;
 use super::custom_app_visibility::{seed_app, seed_org, seed_user, seed_workspace};
 use crate::common::test_db;
 
+/// The platform database the domain reads go through, as the host wires it.
+fn platform() -> oxy_custom_apps::PlatformDatabase {
+    std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
+}
+
 /// The token mechanics' name for the domain a routing answer is for.
 fn target(ctx: &CustomDomainCtx) -> DomainTarget {
     DomainTarget {
@@ -91,7 +96,7 @@ async fn a_claim_routes_only_once_proved() {
             .await
             .is_none()
     );
-    assert!(!custom_domains::is_verified(&name).await);
+    assert!(!custom_domains::is_verified(&platform(), &name).await);
 
     // The wrong token is recorded as the reason, and proves nothing.
     let wrong = Publishes(vec!["oxygen-verification=nope".into()]);
@@ -107,7 +112,7 @@ async fn a_claim_routes_only_once_proved() {
         .expect("a verified domain routes");
     assert_eq!(ctx.app_id, f.app_id);
     assert_eq!(ctx.project_id, f.workspace_id);
-    assert!(custom_domains::is_verified(&proved.domain).await);
+    assert!(custom_domains::is_verified(&platform(), &proved.domain).await);
 }
 
 #[tokio::test]

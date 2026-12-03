@@ -144,7 +144,19 @@ pub use oxy_custom_apps::sync as custom_apps_sync;
 pub use oxy_custom_apps::tracking as custom_apps_tracking;
 pub use oxy_custom_apps::updates as custom_apps_updates;
 pub use oxy_custom_apps::usage_airhouse as custom_apps_usage_airhouse;
-pub use oxy_custom_apps::usage_queue as custom_apps_usage_queue;
+/// The usage rows' bounded queue (`oxy_custom_apps::usage_queue`), with its
+/// test flush hook over this process's platform database.
+pub mod custom_apps_usage_queue {
+    pub use oxy_custom_apps::usage_queue::*;
+
+    /// `oxy_custom_apps::usage_queue::flush` over this process's platform
+    /// database (domain CA7). Shadows the glob.
+    pub async fn flush() -> usize {
+        let platform: oxy_custom_apps::PlatformDatabase =
+            std::sync::Arc::new(oxy_platform::ProcessPlatformDb);
+        oxy_custom_apps::usage_queue::flush(&platform).await
+    }
+}
 pub use oxy_custom_apps::usage_reads as custom_apps_usage_reads;
 
 /// A sandbox agent token on the custom-app serving paths: the admission rules
@@ -843,6 +855,14 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
 // its first `#[cfg(test)]`, and the route builders above must be in what it reads.
 #[cfg(test)]
 pub(crate) use oxy_app_core::agent_fixture as custom_apps_agent_fixture;
+
+/// The deployment's master key, which seals secrets at rest and from which
+/// the provenance MACs' per-org keys derive (`oxy_custom_apps::events::
+/// provenance`, `oltp_changes::provenance`): read here and handed to them, so
+/// the domain names no platform crate (domain CA7).
+pub(crate) fn master_key() -> [u8; 32] {
+    oxy_platform::secrets::get_encryption_key()
+}
 
 /// The auth port every `oxy-auth` entry point in this crate is handed: this
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).

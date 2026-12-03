@@ -10,6 +10,7 @@
 //! circular dependencies with core. They will be refactored in a future update.
 
 pub mod airhouse_pool;
+pub mod app_secret_name;
 pub mod burn_rate;
 pub mod claude_pricing;
 pub mod custom_app_environment;

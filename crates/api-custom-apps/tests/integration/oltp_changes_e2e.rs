@@ -288,9 +288,22 @@ fn assert_signed_by_the_host(app: &App, change: &Change, invocation: Uuid) {
     };
     let mac = change.provenance.as_deref();
     assert_eq!(mac.map(<[u8]>::len), Some(32), "the host's MAC");
-    assert!(provenance::verify(app.org(), &signer, mac), "it verifies");
     assert!(
-        !provenance::verify(Uuid::new_v4(), &signer, mac),
+        provenance::verify(
+            &oxy_platform::secrets::get_encryption_key(),
+            app.org(),
+            &signer,
+            mac
+        ),
+        "it verifies"
+    );
+    assert!(
+        !provenance::verify(
+            &oxy_platform::secrets::get_encryption_key(),
+            Uuid::new_v4(),
+            &signer,
+            mac
+        ),
         "never under another org"
     );
     let elsewhere = ChangeSigner {
@@ -298,7 +311,12 @@ fn assert_signed_by_the_host(app: &App, change: &Change, invocation: Uuid) {
         ..signer
     };
     assert!(
-        !provenance::verify(app.org(), &elsewhere, mac),
+        !provenance::verify(
+            &oxy_platform::secrets::get_encryption_key(),
+            app.org(),
+            &elsewhere,
+            mac
+        ),
         "never for another transaction"
     );
 }

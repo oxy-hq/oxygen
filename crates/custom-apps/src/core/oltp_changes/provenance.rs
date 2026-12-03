@@ -83,20 +83,20 @@ pub struct ChangeSigner<'a> {
 }
 
 /// The host's MAC over `s`, under `org_id`'s key.
-pub fn sign(org_id: Uuid, s: &ChangeSigner<'_>) -> [u8; 32] {
-    sign_keyed(&org_key(org_id), s)
+pub fn sign(master: &[u8; 32], org_id: Uuid, s: &ChangeSigner<'_>) -> [u8; 32] {
+    sign_keyed(&org_key(master, org_id), s)
 }
 
 /// [`sign`] as the hex text [`SIGN_SQL`] sets (`$3`): the connector binds
 /// text, never `bytea`, and the capture trigger decodes it.
-pub fn sign_hex(org_id: Uuid, s: &ChangeSigner<'_>) -> String {
-    hex::encode(sign(org_id, s))
+pub fn sign_hex(master: &[u8; 32], org_id: Uuid, s: &ChangeSigner<'_>) -> String {
+    hex::encode(sign(master, org_id, s))
 }
 
 /// Whether `mac` is the host's MAC over `s` under `org_id`'s key, compared in
 /// constant time. A missing MAC never verifies.
-pub fn verify(org_id: Uuid, s: &ChangeSigner<'_>, mac: Option<&[u8]>) -> bool {
-    verify_keyed(&org_key(org_id), s, mac)
+pub fn verify(master: &[u8; 32], org_id: Uuid, s: &ChangeSigner<'_>, mac: Option<&[u8]>) -> bool {
+    verify_keyed(&org_key(master, org_id), s, mac)
 }
 
 /// The actor a migration file's transaction is signed as.
@@ -111,8 +111,8 @@ pub fn parse_txid(text: &str) -> Option<u64> {
 }
 
 /// `org_id`'s key: `HMAC-SHA256(master, "oxy-changes-provenance" ‖ org id)`.
-fn org_key(org_id: Uuid) -> [u8; 32] {
-    crate::events::provenance::org_key_for(KEY_DOMAIN, org_id)
+fn org_key(master: &[u8; 32], org_id: Uuid) -> [u8; 32] {
+    crate::events::provenance::org_key_for(master, KEY_DOMAIN, org_id)
 }
 
 /// The MAC over `s` under an org's `key` ([`org_key`]).

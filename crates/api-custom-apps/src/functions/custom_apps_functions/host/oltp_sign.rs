@@ -65,7 +65,9 @@ impl ProjectFunctionHost {
         let org_id = self.org_id;
         with_db_timeout(
             "sign",
-            sign_tx(tx, &signing, |s| provenance::sign_hex(org_id, s)),
+            sign_tx(tx, &signing, |s| {
+                provenance::sign_hex(&crate::master_key(), org_id, s)
+            }),
         )
         .await
     }

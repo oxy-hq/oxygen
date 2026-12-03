@@ -77,17 +77,17 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use chrono::{DateTime, FixedOffset, Utc};
-use entity::{custom_app_event, custom_app_view_event};
-use oxy_platform::db::establish_connection;
+use entity::{custom_app_event, custom_app_view_event, platform_db::PlatformDb};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait, TryIntoModel};
 use sentry::SentryFutureExt;
 use tokio::sync::{Mutex, Notify, mpsc};
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::tracking::{build_event_model, resolve_view_roles};
 use crate::usage_airhouse::{self as airhouse_sink, UsageFact};
-use crate::usage_writes;
+use crate::{PlatformDatabase, usage_writes};
 
 /// Jobs the queue holds before it starts dropping. A view job carries one
 /// `apps::Model` and a few short strings, an event job at most
@@ -290,7 +290,7 @@ macro_rules! insert_all {
 ///
 /// Bound to a tagged custom-app hub: the rows carry viewer emails and
 /// tenant-authored payloads, and there is no request hub to inherit.
-pub fn spawn_usage_drain(shutdown: CancellationToken) -> tokio::task::JoinHandle<()> {
+pub fn spawn_usage_drain(shutdown: CancellationToken, pdb: PlatformDatabase) -> JoinHandle<()> {
     tokio::spawn(
         async move {
             let mut tick = tokio::time::interval(FLUSH_INTERVAL);
@@ -302,7 +302,7 @@ pub fn spawn_usage_drain(shutdown: CancellationToken) -> tokio::task::JoinHandle
                     _ = QUEUE.wake.notified() => {}
                     _ = shutdown.cancelled() => break,
                 }
-                flush().await;
+                flush(&pdb).await;
                 report.emit(false);
             }
             // The listener is still answering in-flight requests for up to one
@@ -313,7 +313,7 @@ pub fn spawn_usage_drain(shutdown: CancellationToken) -> tokio::task::JoinHandle
             let signalled = std::time::Instant::now();
             let mut last_rows = signalled;
             loop {
-                if flush().await > 0 {
+                if flush(&pdb).await > 0 {
                     last_rows = std::time::Instant::now();
                 }
                 let now = std::time::Instant::now();
@@ -371,7 +371,7 @@ impl ShedReport {
 /// whether or not [`spawn_usage_drain`] was ever called, and — because it holds
 /// the consumer lock across the whole write — it also waits for a batch the
 /// background task has already taken off the queue.
-pub async fn flush() -> usize {
+pub async fn flush(platform: &PlatformDatabase) -> usize {
     let mut rx = QUEUE.rx.lock().await;
     let mut total = 0;
     for _ in 0..MAX_ROUNDS_PER_FLUSH {
@@ -380,7 +380,7 @@ pub async fn flush() -> usize {
         if taken == 0 {
             break;
         }
-        write_batch(batch).await;
+        write_batch(batch, platform).await;
         total += taken;
         if taken < BATCH_MAX {
             break;
@@ -400,7 +400,7 @@ fn take_batch(rx: &mut mpsc::Receiver<UsageJob>) -> Vec<UsageJob> {
     batch
 }
 
-async fn write_batch(batch: Vec<UsageJob>) {
+async fn write_batch(batch: Vec<UsageJob>, platform: &PlatformDatabase) {
     let mut views = Vec::new();
     let mut events = Vec::new();
     let mut mirrors = Vec::new();
@@ -413,7 +413,7 @@ async fn write_batch(batch: Vec<UsageJob>) {
             UsageJob::Unwritten(u) => unwritten.push(*u),
         }
     }
-    let db = match establish_connection().await {
+    let db = match platform.connect().await {
         Ok(db) => db,
         Err(e) => {
             QUEUE.lost.fetch_add(

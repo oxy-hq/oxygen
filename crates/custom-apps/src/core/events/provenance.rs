@@ -17,7 +17,9 @@
 //! missing or wrong is stored with a `relay_error` starting
 //! [`UNVERIFIED_PROVENANCE`], delivered to nobody, and its body kept.
 //!
-//! **The key.** Derived per org from the deployment's master key — the key
+//! **The key.** Derived per org from the deployment's master key, which every
+//! signing and verifying call takes as `master` (the surface reads it from
+//! `oxy_platform::secrets`, domain CA7, so this crate names no platform crate) — the key
 //! `oxy_platform::secrets` seals app and org secrets with at rest
 //! (`OXY_ENCRYPTION_KEY`, or the KMS-sealed `server_keys` row) — as
 //! `HMAC-SHA256(master, "app-events-provenance" ‖ org id)`. Every serve and
@@ -156,43 +158,58 @@ impl<'a> Provenance<'a> {
 }
 
 /// The host's MAC over `fields`, under `org_id`'s key.
-pub fn sign(org_id: Uuid, fields: &Provenance<'_>) -> [u8; 32] {
-    sign_with(&master_key(), org_id, fields)
+pub fn sign(master: &[u8; 32], org_id: Uuid, fields: &Provenance<'_>) -> [u8; 32] {
+    sign_with(master, org_id, fields)
 }
 
 /// [`sign`] as the hex text the definer's call decodes (`PUBLISH_SQL`'s last
 /// parameter: the connector binds text, never `bytea`).
-pub fn sign_hex(org_id: Uuid, fields: &Provenance<'_>) -> String {
-    hex::encode(sign(org_id, fields))
+pub fn sign_hex(master: &[u8; 32], org_id: Uuid, fields: &Provenance<'_>) -> String {
+    hex::encode(sign(master, org_id, fields))
 }
 
 /// Whether `mac` is the host's MAC over `fields` under `org_id`'s key,
 /// compared in constant time. A missing MAC never verifies.
-pub fn verify(org_id: Uuid, fields: &Provenance<'_>, mac: Option<&[u8]>) -> bool {
-    verify_with(&master_key(), org_id, fields, mac)
+pub fn verify(
+    master: &[u8; 32],
+    org_id: Uuid,
+    fields: &Provenance<'_>,
+    mac: Option<&[u8]>,
+) -> bool {
+    verify_with(master, org_id, fields, mac)
 }
 
 /// The host's invoker MAC over `fields` and `invoker`, under `org_id`'s key:
 /// message domain v2 (see the module docs).
-pub fn sign_invoker(org_id: Uuid, fields: &Provenance<'_>, invoker: Invoker) -> [u8; 32] {
-    mac_over(&master_key(), org_id, &message_v2(fields, invoker))
+pub fn sign_invoker(
+    master: &[u8; 32],
+    org_id: Uuid,
+    fields: &Provenance<'_>,
+    invoker: Invoker,
+) -> [u8; 32] {
+    mac_over(master, org_id, &message_v2(fields, invoker))
 }
 
 /// [`sign_invoker`] as the hex text the publish statement passes the definer
 /// (`PUBLISH_WITH_INVOKER_SQL`'s last parameter).
-pub fn sign_invoker_hex(org_id: Uuid, fields: &Provenance<'_>, invoker: Invoker) -> String {
-    hex::encode(sign_invoker(org_id, fields, invoker))
+pub fn sign_invoker_hex(
+    master: &[u8; 32],
+    org_id: Uuid,
+    fields: &Provenance<'_>,
+    invoker: Invoker,
+) -> String {
+    hex::encode(sign_invoker(master, org_id, fields, invoker))
 }
 
 /// Whether `mac` is the host's invoker MAC over `fields` and `invoker`,
 /// compared in constant time. A missing MAC never verifies.
 pub fn verify_invoker(
+    master: &[u8; 32],
     org_id: Uuid,
     fields: &Provenance<'_>,
-    invoker: Invoker,
-    mac: Option<&[u8]>,
+    (invoker, mac): (Invoker, Option<&[u8]>),
 ) -> bool {
-    verify_over(&master_key(), org_id, &message_v2(fields, invoker), mac)
+    verify_over(master, org_id, &message_v2(fields, invoker), mac)
 }
 
 /// The invoker `row` carries, when the host signed it: its columns name one
@@ -203,8 +220,13 @@ pub fn verify_invoker(
 /// columns app SQL filled through the definer's settings. Such a row is
 /// still the host's when its v1 MAC verifies, and is delivered as the
 /// system.
-pub fn verified_invoker(org_id: Uuid, fields: &Provenance<'_>, row: &OutboxRow) -> Option<Invoker> {
-    verified_invoker_with(&master_key(), org_id, fields, row)
+pub fn verified_invoker(
+    master: &[u8; 32],
+    org_id: Uuid,
+    fields: &Provenance<'_>,
+    row: &OutboxRow,
+) -> Option<Invoker> {
+    verified_invoker_with(master, org_id, fields, row)
 }
 
 fn verified_invoker_with(
@@ -223,11 +245,6 @@ pub fn is_unverified(relay_error: &str) -> bool {
     relay_error.starts_with(UNVERIFIED_PROVENANCE)
 }
 
-/// The deployment's master key, which seals secrets at rest.
-fn master_key() -> [u8; 32] {
-    oxy_platform::secrets::get_encryption_key()
-}
-
 /// `org_id`'s key: `HMAC-SHA256(master, "app-events-provenance" ‖ org id)`.
 /// The org's id is a fixed 16 bytes, so the input is unambiguous.
 fn org_key(master: &[u8; 32], org_id: Uuid) -> [u8; 32] {
@@ -239,8 +256,8 @@ fn org_key(master: &[u8; 32], org_id: Uuid) -> [u8; 32] {
 /// outbox's under [`KEY_DOMAIN`]. For another stream that signs who wrote it
 /// (`oltp_changes::provenance`), under a domain of its own, so neither key
 /// can stand in for the other. The key never leaves the host process.
-pub(crate) fn org_key_for(domain: &[u8], org_id: Uuid) -> [u8; 32] {
-    org_key_with(&master_key(), domain, org_id)
+pub(crate) fn org_key_for(master: &[u8; 32], domain: &[u8], org_id: Uuid) -> [u8; 32] {
+    org_key_with(master, domain, org_id)
 }
 
 /// [`org_key_for`] under `master`: what a test derives without reading the

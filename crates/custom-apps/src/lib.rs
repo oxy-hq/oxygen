@@ -110,3 +110,10 @@ mod test_support {
         oxy_test_utils::db::test_db::<agentic_runtime::migration::RuntimeMigrator>().await
     }
 }
+
+/// The platform database, as this crate connects to it (domain CA7): the
+/// kernel's `PlatformDb` port, which the host implements over its process
+/// database (`oxy_platform::ProcessPlatformDb`). A required argument wherever
+/// the crate opens a connection of its own, so it names no platform crate.
+pub type PlatformDatabase =
+    std::sync::Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>>;

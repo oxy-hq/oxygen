@@ -300,6 +300,7 @@ impl Fx {
         // Signed as the host signs a row it writes (R25(c)).
         let event_type = self.event_type();
         let mac = sign_hex(
+            &oxy_platform::secrets::get_encryption_key(),
             self.t.org_id,
             &Provenance {
                 id,

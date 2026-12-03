@@ -215,6 +215,7 @@ impl Fx {
         // (R25(c)): only the claimed environment is under test here.
         let event_type = self.event_type();
         let mac = sign_hex(
+            &oxy_platform::secrets::get_encryption_key(),
             self.org(),
             &Provenance {
                 id,
