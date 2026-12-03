@@ -329,7 +329,7 @@ pub async fn check_custom_app_read_gates(
 /// and the check of the environment the request addresses on that app
 /// (`app_check::may_check`: staging's or production's, never a sandbox's).
 async fn checker_reads(
-    db: &DatabaseConnection,
+    (db, hosts): (&DatabaseConnection, &oxy_shared::hosts::HostsConfig),
     headers: &http::HeaderMap,
     caller: &contracts_authz::Caller,
     project_id: Uuid,
@@ -337,7 +337,7 @@ async fn checker_reads(
     let Ok(addressed) = oxy_shared::hosts::env_request::request_environment(headers) else {
         return false;
     };
-    let Some(named) = crate::staging_pin::request::app_ref(headers) else {
+    let Some(named) = crate::staging_pin::request::app_ref(headers, hosts) else {
         return false;
     };
     let Some(app) = crate::staging_pin::request::find_app(db, &named).await else {
@@ -424,7 +424,7 @@ async fn gates(
     let as_checker = !verdict.allowed;
     if as_checker
         && !(readers == Readers::WorkspaceAndChecker
-            && checker_reads(&db, headers, &caller, project_id).await)
+            && checker_reads((&db, &auth.hosts), headers, &caller, project_id).await)
     {
         return Err(GateError::NotAMember);
     }
@@ -438,7 +438,10 @@ async fn gates(
     // headers, and a production request answers it from them alone.
     // A branch with no ready compile is refused, not read from another model.
     let staging_pin = crate::staging_pin::request::staging_pin_for_data_request(
-        &db, headers, &caller, project_id,
+        (&db, &auth.hosts),
+        headers,
+        &caller,
+        project_id,
     )
     .await
     .map_err(GateError::SemanticBranchNotReady)?;

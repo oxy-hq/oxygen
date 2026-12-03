@@ -104,7 +104,8 @@ async fn request_thread_scope(
         AppEnvironment::Production => Ok(ThreadScope::source(PRODUCTION_THREAD_SOURCE.to_string())),
         AppEnvironment::Staging => {
             let caller = oxy_server_authz::Caller::from_user(user);
-            staging_app_for(db, headers, &caller, project_id)
+            let hosts = oxy_host_dispatch::hosts::current();
+            staging_app_for((db, &hosts), headers, &caller, project_id)
                 .await
                 .map(|app| ThreadScope::source(staging_thread_source(Some(app.id))))
                 .ok_or_else(|| environment_refused(&environment, "chat history"))

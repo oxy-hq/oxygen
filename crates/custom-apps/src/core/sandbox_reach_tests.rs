@@ -2,6 +2,16 @@ use http::HeaderValue;
 
 use super::*;
 
+/// [`serve_tree_refuses`] on a deployment with no org zone: no org subdomain
+/// exists, so only an app host is a tenant host.
+fn refuses(method: &Method, headers: &HeaderMap, path: &str) -> bool {
+    serve_tree_refuses(
+        (method, path),
+        headers,
+        &oxy_shared::hosts::HostsConfig::default(),
+    )
+}
+
 const GRANTED: &str = "11111111-1111-4111-8111-111111111111";
 const OTHER: &str = "22222222-2222-4222-8222-222222222222";
 /// Detected by prefix; the fence never validates it.
@@ -125,13 +135,13 @@ fn the_serve_tree_admits_fn_of_a_dev_sandbox_on_the_product_host_only() {
         ("x-oxy-app-env", "dev-a"),
         ("host", "app.oxygen-hq.com"),
     ];
-    assert!(!serve_tree_refuses(
+    assert!(!refuses(
         &Method::POST,
         &headers(&own),
         "acme/store/fn/ping"
     ));
     // A leading slash is how axum hands over the capture.
-    assert!(!serve_tree_refuses(
+    assert!(!refuses(
         &Method::POST,
         &headers(&own),
         "/acme/store/fn/ping"
@@ -149,10 +159,7 @@ fn the_serve_tree_admits_fn_of_a_dev_sandbox_on_the_product_host_only() {
         (Method::DELETE, "acme/store/"),
     ];
     for (verb, path) in refused_paths {
-        assert!(
-            serve_tree_refuses(&verb, &headers(&own), path),
-            "{verb} {path}"
-        );
+        assert!(refuses(&verb, &headers(&own), path), "{verb} {path}");
     }
 
     // Staging is admitted by its shape, as a sandbox's name is: this half
@@ -164,7 +171,7 @@ fn the_serve_tree_admits_fn_of_a_dev_sandbox_on_the_product_host_only() {
         ("x-oxy-app-env", "staging"),
         ("host", "app.oxygen-hq.com"),
     ];
-    assert!(!serve_tree_refuses(
+    assert!(!refuses(
         &Method::POST,
         &headers(&staging),
         "acme/store/fn/ping"
@@ -199,7 +206,7 @@ fn the_serve_tree_admits_fn_of_a_dev_sandbox_on_the_product_host_only() {
     ];
     for pairs in refused_headers {
         assert!(
-            serve_tree_refuses(&Method::POST, &headers(pairs), "acme/store/fn/ping"),
+            refuses(&Method::POST, &headers(pairs), "acme/store/fn/ping"),
             "{pairs:?}"
         );
     }
@@ -234,7 +241,7 @@ fn the_serve_tree_admits_the_page_of_a_sandbox_on_the_product_host_only() {
     for pairs in [&own[..], &staging[..]] {
         for (verb, path) in &admitted {
             assert!(
-                !serve_tree_refuses(verb, &headers(pairs), path),
+                !refuses(verb, &headers(pairs), path),
                 "{pairs:?} {verb} {path}"
             );
         }
@@ -263,10 +270,7 @@ fn the_serve_tree_admits_the_page_of_a_sandbox_on_the_product_host_only() {
         ),
     ];
     for (verb, path) in refused {
-        assert!(
-            serve_tree_refuses(&verb, &headers(&own), path),
-            "{verb} {path}"
-        );
+        assert!(refuses(&verb, &headers(&own), path), "{verb} {path}");
     }
 
     // The same conditions as F1: an environment named, never production, and
@@ -298,7 +302,7 @@ fn the_serve_tree_admits_the_page_of_a_sandbox_on_the_product_host_only() {
             (Method::POST, "acme/store/__oxy/beacon"),
         ] {
             assert!(
-                serve_tree_refuses(&verb, &headers(pairs), path),
+                refuses(&verb, &headers(pairs), path),
                 "{pairs:?} {verb} {path}"
             );
         }
@@ -309,13 +313,9 @@ fn the_serve_tree_admits_the_page_of_a_sandbox_on_the_product_host_only() {
 fn the_serve_tree_reads_the_token_from_x_api_key_too() {
     let key = SBX.trim_start_matches("Bearer ");
     let presented = headers(&[("x-api-key", key)]);
-    assert!(serve_tree_refuses(&Method::GET, &presented, "acme/store/"));
+    assert!(refuses(&Method::GET, &presented, "acme/store/"));
     let in_a_sandbox = headers(&[("x-api-key", key), ("x-oxy-app-env", "dev-a")]);
-    assert!(!serve_tree_refuses(
-        &Method::GET,
-        &in_a_sandbox,
-        "acme/store/"
-    ));
+    assert!(!refuses(&Method::GET, &in_a_sandbox, "acme/store/"));
 }
 
 #[test]
@@ -337,7 +337,7 @@ fn the_serve_tree_half_leaves_every_other_credential_alone() {
             (Method::GET, "acme/store/assets/index.js"),
         ] {
             assert!(
-                !serve_tree_refuses(&verb, &headers(pairs), path),
+                !refuses(&verb, &headers(pairs), path),
                 "{pairs:?} {verb} {path}"
             );
         }

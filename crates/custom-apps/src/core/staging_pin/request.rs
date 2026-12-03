@@ -30,6 +30,7 @@
 
 use http::HeaderMap;
 use oxy_shared::custom_app_environment::AppEnvironment;
+use oxy_shared::hosts::HostsConfig;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -54,7 +55,7 @@ pub const APP_HEADER: &str = "x-oxy-app";
 /// build and environment pin nothing reads the promoted model; it never
 /// borrows staging's pin.
 pub async fn staging_pin_for_data_request(
-    db: &DatabaseConnection,
+    (db, hosts): (&DatabaseConnection, &HostsConfig),
     headers: &HeaderMap,
     caller: &contracts_authz::Caller,
     project_id: Uuid,
@@ -65,19 +66,20 @@ pub async fn staging_pin_for_data_request(
     else {
         return Ok(None);
     };
-    let Some(app) = app_ref(headers) else {
+    let Some(app) = app_ref(headers, hosts) else {
         return Ok(None);
     };
     super::resolve::pin_for_environment(db, caller, project_id, &app, &non_production).await
 }
 
-/// Name the app from the request, in the documented order.
-pub fn app_ref(headers: &HeaderMap) -> Option<AppRef> {
+/// Name the app from the request, in the documented order. `hosts` gives the
+/// org zone a `Referer` on an org subdomain is read in.
+pub fn app_ref(headers: &HeaderMap, hosts: &HostsConfig) -> Option<AppRef> {
     let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
     if let Some(id) = header(APP_HEADER).and_then(|v| Uuid::parse_str(v.trim()).ok()) {
         return Some(AppRef::Id(id));
     }
-    if let Some(r) = header("referer").and_then(app_ref_from_referer) {
+    if let Some(r) = header("referer").and_then(|referer| app_ref_from_referer(referer, hosts)) {
         return Some(r);
     }
     let host = header("host")?;
@@ -93,7 +95,7 @@ pub fn app_ref(headers: &HeaderMap) -> Option<AppRef> {
 /// app's. Off an app host (an explicit `x-oxy-environment`), the documented
 /// order. The agent ask, the automation run and the bundle's chat history all
 /// name their app this way.
-pub fn staging_app_ref(headers: &HeaderMap) -> Option<AppRef> {
+pub fn staging_app_ref(headers: &HeaderMap, hosts: &HostsConfig) -> Option<AppRef> {
     let host = headers
         .get(http::header::HOST)
         .and_then(|v| v.to_str().ok())
@@ -103,7 +105,7 @@ pub fn staging_app_ref(headers: &HeaderMap) -> Option<AppRef> {
             org: h.org_slug,
             app: h.app_slug,
         }),
-        None => app_ref(headers),
+        None => app_ref(headers, hosts),
     }
 }
 
@@ -111,13 +113,13 @@ pub fn staging_app_ref(headers: &HeaderMap) -> Option<AppRef> {
 /// published from `project_id` and the caller may open its staging. `None` on
 /// any miss, a lookup error included.
 pub async fn staging_app_for(
-    db: &DatabaseConnection,
+    (db, hosts): (&DatabaseConnection, &HostsConfig),
     headers: &HeaderMap,
     caller: &contracts_authz::Caller,
     project_id: Uuid,
 ) -> Option<entity::apps::Model> {
     use crate::env_resolve::may_open_non_production;
-    let app = find_app(db, &staging_app_ref(headers)?).await?;
+    let app = find_app(db, &staging_app_ref(headers, hosts)?).await?;
     if app.project_id != project_id {
         return None;
     }
@@ -129,7 +131,7 @@ pub async fn staging_app_for(
 /// `https://host/customer-apps/<org>/<slug>/…` → slugs;
 /// `https://<org>.<zone>/a/<slug>/…` → org-host slug;
 /// `https://<org>--<slug>.customer-apps.<zone>/…` → slugs.
-fn app_ref_from_referer(referer: &str) -> Option<AppRef> {
+fn app_ref_from_referer(referer: &str, hosts: &HostsConfig) -> Option<AppRef> {
     let uri: http::Uri = referer.parse().ok()?;
     let mut segs = uri.path().split('/').filter(|s| !s.is_empty());
     match (segs.next(), segs.next(), segs.next()) {
@@ -140,7 +142,7 @@ fn app_ref_from_referer(referer: &str) -> Option<AppRef> {
             });
         }
         (Some("a"), Some(app), _) => {
-            let org = oxy_host_dispatch::org_host_dispatch::parse_org_subdomain(uri.host()?)?;
+            let org = oxy_shared::hosts::org_host::parse_org_subdomain(uri.host()?, hosts)?;
             return Some(AppRef::OrgHostSlug {
                 org,
                 app: app.to_string(),
@@ -178,7 +180,7 @@ mod tests {
                 "https://app.example.com/customer-apps/acme/pulse/",
             ),
         ]);
-        assert_eq!(app_ref(&h), Some(AppRef::Id(id)));
+        assert_eq!(app_ref(&h, &HostsConfig::default()), Some(AppRef::Id(id)));
     }
 
     #[test]
@@ -191,7 +193,7 @@ mod tests {
             ),
         ]);
         assert_eq!(
-            app_ref(&h),
+            app_ref(&h, &HostsConfig::default()),
             Some(AppRef::Slugs {
                 org: "acme".into(),
                 app: "pulse".into()
@@ -203,7 +205,7 @@ mod tests {
     fn a_custom_app_subdomain_host_names_the_app() {
         let h = headers(&[("host", "acme--pulse.customer-apps.oxygen-hq.com")]);
         assert_eq!(
-            app_ref(&h),
+            app_ref(&h, &HostsConfig::default()),
             Some(AppRef::Slugs {
                 org: "acme".into(),
                 app: "pulse".into()
@@ -217,6 +219,6 @@ mod tests {
             ("host", "app.oxygen-hq.com"),
             ("referer", "https://app.oxygen-hq.com/ide/semantic"),
         ]);
-        assert_eq!(app_ref(&h), None);
+        assert_eq!(app_ref(&h, &HostsConfig::default()), None);
     }
 }

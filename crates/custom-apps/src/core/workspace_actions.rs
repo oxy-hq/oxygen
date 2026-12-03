@@ -25,6 +25,7 @@ use entity::platform_db::PlatformDb;
 use http::HeaderMap;
 use oxy_host_dispatch::custom_app_env_request::WorkspaceActions;
 use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_shared::hosts::HostsConfig;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -59,13 +60,13 @@ pub async fn workspace_actions_mode(
 /// `caller` is the request's caller, built by the surface from the signed-in
 /// user (`oxy_server_authz::Caller::from_user(..)`, `as_contract()`).
 pub async fn non_production_app(
-    db: &DatabaseConnection,
+    (db, hosts): (&DatabaseConnection, &HostsConfig),
     headers: &HeaderMap,
     caller: &contracts_authz::Caller,
     project_id: Uuid,
     environment: &AppEnvironment,
 ) -> Option<apps::Model> {
-    let app = find_app(db, &staging_app_ref(headers)?).await?;
+    let app = find_app(db, &staging_app_ref(headers, hosts)?).await?;
     if app.project_id != project_id {
         return None;
     }
@@ -84,6 +85,8 @@ pub async fn non_production_app(
 pub struct PlanesWorkspaceActions {
     /// The platform database the planes are read from (domain CA7).
     pub platform: crate::PlatformDatabase,
+    /// The hosts the request's app is named in ([`staging_app_ref`]).
+    pub hosts: std::sync::Arc<HostsConfig>,
 }
 
 #[async_trait]
@@ -96,7 +99,7 @@ impl WorkspaceActions for PlanesWorkspaceActions {
         // `preview` lets the write through too: the ask is held and the
         // automation run becomes a preview dry run, both behind the guard.
         Ok(matches!(
-            guard_mode(&self.platform, headers, environment).await?,
+            guard_mode(self, headers, environment).await?,
             Some(WorkspaceActionsMode::Held | WorkspaceActionsMode::Preview)
         ))
     }
@@ -106,23 +109,23 @@ impl WorkspaceActions for PlanesWorkspaceActions {
         headers: &HeaderMap,
         environment: &AppEnvironment,
     ) -> Result<bool, String> {
-        Ok(guard_mode(&self.platform, headers, environment).await?
-            == Some(WorkspaceActionsMode::Preview))
+        Ok(guard_mode(self, headers, environment).await? == Some(WorkspaceActionsMode::Preview))
     }
 }
 
 /// The `workspace-actions` mode of the app a request names, for the guard:
 /// `None` when it names no app or one that does not exist.
 async fn guard_mode(
-    platform: &crate::PlatformDatabase,
+    actions: &PlanesWorkspaceActions,
     headers: &HeaderMap,
     environment: &AppEnvironment,
 ) -> Result<Option<WorkspaceActionsMode>, String> {
-    let db = platform
+    let db = actions
+        .platform
         .connect()
         .await
         .map_err(|e| format!("database: {e}"))?;
-    let Some(app_ref) = staging_app_ref(headers) else {
+    let Some(app_ref) = staging_app_ref(headers, &actions.hosts) else {
         return Ok(None);
     };
     let Some(app) = find_app(&db, &app_ref).await else {

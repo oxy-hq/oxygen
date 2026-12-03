@@ -52,6 +52,7 @@ fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
     oxy_custom_apps::gate::GateAuth {
         authz: oxy_server_authz::enforcer(),
         authn: oxy_app_core::gate_authn::request_authenticator(),
+        hosts: oxy_host_dispatch::hosts::current(),
     }
 }
 

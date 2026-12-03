@@ -246,7 +246,7 @@ async fn a_staging_request_reads_the_pinned_revision_and_live_reads_the_promoted
 
     let host = staging_host_of(&db, w.app).await;
     let pin = staging_pin_for_data_request(
-        &db,
+        (&db, &oxy_shared::hosts::HostsConfig::default()),
         &on_host(w.app, &host, false),
         &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), STAFF),
         w.workspace,
@@ -305,7 +305,7 @@ async fn the_preview_cookie_no_reach_or_another_workspace_means_no_pin() {
 
     for headers in [staging_headers(w.app, false), staging_headers(w.app, true)] {
         let pin = staging_pin_for_data_request(
-            &db,
+            (&db, &oxy_shared::hosts::HostsConfig::default()),
             &headers,
             &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), STAFF),
             w.workspace,
@@ -319,7 +319,7 @@ async fn the_preview_cookie_no_reach_or_another_workspace_means_no_pin() {
     }
 
     let member = staging_pin_for_data_request(
-        &db,
+        (&db, &oxy_shared::hosts::HostsConfig::default()),
         &on_host(w.app, &host, true),
         &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), "customer@example.com"),
         w.workspace,
@@ -333,7 +333,7 @@ async fn the_preview_cookie_no_reach_or_another_workspace_means_no_pin() {
 
     let (_, other_ws) = seed_org_workspace(&db).await;
     let elsewhere = staging_pin_for_data_request(
-        &db,
+        (&db, &oxy_shared::hosts::HostsConfig::default()),
         &on_host(w.app, &host, false),
         &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), STAFF),
         other_ws,
@@ -359,7 +359,7 @@ async fn a_staging_host_request_reads_the_staging_builds_pin() {
     let production_host = format!("{org_slug}--{app_slug}.customer-apps.oxygen-hq.com");
 
     let staff = staging_pin_for_data_request(
-        &db,
+        (&db, &oxy_shared::hosts::HostsConfig::default()),
         &on(&staging_host),
         &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), STAFF),
         w.workspace,
@@ -369,7 +369,7 @@ async fn a_staging_host_request_reads_the_staging_builds_pin() {
     assert_eq!(staff, Some(w.staging), "the staging build's pin, no cookie");
 
     let customer = staging_pin_for_data_request(
-        &db,
+        (&db, &oxy_shared::hosts::HostsConfig::default()),
         &on(&staging_host),
         &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), "customer@example.com"),
         w.workspace,
@@ -379,7 +379,7 @@ async fn a_staging_host_request_reads_the_staging_builds_pin() {
     assert_eq!(customer, None, "staging is Oxy staff's");
 
     let production = staging_pin_for_data_request(
-        &db,
+        (&db, &oxy_shared::hosts::HostsConfig::default()),
         &on(&production_host),
         &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), STAFF),
         w.workspace,
@@ -611,7 +611,7 @@ async fn an_environments_own_pin_applies_when_its_build_pins_nothing() {
         let headers = on_host(w.app, &host, false);
         async move {
             staging_pin_for_data_request(
-                &db,
+                (&db, &oxy_shared::hosts::HostsConfig::default()),
                 &headers,
                 &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), STAFF),
                 w.workspace,
@@ -691,7 +691,7 @@ async fn the_reader_follows_the_planes_mode_in_both_directions() {
         let headers = on_host(w.app, &host, false);
         async move {
             staging_pin_for_data_request(
-                &db,
+                (&db, &oxy_shared::hosts::HostsConfig::default()),
                 &headers,
                 &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), STAFF),
                 w.workspace,

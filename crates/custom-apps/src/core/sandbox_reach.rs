@@ -190,9 +190,13 @@ pub fn sandbox_admits(method: &Method, path: &str, granted: impl Fn(Uuid) -> boo
 ///
 /// Asked before authentication, so it reads the presented prefix and nothing
 /// from the database. `false` for every other credential.
-pub fn serve_tree_refuses(method: &Method, headers: &HeaderMap, path: &str) -> bool {
+pub fn serve_tree_refuses(
+    (method, path): (&Method, &str),
+    headers: &HeaderMap,
+    hosts: &oxy_shared::hosts::HostsConfig,
+) -> bool {
     oxy_shared::token_shape::presents_sandbox_agent(headers)
-        && !serve_tree_admits(method, headers, path)
+        && !serve_tree_admits((method, path), headers, hosts)
 }
 
 /// What a sandbox agent token reaches on the serve tree, and nothing else: on
@@ -212,8 +216,12 @@ pub fn serve_tree_refuses(method: &Method, headers: &HeaderMap, path: &str) -> b
 /// the token's own — and whether the token was granted the app's staging at
 /// all — is the check made once the token is known: `environment_gate` for
 /// `/fn`, the serve path's access check (`resolve::authorize`) for the page.
-fn serve_tree_admits(method: &Method, headers: &HeaderMap, path: &str) -> bool {
-    if on_tenant_host(headers) || !names_an_agent_environment(headers) {
+fn serve_tree_admits(
+    (method, path): (&Method, &str),
+    headers: &HeaderMap,
+    hosts: &oxy_shared::hosts::HostsConfig,
+) -> bool {
+    if on_tenant_host(headers, hosts) || !names_an_agent_environment(headers) {
         return false;
     }
     let mut segments = path.trim_start_matches('/').splitn(3, '/');
@@ -241,7 +249,7 @@ fn is_function_call(rest: &str) -> bool {
 }
 
 /// Whether the request arrived on an app subdomain or an org subdomain.
-fn on_tenant_host(headers: &HeaderMap) -> bool {
+fn on_tenant_host(headers: &HeaderMap, hosts: &oxy_shared::hosts::HostsConfig) -> bool {
     let Some(host) = headers
         .get(http::header::HOST)
         .and_then(|value| value.to_str().ok())
@@ -249,7 +257,7 @@ fn on_tenant_host(headers: &HeaderMap) -> bool {
         return false;
     };
     oxy_shared::hosts::app_host::parse_app_host(host).is_some()
-        || oxy_host_dispatch::org_host_dispatch::parse_org_subdomain(host).is_some()
+        || oxy_shared::hosts::org_host::parse_org_subdomain(host, hosts).is_some()
 }
 
 /// Whether `X-Oxy-App-Env` is present and names an environment a sandbox

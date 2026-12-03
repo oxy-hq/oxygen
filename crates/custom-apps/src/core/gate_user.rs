@@ -108,10 +108,13 @@ impl Principal for GateUser {
 }
 
 /// What the gate authenticates through: the enforcer the caller is built
-/// with, and the authentication port. Both required; the surface supplies
-/// them (`ServerAuthz`, and `oxy_app_core::gate_authn::PlatformAuthenticator`).
+/// with, the authentication port, and the hosts the request's app is named in
+/// (an org subdomain's `Referer`). All required; the surface supplies them
+/// (`ServerAuthz`, `oxy_app_core::gate_authn::PlatformAuthenticator`, and
+/// this process's `HostsConfig`).
 #[derive(Clone)]
 pub struct GateAuth {
     pub authz: Arc<dyn AuthzEnforcer>,
     pub authn: Arc<dyn RequestAuthenticator>,
+    pub hosts: Arc<oxy_shared::hosts::HostsConfig>,
 }
