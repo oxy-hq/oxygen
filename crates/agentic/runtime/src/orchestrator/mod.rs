@@ -12,5 +12,6 @@ pub mod coordinator;
 pub mod crud;
 pub mod entity;
 pub mod router;
+pub mod task_queue;
 pub mod transport;
 pub mod worker;

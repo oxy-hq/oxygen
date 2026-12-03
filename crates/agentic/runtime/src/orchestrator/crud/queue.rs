@@ -208,8 +208,8 @@ pub async fn claim_task_under_root(
     Ok(result)
 }
 
-pub async fn get_queue_entry(
-    db: &DatabaseConnection,
+pub async fn get_queue_entry<C: ConnectionTrait>(
+    db: &C,
     task_id: &str,
 ) -> Result<Option<task_queue::Model>, DbErr> {
     task_queue::Entity::find_by_id(task_id).one(db).await
@@ -656,8 +656,7 @@ pub async fn cancel_queued_tasks_for_run<C: ConnectionTrait>(
 /// Stamping the row terminal also stops the ticker without needing a handle on
 /// it — [`update_queue_heartbeat`] requires `queue_status = 'claimed'`, so the
 /// next tick returns `Ok(false)` and the loop breaks itself.
-pub async fn fail_orphaned_claim(db: &DatabaseConnection, task_id: &str) -> Result<u64, DbErr> {
-    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
+pub async fn fail_orphaned_claim<C: ConnectionTrait>(db: &C, task_id: &str) -> Result<u64, DbErr> {
     let worker_id = crate::orchestrator::transport::process_worker_id();
     let res = db
         .execute_raw(Statement::from_sql_and_values(

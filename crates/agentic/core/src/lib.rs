@@ -102,6 +102,9 @@ pub mod task_kind;
 /// the crate that runs the kind (domain AC0a part 2), and the door between it
 /// and the stored [`delegation::TaskSpec`].
 pub mod task_payload;
+/// [`task_queue::TaskQueue`] and [`task_queue::TaskStore`], the ports the
+/// orchestrator's queue is reached through (domain AC1c).
+pub mod task_queue;
 /// [`task_router::TaskRouter`], how a worker is woken when work may be
 /// waiting (domain AC1a).
 pub mod task_router;

@@ -1,0 +1,202 @@
+//! The queue ports write what the direct calls write (domain AC1c).
+//!
+//! `DurableTaskQueue` adapts the kernel `TaskQueue` and `TaskStore` ports to
+//! the queue's crud, so switching a call site to a port must change no row.
+//! Each test drives the same step twice, once directly on one run and once
+//! through the port on another, and compares what each left; the enqueue test
+//! also runs the port inside a transaction, which is what callers that queue
+//! with their own writes do.
+//!
+//!   cargo nextest run -p agentic-runtime --test integration -E 'test(task_queue_port_test)'
+
+use agentic_core::airconductor::TaskScope;
+use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::{
+    ChildOutcome, NewTask, OutcomeStatus, OwnedTerminal, QueueStatus, TaskQueue, TaskStore,
+};
+use agentic_runtime::crud;
+use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+use sea_orm::{DatabaseConnection, TransactionTrait};
+
+use super::eviction_safety_test::test_db;
+
+fn spec() -> TaskSpec {
+    TaskSpec::Agent {
+        agent_id: "test-agent".into(),
+        question: "q".into(),
+        extra: None,
+    }
+}
+
+async fn run(db: &DatabaseConnection) -> String {
+    let id = uuid::Uuid::new_v4().to_string();
+    crud::insert_run(db, &id, "q", None, "analytics", None, uuid::Uuid::nil())
+        .await
+        .expect("insert run");
+    id
+}
+
+/// The columns an enqueue writes, without the ids and clocks.
+async fn queued(db: &DatabaseConnection, task_id: &str) -> (String, serde_json::Value, bool) {
+    let row = crud::get_queue_entry(db, task_id)
+        .await
+        .unwrap()
+        .expect("queue row");
+    (row.queue_status, row.spec, row.scope_owned)
+}
+
+fn new_task<'a>(id: &'a str, spec: &'a TaskSpec, scope: TaskScope) -> NewTask<'a> {
+    NewTask {
+        task_id: id,
+        run_id: id,
+        parent_task_id: None,
+        spec,
+        policy: None,
+        scope,
+        available_at: None,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_enqueue_writes_the_same_row_either_way_and_reads_back_through_the_port() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let spec = spec();
+    for scope in [TaskScope::Scoped, TaskScope::Global] {
+        let direct = run(&db).await;
+        let port = run(&db).await;
+        let in_tx = run(&db).await;
+        crud::enqueue_task(&db, &direct, &direct, None, &spec, None, scope)
+            .await
+            .unwrap();
+        DurableTaskQueue
+            .enqueue(&db, new_task(&port, &spec, scope))
+            .await
+            .unwrap();
+        let tx = db.begin().await.unwrap();
+        TaskQueue::enqueue(&DurableTaskQueue, &tx, new_task(&in_tx, &spec, scope))
+            .await
+            .unwrap();
+        assert!(
+            crud::get_queue_entry(&db, &in_tx).await.unwrap().is_none(),
+            "nothing is visible before the transaction commits"
+        );
+        tx.commit().await.unwrap();
+
+        assert_eq!(queued(&db, &port).await, queued(&db, &direct).await);
+        assert_eq!(queued(&db, &in_tx).await, queued(&db, &direct).await);
+        let entry = DurableTaskQueue
+            .entry(&db, &port)
+            .await
+            .unwrap()
+            .expect("entry");
+        assert_eq!(entry.status, QueueStatus::Queued);
+        assert_eq!(entry.scope, scope, "scope_owned reads back as the scope");
+        assert_eq!(entry.run_id, port);
+        assert!(entry.worker_id.is_none());
+    }
+    assert!(
+        TaskQueue::<DatabaseConnection>::entry(&DurableTaskQueue, &db, "no-such-task")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancel_and_an_unowned_terminal_write_answer_the_same_either_way() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let spec = spec();
+    let direct = run(&db).await;
+    let port = run(&db).await;
+    for id in [&direct, &port] {
+        crud::enqueue_task(&db, id, id, None, &spec, None, TaskScope::Global)
+            .await
+            .unwrap();
+    }
+
+    let direct_write =
+        crud::set_terminal_status_owned(&db, &direct, "not-the-owner", None, "completed")
+            .await
+            .unwrap();
+    let port_write = DurableTaskQueue
+        .set_terminal_status_owned(
+            &db,
+            OwnedTerminal {
+                task_id: &port,
+                worker_id: "not-the-owner",
+                claim_epoch: None,
+                status: QueueStatus::Completed,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(port_write, direct_write);
+
+    let direct_cancelled = crud::cancel_queued_tasks_for_run(&db, &direct)
+        .await
+        .unwrap();
+    let port_cancelled = DurableTaskQueue.cancel_for_run(&db, &port).await.unwrap();
+    assert_eq!(port_cancelled, direct_cancelled);
+    assert_eq!(queued(&db, &port).await, queued(&db, &direct).await);
+    assert_eq!(
+        DurableTaskQueue
+            .entry(&db, &port)
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        QueueStatus::Cancelled
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_outcome_records_the_same_row_either_way_and_reads_back() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let direct = run(&db).await;
+    let port = run(&db).await;
+    let (direct_child, port_child) = (format!("{direct}.1"), format!("{port}.1"));
+    for (parent, child) in [(&direct, &direct_child), (&port, &port_child)] {
+        crud::insert_child_run(&db, child, parent, "c", "analytics", 0, None)
+            .await
+            .unwrap();
+    }
+
+    crud::insert_task_outcome(&db, &direct_child, &direct, "timed_out", Some("late"))
+        .await
+        .unwrap();
+    let outcome = ChildOutcome {
+        child_task_id: &port_child,
+        parent_task_id: &port,
+        status: OutcomeStatus::TimedOut,
+        answer: Some("late"),
+    };
+    // Twice: an upsert, so recorded once.
+    DurableTaskQueue.record_outcome(&db, outcome).await.unwrap();
+    DurableTaskQueue.record_outcome(&db, outcome).await.unwrap();
+
+    let direct_rows = crud::get_outcomes_for_parent(&db, &direct).await.unwrap();
+    let port_rows = crud::get_outcomes_for_parent(&db, &port).await.unwrap();
+    let shape = |rows: &[agentic_runtime::entity::task_outcome::Model]| {
+        rows.iter()
+            .map(|r| (r.status.clone(), r.answer.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shape(&port_rows), shape(&direct_rows));
+    let read = DurableTaskQueue
+        .outcomes_for_parent(&db, &port)
+        .await
+        .unwrap();
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].status, OutcomeStatus::TimedOut);
+    assert_eq!(read[0].child_id, port_child);
+    assert_eq!(read[0].answer.as_deref(), Some("late"));
+}

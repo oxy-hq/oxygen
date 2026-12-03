@@ -18,8 +18,8 @@ use crate::run_ledger::{DurableRunLedger, ledger_db_err};
 /// reconstruct fan-out state from this table alone.
 ///
 /// Uses upsert so retries and recovery are idempotent.
-pub async fn insert_task_outcome(
-    db: &DatabaseConnection,
+pub async fn insert_task_outcome<C: sea_orm::ConnectionTrait>(
+    db: &C,
     child_id: &str,
     parent_id: &str,
     status: &str,
@@ -154,8 +154,8 @@ pub async fn complete_child_failed_txn(
 /// Load all persisted child outcomes for a given parent task.
 /// Used by `Coordinator::from_db` to reconstruct `WaitingOnChildren` state
 /// without relying on `task_metadata` JSONB.
-pub async fn get_outcomes_for_parent(
-    db: &DatabaseConnection,
+pub async fn get_outcomes_for_parent<C: sea_orm::ConnectionTrait>(
+    db: &C,
     parent_id: &str,
 ) -> Result<Vec<task_outcome::Model>, DbErr> {
     task_outcome::Entity::find()

@@ -35,6 +35,7 @@ mod stop_and_heartbeat_test;
 mod stuck_run_sweeper_test;
 mod suspension_clock_test;
 mod task_end_reaches_run_test;
+mod task_queue_port_test;
 mod terminal_write_test;
 mod thread_live_run_test;
 mod tls_smoke_test;
