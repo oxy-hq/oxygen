@@ -145,6 +145,28 @@ Second way, without the tunnel: `run-app.sh` prints a private URL, `http://crabb
 
 `run-app.sh` sets `OXY_DEV_LOGIN_EMAILS` to the global admins plus the persona emails, unless the caller set it (set-but-empty is treated as unset). The server serves the list it infers from `OXY_GLOBAL_ADMINS` to loopback requests only, and the private URL's requests come from the caller's own tailnet (100.x) address, so the list has to be typed. Consequence: anyone on the private network who can reach port 3000 can sign in without a password and sees the box's demo data. No LLM keys are on the box, so chat runs fail.
 
+## A failed CI run
+
+Do not guess at a CI failure from the pull request page. Read it, then reproduce it on a box:
+
+```bash
+scripts/crabbox/ci-replay.sh <run url or id>     # failed jobs and steps, the commands CI ran, the error lines
+scripts/crabbox/ci-replay.sh <run> <slug> -- scripts/crabbox/cargo.sh <the cargo arguments CI used>
+```
+
+- The first form needs no box. It saves the whole failed-step log to `.crabbox/ci/run-<id>/failed.log`;
+  read that file when the dozen error lines it prints are not enough.
+- The second form runs the command on the box and ends with `REPRODUCED` (exit 0) or `NOT REPRODUCED`
+  (exit 1). Exit 0 means the failure is there, exit 1 that it is not: the reverse of an ordinary command.
+  Once it has reproduced, fix it and go back to the edit loop; replay again at the end to see
+  `NOT REPRODUCED`.
+- The box gets the working tree of the checkout you run it from. Be on the commit that failed (the first
+  form prints a NOTE when you are not), and lease the box with `up.sh` from that checkout.
+- Use the narrowest command that shows the failure, for example `check -p <crate>` for a compile error and
+  `nextest run -p <crate> <test>` for a test, not the whole-workspace command CI ran.
+- Measured 2026-12-03 on a real run: a compile error reproduced in 2 min 31 s with the same four
+  `error[E0433]` lines CI printed; a command that passes ended `NOT REPRODUCED` in 74 s.
+
 ## Why the scripts do what they do
 
 Three things decide whether cargo reuses the restored artifacts and how fast they arrive. All were measured on 2026-11-29 and 2026-11-30; do not remove one without measuring again.

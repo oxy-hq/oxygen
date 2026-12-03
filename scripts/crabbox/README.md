@@ -245,6 +245,47 @@ Every box is on the company's private network as `crabbox-<slug>`, so you can sk
 Everyone at the company who is on the private network can open that URL and sign in to your box. A box
 holds seeded demo data only. Keep it that way: no real customer data on a box.
 
+## Bring a failed CI run to a box
+
+When CI fails on your pull request, see what failed without opening the run in a browser:
+
+```bash
+scripts/crabbox/ci-replay.sh https://github.com/oxy-hq/oxygen-internal/actions/runs/<id>
+```
+
+It reads the run with your `gh` login and prints each failed job and step, the commands CI ran in the
+step that failed, and the error lines:
+
+```
+run 47014425810 on refactor/domain-s2d-platform-handles: failure
+  failed job: Build oxy   step: Build
+
+== Build oxy
+   CI ran:
+     cargo build
+   errors:
+     error[E0433]: cannot find module or crate `oxy_platform` in this scope
+     error: could not compile `oxy-api-observability` (lib) due to 4 previous errors; 1 warning emitted
+```
+
+Then run the failing command on a box. Check out the commit that failed and lease the box from it (the box
+gets your working tree, not the run's), and give the cargo command through `cargo.sh`:
+
+```bash
+scripts/crabbox/ci-replay.sh <id> alice-fix-login -- scripts/crabbox/cargo.sh check -p oxy-api-observability
+```
+
+It ends with one of two lines:
+
+- `REPRODUCED on alice-fix-login`, exit 0: the command failed on the box as it did in CI. You have the
+  failure in front of you; fix it and use the edit loop above.
+- `NOT REPRODUCED`, exit 1: the command passed on the box, or failed in some other way. That is also how a
+  replay ends once your fix is in.
+
+The script is a thin layer over Crabbox's `capsule` commands. It keeps what it captured, your command
+and each replay's outcome under `.crabbox/`, which git ignores. Not every CI step can run on a box: the
+box has cargo and node, and no GitHub or AWS credentials.
+
 ## One box for all your worktrees (`rjust`)
 
 A pilot: instead of one box per task, lease **one** box, slug `<user>-shared`, and build and test on it
