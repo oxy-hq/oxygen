@@ -4,21 +4,28 @@
 //!
 //! Down from `oxy-app`'s `admin::internal_jobs` in the admin split's PR 3 (it
 //! was the prelude's `surface::admin_db`): a staff section on any surface takes
-//! it from here. Database access is on demand via
-//! `oxy_platform::db::establish_connection()`; the console deliberately
-//! puts no pool on `AppState`. The log lines keep the `internal-jobs:` wording
+//! it from here. Database access is on demand through the kernel's platform
+//! database port (`entity::platform_db::PlatformDb`), which the caller names
+//! (`oxy_platform::ProcessPlatformDb` in production, whose connect is the
+//! process pool); the console deliberately puts no pool on `AppState`. The
+//! port is a parameter since domain S2-d, so this crate names no
+//! `oxy-platform`. The log lines keep the `internal-jobs:` wording
 //! they had there.
 
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use entity::platform_db::PlatformDb;
+use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde::Serialize;
 
 // Connect-on-demand helper
 
-pub async fn connect() -> Result<DatabaseConnection, Response> {
-    oxy_platform::db::establish_connection().await.map_err(|e| {
+pub async fn connect(
+    platform: &dyn PlatformDb<Error = OxyError>,
+) -> Result<DatabaseConnection, Response> {
+    platform.connect().await.map_err(|e| {
         tracing::error!(?e, "internal-jobs: DB connect failed");
         error_body(
             StatusCode::SERVICE_UNAVAILABLE,

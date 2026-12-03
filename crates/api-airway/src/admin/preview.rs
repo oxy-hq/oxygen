@@ -225,7 +225,7 @@ pub async fn preview_policy(
         )
     })?;
 
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     // The same LENIENT read-path filter `get_config` takes, from the module
     // that owns the rule — not a second spelling of it. `Err` collapsing to
     // "don't filter" is deliberate and is argued there: a read prefers showing

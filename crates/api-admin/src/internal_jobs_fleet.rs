@@ -39,7 +39,7 @@ struct WorkerRow {
 pub async fn list_workers(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<WorkersResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = listing_scope(&db, &actor).await?;
     // Aggregate by worker_id over rows the worker has touched in the last
     // 24h or that are still claimed. Inflight = currently `claimed` by them.
@@ -146,7 +146,7 @@ pub async fn run_reaper(
     axum::extract::State(observers): axum::extract::State<agentic_runtime::state::RunObservers>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<RunReaperResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_fleet(&db, &actor).await?;
     let transport = agentic_runtime::transport::DurableTransport::new(db, &observers);
     let rows_affected = transport.run_reaper().await.total();
@@ -166,7 +166,7 @@ pub struct RunRetentionResponse {
 pub async fn run_retention(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<RunRetentionResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_fleet(&db, &actor).await?;
     let cfg = agentic_runtime::background::RetentionConfig::from_env();
     // Retention deletes terminal queue rows; it ends no run, so nobody is told.

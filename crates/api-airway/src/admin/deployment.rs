@@ -246,7 +246,7 @@ pub(crate) fn build_response(
 
 /// `GET /api/admin/airway/deployment-config`.
 pub async fn get_deployment_config() -> Result<Json<DeploymentConfigResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let row = load_row(&db).await.map_err(db_err)?;
     let resp = build_response(row.as_ref(), agentic_airway::installed_values()).map_err(|e| {
         error_body(
@@ -426,7 +426,7 @@ pub(crate) async fn delete_deployment(db: &DatabaseConnection) -> Result<(), DbE
 pub async fn put_deployment_config(
     Json(values): Json<DeploymentValues>,
 ) -> Result<StatusCode, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     upsert_deployment(&db, &values)
         .await
         .map_err(deployment_write_err)?;
@@ -435,7 +435,7 @@ pub async fn put_deployment_config(
 
 /// `DELETE /api/admin/airway/deployment-config`.
 pub async fn delete_deployment_config() -> Result<StatusCode, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     delete_deployment(&db).await.map_err(db_err)?;
     Ok(StatusCode::NO_CONTENT)
 }

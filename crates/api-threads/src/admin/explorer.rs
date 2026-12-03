@@ -137,7 +137,7 @@ pub async fn search_threads(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Query(q): Query<SearchQuery>,
 ) -> Result<Json<PagedResponse<ThreadRow>>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = list_scope(&db, &actor)
         .await
         .map_err(IntoResponse::into_response)?;
@@ -219,7 +219,7 @@ pub async fn search_runs(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Query(q): Query<SearchQuery>,
 ) -> Result<Json<PagedResponse<RunRow>>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = list_scope(&db, &actor)
         .await
         .map_err(IntoResponse::into_response)?;

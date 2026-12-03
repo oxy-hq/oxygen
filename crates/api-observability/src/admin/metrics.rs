@@ -116,7 +116,7 @@ pub async fn llm_usage(
     Query(q): Query<UsageQuery>,
 ) -> Result<Json<LlmUsageOverview>, Response> {
     let days = q.days.unwrap_or(30).clamp(1, 365);
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = list_scope(&db, &actor)
         .await
         .map_err(axum::response::IntoResponse::into_response)?;
@@ -137,7 +137,7 @@ async fn org_llm_usage(
     Query(q): Query<UsageQuery>,
 ) -> Result<Json<OrgUsageDetail>, Response> {
     let days = q.days.unwrap_or(30).clamp(1, 365);
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     // Scope. `PlatformOperate` is held by every Global Admin regardless of bound, so
     // unfenced this reads another tenant's LLM cost and token totals. Milder than the
     // subdomain toggle — a read, and cost rather than content — but the same axis, and

@@ -183,7 +183,7 @@ impl ServeBoot {
         // Audit retention: the log is write-heavy, so keep a rolling 30-day window.
         // Idempotent daily sweep; verification anchors on the oldest retained event so a
         // prune doesn't report a false chain break.
-        oxy_app_core::audit::spawn_audit_prune_loop();
+        oxy_app_core::audit::spawn_audit_prune_loop(crate::workspace_ports::platform_db());
 
         // Per-token usage: counted in memory by `token_usage_middleware`, written
         // here once a minute, and once more when the shutdown token is cancelled —

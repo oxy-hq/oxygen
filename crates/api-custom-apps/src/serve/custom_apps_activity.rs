@@ -54,7 +54,7 @@ use crate::custom_apps_tracking::{self, EventError};
 const RATE_PER_MIN: u64 = 60;
 const RATE_WINDOW: Duration = Duration::from_secs(60);
 
-static LIMITER: Deferred = Deferred::new();
+static LIMITER: Deferred = Deferred::new(&oxy_platform::ProcessPlatformDb);
 
 /// Returns `true` when the (user, app) pair has burned through its
 /// per-minute allowance, `false` when there's still budget. Records

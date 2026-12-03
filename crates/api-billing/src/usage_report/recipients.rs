@@ -64,7 +64,7 @@ pub struct SetRecipient {
 pub async fn list_recipients(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<Recipients>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let own = actor.email.as_deref().unwrap_or_default();
     let all = delivery::recipients(&db).await.map_err(db_err)?;
     Ok(Json(Recipients {
@@ -80,7 +80,7 @@ pub async fn set_recipient(
     Path(email): Path<String>,
     Json(body): Json<SetRecipient>,
 ) -> Result<Json<RecipientView>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let own = actor.user.email.clone().unwrap_or_default();
     let updated = delivery::set_enabled(&db, &email, body.enabled, &own)
         .await

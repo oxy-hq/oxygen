@@ -159,7 +159,7 @@ pub(super) async fn connect_scoped(
     actor: &AuthenticatedUser,
     org_id: Uuid,
 ) -> Result<sea_orm::DatabaseConnection, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     oxy_server_authz::staff::scope::deny_out_of_scope(&db, actor, org_id)
         .await
         .map_err(IntoResponse::into_response)?;
@@ -174,7 +174,7 @@ pub(super) async fn connect_scoped(
 pub(super) async fn connect_fleet(
     actor: &AuthenticatedUser,
 ) -> Result<(sea_orm::DatabaseConnection, Option<Vec<Uuid>>), Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = oxy_server_authz::staff::scope::list_scope(&db, actor)
         .await
         .map_err(IntoResponse::into_response)?;

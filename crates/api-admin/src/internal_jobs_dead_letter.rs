@@ -33,7 +33,7 @@ pub async fn recent_failures(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Query(q): Query<LimitQuery>,
 ) -> Result<Json<Vec<QueueRowDto>>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = listing_scope(&db, &actor).await?;
     let limit = q.limit.unwrap_or(50).clamp(1, 500) as i64;
     let mut values: Vec<sea_orm::Value> = vec![limit.into()];
@@ -78,7 +78,7 @@ pub async fn list_dead_letter(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Query(q): Query<DeadLetterQuery>,
 ) -> Result<Json<DeadLetterResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = listing_scope(&db, &actor).await?;
     let limit = q.limit.unwrap_or(50).clamp(1, 500) as i64;
     let offset = q.offset.unwrap_or(0) as i64;
@@ -148,7 +148,7 @@ pub async fn reenqueue_dead(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Path(task_id): Path<String>,
 ) -> Result<Json<QueueRowDto>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_task(&db, &actor, &task_id).await?;
     let status = current_status(&db, &task_id).await.map_err(db_err)?;
     match status.as_deref() {
@@ -227,7 +227,7 @@ pub async fn delete_dead(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Path(task_id): Path<String>,
 ) -> Result<StatusCode, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_task(&db, &actor, &task_id).await?;
     let status = current_status(&db, &task_id).await.map_err(db_err)?;
     match status.as_deref() {

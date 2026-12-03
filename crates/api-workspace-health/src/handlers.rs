@@ -32,7 +32,7 @@ use uuid::Uuid;
 pub async fn list_workspace_health(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<WorkspaceHealthResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let reach = scope::list_scope(&db, &actor)
         .await
         .map_err(IntoResponse::into_response)?;
@@ -105,7 +105,7 @@ pub async fn trigger_workspace_health_eval(
     Path(workspace_id): Path<uuid::Uuid>,
     Query(params): Query<TriggerEvalParams>,
 ) -> Result<Response, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     scope::deny_out_of_scope_for_workspace(&db, &actor, workspace_id)
         .await
         .map_err(|status| match status {
@@ -134,7 +134,7 @@ pub async fn workspace_health_history(
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<HistoryParams>,
 ) -> Result<Json<HealthHistory>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     scope::deny_out_of_scope_for_workspace(&db, &actor, workspace_id)
         .await
         .map_err(|status| match status {

@@ -15,9 +15,8 @@ use axum::Json;
 use axum::http::{HeaderMap, StatusCode, header::SET_COOKIE};
 use entity::prelude::Users;
 use entity::users::{self, UserStatus};
-use oxy_auth::ports::AuthPlatform;
+use oxy_auth::ports::{AuthDb, AuthPlatform};
 use oxy_auth::token::CredentialContext;
-use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use super::dto::AuthResponse;
@@ -86,7 +85,7 @@ pub async fn hydrate(
             tracing::debug!("session hydrate: token session rejected: {e}");
             StatusCode::UNAUTHORIZED
         })?;
-    let connection = establish_connection().await.map_err(|e| {
+    let connection = AuthDb::connect(platform).await.map_err(|e| {
         tracing::error!("session hydrate: db connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;

@@ -102,7 +102,7 @@ pub struct AirwayConfigResponse {
 pub async fn get_config(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<AirwayConfigResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     // The LENIENT read-path filter (`Err` → don't filter), deliberately: the
     // same one `admin::oxy_access` reuses, and the same split `apps::handlers`
     // documents — a read prefers showing rows to presenting an empty console as
@@ -431,7 +431,7 @@ pub async fn put_global_config(
     Path(source_kind): Path<String>,
     Json(req): Json<UpsertConfigRequest>,
 ) -> Result<StatusCode, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     upsert_global(
         &db,
         &source_kind,
@@ -445,7 +445,7 @@ pub async fn put_global_config(
 
 /// `DELETE /api/admin/airway/config/{source_kind}`.
 pub async fn delete_global_config(Path(source_kind): Path<String>) -> Result<StatusCode, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     delete_global(&db, &source_kind)
         .await
         .map_err(config_write_err)?;
@@ -463,7 +463,7 @@ pub async fn put_workspace_override(
     Path((source_kind, workspace_id)): Path<(String, Uuid)>,
     Json(req): Json<UpsertConfigRequest>,
 ) -> Result<StatusCode, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_for_workspace(&db, &actor, workspace_id).await?;
     upsert_override(
         &db,
@@ -486,7 +486,7 @@ pub async fn delete_workspace_override(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Path((source_kind, workspace_id)): Path<(String, Uuid)>,
 ) -> Result<StatusCode, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_for_workspace(&db, &actor, workspace_id).await?;
     delete_override(&db, &source_kind, workspace_id)
         .await

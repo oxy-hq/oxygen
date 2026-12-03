@@ -189,7 +189,7 @@ pub async fn failure_groups(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Query(q): Query<FailureGroupsQuery>,
 ) -> Result<Json<FailureGroupsResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = listing_scope(&db, &actor).await?;
     let days = q.days.unwrap_or(DEFAULT_DAYS).clamp(1, MAX_DAYS);
     let mut values: Vec<sea_orm::Value> = vec![(days as i32).into(), GROUP_LIMIT.into()];

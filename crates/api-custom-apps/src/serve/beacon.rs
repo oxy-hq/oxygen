@@ -178,7 +178,7 @@ const RATE_WINDOW: Duration = Duration::from_secs(60);
 /// Fails *open* when the database cannot answer: dropping the whole analytics
 /// stream is a worse outcome than an unbounded minute, and nothing here is a
 /// security boundary.
-static LIMITER: Deferred = Deferred::new();
+static LIMITER: Deferred = Deferred::new(&oxy_platform::ProcessPlatformDb);
 
 fn would_exceed_rate(user_id: Uuid, app_id: Uuid) -> bool {
     LIMITER.over(

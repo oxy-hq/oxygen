@@ -55,7 +55,7 @@ pub struct CopySent {
 pub async fn latest_report(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<LatestReport>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = reader_scope(&db, &actor).await?;
     let report = store::latest(&db).await.map_err(db_err)?;
     Ok(Json(LatestReport {
@@ -68,7 +68,7 @@ pub async fn latest_report(
 pub async fn email_preference(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<EmailPreference>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     preference_of(&db, &actor).await.map(Json)
 }
 
@@ -78,7 +78,7 @@ pub async fn set_email_preference(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Json(body): Json<SetEmailPreference>,
 ) -> Result<Json<EmailPreference>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let own = address(&actor)?;
     store::set_wants_email(&db, own, body.enabled, own)
         .await
@@ -92,7 +92,7 @@ pub async fn set_email_preference(
 pub async fn send_to_me(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<CopySent>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let to = address(&actor)?.to_string();
     let scope = reader_scope(&db, &actor).await?;
     let console = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url();

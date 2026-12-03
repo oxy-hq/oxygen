@@ -467,12 +467,15 @@ pub async fn hash_at(
 /// [`AUDIT_RETENTION_DAYS`]. The prune is idempotent, so running it on every replica
 /// is harmless; the daily cadence keeps the sweep negligible. Spawned alongside the
 /// other pure-DB maintenance loops, regardless of `--no-workers`.
-pub fn spawn_audit_prune_loop() {
-    tokio::spawn(async {
+///
+/// `platform` is the platform database port each pass connects through (the
+/// host's `ProcessPlatformDb`, whose connect is the process pool; domain S2-d).
+pub fn spawn_audit_prune_loop(platform: crate::app_state::PlatformDatabase) {
+    tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(24 * 60 * 60));
         loop {
             tick.tick().await;
-            match oxy_platform::db::establish_connection().await {
+            match entity::platform_db::PlatformDb::connect(&*platform).await {
                 Ok(db) => match prune_older_than(&db, AUDIT_RETENTION_DAYS).await {
                     Ok(n) if n > 0 => {
                         tracing::info!(
@@ -486,16 +489,18 @@ pub fn spawn_audit_prune_loop() {
                 },
                 Err(e) => tracing::warn!(error = %e, "audit prune: DB connect failed; skipping"),
             }
-            prune_token_usage().await;
+            prune_token_usage(&*platform).await;
         }
     });
 }
 
 /// Per-token daily usage rides the same daily sweep as the audit log, on its
 /// own (longer) window. Idempotent, so every replica running it is harmless.
-async fn prune_token_usage() {
+async fn prune_token_usage(
+    platform: &dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>,
+) {
     use oxy_auth::token::usage;
-    let db = match oxy_platform::db::establish_connection().await {
+    let db = match entity::platform_db::PlatformDb::connect(platform).await {
         Ok(db) => db,
         Err(e) => {
             tracing::warn!(error = %e, "token usage prune: DB connect failed; skipping");

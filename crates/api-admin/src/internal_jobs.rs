@@ -106,7 +106,7 @@ struct StatusBucketRow {
 pub async fn queue_stats(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<QueueStatsResponse>, Response> {
-    let db = connect().await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let scope = listing_scope(&db, &actor).await?;
     let stats = fetch_queue_stats(&db, scope.as_deref())
         .await

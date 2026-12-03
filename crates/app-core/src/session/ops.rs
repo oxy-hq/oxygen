@@ -5,13 +5,12 @@ use axum::{
 use chrono::{Duration, Utc};
 use entity::users;
 use jsonwebtoken::{Header, encode};
-use oxy_auth::ports::AuthPlatform;
+use oxy_auth::ports::{AuthDb, AuthPlatform};
 use oxy_auth::session_key::{self, Purpose};
 use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use url::Url;
 
 use oxy_auth::constants::SESSION_COOKIE_NAME;
-use oxy_platform::db::establish_connection;
 
 use super::dto::*;
 
@@ -49,7 +48,7 @@ pub async fn create_auth_token_with_ttl(
     user: users::Model,
     ttl: Duration,
 ) -> Result<String, StatusCode> {
-    let connection = establish_connection().await.map_err(|e| {
+    let connection = AuthDb::connect(platform).await.map_err(|e| {
         tracing::error!("Failed to establish database connection: {}", e);
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
