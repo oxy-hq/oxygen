@@ -78,7 +78,7 @@ restore() {
   [ ! -e "$BASE/work/oxygen-internal/target" ] || die "$BASE/work/oxygen-internal/target already exists"
   for archive in $CRABBOX_CACHE_ARCHIVES; do
     case $archive in cargo-home) dest=$BASE/home/.cargo ;; *) dest=$BASE/work/oxygen-internal ;; esac
-    (aws s3 cp --region "$CRABBOX_REGION" --only-show-errors "$s3/$base/$archive.tar.zst" - | zstd -d -q | tar -x -C "$dest") &
+    (aws s3 cp --region "$CRABBOX_CACHE_REGION" --only-show-errors "$s3/$base/$archive.tar.zst" - | zstd -d -q | tar -x -C "$dest") &
     pids+=($!)
   done
   for pid in "${pids[@]}"; do wait "$pid" || die "restoring $base failed"; done
@@ -166,10 +166,10 @@ publish() {
   commit=$(git rev-parse HEAD)
   for archive in $CRABBOX_CACHE_ARCHIVES; do
     [ -s "$out/$archive.tar.zst" ] || die "$out/$archive.tar.zst is missing"
-    aws s3 cp --region "$CRABBOX_REGION" --only-show-errors "$out/$archive.tar.zst" "$s3/$prefix/$archive.tar.zst"
+    aws s3 cp --region "$CRABBOX_CACHE_REGION" --only-show-errors "$out/$archive.tar.zst" "$s3/$prefix/$archive.tar.zst"
   done
   for archive in $CRABBOX_CACHE_ARCHIVES; do
-    aws s3api head-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$prefix/$archive.tar.zst" >/dev/null ||
+    aws s3api head-object --region "$CRABBOX_CACHE_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$prefix/$archive.tar.zst" >/dev/null ||
       die "$prefix/$archive.tar.zst is not in the bucket after its upload; latest.json is unchanged"
   done
   publish_latest "$(latest_entry "$prefix" "$commit" "$cold")" "$commit" || rc=$?

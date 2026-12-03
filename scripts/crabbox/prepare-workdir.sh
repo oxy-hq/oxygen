@@ -122,10 +122,47 @@ start_restore() {
 set -uo pipefail
 # A kill would otherwise leave an empty log and no status, which reads as "never started".
 trap 'echo "restore: killed by a signal after $((SECONDS - ${start:-SECONDS}))s"; echo failed >/tmp/crabbox-restore.status; exit 1' TERM HUP INT
-# --retry-all-errors also retries a failed name lookup, which plain --retry does not. A retry after
-# part of a body was written would repeat bytes into the pipe; zstd or tar then fail, so that case
-# fails closed (rc=1), never silently.
-fetch() { curl -fsS --retry 3 --retry-all-errors --retry-delay 2 "$2" | zstd -d | tar -x -C "$1"; }
+# The bucket is in Oregon and the box in Singapore. One curl stream between them carries about 20 MiB/s;
+# sixteen byte ranges of the same object together carried 280 MiB/s (measured 2026-12-03: a 3.9 GiB
+# archive in 14 s). So each archive is fetched as RANGES parallel ranges onto the local disk, the
+# total is checked against the object's size, and it is unpacked from there.
+# --retry-all-errors also retries a failed name lookup, which plain --retry does not. A range is a
+# file of its own, so a retried range starts that file again; a size that does not add up fails closed.
+RANGES=16
+PARTS=/work/.restore-parts
+get() { curl -fsS --retry 3 --retry-all-errors --retry-delay 2 "$@"; }
+# fetch <directory to unpack into> <url> <name>
+fetch() {
+  local dest=$1 url=$2 dir=$PARTS/$3 size part i from to pid got rc=0 pids=()
+  size=$(get -r 0-0 -D - -o /dev/null "$url" | tr -d '\r' | sed -n 's#^[Cc]ontent-[Rr]ange: bytes 0-0/##p')
+  if ! [[ $size =~ ^[0-9]+$ ]] || ! mkdir -p "$dir" 2>/dev/null; then
+    # No size from the bucket, or nowhere to put the ranges: one stream, as before 2026-12-03. A retry
+    # after part of the body was written repeats bytes into the pipe, and zstd or tar then fail.
+    echo "restore: $3 as one stream"
+    get "$url" | zstd -d | tar -x -C "$dest"
+    return
+  fi
+  part=$(((size + RANGES - 1) / RANGES))
+  for ((i = 0; i < RANGES; i++)); do
+    from=$((i * part))
+    [ "$from" -lt "$size" ] || break
+    to=$((from + part - 1))
+    [ "$to" -lt "$size" ] || to=$((size - 1))
+    get -r "$from-$to" -o "$dir/$(printf %02d "$i")" "$url" &
+    pids+=($!)
+  done
+  for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
+  got=$(stat -c %s "$dir"/* 2>/dev/null | awk '{s += $1} END {print s + 0}')
+  if [ "$rc" != 0 ] || [ "$got" != "$size" ]; then
+    echo "restore: $3: the ranges did not all arrive (rc=$rc, $got of $size bytes)"
+    rm -rf "$dir"
+    return 1
+  fi
+  echo "restore: $3 downloaded, $((size / 1048576)) MiB at $((SECONDS - start))s"
+  cat "$dir"/* | zstd -d | tar -x -C "$dest" || rc=1
+  rm -rf "$dir"
+  return "$rc"
+}
 start=$SECONDS
 # A second run of this unit (a service restart) would extract over the first run's half-done target/.
 # Nothing should restart it any more (setup-box.sh stops needrestart doing so); if something does, fail
@@ -151,14 +188,16 @@ until getent hosts "$host" >/dev/null; do
   sleep 5
   waited=$((waited + 5))
 done
-fetch /work/oxygen-internal "$1" & a=$!
-fetch /work/oxygen-internal "$2" & b=$!
-fetch "$HOME/.cargo" "$3" & c=$!
+fetch /work/oxygen-internal "$1" target-build & a=$!
+fetch /work/oxygen-internal "$2" target-incremental & b=$!
+fetch "$HOME/.cargo" "$3" cargo-home & c=$!
 rc=0
 for pid in $a $b $c; do wait "$pid" || rc=1; done
 echo "restore finished rc=$rc in $((SECONDS - start))s: $(du -sh /work/oxygen-internal/target 2>/dev/null | cut -f1) in target/"
 if [ "$rc" = 0 ]; then echo ok >/tmp/crabbox-restore.status; else echo failed >/tmp/crabbox-restore.status; fi
 RESTORE_SCRIPT
+  # Where the restore keeps the byte ranges it downloads, on the same disk as the build directory.
+  sudo mkdir -p /work/.restore-parts && sudo chown "$(id -u):$(id -g)" /work/.restore-parts
   detach crabbox-restore "$RESTORE.log" "$RESTORE.pid" bash "$RESTORE.sh" "$@"
   echo "restoring the build cache in the background (pid $(cat "$RESTORE.pid"), unit crabbox-restore, log $RESTORE.log)"
 }

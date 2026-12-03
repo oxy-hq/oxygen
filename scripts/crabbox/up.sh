@@ -104,6 +104,7 @@ else
 fi
 # scripts/crabbox/rjust reads this line to learn the slug of the box it asked for.
 echo "CRABBOX_SLUG $slug"
+[ "${CRABBOX_NETWORK:-tailscale}" = public ] || note_if_relayed "$slug"
 
 # Sign the cache URLs only now that the box exists. They are valid for 15 minutes, and a lease can take
 # longer than that: on 2026-12-03 a warmup took 1,304 s (a box that never answered SSH, then no m9gd

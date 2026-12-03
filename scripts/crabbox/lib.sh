@@ -1,7 +1,14 @@
 # shellcheck shell=bash
 # Sourced by up.sh and refresh-cache.sh on the laptop. Run from the repo root.
 
-CRABBOX_REGION=us-west-2
+# Where the boxes run: Singapore, the AWS region nearest the people who use them. Measured from Vietnam on
+# 2026-12-03: 28 ms to a box there against 213 ms to one in Oregon, and one `crabbox run` took 13 s
+# against 36 s.
+CRABBOX_REGION=ap-southeast-1
+# Where the build cache bucket and the private-network key are. They stayed in Oregon: CI writes the cache
+# from runners in the US, and a box in Singapore downloads it in parallel byte ranges, which makes the
+# distance cost seconds (prepare-workdir.sh).
+CRABBOX_CACHE_REGION=us-west-2
 # The build cache: three archives per cache under oxygen-internal/<id>/, and oxygen-internal/latest.json
 # naming the newest. The bucket is terraform-managed (infrastructure repo,
 # oxy-workload/618867225814/us-west-2/oxy-playground/crabbox-cache.tf).
@@ -71,20 +78,59 @@ if s.get("BackendState") == "Running":
 
 # Print the pre-auth key a new box joins with. Read with the laptop's own SSO session; never printed by up.sh.
 crabbox_tailnet_key() {
-  aws ssm get-parameter --region "$CRABBOX_REGION" --name "$CRABBOX_TAILNET_KEY_PARAM" --with-decryption \
+  aws ssm get-parameter --region "$CRABBOX_CACHE_REGION" --name "$CRABBOX_TAILNET_KEY_PARAM" --with-decryption \
     --query Parameter.Value --output text
 }
 
-# Where a new box may launch, in order, like CI's arm64 fleet (infrastructure repo,
-# terraform-runs-on/runs-on.tf): Graviton5 only, the types with local NVMe (the build directory needs it)
-# and at least 32 GiB of memory (c9gd.2xlarge's 16 GiB is too little, as CI found), across every public
-# subnet of the playground VPC. c9gd.4xlarge first (16 vCPU, 32 GiB, 950 GB, about $0.85 an hour): the
-# shared rjust box is CPU-bound, and on 2026-12-03 builds waited 2 to 8.5 minutes for one of an
-# m9gd.2xlarge's 2 slots with 4 to 5 agents; it runs 3 (shared-box.sh, "BUILD SLOTS"). m9gd.2xlarge after
-# (8 vCPU, 32 GiB, about $0.52), r9gd.2xlarge last (64 GiB). On 2026-12-02 us-west-2a once had no m9gd
-# capacity while us-west-2b had it at once.
-CRABBOX_SERVER_TYPES=${CRABBOX_SERVER_TYPES:-c9gd.4xlarge m9gd.2xlarge r9gd.2xlarge}
-CRABBOX_SUBNETS=${CRABBOX_SUBNETS:-subnet-0cfb1e8258278b5ab subnet-06ed29145e0c91791 subnet-0ebeb41b0dea0d395} # us-west-2a, 2b, 2c
+# Where a new box may launch, in order: Graviton5 first, only types with local NVMe (the build directory
+# needs it) and at least 32 GiB of memory (c9gd.2xlarge's 16 GiB is too little, as CI found), across the
+# three public subnets of the account's default VPC in Singapore. All three types are offered in all
+# three zones there.
+# c9gd.4xlarge first (16 vCPU, 32 GiB, 950 GB, about $1.02 an hour in Singapore): the shared rjust box is
+# CPU-bound, and on 2026-12-03 builds waited 2 to 8.5 minutes for one of an m9gd.2xlarge's 2 slots with
+# 4 to 5 agents; it runs 3 (shared-box.sh, "BUILD SLOTS"). The extra cores are for builds running at
+# once: one build alone was no faster on 16 vCPUs than on 8 (a check of the whole graph from nothing took
+# 118 s and 119 s, measured in Singapore the same day).
+# m9gd.2xlarge after (8 vCPU, 32 GiB, about $0.65), m8gd.2xlarge last (Graviton4, about a third slower
+# per build): r9gd, the last choice while the boxes were in Oregon, is not offered in Singapore.
+# A zone can be out of one type while the next has it (seen in us-west-2a on 2026-12-02).
+CRABBOX_SERVER_TYPES=${CRABBOX_SERVER_TYPES:-c9gd.4xlarge m9gd.2xlarge m8gd.2xlarge}
+CRABBOX_SUBNETS=${CRABBOX_SUBNETS:-subnet-05e80759530c4e4ba subnet-02cdf4b6cb081e47c subnet-0863b4269b13426c3} # ap-southeast-1a, 1b, 1c
+
+# Open UDP 41641, the port Tailscale on a box listens on, in the security group Crabbox puts its boxes in
+# (`crabbox-runners`, one per VPC, which Crabbox creates on the first lease there). Crabbox itself opens
+# only SSH, and only to the leasing laptop's address. Without this port a laptop whose router gives every
+# destination a different outside port cannot reach the box directly, and everything goes through a
+# Tailscale relay: measured 2026-12-03 from such a network, the first sync took 157 s through the relay
+# and 25 s directly, and sending 100 MiB 80 s against 6 s. WireGuard answers only peers of the private
+# network, so the open port admits nobody else. Crabbox removes only its own SSH rules from the group, so
+# the rule stays; adding it again is refused as a duplicate, which is fine.
+allow_direct_connections() {
+  local sg err
+  for sg in $(aws ec2 describe-security-groups --region "$CRABBOX_REGION" --filters Name=group-name,Values=crabbox-runners \
+    --query 'SecurityGroups[].GroupId' --output text 2>/dev/null); do
+    err=$(aws ec2 authorize-security-group-ingress --region "$CRABBOX_REGION" --group-id "$sg" --ip-permissions \
+      'IpProtocol=udp,FromPort=41641,ToPort=41641,IpRanges=[{CidrIp=0.0.0.0/0,Description=Tailscale WireGuard: direct connections to boxes}]' \
+      2>&1 >/dev/null) || case "$err" in
+      *InvalidPermission.Duplicate*) ;;
+      *) echo "NOTE: could not open UDP 41641 on $sg, so the box may be reached through a relay, which is slow: $err" ;;
+    esac
+  done
+}
+
+# Say so when the laptop reaches the box through a Tailscale relay and not directly: every sync and every
+# command is then several times slower, and the cause is the network, not the box.
+note_if_relayed() {
+  local slug=$1 out
+  command -v tailscale >/dev/null 2>&1 || return 0
+  out=$(tailscale ping --c 5 --timeout 3s "crabbox-$slug" 2>&1 | tail -1) || true
+  case "$out" in
+    *"via DERP"* | *"not established"*)
+      echo "NOTE: this laptop reaches crabbox-$slug through a Tailscale relay, not directly, so syncs are slow"
+      echo "(about 1 MiB/s). Another network, or a router with UPnP or NAT-PMP on, usually gives a direct path."
+      ;;
+  esac
+}
 
 # lease_box <slug>: crabbox warmup (with --ttl $CRABBOX_LEASE_TTL when set; Crabbox caps it at
 # $CRABBOX_MAX_TTL, 4h unless raised, 24h at most), trying each type in each subnet until one launches. Only a capacity
@@ -99,6 +145,7 @@ lease_box() {
       CRABBOX_AWS_SUBNET_ID=$subnet crabbox warmup --provider aws --slug "$slug" --type "$type" ${CRABBOX_LEASE_TTL:+--ttl "$CRABBOX_LEASE_TTL"} 2>&1 | tee "$out" || rc=$?
       if [ "$rc" = 0 ]; then
         rm -f "$out"
+        allow_direct_connections
         return 0
       fi
       if ! grep -q -E 'InsufficientInstanceCapacity|UnfulfillableCapacity|Unsupported' "$out"; then
@@ -139,7 +186,7 @@ private_git_key() { private_git_revs | sha256_stdin; }
 cargo_lock_key() { sha256_stdin <Cargo.lock; }
 
 # Prints latest.json, or nothing when there is no cache (or no bucket yet).
-cache_latest() { aws s3 cp --region "$CRABBOX_REGION" "s3://$CRABBOX_CACHE_BUCKET/$CRABBOX_CACHE_ROOT/latest.json" - 2>/dev/null || true; }
+cache_latest() { aws s3 cp --region "$CRABBOX_CACHE_REGION" "s3://$CRABBOX_CACHE_BUCKET/$CRABBOX_CACHE_ROOT/latest.json" - 2>/dev/null || true; }
 
 # json_field <json> <field>: the value of a string field in the one-line JSON these scripts write.
 json_field() { sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" <<<"$1"; }
@@ -170,7 +217,7 @@ publish_latest() {
   printf '%s\n' "$new" >"$dir/new.json"
   for attempt in 1 2 3 4 5; do
     rm -f "$dir/current.json"
-    if etag=$(aws s3api get-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$key" \
+    if etag=$(aws s3api get-object --region "$CRABBOX_CACHE_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$key" \
       --query ETag --output text "$dir/current.json" 2>"$dir/err"); then
       current=$(cat "$dir/current.json")
       cond=(--if-match "$etag")
@@ -186,7 +233,7 @@ publish_latest() {
       rm -rf "$dir"
       return 2
     fi
-    if aws s3api put-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$key" \
+    if aws s3api put-object --region "$CRABBOX_CACHE_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$key" \
       --body "$dir/new.json" --content-type application/json "${cond[@]}" >/dev/null 2>"$dir/err"; then
       rm -rf "$dir"
       return 0
@@ -220,11 +267,11 @@ prune_old_caches() {
     echo "could not read latest.json; deleting no old cache" >&2
     return 0
   fi
-  old=$(aws s3 ls --region "$CRABBOX_REGION" "$s3/" | sed -n 's#^ *PRE \(.*\)/$#\1#p' |
+  old=$(aws s3 ls --region "$CRABBOX_CACHE_REGION" "$s3/" | sed -n 's#^ *PRE \(.*\)/$#\1#p' |
     cache_ids_to_prune "${current#"$CRABBOX_CACHE_ROOT"/}")
   for id in $old; do
     echo "deleting old cache $CRABBOX_CACHE_ROOT/$id" >&2
-    aws s3 rm --region "$CRABBOX_REGION" --recursive --quiet "$s3/$id/"
+    aws s3 rm --region "$CRABBOX_CACHE_REGION" --recursive --quiet "$s3/$id/"
   done
   echo "$current"
 }

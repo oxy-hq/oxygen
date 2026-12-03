@@ -1,6 +1,6 @@
 # Crabbox: build and run Oxy on a remote box
 
-[Crabbox](https://crabbox.sh) leases a Linux arm64 box in the `oxy-playground` AWS account, copies your
+[Crabbox](https://crabbox.sh) leases a Linux arm64 box in the `oxy-playground` AWS account (Singapore), copies your
 working tree to it (uncommitted changes included) and builds and runs the app there. Use it for a cold
 build, a full run of the app, or a failed CI run. Not for a quick `cargo check`.
 
@@ -52,7 +52,7 @@ only through `cargo.sh`; bare `cargo` rebuilds everything.
 For a shell on the box, `crabbox ssh --id <slug>` prints the `ssh` command to run. An open ssh session
 does not count as use, so the box can still remove itself while you are in it.
 
-A box (c9gd.4xlarge, 16 vCPU) costs about $0.85 an hour ($0.52 for the m9gd.2xlarge fallback), at most 4 run at once, and a forgotten one removes itself within 4 hours.
+A box (c9gd.4xlarge, 16 vCPU) costs about $1.02 an hour ($0.65 for the m9gd.2xlarge fallback), at most 4 run at once, and a forgotten one removes itself within 4 hours.
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
 `.env` stay on the laptop.
 
@@ -65,4 +65,5 @@ The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. G
 | `The limit is 4` | Stop your own box, or ask the owner of an old one (`crabbox list --provider aws`) |
 | `Network is unreachable` mid-command | The laptop slept. `down.sh <slug>`, then `up.sh` again |
 | The box seems stale | `down.sh <slug>`, then `up.sh` again. Never `crabbox run --full-resync` |
+| `NOTE: this laptop reaches crabbox-<slug> through a Tailscale relay` | Syncs will be slow (about 1 MiB/s). Try another network, or turn on UPnP or NAT-PMP on your router |
 | A warning about the coordinator | Not a failure. The command carries on |

@@ -31,7 +31,7 @@ if [ "${CACHE_ANY_REF:-}" != 1 ]; then
   [ "$commit" = "$(git rev-parse origin/main)" ] || { echo "HEAD is not origin/main. The cache should be built from main (CACHE_ANY_REF=1 to override)." >&2; exit 1; }
   [ -z "$(git status --porcelain)" ] || { echo "The working tree has changes; they would be built into the cache (CACHE_ANY_REF=1 to override)." >&2; exit 1; }
 fi
-aws s3api head-bucket --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" >/dev/null ||
+aws s3api head-bucket --region "$CRABBOX_CACHE_REGION" --bucket "$CRABBOX_CACHE_BUCKET" >/dev/null ||
   { echo "cannot reach s3://$CRABBOX_CACHE_BUCKET with AWS_PROFILE=$AWS_PROFILE" >&2; exit 1; }
 
 short=${commit:0:9}
@@ -65,7 +65,7 @@ crabbox run --id "$slug" --no-hydrate --no-sync --record-local=false --script sc
   "$commit" "$rust" "$private_git" "$cargo_lock" "${urls[@]}" 2>&1 | grep -v 'X-Amz-Signature'
 
 for archive in $CRABBOX_CACHE_ARCHIVES; do
-  aws s3api head-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$prefix/$archive.tar.zst" >/dev/null ||
+  aws s3api head-object --region "$CRABBOX_CACHE_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$prefix/$archive.tar.zst" >/dev/null ||
     { echo "$prefix/$archive.tar.zst is not in the bucket; latest.json is unchanged and the box $slug is still running" >&2; exit 1; }
 done
 # latest.json last: until it is replaced, new boxes keep restoring the previous cache. publish_latest

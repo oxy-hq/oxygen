@@ -5,7 +5,7 @@ description: Use when a heavy Rust build or a full run of the Oxy app would tie 
 
 # Build and run Oxy on a Crabbox box
 
-Crabbox leases an EC2 Linux arm64 box in `oxy-playground`, joins it to the company's private network (Headscale) as `crabbox-<slug>`, rsyncs the working tree to it and runs commands there over SSH. A new box restores a build cache from S3 (a `target/` built from `main`), so only what differs on your tree compiles: about 3.5 minutes to a running app with a recent cache, 6 to 9 when `main` has moved on, about 15 with none. The box holds no AWS, GitHub or LLM credential.
+Crabbox leases an EC2 Linux arm64 box in `oxy-playground` (Singapore, `ap-southeast-1`), joins it to the company's private network (Headscale) as `crabbox-<slug>`, rsyncs the working tree to it and runs commands there over SSH. A new box restores a build cache from S3 (a `target/` built from `main`), so only what differs on your tree compiles: about 3.5 minutes to a running app with a recent cache, 6 to 9 when `main` has moved on, about 15 with none. The box holds no AWS, GitHub or LLM credential.
 
 `scripts/crabbox/README.md` is the one short page for people. Each script's header comment says why it does what it does; read it before changing a script.
 
@@ -44,6 +44,7 @@ scripts/crabbox/up.sh --no-app <slug>   # the same without building or starting 
 - It prints the seconds each step took, the two ways to open the app, and the stop command.
 - A `NOTE` about the build cache means the box is slower, never wrong ("The build cache").
 - It exits 1 without leasing when 4 boxes already run (`CRABBOX_MAX_BOXES`), and prints their slugs. Do not raise the limit: stop a box of your own or tell the user.
+- `NOTE: this laptop reaches crabbox-<slug> through a Tailscale relay` means every sync and command will be several times slower (about 1 MiB/s). The cause is the laptop's network, not the box: tell the user, and do not stop the box and lease another to get past it.
 - "does not answer on the private network" means the slug's box exists and cannot be reached. It leases nothing. Check `tailscale status`.
 - `CRABBOX_CACHE=none` builds everything on the box (about 15 minutes).
 
@@ -102,6 +103,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 
 - CI rebuilds it on every push to `main` (`.github/workflows/crabbox-cache.yaml`). By hand: `scripts/crabbox/refresh-cache.sh`, from a clean checkout of `origin/main`, 15 to 17 minutes; an agent may run it when `up.sh` prints its `NOTE`.
 - The box reads the bucket without a credential: the laptop signs one URL per object (`presign.py`, valid 15 to 30 minutes). Do not give the box an instance profile.
+- The bucket is in `us-west-2` and the boxes in Singapore. The restore downloads each archive as sixteen parallel byte ranges, so it takes about a minute and finishes before the build needs it.
 - The cache is a starting point. Workspace changes cost seconds; a widely used dependency in `Cargo.lock` approaches a full build (11 minutes); another Rust version means the cache is not restored at all.
 
 ## Rules
@@ -117,10 +119,10 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 
 ## Limits and cost
 
-- A box is a `c9gd.4xlarge` (16 vCPU, 32 GiB), about $0.85 an hour. `up.sh` falls back to other zones, then `m9gd.2xlarge` (8 vCPU, about $0.52) and `r9gd.2xlarge`, when AWS has no capacity.
+- A box is a `c9gd.4xlarge` (16 vCPU, 32 GiB) in Singapore, about $1.02 an hour. `up.sh` falls back to other zones, then `m9gd.2xlarge` (8 vCPU, about $0.65) and `m8gd.2xlarge`, when AWS has no capacity.
 - At most 4 boxes run in the account. That is a check in `up.sh`, not an AWS rule; AWS itself stops at 64 vCPUs, which is four 16 vCPU boxes.
 - A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 4 hours whatever happens (5 at the most; 12 for the box `rjust` shares, below).
-- The account's budget is $350 a month, which leaves about 120 box-hours at the m9gd.2xlarge rate and about 75 at the c9gd.4xlarge rate. It emails; it stops nothing.
+- The account's budget is $350 a month, which leaves about 90 box-hours at the m9gd.2xlarge rate and about 60 at the c9gd.4xlarge rate. It emails; it stops nothing.
 - An instance carries no tag naming who leased it. Its `RunInstances` event in CloudTrail does.
 
 ## One box for all your worktrees (`rjust`)
