@@ -11,6 +11,7 @@ pub mod documents;
 pub mod eval;
 pub mod experiment;
 pub mod health;
+pub mod semantic;
 pub mod slack;
 pub mod threads;
 

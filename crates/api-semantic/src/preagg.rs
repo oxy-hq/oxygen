@@ -24,8 +24,9 @@ use utoipa::ToSchema;
 
 use oxy_app_core::sub_states::AgenticHandle;
 
-use crate::{ScanInputs, SemanticLayerCacheCtx, WorkspacePath};
-use oxy_workspace_runtime::scan_source::{ErrorResponse, resolve_query_scan_source, semantic_err};
+use crate::runtime_pool::{WithPorts, WithState};
+use crate::{SemanticLayerCacheCtx, WorkspaceManagerReadOnly, WorkspacePath};
+use oxy_workspace_request::refusal::{ErrorResponse, semantic_err};
 
 // ── Preagg status ─────────────────────────────────────────────────────────────
 //
@@ -480,17 +481,15 @@ pub(crate) fn declared_rollups(
 /// uncached — so it reads the manifest through the blob bucket first
 /// (`sync_manifest_from_s3`) and the route is FleetOk.
 pub async fn get_preagg_status(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts,
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath {
         workspace_id: _workspace_id,
     }): Path<WorkspacePath>,
 ) -> Result<extract::Json<PreaggStatusResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
-    let scan = resolve_query_scan_source(&workspace_manager, &compile)
-        .await
-        .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
+    let scan = crate::runtime_pool::resolve_scan(&ports, &workspace_manager).await?;
     let layer = layer_cache
-        .get_or_load(scan.source_revision(&workspace_manager), scan.scan.clone())
+        .get_or_load(scan.source_revision, scan.scan.clone())
         .await
         .map_err(|e| {
             semantic_err(
@@ -524,7 +523,7 @@ pub async fn get_preagg_status(
 
     Ok(extract::Json(PreaggStatusResponse {
         rollups: declared_rollups(&layer, &cache, &empty_since),
-        blob_reads_available: oxy_workspace_runtime::preagg_context::blob_config().is_some(),
+        blob_reads_available: ports.runtime.blob_reads_available(),
     }))
 }
 
@@ -1135,7 +1134,7 @@ pub struct PreaggRebuildResponse {
 /// for anyone who needs the whole story.
 pub async fn rebuild_preagg(
     State(AgenticHandle(agentic)): State<AgenticHandle>,
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts,
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Json(req): Json<PreaggRebuildRequest>,
@@ -1156,11 +1155,9 @@ pub async fn rebuild_preagg(
     // Validate against the declared set before spending a warehouse query on
     // it: a typo'd rollup name would otherwise submit a run that quietly
     // rebuilds nothing and reports success.
-    let scan = resolve_query_scan_source(&workspace_manager, &compile)
-        .await
-        .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
+    let scan = crate::runtime_pool::resolve_scan(&ports, &workspace_manager).await?;
     let layer = layer_cache
-        .get_or_load(scan.source_revision(&workspace_manager), scan.scan.clone())
+        .get_or_load(scan.source_revision, scan.scan.clone())
         .await
         .map_err(|e| {
             semantic_err(

@@ -20,7 +20,8 @@
 //! Every route is FleetOk, as `route_fleet` declared each of them in `oxy-app`
 //! (method `*`). Every handler takes `WorkspaceManagerReadOnly`, so none can
 //! reach for the working copy: the scan resolves through the compile boundary
-//! first ([`oxy_workspace_runtime::scan_source::resolve_query_scan_source`]),
+//! first (the workspace runtime's `resolve_query_scan_source`, behind the
+//! metric-executor port's `resolve_scan`),
 //! the revision reads are compiled rows, and the pre-aggregation cache is
 //! keyed on the workspace id with a cross-node read-through from the blob
 //! bucket. `WorkspaceManagerWorkingCopy` resolves only from `IdeState`, so a
@@ -32,11 +33,12 @@
 //!
 //! The SQL execution itself (the connector, the 10k-row cap and `truncated`,
 //! the preview write hold) and the error shaping of an execute are the
-//! workspace runtime's ([`oxy_workspace_runtime::sql_exec`] and
-//! [`oxy_workspace_runtime::sql_http`]); the scan resolution is
-//! [`oxy_workspace_runtime::scan_source`]. The pre-aggregation context a
-//! semantic execute reads rollups through is `oxy_workspace_runtime::preagg_context`
-//! (display posture: `ServeStale`), and the ledger of rollups this node
+//! workspace runtime's `sql_exec` and `sql_http`; the scan resolution is its
+//! `scan_source`. The pre-aggregation context a semantic execute reads
+//! rollups through is its `preagg_context` (display posture: `ServeStale`).
+//! This crate reaches all of them through [`ports`] (domain S3-3), which
+//! `oxy-server` implements over the runtime, so it never names
+//! `oxy-workspace-runtime`. The ledger of rollups this node
 //! rebuilt to zero rows is `oxy_preagg::ledger`. The manifest and Parquet
 //! mirror goes through `oxy-preagg`'s `PreaggBlobStore` port, which
 //! [`preagg_blob_store::CompilePreaggBlobStore`] implements over the compile-boundary
@@ -44,7 +46,8 @@
 //!
 //! [`preagg_executor`] is the `preagg_cycle` task executor (out of
 //! `oxy-workspace-runtime` in depth step E2, so that crate no longer takes
-//! `oxy-preagg`); `oxy-server`'s custom-task registry registers it.
+//! `oxy-preagg`); `oxy-server`'s custom-task registry registers it, and it
+//! opens each workspace through [`ports::SemanticRuntime::open_cycle`].
 //!
 //! [`openapi`] carries `POST /{workspace_id}/sql/query`, the operation the
 //! curated OpenAPI document has always listed, through `SurfaceSeams::openapi`.
@@ -55,6 +58,7 @@
 #![recursion_limit = "256"]
 
 pub mod data;
+pub mod ports;
 pub mod preagg;
 pub mod preagg_blob_store;
 pub mod preagg_executor;
@@ -72,7 +76,7 @@ pub use state::SemanticState;
 
 // The workspace-context extractors the handler modules take, imported once
 // here so each module names them as `crate::…`.
-use oxy::adapters::workspace::extract::{ScanInputs, WorkspaceManagerReadOnly};
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_shared::request_path::WorkspacePath;
 use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 

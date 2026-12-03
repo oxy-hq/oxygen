@@ -70,7 +70,8 @@
 //!   `oxy_api_semantic::preagg_executor` in depth step E2 (2026-11-29), with
 //!   the cycle's `CycleWorkspace` on a `PreaggViews` adapter over
 //!   `Arc<OxyProjectContext>` instead of on the type, so this crate no longer
-//!   takes `oxy-preagg`.
+//!   takes `oxy-preagg`. That adapter is `oxy-server`'s since domain S3-3
+//!   (`surface_contexts::semantic`).
 //! - [`workspace_cache`]: `WorkspaceContextCache`, the recovery path's TTL
 //!   cache of built contexts.
 //!

@@ -78,10 +78,9 @@ pub fn scan_source_revision(
     guard: &Option<ScanDir>,
     workspace_manager: &dyn WorkspaceIdentity,
 ) -> Option<Uuid> {
-    match guard {
-        Some(scan) if scan.is_compiled() => workspace_manager.revision_id(),
-        _ => None,
-    }
+    guard
+        .as_ref()
+        .and_then(|scan| scan.source_revision(workspace_manager))
 }
 
 /// The workspace has no compiled semantic model and this node has no working

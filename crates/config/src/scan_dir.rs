@@ -77,6 +77,22 @@ impl ScanDir {
         matches!(self, ScanDir::Compiled(_))
     }
 
+    /// The revision this scan actually READ, or `None` for the working copy:
+    /// `workspace`'s revision when the scan is its compiled files. Not the
+    /// pin (see [`Self::is_compiled`]), which is `Some` even on a node
+    /// serving its own working copy; anything caching by layer identity keys
+    /// on this.
+    pub fn source_revision(
+        &self,
+        workspace: &dyn crate::workspace_source::WorkspaceIdentity,
+    ) -> Option<uuid::Uuid> {
+        if self.is_compiled() {
+            workspace.revision_id()
+        } else {
+            None
+        }
+    }
+
     /// Parse the airlayer semantic model. Blocking: it parses every file, so
     /// call it from a blocking task.
     pub fn load_layer(

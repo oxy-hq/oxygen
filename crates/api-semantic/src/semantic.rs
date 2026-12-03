@@ -29,21 +29,15 @@ use agentic_semantic::config::SemanticQueryConfig;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
-use crate::runtime_pool::{
-    ResultFormat, SQLParams, ScanAndPool, SemanticQueryResponse, SqlExecuteError, WithState,
-    run_via_agentic_connector,
-};
-use crate::{ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
+use crate::runtime_pool::{ResultFormat, SQLParams, SemanticQueryResponse, WithPorts, WithState};
+use crate::{SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::config::scan::{self, ScanDirParse, SemanticTarget};
 use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::scan_dir::{ScanDir, SemanticEntity};
-use oxy_workspace_runtime::preagg_context::rollup_source;
-use oxy_workspace_runtime::scan_source::{
-    ErrorResponse, resolve_query_scan_source, scan_source_revision, semantic_err,
-};
-use oxy_workspace_runtime::sql_http::{SqlErrorResponse, agentic_error_response};
+use oxy_workspace_request::SqlErrorResponse;
+use oxy_workspace_request::refusal::{ErrorResponse, semantic_err};
 
 #[derive(Deserialize)]
 pub struct ViewPath {
@@ -136,7 +130,7 @@ pub async fn get_view_details(
         "View",
     )
     .await?;
-    let source_revision = scan_source_revision(&Some(scan.clone()), &workspace_manager);
+    let source_revision = scan.source_revision(&workspace_manager);
 
     let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
     let view = match &target {
@@ -216,7 +210,7 @@ pub async fn get_topic_details(
         "Topic",
     )
     .await?;
-    let source_revision = scan_source_revision(&Some(scan.clone()), &workspace_manager);
+    let source_revision = scan.source_revision(&workspace_manager);
 
     let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
     let topic = match &target {
@@ -455,7 +449,7 @@ pub struct SemanticQueryCompileResponse {
 /// `semantic_query` step uses, so the IDE preview and runtime stay in
 /// lockstep.
 pub async fn compile_semantic_query(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts,
     engine_cache: SemanticEngineCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
     extract::Json(query): extract::Json<SemanticQueryConfig>,
@@ -463,9 +457,7 @@ pub async fn compile_semantic_query(
 {
     // Compile boundary first — this route is FleetOk and must not depend on a
     // working copy.
-    let source = resolve_query_scan_source(&workspace_manager, &compile)
-        .await
-        .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
+    let source = crate::runtime_pool::resolve_scan(&ports, &workspace_manager).await?;
     let scan = source.scan.clone();
     let databases: Vec<oxy_airlayer_compat::DatabaseConfig> = workspace_manager
         .config_manager
@@ -474,7 +466,7 @@ pub async fn compile_semantic_query(
         .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
         .collect();
 
-    let engine_key = engine_cache.scan_key(source.source_revision(&workspace_manager), &databases);
+    let engine_key = engine_cache.scan_key(source.source_revision, &databases);
     let cache = engine_cache.cache.clone();
     let compiled = tokio::task::spawn_blocking(move || {
         // Compile to warehouse SQL only (no preagg cache) — IDE preview
@@ -546,7 +538,7 @@ pub struct SemanticQueryExecuteRequest {
 /// the wrong warehouse — `resolve_and_compile` is the source of truth
 /// for both the SQL and the database name.
 pub async fn execute_semantic_query(
-    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     PreaggCacheCtx {
@@ -557,10 +549,13 @@ pub async fn execute_semantic_query(
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
     extract::Json(payload): extract::Json<SemanticQueryExecuteRequest>,
 ) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {
-    // Compile boundary first — see `resolve_query_scan_source`.
-    let source = resolve_query_scan_source(&workspace_manager, &compile)
+    // Compile boundary first — see the workspace runtime's
+    // `resolve_query_scan_source`, which the executors port resolves through.
+    let source = ports
+        .executors
+        .resolve_scan(&workspace_manager)
         .await
-        .map_err(|e| sql_error_503(e.message()))?;
+        .map_err(sql_error_503)?;
     let scan = source.scan.clone();
     let databases: Vec<oxy_airlayer_compat::DatabaseConfig> = workspace_manager
         .config_manager
@@ -581,16 +576,16 @@ pub async fn execute_semantic_query(
     // key sends the reader to a directory nothing ever built: right rows, always
     // from the warehouse, no "Pre-aggregated" badge, no error. See
     // `resolve_and_compile`'s doc.
-    let preagg = oxy_workspace_runtime::preagg_context::preagg_context(
+    let preagg = ports.runtime.preagg_context(
         workspace_manager.workspace_id,
         preagg_cache.clone(),
         renewal_threshold_secs,
-        oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
+        agentic_semantic::rollup_freshness::RollupFreshness::ServeStale,
     );
     // Keyed on what the scan actually READ, not on the pinned revision: this
     // node may hold a working copy and still be pinned to a revision. The
     // preagg key above is workspace-only by design; this one must not be.
-    let engine_key = engine_cache.scan_key(source.source_revision(&workspace_manager), &databases);
+    let engine_key = engine_cache.scan_key(source.source_revision, &databases);
     let cache = engine_cache.cache.clone();
     let compiled = tokio::task::spawn_blocking(move || {
         resolve_and_compile_cached(
@@ -617,10 +612,11 @@ pub async fn execute_semantic_query(
                 result_format: payload.result_format,
                 untyped: false,
             };
-            run_via_agentic_connector(&workspace_manager, user.id, role, &sql_payload, pool)
+            ports
+                .sql
+                .execute(&workspace_manager, user.id, role, &sql_payload)
                 .await
                 .map(extract::Json)
-                .map_err(|e: SqlExecuteError| agentic_error_response(&sql_payload, e))
         }
         CompiledQuery::Preaggregation {
             preagg_sql,
@@ -674,6 +670,7 @@ pub async fn execute_semantic_query(
                 let dest_path = results_dir.join(&file_name);
                 let sql = preagg_sql.clone();
                 let src = source.clone();
+                let runtime = ports.runtime.clone();
 
                 tokio::task::spawn_blocking(move || {
                     // `COPY (…) TO '<dest>'` can fail mid-write, and the
@@ -681,7 +678,7 @@ pub async fn execute_semantic_query(
                     // would ever claim this partial file. Drop it here.
                     agentic_connector::rollup::write_preagg_parquet(
                         &sql,
-                        rollup_source(&src),
+                        runtime.rollup_source(&src),
                         &dest_path,
                     )
                     .inspect_err(|_| {
@@ -703,8 +700,9 @@ pub async fn execute_semantic_query(
             } else {
                 let sql = preagg_sql.clone();
                 let src = source.clone();
+                let runtime = ports.runtime.clone();
                 tokio::task::spawn_blocking(move || {
-                    agentic_connector::rollup::execute_preagg_sql(&sql, rollup_source(&src))
+                    agentic_connector::rollup::execute_preagg_sql(&sql, runtime.rollup_source(&src))
                 })
                 .await
                 .map_err(|e| sql_error_500(format!("preagg task panicked: {e}")))?
@@ -724,10 +722,11 @@ pub async fn execute_semantic_query(
                         result_format: payload.result_format,
                         untyped: false,
                     };
-                    run_via_agentic_connector(&workspace_manager, user.id, role, &sql_payload, pool)
+                    ports
+                        .sql
+                        .execute(&workspace_manager, user.id, role, &sql_payload)
                         .await
                         .map(extract::Json)
-                        .map_err(|e: SqlExecuteError| agentic_error_response(&sql_payload, e))
                 }
             }
         }

@@ -41,8 +41,8 @@
 //! a workspace is a [`cycle::CycleHost`]: a [`ConnectorProvider`] (its
 //! `get_connector`, for the rebuilds and the refresh-key probes), plus a
 //! [`cycle::CycleWorkspace`] for `is_database_configured` and `load_views` (the
-//! compiled scan source's views), which `oxy-api-semantic` implements in its
-//! `PreaggViews` adapter.
+//! compiled scan source's views), which `oxy-server` implements in its
+//! `PreaggViews` adapter (`surface_contexts::semantic`, domain S3-3).
 //!
 //! `ConnectorProvider` is the connector piece of the workspace (the kernel's
 //! `agentic_core::connector` since domain R3), bound on directly with no adapter: `get_connector` is

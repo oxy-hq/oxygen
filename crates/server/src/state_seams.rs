@@ -165,14 +165,24 @@ fn eval_workspace_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_eval::workspace_routes(CompileHost::from_ref(state)).with_state(())
 }
 
-/// `oxy-api-semantic`'s state: the compile ports `ScanInputs` resolves the
-/// scan root through, the DuckDB pool the executes take, and the agentic
-/// state a pre-aggregation rebuild enqueues through (`None` on the internal
-/// router, where the rebuild answers 503).
+/// `oxy-api-semantic`'s state: the ports its executes, scans and rollup
+/// reads go through (domain S3-3), and the agentic state a pre-aggregation
+/// rebuild enqueues through (`None` on the internal router, where the rebuild
+/// answers 503).
 fn semantic_state(state: &AppState) -> oxy_api_semantic::SemanticState {
     oxy_api_semantic::SemanticState {
-        compile_host: CompileHost::from_ref(state),
-        local_duckdb: state.local_duckdb,
+        ports: oxy_api_semantic::ports::SemanticPorts {
+            sql: crate::workspace_sql::WorkspaceSqlAdapter::port(state.local_duckdb),
+            executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
+                CompileHost::from_ref(state),
+                state.local_duckdb,
+            ),
+            runtime: crate::surface_contexts::semantic::SemanticRuntimeAdapter::port(
+                crate::surface_contexts::host_of(
+                    &oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+                ),
+            ),
+        },
         agentic: AgenticHandle::from_ref(state),
     }
 }

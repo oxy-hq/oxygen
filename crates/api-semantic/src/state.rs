@@ -9,21 +9,17 @@
 //! `PreaggCacheCtx`), keyed on the workspace, and the handlers read them from
 //! there as before.
 
-use agentic_connector::LocalDuckDb;
 use axum::extract::FromRef;
 use oxy_app_core::sub_states::AgenticHandle;
-use oxy_compile::CompileHost;
 
 /// What the semantic explorer, the SQL execute, the revision reads and the
 /// pre-aggregation status and rebuild take from router state.
 #[derive(Clone)]
 pub struct SemanticState {
-    /// The compile ports `ScanInputs` resolves the scan root through
-    /// (`AppState::compile_host`).
-    pub compile_host: CompileHost,
-    /// The local-directory DuckDB pool `WithLocalDuckDb` hands the SQL and
-    /// semantic executes (`AppState::local_duckdb`).
-    pub local_duckdb: &'static dyn LocalDuckDb,
+    /// What the SQL and semantic executes, the scan resolution (and the
+    /// compile a miss asks for) and the rollup reads go through (domain S3-3;
+    /// `oxy-server`'s adapters over the workspace runtime).
+    pub ports: crate::ports::SemanticPorts,
     /// The shared agentic state a pre-aggregation rebuild enqueues its
     /// `preagg_cycle` run through (`AppState::agentic_state`). `None` on a
     /// router that runs no agentic surface (the internal API router), where
@@ -31,15 +27,9 @@ pub struct SemanticState {
     pub agentic: AgenticHandle,
 }
 
-impl FromRef<SemanticState> for CompileHost {
+impl FromRef<SemanticState> for crate::ports::SemanticPorts {
     fn from_ref(state: &SemanticState) -> Self {
-        state.compile_host.clone()
-    }
-}
-
-impl FromRef<SemanticState> for &'static dyn LocalDuckDb {
-    fn from_ref(state: &SemanticState) -> Self {
-        state.local_duckdb
+        state.ports.clone()
     }
 }
 

@@ -221,7 +221,9 @@ pub(super) fn build_custom_task_registry(
         super::driver_tasks::PREAGG_CYCLE_KIND,
         Arc::new(PreaggTaskExecutor {
             db: db.clone(),
-            host: crate::runtime_host::runtime_host(),
+            runtime: crate::surface_contexts::semantic::SemanticRuntimeAdapter::port(
+                crate::runtime_host::runtime_host(),
+            ),
         }),
     );
     // Workspace previews' kinds (the change check, the TTL drop, the

@@ -39,6 +39,10 @@ async-trait = { workspace = true }
 agentic-semantic = { workspace = true }
 
 axum = { workspace = true }
+# `workspace_sql`: the SQL execute's wire types (`SQLParams`, its response and
+# error body), deserialised, serialised and documented as the runtime's are.
+serde = { workspace = true }
+utoipa = { workspace = true, features = ["uuid"] }
 # `semantic_caches`: the layer load and the engine build run on the blocking pool.
 tokio = { workspace = true, features = ["rt"] }
 tracing = { workspace = true }

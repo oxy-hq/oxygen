@@ -26,7 +26,7 @@
 //!
 //! **The tick's oracle is the builder's source.** This reads the promoted
 //! revision out of Postgres, and the cycle it enqueues resolves its views
-//! through `CycleWorkspace::load_views` (`oxy-api-semantic`'s `preagg_executor::PreaggViews`) → `resolve_query_scan_source` →
+//! through `CycleWorkspace::load_views` (`oxy-server`'s `surface_contexts::semantic::PreaggViews`) → `resolve_query_scan_source` →
 //! `scan_dir` on a `WorkspaceManager` that
 //! `preagg_workspace::build_workspace_manager` pins to that same promoted
 //! revision — so a hash detected here is the hash the cycle builds, on every

@@ -158,6 +158,10 @@ oxy-api-workspace-health = { path = "../api-workspace-health" }
 oxy-api-threads = { path = "../api-threads" }
 oxy-api-workspaces = { path = "../api-workspaces" }
 oxy-api-semantic = { path = "../api-semantic" }
+# The pre-aggregation cycle's host and `CycleWorkspace`, which the semantic
+# surface's context adapter builds over an `OxyProjectContext`
+# (`surface_contexts::semantic`, domain S3-3).
+oxy-preagg = { workspace = true }
 # The eval context: the eval-run routes and `eval_run` task (`oxyc evals run`),
 # in every build, and `oxy dev test`, registered only with `dev-tools` (S10).
 oxy-api-eval = { path = "../api-eval" }

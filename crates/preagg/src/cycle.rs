@@ -88,7 +88,7 @@ pub const REBUILD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// connector provider and this as two required values, so the implementor can be an
 /// adapter in a crate that owns neither this trait nor `OxyProjectContext`
 /// (the orphan rule) without re-forwarding every `ConnectorProvider` method.
-/// `oxy-api-semantic` implements it (`preagg_executor::PreaggViews`, over an
+/// `oxy-server` implements it (`surface_contexts::semantic::PreaggViews`, over an
 /// `Arc<OxyProjectContext>`), where `load_views` resolves the compiled scan
 /// source.
 #[async_trait::async_trait]

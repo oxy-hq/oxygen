@@ -1,17 +1,16 @@
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_shared::request_path::WorkspacePath;
-use oxy_workspace_request::WithState;
-type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
-use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse};
-use oxy_workspace_runtime::sql_http::{SqlErrorResponse, execute_sql_response};
+use oxy_workspace_request::{SQLParams, SemanticQueryResponse, SqlErrorResponse, WithState};
+/// The workspace beside the surface's ports (domain S3-3).
+type WithPorts<E> = WithState<E, crate::ports::SemanticPorts>;
 
 use axum::extract::{self, Path};
 use axum::http::StatusCode;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 pub async fn execute_sql(
-    WithState(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
+    WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts<
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -21,14 +20,11 @@ pub async fn execute_sql(
     }): Path<WorkspacePath>,
     extract::Json(payload): extract::Json<SQLParams>,
 ) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {
-    execute_sql_response(
-        &workspace_manager,
-        user.id,
-        role,
-        &payload,
-        crate::runtime_pool::connect_ports(local_duckdb),
-    )
-    .await
+    ports
+        .sql
+        .execute(&workspace_manager, user.id, role, &payload)
+        .await
+        .map(extract::Json)
 }
 
 /// Run SQL against one of the workspace's configured databases.
@@ -61,7 +57,7 @@ pub async fn execute_sql(
     )
 )]
 pub async fn execute_sql_query(
-    workspace: WithLocalDuckDb<WorkspaceManagerReadOnly>,
+    workspace: WithPorts<WorkspaceManagerReadOnly>,
     user: AuthenticatedUserExtractor,
     role: EffectiveWorkspaceRole,
     path: Path<WorkspacePath>,
