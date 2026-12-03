@@ -2,15 +2,16 @@
 # Runs on the laptop. Checks a cache that .github/workflows/crabbox-cache.yaml built on a pull request
 # (the `check` job, archives kept as artifacts) the way a box uses one: leases a box, restores the
 # archives into it, builds, and reports how many crates cargo compiled. At the commit the cache was
-# built from, the answer must be 0; anything else means the CI build differs from a box's.
+# built from, the answer must be 0 besides oxy-server (which embeds the web build every box redoes);
+# anything else means the CI build differs from a box's.
 #
 #   scripts/crabbox/verify-ci-cache.sh <run id> [<slug>]
 #
 # Needs AWS_PROFILE=oxy-playground, the laptop on the private network (up.sh), `gh` signed in, this
 # checkout at the run's commit with a clean tree, and a `cargo fetch` here (up.sh copies the private git
 # dependencies from the laptop before the restore replaces them). Costs one box for about 10 minutes;
-# the box is stopped at the end unless KEEP_BOX=1, and REUSE_BOX=1 restores into an existing box instead
-# of leasing one.
+# the box is stopped when the script ends, failed or not, unless KEEP_BOX=1. REUSE_BOX=1 restores into
+# the box for <slug> instead of leasing one: a box an earlier attempt kept with KEEP_BOX=1.
 #
 # The box gets no GitHub credential. GitHub answers an artifact download with a redirect to a signed
 # URL valid for about a minute; the laptop asks for it and hands the box only that URL, as up.sh hands
@@ -75,7 +76,8 @@ for archive in $CRABBOX_CACHE_ARCHIVES; do
 done
 
 # A box with the tree and the toolchain and no cache. REUSE_BOX=1: the box for <slug> already has them
-# (an earlier attempt leased it and failed after setup), so go straight to the restore.
+# (an earlier attempt run with KEEP_BOX=1 leased it), so go straight to the restore. Without KEEP_BOX=1
+# a failed attempt has already stopped its box, and the next attempt leases a new one.
 leased=1
 if [ "${REUSE_BOX:-}" = 1 ]; then
   # What an earlier check left: its target/ and its restore's markers (prepare-workdir.sh restores
@@ -116,7 +118,13 @@ crabbox run --id "$slug" --no-hydrate --shell \
 rc=${PIPESTATUS[0]}
 set -e
 [ "$rc" = 0 ] || { echo "RESULT: the build on the box failed (exit $rc); nothing is proven" >&2; exit 1; }
-compiled=$(grep -c -E '^ *Compiling ' "$tmp/build.log" || true)
+# Distinct crates: crabbox can show a line twice. oxy-server is counted apart: it embeds web-app/dist,
+# which every box builds again with vite (build-app.sh), and vite's output differs from CI's (the build
+# time in version.json, and the chunk hashes with it), so it always compiles, in a few seconds, as on a
+# box restored from refresh-cache.sh. Every other crate must be fresh.
+crates=$(sed -n -E 's/^ *Compiling ([^ ]+) .*/\1/p' "$tmp/build.log" | sort -u)
+server=$(grep -c -x oxy-server <<<"$crates" || true)
+compiled=$(grep -v -c -x -e oxy-server -e '' <<<"$crates" || true)
 echo
 grep -E '^ *Compiling |waited .* for the build cache restore|restore finished|source-mtimes:' "$tmp/build.log" || true
 if [ "$compiled" != 0 ]; then
@@ -125,5 +133,5 @@ if [ "$compiled" != 0 ]; then
   # under pipefail. When crabbox passes no CARGO_LOG through, it prints nothing.
   awk '/fingerprint (dirty|error)|stale: /{n=4} n>0 && c<60 {print; n--; c++}' "$tmp/build.log" || true
 fi
-echo "RESULT: cargo compiled $compiled crates on a box restored from run $run (expected 0)"
+echo "RESULT: cargo compiled $compiled crates besides oxy-server (expected 0; oxy-server $([ "$server" = 1 ] && echo "too, for web-app/dist" || echo "not")) on a box restored from run $run"
 [ "$compiled" = 0 ]
