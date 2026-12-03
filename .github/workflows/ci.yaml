@@ -78,12 +78,14 @@ defaults:
     shell: bash
 
 # WHICH RUNNER A JOB GETS: internal-docs/ci-runners.md, which has the measured
-# numbers, the licence arithmetic and the one open security finding. The short
+# numbers and the one open security finding. Self-hosted jobs run on Actions
+# Runner Controller (ARC) scale sets in the `oxy-ci` cluster (infrastructure
+# repo, terraform-arc/), one job per node. The short
 # version, because the long version does not belong in four places:
 #
 #   Rust compiles      CI_RUST_RUNNER_4X / _8X        (+ _SPOT twins)
-#   The seven web jobs CI_WEB_RUNNER_4X               (+ _SPOT twin; tmpfs)
-#   Everything else    runs-on/fleet=arm64-2x/env=ci  named inline
+#   The seven web jobs CI_WEB_RUNNER_4X               (+ _SPOT twin)
+#   Everything else    arc-arm64-2x  named inline
 #   Two exceptions     WarpBuild: see below
 #
 # Unset one of the four variables and that size falls back to WarpBuild
@@ -96,20 +98,20 @@ defaults:
 #
 # SPOT ON EVERY REF. The `_SPOT` twins are preferred everywhere, and the spot
 # branch requires its own on-demand variable to be set, which keeps it in step
-# with the cache-transport gate further down (that gate reads the on-demand
-# variables to decide whether `actions/cache` is Magic Cache). Measured: `Build
-# oxy` medians 4.52m on BOTH lifecycles, so spot costs nothing in speed.
+# with the archive-transport gate further down (that gate reads the on-demand
+# variables to decide whether the nextest archive travels by `actions/cache`,
+# which on ARC is the cluster's own cache server, or by artifacts).
 #
-# The accepted risk, stated once: `retry=when-interrupted` drives GitHub's
-# rerun-failed-jobs flow, which cannot tell a reclaimed runner from a failed
-# test. Zero interruptions observed is not a zero rate. A job that failed then
-# passed on `Re-run failed jobs` with no code change is EITHER a reclaimed
-# runner OR a flaky test, and a flake is a bug here -- check `run_attempt` and
-# the runner's log before believing the green.
+# A spot reclaim fails the job within seconds ("The runner has received a
+# shutdown signal"). rerun-reclaimed.yaml re-runs the failed jobs of that run
+# when one of them failed that way, and only then: it reads the job's
+# annotations, so a test failure is never retried by it. A job that failed and
+# then passed on a re-run with no code change and no such annotation was
+# flaky, and a flake is a bug here.
 #
-# THE TWO JOBS THAT STAY OFF THE FLEET (on WarpBuild), and not for speed: `cargo-test`
+# THE TWO JOBS THAT STAY OFF ARC (on WarpBuild), and not for speed: `cargo-test`
 # ("...(test)") is the required status check branch protection binds -- it only
-# reads the other jobs' results, and on the fleet a capacity problem there
+# reads the other jobs' results, and on ARC a capacity problem there
 # would block every merge in the repo rather than fail one job. `changesets`
 # gates every other job, so a fresh-VM boot sits on every run's critical path
 # and a failure to start stops everything. Careful: `cargo-test` shares a name
@@ -138,7 +140,8 @@ jobs:
     uses: ./.github/workflows/changesets.yaml
     name: Changesets
 
-  # A `ubicloud-*` label finds no runner and does NOT fail: the job sits queued
+  # A `ubicloud-*` label, or a RunsOn `runs-on/fleet=...` one since the move to
+  # ARC, finds no runner and does NOT fail: the job sits queued
   # until its timeout. That is this repo's worst CI-config failure mode and it
   # has happened -- #4250 re-added a retired label from a branch cut before the
   # removal sweep, live for a day. (WarpBuild was retired then too; it is back
@@ -178,7 +181,7 @@ jobs:
       - name: No dead runner labels
         run: |
           if dead=$(grep -rn --include='*.yaml' --include='*.yml' \
-              -E 'ubicloud-[a-z0-9]' .github/workflows .github/actions \
+              -E 'ubicloud-[a-z0-9]|runs-on/fleet=[a-z0-9]' .github/workflows .github/actions \
               | grep -vE ':[0-9]+:[[:space:]]*#'); then
             echo "::error::A retired runner label is live. The job would queue until timeout."
             echo "$dead"
@@ -207,7 +210,7 @@ jobs:
             | grep -E "['\"](ubuntu-(slim|[0-9])|macos-|windows-)" || true)
           hosted=$(printf '%s\n' "$keyed" "$nextline" "$quoted" "$quoted_other" | grep . | sort -u || true)
           if [[ -n "$hosted" ]]; then
-            echo "::error::A GitHub-hosted runner label. Use the RunsOn fleet, or WarpBuild (warp-*) off it; a job that must be GitHub-hosted says why with a trailing '# github-hosted: <reason>'."
+            echo "::error::A GitHub-hosted runner label. Use an ARC scale set (arc-*), or WarpBuild (warp-*) off it; a job that must be GitHub-hosted says why with a trailing '# github-hosted: <reason>'."
             echo "$hosted"
             exit 1
           fi
@@ -226,7 +229,7 @@ jobs:
       inputs.agentic_only != true &&
       (needs.changesets.outputs.web-app == 'true' ||
        needs.changesets.outputs.ci-scripts == 'true')
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
     # Install + lint-staged on the diff runs in ~2m warm; 15m covers a cold
     # pnpm store with generous headroom.
     timeout-minutes: 15
@@ -476,7 +479,7 @@ jobs:
       inputs.agentic_only != true &&
       (needs.changesets.outputs.sdk == 'true' ||
        needs.changesets.outputs.ci-counter == 'true')
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
     # One tsc over ~60 files; 15m covers a cold pnpm store.
     timeout-minutes: 15
     steps:
@@ -770,7 +773,7 @@ jobs:
     if: |
       inputs.agentic_only != true &&
       needs.changesets.outputs.ci-scripts == 'true'
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
     # Install plus one tsc over a handful of files; 15m is hang insurance.
     timeout-minutes: 15
     steps:
@@ -868,7 +871,7 @@ jobs:
       group: quick-checks-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
       cancel-in-progress: true
     if: inputs.agentic_only != true
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
     # Each check is seconds; Trivy's DB download is the long pole. 20m is what
     # the Trivy job had: a stuck DB download should not bill more.
     timeout-minutes: 20
@@ -2004,7 +2007,7 @@ jobs:
     # retries keep the same 50-100s budget before a service counts as failed.
     services:
       postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: admin
           POSTGRES_PASSWORD: password
@@ -2037,7 +2040,7 @@ jobs:
       # `OXY_OLTP_REQUIRE_DB=1` on the test step turns a mismatch into a red
       # build rather than a quiet one.
       oltp-postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -2063,7 +2066,7 @@ jobs:
       # `OXY_TEST_REQUIRE_MYSQL=1` on the test step already turns "no MySQL"
       # into a red build rather than a silent skip.
       mysql:
-        image: mysql:8.4
+        image: public.ecr.aws/docker/library/mysql:8.4
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
           MYSQL_DATABASE: test
@@ -2494,7 +2497,7 @@ jobs:
       OXY_AIRHOUSE_OBS_INSECURE: "true"
     services:
       postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: admin
           POSTGRES_PASSWORD: password
@@ -2505,7 +2508,7 @@ jobs:
           --health-cmd "pg_isready -U admin -d default" --health-interval 10s
           --health-timeout 5s --health-retries 5
       oltp-postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

@@ -42,7 +42,7 @@ concurrency:
 jobs:
   distill:
     if: ${{ github.repository == 'oxy-hq/oxygen-internal' }}
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     steps:

@@ -21,9 +21,9 @@
 # fallback and for the jobs that stay off the fleet; they appear bare, outside
 # any expression, so actionlint does see them. A declaration for a label no
 # runner answers to can only ever hide a mistake: add one here only when a
-# runner that answers to it exists. The RunsOn fleet labels are not here and should not be: the 4x/8x
-# shapes come from repository variables, and the small shapes are strings
-# inside the gate expression, so actionlint never sees either as a label.
+# runner that answers to it exists. The ARC scale sets (`arc-*`) are declared
+# too, since each one has a runner behind it; most uses sit inside an
+# expression, where actionlint does not look, but a bare one is checked.
 #
 # To actually catch a stale label, grep. See internal-docs/ci-runners.md.
 self-hosted-runner:
@@ -33,3 +33,11 @@ self-hosted-runner:
     - warp-ubuntu-latest-arm64-8x
     - warp-ubuntu-latest-x64-2x
     - warp-macos-15-arm64-6x
+    - arc-arm64-2x
+    - arc-x64-2x
+    - arc-rust-4x
+    - arc-rust-4x-od
+    - arc-rust-8x
+    - arc-rust-8x-od
+    - arc-web-4x
+    - arc-web-4x-od

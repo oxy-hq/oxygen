@@ -119,7 +119,7 @@ jobs:
       THREAD_TS: ${{ inputs.thread_ts || github.event.client_payload.thread_ts }}
     services:
       postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: admin
           POSTGRES_PASSWORD: password

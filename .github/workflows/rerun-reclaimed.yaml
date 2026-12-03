@@ -1,0 +1,84 @@
+name: Re-run jobs lost to a spot reclaim
+
+# Our ARC runners are spot instances where the `_SPOT` variables say so
+# (internal-docs/ci-runners.md). When AWS reclaims one, Karpenter drains the
+# node, the runner receives SIGTERM and the job fails within seconds, with an
+# annotation saying the runner was shut down or lost. Nothing about the code
+# failed. RunsOn re-ran these automatically (`retry=when-interrupted`); this
+# does the same, and only for that cause.
+#
+# What it does NOT do: re-run a job that failed on its own. It reads each failed
+# job's annotations and acts only when one names a lost or shut-down runner.
+# `gh run rerun --failed` then re-runs every failed job in that run, including
+# any that failed for real; those fail again, which is the right answer. At
+# most two re-runs per run (run_attempt < 3), so a reclaim storm cannot loop.
+#
+# Runs main's copy of this file (workflow_run always does), so a pull request
+# cannot change what it does.
+
+on:
+  workflow_run:
+    workflows: ["CI check", "Agentic browser tests"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    if: >-
+      github.repository == 'oxy-hq/oxygen-internal' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'arc-arm64-2x' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Re-run if a runner was reclaimed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          # Only the newest run of this workflow on the branch, main included.
+          # Re-running a run for an older commit joins concurrency groups keyed
+          # on the pull request or the ref (ci.yaml's on PRs, agentic-tests'
+          # per flow everywhere) and would cancel the newer commit's run, which
+          # covers the same code. Compared against the workflow's newest run,
+          # not the branch tip: a docs-only commit moves the tip and starts no
+          # run (ci.yaml's `paths-ignore`), so on main that would leave the code
+          # commit before it with no green run at all. A `chore: release`
+          # commit's run is passed over too: `changesets` skips on it and every
+          # other job needs `changesets`, so that run tests nothing and starts
+          # no job that could be cancelled.
+          workflow=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .workflow_id)
+          newest=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?branch=$HEAD_BRANCH&per_page=10" \
+            --jq '[.workflow_runs[] | select((.head_commit.message // "") | startswith("chore: release") | not)][0].head_sha // ""')
+          if [[ "$newest" != "$HEAD_SHA" ]]; then
+            echo "Run $RUN_ID is for $HEAD_SHA; the newest run of this workflow on $HEAD_BRANCH is for ${newest:-<none>}. Not re-running a superseded run."
+            exit 0
+          fi
+          # Failed jobs that ran on an ARC runner, as "id<TAB>name".
+          mapfile -t jobs < <(gh api --paginate \
+            "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" and ((.runner_name // "") | startswith("arc-"))) | "\(.id)\t\(.name)"')
+          lost=()
+          for j in "${jobs[@]}"; do
+            id=${j%%$'\t'*}
+            # The runner's own messages for SIGTERM and for a vanished node.
+            if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' \
+                | grep -qiE 'runner has received a shutdown signal|lost communication with the server|runner .* (was|is) (deleted|removed)'; then
+              lost+=("${j#*$'\t'}")
+            fi
+          done
+          if ((${#lost[@]} == 0)); then
+            echo "No failed job lost its runner; nothing to re-run."
+            exit 0
+          fi
+          printf '::notice title=Spot reclaim::re-running run %s (attempt %s); runner lost in: %s\n' \
+            "$RUN_ID" "$ATTEMPT" "$(IFS=,; echo "${lost[*]}")"
+          gh run rerun "$RUN_ID" --repo "$REPO" --failed
