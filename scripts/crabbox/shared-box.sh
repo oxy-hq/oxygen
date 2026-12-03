@@ -56,6 +56,25 @@ die() { echo "rjust (box): $*" >&2; exit 1; }
 
 own_dir() { [ -d "$1" ] || { sudo mkdir -p "$1" && sudo chown "$(id -u):$(id -g)" "$1"; }; }
 
+# prefill <dir>: a new worktree directory starts as a copy of the seed's tree, so rjust's first sync sends
+# only what the worktree changed. The laptop reaches the box through a Tailscale relay when no direct
+# path forms (2026-12-03: "via DERP(sea)", 192 ms), where a whole tree (about 280 MiB) took 133 to 620 s
+# against 6 s for a sync with little changed. The sync's --checksum compares content, so the seed's
+# mtimes never stand in for the worktree's, and --delete removes what the worktree does not have.
+prefill() {
+  local dir=$1 start=$SECONDS
+  [ ! -e "$dir" ] || return 0
+  mkdir -p "$dir"
+  [ -f "$BASE/Cargo.toml" ] || return 0
+  # A warm build rewrites $BASE under WARM_LOCK. Take it shared without waiting: while a warm runs, skip
+  # the copy rather than block for the whole build. Any failure only costs the full first sync.
+  if ! (flock -s -n 9 && rsync -a "${WARM_EXCLUDES[@]}" "$BASE/" "$dir/") 9>"$WARM_LOCK"; then
+    echo "rjust (box): could not start $dir from the seed's tree (a warm-seed is running, or the copy failed); the first sync sends the whole tree" >&2
+    return 0
+  fi
+  echo "rjust (box): started $dir from the seed's tree in $((SECONDS - start))s, so the first sync sends only the differences" >&2
+}
+
 prepare() {
   local dir=$1 missing="" d
   shift
@@ -71,7 +90,7 @@ prepare() {
     die "this box's build cache restore failed (above); stop it with rjust down and run rjust again"
   own_dir "$WT_ROOT"
   own_dir "$RJ_ROOT"
-  mkdir -p "$dir"
+  prefill "$dir"
   while [ "$#" -ge 2 ]; do
     found=0
     for d in "$HOME"/.cargo/git/db/"$1"-*/; do
