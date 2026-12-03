@@ -109,7 +109,7 @@ tests share one binary per crate. So scope down, always:
 | --------- | --- |
 | Logic in `src/**` (the common case) | `just unit oxy-server` → `cargo nextest run -p oxy-server --lib` |
 | One crate end to end | `just test-crate oxy-server` |
-| A named area | `just test-filter 'test(authz)'` |
+| A named area | `just test-filter 'test(authz)' oxy-authz` builds only that crate's tests; without a crate it builds every test binary |
 | It still *compiles* | `cargo check --tests -p oxy-server`, or `just test-build` |
 | Everything | `just test` — CI's job, rarely yours |
 

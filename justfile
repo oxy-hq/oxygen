@@ -182,7 +182,7 @@ fmt-check:
 
 # Run all tests with nextest (whole workspace — slow; prefer `unit` / `test-crate`)
 test:
-    {{lease}} cargo nextest run
+    {{lease}} cargo nextest run --workspace
 
 # Unit tests only (`src/**` `#[cfg(test)]`) for one crate — ONE binary, one link.
 # This is the right verification loop for almost every change.
@@ -193,11 +193,14 @@ unit crate="oxy-server":
 test-crate crate="oxy-server":
     {{lease}} cargo nextest run -p {{crate}}
 
-# Run tests matching a nextest filterset, e.g.
-#   just test-filter 'test(authz)'
-#   just test-filter 'binary(custom_apps)'
-test-filter expr:
-    {{lease}} cargo nextest run -E '{{expr}}'
+# Run the tests matching a nextest filterset. Name the crates to build only
+# their test binaries; with none, it builds and links EVERY workspace test
+# binary (`--workspace`, the cost of `just test`) and then filters. E.g.
+#   just test-filter 'test(authz)' oxy-authz             <- that crate only
+#   just test-filter 'test(custom_app_agent_ask_caller)' oxy-server
+#   just test-filter 'binary(custom_apps)'               <- every test binary
+test-filter expr *pkgs:
+    {{lease}} cargo nextest run {{ if pkgs == "" { "--workspace" } else { "-p " + replace(pkgs, " ", " -p ") } }} -E '{{expr}}'
 
 # Regenerate the committed json-schemas/*.json from the Rust config types: the
 # `json_schemas_are_current` test in bless mode (it replaced `oxy gen-config-schema`).

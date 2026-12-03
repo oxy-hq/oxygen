@@ -271,6 +271,10 @@ serial_test = { workspace = true }
 # The custom-app agent piece's cases (domain CA3) name `WorkspaceContext` and,
 # through `oxy-api-threads`' queued chat fakes, `IntegrationConfig`.
 agentic-automation = { workspace = true }
+# `custom_app_agent_ask_caller` re-pins a gate with `CustomAppContext::with_staging_pin`,
+# which is behind `test-fixtures`. Asked for here, not borrowed from feature
+# unification with the crates that ask for it, so `-p oxy-server` builds alone.
+oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 # The recovery cases that need two surfaces (depth E6, 5/5:
 # `custom_app_ask_recovery`, `queued_chat_recovery`): the monitoring-port fake
 # their fixtures' host takes (`no_monitoring`, the test-utils harness).
