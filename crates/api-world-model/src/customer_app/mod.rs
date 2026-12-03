@@ -34,6 +34,16 @@ fn gate_error_response(e: &oxy_custom_apps::gate::GateError) -> Response {
     e.render(oxy_app_core::gate_response::gate_refusal)
 }
 
+/// What the custom-app gate authenticates through (domain CA5): the server's
+/// enforcer and oxy-auth's authenticator over this process's platform. Each
+/// surface states it, because a surface may not import a sibling.
+fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
+    oxy_custom_apps::gate::GateAuth {
+        authz: oxy_server_authz::enforcer(),
+        authn: oxy_app_core::gate_authn::request_authenticator(),
+    }
+}
+
 /// Run the customer-app gate chain, then the workspace runtime's semantic
 /// boundary (the project context and the scan) at the gate's caller and pin.
 /// The gate runs first, so a request that fails it never reaches the boundary
@@ -53,13 +63,9 @@ pub async fn enter_semantic_boundary(
     ports: &oxy_app_core::sub_states::RuntimePorts,
 ) -> Result<(CustomAppContext, SemanticBoundary), Response> {
     // 1. Shared gates (auth → origin → workspace → org membership).
-    let app = oxy_custom_apps::gate::check_custom_app_gates(
-        headers,
-        project_id,
-        oxy_server_authz::enforcer(),
-    )
-    .await
-    .map_err(|e| gate_error_response(&e))?;
+    let app = oxy_custom_apps::gate::check_custom_app_gates(headers, project_id, gate_auth())
+        .await
+        .map_err(|e| gate_error_response(&e))?;
     // 2. The project context and the scan, at the gate's caller and pin.
     //    `gated()` is the one place the gate's answer is built (it carries the
     //    staging pin that picks the result-cache partition).

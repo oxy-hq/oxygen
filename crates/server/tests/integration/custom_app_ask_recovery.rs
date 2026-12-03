@@ -35,7 +35,7 @@ use crate::custom_app_agent_ask_caller_fixture::{
 };
 use crate::custom_app_functions_fixture::seeded_tenant;
 use crate::staging_agent_ask_fixture::{
-    HOST, app, guest, make_guest_staff, on_host, platform, staging_host, working_copy,
+    HOST, app, gate_guest, guest, make_guest_staff, on_host, platform, staging_host, working_copy,
 };
 
 /// The resolver production recovery uses (`oxy_server::drivers::run_resolver`'s
@@ -230,7 +230,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
         oxy_api_custom_apps::staging_held::held_log(),
         &t.db,
         &on_host(&staging_host(&t, slug)),
-        &guest(&t),
+        &gate_guest(&t),
         demo_workspace_id(),
     )
     .await

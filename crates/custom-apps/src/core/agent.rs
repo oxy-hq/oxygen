@@ -21,20 +21,18 @@
 //! Every function is the unchanged path for every other credential, with no
 //! extra read: the custom-app serving chain stays fully cached for them.
 
+use contracts_authz::{CredentialView, RequestAuthenticator, UserLookupError, UserRow};
 use entity::{app_members, apps};
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::{AuthenticatedUser, Identity};
-use oxy_auth::user::UserService;
+use oxy_authz::Identity;
 use oxy_shared::custom_app_environment::AppEnvironment;
-use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, DbErr};
 
 use crate::auth::resolve_app_role;
 use crate::non_production::environment_facet;
 
 /// Whether the request's credential is a sandbox agent token.
-pub fn is_agent(credential: Option<&CredentialContext>) -> bool {
-    credential.is_some_and(CredentialContext::is_sandbox_agent)
+pub fn is_agent(credential: Option<&CredentialView>) -> bool {
+    credential.is_some_and(CredentialView::is_sandbox_agent)
 }
 
 /// Whether `caller` may be answered about `app` at all. A sandbox agent token
@@ -66,8 +64,11 @@ pub fn holds_staging(caller: &contracts_authz::Caller, app: &apps::Model) -> boo
 
 /// The minter behind a sandbox agent token, read now. `Ok(None)` when no such
 /// user exists any more.
-pub async fn fresh_user(identity: &Identity) -> Result<Option<AuthenticatedUser>, OxyError> {
-    UserService::find_user_by_identity(oxy_platform::db::establish_connection, identity).await
+pub async fn fresh_user(
+    authn: &dyn RequestAuthenticator,
+    identity: &Identity,
+) -> Result<Option<UserRow>, UserLookupError> {
+    authn.user_by_identity(identity).await
 }
 
 /// [`resolve_app_role`] for a call that knows **which environment** it is
@@ -175,6 +176,10 @@ mod tests {
         assert!(admits_app(&person, &app(Uuid::from_u128(9), ORG)));
         assert!(!is_agent(None));
         let credential = fixture::credential(Uuid::from_u128(0x70), ORG, APP, WORKSPACE);
-        assert!(is_agent(Some(&credential)));
+        let view = CredentialView {
+            token_id: credential.token_id,
+            parts: oxy_auth::credential_parts(&credential),
+        };
+        assert!(is_agent(Some(&view)));
     }
 }

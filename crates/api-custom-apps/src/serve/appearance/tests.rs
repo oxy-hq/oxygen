@@ -54,7 +54,9 @@ fn user(email: Option<&str>) -> oxy_auth::types::AuthenticatedUser {
 
 #[test]
 fn a_member_carries_a_mode_and_a_crew_sign_in_does_not() {
-    assert!(super::has_mode(&user(Some("sam@example.com"))));
+    assert!(super::has_mode(
+        user(Some("sam@example.com")).email.as_deref()
+    ));
     // A frontline worker has no mailbox and no Oxygen account.
-    assert!(!super::has_mode(&user(None)));
+    assert!(!super::has_mode(user(None).email.as_deref()));
 }

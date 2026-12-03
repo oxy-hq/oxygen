@@ -71,10 +71,11 @@ pub fn parse_body(body: &Value) -> Result<ColorMode, &'static str> {
         .ok_or("send { \"mode\": \"light\" | \"dark\" | \"system\" }")
 }
 
-/// Whether a signed-in identity has an Oxygen account that carries a mode. A
-/// frontline worker (no mailbox, `email` is `None`) does not.
-pub fn has_mode(user: &oxy_auth::types::AuthenticatedUser) -> bool {
-    user.email.is_some()
+/// Whether a signed-in identity, by its address, has an Oxygen account that
+/// carries a mode. A frontline worker (no mailbox, `email` is `None`) does not.
+/// Takes the address, so the `/api` user and the gate's user both ask it.
+pub fn has_mode(email: Option<&str>) -> bool {
+    email.is_some()
 }
 
 #[cfg(test)]

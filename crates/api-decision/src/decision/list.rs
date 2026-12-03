@@ -19,7 +19,7 @@ use oxy_app_core::decision_ports::DecisionApps;
 use std::collections::BTreeMap;
 
 use entity::{decision_definitions, decision_runs};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::Principal;
 use oxy_server_authz::Caller;
 use sea_orm::sea_query::{Condition, Expr};
 use sea_orm::{
@@ -385,7 +385,7 @@ fn visible_runs(visible: Visible, workspace_id: Uuid, decision: Option<&str>) ->
 /// What the list route answers, for `user` in `org_id`.
 pub async fn list_runs(
     db: &DatabaseConnection,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     (org_id, workspace_id): (Uuid, Uuid),
     q: ListQuery,
     places: &dyn EntityPlaces,

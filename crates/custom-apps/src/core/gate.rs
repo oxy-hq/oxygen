@@ -46,21 +46,17 @@
 //!
 //! The staging pin is per request by design.
 
-use contracts_authz::AuthzEnforcer;
+use contracts_authz::{RequestAuthenticator, UserLookupError, UserRow};
 use entity::prelude::Workspaces;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::types::{AuthenticatedUser, Identity};
-use oxy_auth::user::UserService;
+use oxy_authz::Identity;
 use oxy_platform::db::DbFailure;
-use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, EntityTrait};
-use std::sync::Arc;
 use tracing::error;
 use uuid::Uuid;
 
-use crate::auth::{is_org_member, is_oxy_locked_down, user_cache_key};
+use crate::auth::{is_active_frontline, is_org_member, is_oxy_locked_down, user_cache_key};
 use crate::cache::{cached_model_term, cached_user, remember_model_term, set_cached_user};
+pub use crate::gate_user::{GateAuth, GateUser};
 use crate::staging_pin::PinNotReady;
 
 /// Resolved context produced by the gate chain. The handler unpacks whichever
@@ -70,9 +66,10 @@ use crate::staging_pin::PinNotReady;
 /// `oxy-app` adds `build_project_context` to it (a method that returns
 /// `OxyProjectContext`, which lives above this crate).
 pub struct CustomAppContext {
-    /// Authenticated user (id, email, name, status). Derived from the
-    /// subject of the project-scoped app token during the gate chain.
-    pub user: AuthenticatedUser,
+    /// Authenticated user (id, email, name, status), with the credential the
+    /// request arrived with. Derived from the subject of the project-scoped
+    /// app token during the gate chain.
+    pub user: GateUser,
     /// Project UUID (= workspace id) the request is scoped to.
     pub project_id: Uuid,
     /// Workspace row resolved from `project_id`.
@@ -287,14 +284,15 @@ impl GateError {
 /// cache, and on a production request the staging pin is answered from the
 /// headers alone.
 ///
-/// `authz` is the enforcer the request's caller is built with, which the
-/// surface supplies (`ServerAuthz` in the server).
+/// `auth` is what the request is authenticated through and its caller built
+/// with, which the surface supplies (`ServerAuthz` and app-core's
+/// `PlatformAuthenticator` in the server).
 pub async fn check_custom_app_gates(
     headers: &http::HeaderMap,
     project_id: Uuid,
-    authz: Arc<dyn AuthzEnforcer>,
+    auth: GateAuth,
 ) -> Result<CustomAppContext, GateError> {
-    gates(headers, project_id, Readers::Workspace, authz).await
+    gates(headers, project_id, Readers::Workspace, auth).await
 }
 
 /// Who a data-plane endpoint admits.
@@ -322,9 +320,9 @@ enum Readers {
 pub async fn check_custom_app_read_gates(
     headers: &http::HeaderMap,
     project_id: Uuid,
-    authz: Arc<dyn AuthzEnforcer>,
+    auth: GateAuth,
 ) -> Result<CustomAppContext, GateError> {
-    gates(headers, project_id, Readers::WorkspaceAndChecker, authz).await
+    gates(headers, project_id, Readers::WorkspaceAndChecker, auth).await
 }
 
 /// Whether the platform checker may make this read: an app of this workspace,
@@ -353,7 +351,7 @@ async fn gates(
     headers: &http::HeaderMap,
     project_id: Uuid,
     readers: Readers,
-    authz: Arc<dyn AuthzEnforcer>,
+    auth: GateAuth,
 ) -> Result<CustomAppContext, GateError> {
     // ── 0. Sentry, barrier 2: this request is a custom app's ──────────
     //
@@ -379,14 +377,17 @@ async fn gates(
     //
     // With the credential: an API token's grants and standing flags decide the
     // access check below exactly as they do on `/api`.
-    let (identity, credential) =
-        match BuiltInAuthenticator::new(oxy_authz::SandboxAgent::Refuse, crate::auth_platform())
-            .authenticate_with_credential(headers)
-            .await
-        {
-            Ok(authenticated) => authenticated,
-            Err(_) => return Err(GateError::AuthenticationRequired),
-        };
+    let contracts_authz::Authenticated {
+        identity,
+        credential,
+    } = match auth
+        .authn
+        .authenticate(headers, oxy_authz::SandboxAgent::Refuse)
+        .await
+    {
+        Ok(authenticated) => authenticated,
+        Err(_) => return Err(GateError::AuthenticationRequired),
+    };
 
     // ── 2. Origin allowlist ───────────────────────────────────────────
     if !oxy_shared::origin::is_allowed_origin(headers) {
@@ -397,10 +398,10 @@ async fn gates(
     // ── 3. User lookup, through the 60 s user cache ───────────────────
     // Attached AFTER the cache: the cached row is the user, never the
     // credential one request happened to arrive with.
-    let user = gate_user(&identity).await?.with_credential(credential);
+    let user = GateUser::new(gate_user(&*auth.authn, &identity).await?, credential);
     // The request's caller, from what authentication projected: the user with
     // the credential just attached, as `Caller::from_user` built it.
-    let caller = contracts_authz::Caller::from_parts(oxy_auth::caller_parts(&user, None), authz);
+    let caller = user.caller(auth.authz);
 
     // ── 4. DB connection ──────────────────────────────────────────────
     // No `DbErr` to classify — failing to build the pool at all is unreachable
@@ -459,13 +460,15 @@ async fn gates(
 /// keeps (`auth::user_cache_key` — the id, or the address only
 /// for a provider identity naming nobody yet). A miss is loaded and cached;
 /// a credential naming nobody is `401`, never cached.
-pub async fn gate_user(identity: &Identity) -> Result<AuthenticatedUser, GateError> {
+pub async fn gate_user(
+    authn: &dyn RequestAuthenticator,
+    identity: &Identity,
+) -> Result<UserRow, GateError> {
     let cache_key = user_cache_key(identity);
     if let Some(user) = cached_user(&cache_key) {
         return Ok(user);
     }
-    match UserService::find_user_by_identity(oxy_platform::db::establish_connection, identity).await
-    {
+    match authn.user_by_identity(identity).await {
         Ok(Some(user)) => {
             set_cached_user(cache_key, user.clone());
             Ok(user)
@@ -678,10 +681,10 @@ async fn model_term(
 /// is a string wearing a variant, so read the variant. `Database` is
 /// `establish_connection` failing to build the pool at all — the lookup's first
 /// call — so it gets the same verdict step 4 states for that failure.
-fn user_lookup_failure_code(e: &OxyError) -> &'static str {
+fn user_lookup_failure_code(e: &UserLookupError) -> &'static str {
     match e {
-        OxyError::DatabaseUnreachable(_) | OxyError::Database(_) => DbFailure::Unreachable.code(),
-        _ => DbFailure::Query.code(),
+        UserLookupError::Unreachable(_) => DbFailure::Unreachable.code(),
+        UserLookupError::Query(_) => DbFailure::Query.code(),
     }
 }
 
@@ -718,7 +721,7 @@ pub async fn frontline_worker_with_app_grant(
 ) -> bool {
     // Standing first: it is one indexed lookup and most callers are not
     // frontline, so this short-circuits the join for every ordinary request.
-    match oxy_auth::frontline::is_active_frontline(db, org_id, user_id).await {
+    match is_active_frontline(db, org_id, user_id).await {
         Ok(true) => {}
         _ => return false,
     }
@@ -755,21 +758,17 @@ pub async fn frontline_worker_with_app_grant(
 mod tests {
     use super::*;
 
-    /// `establish_connection` failing to build the pool arrives as `Database`,
-    /// and `find_user_by_identity` calls it first — that is a connect failure,
-    /// the same verdict step 4 states, not a bad query.
+    /// The port's two lookup failures are the gate's two codes. Which
+    /// `OxyError` is which is the adapter's (`oxy_app_core::gate_authn`), pinned
+    /// there.
     #[test]
-    fn a_pool_that_cannot_be_built_reads_as_unreachable() {
+    fn a_lookup_failure_keeps_its_code() {
         assert_eq!(
-            user_lookup_failure_code(&OxyError::Database("pool timed out".into())),
+            user_lookup_failure_code(&UserLookupError::Unreachable("reset".into())),
             DbFailure::Unreachable.code()
         );
         assert_eq!(
-            user_lookup_failure_code(&OxyError::DatabaseUnreachable("reset".into())),
-            DbFailure::Unreachable.code()
-        );
-        assert_eq!(
-            user_lookup_failure_code(&OxyError::DBError("syntax error".into())),
+            user_lookup_failure_code(&UserLookupError::Query("syntax error".into())),
             DbFailure::Query.code()
         );
     }
@@ -855,7 +854,16 @@ mod tests {
             default_branch_attempted_at: None,
         };
         CustomAppContext {
-            user: oxy_app_core::agent_fixture::user(None),
+            user: GateUser::new(
+                UserRow {
+                    id: Uuid::from_u128(0x5B00),
+                    email: Some("minter@oxy.tech".into()),
+                    name: "Minter".into(),
+                    picture: None,
+                    status: entity::users::UserStatus::Active,
+                },
+                None,
+            ),
             project_id: workspace.id,
             org_id: workspace.org_id.unwrap(),
             workspace,

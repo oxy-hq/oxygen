@@ -31,7 +31,7 @@
 use chrono::{DateTime, Utc};
 use entity::app_environments;
 use oxy_shared::custom_app_environment::AppEnvironment;
-use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 /// When the sandbox `environment` of `app_id` that `token` created came to
@@ -44,8 +44,16 @@ use uuid::Uuid;
 /// For **staging** it is when the token was granted the app's staging, read
 /// from that grant's row; `None` for a token that holds none. Production has
 /// no start for any token.
-pub async fn own_since<C: ConnectionTrait>(
-    db: &C,
+///
+/// The staging grant is the token's own, read through [`TokenFacts`]
+/// (`oxy-auth`'s token store, domain CA5).
+///
+/// [`TokenFacts`]: contracts_authz::TokenFacts
+pub async fn own_since(
+    (db, tokens): (
+        &sea_orm::DatabaseConnection,
+        &dyn contracts_authz::TokenFacts,
+    ),
     app_id: Uuid,
     environment: &AppEnvironment,
     token: Uuid,
@@ -53,7 +61,7 @@ pub async fn own_since<C: ConnectionTrait>(
     match environment {
         AppEnvironment::Production => return Ok(None),
         AppEnvironment::Staging => {
-            return oxy_auth::token::sandbox::staging_since(db, token, app_id).await;
+            return tokens.staging_since(db, token, app_id).await;
         }
         AppEnvironment::Dev { .. } => {}
     }

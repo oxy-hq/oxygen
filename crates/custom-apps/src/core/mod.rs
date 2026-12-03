@@ -35,6 +35,7 @@ pub mod events;
 pub mod function_runs;
 pub mod function_trigger;
 pub mod gate;
+pub mod gate_user;
 pub mod manifest;
 pub mod non_production;
 pub mod oltp_changes;

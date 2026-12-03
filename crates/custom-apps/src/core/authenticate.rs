@@ -98,21 +98,21 @@ pub struct AuthOutcome {
 /// this function and refuse it, which is why the answer is an argument and not
 /// a property of the function (sandbox agent credential design §3.1).
 ///
-/// `authz` is the enforcer [`AuthOutcome::caller`] is built with, which the
-/// surface supplies (`ServerAuthz` in the server).
+/// `auth` is what the request is authenticated through and
+/// [`AuthOutcome::caller`] built with, which the surface supplies.
 pub async fn authenticate_and_authorize(
     headers: &http::HeaderMap,
     org_slug: &str,
     app_slug: &str,
     sandbox_agent: oxy_authz::SandboxAgent,
-    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    auth: crate::gate_user::GateAuth,
 ) -> Result<AuthOutcome, http::StatusCode> {
     let request = crate::resolve::resolve_app_request(
         headers,
         (org_slug, app_slug),
         sandbox_agent,
         &oxy_shared::custom_app_environment::AppEnvironment::Production,
-        authz,
+        auth,
     )
     .await
     .map_err(|refusal| refusal.status())?;

@@ -111,7 +111,7 @@ pub async fn authorize(
         (ctx.org_slug.as_str(), ctx.app_slug.as_str()),
         SandboxAgent::Refuse,
         &AppEnvironment::Production,
-        oxy_server_authz::enforcer(),
+        crate::gate_auth(),
     )
     .await
     {

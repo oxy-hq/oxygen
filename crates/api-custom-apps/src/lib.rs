@@ -160,9 +160,9 @@ pub mod custom_apps_auth {
     pub use oxy_custom_apps::auth::*;
     pub use oxy_custom_apps::authenticate::*;
 
-    /// `oxy_custom_apps::authenticate::authenticate_and_authorize`, with the
-    /// server's enforcer (`oxy_server_authz::enforcer()`, the `ServerAuthz`
-    /// `AppState.authz` holds) for the outcome's caller. Shadows the glob.
+    /// `oxy_custom_apps::authenticate::authenticate_and_authorize`, through
+    /// [`crate::gate_auth`] (the server's enforcer for the outcome's caller,
+    /// and oxy-auth's authenticator). Shadows the glob.
     pub async fn authenticate_and_authorize(
         headers: &axum::http::HeaderMap,
         org_slug: &str,
@@ -174,7 +174,7 @@ pub mod custom_apps_auth {
             org_slug,
             app_slug,
             sandbox_agent,
-            oxy_server_authz::enforcer(),
+            crate::gate_auth(),
         )
         .await
     }
@@ -848,4 +848,15 @@ pub(crate) use oxy_app_core::agent_fixture as custom_apps_agent_fixture;
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).
 pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
     oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
+}
+
+/// What the custom-app gate and resolver authenticate through (domain CA5):
+/// the server's enforcer (`oxy_server_authz::enforcer()`, the `ServerAuthz`
+/// `AppState.authz` holds) and oxy-auth's authenticator over this process's
+/// platform. Public so the server's tests run the gate as the routes do.
+pub fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
+    oxy_custom_apps::gate::GateAuth {
+        authz: oxy_server_authz::enforcer(),
+        authn: oxy_app_core::gate_authn::request_authenticator(),
+    }
 }

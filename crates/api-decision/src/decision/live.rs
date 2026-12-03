@@ -11,7 +11,7 @@
 use std::collections::BTreeSet;
 
 use entity::apps;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::RequestPrincipal;
 use oxy_decision::DecisionSpec;
 use oxy_decision_wire::listing::{Listing, owner_of};
 use oxy_oltp::decision_live::{self, LiveError, LiveKind, LiveValue};
@@ -330,7 +330,7 @@ pub(super) fn internal(what: &str, e: String) -> StartError {
 pub struct Writer<'a> {
     pub org_id: Uuid,
     pub workspace_id: Uuid,
-    pub user: &'a AuthenticatedUser,
+    pub user: &'a RequestPrincipal,
     pub ports: &'a oxy_app_core::decision_ports::DecisionPorts,
 }
 

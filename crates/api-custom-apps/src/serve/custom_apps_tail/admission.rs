@@ -203,7 +203,14 @@ async fn agent_environment(
     let Some(token) = caller.sandbox_agent().map(|reach| reach.token_id) else {
         return Err(not_found());
     };
-    match own_since(db, app.id, &environment, token).await {
+    match own_since(
+        (db, &oxy_app_core::gate_authn::TokenGrantFacts),
+        app.id,
+        &environment,
+        token,
+    )
+    .await
+    {
         Ok(Some(since)) => Ok((environment, Some(since))),
         _ => Err(not_found()),
     }

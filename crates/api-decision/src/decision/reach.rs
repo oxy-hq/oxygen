@@ -34,6 +34,7 @@ use async_trait::async_trait;
 use entity::{apps, decision_runs};
 use oxy_airlayer_compat::BoundView;
 use oxy_app_core::operating_graph::reach::Reach;
+use oxy_authz::Principal;
 use oxy_decision::spec::EntitiesSpec;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::Value;
@@ -162,7 +163,7 @@ impl EntityPlaces for SemanticEntityPlaces {
 pub async fn entity_scope(
     db: &DatabaseConnection,
     org_id: Uuid,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &impl Principal,
     run: &decision_runs::Model,
     places: &dyn EntityPlaces,
 ) -> Result<EntityScope, String> {
@@ -176,7 +177,7 @@ async fn caller_reach(
     apps: &dyn oxy_app_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     org_id: Uuid,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &impl Principal,
     run: &decision_runs::Model,
 ) -> Result<Reach, String> {
     let app_id = match run.app_slug.as_deref() {
@@ -229,7 +230,7 @@ pub(super) async fn scope_for(
 /// view (status, progress, error) is still answered.
 pub async fn scope_view(
     db: &DatabaseConnection,
-    (org_id, user): (Uuid, &oxy_auth::types::AuthenticatedUser),
+    (org_id, user): (Uuid, &impl Principal),
     run: &decision_runs::Model,
     view: &mut RunView,
     places: &dyn EntityPlaces,
@@ -480,14 +481,14 @@ pub(crate) async fn reach_for_viewer(
     apps: &dyn oxy_app_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     org_id: Uuid,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &impl Principal,
     (project_id, app_id): (Uuid, Option<Uuid>),
 ) -> Reach {
     use oxy_app_core::operating_graph::reach::{Caller, held_by, reach_of};
     let viewer = oxy_server_authz::Caller::from_user(user);
     let (standing, held) = tokio::join!(
         apps.viewer_standing(db, org_id, viewer.as_contract(), project_id, app_id),
-        held_by(db, org_id, user.id),
+        held_by(db, org_id, user.user_id()),
     );
     match held {
         Ok(held) => reach_of(

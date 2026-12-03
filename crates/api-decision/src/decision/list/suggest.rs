@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use entity::{decision_run_candidates, decision_runs};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::Principal;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde::Serialize;
@@ -96,15 +96,15 @@ type ScopeKey = (Option<String>, Uuid, String);
 
 /// The caller's scopes over a page of runs, resolved once per `(app, revision, decision)`:
 /// the reach depends on the app, the entities' binding on the decision at its revision.
-struct Scopes<'a> {
+struct Scopes<'a, P: Principal> {
     db: &'a DatabaseConnection,
     org_id: Uuid,
-    user: &'a AuthenticatedUser,
+    user: &'a P,
     places: &'a dyn EntityPlaces,
     seen: BTreeMap<ScopeKey, Option<EntityScope>>,
 }
 
-impl Scopes<'_> {
+impl<P: Principal> Scopes<'_, P> {
     /// `None` when the scope cannot be told: the suggestion is then withheld.
     async fn of(&mut self, run: &decision_runs::Model) -> Option<EntityScope> {
         let key = (
@@ -175,7 +175,7 @@ fn item(r: decision_runs::Model, candidates: u64) -> RunListItem {
 pub(super) async fn items(
     db: &DatabaseConnection,
     org_id: Uuid,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     rows: Vec<decision_runs::Model>,
     places: &dyn EntityPlaces,
 ) -> Result<Vec<RunListItem>, ListError> {

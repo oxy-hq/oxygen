@@ -41,13 +41,13 @@ const DOORS: &[Door] = &[
         needle: "Caller::from_parts(",
         what: "builds an authorization caller from parts",
         allowed: &[
-            // The custom-app data-plane gate (`gates`): it authenticates the
-            // request itself, so it builds the request's caller from
-            // `oxy_auth::caller_parts` with the surface's enforcer (C3b-2).
-            "../custom-apps/src/core/gate.rs",
-            // The custom-app serve resolver (`resolve`), for the same reason:
-            // the bundle path and every app-keyed surface authenticate here.
-            "../custom-apps/src/core/resolve.rs",
+            // The custom-app gate's user (`GateUser::caller`): the data-plane
+            // gate and the serve resolver authenticate the request themselves,
+            // through `contracts_authz::RequestAuthenticator`, so they build
+            // the request's caller from the user's `caller_parts` (the
+            // credential's projection with the user row) and the surface's
+            // enforcer (C3b-2, domain CA5).
+            "../custom-apps/src/core/gate_user.rs",
             // `oxy_server_authz::Caller::of`: the request's caller, from
             // `oxy_auth::caller_parts`.
             "../server-authz/src/caller.rs",
@@ -77,9 +77,16 @@ const DOORS: &[Door] = &[
             // and `RequestPrincipal`, which holds the projection
             // authentication attached (domain S5).
             "../authz/src/principal/request_principal.rs",
+            // The kernel authentication port, which carries a credential's
+            // projection (`oxy_auth::credential_parts`) to a domain that
+            // authenticates itself (domain CA5).
+            "../contracts-authz/src/authn.rs",
             // `from_parts` and `without_credential`, and the C2 re-export.
             "../contracts-authz/src/caller.rs",
             "../contracts-authz/src/lib.rs",
+            // The custom-app gate's user: the port's projection with the row
+            // read after the user cache (domain CA5).
+            "../custom-apps/src/core/gate_user.rs",
         ],
     },
     Door {
@@ -91,6 +98,10 @@ const DOORS: &[Door] = &[
             "../auth/src/caller_parts.rs",
             // Its definition's own tests.
             "../authz/src/principal/request_principal.rs",
+            // The custom-app gate's user, which holds the principal of the
+            // credential the gate authenticated and the user row it read
+            // (domain CA5).
+            "../custom-apps/src/core/gate_user.rs",
         ],
     },
     Door {

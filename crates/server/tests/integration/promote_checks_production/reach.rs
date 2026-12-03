@@ -142,7 +142,7 @@ async fn assert_the_apps_two_reads_pass(agent: &Agent, app_id: &str, workspace: 
     let read = check_custom_app_read_gates(
         &data_headers(agent.app.id, &[]),
         workspace,
-        oxy_server_authz::enforcer(),
+        oxy_api_custom_apps::gate_auth(),
     )
     .await;
     let ctx = read.unwrap_or_else(|e| panic!("production's read: {}", e.message()));
@@ -163,14 +163,14 @@ async fn assert_every_other_data_door_refuses_it(agent: &Agent, app_id: &str, wo
     assert_ne!(status, StatusCode::BAD_REQUEST, "another workspace's data");
     let sandbox = data_headers(agent.app.id, &[("x-oxy-app-env", "dev-a1")]);
     assert!(
-        check_custom_app_read_gates(&sandbox, workspace, oxy_server_authz::enforcer())
+        check_custom_app_read_gates(&sandbox, workspace, oxy_api_custom_apps::gate_auth())
             .await
             .is_err()
     );
     let other_door = check_custom_app_gates(
         &data_headers(agent.app.id, &[]),
         workspace,
-        oxy_server_authz::enforcer(),
+        oxy_api_custom_apps::gate_auth(),
     )
     .await;
     assert_eq!(other_door.err().map(|e| e.status()), Some(403));

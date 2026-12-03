@@ -44,6 +44,7 @@
 //! framework", for that type alone).
 
 mod assume;
+pub mod authn;
 mod caller;
 mod enforcer;
 mod enforcer_handle;
@@ -56,6 +57,10 @@ mod role_cap;
 pub mod workspace_role;
 
 pub use assume::ActingAs;
+pub use authn::{
+    AuthRefused, Authenticated, CredentialView, RequestAuthenticator, TokenFacts, UserLookupError,
+    UserRow,
+};
 pub use caller::Caller;
 pub use enforcer::{AuthzEnforcer, Enforce};
 pub use error::AuthzError;

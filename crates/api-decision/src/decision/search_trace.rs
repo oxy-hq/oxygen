@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use entity::{decision_run_candidates, decision_run_scenario_metrics, decision_runs};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::Principal;
 use oxy_decision::BatchTotals;
 use oxy_decision::DecisionSpec;
 use oxy_decision::search::{Candidate, SearchTrace, search_trace, searched_per_entity};
@@ -92,7 +92,7 @@ pub struct EntryView {
 pub async fn traced(
     db: &DatabaseConnection,
     org_id: Uuid,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     run: &decision_runs::Model,
     places: &dyn EntityPlaces,
 ) -> Result<TraceView, TraceError> {

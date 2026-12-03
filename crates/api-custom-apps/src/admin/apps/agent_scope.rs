@@ -93,11 +93,16 @@ pub(crate) async fn instance_since(
     let Some(token) = token_of(user) else {
         return Ok(None);
     };
-    own_since(db, app.id, environment, token)
-        .await
-        .map_err(|e| ScopeError::internal("sandbox lookup failed", e))?
-        .map(Some)
-        .ok_or_else(not_found)
+    own_since(
+        (db, &oxy_app_core::gate_authn::TokenGrantFacts),
+        app.id,
+        environment,
+        token,
+    )
+    .await
+    .map_err(|e| ScopeError::internal("sandbox lookup failed", e))?
+    .map(Some)
+    .ok_or_else(not_found)
 }
 
 /// [`instance_since`] for an environment read off a stored row.

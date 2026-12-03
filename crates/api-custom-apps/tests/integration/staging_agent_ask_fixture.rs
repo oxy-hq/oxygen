@@ -76,6 +76,23 @@ pub(crate) fn guest(t: &Tenant) -> AuthenticatedUser {
     }
 }
 
+/// [`guest`] as the custom-app gate admits them: the row, with no credential
+/// (a session), the user the ask's scope reads (domain CA5).
+#[allow(dead_code)] // Each including group uses its own subset.
+pub(crate) fn gate_guest(t: &Tenant) -> oxy_custom_apps::gate::GateUser {
+    let user = guest(t);
+    oxy_custom_apps::gate::GateUser::new(
+        contracts_authz::UserRow {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            picture: user.picture,
+            status: user.status,
+        },
+        None,
+    )
+}
+
 pub(crate) fn on_host(host: &str) -> HeaderMap {
     let mut h = HeaderMap::new();
     h.insert("host", HeaderValue::from_str(host).unwrap());

@@ -36,19 +36,13 @@
 //! answers `no_store_404` and records a 403 against the app for the SLI;
 //! `authenticate_and_authorize` maps the same refusals to bare statuses.
 
-use contracts_authz::{AuthzEnforcer, Caller};
+use contracts_authz::{AuthRefused, Caller, CredentialView, RequestAuthenticator, UserRow};
 use entity::prelude::{Apps, Organizations};
 use entity::{apps, organizations};
 use http::HeaderMap;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::{AuthenticatedUser, Identity};
-use oxy_auth::user::UserService;
-use oxy_authz::SandboxAgent;
+use oxy_authz::{Identity, SandboxAgent};
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
-use std::sync::Arc;
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -60,11 +54,12 @@ use crate::cache::{
     ResolvedApp, cached_app_resolution, cached_user, set_cached_app_resolution, set_cached_user,
 };
 use crate::env_resolve::{EnvironmentBuilds, load_environment_builds, may_open_environment};
+use crate::gate_user::{GateAuth, GateUser};
 
 /// A request resolved to the app it addresses and the caller who may open it.
 pub struct AppRequest {
     /// The user, with the credential the request arrived with attached.
-    pub user: AuthenticatedUser,
+    pub user: GateUser,
     pub caller: Caller,
     pub org: organizations::Model,
     pub app: apps::Model,
@@ -151,21 +146,22 @@ enum Door {
 /// `sandbox_agent` is the surface's answer to a sandbox agent token: `/fn`
 /// admits one, the bundle path and the operator surfaces refuse it.
 ///
-/// `authz` is the enforcer the request's caller ([`AppRequest::caller`]) is
-/// built with, which the surface supplies (`ServerAuthz` in the server).
+/// `auth` is what the request is authenticated through and its caller
+/// ([`AppRequest::caller`]) built with, which the surface supplies
+/// (`ServerAuthz` and app-core's `PlatformAuthenticator` in the server).
 pub async fn resolve_app_request(
     headers: &HeaderMap,
     (org_slug, app_slug): (&str, &str),
     sandbox_agent: SandboxAgent,
     environment: &AppEnvironment,
-    authz: Arc<dyn AuthzEnforcer>,
+    auth: GateAuth,
 ) -> Result<AppRequest, Refusal> {
     resolve(
         headers,
         (org_slug, app_slug),
         sandbox_agent,
         (environment, Door::Surface),
-        authz,
+        auth,
     )
     .await
 }
@@ -181,14 +177,14 @@ pub async fn resolve_page_request(
     (org_slug, app_slug): (&str, &str),
     sandbox_agent: SandboxAgent,
     environment: &AppEnvironment,
-    authz: Arc<dyn AuthzEnforcer>,
+    auth: GateAuth,
 ) -> Result<AppRequest, Refusal> {
     resolve(
         headers,
         (org_slug, app_slug),
         sandbox_agent,
         (environment, Door::Page),
-        authz,
+        auth,
     )
     .await
 }
@@ -198,13 +194,13 @@ async fn resolve(
     (org_slug, app_slug): (&str, &str),
     sandbox_agent: SandboxAgent,
     (environment, door): (&AppEnvironment, Door),
-    authz: Arc<dyn AuthzEnforcer>,
+    auth: GateAuth,
 ) -> Result<AppRequest, Refusal> {
-    let (identity, credential) = authenticate(headers, sandbox_agent).await?;
-    let user = principal(&identity, credential).await?;
+    let (identity, credential) = authenticate(&*auth.authn, headers, sandbox_agent).await?;
+    let user = principal(&*auth.authn, &identity, credential).await?;
     // The request's caller, from what authentication projected: the user
     // with the credential `principal` attached, as `Caller::from_user` built it.
-    let caller = Caller::from_parts(oxy_auth::caller_parts(&user, None), authz);
+    let caller: Caller = user.caller(auth.authz);
 
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("DB connection failed serving custom app {org_slug}/{app_slug}: {e}");
@@ -258,17 +254,19 @@ async fn resolve(
 
 /// Step 1: the credential, before any database read.
 async fn authenticate(
+    authn: &dyn RequestAuthenticator,
     headers: &HeaderMap,
     sandbox_agent: SandboxAgent,
-) -> Result<(Identity, Option<CredentialContext>), Refusal> {
-    BuiltInAuthenticator::new(sandbox_agent, crate::auth_platform())
-        .authenticate_with_credential(headers)
+) -> Result<(Identity, Option<CredentialView>), Refusal> {
+    authn
+        .authenticate(headers, sandbox_agent)
         .instrument(tracing::info_span!(
             target: "custom_apps_serve",
             "custom_app_authenticate"
         ))
         .await
-        .map_err(|e| Refusal::Unauthenticated(e.to_string()))
+        .map(|found| (found.identity, found.credential))
+        .map_err(|AuthRefused(message)| Refusal::Unauthenticated(message))
 }
 
 /// Step 2: the user the credential names, through the 60 s cache — except
@@ -276,14 +274,15 @@ async fn authenticate(
 /// The credential is attached AFTER the cache: the cached row is the user,
 /// never the credential one request happened to arrive with.
 async fn principal(
+    authn: &dyn RequestAuthenticator,
     identity: &Identity,
-    credential: Option<CredentialContext>,
-) -> Result<AuthenticatedUser, Refusal> {
+    credential: Option<CredentialView>,
+) -> Result<GateUser, Refusal> {
     crate::usage_probe::seen(credential.as_ref().map(|c| c.token_id));
     let user = if agent::is_agent(credential.as_ref()) {
         // Boxed, so the token's branch adds a pointer to this future, which
         // the function route awaits inline.
-        Box::pin(agent::fresh_user(identity))
+        Box::pin(agent::fresh_user(authn, identity))
             .await
             .map_err(|e| {
                 tracing::error!("user lookup failed: {e}");
@@ -291,17 +290,21 @@ async fn principal(
             })?
             .ok_or(Refusal::UnknownUser)?
     } else {
-        cached_or_loaded_user(identity).await?
+        cached_or_loaded_user(authn, identity).await?
     };
-    Ok(user.with_credential(credential))
+    Ok(GateUser::new(user, credential))
 }
 
-async fn cached_or_loaded_user(identity: &Identity) -> Result<AuthenticatedUser, Refusal> {
+async fn cached_or_loaded_user(
+    authn: &dyn RequestAuthenticator,
+    identity: &Identity,
+) -> Result<UserRow, Refusal> {
     let cache_key = user_cache_key(identity);
     if let Some(user) = cached_user(&cache_key) {
         return Ok(user);
     }
-    let user = UserService::find_user_by_identity(establish_connection, identity)
+    let user = authn
+        .user_by_identity(identity)
         .instrument(tracing::info_span!(
             target: "custom_apps_serve",
             "custom_app_user_lookup"

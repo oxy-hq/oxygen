@@ -28,12 +28,12 @@
 //! resolver. This module holds the decisions it composes.
 
 use entity::prelude::{
-    AppAdmins, AppMembers, AppTeamGrants, Apps, OrgMembers, OrgTeamMembers, OrgTeams,
-    PartnerGrants, WorkspaceOxyLockdown,
+    AppAdmins, AppMembers, AppTeamGrants, Apps, OrgFrontlineMembers, OrgMembers, OrgTeamMembers,
+    OrgTeams, PartnerGrants, WorkspaceOxyLockdown,
 };
 use entity::{
-    app_admins, app_members, app_team_grants, apps, org_members, org_team_members, org_teams,
-    partner_grants, workspace_oxy_lockdown,
+    app_admins, app_members, app_team_grants, apps, org_frontline_members, org_members,
+    org_team_members, org_teams, partner_grants, workspace_oxy_lockdown,
 };
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
@@ -247,9 +247,7 @@ pub async fn shipped_app_access(
         // a primary-key read on `org_frontline_members`, false for everyone who
         // is not a worker, so the grant lookup runs only for the crew.
         member
-            || (oxy_auth::frontline::is_active_frontline(db, app.org_id, user_id)
-                .await
-                .map_err(|e| DbErr::Custom(e.to_string()))?
+            || (is_active_frontline(db, app.org_id, user_id).await?
                 && has_app_grant(db, user_id, app.id).await?)
     } else {
         false
@@ -577,6 +575,22 @@ pub async fn is_org_member(
         .map(|opt| opt.is_some())
 }
 
+/// Whether `user_id` is an **active frontline worker** of `org_id`: their
+/// `org_frontline_members` row exists and is active. A primary-key read,
+/// false for everyone who is not a worker. A membership fact like
+/// [`is_org_member`], read here as it is; `oxy_auth::frontline` states the
+/// same query for the PIN sign-in (domain CA5).
+pub async fn is_active_frontline(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<bool, DbErr> {
+    Ok(OrgFrontlineMembers::find_by_id((org_id, user_id))
+        .one(db)
+        .await?
+        .is_some_and(|s| s.status == org_frontline_members::STATUS_ACTIVE))
+}
+
 /// Whether this workspace has **locked Oxy staff out**. A row in
 /// `workspace_oxy_lockdown` is the toggle.
 ///
@@ -629,7 +643,7 @@ pub async fn load_app_by_slugs(
 ///
 /// A provider identity (Google, Okta, magic link) has no id yet and one real
 /// address, so the address is the right key there and stays so.
-pub fn user_cache_key(identity: &oxy_auth::types::Identity) -> String {
+pub fn user_cache_key(identity: &oxy_authz::Identity) -> String {
     match identity.user_id {
         Some(id) => id.to_string(),
         None => identity.email.to_ascii_lowercase(),
@@ -824,7 +838,7 @@ mod tests {
 #[cfg(test)]
 mod user_cache_key_tests {
     use super::user_cache_key;
-    use oxy_auth::types::Identity;
+    use oxy_authz::Identity;
     use uuid::Uuid;
 
     fn session(user_id: Uuid, email: &str) -> Identity {

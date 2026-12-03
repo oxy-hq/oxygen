@@ -206,7 +206,7 @@ async fn owning_org(ctx: &CustomAppContext) -> Result<entity::organizations::Mod
 /// skipped for a frontline worker. A failed read leaves the field out rather
 /// than costing the bundle its chrome over a display preference.
 async fn viewer_mode(ctx: &CustomAppContext) -> Option<Option<&'static str>> {
-    if !crate::appearance::has_mode(&ctx.user) {
+    if !crate::appearance::has_mode(ctx.user.email.as_deref()) {
         return None;
     }
     match crate::appearance::store::load(&ctx.db, ctx.user.id).await {

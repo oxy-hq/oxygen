@@ -39,7 +39,7 @@ pub async fn check_custom_app_gates(
     headers: &HeaderMap,
     project_id: Uuid,
 ) -> Result<CustomAppContext, Response> {
-    oxy_custom_apps::gate::check_custom_app_gates(headers, project_id, oxy_server_authz::enforcer())
+    oxy_custom_apps::gate::check_custom_app_gates(headers, project_id, crate::gate_auth())
         .await
         .map_err(|e| gate_error_response(&e))
 }
@@ -52,13 +52,9 @@ pub async fn check_custom_app_read_gates(
     headers: &HeaderMap,
     project_id: Uuid,
 ) -> Result<CustomAppContext, Response> {
-    oxy_custom_apps::gate::check_custom_app_read_gates(
-        headers,
-        project_id,
-        oxy_server_authz::enforcer(),
-    )
-    .await
-    .map_err(|e| gate_error_response(&e))
+    oxy_custom_apps::gate::check_custom_app_read_gates(headers, project_id, crate::gate_auth())
+        .await
+        .map_err(|e| gate_error_response(&e))
 }
 
 /// What [`CustomAppContext`] needs from the workspace runtime: the project

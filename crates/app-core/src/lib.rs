@@ -36,6 +36,7 @@ pub mod fleet_claim;
 pub mod forwarded;
 pub mod function_answer;
 pub mod function_seam;
+pub mod gate_authn;
 pub mod gate_response;
 pub mod http_cache;
 pub mod internal_orgs;

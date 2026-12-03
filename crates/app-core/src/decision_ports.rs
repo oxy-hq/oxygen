@@ -39,7 +39,9 @@ pub trait WorkspaceSemantics: Send + Sync {
 /// Who a custom-app request is, once the gate admitted it.
 #[derive(Clone)]
 pub struct AppCaller {
-    pub user: oxy_auth::types::AuthenticatedUser,
+    /// The signed-in user and the credential they presented, as authorization
+    /// reads them (the gate's `GateUser::principal`, domain CA5).
+    pub user: oxy_authz::RequestPrincipal,
     pub org_id: Uuid,
     pub db: DatabaseConnection,
 }

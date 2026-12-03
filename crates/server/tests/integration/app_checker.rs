@@ -164,7 +164,7 @@ async fn the_checker_reads_its_apps_data_through_the_read_gate_only() {
     let read = check_custom_app_read_gates(
         &data_headers(app_id, true),
         workspace,
-        oxy_server_authz::enforcer(),
+        oxy_api_custom_apps::gate_auth(),
     )
     .await;
     let ctx = read.unwrap_or_else(|e| panic!("the app's own staging read: {}", e.message()));
@@ -176,7 +176,7 @@ async fn the_checker_reads_its_apps_data_through_the_read_gate_only() {
     let other_door = check_custom_app_gates(
         &data_headers(app_id, true),
         workspace,
-        oxy_server_authz::enforcer(),
+        oxy_api_custom_apps::gate_auth(),
     )
     .await;
     assert_eq!(other_door.err().map(|e| e.status()), Some(403));
@@ -185,7 +185,7 @@ async fn the_checker_reads_its_apps_data_through_the_read_gate_only() {
     let production = check_custom_app_read_gates(
         &data_headers(app_id, false),
         workspace,
-        oxy_server_authz::enforcer(),
+        oxy_api_custom_apps::gate_auth(),
     )
     .await;
     let ctx =
@@ -194,7 +194,7 @@ async fn the_checker_reads_its_apps_data_through_the_read_gate_only() {
     let other_door = check_custom_app_gates(
         &data_headers(app_id, false),
         workspace,
-        oxy_server_authz::enforcer(),
+        oxy_api_custom_apps::gate_auth(),
     )
     .await;
     assert_eq!(other_door.err().map(|e| e.status()), Some(403));
@@ -202,7 +202,7 @@ async fn the_checker_reads_its_apps_data_through_the_read_gate_only() {
     let elsewhere = check_custom_app_read_gates(
         &data_headers(app_id, true),
         Uuid::new_v4(),
-        oxy_server_authz::enforcer(),
+        oxy_api_custom_apps::gate_auth(),
     )
     .await;
     assert!(elsewhere.is_err(), "another workspace's data");
@@ -354,7 +354,7 @@ async fn a_workspace_locked_against_oxy_is_locked_against_the_checkers_way_in() 
         headers.insert("x-api-key", HeaderValue::from_static(token));
         headers.insert("x-oxy-app", app.to_string().parse().unwrap());
         async move {
-            check_custom_app_read_gates(&headers, workspace, oxy_server_authz::enforcer()).await
+            check_custom_app_read_gates(&headers, workspace, oxy_api_custom_apps::gate_auth()).await
         }
     };
 

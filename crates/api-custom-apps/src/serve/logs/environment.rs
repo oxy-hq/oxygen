@@ -149,7 +149,15 @@ async fn agent_environment(outcome: &AuthOutcome, raw: Option<&str>) -> Result<A
     // The start of the sandbox the token has now, read off the row it owns.
     let token = caller.sandbox_agent().map(|reach| reach.token_id);
     let since = match token {
-        Some(token) => own_since(&db, app.id, &environment, token).await,
+        Some(token) => {
+            own_since(
+                (&db, &oxy_app_core::gate_authn::TokenGrantFacts),
+                app.id,
+                &environment,
+                token,
+            )
+            .await
+        }
         None => Ok(None),
     };
     match since {

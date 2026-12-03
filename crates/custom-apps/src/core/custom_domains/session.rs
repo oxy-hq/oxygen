@@ -6,8 +6,12 @@
 //! This module keeps the decision that belongs to the app: a domain's sessions
 //! end when the domain is removed ([`super::remove`]), and an app's when it is
 //! deleted or moved to another workspace ([`revoke_for_app`]). It reaches the
-//! token store through [`DomainSessions`], which `oxy-server` wires (domain
-//! CA5).
+//! token store through [`DomainSessions`] (domain CA5). Every caller that ends
+//! sessions is in `oxy-api-custom-apps` (the domain removal, the app move and
+//! delete), the crate that holds the port's one implementation
+//! (`OxyAuthDomainSessions`), so that surface hands its own adapter in at each
+//! call rather than threading one from `oxy-server`. The domain still names
+//! only the port, never `oxy-auth`.
 
 use async_trait::async_trait;
 use oxy_shared::errors::OxyError;

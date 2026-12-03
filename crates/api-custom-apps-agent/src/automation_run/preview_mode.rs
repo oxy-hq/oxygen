@@ -37,8 +37,8 @@ use axum::response::{IntoResponse, Response};
 use entity::customer_app_procedure_runs::ActiveModel as ProcRunActiveModel;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_app_core::gate_response::{NotReady, pin_refused};
-use oxy_auth::types::AuthenticatedUser;
 use oxy_custom_apps::gate::CustomAppContext;
+use oxy_custom_apps::gate::GateUser;
 use oxy_custom_apps::staging_held::{HeldActor, HeldLog, HeldRow};
 use oxy_custom_apps::staging_pin::request::AppRef;
 use oxy_custom_apps::staging_pin::resolve::pin_for_environment;
@@ -91,7 +91,7 @@ fn automation_write(automation_id: &str) -> WriteRecord {
 pub(super) async fn record_run_request(
     db: &DatabaseConnection,
     target: &PreviewTarget,
-    user: &AuthenticatedUser,
+    user: &GateUser,
     automation_id: &str,
     mode: &str,
 ) {

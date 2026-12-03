@@ -12,7 +12,7 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use oxy_app_core::custom_app_env_request::request_environment;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_custom_apps::gate::GateUser;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tracing::warn;
 use uuid::Uuid;
@@ -26,7 +26,7 @@ use crate::agent_ask_staging::{non_production_app, refused};
 pub(in crate::automation_run) async fn may_cancel(
     db: &DatabaseConnection,
     headers: &HeaderMap,
-    user: &AuthenticatedUser,
+    user: &GateUser,
     project_id: Uuid,
     run_id: Uuid,
 ) -> Result<(), Response> {

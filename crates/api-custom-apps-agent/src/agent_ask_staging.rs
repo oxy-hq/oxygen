@@ -41,7 +41,7 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use oxy_app_core::custom_app_env_request::request_environment;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_custom_apps::gate::GateUser;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -62,7 +62,7 @@ use oxy_workspace_runtime::write_hold::{HeldSink, HeldStatement, HoldScope};
 pub(crate) async fn non_production_app(
     db: &DatabaseConnection,
     headers: &HeaderMap,
-    user: &AuthenticatedUser,
+    user: &GateUser,
     project_id: Uuid,
     environment: &AppEnvironment,
 ) -> Option<entity::apps::Model> {
@@ -101,7 +101,7 @@ pub async fn ask_scope(
     held: &'static dyn HeldLog,
     db: &DatabaseConnection,
     headers: &HeaderMap,
-    user: &AuthenticatedUser,
+    user: &GateUser,
     project_id: Uuid,
 ) -> Result<Option<HoldScope>, Response> {
     let environment = request_environment(headers).map_err(|e| e.into_response())?;
@@ -159,7 +159,7 @@ pub fn staging_run_matches(hold: &HoldScope, metadata: Option<&serde_json::Value
 /// `environment` of `app` holds is recorded as, under the environment's own
 /// name.
 fn ask_row(
-    user: &AuthenticatedUser,
+    user: &GateUser,
     project_id: Uuid,
     app: &entity::apps::Model,
     environment: &AppEnvironment,

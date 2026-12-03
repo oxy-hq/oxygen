@@ -41,7 +41,7 @@ use crate::custom_apps_gates::check_custom_app_gates;
 use oxy_app_core::custom_app_env_request::request_environment;
 use oxy_app_core::custom_app_env_request::{environment_refused, planes_unreadable};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_custom_apps::gate::GateUser;
 use oxy_custom_apps::planes::WorkspaceActionsMode;
 use oxy_custom_apps::sandbox_instance::{is_of_instance, own_since};
 use oxy_custom_apps::staging_pin::request::staging_app_for;
@@ -51,7 +51,7 @@ use sea_orm::DatabaseConnection;
 /// The sandbox agent token `user` authenticated with, if that is their
 /// credential: the console's `agent_scope::token_of` in `oxy-api-custom-apps`,
 /// stated here because a surface may not depend on a sibling (domain CA3).
-fn token_of(user: &AuthenticatedUser) -> Option<Uuid> {
+fn token_of(user: &GateUser) -> Option<Uuid> {
     user.credential
         .as_ref()
         .filter(|credential| credential.is_sandbox_agent())
@@ -96,7 +96,7 @@ impl ThreadScope {
 async fn request_thread_scope(
     db: &DatabaseConnection,
     headers: &HeaderMap,
-    user: &AuthenticatedUser,
+    user: &GateUser,
     project_id: Uuid,
 ) -> Result<ThreadScope, Response> {
     let environment = request_environment(headers).map_err(|e| e.into_response())?;
@@ -122,7 +122,7 @@ async fn request_thread_scope(
 async fn sandbox_thread_scope(
     db: &DatabaseConnection,
     headers: &HeaderMap,
-    user: &AuthenticatedUser,
+    user: &GateUser,
     project_id: Uuid,
     environment: &AppEnvironment,
 ) -> Result<ThreadScope, Response> {
@@ -139,13 +139,18 @@ async fn sandbox_thread_scope(
     let since = match token_of(user) {
         None => None,
         Some(token) => Some(
-            own_since(db, app.id, environment, token)
-                .await
-                .map_err(|e| {
-                    tracing::error!("sandbox instance lookup failed: {e}");
-                    (StatusCode::INTERNAL_SERVER_ERROR, "sandbox lookup failed").into_response()
-                })?
-                .ok_or_else(refused)?,
+            own_since(
+                (db, &oxy_app_core::gate_authn::TokenGrantFacts),
+                app.id,
+                environment,
+                token,
+            )
+            .await
+            .map_err(|e| {
+                tracing::error!("sandbox instance lookup failed: {e}");
+                (StatusCode::INTERNAL_SERVER_ERROR, "sandbox lookup failed").into_response()
+            })?
+            .ok_or_else(refused)?,
         ),
     };
     Ok(ThreadScope {

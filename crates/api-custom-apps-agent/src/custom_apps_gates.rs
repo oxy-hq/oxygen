@@ -45,6 +45,16 @@ fn gate_error_response(e: &GateError) -> Response {
     e.render(oxy_app_core::gate_response::gate_refusal)
 }
 
+/// What the custom-app gate authenticates through (domain CA5): the server's
+/// enforcer and oxy-auth's authenticator over this process's platform. Each
+/// surface states it, because a surface may not import a sibling.
+fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
+    oxy_custom_apps::gate::GateAuth {
+        authz: oxy_server_authz::enforcer(),
+        authn: oxy_app_core::gate_authn::request_authenticator(),
+    }
+}
+
 /// `oxy_custom_apps::gate::check_custom_app_gates`, with a refusal turned
 /// into its response. Returns the resolved context on success; handlers
 /// pattern-match the `Err` arm and early-return.
@@ -52,7 +62,7 @@ pub async fn check_custom_app_gates(
     headers: &HeaderMap,
     project_id: Uuid,
 ) -> Result<CustomAppContext, Response> {
-    oxy_custom_apps::gate::check_custom_app_gates(headers, project_id, oxy_server_authz::enforcer())
+    oxy_custom_apps::gate::check_custom_app_gates(headers, project_id, gate_auth())
         .await
         .map_err(|e| gate_error_response(&e))
 }
@@ -65,13 +75,9 @@ pub async fn check_custom_app_read_gates(
     headers: &HeaderMap,
     project_id: Uuid,
 ) -> Result<CustomAppContext, Response> {
-    oxy_custom_apps::gate::check_custom_app_read_gates(
-        headers,
-        project_id,
-        oxy_server_authz::enforcer(),
-    )
-    .await
-    .map_err(|e| gate_error_response(&e))
+    oxy_custom_apps::gate::check_custom_app_read_gates(headers, project_id, gate_auth())
+        .await
+        .map_err(|e| gate_error_response(&e))
 }
 
 /// What [`CustomAppContext`] needs from the workspace runtime: the project

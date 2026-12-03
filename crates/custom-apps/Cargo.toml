@@ -30,7 +30,6 @@ oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing voc
 # The host dispatch (hosts, the environment a request addresses, custom
 # domains, the gate's refusal shapes, the fleet job claim), below app-core.
 oxy-host-dispatch = { workspace = true }
-oxy-auth = { workspace = true }
 oxy-authz = { workspace = true }
 oxy-platform = { workspace = true }
 oxy-http = { workspace = true }
@@ -107,6 +106,10 @@ futures = { workspace = true }
 # tests build callers with the wrapper (`oxy_server_authz::Caller::from_user`),
 # which carry `ServerAuthz`.
 oxy-server-authz = { workspace = true }
+# Tests only: the credential fixtures (`CredentialContext`, `credential_parts`)
+# the in-source tests build callers from. No normal dependency since domain CA5:
+# the gate authenticates through `contracts_authz::RequestAuthenticator`.
+oxy-auth = { workspace = true }
 tokio = { workspace = true }
 
 [lints]

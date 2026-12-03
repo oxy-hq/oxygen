@@ -24,7 +24,7 @@
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use oxy_auth::types::AuthenticatedUser;
+use contracts_authz::UserRow;
 use uuid::Uuid;
 
 pub use oxy_shared::ttl_lru::TtlLru;
@@ -54,16 +54,16 @@ pub fn standard_cache<K: std::hash::Hash + Eq, V: Clone>() -> TtlLru<K, V> {
 // One entry per live identity, which under the old unbounded sweep was the
 // one map that could grow without limit; it is now the bound above.
 
-fn user_cache() -> &'static TtlLru<String, AuthenticatedUser> {
-    static CACHE: OnceLock<TtlLru<String, AuthenticatedUser>> = OnceLock::new();
+fn user_cache() -> &'static TtlLru<String, UserRow> {
+    static CACHE: OnceLock<TtlLru<String, UserRow>> = OnceLock::new();
     CACHE.get_or_init(standard_cache)
 }
 
-pub fn cached_user(key: &str) -> Option<AuthenticatedUser> {
+pub fn cached_user(key: &str) -> Option<UserRow> {
     user_cache().get(&key.to_string())
 }
 
-pub fn set_cached_user(key: String, user: AuthenticatedUser) {
+pub fn set_cached_user(key: String, user: UserRow) {
     user_cache().insert(key, user);
 }
 

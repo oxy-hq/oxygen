@@ -87,11 +87,11 @@ pub use self::core::{
     agent, agent_built, app_check, app_migrations, app_names, app_templates, auth, authenticate,
     automation_run, build_checks, build_state, cache, calls, catalog, custom_domains,
     decision_uses, env_resolve, environments, events, function_runs, function_trigger, gate,
-    manifest, non_production, oltp_changes, platform_access, promotion, publish_authz, publisher,
-    reach, read_only_sql, resolve, sandbox_activity, sandbox_instance, sandbox_own, sandbox_reach,
-    sandbox_retention, secret_audit, secret_declared, secret_grants, secret_scope, shared_env,
-    source, staging_build, staging_held, staging_pin, sync, thread_source, workspace_actions,
-    write_record,
+    gate_user, manifest, non_production, oltp_changes, platform_access, promotion, publish_authz,
+    publisher, reach, read_only_sql, resolve, sandbox_activity, sandbox_instance, sandbox_own,
+    sandbox_reach, sandbox_retention, secret_audit, secret_declared, secret_grants, secret_scope,
+    shared_env, source, staging_build, staging_held, staging_pin, sync, thread_source,
+    workspace_actions, write_record,
 };
 pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -100,12 +100,6 @@ pub use self::usage::{
     call_trace, call_trace_store, tracking, usage_airhouse, usage_backfill, usage_probe,
     usage_queue, usage_reads, usage_rows, usage_writes,
 };
-
-/// The auth port every `oxy-auth` entry point in this crate is handed: this
-/// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).
-pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
-    oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
-}
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), so these tests migrate
 /// and lock the shared test database exactly the way `oxy-app`'s own do.

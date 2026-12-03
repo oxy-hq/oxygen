@@ -27,7 +27,7 @@ pub fn app_path(project_id: Uuid) -> String {
 /// `GET /api/me/appearance` — `{ "mode": … }` for the signed-in person.
 #[instrument(skip_all)]
 pub async fn get_mine(AuthenticatedUserExtractor(user): AuthenticatedUserExtractor) -> Response {
-    if !has_mode(&user) {
+    if !has_mode(user.email.as_deref()) {
         return no_mode();
     }
     match establish_connection().await {
@@ -49,7 +49,7 @@ pub async fn put_mine(
     {
         return *refused;
     }
-    if !has_mode(&user) {
+    if !has_mode(user.email.as_deref()) {
         return no_mode();
     }
     let mode = match parse(&body) {
@@ -70,7 +70,7 @@ pub async fn get_for_app(Path(project_id): Path<Uuid>, headers: HeaderMap) -> Re
         Ok(ctx) => ctx,
         Err(refused) => return refused,
     };
-    if !has_mode(&ctx.user) {
+    if !has_mode(ctx.user.email.as_deref()) {
         return no_mode();
     }
     respond(store::load(&ctx.db, ctx.user.id).await)
@@ -93,7 +93,7 @@ pub async fn put_for_app(
     {
         return *refused;
     }
-    if !has_mode(&ctx.user) {
+    if !has_mode(ctx.user.email.as_deref()) {
         return no_mode();
     }
     let mode = match parse(&body) {

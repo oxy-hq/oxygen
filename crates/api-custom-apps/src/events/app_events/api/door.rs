@@ -158,10 +158,19 @@ async fn authenticate(headers: &HeaderMap) -> Result<AuthenticatedUser, ApiError
             .authenticate_with_credential(headers)
             .await
             .map_err(|e| ApiError::Unauthenticated(e.to_string()))?;
-    let user = oxy_custom_apps::gate::gate_user(&identity)
+    // The gate's 60 s user cache, read through the same authenticator.
+    let authn = oxy_app_core::gate_authn::PlatformAuthenticator::new(crate::auth_platform());
+    let row = oxy_custom_apps::gate::gate_user(&authn, &identity)
         .await
         .map_err(|_| ApiError::Unauthenticated("the credential names nobody".into()))?;
-    Ok(user.with_credential(credential))
+    Ok(AuthenticatedUser {
+        id: row.id,
+        email: row.email,
+        name: row.name,
+        picture: row.picture,
+        status: row.status,
+        credential,
+    })
 }
 
 /// The one decision: `action` over `resource`, from the caller's facts. Facts

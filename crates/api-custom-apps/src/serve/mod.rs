@@ -398,7 +398,7 @@ impl ServeContext {
             // decides, per environment, whether this sandbox is its own.
             oxy_auth::token::SandboxAgent::Admit,
             &environment,
-            oxy_server_authz::enforcer(),
+            crate::gate_auth(),
         )
         .await
         .map_err(|refusal| {

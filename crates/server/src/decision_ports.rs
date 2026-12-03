@@ -81,12 +81,17 @@ impl DecisionApps for OxyDecisionApps {
         let ctx = oxy_custom_apps::gate::check_custom_app_gates(
             headers,
             project_id,
-            oxy_server_authz::enforcer(),
+            // Stated here, not taken from `oxy-api-custom-apps`: this file is
+            // also compiled into `oxy-api-decision`'s tests (`#[path]`).
+            oxy_custom_apps::gate::GateAuth {
+                authz: oxy_server_authz::enforcer(),
+                authn: oxy_app_core::gate_authn::request_authenticator(),
+            },
         )
         .await
         .map_err(|e| gate_refusal(&e))?;
         Ok(AppCaller {
-            user: ctx.user,
+            user: ctx.user.principal().clone(),
             org_id: ctx.org_id,
             db: ctx.db,
         })

@@ -55,7 +55,13 @@ pub(crate) async fn instance_key(
     let (Some(key), Some(token)) = (key.as_deref(), token_of(caller)) else {
         return Ok(key);
     };
-    let since = own_since(db, app.id, &resolved.environment, token).await?;
+    let since = own_since(
+        (db, &oxy_app_core::gate_authn::TokenGrantFacts),
+        app.id,
+        &resolved.environment,
+        token,
+    )
+    .await?;
     Ok(since.map(|since| bound_key(key, since)))
 }
 
