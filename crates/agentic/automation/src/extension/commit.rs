@@ -244,7 +244,7 @@ async fn stamp_decision_queue_row(
     row: DecisionRow<'_>,
     status: &str,
 ) -> Result<bool, DbErr> {
-    use agentic_runtime::crud::TerminalWrite;
+    use agentic_core::airconductor::TerminalWrite;
 
     match row.claim {
         DecisionClaim::HeldBy {

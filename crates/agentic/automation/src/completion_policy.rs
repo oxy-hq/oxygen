@@ -26,11 +26,11 @@
 //! spec variant — which it used to, and which violated the
 //! "runtime is domain-agnostic" boundary.
 
-use agentic_core::delegation::{ChildCompletion, TaskSpec};
-use agentic_runtime::coordinator::{
+use agentic_core::completion_policy::{
     CompletionAction, CompletionContext, CompletionPolicy, DelegationResolver, ParentResume,
     ResumeContext,
 };
+use agentic_core::delegation::{ChildCompletion, TaskSpec};
 use async_trait::async_trait;
 
 /// Returns [`CompletionAction::Chain`] / [`CompletionAction::Defer`]

@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
 use agentic_core::hub_task::spawn_with_hub;
-use agentic_runtime::orchestrator::worker::ExecutingTask;
 use airway::Pipeline;
 use airway::airstack::{AirappEventHandler, EventBus, PipelineEvent};
 use airway::connector::SourceContract;

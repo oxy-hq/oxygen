@@ -9,7 +9,6 @@ authors.workspace = true
 
 [dependencies]
 agentic-core = { workspace = true }
-agentic-runtime = { workspace = true }
 
 # Airway engine itself. Pinned by rev in the workspace Cargo.toml so
 # updates are explicit — matches how airform-* and airlayer are pinned.
