@@ -6,4 +6,5 @@
 
 pub mod admin;
 pub mod handoff;
+pub mod routes;
 pub mod sessions;

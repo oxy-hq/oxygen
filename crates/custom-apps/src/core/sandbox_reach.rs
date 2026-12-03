@@ -248,7 +248,7 @@ fn on_tenant_host(headers: &HeaderMap) -> bool {
     else {
         return false;
     };
-    oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host(host).is_some()
+    oxy_shared::hosts::app_host::parse_app_host(host).is_some()
         || oxy_host_dispatch::org_host_dispatch::parse_org_subdomain(host).is_some()
 }
 
@@ -257,7 +257,7 @@ fn on_tenant_host(headers: &HeaderMap) -> bool {
 /// named, or meant by naming nothing.
 fn names_an_agent_environment(headers: &HeaderMap) -> bool {
     headers
-        .get(oxy_host_dispatch::custom_app_env_request::ENV_HEADER)
+        .get(oxy_shared::hosts::env_request::ENV_HEADER)
         .and_then(|value| value.to_str().ok())
         .and_then(|name| AppEnvironment::parse(name.trim()))
         .is_some_and(|environment| match environment {

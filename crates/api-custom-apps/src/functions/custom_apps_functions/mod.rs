@@ -169,7 +169,9 @@ use entity::prelude::AppFunctionInvocations;
 use futures::future::BoxFuture;
 use host_error::HostErrorKind;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_host_dispatch::custom_app_env_request::{check_origin, request_environment};
+use oxy_host_dispatch::custom_app_env_request::{
+    check_origin, env_request_error_response, origin_refused_response, request_environment,
+};
 use oxy_platform::db::establish_connection;
 use oxy_shared::utils::request_id::from_headers as request_id_from_headers;
 
@@ -1380,8 +1382,8 @@ fn route_preflight(method: &Method, headers: &HeaderMap) -> Result<AppEnvironmen
     // session cookie, that the page sending it lives in that same environment.
     // Without the second, a staging page could post here with a production
     // viewer's cookie. Both before authentication: they read headers only.
-    let environment = request_environment(headers).map_err(|e| e.into_response())?;
-    check_origin(headers, &environment).map_err(|refused| refused.into_response())?;
+    let environment = request_environment(headers).map_err(|e| env_request_error_response(&e))?;
+    check_origin(headers, &environment).map_err(|refused| origin_refused_response(&refused))?;
     Ok(environment)
 }
 

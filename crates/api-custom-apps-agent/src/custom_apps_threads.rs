@@ -44,7 +44,7 @@ use oxy_custom_apps::planes::WorkspaceActionsMode;
 use oxy_custom_apps::sandbox_instance::{is_of_instance, own_since};
 use oxy_custom_apps::staging_pin::request::staging_app_for;
 use oxy_custom_apps::workspace_actions::workspace_actions_mode;
-use oxy_host_dispatch::custom_app_env_request::request_environment;
+use oxy_host_dispatch::custom_app_env_request::{env_request_error_response, request_environment};
 use oxy_host_dispatch::custom_app_env_request::{environment_refused, planes_unreadable};
 use sea_orm::DatabaseConnection;
 
@@ -99,7 +99,7 @@ async fn request_thread_scope(
     user: &GateUser,
     project_id: Uuid,
 ) -> Result<ThreadScope, Response> {
-    let environment = request_environment(headers).map_err(|e| e.into_response())?;
+    let environment = request_environment(headers).map_err(|e| env_request_error_response(&e))?;
     match &environment {
         AppEnvironment::Production => Ok(ThreadScope::source(PRODUCTION_THREAD_SOURCE.to_string())),
         AppEnvironment::Staging => {

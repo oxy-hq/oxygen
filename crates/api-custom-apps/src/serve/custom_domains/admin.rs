@@ -153,7 +153,13 @@ pub async fn add_domain(
     Json(body): Json<AddDomain>,
 ) -> Result<(StatusCode, Json<DomainView>), DomainHttpError> {
     let db = app_db(app_id).await?;
-    let row = custom_domains::claim(&db, app_id, &body.domain, actor.id).await?;
+    let row = custom_domains::claim(
+        (&db, &super::routes::HostDispatchDomainRoutes),
+        app_id,
+        &body.domain,
+        actor.id,
+    )
+    .await?;
     tracing::info!(%app_id, domain = %row.domain, actor = %actor.id, "custom domain claimed");
     Ok((StatusCode::CREATED, Json(row.into())))
 }
@@ -165,7 +171,13 @@ pub async fn verify_domain(
 ) -> Result<Json<DomainView>, DomainHttpError> {
     let db = app_db(app_id).await?;
     let resolver = DohResolver::from_env();
-    let row = custom_domains::verify(&db, &resolver, app_id, domain_id).await?;
+    let row = custom_domains::verify(
+        (&db, &super::routes::HostDispatchDomainRoutes),
+        &resolver,
+        app_id,
+        domain_id,
+    )
+    .await?;
     if row.verified_at.is_some() {
         tracing::info!(%app_id, domain = %row.domain, "custom domain verified");
     }
@@ -180,7 +192,11 @@ pub async fn remove_domain(
 ) -> Result<StatusCode, DomainHttpError> {
     let db = app_db(app_id).await?;
     let row = custom_domains::remove(
-        (&db, &super::sessions::OxyAuthDomainSessions),
+        (
+            &db,
+            &super::sessions::OxyAuthDomainSessions,
+            &super::routes::HostDispatchDomainRoutes,
+        ),
         app_id,
         domain_id,
         actor.id,

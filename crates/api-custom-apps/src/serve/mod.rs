@@ -53,7 +53,7 @@ use tracing::Instrument;
 use uuid::Uuid;
 
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_host_dispatch::custom_app_env_request::request_environment;
+use oxy_host_dispatch::custom_app_env_request::{env_request_error_response, request_environment};
 use oxy_host_dispatch::custom_domain_host::CustomDomainCtx;
 
 use oxy_app_core::function_seam::{FunctionQueryExecutor, FunctionRequest};
@@ -382,7 +382,8 @@ impl ServeContext {
         //    label, or `X-Oxy-App-Env` on a bearer request. A header that
         //    cannot be honoured is a 400 — never a silent production serve.
         //    Pure header work, so it reveals nothing about which apps exist.
-        let environment = request_environment(&headers).map_err(|e| e.into_response())?;
+        let environment =
+            request_environment(&headers).map_err(|e| env_request_error_response(&e))?;
         // 1-2. Authenticate FIRST, then user → rows → access, every step from
         //    the 60 s caches (`resolve`). No DB work happens before we know
         //    the caller has a valid session, so an unauthenticated probe can't

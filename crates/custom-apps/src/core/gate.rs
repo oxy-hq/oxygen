@@ -334,8 +334,7 @@ async fn checker_reads(
     caller: &contracts_authz::Caller,
     project_id: Uuid,
 ) -> bool {
-    let Ok(addressed) = oxy_host_dispatch::custom_app_env_request::request_environment(headers)
-    else {
+    let Ok(addressed) = oxy_shared::hosts::env_request::request_environment(headers) else {
         return false;
     };
     let Some(named) = crate::staging_pin::request::app_ref(headers) else {

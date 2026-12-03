@@ -656,7 +656,10 @@ pub(super) async fn delete_one(
     let sessions = &crate::serve::custom_domains::sessions::OxyAuthDomainSessions;
     match revoke_for_app(db, sessions, id, (None, revoke_reason::APP_DELETED)).await {
         // Not in a transaction: the revoke has committed, so forget at once.
-        Ok(revoked) => revoked.forget(sessions),
+        Ok(revoked) => revoked.forget(
+            sessions,
+            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
+        ),
         Err(e) => tracing::warn!("delete_one {id}: custom-domain sessions not revoked: {e}"),
     }
     delete_row_and_queue_purge(db, &row).await.map_err(|e| {

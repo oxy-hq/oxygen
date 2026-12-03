@@ -2,8 +2,8 @@
 //! and the sign-in handoff that gives a browser a session on it.
 //!
 //! The read side every request touches — normalizing a hostname and resolving
-//! a verified one to its app — is `oxy_host_dispatch::custom_domain_host`. This
-//! module is the write side and the session:
+//! a verified one to its app — is the host dispatch's, reached through the
+//! [`DomainRoutes`] port. This module is the write side and the session:
 //!
 //! - [`claim`] — an app asks for a hostname. A random token is stored; the
 //!   customer publishes it as `TXT _oxygen-challenge.<domain>`.
@@ -19,14 +19,15 @@
 //! squatting a name it does not control.
 
 pub mod dns;
+mod routes;
 pub mod session;
+
+pub use routes::DomainRoutes;
 
 use chrono::Utc;
 use entity::app_custom_domains;
 use entity::prelude::AppCustomDomains;
-use oxy_host_dispatch::custom_domain_host::{
-    self, DomainError, challenge_name, challenge_value, normalize_domain,
-};
+use oxy_shared::hosts::custom_domain::{DomainError, challenge_name, challenge_value};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder, Set, TransactionTrait,
@@ -71,12 +72,12 @@ pub async fn list<C: ConnectionTrait>(
 /// Claim `input` for `app_id`: normalize it, refuse one this app already has
 /// or another app has proved, and store a fresh challenge token.
 pub async fn claim<C: ConnectionTrait>(
-    db: &C,
+    (db, routes): (&C, &dyn DomainRoutes),
     app_id: Uuid,
     input: &str,
     created_by: Uuid,
 ) -> Result<app_custom_domains::Model, DomainOpError> {
-    let domain = normalize_domain(input)?;
+    let domain = routes.normalize(input)?;
     let existing = AppCustomDomains::find()
         .filter(app_custom_domains::Column::Domain.eq(&domain))
         .all(db)
@@ -114,7 +115,7 @@ fn new_token() -> String {
 /// still published; a verified row is not un-verified by a failed check —
 /// removing a connected domain is an explicit act ([`remove`]).
 pub async fn verify<C: ConnectionTrait>(
-    db: &C,
+    (db, routes): (&C, &dyn DomainRoutes),
     resolver: &dyn TxtResolver,
     app_id: Uuid,
     domain_id: Uuid,
@@ -142,7 +143,7 @@ pub async fn verify<C: ConnectionTrait>(
             DomainOpError::from(e)
         }
     })?;
-    custom_domain_host::invalidate(&updated.domain);
+    routes.invalidate(&updated.domain);
     Ok(updated)
 }
 
@@ -186,7 +187,11 @@ async fn proved_elsewhere<C: ConnectionTrait>(
 /// the row in place, and Remove can be pressed again. A pending claim's removal
 /// revokes nothing — the hostname's sessions belong to the app that verified it.
 pub async fn remove(
-    (db, sessions): (&DatabaseConnection, &dyn session::DomainSessions),
+    (db, sessions, routes): (
+        &DatabaseConnection,
+        &dyn session::DomainSessions,
+        &dyn DomainRoutes,
+    ),
     app_id: Uuid,
     domain_id: Uuid,
     by: Uuid,
@@ -207,8 +212,8 @@ pub async fn remove(
     };
     AppCustomDomains::delete_by_id(row.id).exec(&txn).await?;
     txn.commit().await?;
-    revoked.forget(sessions);
-    custom_domain_host::invalidate(&row.domain);
+    revoked.forget(sessions, routes);
+    routes.invalidate(&row.domain);
     Ok(row)
 }
 
@@ -228,13 +233,11 @@ pub async fn find(
 /// `true` when `domain` is a verified custom domain — the TLS edge's question
 /// before it asks a certificate authority for one. Reads through the resolver's
 /// cache, so a probe storm costs one query per name per minute.
-pub async fn is_verified(platform: &crate::PlatformDatabase, domain: &str) -> bool {
-    let Some(candidate) = custom_domain_host::candidate_host(domain) else {
-        return false;
-    };
-    custom_domain_host::resolve(platform.as_ref(), &candidate)
-        .await
-        .is_some()
+pub async fn is_verified(
+    (platform, routes): (&crate::PlatformDatabase, &dyn DomainRoutes),
+    domain: &str,
+) -> bool {
+    routes.routes_to_an_app(platform, domain).await
 }
 
 #[cfg(test)]

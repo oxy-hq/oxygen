@@ -41,7 +41,7 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::gate::GateUser;
-use oxy_host_dispatch::custom_app_env_request::request_environment;
+use oxy_host_dispatch::custom_app_env_request::{env_request_error_response, request_environment};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -104,7 +104,7 @@ pub async fn ask_scope(
     user: &GateUser,
     project_id: Uuid,
 ) -> Result<Option<HoldScope>, Response> {
-    let environment = request_environment(headers).map_err(|e| e.into_response())?;
+    let environment = request_environment(headers).map_err(|e| env_request_error_response(&e))?;
     if environment == AppEnvironment::Production {
         return Ok(None);
     }

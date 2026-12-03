@@ -10,6 +10,7 @@
 use async_trait::async_trait;
 use entity::prelude::{ApiTokenGrants, ApiTokens};
 use entity::{api_token_grants, api_tokens};
+use oxy_api_custom_apps::serve::custom_domains::routes::HostDispatchDomainRoutes;
 use oxy_api_custom_apps::serve::custom_domains::sessions::OxyAuthDomainSessions;
 use oxy_auth::token::custom_domain_session::{self as auth_session, DomainTarget, RedeemError};
 use oxy_custom_apps::custom_domains::dns::{LookupError, TxtResolver};
@@ -21,6 +22,9 @@ use uuid::Uuid;
 
 use super::custom_app_visibility::{seed_app, seed_org, seed_user, seed_workspace};
 use crate::common::test_db;
+
+/// The routing port, as the surface wires it.
+const ROUTES: HostDispatchDomainRoutes = HostDispatchDomainRoutes;
 
 /// The platform database the domain reads go through, as the host wires it.
 fn platform() -> oxy_custom_apps::PlatformDatabase {
@@ -73,11 +77,11 @@ async fn fixture() -> Fixture {
 }
 
 async fn claim_and_prove(f: &Fixture, name: &str) -> entity::app_custom_domains::Model {
-    let row = custom_domains::claim(&f.db, f.app_id, name, f.user_id)
+    let row = custom_domains::claim((&f.db, &ROUTES), f.app_id, name, f.user_id)
         .await
         .expect("claim");
     let proof = Publishes(vec![challenge_value(&row.verification_token)]);
-    custom_domains::verify(&f.db, &proof, f.app_id, row.id)
+    custom_domains::verify((&f.db, &ROUTES), &proof, f.app_id, row.id)
         .await
         .expect("verify")
 }
@@ -86,7 +90,7 @@ async fn claim_and_prove(f: &Fixture, name: &str) -> entity::app_custom_domains:
 async fn a_claim_routes_only_once_proved() {
     let f = fixture().await;
     let name = domain();
-    let row = custom_domains::claim(&f.db, f.app_id, &name.to_uppercase(), f.user_id)
+    let row = custom_domains::claim((&f.db, &ROUTES), f.app_id, &name.to_uppercase(), f.user_id)
         .await
         .expect("claim");
     assert_eq!(row.domain, name, "stored normalized");
@@ -95,11 +99,11 @@ async fn a_claim_routes_only_once_proved() {
             .await
             .is_none()
     );
-    assert!(!custom_domains::is_verified(&platform(), &name).await);
+    assert!(!custom_domains::is_verified((&platform(), &ROUTES), &name).await);
 
     // The wrong token is recorded as the reason, and proves nothing.
     let wrong = Publishes(vec!["oxygen-verification=nope".into()]);
-    let checked = custom_domains::verify(&f.db, &wrong, f.app_id, row.id)
+    let checked = custom_domains::verify((&f.db, &ROUTES), &wrong, f.app_id, row.id)
         .await
         .expect("verify runs");
     assert!(checked.verified_at.is_none());
@@ -111,7 +115,7 @@ async fn a_claim_routes_only_once_proved() {
         .expect("a verified domain routes");
     assert_eq!(ctx.app_id, f.app_id);
     assert_eq!(ctx.project_id, f.workspace_id);
-    assert!(custom_domains::is_verified(&platform(), &proved.domain).await);
+    assert!(custom_domains::is_verified((&platform(), &ROUTES), &proved.domain).await);
 }
 
 #[tokio::test]
@@ -124,24 +128,24 @@ async fn one_app_wins_a_contested_name() {
     let other_org = seed_org(&first.db).await;
     let other_ws = seed_workspace(&first.db, other_org).await;
     let other_app = seed_app(&first.db, other_org, other_ws, "Other", false).await;
-    let theirs = custom_domains::claim(&first.db, other_app, &name, other_user)
+    let theirs = custom_domains::claim((&first.db, &ROUTES), other_app, &name, other_user)
         .await
         .expect("a pending claim does not block another");
 
     claim_and_prove(&first, &name).await;
 
     let proof = Publishes(vec![challenge_value(&theirs.verification_token)]);
-    let refused = custom_domains::verify(&first.db, &proof, other_app, theirs.id).await;
+    let refused = custom_domains::verify((&first.db, &ROUTES), &proof, other_app, theirs.id).await;
     assert!(
         matches!(refused, Err(DomainOpError::Taken(_))),
         "{refused:?}"
     );
 
-    let late = custom_domains::claim(&first.db, other_app, &name, other_user).await;
+    let late = custom_domains::claim((&first.db, &ROUTES), other_app, &name, other_user).await;
     assert!(matches!(late, Err(DomainOpError::Exists(_))), "{late:?}");
     let (third_user, _) = seed_user(&first.db).await;
     let third_app = seed_app(&first.db, other_org, other_ws, "Third", false).await;
-    let after = custom_domains::claim(&first.db, third_app, &name, third_user).await;
+    let after = custom_domains::claim((&first.db, &ROUTES), third_app, &name, third_user).await;
     assert!(matches!(after, Err(DomainOpError::Taken(_))), "{after:?}");
 }
 
@@ -202,9 +206,14 @@ async fn removing_a_domain_ends_routing_and_sessions() {
         .await
         .unwrap();
 
-    custom_domains::remove((&f.db, &OxyAuthDomainSessions), f.app_id, row.id, f.user_id)
-        .await
-        .expect("remove");
+    custom_domains::remove(
+        (&f.db, &OxyAuthDomainSessions, &ROUTES),
+        f.app_id,
+        row.id,
+        f.user_id,
+    )
+    .await
+    .expect("remove");
     assert!(
         custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
             .await
@@ -241,7 +250,7 @@ async fn a_move_ends_the_domains_sessions_and_says_so() {
     .await
     .expect("revoke");
     assert_eq!(revoked.token_count(), 1, "the revoke reports what it ended");
-    revoked.forget(&OxyAuthDomainSessions);
+    revoked.forget(&OxyAuthDomainSessions, &ROUTES);
     let token = only_domain_token(&f.db, f.user_id).await;
     assert!(token.revoked_at.is_some());
     assert_eq!(
@@ -319,7 +328,7 @@ async fn removing_another_apps_pending_claim_leaves_the_sessions_alone() {
     let other_org = seed_org(&owner.db).await;
     let other_ws = seed_workspace(&owner.db, other_org).await;
     let other_app = seed_app(&owner.db, other_org, other_ws, "Squatter", false).await;
-    let pending = custom_domains::claim(&owner.db, other_app, &name, squatter)
+    let pending = custom_domains::claim((&owner.db, &ROUTES), other_app, &name, squatter)
         .await
         .expect("pending claim");
 
@@ -332,7 +341,7 @@ async fn removing_another_apps_pending_claim_leaves_the_sessions_alone() {
         .unwrap();
 
     custom_domains::remove(
-        (&owner.db, &OxyAuthDomainSessions),
+        (&owner.db, &OxyAuthDomainSessions, &ROUTES),
         other_app,
         pending.id,
         squatter,

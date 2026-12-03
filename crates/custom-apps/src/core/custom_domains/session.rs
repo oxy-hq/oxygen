@@ -57,10 +57,10 @@ pub struct Revoked {
 impl Revoked {
     /// Drop the revoked tokens and the domains from this process's caches.
     /// Call after the transaction that revoked them commits.
-    pub fn forget(self, sessions: &dyn DomainSessions) {
+    pub fn forget(self, sessions: &dyn DomainSessions, routes: &dyn super::DomainRoutes) {
         sessions.forget_tokens(&self.tokens);
         for domain in &self.domains {
-            oxy_host_dispatch::custom_domain_host::invalidate(domain);
+            routes.invalidate(domain);
         }
     }
 

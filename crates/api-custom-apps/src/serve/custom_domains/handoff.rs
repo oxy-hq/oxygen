@@ -249,7 +249,12 @@ pub async fn tls_ask(
     axum::extract::State(platform): axum::extract::State<oxy_server_authz::PlatformDatabase>,
     Query(q): Query<TlsAskQuery>,
 ) -> StatusCode {
-    if custom_domains::is_verified(&platform, &q.domain).await {
+    if custom_domains::is_verified(
+        (&platform, &super::routes::HostDispatchDomainRoutes),
+        &q.domain,
+    )
+    .await
+    {
         StatusCode::OK
     } else {
         StatusCode::NOT_FOUND
