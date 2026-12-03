@@ -331,8 +331,8 @@ crates = ["hex", "sha2", "sqlparser"]
 why = "It is the SQL rules contract (domain A1, user decisions 2026-12-02/03, this crate only): `sqlparser` because the rules are written over its tree, so parsing is its job; `sha2` and `hex` because a preview namespace's key is a sha256 of its workspace and branch, written as hex. Pure: no I/O, and no process state (the copy-on-write cap's environment variable is read by `airhouse::preview_sql::cow_max_rows`, which passes it to `parse_cow_max_rows`)."
 
 [kernel.exceptions.oxy-shared]
-crates = ["colored", "home", "minijinja", "terminal-light"]
-why = "colored and terminal-light are `theme` (StyledText), the one CLI output styling every CLI crate shares; home is `state_dir`, which resolves ~ for the one state directory every crate agrees on (domain K4, F13). minijinja is `jinja`, the template engine the config and semantic languages are written in (domain T0, decision C: it stays in the kernel rather than moving to automation)."
+crates = ["colored", "home", "minijinja", "terminal-light", "url"]
+why = "url is `hosts`, the host parsers (`HostsConfig`'s `OXY_API_URL`, a customer's custom-domain hostname): pure parsing with no I/O, approved by the user 2026-12-03. colored and terminal-light are `theme` (StyledText), the one CLI output styling every CLI crate shares; home is `state_dir`, which resolves ~ for the one state directory every crate agrees on (domain K4, F13). minijinja is `jinja`, the template engine the config and semantic languages are written in (domain T0, decision C: it stays in the kernel rather than moving to automation)."
 
 # The four contracts' exceptions (domain T0, user decision C, 2026-12-02).
 # Each is part of the language the contract publishes, not a client.

@@ -45,6 +45,9 @@ lru = { workspace = true }
 # HTTP/API (vocabulary only: StatusCode, HeaderMap, HeaderName). The outbound
 # client moved to the kernel leaf `oxy-http` (crates/http).
 http = { workspace = true }
+# `hosts`: parses `OXY_API_URL` and a customer's custom-domain hostname. Pure
+# parsing, no I/O (`crate-layers.toml` names it for this crate).
+url = { workspace = true }
 
 
 # Semantic model

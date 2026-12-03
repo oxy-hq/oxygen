@@ -64,106 +64,38 @@ pub struct OrgSubdomainCtx {
     pub default_workspace_id: Option<Uuid>,
 }
 
-// ── Reserved labels ──────────────────────────────────────────────────────
+// ── Host parsing (the kernel's, in this process's hosts) ─────────────────
 
-/// First labels that must never resolve to an org subdomain — infra hosts,
-/// the product/admin host, and the customer-apps zone. Used in two places: the
-/// dispatch path (only the *product* host serves through; every other reserved
-/// label bounces to the app host) and the org-subdomain enable guard (block a
-/// slug from squatting an infra label).
-const RESERVED_SUBDOMAINS: &[&str] = &[
-    "app", "aip", "www", "api", "auth", "admin", "docs", "static", "assets", "cdn", "mail",
-    "status", "login", "signup", "help", "support", "blog", "mx", "ns",
-];
+pub use oxy_shared::hosts::org_host::parse_host_label_in_zone;
 
-/// True when `label` is reserved and must not be treated as an org
-/// subdomain. Covers the constant list, the `app-<env>` admin hosts, the
-/// `customer-apps[-env]` zone, and an `OXY_RESERVED_SUBDOMAINS` (comma-sep)
-/// operator override.
+/// [`oxy_shared::hosts::org_host::is_reserved_label`] in this process's hosts
+/// ([`crate::hosts::current`]).
 pub fn is_reserved_label(label: &str) -> bool {
-    let l = label.trim().to_ascii_lowercase();
-    if l.is_empty() {
-        return true;
-    }
-    if RESERVED_SUBDOMAINS.contains(&l.as_str()) {
-        return true;
-    }
-    // Admin hosts (`app-dev`, `app-staging`, …) and the customer-apps zone.
-    if l.starts_with("app-") || l == "customer-apps" || l.starts_with("customer-apps-") {
-        return true;
-    }
-    crate::hosts::current()
-        .reserved_subdomains
-        .iter()
-        .any(|s| *s == l)
+    oxy_shared::hosts::org_host::is_reserved_label(label, &crate::hosts::current())
 }
-
-// ── Org-zone derivation ──────────────────────────────────────────────────
 
 /// The DNS zone under which bare org subdomains live for this deployment:
 /// `OXY_ORG_SUBDOMAIN_ZONE`, else derived from `OXY_API_URL` when the admin
 /// host's first label is exactly `app`. The rule and its reasons:
-/// [`crate::hosts::HostsConfig::org_subdomain_zone`].
+/// [`oxy_shared::hosts::HostsConfig::org_subdomain_zone`].
 pub fn org_subdomain_zone() -> Option<String> {
     crate::hosts::current().org_subdomain_zone()
 }
 
-/// Parse a `Host` header into a candidate org-subdomain label, using the
-/// deployment's org zone. Returns `None` when the feature is inert (no zone)
-/// or the host doesn't shape `<label>.<zone>` with a non-reserved,
-/// single-label, dot-free prefix.
+/// [`oxy_shared::hosts::org_host::parse_org_subdomain`] in this process's
+/// hosts ([`crate::hosts::current`]).
 pub fn parse_org_subdomain(host: &str) -> Option<String> {
-    let zone = org_subdomain_zone()?;
-    parse_org_subdomain_in_zone(host, &zone)
+    oxy_shared::hosts::org_host::parse_org_subdomain(host, &crate::hosts::current())
 }
 
-/// The in-zone first label, whatever it is (`app`, `aip`, `pokehouse`, …),
-/// reserved or not. Strips a port and a trailing FQDN dot; rejects a bare
-/// zone, an empty prefix, or a multi-label prefix (`a.b.<zone>` — the
-/// wildcard-hijack shape also guarded in custom_apps_host_dispatch). The
-/// dispatch middleware needs the raw label to tell the product host (serve it)
-/// from a reserved-but-unbacked infra host (bounce to app) from an org
-/// candidate (resolve).
-pub fn parse_host_label_in_zone(host: &str, zone: &str) -> Option<String> {
-    let host_no_port = host.split(':').next().unwrap_or(host);
-    let host_no_port = host_no_port.trim_end_matches('.'); // tolerate FQDN trailing dot
-    let suffix = format!(".{zone}");
-    let label = host_no_port.strip_suffix(&suffix)?;
-    if label.is_empty() || label.contains('.') {
-        return None;
-    }
-    Some(label.to_ascii_lowercase())
-}
-
-/// Pure core of [`parse_org_subdomain`] — the in-zone label with reserved
-/// labels filtered out (they are never org candidates). Testable without env.
+/// [`oxy_shared::hosts::org_host::parse_org_subdomain_in_zone`] in this
+/// process's hosts ([`crate::hosts::current`]).
 pub fn parse_org_subdomain_in_zone(host: &str, zone: &str) -> Option<String> {
-    let label = parse_host_label_in_zone(host, zone)?;
-    if is_reserved_label(&label) {
-        return None;
-    }
-    Some(label)
+    oxy_shared::hosts::org_host::parse_org_subdomain_in_zone(host, zone, &crate::hosts::current())
 }
 
-/// The first DNS label of the canonical product host this fleet serves,
-/// derived from `OXY_API_URL`'s admin host (`app.oxygen-hq.com` → `app`).
-/// After the `app→aip` rename this follows config automatically (→ `aip`),
-/// so the pass-through host tracks the rename with no code change.
-fn app_host_label() -> Option<String> {
-    let base = crate::custom_apps_host_dispatch::admin_base_url()?;
-    let url: url::Url = base.parse().ok()?;
-    let first = url.host_str()?.split('.').next()?;
-    Some(first.to_ascii_lowercase())
-}
-
-/// True when `label` is the canonical product host this fleet must serve
-/// (and therefore not redirect). Tracks `OXY_API_URL`; falls back to the
-/// static `app` / `app-<env>` shape when the app host isn't derivable.
 fn is_app_host_label(label: &str) -> bool {
-    match app_host_label() {
-        Some(app) => label == app,
-        None => label == "app" || label.starts_with("app-"),
-    }
+    oxy_shared::hosts::org_host::is_app_host_label(label, &crate::hosts::current())
 }
 
 // ── TTL cache (label → resolved org, incl. negative entries) ─────────────

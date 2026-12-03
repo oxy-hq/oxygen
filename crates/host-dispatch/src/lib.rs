@@ -63,7 +63,7 @@ pub(crate) mod test_support {
     use entity::platform_db::{ConnectFuture, PlatformDb};
     use oxy_shared::errors::OxyError;
 
-    use super::{HostDispatch, HostsConfig};
+    use super::HostDispatch;
 
     struct NoDatabase;
 
@@ -90,6 +90,6 @@ pub(crate) mod test_support {
     }
 
     pub(crate) fn dispatch() -> HostDispatch {
-        HostDispatch::new(Arc::new(HostsConfig::from_env()), Arc::new(NoDatabase))
+        HostDispatch::new(Arc::new(crate::hosts::from_env()), Arc::new(NoDatabase))
     }
 }

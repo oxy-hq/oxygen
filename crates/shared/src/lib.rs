@@ -26,6 +26,7 @@ pub mod file_duckdb_limits;
 pub mod fleet_role;
 pub mod forwarded;
 pub mod gated_caller;
+pub mod hosts;
 pub mod infrastructure;
 pub mod jinja;
 pub mod key_validation;

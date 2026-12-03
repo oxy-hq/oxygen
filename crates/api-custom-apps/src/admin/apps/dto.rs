@@ -115,7 +115,7 @@ pub struct AppResponse {
     /// `https://mars--command-center.customer-apps-dev.oxygen-hq.com/`.
     ///
     /// There is **no** env var for this. The zone is auto-derived from
-    /// `OXY_API_URL` by `custom_apps_host_dispatch::custom_apps_zone`,
+    /// `OXY_API_URL` by `HostsConfig::custom_apps_zone`,
     /// mapping the admin host's `app{-env}` first label to
     /// `customer-apps{-env}`. `None` when `OXY_API_URL` is unset/malformed,
     /// the admin host has no `.` (e.g. `localhost`), or its first label

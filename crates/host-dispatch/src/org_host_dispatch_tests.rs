@@ -161,7 +161,10 @@ fn app_host_label_tracks_api_url() {
     unsafe {
         std::env::set_var("OXY_API_URL", "https://app.oxygen-hq.com/api");
     }
-    assert_eq!(app_host_label(), Some("app".to_string()));
+    assert_eq!(
+        crate::hosts::current().app_host_label(),
+        Some("app".to_string())
+    );
     // Today: `app` serves through; `aip` is reserved-but-not-product, so it
     // falls into the redirect-to-app branch (the reported bug).
     assert!(is_app_host_label("app"));
@@ -181,7 +184,10 @@ fn app_host_label_follows_rename() {
     unsafe {
         std::env::set_var("OXY_API_URL", "https://aip.oxygen-hq.com/api");
     }
-    assert_eq!(app_host_label(), Some("aip".to_string()));
+    assert_eq!(
+        crate::hosts::current().app_host_label(),
+        Some("aip".to_string())
+    );
     assert!(is_app_host_label("aip"));
     assert!(!is_app_host_label("app"));
     unsafe {

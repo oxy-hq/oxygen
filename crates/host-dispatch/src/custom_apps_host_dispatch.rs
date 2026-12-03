@@ -65,158 +65,34 @@ use oxy_shared::custom_app_environment::AppEnvironment;
 
 use crate::HostDispatch;
 
-/// A custom-app host, split into the environment it addresses and the app.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ParsedAppHost {
-    pub environment: AppEnvironment,
-    pub org_slug: String,
-    pub app_slug: String,
-}
+pub use oxy_shared::hosts::app_host::{
+    MAX_HOST_LABEL_LEN, ParsedAppHost, environment_host_label, parse_app_host, parse_subdomain,
+};
 
-/// Parse `[<env>--]<org>--<slug>.customer-apps[-<cluster>]?.<rest>` from a `Host`
-/// header value.
-///
-/// Rules:
-/// - Strips any `:port` tail (so dev-server hosts work).
-/// - The second label must be exactly `customer-apps` or start with
-///   `customer-apps-` (`customer-apps-dev`, `customer-apps-staging`, …). That
-///   suffix names the oxy *cluster*, not the app environment.
-/// - The first label splits on `--` into exactly two segments (production) or
-///   three (environment first). App slugs cannot contain `--`
-///   (`oxy_custom_apps::app_names::is_valid_slug`) and org slugs cannot either
-///   (`organizations/ops.rs::is_reserved_slug`), so the split is unambiguous.
-/// - A three-segment host must name a non-production environment: production is
-///   only ever the bare form, so every environment has exactly one host.
-/// - Org and slug are non-empty. Neither can contain `.`, because the first label
-///   ends at the first `.` (defence against a crafted host riding the wildcard).
-pub fn parse_app_host(host: &str) -> Option<ParsedAppHost> {
-    let host_no_port = host.split(':').next().unwrap_or(host);
-    let (prefix, rest) = host_no_port.split_once('.')?;
-    let second_label = rest.split('.').next()?;
-    if second_label != "customer-apps" && !second_label.starts_with("customer-apps-") {
-        return None;
-    }
-    // Pull at most four segments off the iterator instead of collecting into a Vec:
-    // this runs on every custom-app request. The fourth `next()` only tells three
-    // segments apart from four or more.
-    let mut segments = prefix.split("--");
-    let (environment, org, slug) = match (
-        segments.next(),
-        segments.next(),
-        segments.next(),
-        segments.next(),
-    ) {
-        (Some(org), Some(slug), None, _) => (AppEnvironment::Production, org, slug),
-        (Some(env), Some(org), Some(slug), None) => {
-            let environment = AppEnvironment::parse(env)?;
-            if environment == AppEnvironment::Production {
-                return None;
-            }
-            (environment, org, slug)
-        }
-        _ => return None,
-    };
-    if org.is_empty() || slug.is_empty() {
-        return None;
-    }
-    Some(ParsedAppHost {
-        environment,
-        org_slug: org.to_string(),
-        app_slug: slug.to_string(),
-    })
-}
-
-/// `(org_slug, app_slug)` for a custom-app host **of any environment**; `None`
-/// for every other host. The rewrite, the login bounce and the serve plane's
-/// "on a subdomain?" all need the app, and the environment is read separately
-/// ([`crate::custom_app_env_request::request_environment`]) where it matters.
-pub fn parse_subdomain(host: &str) -> Option<(String, String)> {
-    let parsed = parse_app_host(host)?;
-    Some((parsed.org_slug, parsed.app_slug))
-}
-
-/// A DNS label is at most 63 bytes. An environment whose `<env>--<org>--<slug>`
-/// label would be longer has no host (spec §3.2).
-pub const MAX_HOST_LABEL_LEN: usize = 63;
-
-/// The first host label of `environment` of app `org_slug/app_slug`, or `None`
-/// when it would not fit in a DNS label.
-pub fn environment_host_label(
-    environment: &AppEnvironment,
-    org_slug: &str,
-    app_slug: &str,
-) -> Option<String> {
-    let label = match environment {
-        AppEnvironment::Production => format!("{org_slug}--{app_slug}"),
-        other => format!("{other}--{org_slug}--{app_slug}"),
-    };
-    (label.len() <= MAX_HOST_LABEL_LEN).then_some(label)
-}
-
-/// The absolute URL of an app environment's host, e.g.
-/// `https://staging--acme--store.customer-apps.oxygen-hq.com/`. `None` when the
-/// zone cannot be derived (see [`subdomain_url_for`]) or the label would exceed
-/// [`MAX_HOST_LABEL_LEN`] — that environment is then reachable only by the path
-/// URL with an explicit credential.
+/// [`oxy_shared::hosts::app_host::environment_url_for`] in this process's
+/// hosts ([`crate::hosts::current`]).
 pub fn environment_url_for(
     environment: &AppEnvironment,
     org_slug: &str,
     app_slug: &str,
 ) -> Option<String> {
-    let label = environment_host_label(environment, org_slug, app_slug)?;
-    let zone = custom_apps_zone()?;
-    Some(format!("https://{label}.{zone}/"))
+    oxy_shared::hosts::app_host::environment_url_for(
+        environment,
+        org_slug,
+        app_slug,
+        &crate::hosts::current(),
+    )
 }
 
-/// Build the absolute subdomain URL for an app, e.g.
-/// `https://mars--command-center.customer-apps-dev.oxygen-hq.com/`.
-///
-/// Auto-derives the customer-apps zone from `OXY_API_URL` by stripping
-/// the leading `app` (`app-dev`/`app-staging`/`app` → `customer-apps-dev`
-/// /`customer-apps-staging`/`customer-apps`). Returns `None` when:
-/// - no zone is configured or derivable — see [`custom_apps_zone`] for the
-///   order (`OXY_CUSTOM_APPS_ZONE`, an `app…` admin host, then
-///   `customer-apps.` under `OXY_ORG_SUBDOMAIN_ZONE`), e.g. `localhost`.
-///
-/// In any of those cases the admin UI hides the "Subdomain URL" row;
-/// the path-prefix URL still works for both v0 and S3 sources.
+/// [`oxy_shared::hosts::app_host::subdomain_url_for`] in this process's hosts
+/// ([`crate::hosts::current`]).
 pub fn subdomain_url_for(org_slug: &str, app_slug: &str) -> Option<String> {
-    let zone = custom_apps_zone()?;
-    Some(format!("https://{org_slug}--{app_slug}.{zone}/"))
-}
-
-/// Compute the customer-apps zone for this deployment by mapping the
-/// admin host's `app{-env}` first label to `customer-apps{-env}`.
-///
-/// `OXY_API_URL = https://app-dev.oxygen-hq.com/api`
-///   → admin host `app-dev.oxygen-hq.com`
-///   → first label `app-dev`, suffix `-dev`
-///   → zone `customer-apps-dev.oxygen-hq.com`
-///
-/// `OXY_API_URL = https://app.oxygen-hq.com/api`
-///   → first label `app`, suffix ``
-///   → zone `customer-apps.oxygen-hq.com`
-///
-/// In order:
-/// - `OXY_CUSTOM_APPS_ZONE` (leading dot tolerated) wins, the same shape as
-///   `OXY_ORG_SUBDOMAIN_ZONE`.
-/// - An admin host whose first label starts with `app` maps as above.
-/// - Otherwise `customer-apps.` under the org-subdomain zone
-///   ([`org_subdomain_zone`](crate::org_host_dispatch::org_subdomain_zone)):
-///   dev's `aip.dev.oxy.tech` sets `OXY_ORG_SUBDOMAIN_ZONE=dev.oxy.tech`, so
-///   its apps live under `customer-apps.dev.oxy.tech`, the wildcard its DNS
-///   already serves. Without that fallback dev and staging had no zone, and
-///   the console's staging preview was unavailable there.
-///
-/// A custom-branded host with neither variable set gets `None`; subdomain
-/// URLs are simply not surfaced.
-pub(crate) fn custom_apps_zone() -> Option<String> {
-    crate::hosts::current().custom_apps_zone()
+    oxy_shared::hosts::app_host::subdomain_url_for(org_slug, app_slug, &crate::hosts::current())
 }
 
 /// Absolute base URL of the admin host this cluster serves, e.g.
 /// `https://app-staging.oxygen-hq.com`. Derived from `OXY_API_URL`
-/// (same source as [`custom_apps_zone`]). Returns `None` when
+/// (same source as `HostsConfig::custom_apps_zone`). Returns `None` when
 /// `OXY_API_URL` is unset / malformed.
 ///
 /// Used by the customer-apps serve path to bounce unauthenticated

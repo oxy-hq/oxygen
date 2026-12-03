@@ -27,11 +27,12 @@ use regex::Regex;
 
 const VAR: &str = r"OXY_[A-Z0-9_]+";
 /// Where every literal is a read (rule 4).
-/// The central config module: `oxy_app_core::config`, and the hosts half that
-/// moved down with the host dispatch (`oxy_host_dispatch::hosts`, depth D5).
+/// The central config module: `oxy_app_core::config`, and the hosts half, whose
+/// variables are named by the kernel's `oxy_shared::hosts::HostsConfig::parse`
+/// (read through the reader `oxy_host_dispatch::hosts::from_env` passes).
 pub const CENTRAL: &[&str] = &[
     "crates/app-core/src/config/",
-    "crates/host-dispatch/src/hosts.rs",
+    "crates/shared/src/hosts/config.rs",
 ];
 
 /// Whether `rel` is in the central config module.

@@ -49,9 +49,10 @@ KINDS = {
     "developer": "developer override",
 }
 SKIP_NAME = re.compile(r"(_tests?\.rs|^tests\.rs)$")
-# The central config module, and the hosts half that moved down with the host
-# dispatch (depth D5). A tuple, so `str.startswith` takes it whole.
-CENTRAL = ("crates/app-core/src/config/", "crates/host-dispatch/src/hosts.rs")
+# The central config module, and the hosts half, whose variables the kernel's
+# `HostsConfig::parse` names (host-dispatch's `from_env` passes the reader). A
+# tuple, so `str.startswith` takes it whole.
+CENTRAL = ("crates/app-core/src/config/", "crates/shared/src/hosts/config.rs")
 SKIP_CRATES = {"workspace-hack"}
 
 VAR = r"OXY_[A-Z0-9_]+"
