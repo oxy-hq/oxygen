@@ -67,19 +67,25 @@ import = [
   "dep:oxy-duckdb-limits",
   "dep:slugify",
 ]
-# The SQL a custom app may send to its own Airhouse schema (`sql_rules`).
-sql-rules = ["dep:sqlparser", "dep:thiserror"]
+# The SQL a custom app may send to its own Airhouse schema (`sql_rules`,
+# `sql_parse`, `sql_retarget`): re-exported from the kernel SQL-rules contract
+# (`oxy-sql-rules`) since domain A1, so the feature now gates only the paths.
+sql-rules = []
 # The rewrite and verifier that keep a workspace preview's Airhouse writes in
-# its own schemas (`preview_sql`). Pure: no connector, no platform deps.
-preview-sql = ["sql-rules", "dep:uuid", "dep:sha2", "dep:hex"]
+# its own schemas (`preview_sql`): the kernel contract's since domain A1,
+# re-exported here.
+preview-sql = ["sql-rules", "dep:uuid"]
 # The shadow-map store of `preview_sql` (`workspace_preview_tables`): which
 # tables a preview, or a custom-app environment's overlay, holds a copy of.
-preview-registry = ["preview-sql", "dep:sea-orm"]
+# The one `preview_sql` module that stays here: it does I/O.
+preview-registry = ["preview-sql", "dep:sea-orm", "dep:uuid"]
 
 [dependencies]
-# `app_schema` (re-exported from `oxy_shared::app_schema`, depth agentic-4
-# P2) is in every build, so the kernel is not optional. The `credentials`
-# feature uses it too.
+# `app_schema` (re-exported from the kernel SQL-rules contract,
+# `oxy_sql_rules::app_schema`, since domain A1) is in every build, so the
+# contract is not optional. The `credentials` feature uses it too; so do
+# `sql_rules` and `preview_sql`, re-exported behind their features.
+oxy-sql-rules = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 
@@ -109,13 +115,6 @@ rand = { workspace = true, optional = true }
 duckdb = { workspace = true, optional = true }
 oxy-duckdb-limits = { workspace = true, optional = true }
 slugify = { workspace = true, optional = true }
-
-# sql-rules feature deps
-sqlparser = { workspace = true, optional = true, features = ["visitor"] }
-
-# preview-sql feature deps (the preview key's hash)
-sha2 = { workspace = true, optional = true }
-hex = { workspace = true, optional = true }
 
 # Shared by several features
 tokio = { workspace = true, optional = true }

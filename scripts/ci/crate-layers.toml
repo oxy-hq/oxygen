@@ -87,6 +87,11 @@ t0 = [
   "oxy-authz", "oxy-cli-shim", "oxy-config", "oxy-semantic",
   "oxy-decision-wire", "oxy-duckdb-limits", "oxy-experiment", "oxy-forecast", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
   "oxy-simulation", "oxy-web",
+  # oxy-sql-rules came in with domain A1 (user decision 2026-12-02): the SQL
+  # rules contract (`sql_parse`, `sql_rules`, `sql_retarget`, `preview_sql`
+  # but its registry, and `app_schema`), down from `airhouse` and
+  # `oxy-shared`, so a domain states them without the Airhouse client.
+  "oxy-sql-rules",
 ]
 # T1 infrastructure: technology clients and the adapters' shared plumbing. A
 # domain's driver ports (contracts-*) and oxy-config, whose ports `oxy`
@@ -321,6 +326,10 @@ why = "It is the FSM runtime framework: async execution, cancellation and its er
 [kernel.exceptions.oxy-simulation]
 crates = ["statrs"]
 why = "Its pure functions are statistics."
+
+[kernel.exceptions.oxy-sql-rules]
+crates = ["hex", "sha2", "sqlparser"]
+why = "It is the SQL rules contract (domain A1, user decisions 2026-12-02/03, this crate only): `sqlparser` because the rules are written over its tree, so parsing is its job; `sha2` and `hex` because a preview namespace's key is a sha256 of its workspace and branch, written as hex. Pure: no I/O, and no process state (the copy-on-write cap's environment variable is read by `airhouse::preview_sql::cow_max_rows`, which passes it to `parse_cow_max_rows`)."
 
 [kernel.exceptions.oxy-shared]
 crates = ["colored", "home", "minijinja", "terminal-light"]

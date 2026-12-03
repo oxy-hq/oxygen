@@ -2,7 +2,8 @@
 //! query connector (`AirhouseConnector`) went from `airhouse::connector` into
 //! `agentic-connector`, as `agentic_connector::airhouse`, and the schema
 //! naming rule it hides siblings with went from `airhouse::app_schema` into
-//! the kernel, as `oxy_shared::app_schema`. Beside `sentry_filter.rs` rather
+//! the kernel, as `oxy_shared::app_schema` (and on, in domain A1, into the
+//! SQL-rules contract, `oxy_sql_rules::app_schema`). Beside `sentry_filter.rs` rather
 //! than inside it: that file is at its size budget, and these tests read only
 //! its public API.
 //!
@@ -75,19 +76,38 @@ fn the_airhouse_connector_classifies_alike_after_moving() {
     }
 }
 
-/// The schema naming rule: kept, not the data plane, alike at both paths.
+/// The schema naming rule and the SQL rules, each old path and new: the
+/// rule went on from `oxy_shared::app_schema` into the kernel SQL-rules
+/// contract in domain A1, and `airhouse`'s `sql_rules`, `sql_parse`,
+/// `sql_retarget` and `preview_sql` (all but its `registry`) went with it.
+const SQL_RULES_MOVED: &[(&str, &str)] = &[
+    ("airhouse::app_schema", "oxy_shared::app_schema"),
+    ("oxy_shared::app_schema", "oxy_sql_rules::app_schema"),
+    ("airhouse::sql_rules", "oxy_sql_rules::sql_rules"),
+    ("airhouse::sql_parse", "oxy_sql_rules::sql_parse"),
+    ("airhouse::sql_retarget", "oxy_sql_rules::sql_retarget"),
+    ("airhouse::preview_sql", "oxy_sql_rules::preview_sql"),
+    (
+        "airhouse::preview_sql::copy",
+        "oxy_sql_rules::preview_sql::copy",
+    ),
+];
+
+/// The schema naming rule and the SQL rules: kept, not the data plane, alike
+/// at every path they have had.
 #[test]
 fn app_schema_keeps_its_class_after_moving() {
-    let (old, new) = ("airhouse::app_schema", "oxy_shared::app_schema");
-    for level in &LEVELS {
-        assert_eq!(
-            sentry_disposition(old, level),
-            sentry_disposition(new, level),
-            "{old} -> {new} at {level}"
-        );
-    }
-    for module in [old, new] {
-        assert!(!drop_log(Some(module)), "{module}");
-        assert!(!is_data_plane_module(module), "{module}");
+    for &(old, new) in SQL_RULES_MOVED {
+        for level in &LEVELS {
+            assert_eq!(
+                sentry_disposition(old, level),
+                sentry_disposition(new, level),
+                "{old} -> {new} at {level}"
+            );
+        }
+        for module in [old, new] {
+            assert!(!drop_log(Some(module)), "{module}");
+            assert!(!is_data_plane_module(module), "{module}");
+        }
     }
 }

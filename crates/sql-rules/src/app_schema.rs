@@ -83,10 +83,12 @@ fn is_schema_label(label: &str) -> bool {
 const STAGING_LABEL: &str = "staging";
 const DEV_LABEL_PREFIX: &str = "dev_";
 
-// The longest sandbox handle, the environment model's own: this module sits
-// beside it since depth agentic-4 P2 (it was `airhouse::app_schema`, which
-// kept a copy of the number because that crate did not depend on this one).
-use crate::custom_app_environment::DEV_HANDLE_MAX_LEN;
+/// The longest sandbox handle: the environment model's own number
+/// (`oxy_shared::custom_app_environment::DEV_HANDLE_MAX_LEN`), kept as a copy
+/// here because this kernel crate may not name `oxy-shared` (domain A1, user
+/// decision 2026-12-02). `airhouse`'s `dev_handle_max_len_matches_the_environment_model`
+/// test holds the two equal.
+pub const DEV_HANDLE_MAX_LEN: usize = 12;
 
 /// Whether `label` is one an environment that has a sibling carries:
 /// `staging`, or `dev_<handle>` where the handle, with each underscore read

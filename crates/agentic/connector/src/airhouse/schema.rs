@@ -33,7 +33,7 @@ use crate::{ConnectorError, SchemaColumnInfo, SchemaInfo, SchemaTableInfo};
 /// Query `information_schema.columns` via the simple query protocol and build a
 /// [`SchemaInfo`]. Filters out internal DuckLake / pg_catalog tables, our own
 /// `_agentic_%` temp tables, and custom apps' non-production sibling schemas
-/// (`oxy_shared::app_schema`).
+/// (`oxy_sql_rules::app_schema`).
 ///
 /// Holds the connection's lock only for the query itself: the connection may
 /// be pooled, and the parse and join-key detection need no server.
@@ -82,7 +82,7 @@ pub(super) async fn fetch_schema(client: &Mutex<Client>) -> Result<SchemaInfo, C
         // A custom app's non-production sibling (`app_<writer>__staging`)
         // never lists beside production's schemas: not to the analytics agent,
         // not in the IDE's schema tree, not to a semantic-model builder.
-        if oxy_shared::app_schema::is_environment_schema(&schema) {
+        if oxy_sql_rules::app_schema::is_environment_schema(&schema) {
             continue;
         }
         let qualified = format!("{}.{}", quote_ident(&schema), quote_ident(&table));

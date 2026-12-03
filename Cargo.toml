@@ -73,6 +73,7 @@ members = [
   "crates/oltp",
   "crates/semantic",
   "crates/shared",
+  "crates/sql-rules",
   "crates/simulation",
   "crates/slack",
   "crates/test-utils",
@@ -172,6 +173,7 @@ oxy-oltp = { path = "crates/oltp" }
 oxy-platform = { path = "crates/platform" }
 oxy-semantic = { path = "crates/semantic" }
 oxy-shared = { path = "crates/shared" }
+oxy-sql-rules = { path = "crates/sql-rules" }
 oxy-workspace-health = { path = "crates/workspace-health" }
 oxy-test-utils = { path = "crates/test-utils" }
 oxy-unifi = { path = "crates/integration/unifi" }

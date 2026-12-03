@@ -72,6 +72,9 @@ web-app/src/pages/admin/AdminAirhouse/             @luong-komorebi @hotay
 # is July's (#2688). Tay backs up — he built the warehouse + connector, and the
 # connector (crates/agentic/connector/) stays his.
 crates/airhouse/                                   @luong-komorebi @hotay
+# The SQL rules contract, down from crates/airhouse (sql_rules, sql_parse,
+# preview_sql) in domain A1: the same owners as the code it came from.
+crates/sql-rules/                                  @luong-komorebi @hotay
 # The `/airhouse/me/*` and `/oltp/me/*` routes, out of crates/airhouse/src/api
 # and crates/oltp/src/api, and the staff console's Airhouse and OLTP sections
 # with the handlers they fence, out of crates/api-tenancy/src/admin (crate-depth

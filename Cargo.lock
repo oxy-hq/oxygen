@@ -317,6 +317,7 @@ dependencies = [
  "oxy-duckdb-limits",
  "oxy-http",
  "oxy-shared",
+ "oxy-sql-rules",
  "oxy-test-utils",
  "reqwest 0.13.5",
  "rustls 0.23.46",
@@ -670,11 +671,11 @@ dependencies = [
  "chrono",
  "duckdb",
  "entity",
- "hex",
  "oxy-duckdb-limits",
  "oxy-http",
  "oxy-migration-tolerance",
  "oxy-shared",
+ "oxy-sql-rules",
  "rand 0.10.4",
  "reqwest 0.13.5",
  "rustls 0.23.46",
@@ -683,9 +684,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
- "sha2 0.11.2",
  "slugify",
- "sqlparser 0.62.0",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -11828,6 +11827,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-sql-rules"
+version = "0.5.162"
+dependencies = [
+ "duckdb",
+ "hex",
+ "sha2 0.11.2",
+ "sqlparser 0.62.0",
+ "thiserror 2.0.21",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-telemetry"
 version = "0.5.162"
 dependencies = [
@@ -18367,6 +18379,7 @@ dependencies = [
  "objc2-core-foundation",
  "object_store 0.12.5",
  "object_store 0.13.2",
+ "once_cell",
  "openssl",
  "openssl-sys",
  "opentelemetry",

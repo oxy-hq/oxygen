@@ -10,8 +10,6 @@
 //! circular dependencies with core. They will be refactored in a future update.
 
 pub mod airhouse_pool;
-/// A custom app's Airhouse schemas and its environments' siblings of them.
-pub mod app_schema;
 pub mod burn_rate;
 pub mod claude_pricing;
 pub mod custom_app_environment;

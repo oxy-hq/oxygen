@@ -810,7 +810,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_PREVIEW_COW_MAX_ROWS",
-        "crates/airhouse/src/preview_sql/copy.rs",
+        "crates/airhouse/src/preview_sql/mod.rs",
         "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
     ),
     (

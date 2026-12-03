@@ -2743,13 +2743,13 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/airhouse/src/preview_sql/rewrite.rs"
+path = "crates/sql-rules/src/preview_sql/rewrite.rs"
 qualified = "Rewriter<'a>"
 metric = "wmc"
 value = 64.0
 
 [[entry]]
-path = "crates/airhouse/src/preview_sql/verify.rs"
+path = "crates/sql-rules/src/preview_sql/verify.rs"
 qualified = "Verifier<'_>::statement"
 metric = "cyclomatic"
 value = 19.0
@@ -2761,19 +2761,19 @@ metric = "abc"
 value = 45.639894828976104
 
 [[entry]]
-path = "crates/airhouse/src/sql_rules.rs"
+path = "crates/sql-rules/src/sql_rules.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 688.0
 
 [[entry]]
-path = "crates/airhouse/src/sql_rules.rs"
+path = "crates/sql-rules/src/sql_rules.rs"
 qualified = "Checker"
 metric = "wmc"
 value = 70.0
 
 [[entry]]
-path = "crates/airhouse/src/sql_rules.rs"
+path = "crates/sql-rules/src/sql_rules.rs"
 qualified = "Checker::ddl"
 metric = "cyclomatic"
 value = 21.0

@@ -37,32 +37,27 @@
 
 /// The schemas a custom app owns, and how a non-production environment's
 /// sibling of one is named — pure, so every feature can hide the siblings.
-/// In `oxy-shared` since depth agentic-4 P2, so the Airhouse connector in
-/// `agentic-connector` reads the same rule; re-exported at its old path.
-pub use oxy_shared::app_schema;
+/// The kernel SQL-rules contract's (`oxy_sql_rules::app_schema`) since domain
+/// A1 (it was `oxy-shared`'s from depth agentic-4 P2); re-exported at its old
+/// path.
+pub use oxy_sql_rules::app_schema;
 
-/// The SQL a custom app may send to its own Airhouse schema.
+/// The SQL a custom app may send to its own Airhouse schema, how SQL is parsed
+/// wherever a check depends on it, and an app's statement moved to a
+/// non-production sibling: the kernel SQL-rules contract's since domain A1,
+/// re-exported at their old paths.
 #[cfg(feature = "sql-rules")]
-pub mod sql_rules;
-
-/// An app's statement moved from its own schema to a non-production sibling,
-/// checked against both.
-#[cfg(feature = "sql-rules")]
-pub mod sql_retarget;
-
-/// How SQL is parsed wherever a check depends on it: tokenized once, refused
-/// when nested too deep, and parsed on a stack that holds the tree.
-#[cfg(feature = "sql-rules")]
-pub mod sql_parse;
-
-/// An upper bound on a statement's tree depth, read from its tokens.
-#[cfg(feature = "sql-rules")]
-mod sql_depth;
+pub use oxy_sql_rules::{sql_parse, sql_retarget, sql_rules};
 
 /// The rewrite and verifier that keep a workspace preview's Airhouse writes in
-/// the preview's own schemas.
+/// the preview's own schemas (the kernel contract's since domain A1), and the
+/// Postgres store of what an overlay holds, which stays here.
 #[cfg(feature = "preview-sql")]
 pub mod preview_sql;
+
+#[cfg(test)]
+#[path = "sql_rules_contract_tests.rs"]
+mod sql_rules_contract_tests;
 
 #[cfg(feature = "credentials")]
 pub mod entity;

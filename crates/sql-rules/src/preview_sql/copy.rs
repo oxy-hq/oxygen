@@ -9,14 +9,11 @@ use sqlparser::ast::Ident;
 pub const DEFAULT_COW_MAX_ROWS: u64 = 5_000_000;
 pub const COW_MAX_ROWS_VAR: &str = "OXY_PREVIEW_COW_MAX_ROWS";
 
-/// The copy-on-write cap: `OXY_PREVIEW_COW_MAX_ROWS`, or
-/// [`DEFAULT_COW_MAX_ROWS`] when unset.
-pub fn cow_max_rows() -> Result<u64, String> {
-    parse_cow_max_rows(std::env::var(COW_MAX_ROWS_VAR).ok().as_deref())
-}
-
-/// [`cow_max_rows`] for a given value of the variable. A value that is not a
-/// row count is an error, not a silent default.
+/// The copy-on-write cap for a given value of [`COW_MAX_ROWS_VAR`]:
+/// [`DEFAULT_COW_MAX_ROWS`] when unset. A value that is not a row count is an
+/// error, not a silent default. The variable is read by the host
+/// (`airhouse::preview_sql::cow_max_rows`), never here: this crate is kernel
+/// vocabulary and reads no process state.
 pub fn parse_cow_max_rows(value: Option<&str>) -> Result<u64, String> {
     match value.map(str::trim) {
         None | Some("") => Ok(DEFAULT_COW_MAX_ROWS),
@@ -35,7 +32,7 @@ pub enum Prelude {
     /// Copy the live table into the preview before a write that starts from
     /// it. The host runs [`Prelude::live_table_probe`]; when the table exists,
     /// [`Prelude::live_rows`]; then [`Prelude::copy_plan`] with the cap from
-    /// [`cow_max_rows`], runs its statement, and settles the preview with
+    /// `airhouse::preview_sql::cow_max_rows`, runs its statement, and settles the preview with
     /// [`ShadowMap::apply_rewrite`].
     CopyOnWrite {
         live: (String, String),
