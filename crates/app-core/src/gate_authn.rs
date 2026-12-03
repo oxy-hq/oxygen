@@ -42,12 +42,12 @@ impl PlatformAuthenticator {
     }
 }
 
-/// The authenticator over this process's platform database and master key
-/// (`oxy_platform::ProcessPlatformDb`), as every surface's gate is handed it.
-pub fn request_authenticator() -> std::sync::Arc<dyn RequestAuthenticator> {
-    std::sync::Arc::new(PlatformAuthenticator::new(AuthPlatform::new(
-        oxy_platform::ProcessPlatformDb,
-    )))
+/// The authenticator over `platform`, as every surface's gate is handed it.
+/// Production passes this process's platform database and master key
+/// (`AuthPlatform::new(oxy_platform::ProcessPlatformDb)`); the caller builds it,
+/// so this crate names no platform adapter (domain S2-f).
+pub fn request_authenticator(platform: AuthPlatform) -> std::sync::Arc<dyn RequestAuthenticator> {
+    std::sync::Arc::new(PlatformAuthenticator::new(platform))
 }
 
 #[async_trait]

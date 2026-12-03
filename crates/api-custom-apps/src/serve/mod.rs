@@ -155,6 +155,9 @@ pub struct ServeState {
     pub(crate) preagg: PreaggCacheCtx,
     pub(crate) compile: oxy_compile::CompileHost,
     pub(crate) usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    /// The compiled-revision resolver an invocation asks whether this pod can
+    /// serve its workspace through (`servability`, domain S2-f).
+    pub(crate) revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 impl ServeState {
@@ -163,12 +166,14 @@ impl ServeState {
         preagg: PreaggCacheCtx,
         compile: oxy_compile::CompileHost,
         usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+        revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     ) -> Self {
         Self {
             query_exec,
             preagg,
             compile,
             usage_sink,
+            revisions,
         }
     }
 }

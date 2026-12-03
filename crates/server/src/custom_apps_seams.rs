@@ -373,6 +373,7 @@ pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRunt
         query_executor(drivers),
         crate::runtime_host::compile_host(),
         custom_apps_usage_sink(),
+        oxy_app_core::app_state::compiled_revisions(),
     ))
 }
 
@@ -704,6 +705,7 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
             preagg_ctx,
             crate::runtime_host::compile_host(),
             custom_apps_usage_sink(),
+            oxy_app_core::app_state::compiled_revisions(),
         ))
 }
 

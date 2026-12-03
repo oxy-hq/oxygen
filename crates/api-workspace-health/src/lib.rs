@@ -90,6 +90,9 @@ pub struct LiveEvalPorts {
     pub analytics: smoke::Analytics,
     /// Delivers the ops alert (domain phase, wave D).
     pub alerts: std::sync::Arc<dyn AlertPoster>,
+    /// The compiled `config.yml` read the eval's config check goes through
+    /// (domain S2-f).
+    pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 /// One workspace's eval with the live runners: the domain's
@@ -112,7 +115,7 @@ pub async fn run_eval_pass_single(
     let runners = EvalRunners {
         reconcile: &reconcile,
         smoke: &smoke,
-        config: &compiled_config::AppCoreCompiledConfig,
+        config: &compiled_config::RevisionsCompiledConfig(ports.revisions.as_ref()),
         alerts: ports.alerts.as_ref(),
         availability: &app_availability::ObservabilityAvailability,
         admin_base_url: oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url(),

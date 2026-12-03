@@ -107,23 +107,34 @@ pub(crate) fn elsewhere<'a>(
     db: &'a DatabaseConnection,
     project_id: Uuid,
     arrived: Arrived<'a>,
-    compile: &'a oxy_compile::CompileHost,
+    (compile, revisions): (
+        &'a oxy_compile::CompileHost,
+        &'a dyn oxy_compile::CompiledRevisions,
+    ),
 ) -> BoxFuture<'a, Option<Response>> {
-    Box::pin(placed_elsewhere(db, project_id, arrived, compile))
+    Box::pin(placed_elsewhere(
+        db,
+        project_id,
+        arrived,
+        (compile, revisions),
+    ))
 }
 
 async fn placed_elsewhere(
     db: &DatabaseConnection,
     project_id: Uuid,
     arrived: Arrived<'_>,
-    compile: &oxy_compile::CompileHost,
+    (compile, revisions): (
+        &oxy_compile::CompileHost,
+        &dyn oxy_compile::CompiledRevisions,
+    ),
 ) -> Option<Response> {
     // A pod with the working copy serves any workspace from it, as it always
     // has, so it does not ask.
     if oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         return None;
     }
-    let servability = servability::servability(project_id).await;
+    let servability = servability::servability(revisions, project_id).await;
     let upstream = ide_proxy::ide_upstream();
     // Configured, not proven up: whether it answers is learned by asking. A
     // request that already crossed from a replica is not forwarded again.

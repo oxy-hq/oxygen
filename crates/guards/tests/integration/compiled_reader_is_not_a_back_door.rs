@@ -99,6 +99,37 @@ const ALLOWED: &[(&str, &str)] = &[
          reads nothing itself; the resolution behind it is kind 1.",
     ),
     (
+        "../api-custom-apps/src/serve/mod.rs",
+        "`ServeState` carries the `oxy_compile::CompiledRevisions` port the \
+         function placement asks through (`servability`, domain S2-f). It \
+         carries the port and resolves nothing.",
+    ),
+    (
+        "../api-custom-apps/src/functions/function_runtime.rs",
+        "The function `Runtime` carries the port into the `ServeState` it \
+         builds (domain S2-f). It resolves nothing.",
+    ),
+    (
+        "../api-custom-apps/src/serve/invocation_placement.rs",
+        "Hands the port to `servability`, the placement decision listed below \
+         (domain S2-f). It resolves nothing itself.",
+    ),
+    (
+        "../api-world-model/src/state.rs",
+        "`WorldModelState` carries the port the Toast webhook pins its read \
+         through (domain S2-f). It resolves nothing.",
+    ),
+    (
+        "../api-workspace-health/src/executor.rs",
+        "`HealthEvalTaskExecutor` carries the port `oxy-server` hands it into \
+         the eval's config check (domain S2-f). It resolves nothing.",
+    ),
+    (
+        "../api-workspace-health/src/lib.rs",
+        "`LiveEvalPorts` carries the port to the `CompiledConfigReader` \
+         adapter listed below (domain S2-f). It resolves nothing.",
+    ),
+    (
         "../app-core/src/sub_states.rs",
         "`RuntimePorts`, the sub-state a surface builds its `RuntimeHost` \
          from (domain S1), copies `AppState`'s `oxy_compile::CompiledRevisions` \
@@ -420,6 +451,8 @@ fn mentions_compiled_reader(body: &str) -> bool {
         || body.contains(".resolve_request_revision(")
         || body.contains(".resolve_request_revision_for_workspace(")
         || body.contains(".resolve_workspace_config_at(")
+        // The port's widening in domain S2-f.
+        || body.contains(".resolve_workspace_config(")
 }
 
 #[test]

@@ -190,9 +190,12 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     )
     .await;
 
-    let resolved = load_toast_config(configured)
-        .await
-        .expect("load_toast_config must not error");
+    let resolved = load_toast_config(
+        oxy_app_core::app_state::compiled_revisions().as_ref(),
+        configured,
+    )
+    .await
+    .expect("load_toast_config must not error");
 
     // Before the fix this was `None` — the FS read missed, the fallback handed
     // back an empty Config, and the handler 401'd every Toast delivery.
@@ -209,9 +212,12 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     // still resolves to `None`, so the handler keeps failing closed rather
     // than accepting unsigned payloads.
     let unpromoted = seed_workspace(&db, seed_org(&db).await, None).await;
-    let resolved = load_toast_config(unpromoted)
-        .await
-        .expect("load_toast_config must not error for an unpromoted workspace");
+    let resolved = load_toast_config(
+        oxy_app_core::app_state::compiled_revisions().as_ref(),
+        unpromoted,
+    )
+    .await
+    .expect("load_toast_config must not error for an unpromoted workspace");
     assert!(
         resolved.is_none(),
         "no compiled revision and no config.yml => unconfigured, got {resolved:?}"
@@ -221,9 +227,12 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     // integrations is the genuine "customer never set Toast up" case that the
     // 401 is actually meant to describe.
     let no_integrations = seed_workspace(&db, seed_org(&db).await, Some(json!([]))).await;
-    let resolved = load_toast_config(no_integrations)
-        .await
-        .expect("load_toast_config must not error for a workspace with no integrations");
+    let resolved = load_toast_config(
+        oxy_app_core::app_state::compiled_revisions().as_ref(),
+        no_integrations,
+    )
+    .await
+    .expect("load_toast_config must not error for a workspace with no integrations");
     assert!(
         resolved.is_none(),
         "empty integrations => unconfigured, got {resolved:?}"

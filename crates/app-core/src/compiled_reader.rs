@@ -98,6 +98,14 @@ impl oxy_compile::CompiledRevisions for AppCoreRevisions {
     ) -> Result<Option<Value>, sea_orm::DbErr> {
         resolve_workspace_config_at(revision_id).await
     }
+
+    async fn resolve_workspace_config(
+        &self,
+        workspace_id: Uuid,
+        branch_hint: Option<&str>,
+    ) -> Result<Option<Value>, sea_orm::DbErr> {
+        resolve_workspace_config(workspace_id, branch_hint).await
+    }
 }
 
 async fn resolve_revision(

@@ -20,6 +20,9 @@ pub struct Runtime {
     compile: oxy_compile::CompileHost,
     /// Where a function's `ctx.platform.facts` reads page views (CA8).
     usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    /// The compiled-revision resolver the invocation's placement reads
+    /// (domain S2-f).
+    revisions: Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 impl Runtime {
@@ -27,11 +30,13 @@ impl Runtime {
         executor: Arc<dyn FunctionQueryExecutor>,
         compile: oxy_compile::CompileHost,
         usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+        revisions: Arc<dyn oxy_compile::CompiledRevisions>,
     ) -> Self {
         Self {
             executor,
             compile,
             usage_sink,
+            revisions,
         }
     }
 }
@@ -51,6 +56,7 @@ impl FunctionRuntime for Runtime {
                 request.preagg,
                 self.compile.clone(),
                 self.usage_sink.clone(),
+                self.revisions.clone(),
             ),
         )
     }

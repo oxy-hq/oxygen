@@ -223,12 +223,13 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "outer").contains(
-            ".with_state(custom_apps_serve::ServeState::new(query_executor(drivers),preagg_ctx,crate::runtime_host::compile_host(),custom_apps_usage_sink()))"
+            ".with_state(custom_apps_serve::ServeState::new(query_executor(drivers),preagg_ctx,crate::runtime_host::compile_host(),custom_apps_usage_sink(),oxy_app_core::app_state::compiled_revisions()))"
         ),
         "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
          `DataPlaneQueryExecutor` (`query_executor(drivers)`), the API router's Layer-1 \
-         preagg cache (`preagg_ctx`), the binary's compile host (`compile_host()`) and the usage \
-         sink (`custom_apps_usage_sink()`)"
+         preagg cache (`preagg_ctx`), the binary's compile host (`compile_host()`), the usage \
+         sink (`custom_apps_usage_sink()`) and the compiled-revision resolver \
+         (`compiled_revisions()`)"
     );
     assert!(
         fn_body(&server, "query_executor").contains(

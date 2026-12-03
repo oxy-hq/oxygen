@@ -18,6 +18,7 @@ oxy-authz = { workspace = true }              # `Action`
 # No oxy-workspace-runtime (domain S3-3): the live runners open a workspace
 # through `ports::HealthWorkspaces`, which oxy-server implements over it.
 oxy-app-core = { workspace = true }        # AppState
+oxy-compile = { workspace = true }         # the CompiledRevisions port the config check reads through (domain S2-f)
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 oxy-workspace-health = { workspace = true }
 oxy-config = { workspace = true }          # health_check config, Toast integration model

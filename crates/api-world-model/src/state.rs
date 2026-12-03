@@ -33,6 +33,9 @@ pub struct WorldModelState {
     /// How this process was started: the Toast webhook accepts an unsigned
     /// delivery in local mode only.
     pub profile: ServeProfile,
+    /// The compiled-revision resolver the Toast webhook pins its workspace
+    /// read through (`AppState::compiled_revisions`, domain S2-f).
+    pub revisions: Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 impl FromRef<WorldModelState> for Executors {
@@ -50,5 +53,11 @@ impl FromRef<WorldModelState> for Sql {
 impl FromRef<WorldModelState> for ServeProfile {
     fn from_ref(state: &WorldModelState) -> Self {
         state.profile.clone()
+    }
+}
+
+impl FromRef<WorldModelState> for Arc<dyn oxy_compile::CompiledRevisions> {
+    fn from_ref(state: &WorldModelState) -> Self {
+        state.revisions.clone()
     }
 }

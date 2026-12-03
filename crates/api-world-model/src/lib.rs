@@ -382,6 +382,7 @@ mod tests {
             caches: SemanticCaches::from_ref(&state),
             tenancy: state.tenancy.clone(),
             profile: ServeProfile::from_ref(&state),
+            revisions: ports.compiled_revisions.clone(),
         }
     }
 

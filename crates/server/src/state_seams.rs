@@ -218,6 +218,7 @@ fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
         caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
         tenancy: state.tenancy.clone(),
         profile: oxy_app_core::sub_states::ServeProfile::from_ref(state),
+        revisions: state.compiled_revisions.clone(),
     }
 }
 

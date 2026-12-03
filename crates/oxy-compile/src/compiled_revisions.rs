@@ -42,4 +42,14 @@ pub trait CompiledRevisions: Send + Sync {
         &self,
         revision_id: Uuid,
     ) -> Result<Option<serde_json::Value>, sea_orm::DbErr>;
+
+    /// The compiled `config.yml` of the revision a read of `workspace_id`
+    /// would be pinned to (the branch gate, the promoted revision), or `None`
+    /// when there is none: the read a surface makes for a workspace's
+    /// databases without holding a revision (domain S2-f).
+    async fn resolve_workspace_config(
+        &self,
+        workspace_id: Uuid,
+        branch_hint: Option<&str>,
+    ) -> Result<Option<serde_json::Value>, sea_orm::DbErr>;
 }

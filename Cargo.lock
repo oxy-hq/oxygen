@@ -10202,6 +10202,7 @@ dependencies = [
  "oxy-auth",
  "oxy-authz",
  "oxy-cameras",
+ "oxy-compile",
  "oxy-compile-runtime",
  "oxy-config",
  "oxy-feature-flags",

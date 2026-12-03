@@ -112,10 +112,11 @@ pub struct ToastCheck {
 /// Pipeline: HMAC verify → parse Toast envelope → filter (paid, not voided)
 /// → publish to broadcast bus. Returns `202 Accepted` once parsing succeeds
 /// so Toast doesn't retry on slow downstream consumers.
-#[axum::debug_handler]
+#[axum::debug_handler(state = crate::WorldModelState)]
 #[tracing::instrument(skip_all)]
 pub async fn toast_order_webhook(
     State(profile): State<ServeProfile>,
+    State(revisions): State<std::sync::Arc<dyn oxy_compile::CompiledRevisions>>,
     Query(query): Query<ToastWebhookQuery>,
     headers: HeaderMap,
     body: Bytes,
@@ -123,7 +124,7 @@ pub async fn toast_order_webhook(
     // Resolve the workspace's Toast integration config (webhook secret +
     // restaurant guid allowlist). `None` means no `toast` integration is
     // declared, so there is no signing secret to verify against.
-    let toast = load_toast_config(query.project_id).await?;
+    let toast = load_toast_config(revisions.as_ref(), query.project_id).await?;
     match &toast {
         Some((secret, _)) => verify_hmac(&headers, &body, secret)?,
         None => {
@@ -222,9 +223,10 @@ pub async fn toast_order_webhook(
 /// drives it against a seeded compiled revision — the handler itself needs a
 /// surface state and a live axum stack to reach.
 pub async fn load_toast_config(
+    revisions: &dyn oxy_compile::CompiledRevisions,
     project_id: Uuid,
 ) -> Result<Option<(String, Vec<String>)>, (StatusCode, String)> {
-    let wm = build_workspace_manager(project_id).await?;
+    let wm = build_workspace_manager(revisions, project_id).await?;
     apps_helpers::resolve_toast(wm.config_manager.get_config(), &wm.secrets_manager)
         .await
         .map_err(|e| {
@@ -246,6 +248,7 @@ pub async fn load_toast_config(
 /// from the workspace secret store (Postgres) with an env fallback, so a
 /// replica with no working copy can still verify a signature end-to-end.
 async fn build_workspace_manager(
+    revisions: &dyn oxy_compile::CompiledRevisions,
     project_id: Uuid,
 ) -> Result<WorkspaceManager<ReadOnly>, (StatusCode, String)> {
     let db = establish_connection().await.map_err(|e| {
@@ -277,7 +280,7 @@ async fn build_workspace_manager(
                     "secrets manager init failed".to_string(),
                 )
             })?;
-    let builder = config_builder(project_id, &path)
+    let builder = config_builder(revisions, project_id, &path)
         .await?
         .with_secrets_manager(secrets);
     builder.build().await.map_err(|e| {
@@ -323,6 +326,7 @@ async fn resolve_manager_path(
 /// branch context, so the hint is `None`: read the promoted default-branch
 /// revision.
 async fn config_builder(
+    revisions: &dyn oxy_compile::CompiledRevisions,
     project_id: Uuid,
     path: &std::path::Path,
 ) -> Result<WorkspaceBuilder<ReadOnly>, (StatusCode, String)> {
@@ -333,9 +337,7 @@ async fn config_builder(
             "workspace builder failed".to_string(),
         )
     };
-    if let Some(revision_id) =
-        oxy_app_core::compiled_reader::resolve_request_revision(project_id, None).await
-    {
+    if let Some(revision_id) = revisions.resolve_request_revision(project_id, None).await {
         return WorkspaceBuilder::new(project_id)
             .without_working_copy(
                 path,

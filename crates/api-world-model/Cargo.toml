@@ -58,6 +58,7 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+oxy-compile = { workspace = true }       # the CompiledRevisions port the Toast webhook reads through (domain S2-f); also world_model_diskless's compile (tests)
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
@@ -86,7 +87,6 @@ airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 url = { workspace = true }
 tempfile = { workspace = true }
-oxy-compile = { workspace = true }       # world_model_diskless compiles a workspace, then deletes it
 oxy-compile-runtime = { workspace = true }  # diskless_fixture's runtime config gate
 oxy-test-utils = { workspace = true }    # the harness takes its Postgres from here
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }

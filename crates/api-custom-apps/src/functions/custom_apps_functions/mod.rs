@@ -1300,7 +1300,7 @@ async fn invoke_function(
         body: &body,
         function_name,
     };
-    let db = connect_and_place(app, &request, &ports.compile).await?;
+    let db = connect_and_place(app, &request, &ports).await?;
     // admit → route gates → prepare → acquire → run → record → answer.
     let door = pipeline::Door::Route {
         caller: &outcome.caller,
@@ -1394,7 +1394,7 @@ fn route_preflight(method: &Method, headers: &HeaderMap) -> Result<AppEnvironmen
 async fn connect_and_place(
     app: &entity::apps::Model,
     request: &RouteRequest<'_>,
-    compile: &oxy_compile::CompileHost,
+    ports: &crate::serve::ServeState,
 ) -> Result<sea_orm::DatabaseConnection, Response> {
     let db = establish_connection().await.map_err(|e| {
         error!("db connection failed: {e}");
@@ -1410,7 +1410,14 @@ async fn connect_and_place(
         headers: request.headers,
         body: request.body,
     };
-    match invocation_placement::elsewhere(&db, app.project_id, arrived, compile).await {
+    match invocation_placement::elsewhere(
+        &db,
+        app.project_id,
+        arrived,
+        (&ports.compile, ports.revisions.as_ref()),
+    )
+    .await
+    {
         Some(response) => Err(response),
         None => Ok(db),
     }

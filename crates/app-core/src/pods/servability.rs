@@ -113,10 +113,13 @@ pub enum Servability {
 /// Reads the revision a request would be pinned to
 /// (`compiled_reader::resolve_request_revision`, last-known-good walk and the
 /// "its config deserialises" check included), so it judges the revision the
-/// caller is about to build from.
-pub async fn servability(workspace_id: Uuid) -> Servability {
-    use crate::compiled_reader;
-    match compiled_reader::resolve_request_revision(workspace_id, None).await {
+/// caller is about to build from. The read goes through the
+/// `CompiledRevisions` port the caller holds (domain S2-f).
+pub async fn servability(
+    revisions: &dyn oxy_compile::CompiledRevisions,
+    workspace_id: Uuid,
+) -> Servability {
+    match revisions.resolve_request_revision(workspace_id, None).await {
         Some(_) => Servability::Anywhere,
         None => Servability::NotCompiled,
     }

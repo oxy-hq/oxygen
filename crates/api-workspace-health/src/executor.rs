@@ -33,6 +33,9 @@ pub struct HealthEvalTaskExecutor {
     /// Delivers the ops alert: `oxy-server` hands in
     /// [`crate::slack_alerts::SlackAlertPoster`] (domain phase, wave D).
     pub alerts: std::sync::Arc<dyn oxy_workspace_health::ports::AlertPoster>,
+    /// The compiled-revision resolver the eval's config read goes through:
+    /// `oxy-server` hands in the one production resolver (domain S2-f).
+    pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 #[async_trait]
@@ -70,6 +73,7 @@ impl TaskExecutor for HealthEvalTaskExecutor {
                 workspaces: self.workspaces.clone(),
                 analytics: self.analytics.clone(),
                 alerts: self.alerts.clone(),
+                revisions: self.revisions.clone(),
             },
         );
 
@@ -179,6 +183,7 @@ mod tests {
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -220,6 +225,7 @@ mod tests {
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -261,6 +267,7 @@ mod tests {
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Agent {

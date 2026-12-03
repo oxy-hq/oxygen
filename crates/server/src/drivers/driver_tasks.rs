@@ -163,6 +163,8 @@ fn register_agent_runs(
             analytics: drivers.analytics.clone(),
             // The ops alert's adapter (the domain's `AlertPoster` port).
             alerts: Arc::new(oxy_api_workspace_health::slack_alerts::SlackAlertPoster::new()),
+            // The compiled `config.yml` read its config check goes through.
+            revisions: oxy_app_core::app_state::compiled_revisions(),
         }),
     );
     // One eval run: its agents run headless, and its notes merge.
