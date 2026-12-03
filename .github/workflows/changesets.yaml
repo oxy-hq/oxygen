@@ -93,6 +93,7 @@ jobs:
               - "scripts/ci/test-selection/**"
               - "scripts/ci/nextest-summary.py"
               - ".github/actions/setup-rust-ci/**"
+              - ".github/actions/restore-rusty-v8/**"
               # nextest's test groups and retries, and the hakari config.
               - ".config/**"
               - "**/Cargo.lock"

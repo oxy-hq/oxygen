@@ -2602,6 +2602,10 @@ jobs:
         with:
           shared-key: test
           save-if: false
+      # rust-cache prunes the prebuilt librusty_v8.a; see that action's description.
+      - name: Put back the v8 static library rust-cache pruned (build path)
+        if: needs.cargo-check-and-test.result == 'skipped'
+        uses: ./.github/actions/restore-rusty-v8
       - name: Install Protoc (build path)
         if: needs.cargo-check-and-test.result == 'skipped'
         run: |

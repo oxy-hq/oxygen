@@ -1,0 +1,37 @@
+name: Put back the v8 static library rust-cache pruned
+description: >-
+  rust-cache deletes the prebuilt `librusty_v8.a` on save (it sits in
+  `target/<profile>/build/gn_out`, which its cleanup takes for a stale package)
+  but keeps the v8 build script's output, so the next time the `v8` lib
+  recompiles without its build script re-running, rustc cannot find `rusty_v8`
+  (main, after #4897). This puts the library back where that output points.
+  Run it right after the rust-cache step. The archive is cached per v8 version
+  and runner, saved on main only, so a job does not download from github.com
+  releases once main has seeded it. A failed download fails the step: carrying
+  on would only move the error to link time.
+
+runs:
+  using: composite
+  steps:
+    - name: Key the rusty_v8 archive cache
+      id: key
+      shell: bash
+      run: |
+        version="$(awk '/^name = "v8"$/ { getline; sub(/^version = "/, ""); sub(/"$/, ""); print; exit }' Cargo.lock)"
+        echo "key=rusty-v8-${RUNNER_OS}-${RUNNER_ARCH}-${version:-none}" >>"$GITHUB_OUTPUT"
+    - name: Restore the rusty_v8 archive cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/.cache/rusty-v8-ci
+        key: ${{ steps.key.outputs.key }}
+    - name: Put back the v8 static library rust-cache pruned
+      id: restore
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/restore-rusty-v8.sh"'
+    - name: Save the rusty_v8 archive cache
+      if: steps.restore.outputs.downloaded == 'true' && github.ref == 'refs/heads/main'
+      continue-on-error: true
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/.cache/rusty-v8-ci
+        key: ${{ steps.key.outputs.key }}

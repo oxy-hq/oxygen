@@ -107,6 +107,11 @@ runs:
         shared-key: build-cli-${{ inputs.cache_os }}-${{ inputs.target }}
         save-if: ${{ github.ref == 'refs/heads/main' }}
 
+    # rust-cache prunes the prebuilt librusty_v8.a; see that action's description.
+    - name: Put back the v8 static library rust-cache pruned
+      if: runner.os != 'Windows'
+      uses: ./.github/actions/restore-rusty-v8
+
     # Private cargo git deps live under github.com/oxy-hq/* (airway,
     # airform, airlayer, snowflake-rs). `git-fetch-with-cli` is on
     # (.cargo/config.toml), so cargo shells out to git, which uses gh

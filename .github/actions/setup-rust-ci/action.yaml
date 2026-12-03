@@ -127,6 +127,9 @@ runs:
         # entry every PR restores from. ruff, uv, Deno and Biome do the same.
         save-if: ${{ github.ref == 'refs/heads/main' && inputs.save-cache == 'true' }}
 
+    # rust-cache prunes the prebuilt librusty_v8.a; see that action's description.
+    - uses: ./.github/actions/restore-rusty-v8
+
     # EXPERIMENT (ci/sccache-experiment): sccache as a shared per-crate compile
     # cache for the workspace members rust-cache drops. Backend: sccache's GHA
     # backend, which on the fleet is Magic Cache (ACTIONS_RESULTS_URL points at
