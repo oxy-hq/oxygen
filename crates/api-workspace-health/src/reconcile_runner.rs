@@ -17,6 +17,7 @@ use agentic_runtime::platform::ProjectContext;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 
+use crate::ports::{HealthWorkspace, HealthWorkspaces};
 use oxy_config::model::ToastAnalyticsIntegration;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_workspace_health::reconcile::config::{
@@ -35,7 +36,6 @@ use oxy_workspace_health::reconcile::{
     DriftVerdict, ReconcileRunner, ResolvedWindow, VerdictMeta, compare, error_verdict,
     unreachable_verdict,
 };
-use oxy_workspace_runtime::{driver_ctx::build_workspace_ctx, project_ctx::OxyProjectContext};
 
 /// Which slot of a check an operand fills.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -52,7 +52,7 @@ pub struct LiveReconcileRunner {
     /// Central Postgres handle, needed to build the per-workspace semantic
     /// context that runs a semantic operand. `None` (e.g. in unit tests) leaves
     /// the measure unwired — such operands surface as an error.
-    db: Option<(DatabaseConnection, crate::RuntimeHost)>,
+    db: Option<(DatabaseConnection, Arc<dyn HealthWorkspaces>)>,
 }
 
 /// An external operand awaiting a fetch, tagged by its slot and carrying the
@@ -117,25 +117,29 @@ impl LiveReconcileRunner {
 
     /// Attach the DB handle so semantic/SQL operands can execute (the sweep
     /// builds a workspace-scoped semantic context from it).
-    pub fn with_db(mut self, db: DatabaseConnection, host: crate::RuntimeHost) -> Self {
-        self.db = Some((db, host));
+    pub fn with_db(
+        mut self,
+        db: DatabaseConnection,
+        workspaces: Arc<dyn HealthWorkspaces>,
+    ) -> Self {
+        self.db = Some((db, workspaces));
         self
     }
 
     /// Build the SYSTEM-mode metric-tree runner for this workspace once, reused
     /// across all of its checks. `None` when the runner can't be built —
     /// semantic operands then surface as an error, the safe default.
-    fn build_measure_runner(ctx: &OxyProjectContext) -> Option<Arc<dyn MetricTreeRunner>> {
-        ctx.metric_tree_runner_system()
+    fn build_measure_runner(ctx: &dyn HealthWorkspace) -> Option<Arc<dyn MetricTreeRunner>> {
+        ctx.platform().metric_tree_runner_system()
     }
 
     /// Resolve every `toast_analytics` integration in `config.yml` (paired with
     /// its name), so an operand can bind to a specific account by name. Empty
     /// when none are declared.
     fn resolve_toast_integrations(
-        ctx: &OxyProjectContext,
+        ctx: &dyn HealthWorkspace,
     ) -> Vec<(String, ToastAnalyticsIntegration)> {
-        ctx.workspace_manager()
+        ctx.source()
             .toast_analytics_integrations()
             .into_iter()
             .map(|(name, t)| (name.to_string(), t.clone()))
@@ -549,11 +553,12 @@ impl LiveReconcileRunner {
         sql: &str,
         period: &ResolvedWindow,
     ) -> Result<f64, String> {
-        let (db, host) = self
+        let (db, workspaces) = self
             .db
             .as_ref()
             .ok_or_else(|| "no workspace context".to_string())?;
-        let ctx = build_workspace_ctx(workspace_id, db, host)
+        let ctx = workspaces
+            .open(db, workspace_id)
             .await
             .ok_or_else(|| "no workspace context".to_string())?;
         // Use the general, all-warehouse connector builder (the same path the
@@ -563,7 +568,7 @@ impl LiveReconcileRunner {
         // "not configured" error. `build_connector_for` dispatches every
         // warehouse type and surfaces the real error.
         let connector = ctx
-            .build_connector_for(database)
+            .connector(database)
             .await
             .map_err(|e| format!("reconcile sql: database '{database}': {e}"))?;
         let rendered = render_sql(sql, period)?;
@@ -593,15 +598,16 @@ impl LiveReconcileRunner {
         period: &ResolvedWindow,
         keys: &[String],
     ) -> Result<Vec<(Vec<String>, f64)>, String> {
-        let (db, host) = self
+        let (db, workspaces) = self
             .db
             .as_ref()
             .ok_or_else(|| "no workspace context".to_string())?;
-        let ctx = build_workspace_ctx(workspace_id, db, host)
+        let ctx = workspaces
+            .open(db, workspace_id)
             .await
             .ok_or_else(|| "no workspace context".to_string())?;
         let connector = ctx
-            .build_connector_for(database)
+            .connector(database)
             .await
             .map_err(|e| format!("reconcile sql: database '{database}': {e}"))?;
         let rendered = render_sql(sql, period)?;
@@ -640,20 +646,20 @@ impl ReconcileRunner for LiveReconcileRunner {
         // One context for the whole pass, so the config, the measure runner and
         // the toast bindings all describe the same revision. Building it per
         // helper let a compile landing mid-run split a verdict across two.
-        let Some((db, host)) = self.db.as_ref() else {
+        let Some((db, workspaces)) = self.db.as_ref() else {
             return Vec::new();
         };
-        let Some(ctx) = build_workspace_ctx(workspace_id, db, host).await else {
+        let Some(ctx) = workspaces.open(db, workspace_id).await else {
             return Vec::new();
         };
 
         // Per the compile-boundary contract, readers fall through to the
         // filesystem on a miss — so a workspace with no compiled
         // `reconcile.yml` still reconciles from the working copy.
-        let (raw, source) = match ctx.workspace_manager().reconcile_config().await {
+        let (raw, source) = match ctx.source().reconcile_config().await {
             Ok(Some(v)) => (
                 v,
-                match ctx.workspace_manager().origin() {
+                match ctx.source().origin() {
                     oxy_config::workspace_origin::Origin::Compiled { .. } => "compiled",
                     oxy_config::workspace_origin::Origin::Disk => "fs",
                 },
@@ -682,10 +688,10 @@ impl ReconcileRunner for LiveReconcileRunner {
         );
 
         // One workspace-scoped measure runner, reused across every check.
-        let measure_runner = Self::build_measure_runner(&ctx);
+        let measure_runner = Self::build_measure_runner(ctx.as_ref());
         // Every toast integration the workspace declares, resolved once; each
         // external operand binds to the one it names.
-        let toast_integrations = Self::resolve_toast_integrations(&ctx);
+        let toast_integrations = Self::resolve_toast_integrations(ctx.as_ref());
 
         // Resolve each check's window once (shared by both operands), then
         // batch-fetch every external operand across all checks.

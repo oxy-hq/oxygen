@@ -14,8 +14,8 @@ use oxy_airlayer_compat::engine::query::QueryRequest;
 use oxy_config::health_check::SemanticProbeTarget;
 
 use super::ProbeFailure;
+use crate::ports::HealthWorkspace;
 use oxy_config::artifacts::CompiledArtifact;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 /// One topic and the fully-qualified `view.measure` references chosen to
 /// exercise it. Never empty — a target with nothing to query is a `MissingTopic`.
@@ -190,10 +190,10 @@ const PROBE_ROW_LIMIT: u64 = 1;
 /// A topic's measures go out as one `QueryRequest`, which is one round-trip
 /// rather than N and additionally exercises the join resolution between them.
 pub(crate) async fn query(
-    ctx: &Arc<OxyProjectContext>,
+    ctx: &Arc<dyn HealthWorkspace>,
     target: &SemanticTarget,
 ) -> Result<(), ProbeFailure> {
-    let runner = ctx.metric_tree_runner_system().ok_or_else(|| {
+    let runner = ctx.platform().metric_tree_runner_system().ok_or_else(|| {
         ProbeFailure::Unavailable("semantic runner is not wired for this workspace".to_string())
     })?;
 

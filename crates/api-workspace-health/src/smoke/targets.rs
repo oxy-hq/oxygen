@@ -12,8 +12,8 @@ use std::sync::Arc;
 use oxy_config::health_check::{SemanticProbeConfig, SmokeTestConfig};
 
 use super::probes::{self, SemanticTarget};
+use crate::ports::HealthWorkspace;
 use oxy_workspace_health::smoke::{SmokeProbeKind, SmokeVerdict, failed, note, unavailable};
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 /// One thing to probe. `kind`/`label` drive the verdict's identity, so they are
 /// derived here rather than threaded through every probe.
@@ -51,7 +51,7 @@ impl Target {
 /// the targets plus any Healthy notes (skipped topics, truncated lists) that
 /// should appear in the checks table regardless of what the probes find.
 pub(super) async fn collect_targets(
-    ctx: &Arc<OxyProjectContext>,
+    ctx: &Arc<dyn HealthWorkspace>,
     _workspace_id: uuid::Uuid,
     cfg: &SmokeTestConfig,
 ) -> (Vec<Target>, Vec<SmokeVerdict>) {
@@ -61,7 +61,7 @@ pub(super) async fn collect_targets(
 
     if cfg.connections {
         let names: Vec<String> = ctx
-            .workspace_manager()
+            .source()
             .list_databases()
             .into_iter()
             .map(|d| d.name)
@@ -94,11 +94,11 @@ pub(super) async fn collect_targets(
 /// just the named ones for a selection. `Err` when there is no compiled revision
 /// to read topics from (a draft branch on a non-serve node).
 async fn semantic_targets(
-    ctx: &Arc<OxyProjectContext>,
+    ctx: &Arc<dyn HealthWorkspace>,
     cfg: &SemanticProbeConfig,
     max: usize,
 ) -> Result<(Vec<SemanticTarget>, Vec<SmokeVerdict>), String> {
-    let config_manager = ctx.workspace_manager();
+    let config_manager = ctx.source();
     // The smoke test probes what was PROMOTED, so a manager reading the working
     // copy is an error rather than an empty probe list.
     let (views, topics) = config_manager

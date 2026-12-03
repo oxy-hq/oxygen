@@ -17,20 +17,22 @@ use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 fn run_host() -> SlackRunHost {
     SlackRunHost {
         preagg: PreaggCacheCtx::default(),
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_app_core::app_state::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-            },
+        contexts: crate::slack_contexts::SlackContextsAdapter::port(
+            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: crate::no_compiles::factory(),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_app_core::app_state::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
+                },
+            ),
         ),
         // No agent runs here: the webhook's verification and dispatch only.
         analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,

@@ -26,15 +26,15 @@ use agentic_runtime::errors::HeadlessError;
 use agentic_runtime::platform::PlatformContext;
 
 use super::ProbeFailure;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use crate::ports::HealthWorkspace;
 
 pub(crate) async fn ask(
     analytics: &super::super::Analytics,
-    ctx: &Arc<OxyProjectContext>,
+    ctx: &Arc<dyn HealthWorkspace>,
     agent_ref: &str,
     prompt: &str,
 ) -> Result<(), ProbeFailure> {
-    let platform: Arc<dyn PlatformContext> = ctx.clone();
+    let platform: Arc<dyn PlatformContext> = ctx.platform();
     let request = HeadlessRequest {
         platform,
         agent_ref: agent_ref.to_string(),

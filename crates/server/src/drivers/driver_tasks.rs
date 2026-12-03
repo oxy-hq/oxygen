@@ -157,7 +157,7 @@ fn register_agent_runs(
         oxy_api_workspace_health::executor::HEALTH_EVAL_KIND,
         Arc::new(oxy_api_workspace_health::executor::HealthEvalTaskExecutor {
             db: deps.db.clone(),
-            host: host(deps),
+            workspaces: crate::surface_contexts::health::HealthWorkspacesAdapter::port(host(deps)),
             analytics: drivers.analytics.clone(),
             // The ops alert's adapter (the domain's `AlertPoster` port).
             alerts: Arc::new(oxy_api_workspace_health::slack_alerts::SlackAlertPoster::new()),

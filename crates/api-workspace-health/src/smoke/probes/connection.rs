@@ -7,13 +7,16 @@
 use std::sync::Arc;
 
 use super::ProbeFailure;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use crate::ports::HealthWorkspace;
 
-pub(crate) async fn ping(ctx: &Arc<OxyProjectContext>, db_name: &str) -> Result<(), ProbeFailure> {
+pub(crate) async fn ping(
+    ctx: &Arc<dyn HealthWorkspace>,
+    db_name: &str,
+) -> Result<(), ProbeFailure> {
     // A connector we can't even build is a config/secret problem on our side,
     // not a broken warehouse — we learned nothing about the database itself.
     let connector = ctx
-        .build_connector_for(db_name)
+        .connector(db_name)
         .await
         .map_err(|e| ProbeFailure::Unavailable(scrub(format!("could not build connector: {e}"))))?;
 

@@ -24,8 +24,9 @@ pub const HEALTH_EVAL_KIND: &str = "health_eval_workspace";
 
 pub struct HealthEvalTaskExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the eval's workspace context is built with (depth E3).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the eval's workspace context is opened through (domain S3-3;
+    /// `oxy-server`'s adapter over the workspace runtime).
+    pub workspaces: std::sync::Arc<dyn crate::ports::HealthWorkspaces>,
     /// What the smoke test's agent probe runs on: the analytics driver port
     /// (depth agentic-4, B2).
     pub analytics: crate::smoke::Analytics,
@@ -66,7 +67,7 @@ impl TaskExecutor for HealthEvalTaskExecutor {
         let deps = (
             self.db.clone(),
             crate::LiveEvalPorts {
-                host: self.host.clone(),
+                workspaces: self.workspaces.clone(),
                 analytics: self.analytics.clone(),
                 alerts: self.alerts.clone(),
             },
@@ -159,20 +160,22 @@ mod tests {
         };
         let exec = HealthEvalTaskExecutor {
             db,
-            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    revisions: oxy_app_core::app_state::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                },
+            workspaces: crate::health_workspaces::HealthWorkspacesAdapter::port(
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        dispatcher: crate::no_compiles::factory(),
+                        monitoring: crate::no_monitoring::adapters(),
+                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        workspace_opener: crate::workspace_ports::workspace_opener(),
+                        local_duckdb: crate::workspace_ports::local_duckdb(),
+                        feature_flags: crate::workspace_ports::feature_flags(),
+                        metric_usage: crate::workspace_ports::metric_usage(),
+                    },
+                ),
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
@@ -198,20 +201,22 @@ mod tests {
         };
         let exec = HealthEvalTaskExecutor {
             db,
-            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    revisions: oxy_app_core::app_state::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                },
+            workspaces: crate::health_workspaces::HealthWorkspacesAdapter::port(
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        dispatcher: crate::no_compiles::factory(),
+                        monitoring: crate::no_monitoring::adapters(),
+                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        workspace_opener: crate::workspace_ports::workspace_opener(),
+                        local_duckdb: crate::workspace_ports::local_duckdb(),
+                        feature_flags: crate::workspace_ports::feature_flags(),
+                        metric_usage: crate::workspace_ports::metric_usage(),
+                    },
+                ),
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
@@ -237,20 +242,22 @@ mod tests {
         };
         let exec = HealthEvalTaskExecutor {
             db,
-            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    revisions: oxy_app_core::app_state::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                },
+            workspaces: crate::health_workspaces::HealthWorkspacesAdapter::port(
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        dispatcher: crate::no_compiles::factory(),
+                        monitoring: crate::no_monitoring::adapters(),
+                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        workspace_opener: crate::workspace_ports::workspace_opener(),
+                        local_duckdb: crate::workspace_ports::local_duckdb(),
+                        feature_flags: crate::workspace_ports::feature_flags(),
+                        metric_usage: crate::workspace_ports::metric_usage(),
+                    },
+                ),
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),

@@ -15,7 +15,8 @@ edition.workspace = true
 # oxy-server mounts this crate.
 oxy-server-authz = { workspace = true }       # the admin scope fence
 oxy-authz = { workspace = true }              # `Action`
-oxy-workspace-runtime = { workspace = true }  # the project context the live runners build
+# No oxy-workspace-runtime (domain S3-3): the live runners open a workspace
+# through `ports::HealthWorkspaces`, which oxy-server implements over it.
 oxy-app-core = { workspace = true }        # AppState
 oxy-workspace-health = { workspace = true }
 oxy-config = { workspace = true }          # health_check config, Toast integration model
@@ -45,6 +46,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `crates/server/src/surface_contexts/health.rs`, `#[path]`-included by the
+# executor's tests: the real context adapter over the workspace runtime
+# (domain S3-3), and the runtime host it is built with.
+oxy-workspace-runtime = { workspace = true }
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).
 oxy-tenancy = { workspace = true }

@@ -68,7 +68,9 @@ pub struct SlackRunRequest {
 #[derive(Clone)]
 pub struct SlackRunHost {
     pub preagg: PreaggCacheCtx,
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the run's context is built through (domain S3-3; `oxy-server`'s
+    /// adapter over the workspace runtime).
+    pub contexts: std::sync::Arc<dyn crate::ports::SlackContexts>,
     pub analytics: std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>,
 }
 
@@ -243,12 +245,12 @@ async fn run_agentic_for_slack(
     // The installation's org is named so the org's `react_runtime` flag reads
     // for it: this context has no database to look the org up in, and with
     // the flag on the run answers on react (no `ask_user`, no memory).
-    let project_ctx = Arc::new(
-        oxy_workspace_runtime::project_ctx::OxyProjectContext::new(workspace_manager, &preagg.host)
-            .with_preagg(&preagg.preagg.parts())
-            .with_org(org_id),
+    let platform: Arc<dyn agentic_runtime::platform::PlatformContext> = preagg.contexts.context(
+        Arc::new(workspace_manager.clone()),
+        Arc::new(workspace_manager),
+        &preagg.preagg,
+        org_id,
     );
-    let platform: Arc<dyn agentic_runtime::platform::PlatformContext> = project_ctx;
 
     // Renderer channel: bridge writes AnswerStream items; renderer drains
     // them into the SlackRenderResult (body markdown + queued charts + SQL).

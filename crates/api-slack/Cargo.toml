@@ -14,8 +14,8 @@ edition.workspace = true
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server mounts this crate.
 oxy-server-authz = { workspace = true }       # the OrgAdmin role guard, OrgContextExtractor
-# The workspace runtime (`OxyProjectContext`) and the runtime-artifact S3 mirror.
-oxy-workspace-runtime = { workspace = true }
+# No oxy-workspace-runtime (domain S3-3): a run's context is built through
+# `ports::SlackContexts`, which oxy-server implements over it.
 oxy-app-core = { workspace = true }  # the router sub-states (`sub_states`), compiled_reader, PreaggCacheCtx
 oxy-slack = { workspace = true }     # config, installations, user links (shared with notifications)
 oxy-slack-client = { workspace = true }
@@ -57,6 +57,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `crates/server/src/surface_contexts/slack.rs`, `#[path]`-included by the
+# integration group: the real context adapter over the workspace runtime
+# (domain S3-3), and the runtime host its run host is built with.
+oxy-workspace-runtime = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

@@ -13,12 +13,12 @@ use futures::StreamExt;
 use oxy_config::health_check::SmokeTestConfig;
 use sea_orm::DatabaseConnection;
 
+use crate::ports::{HealthWorkspace, HealthWorkspaces};
 use oxy_workspace_health::smoke::config::SmokeLimits;
 use oxy_workspace_health::smoke::{
     SmokeProbeKind, SmokeRunner, SmokeSettings, SmokeVerdict, failed, passed, timed_out,
     unavailable,
 };
-use oxy_workspace_runtime::{driver_ctx::build_workspace_ctx, project_ctx::OxyProjectContext};
 
 use probes::ProbeFailure;
 use targets::{Target, collect_targets};
@@ -32,7 +32,7 @@ pub struct LiveSmokeRunner {
     /// probe runs against. `None` (unit tests) means no probe can run.
     /// With it, the analytics driver port the agent probe runs on (depth
     /// agentic-4, B2).
-    db: Option<(DatabaseConnection, crate::RuntimeHost, Analytics)>,
+    db: Option<(DatabaseConnection, Arc<dyn HealthWorkspaces>, Analytics)>,
 }
 
 /// The analytics driver port `oxy-server` hands the health eval's executor.
@@ -49,10 +49,10 @@ impl LiveSmokeRunner {
     pub fn with_db(
         mut self,
         db: DatabaseConnection,
-        host: crate::RuntimeHost,
+        workspaces: Arc<dyn HealthWorkspaces>,
         analytics: Analytics,
     ) -> Self {
-        self.db = Some((db, host, analytics));
+        self.db = Some((db, workspaces, analytics));
         self
     }
 }
@@ -63,9 +63,9 @@ impl SmokeRunner for LiveSmokeRunner {
     /// workspace's project context — only reached when there is no promoted
     /// compiled revision (local mode / draft branch).
     async fn working_copy_config(&self, workspace_id: uuid::Uuid) -> Option<SmokeTestConfig> {
-        let (db, host, _) = self.db.as_ref()?;
-        let ctx = build_workspace_ctx(workspace_id, db, host).await?;
-        ctx.workspace_manager()
+        let (db, workspaces, _) = self.db.as_ref()?;
+        let ctx = workspaces.open(db, workspace_id).await?;
+        ctx.source()
             .config()
             .health_check
             .as_ref()
@@ -98,10 +98,10 @@ impl SmokeRunner for LiveSmokeRunner {
             }
         };
 
-        let Some((db, host, analytics)) = self.db.as_ref() else {
+        let Some((db, workspaces, analytics)) = self.db.as_ref() else {
             return cannot_run("no database handle for the smoke runner");
         };
-        let Some(ctx) = build_workspace_ctx(workspace_id, db, host).await else {
+        let Some(ctx) = workspaces.open(db, workspace_id).await else {
             return cannot_run("workspace context unavailable");
         };
 
@@ -124,7 +124,7 @@ impl SmokeRunner for LiveSmokeRunner {
 /// What a probe runs against: the workspace's context, and the analytics
 /// driver port the agent probe asks through.
 struct ProbeOn {
-    ctx: Arc<OxyProjectContext>,
+    ctx: Arc<dyn HealthWorkspace>,
     analytics: Analytics,
 }
 

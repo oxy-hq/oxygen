@@ -34,14 +34,11 @@ use oxy_workspace_health::eval_pass::EvalRunners;
 use oxy_workspace_health::ports::AlertPoster;
 use sea_orm::DatabaseConnection;
 
-/// The workspace runtime's host ports, which the live runners build their
-/// contexts with (depth E3).
-pub(crate) use oxy_workspace_runtime::runtime_host::RuntimeHost;
-
 pub mod app_availability;
 pub mod compiled_config;
 pub mod executor;
 pub mod handlers;
+pub mod ports;
 pub mod reconcile_runner;
 pub mod slack_alerts;
 pub mod smoke;
@@ -86,8 +83,9 @@ pub fn admin_routes() -> Router {
 /// four-argument call.
 #[derive(Clone)]
 pub struct LiveEvalPorts {
-    /// The host ports the eval's workspace context is built with (depth E3).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the eval's workspace context is opened through (domain S3-3;
+    /// `oxy-server`'s adapter over the workspace runtime).
+    pub workspaces: std::sync::Arc<dyn ports::HealthWorkspaces>,
     /// What the smoke test's agent probe runs on (depth agentic-4, B2).
     pub analytics: smoke::Analytics,
     /// Delivers the ops alert (domain phase, wave D).
@@ -105,10 +103,10 @@ pub async fn run_eval_pass_single(
 ) -> Result<String, String> {
     let now = chrono::Utc::now();
     let reconcile = reconcile_runner::LiveReconcileRunner::from_env(now)
-        .with_db(db.clone(), ports.host.clone());
+        .with_db(db.clone(), ports.workspaces.clone());
     let smoke = smoke::LiveSmokeRunner::from_env().with_db(
         db.clone(),
-        ports.host.clone(),
+        ports.workspaces.clone(),
         ports.analytics.clone(),
     );
     let runners = EvalRunners {
@@ -149,6 +147,14 @@ mod tests {
     }
 }
 
+// The adapter below names this crate by its external name, as `oxy-server`
+// does; inside the crate's own tests that name must resolve to `crate`.
+#[cfg(test)]
+extern crate self as oxy_api_workspace_health;
+#[cfg(test)]
+#[path = "../../server/src/surface_contexts/health.rs"]
+// The real context adapter (domain S3-3), as `oxy-server` wires it.
+mod health_workspaces;
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;

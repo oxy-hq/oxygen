@@ -113,7 +113,11 @@ fn slack_public_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Rout
         drivers,
         oxy_api_slack::SlackWebhookState {
             caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
-            runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+            contexts: crate::surface_contexts::slack::SlackContextsAdapter::port(
+                crate::surface_contexts::host_of(
+                    &oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+                ),
+            ),
         },
     )
     .with_state(())

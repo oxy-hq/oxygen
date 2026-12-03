@@ -8,6 +8,8 @@
 //! only the composition root can implement one over the other.
 
 pub mod documents;
+pub mod health;
+pub mod slack;
 pub mod threads;
 
 use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};

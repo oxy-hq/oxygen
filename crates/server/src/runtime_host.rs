@@ -87,7 +87,7 @@ pub fn start_slack_background(
 ) {
     oxy_api_slack::boot::start_background(oxy_api_slack::events::execution::SlackRunHost {
         preagg: Default::default(),
-        host: runtime_host(),
+        contexts: crate::surface_contexts::slack::SlackContextsAdapter::port(runtime_host()),
         analytics,
     });
 }
