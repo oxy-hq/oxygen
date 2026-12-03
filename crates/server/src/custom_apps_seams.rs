@@ -337,7 +337,7 @@ pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
 /// app's kinds through a port the notifications surface implements (a surface
 /// may not depend on another). The promote checks' routes are a sibling's
 /// (domain CA3), mounted inside the console's nest.
-pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router<AppState> {
+pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::routes(custom_apps_state(state), custom_apps_build_check_routes())
         .layer(axum::Extension(semantic_pinner()))
         .layer(axum::Extension(oxy_api_notifications::live_kinds()))
@@ -346,14 +346,14 @@ pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router<AppState> {
 
 /// The workspace's own app list and its app and shared secrets, inside
 /// `/{workspace_id}`.
-pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router<AppState> {
+pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::workspace_routes(custom_apps_state(state)).with_state(())
 }
 
 /// The custom-app public tree: health, logs, webhooks, the shell and events.
 /// Its data plane and one-shot ask (`oxy-api-custom-apps-agent`, domain CA3)
 /// need the driver ports: `driver_seams`.
-pub(crate) fn custom_apps_public_routes(state: &AppState) -> Router<AppState> {
+pub(crate) fn custom_apps_public_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::public_routes(custom_apps_state(state)).with_state(())
 }
 

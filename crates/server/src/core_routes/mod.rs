@@ -39,7 +39,7 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 
 /// The health probes, relative to `/api`. Unauthenticated by design (an
 /// uptime monitor and kubelet carry no session), so they ride the public seam.
-pub fn public_routes() -> Router<AppState> {
+pub fn public_routes() -> Router {
     Router::new()
         .route("/health", get(healthcheck::health_check))
         .route("/ready", get(healthcheck::readiness_check))
@@ -78,7 +78,7 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
 /// the binary (no workspace working copy, no `.git`, no state dir), so any
 /// replica may answer it, and pinning it to the singleton would make the CLI's
 /// discovery depend on the one instance that can be down.
-pub fn catalog_routes(catalog: RouteCatalog) -> Router<AppState> {
+pub fn catalog_routes(catalog: RouteCatalog) -> Router {
     Router::new().route(
         "/_catalog",
         get(move |query| catalog::get_catalog(catalog, query)),

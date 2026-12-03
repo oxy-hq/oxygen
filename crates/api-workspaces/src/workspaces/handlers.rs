@@ -9,7 +9,6 @@ use crate::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use crate::authz;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::config::ConfigBuilder;
-use oxy_app_core::AppState;
 use oxy_app_core::sub_states::ServeProfile;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_origin::{OnMissing, Origin};

@@ -123,7 +123,7 @@ pub const BUILD_COMMIT: &str = match option_env!("GITHUB_SHA") {
     None => "",
 };
 
-type SeamRouter = axum::Router<router::AppState>;
+type SeamRouter = axum::Router;
 
 /// The sibling crates merged at the protected-tree root. A function rather
 /// than inline in `main` so the test below builds the SAME composition boot

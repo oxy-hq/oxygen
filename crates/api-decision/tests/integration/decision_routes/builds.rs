@@ -12,22 +12,6 @@ use tower::ServiceExt;
 use super::harness::{set_guest_role, setup};
 use crate::decision_lifecycle::seed;
 
-fn state() -> oxy_app_core::AppState {
-    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-        authz: oxy_server_authz::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        compile_dispatcher: crate::no_compiles::factory(),
-        monitoring: crate::no_monitoring::adapters(),
-        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-        workspace_opener: crate::workspace_ports::workspace_opener(),
-        local_duckdb: crate::workspace_ports::local_duckdb(),
-        feature_flags: crate::workspace_ports::feature_flags(),
-        tenancy: crate::workspace_ports::tenancy_membership(),
-        metric_usage: crate::workspace_ports::metric_usage(),
-        platform_db: crate::workspace_ports::platform_db(),
-    })
-}
-
 async fn send(router: Router, method: Method, uri: &str, body: Value) -> (StatusCode, Value) {
     let req = Request::builder()
         .method(method)
@@ -62,8 +46,7 @@ fn publish_body() -> Value {
 async fn decision_builds_are_not_served_on_the_custom_app_data_plane() {
     let (db, w) = setup().await;
     set_guest_role(&db, &w, entity::org_members::OrgRole::Owner).await;
-    let public =
-        || oxy_api_decision::public_routes(&crate::no_runtime::ports()).with_state(state());
+    let public = || oxy_api_decision::public_routes(&crate::no_runtime::ports());
     let base = format!("/projects/{}/decisions/{}", w.workspace, seed::DECISION);
     for (path, body) in [
         (format!("{base}/builds"), publish_body()),
@@ -83,17 +66,15 @@ async fn decision_builds_are_not_served_on_the_custom_app_data_plane() {
 /// The authenticated tree, as the server's auth stack leaves a request: the signed-in user
 /// attached with its principal (`oxy_auth::attach_user`).
 fn api(user: oxy_auth::types::AuthenticatedUser) -> Router {
-    oxy_api_decision::routes(&crate::no_runtime::ports())
-        .with_state(state())
-        .layer(axum::middleware::map_request(
-            move |mut req: axum::extract::Request| {
-                let user = user.clone();
-                async move {
-                    oxy_auth::attach_user(req.extensions_mut(), user, None);
-                    req
-                }
-            },
-        ))
+    oxy_api_decision::routes(&crate::no_runtime::ports()).layer(axum::middleware::map_request(
+        move |mut req: axum::extract::Request| {
+            let user = user.clone();
+            async move {
+                oxy_auth::attach_user(req.extensions_mut(), user, None);
+                req
+            }
+        },
+    ))
 }
 
 async fn guest(db: &sea_orm::DatabaseConnection) -> oxy_auth::types::AuthenticatedUser {
@@ -161,7 +142,7 @@ async fn decision_build_publish_and_promote_are_audited() {
 #[tokio::test(flavor = "multi_thread")]
 async fn decision_builds_refuse_a_request_with_no_signed_in_user() {
     let (_db, w) = setup().await;
-    let router = oxy_api_decision::routes(&crate::no_runtime::ports()).with_state(state());
+    let router = oxy_api_decision::routes(&crate::no_runtime::ports());
     let path = format!(
         "/projects/{}/decisions/{}/builds",
         w.workspace,

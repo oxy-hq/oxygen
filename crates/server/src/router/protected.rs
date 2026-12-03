@@ -68,7 +68,7 @@ pub(super) fn build_protected_routes(
     admin_nests: Vec<super::AdminNest>,
 ) -> (Router<AppState>, Vec<Decl>) {
     let root = RoleRouter::new(app_state.clone())
-        .merge_declared(catalog.routes, &catalog.decls)
+        .merge_declared(catalog.routes.with_state(()), &catalog.decls)
         .merge(build_global_routes(&app_state, admin_sections, admin_nests));
     // Beside the workspace tree, not in it: see `oxy_api_previews::routes`.
     let previews = RoleRouter::new(app_state.clone())
@@ -210,7 +210,8 @@ pub(super) fn build_local_protected_routes(
     // Same discovery surface as cloud. Local mode omits the global tree, so it
     // is merged separately rather than inherited — a CLI that can enumerate
     // production but not a developer's own box is the wrong way round.
-    let root = RoleRouter::new(app_state.clone()).merge_declared(catalog.routes, &catalog.decls);
+    let root = RoleRouter::new(app_state.clone())
+        .merge_declared(catalog.routes.with_state(()), &catalog.decls);
     let extra_workspace_routes = with_agentic_state(extra_workspace_routes, &agentic.state);
     let workspace = build_workspace_routes(app_state.clone(), agentic, true)
         .merge_declared(extra_workspace_routes, &extra_workspace_decls)

@@ -6,7 +6,7 @@
 //! built there without a second, stateless copy of the ports it takes
 //! (`reconcile::enqueue::compile_host()`, `workspace_ports::platform_db()`),
 //! which could drift from what `AppState` carries. So such a surface hands
-//! this root a **builder** instead, `fn(&AppState) -> Router<AppState>`, and
+//! this root a **builder** instead, `fn(&AppState) -> Router`, and
 //! the router assembly (`router::entry`) calls it once `AppState` exists,
 //! merging the result into the seam the router used to arrive on, before the
 //! seam's layers are applied. Path, middleware order and the route's pod
@@ -30,7 +30,7 @@ use oxy_server_authz::PlatformDatabase;
 use crate::router::AppState;
 
 /// A surface's router, built over the router state.
-pub type StateRoutes = fn(&AppState) -> axum::Router<AppState>;
+pub type StateRoutes = fn(&AppState) -> axum::Router;
 
 /// A surface's staff-console nests, built over the router state.
 pub type StateNests = fn(&AppState) -> Vec<AdminNest>;
@@ -131,11 +131,11 @@ fn metric_monitoring_state(state: &AppState) -> oxy_api_metric_monitoring::Metri
     }
 }
 
-fn metric_monitoring_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn metric_monitoring_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_metric_monitoring::workspace_routes(metric_monitoring_state(state)).with_state(())
 }
 
-fn metric_monitoring_external_routes(state: &AppState) -> axum::Router<AppState> {
+fn metric_monitoring_external_routes(state: &AppState) -> axum::Router {
     oxy_api_metric_monitoring::external_routes(metric_monitoring_state(state)).with_state(())
 }
 
@@ -150,11 +150,11 @@ fn previews_state(state: &AppState) -> oxy_api_previews::PreviewsState {
     }
 }
 
-fn previews_routes(state: &AppState) -> axum::Router<AppState> {
+fn previews_routes(state: &AppState) -> axum::Router {
     oxy_api_previews::routes(previews_state(state)).with_state(())
 }
 
-fn previews_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn previews_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_previews::workspace_routes(previews_state(state)).with_state(())
 }
 
@@ -162,7 +162,7 @@ fn previews_admin_nests(state: &AppState) -> Vec<AdminNest> {
     oxy_api_previews::admin_nests(CompileHost::from_ref(state))
 }
 
-fn eval_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn eval_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_eval::workspace_routes(CompileHost::from_ref(state)).with_state(())
 }
 
@@ -188,15 +188,15 @@ fn semantic_state(state: &AppState) -> oxy_api_semantic::SemanticState {
     }
 }
 
-fn semantic_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn semantic_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_semantic::workspace_routes(semantic_state(state)).with_state(())
 }
 
-fn semantic_external_routes(state: &AppState) -> axum::Router<AppState> {
+fn semantic_external_routes(state: &AppState) -> axum::Router {
     oxy_api_semantic::external_routes(semantic_state(state)).with_state(())
 }
 
-fn github_public_routes(state: &AppState) -> axum::Router<AppState> {
+fn github_public_routes(state: &AppState) -> axum::Router {
     oxy_api_github::public_routes(CompileHost::from_ref(state)).with_state(())
 }
 
@@ -221,11 +221,11 @@ fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
     }
 }
 
-fn world_model_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn world_model_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_world_model::workspace_routes(world_model_state(state)).with_state(())
 }
 
-fn world_model_public_routes(state: &AppState) -> axum::Router<AppState> {
+fn world_model_public_routes(state: &AppState) -> axum::Router {
     oxy_api_world_model::public_routes(world_model_state(state)).with_state(())
 }
 
@@ -239,7 +239,7 @@ fn observability_state(state: &AppState) -> oxy_api_observability::Observability
     }
 }
 
-fn observability_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn observability_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_observability::workspace_routes(observability_state(state)).with_state(())
 }
 
@@ -250,6 +250,19 @@ fn observability_admin_sections(state: &AppState) -> Vec<AdminSection> {
 /// The seam routers [`StateSeams::merged_into`] adds to: the ones
 /// `SurfaceSeams` carried in.
 pub struct SeamRouters {
+    pub api: axum::Router,
+    pub workspace: axum::Router,
+    pub previews: axum::Router,
+    pub public: axum::Router,
+    pub external: axum::Router,
+    pub admin: Vec<AdminSection>,
+    pub admin_nests: Vec<AdminNest>,
+}
+
+/// [`SeamRouters`] lifted into `AppState`'s tree: every seam router arrives
+/// applied (`Router<()>`, domain S1-6a), and the router assembly lifts them
+/// here, once, before it layers or nests any of them.
+pub struct LiftedSeamRouters {
     pub api: axum::Router<AppState>,
     pub workspace: axum::Router<AppState>,
     pub previews: axum::Router<AppState>,
@@ -259,12 +272,33 @@ pub struct SeamRouters {
     pub admin_nests: Vec<AdminNest>,
 }
 
+impl SeamRouters {
+    /// Each router lifted with `.with_state(())`.
+    pub fn lifted(self) -> LiftedSeamRouters {
+        LiftedSeamRouters {
+            api: self.api.with_state(()),
+            workspace: self.workspace.with_state(()),
+            previews: self.previews.with_state(()),
+            public: self.public.with_state(()),
+            external: self.external.with_state(()),
+            admin: self.admin,
+            admin_nests: self.admin_nests,
+        }
+    }
+}
+
 impl StateSeams {
+    /// [`Self::merged_into`], [`SeamRouters::lifted`] into `AppState`'s tree:
+    /// what the router assembly mounts.
+    pub fn lifted_into(&self, state: &AppState, seams: SeamRouters) -> LiftedSeamRouters {
+        self.merged_into(state, seams).lifted()
+    }
+
     /// Every builder, over `state`, merged into the seam routers it rides.
     /// Called by the router assembly before any of them is layered or nested,
     /// so the built routes inherit exactly what the seam's own routes do.
     pub fn merged_into(&self, state: &AppState, seams: SeamRouters) -> SeamRouters {
-        let merged = |router: axum::Router<AppState>, builders: &[StateRoutes]| {
+        let merged = |router: axum::Router, builders: &[StateRoutes]| {
             builders
                 .iter()
                 .fold(router, |router, build| router.merge(build(state)))
@@ -293,7 +327,7 @@ pub(crate) fn with_state_routes(
     mut seams: oxy_app_core::seams::SurfaceSeams,
     state: &AppState,
 ) -> oxy_app_core::seams::SurfaceSeams {
-    let take = |router: &mut axum::Router<AppState>| std::mem::replace(router, axum::Router::new());
+    let take = |router: &mut axum::Router| std::mem::replace(router, axum::Router::new());
     let built = STATE_SEAMS.merged_into(
         state,
         SeamRouters {
@@ -329,15 +363,15 @@ fn onboarding_state(state: &AppState) -> oxy_api_tenancy::onboarding::Onboarding
     }
 }
 
-fn tenancy_onboarding_routes(state: &AppState) -> axum::Router<AppState> {
+fn tenancy_onboarding_routes(state: &AppState) -> axum::Router {
     oxy_api_tenancy::onboarding::routes(onboarding_state(state)).with_state(())
 }
 
-fn tenancy_onboarding_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn tenancy_onboarding_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_tenancy::onboarding::workspace_routes(onboarding_state(state)).with_state(())
 }
 
-fn notifications_routes(state: &AppState) -> axum::Router<AppState> {
+fn notifications_routes(state: &AppState) -> axum::Router {
     oxy_api_notifications::routes(oxy_api_notifications::NotificationsState {
         caches: SemanticCaches::from_ref(state),
         run_queue: crate::runtime_host::run_queue(),
@@ -345,7 +379,7 @@ fn notifications_routes(state: &AppState) -> axum::Router<AppState> {
     .with_state(())
 }
 
-fn identity_public_routes(state: &AppState) -> axum::Router<AppState> {
+fn identity_public_routes(state: &AppState) -> axum::Router {
     oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
         profile: ServeProfile::from_ref(state),
         observability: ObservabilityHandle::new(state.observability.clone()),
@@ -356,7 +390,7 @@ fn identity_public_routes(state: &AppState) -> axum::Router<AppState> {
 
 /// `oxy-api-workspace-config`'s state: the platform database port its
 /// `WorkspaceAdmin` guards read through and the workspace SQL port.
-fn workspace_config_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn workspace_config_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_workspace_config::workspace_routes(oxy_api_workspace_config::WorkspaceConfigState {
         platform: PlatformDatabase::from_ref(state),
         sql: crate::workspace_sql::WorkspaceSqlAdapter::port(state.local_duckdb),
@@ -367,7 +401,7 @@ fn workspace_config_workspace_routes(state: &AppState) -> axum::Router<AppState>
 /// `oxy-api-workspaces`' state: the serve profile `/meta` reads, and the
 /// authority port and platform database `FactoryAccess` and the guards read
 /// through.
-fn workspaces_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+fn workspaces_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_workspaces::workspace_routes(oxy_api_workspaces::WorkspacesState {
         profile: ServeProfile::from_ref(state),
         authz: state.authz.clone(),

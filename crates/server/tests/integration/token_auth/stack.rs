@@ -61,10 +61,13 @@ fn documents_routes() -> Router<oxy_app_core::AppState> {
 fn custom_apps_public_routes() -> Router<oxy_app_core::AppState> {
     oxy_api_custom_apps::public_routes(custom_apps_state())
         .with_state(())
-        .merge(oxy_server::driver_seams::custom_apps_agent_routes(
-            &oxy_server::agentic_surface::detached_drivers(),
-            &oxy_server::router::bare_app_state(),
-        ))
+        .merge(
+            oxy_server::driver_seams::custom_apps_agent_routes(
+                &oxy_server::agentic_surface::detached_drivers(),
+                &oxy_server::router::bare_app_state(),
+            )
+            .with_state(()),
+        )
 }
 
 /// `oxy-api-custom-apps`' state (domain S1), built from a bare `AppState` by

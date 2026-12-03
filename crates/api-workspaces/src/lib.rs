@@ -43,7 +43,6 @@ use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, put};
-use oxy_app_core::AppState;
 use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
@@ -202,7 +201,7 @@ const WORKSPACE_ROUTE_ROLES: &[RouteRoleDecl] = &[
 /// `openapi_router` listed. `GET /workspaces/{workspace_id}` is documented
 /// but mounted on no router, as it was before the move.
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa_axum::router::OpenApiRouter::<AppState>::new()
+    utoipa_axum::router::OpenApiRouter::<WorkspacesState>::new()
         .routes(utoipa_axum::routes!(workspaces::get_workspace))
         .routes(utoipa_axum::routes!(workspaces::list_workspaces))
         .into_openapi()

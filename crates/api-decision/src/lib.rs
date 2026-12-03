@@ -38,7 +38,6 @@ use agentic_core::delegation::TaskAssignment;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use axum::Router;
 use axum::routing::{get, post, put};
-use oxy_app_core::AppState;
 use oxy_app_core::decision_ports::DecisionPorts;
 use oxy_app_core::function_seam::{
     DecisionDetailQuery, DecisionLatestRun, DecisionLiveTarget, DecisionRunError, DecisionRunStart,
@@ -63,7 +62,7 @@ use decision::{DECISION_RUN_KIND, DecisionRunExecutor};
 /// (the IDE's Decisions page) reads the runs the caller may see. The caller must be able to
 /// open an app whose build lists the decision, or publish decisions in the org. A
 /// decision's builds are on the authenticated tree instead ([`routes`]).
-pub fn public_routes(ports: &DecisionPorts) -> Router<AppState> {
+pub fn public_routes(ports: &DecisionPorts) -> Router {
     Router::new()
         .route(
             "/projects/{project_id}/decisions/{name}/runs",
@@ -116,7 +115,7 @@ pub fn public_routes(ports: &DecisionPorts) -> Router<AppState> {
 /// The decision builds (`oxyc decision publish` / `promote`, and their list), on the
 /// authenticated API tree behind the server's auth stack, never the custom-app data plane
 /// (review F11): publish and promote change the code production runs.
-pub fn routes(ports: &DecisionPorts) -> Router<AppState> {
+pub fn routes(ports: &DecisionPorts) -> Router {
     Router::new()
         .route(
             "/projects/{project_id}/decisions/{name}/builds",

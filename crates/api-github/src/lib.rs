@@ -194,8 +194,7 @@ mod tests {
     fn merges_into_protected_tree_without_conflict() {
         use axum::routing::{delete, get};
         async fn h() {}
-        use oxy_app_core::AppState;
-        let protected: Router<AppState> = Router::new()
+        let protected: Router = Router::new()
             .nest(
                 "/orgs/{org_id}",
                 Router::new()
@@ -203,8 +202,7 @@ mod tests {
                     .route("/workspaces/{id}", delete(h)),
             )
             .nest("/user", Router::new().route("/settings", get(h)));
-        let _merged: Router<AppState> =
-            protected.merge(routes(crate::workspace_ports::platform_db()).with_state(()));
+        let _merged: Router = protected.merge(routes(crate::workspace_ports::platform_db()));
     }
 }
 

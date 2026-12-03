@@ -166,20 +166,6 @@ async fn every_feature_flag_console_route_is_mounted() {
 /// one, without running a handler.
 #[tokio::test]
 async fn the_routing_manifest_is_mounted_in_its_own_section() {
-    let state =
-        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        });
     let trace = |uri: &'static str| {
         Request::builder()
             .method(Method::TRACE)
@@ -200,7 +186,6 @@ async fn the_routing_manifest_is_mounted_in_its_own_section() {
     for (i, section) in admin_sections().into_iter().enumerate() {
         let got = section
             .routes
-            .with_state(state.clone())
             .oneshot(trace("/routing-manifest"))
             .await
             .unwrap()
@@ -308,20 +293,6 @@ async fn every_assume_route_is_mounted() {
 /// exit behind the staff door and the refusal while acting.
 #[tokio::test]
 async fn assume_role_is_never_behind_the_staff_door() {
-    let state =
-        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        });
     let trees = admin_sections().into_iter().map(|s| s.routes).chain(
         admin_nests(agentic_runtime::state::RunObservers::none())
             .into_iter()
@@ -331,7 +302,6 @@ async fn assume_role_is_never_behind_the_staff_door() {
         for uri in ["/assume", "/assume/current", "/assume/history"] {
             let got = tree
                 .clone()
-                .with_state(state.clone())
                 .oneshot(
                     Request::builder()
                         .method(Method::TRACE)

@@ -27,7 +27,6 @@ use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-use crate::AppState;
 use crate::preagg_cache_ctx::PreaggCacheCtx;
 
 mod decision_tasks;
@@ -38,7 +37,7 @@ pub use decision_tasks::{DECISION_RUN_TASK_KIND, decision_runs, install_decision
 #[derive(Clone)]
 pub struct SurfaceSeam {
     /// The surface's routes, relative to the tree the seam merges into.
-    pub routes: Router<AppState>,
+    pub routes: Router,
     /// Pod-placement declarations for `routes`, relative to the same tree (the
     /// router adds the `/api` prefix). Most surfaces are Postgres-only and the
     /// FleetOk default is the truth; a route that touches node-local disk must
@@ -84,7 +83,7 @@ pub struct AdminSection {
     /// The section's routes, relative to `/admin`. Must not be empty: the
     /// capability is applied with `route_layer`, which axum refuses on a
     /// router with no routes.
-    pub routes: Router<AppState>,
+    pub routes: Router,
     /// Pod-placement declarations, relative to `/admin`. The console is
     /// FleetOk wholesale (`admin::router_roles`), so only a route that touches
     /// node-local disk needs one — `POST /orgs` scaffolding a workspace, say.
@@ -119,7 +118,7 @@ pub struct AdminNest {
     /// (`platform_cap_guard::require`), the innermost of the three layers.
     pub capability: Action,
     /// The tree's routes, relative to the prefix.
-    pub routes: Router<AppState>,
+    pub routes: Router,
     /// Pod placement for the whole prefix: `nest_all` declares both shapes.
     pub role: RouteRole,
     /// Why `role` is right, as `nest_all` asks of every caller.
@@ -515,7 +514,7 @@ pub struct SurfaceSeams {
     /// drops its own too, and every route on it falls to the FleetOk default.
     /// Mounted in both serve modes. Like `workspace`, it carries the
     /// `AgenticState` extension.
-    pub external: Router<AppState>,
+    pub external: Router,
     /// STAFF CONSOLE. Sections merged inside `/api/admin`, each behind the
     /// capability it names — see [`AdminSection`]. Cloud-only, like `api`:
     /// local mode never mounts the global tree that holds `/admin`.

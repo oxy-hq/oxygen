@@ -460,10 +460,13 @@ pub(crate) fn flat_api_router() -> Router {
         // state `flat_api_surface` applies (no test here starts an ask).
         oxy_api_custom_apps::public_routes(state.clone())
             .with_state(())
-            .merge(oxy_server::driver_seams::custom_apps_agent_routes(
-                &agentic_pipeline::drivers::PipelineDrivers::detached(),
-                &oxy_server::router::bare_app_state(),
-            )),
+            .merge(
+                oxy_server::driver_seams::custom_apps_agent_routes(
+                    &agentic_pipeline::drivers::PipelineDrivers::detached(),
+                    &oxy_server::router::bare_app_state(),
+                )
+                .with_state(()),
+            ),
         oxy_api_custom_apps::admin_sections(state),
         Vec::new(),
     )

@@ -131,25 +131,7 @@ mod tests {
         );
         let paths = [REPORT, RECIPIENTS];
         for (i, section) in sections.iter().enumerate() {
-            let router =
-                section
-                    .routes
-                    .clone()
-                    .with_state(oxy_app_core::app_state::bare_app_state(
-                        oxy_app_core::app_state::BareAppStateParts {
-                            authz: oxy_server_authz::enforcer(),
-                            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                            compile_dispatcher: crate::no_compiles::factory(),
-                            monitoring: crate::no_monitoring::adapters(),
-                            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                            workspace_opener: crate::workspace_ports::workspace_opener(),
-                            local_duckdb: crate::workspace_ports::local_duckdb(),
-                            feature_flags: crate::workspace_ports::feature_flags(),
-                            metric_usage: crate::workspace_ports::metric_usage(),
-                            tenancy: crate::workspace_ports::tenancy_membership(),
-                            platform_db: crate::workspace_ports::platform_db(),
-                        },
-                    ));
+            let router = section.routes.clone();
             for (j, set) in paths.iter().enumerate() {
                 let want = if i == j {
                     StatusCode::METHOD_NOT_ALLOWED

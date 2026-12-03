@@ -260,11 +260,14 @@ fn extracted_sections(
     platform: &oxy_server_authz::PlatformDatabase,
 ) -> Router<AppState> {
     sections.into_iter().fold(Router::new(), |router, section| {
+        // A section's routes arrive applied (`Router<()>`, domain S1-6a);
+        // lifted into this tree before its guard goes on.
+        let section_routes: Router<AppState> = section.routes.with_state(());
         let routes = match section.capability {
-            Action::PlatformOwnerOnly => section.routes.route_layer(middleware::from_fn(
+            Action::PlatformOwnerOnly => section_routes.route_layer(middleware::from_fn(
                 oxy_owner_guard::oxy_owner_guard_middleware,
             )),
-            capability => section.routes.route_layer(middleware::from_fn_with_state(
+            capability => section_routes.route_layer(middleware::from_fn_with_state(
                 platform.clone(),
                 platform_cap_guard::require(capability),
             )),
@@ -406,7 +409,7 @@ mod tests {
     #[tokio::test]
     async fn extracted_sections_apply_the_capability_they_name() {
         let probe = || Router::new().route("/probe", get(|| async { "ok" }));
-        let bare = probe().with_state(test_app_state());
+        let bare = probe();
         assert_eq!(request_as(bare, "/probe", None).await, StatusCode::OK);
 
         let guarded = extracted_sections(

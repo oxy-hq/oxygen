@@ -217,7 +217,7 @@ pub async fn api_router_with_state(
     );
     // ...and the state seams' (`crate::state_seams`), built from the state
     // itself, before any seam is layered or nested.
-    let crate::state_seams::SeamRouters {
+    let crate::state_seams::LiftedSeamRouters {
         api: extra_api_routes,
         workspace: extra_workspace_routes,
         previews: preview_routes,
@@ -225,7 +225,7 @@ pub async fn api_router_with_state(
         external: extra_external_routes,
         admin,
         admin_nests,
-    } = crate::state_seams::STATE_SEAMS.merged_into(
+    } = crate::state_seams::STATE_SEAMS.lifted_into(
         &app_state,
         crate::state_seams::SeamRouters {
             api: extra_api_routes,
@@ -457,7 +457,7 @@ pub async fn internal_api_router(
     );
     // The state seams' routers too (`crate::state_seams`). The internal
     // router mounts no external tree, so theirs is dropped.
-    let crate::state_seams::SeamRouters {
+    let crate::state_seams::LiftedSeamRouters {
         api: extra_api_routes,
         workspace: extra_workspace_routes,
         previews: preview_routes,
@@ -465,7 +465,7 @@ pub async fn internal_api_router(
         external: _,
         admin,
         admin_nests,
-    } = crate::state_seams::STATE_SEAMS.merged_into(
+    } = crate::state_seams::STATE_SEAMS.lifted_into(
         &app_state,
         crate::state_seams::SeamRouters {
             api: extra_api_routes,
@@ -549,9 +549,9 @@ fn layer1_preagg_cache(
 /// workspace middleware applied, as the seam's own routes are. `app_state` is
 /// what a concrete-state surface's state is built from (domain S1).
 fn with_driver_routes(
-    api: Router<AppState>,
-    workspace: Router<AppState>,
-    public: Router<AppState>,
+    api: Router,
+    workspace: Router,
+    public: Router,
     agentic: &AgenticSurface,
     app_state: &AppState,
 ) -> DriverRouters {

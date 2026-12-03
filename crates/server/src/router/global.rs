@@ -108,7 +108,11 @@ pub(super) fn build_global_routes(
         tree.nest_all(
             &format!("/admin{}", nest.prefix),
             nest.role,
-            staff_nest(nest.routes, nest.capability, &app_state.platform_db),
+            staff_nest(
+                nest.routes.with_state(()),
+                nest.capability,
+                &app_state.platform_db,
+            ),
             nest.why,
         )
     })
