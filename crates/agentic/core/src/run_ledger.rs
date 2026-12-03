@@ -238,6 +238,11 @@ pub struct LedgerChildEnd<'a> {
 pub trait RunLedgerTx<Tx: Sync>: Send + Sync {
     /// End a delegated child's run row: its status, and its answer or error.
     async fn complete_child(&self, tx: &Tx, end: LedgerChildEnd<'_>) -> Result<(), LedgerError>;
+
+    /// Fail the run and every non-terminal run in its tree with `error`, and
+    /// wake their streams once the caller commits. A child that already
+    /// finished keeps its own outcome.
+    async fn fail_tree(&self, tx: &Tx, run_id: &str, error: &str) -> Result<(), LedgerError>;
 }
 
 /// What the orchestrator tells this process about a run: the wake-ups its

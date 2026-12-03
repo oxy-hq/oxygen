@@ -2,6 +2,7 @@
 //! crash-consistent child → parent handoff.
 
 use agentic_core::run_ledger::{LedgerChildEnd, RunLedgerTx};
+use agentic_core::task_queue::{ChildOutcome, OutcomeStatus, TaskStore};
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{
     ActiveValue::*, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter,
@@ -10,6 +11,7 @@ use sea_orm::{
 
 use crate::lifecycle::crud::now;
 use crate::orchestrator::entity::task_outcome;
+use crate::orchestrator::task_queue::{DurableTaskQueue, queue_db_err};
 use crate::run_ledger::{DurableRunLedger, ledger_db_err};
 
 /// Atomically record a child task's outcome. This is the **single source of
@@ -55,7 +57,6 @@ pub async fn complete_child_done_txn(
     parent_id: &str,
     answer: &str,
 ) -> Result<(), DbErr> {
-    let ts = now();
     let txn = db.begin().await?;
 
     // 1. Update child run to done: the run record's write, through its
@@ -71,29 +72,18 @@ pub async fn complete_child_done_txn(
         .await
         .map_err(ledger_db_err)?;
 
-    // 2. Insert task outcome (crash-consistent handoff).
-    let outcome = task_outcome::ActiveModel {
-        child_id: Set(child_task_id.to_string()),
-        parent_id: Set(parent_id.to_string()),
-        status: Set("done".to_string()),
-        answer: Set(Some(answer.to_string())),
-        created_at: Set(ts),
+    // 2. Record the child's outcome (crash-consistent handoff): the queue's
+    // write, through its port on the same transaction (domain AC1b).
+    let outcome = ChildOutcome {
+        child_task_id,
+        parent_task_id: parent_id,
+        status: OutcomeStatus::Done,
+        answer: Some(answer),
     };
-    match task_outcome::Entity::insert(outcome)
-        .on_conflict(
-            OnConflict::column(task_outcome::Column::ChildId)
-                .update_columns([task_outcome::Column::Status, task_outcome::Column::Answer])
-                .to_owned(),
-        )
-        .exec(&txn)
+    DurableTaskQueue
+        .record_outcome(&txn, outcome)
         .await
-    {
-        Ok(_) | Err(DbErr::RecordNotInserted) => {}
-        Err(e) => {
-            txn.rollback().await.ok();
-            return Err(e);
-        }
-    }
+        .map_err(queue_db_err)?;
 
     txn.commit().await
 }
@@ -108,7 +98,8 @@ pub async fn complete_child_failed_txn(
     status: &str,
     error_message: &str,
 ) -> Result<(), DbErr> {
-    let ts = now();
+    let outcome_status = OutcomeStatus::parse(status)
+        .ok_or_else(|| DbErr::Custom(format!("unknown child outcome status {status:?}")))?;
     let txn = db.begin().await?;
 
     // 1. Update child run to failed/cancelled: the run record's write,
@@ -124,29 +115,18 @@ pub async fn complete_child_failed_txn(
         .await
         .map_err(ledger_db_err)?;
 
-    // 2. Insert task outcome (crash-consistent handoff).
-    let outcome = task_outcome::ActiveModel {
-        child_id: Set(child_task_id.to_string()),
-        parent_id: Set(parent_id.to_string()),
-        status: Set(status.to_string()),
-        answer: Set(Some(error_message.to_string())),
-        created_at: Set(ts),
+    // 2. Record the child's outcome (crash-consistent handoff): the queue's
+    // write, through its port on the same transaction (domain AC1b).
+    let outcome = ChildOutcome {
+        child_task_id,
+        parent_task_id: parent_id,
+        status: outcome_status,
+        answer: Some(error_message),
     };
-    match task_outcome::Entity::insert(outcome)
-        .on_conflict(
-            OnConflict::column(task_outcome::Column::ChildId)
-                .update_columns([task_outcome::Column::Status, task_outcome::Column::Answer])
-                .to_owned(),
-        )
-        .exec(&txn)
+    DurableTaskQueue
+        .record_outcome(&txn, outcome)
         .await
-    {
-        Ok(_) | Err(DbErr::RecordNotInserted) => {}
-        Err(e) => {
-            txn.rollback().await.ok();
-            return Err(e);
-        }
-    }
+        .map_err(queue_db_err)?;
 
     txn.commit().await
 }

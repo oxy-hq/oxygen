@@ -278,6 +278,17 @@ impl RunLedgerTx<DatabaseTransaction> for DurableRunLedger {
         .await
         .map_err(fail(end.run_id))
     }
+
+    async fn fail_tree(
+        &self,
+        tx: &DatabaseTransaction,
+        run_id: &str,
+        error: &str,
+    ) -> Result<(), LedgerError> {
+        crud::fail_tree(tx, run_id, error)
+            .await
+            .map_err(fail(run_id))
+    }
 }
 
 /// A ledger error back as the store's own, for a caller that still answers in

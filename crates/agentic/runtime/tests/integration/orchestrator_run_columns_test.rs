@@ -6,7 +6,7 @@
 //! line, in both directions:
 //!
 //! - **the orchestrator reads the run record**: the recovery selections, the
-//!   queue stats, the release of roots and `retire_run`
+//!   queue stats, and the release of roots
 //!   (`orchestrator/crud/{recovery, queue, queue_stats}`), with the kernel
 //!   predicate `customer_run_sql` (`metadata`) they embed;
 //! - **the runtime reads the queue**: the guarded run writes, which re-check
@@ -34,7 +34,6 @@ const ORCHESTRATOR_READS: &[(&str, &str)] = &[
     ("agentic_runs", "id"),
     ("agentic_runs", "parent_run_id"),
     ("agentic_runs", "task_status"),
-    ("agentic_runs", "error_message"),
     ("agentic_runs", "metadata"),
     ("agentic_runs", "source_type"),
     ("agentic_runs", "workspace_id"),

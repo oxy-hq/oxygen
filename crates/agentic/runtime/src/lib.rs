@@ -169,7 +169,7 @@ pub mod crud {
         boot_cleanup, events, guarded, queries, runs, suspension, task_tree,
     };
     pub use crate::lifecycle::crud::{
-        complete_child_run, complete_run_with_lost_outcome, fail_unheld_tree,
+        complete_child_run, complete_run_with_lost_outcome, fail_tree, fail_unheld_tree,
         get_max_child_counter, get_run_answer, increment_attempt, insert_child_run,
         mark_recovery_failed, owning_run_id, suspend_with_data_txn,
         update_task_status_merging_metadata,

@@ -156,6 +156,16 @@ impl<C: ConnectionTrait + Sync> TaskStore<C> for DurableTaskQueue {
     }
 }
 
+/// A queue error back as the store's own, for a caller that still answers in
+/// `DbErr`: the `DbErr` the adapter wrapped when there is one (so a caller
+/// still tells a missing row from any other failure), its text otherwise.
+pub(crate) fn queue_db_err(e: QueueError) -> DbErr {
+    match e.source.downcast::<DbErr>() {
+        Ok(db_err) => *db_err,
+        Err(other) => DbErr::Custom(format!("task queue, task {}: {other}", e.task_id)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

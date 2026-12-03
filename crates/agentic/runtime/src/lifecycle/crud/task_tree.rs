@@ -341,3 +341,72 @@ pub async fn complete_child_run<C: sea_orm::ConnectionTrait>(
     run::Entity::update(model).exec(db).await?;
     Ok(())
 }
+
+/// Fail run `run_id` and every non-terminal run in its tree with
+/// `error_message`, inside the caller's transaction, and wake the tree's
+/// streams. The run half of the orchestrator's `retire_run`, which cancels the
+/// tree's queue rows first on the same transaction; moved here unchanged
+/// (domain AC1b).
+///
+/// Mirrors `transition_run`'s terminal path, including releasing the driver
+/// lease — a terminal run needs no driver.
+///
+/// **The whole task tree, not just the root**, and on the same predicate
+/// the queue cancel before it uses. The two halves were asymmetric: the
+/// queue side has always cancelled every row under `run_id`, while this one
+/// touched a single `agentic_runs` row. That left a retired root's children
+/// non-terminal — `running`, with a `dead` or `cancelled` queue row and
+/// nothing in the steady state that could advance them.
+///
+/// Not permanent, and the earlier version of this comment overstated it:
+/// `cleanup_stale_runs`' SECOND pass selects children with a non-null
+/// `parent_run_id` in the non-terminal set and fails them once the parent
+/// is terminal, so a stranded child does converge to `failed`. But that
+/// runs at **`oxy serve` startup only** (`router::entry`'s
+/// `new_agentic_state`; `WorkerRuntime` deliberately skips it), so the
+/// reconciliation is a restart, not a sweep on any cadence — the child is
+/// non-terminal for however long this deployment stays up.
+///
+/// Closing it here removes the dependency on that restart entirely: the row
+/// goes terminal in the same transaction that retires its root. Leaving a
+/// run row stuck non-terminal is the exact defect this function exists to
+/// fix, so leaving one behind in the fix is not a trade worth making.
+///
+/// `NOT IN (<terminal>)` so a child that already finished keeps its own
+/// outcome: a delegation can complete and report before a later sibling
+/// strands the root, and overwriting that `done` with `failed` would
+/// rewrite history rather than close it. The terminal set is
+/// `lifecycle::crud`'s (`done | failed | cancelled | timed_out`). The
+/// `IS NULL` disjunct is load-bearing, not defensive: `x NOT IN (…)` is
+/// NULL — not true — for a NULL column, so without it a run with no status
+/// yet would never be retired.
+///
+/// Same sargability cost as `owning_run_id`, and bounded for a
+/// different reason: `id LIKE $1 || '.%'` cannot use the PK btree, so this
+/// scans `agentic_runs` where it used to be a PK lookup. What bounds it is
+/// that the queue cancel before it is what de-selects the run from
+/// `find_pending_global_runs` (which requires a `queued` row), so a caller
+/// like `retire_orphaned_runs` fires once per orphan rather than once per
+/// latency tick. `cancel_queued_tasks_for_run` already pays the identical
+/// cost on the larger `agentic_task_queue`.
+pub async fn fail_tree<C: sea_orm::ConnectionTrait>(
+    db: &C,
+    run_id: &str,
+    error_message: &str,
+) -> Result<(), DbErr> {
+    use sea_orm::{DatabaseBackend, Statement};
+
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE agentic_runs \
+            SET task_status = 'failed', error_message = $2, \
+                driver_id = NULL, driver_heartbeat_at = NULL, updated_at = now() \
+          WHERE (id = $1 OR id LIKE $1 || '.%') \
+            AND (task_status IS NULL \
+                 OR task_status NOT IN ('done', 'failed', 'cancelled', 'timed_out'))",
+        [run_id.into(), error_message.into()],
+    ))
+    .await?;
+    // Row-only terminal transition for the whole tree: wake its streams.
+    super::notify_run_events(db, run_id).await
+}

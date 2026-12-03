@@ -184,6 +184,16 @@ impl RunLedgerTx<Rows> for InMemory {
         row.task_status = Some(end.task_status.to_string());
         Ok(())
     }
+
+    async fn fail_tree(&self, tx: &Rows, run_id: &str, _error: &str) -> Result<(), LedgerError> {
+        for row in tx.0.lock().unwrap().values_mut() {
+            let in_tree = row.id == run_id || row.id.starts_with(&format!("{run_id}."));
+            if in_tree && row.task_status.as_deref() != Some("done") {
+                row.task_status = Some("failed".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 impl RunWakes for InMemory {
@@ -343,5 +353,10 @@ async fn an_unheld_tree_fails_whole_and_a_child_ends_in_the_transaction() {
     assert_eq!(
         db.0.lock().unwrap()["d"].task_status.as_deref(),
         Some("cancelled")
+    );
+    tx_ledger.fail_tree(&db, "r", "retired").await.unwrap();
+    assert_eq!(
+        db.0.lock().unwrap()["r.1"].task_status.as_deref(),
+        Some("failed")
     );
 }

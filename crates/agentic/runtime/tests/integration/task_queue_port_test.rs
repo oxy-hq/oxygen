@@ -200,3 +200,165 @@ async fn an_outcome_records_the_same_row_either_way_and_reads_back() {
     assert_eq!(read[0].child_id, port_child);
     assert_eq!(read[0].answer.as_deref(), Some("late"));
 }
+
+/// What a child's end left: its run row and its outcome row.
+async fn child_end(
+    db: &DatabaseConnection,
+    parent: &str,
+    child: &str,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Vec<(String, Option<String>)>,
+) {
+    let run = crud::get_run(db, child).await.unwrap().expect("child run");
+    let outcomes = crud::get_outcomes_for_parent(db, parent)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|o| (o.status, o.answer))
+        .collect();
+    (run.task_status, run.answer, run.error_message, outcomes)
+}
+
+async fn parent_and_child(db: &DatabaseConnection) -> (String, String) {
+    let parent = run(db).await;
+    let child = format!("{parent}.1");
+    crud::insert_child_run(db, &child, &parent, "c", "analytics", 0, None)
+        .await
+        .unwrap();
+    (parent, child)
+}
+
+/// `complete_child_*_txn` writes the child's run row and its outcome row
+/// through the two ports on one transaction; the same two writes made
+/// directly on one transaction leave the same rows.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_child_ends_with_the_same_rows_through_the_ports() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    for (status, answer, error) in [
+        ("done", Some("42"), None),
+        ("failed", None, Some("boom")),
+        ("timed_out", None, Some("late")),
+    ] {
+        let (direct_parent, direct_child) = parent_and_child(&db).await;
+        let (port_parent, port_child) = parent_and_child(&db).await;
+
+        let tx = db.begin().await.unwrap();
+        crud::complete_child_run(&tx, &direct_child, status, answer, error)
+            .await
+            .unwrap();
+        crud::insert_task_outcome(&tx, &direct_child, &direct_parent, status, answer.or(error))
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+
+        match answer {
+            Some(answer) => {
+                crud::complete_child_done_txn(&db, &port_child, &port_child, &port_parent, answer)
+                    .await
+                    .unwrap()
+            }
+            None => crud::complete_child_failed_txn(
+                &db,
+                &port_child,
+                &port_child,
+                &port_parent,
+                status,
+                error.unwrap(),
+            )
+            .await
+            .unwrap(),
+        }
+
+        assert_eq!(
+            child_end(&db, &port_parent, &port_child).await,
+            child_end(&db, &direct_parent, &direct_child).await,
+            "{status}"
+        );
+    }
+}
+
+/// A status no outcome names is refused before anything is written.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unknown_child_status_writes_nothing() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let (parent, child) = parent_and_child(&db).await;
+    assert!(
+        crud::complete_child_failed_txn(&db, &child, &child, &parent, "exploded", "x")
+            .await
+            .is_err()
+    );
+    let run = crud::get_run(&db, &child).await.unwrap().unwrap();
+    assert_eq!(run.task_status.as_deref(), Some("running"));
+    assert!(
+        crud::get_outcomes_for_parent(&db, &parent)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+/// `retire_run` cancels the tree's queue rows and fails its run rows through
+/// the two ports on one transaction; the same two writes made directly leave
+/// the same rows.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_retire_leaves_the_same_rows_through_the_ports() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let spec = spec();
+    let (direct, direct_child) = parent_and_child(&db).await;
+    let (port, port_child) = parent_and_child(&db).await;
+    for root in [&direct, &port] {
+        crud::enqueue_task(&db, root, root, None, &spec, None, TaskScope::Global)
+            .await
+            .unwrap();
+    }
+
+    let tx = db.begin().await.unwrap();
+    crud::cancel_queued_tasks_for_run(&tx, &direct)
+        .await
+        .unwrap();
+    crud::fail_tree(&tx, &direct, "recovery failed: gone")
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    crud::retire_run(
+        &db,
+        &port,
+        "gone",
+        &agentic_runtime::state::RunObservers::none(),
+    )
+    .await
+    .unwrap();
+
+    for (p, d) in [(&port, &direct), (&port_child, &direct_child)] {
+        let (pr, dr) = (
+            crud::get_run(&db, p).await.unwrap().unwrap(),
+            crud::get_run(&db, d).await.unwrap().unwrap(),
+        );
+        assert_eq!(
+            (pr.task_status, pr.error_message),
+            (dr.task_status, dr.error_message)
+        );
+    }
+    assert_eq!(queued(&db, &port).await, queued(&db, &direct).await);
+    assert_eq!(
+        DurableTaskQueue
+            .entry(&db, &port)
+            .await
+            .unwrap()
+            .unwrap()
+            .status,
+        QueueStatus::Cancelled
+    );
+}

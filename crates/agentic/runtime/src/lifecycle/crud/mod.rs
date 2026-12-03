@@ -45,8 +45,8 @@ pub use runs::{
 };
 pub use suspension::{get_suspension, get_suspension_with_start, upsert_suspension};
 pub use task_tree::{
-    complete_child_run, get_max_child_counter, get_run_answer, increment_attempt, insert_child_run,
-    mark_recovery_failed, owning_run_id, suspend_with_data_txn,
+    complete_child_run, fail_tree, get_max_child_counter, get_run_answer, increment_attempt,
+    insert_child_run, mark_recovery_failed, owning_run_id, suspend_with_data_txn,
     update_task_status_merging_metadata,
 };
 pub use undriven::fail_undriven_run;
