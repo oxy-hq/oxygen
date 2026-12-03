@@ -121,23 +121,27 @@ cases:
       # Production and Staging rows as two cards and failed #4900 (run
       # 47002817009) on a page main's judges passed.
       - assert: selector [data-testid=app-lifecycle] count is 1
+      # Both rows are INSIDE that one card: descendant selectors, so a judge
+      # never has to read the layout. #4919's judge failed a passing page by
+      # deciding the Staging row was "a separate section below" the card.
+      - assert: selector [data-testid=app-lifecycle] [data-testid=app-lifecycle-live] is visible
+      - assert: selector [data-testid=app-lifecycle] [data-testid=app-lifecycle-draft] is visible
       - assert: selector [data-testid=app-lifecycle-verdict] is visible
-      - assert: selector [data-testid=app-lifecycle-live] is visible
+      - assert: selector [data-testid=app-lifecycle-verdict] does not contain text "Draft"
       - assert: selector [data-testid=app-lifecycle-unpublish] is visible
       - assert: selector [data-testid=app-lifecycle-publish] is not visible
       - assert: selector [data-testid=app-lifecycle-confirm] is not visible
-      # The judge checks only what an assert cannot: the words on the pill
-      # and that nothing on the page reads as an error. How many cards there
-      # are, which buttons show and whether a dialog is open are the asserts
-      # above, and the judge is told not to re-decide them.
+      - assert: selector [data-testid=app-lifecycle-error] is not visible
+      # Everything structural is an assert above: the card count, where its
+      # rows sit, the pill not reading Draft, the controls, the dialog and the
+      # card's own error line. The judge's ONLY question is whether the page
+      # as a whole shows an error. It gets no claim about cards, rows or
+      # layout, because each one it was given (#4900, #4919) it re-decided
+      # wrongly on a page every assert passed.
       - judge: |
-          The page is the oxy-starter app's console. Its lifecycle card has
-          a status pill reading any of Published, Operational, Quiet, Not
-          measured, Serving or No data (NOT Draft), and a "Production" row.
-          The card also has a "Staging" row; both rows belong to the same
-          card. No error banner and no blank screen. The number of cards, the
-          Unpublish and Publish controls and the confirm dialog have already
-          been checked; do not judge them.
+          The page shows an app console with content in it, not an error
+          banner, an error page or a blank screen. Judge only that. Do not
+          judge the layout, the number of cards or panels, or which controls
+          are shown; those have already been checked.
 
-          Fail if: the status pill reads Draft; the console shows an error
-          instead of the card.
+          Fail if: the page shows an error message or is blank.
