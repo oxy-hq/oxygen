@@ -10,6 +10,16 @@
 //
 // A crew sign-in, local mode and a server older than the route all answer 404
 // (or nothing): the browser's copy is then the only one, as before.
+//
+// Custom apps served by path from this host (`/customer-apps/<org>/<app>/`)
+// keep their own copy on this origin, `localStorage["oxy-person-mode"]`, which
+// their pre-paint shows before their shell reads the server. Oxygen tells that
+// copy what it was told: the server's mode on every read, a choice made here
+// while the server answers. Only those: a value read from a browser copy is
+// never passed on, since a write in answer to one is how the apps' tabs once
+// echoed two modes at each other (SDK 2.35.1, 2 Dec). Without this, changing
+// the mode here left the apps' copy stale, and every app opened next painted
+// the old mode first.
 
 import { AppearanceService } from "@/services/api/appearance";
 import useTheme, {
@@ -21,6 +31,9 @@ import useTheme, {
 
 /** Set once this browser's copy has been written up to a server that had none. */
 export const THEME_UPLOADED_KEY = "theme-storage-uploaded";
+
+/** The apps' copy of the person's mode on this origin: the SDK's `OXY_PERSON_MODE_KEY`. */
+export const APPS_MODE_KEY = "oxy-person-mode";
 
 type ReadableStorage = Pick<Storage, "getItem">;
 
@@ -89,6 +102,15 @@ function markUploaded() {
   }
 }
 
+/** Tell the apps on this origin a mode Oxygen was told (see the header). Never throws. */
+function tellApps(mode: ThemeMode): void {
+  try {
+    if (isThemeMode(mode)) storage()?.setItem(APPS_MODE_KEY, mode);
+  } catch {
+    // Blocked storage: each app still reads the server's mode once its shell loads.
+  }
+}
+
 /** Write the mode up; true when the server kept it. Never throws. */
 function save(mode: ThemeMode): Promise<boolean> {
   return AppearanceService.save(mode).then(
@@ -115,22 +137,36 @@ export async function pullThemeMode(): Promise<void> {
   }
   live = true;
   const current = useTheme.getState().mode;
+  // A choice made while a write up is in flight has told the apps already; the older write's
+  // answer must not tell them the mode it replaced.
   if (pendingLocal || edits !== before) {
     pendingLocal = false;
-    await save(current);
+    const sent = edits;
+    if ((await save(current)) && edits === sent) tellApps(current);
     return;
   }
   const step = decide(server, localChoice(storage()), current, uploadedBefore());
   if (step.kind === "adopt") useTheme.getState().setMode(step.mode);
-  if (step.kind === "upload" && (await save(step.mode))) markUploaded();
+  if (step.kind === "upload") {
+    const sent = edits;
+    if (await save(step.mode)) {
+      markUploaded();
+      if (edits === sent) tellApps(step.mode);
+    }
+    return;
+  }
+  // The server's mode, or Oxygen's default for a person who has not chosen (as the apps read it).
+  tellApps(server ?? DEFAULT_THEME_MODE);
 }
 
 /** The person picked a mode (the theme toggle, Settings → Appearance). */
 export function chooseThemeMode(mode: ThemeMode): void {
   edits += 1;
   useTheme.getState().setMode(mode);
-  if (live) void save(mode);
-  else pendingLocal = true;
+  if (live) {
+    void save(mode);
+    tellApps(mode);
+  } else pendingLocal = true;
 }
 
 /** Test seam: forget what this module learned. */

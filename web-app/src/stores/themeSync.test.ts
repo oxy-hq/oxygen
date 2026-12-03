@@ -8,6 +8,7 @@ vi.mock("@/services/api/appearance", () => ({
 }));
 
 import {
+  APPS_MODE_KEY,
   chooseThemeMode,
   decide,
   localChoice,
@@ -124,5 +125,90 @@ describe("chooseThemeMode", () => {
     await pullThemeMode();
     expect(useTheme.getState().mode).toBe("dark");
     expect(save).toHaveBeenCalledWith("dark");
+  });
+});
+
+// The custom apps served by path from this host keep their own copy on this origin, which their
+// pre-paint shows first. Oxygen passes on only what it was told, so that copy is never stale after
+// a change made here, and never a value read back from a browser copy (2 Dec: the apps' echo).
+describe("the apps' copy on this origin", () => {
+  const apps = () => localStorage.getItem(APPS_MODE_KEY);
+
+  it("takes the server's mode on every read, even when Oxygen's own copy already matches", async () => {
+    localStorage.setItem(APPS_MODE_KEY, "light");
+    useTheme.setState({ mode: "dark", theme: "dark" });
+    get.mockResolvedValue({ mode: "dark" });
+    await pullThemeMode();
+    expect(apps()).toBe("dark");
+  });
+
+  it("takes Oxygen's default for a person who has not chosen", async () => {
+    localStorage.setItem(APPS_MODE_KEY, "dark");
+    get.mockResolvedValue({ mode: null });
+    await pullThemeMode();
+    expect(apps()).toBe("light");
+  });
+
+  it("takes a choice made here while the server answers", async () => {
+    get.mockResolvedValue({ mode: "light" });
+    await pullThemeMode();
+    chooseThemeMode("system");
+    expect(apps()).toBe("system");
+  });
+
+  it("takes a choice made before the server answered only once it is written up", async () => {
+    chooseThemeMode("dark");
+    expect(apps()).toBeNull();
+    get.mockResolvedValue({ mode: "light" });
+    await pullThemeMode();
+    expect(apps()).toBe("dark");
+  });
+
+  it("is left alone when the server does not answer (crew, old server)", async () => {
+    localStorage.setItem(APPS_MODE_KEY, "dark");
+    get.mockRejectedValue(Object.assign(new Error("404"), { response: { status: 404 } }));
+    await pullThemeMode();
+    expect(apps()).toBe("dark");
+  });
+
+  it("keeps a choice made while an earlier choice is being written up", async () => {
+    chooseThemeMode("dark");
+    get.mockResolvedValue({ mode: "light" });
+    let written: (v: { mode: string }) => void = () => {};
+    save.mockReturnValueOnce(new Promise((r) => (written = r)));
+    const pulling = pullThemeMode();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("dark"));
+    chooseThemeMode("light");
+    written({ mode: "dark" });
+    await pulling;
+    expect(apps()).toBe("light");
+  });
+
+  it("keeps a choice made while this browser's mode is being written up", async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, stored("dark"));
+    useTheme.setState({ mode: "dark", theme: "dark" });
+    get.mockResolvedValue({ mode: null });
+    let written: (v: { mode: string }) => void = () => {};
+    save.mockReturnValueOnce(new Promise((r) => (written = r)));
+    const pulling = pullThemeMode();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("dark"));
+    chooseThemeMode("light");
+    written({ mode: "dark" });
+    await pulling;
+    expect(apps()).toBe("light");
+    expect(localStorage.getItem(THEME_UPLOADED_KEY)).toBe("1");
+  });
+
+  it("takes this browser's mode written up only when the write up succeeds", async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, stored("dark"));
+    get.mockResolvedValue({ mode: null });
+    save.mockRejectedValue(new Error("500"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await pullThemeMode();
+    expect(apps()).toBeNull();
+    save.mockResolvedValue({ mode: "dark" });
+    await pullThemeMode();
+    expect(apps()).toBe("dark");
+    warn.mockRestore();
   });
 });
