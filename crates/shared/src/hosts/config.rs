@@ -4,9 +4,10 @@
 //! kernel module reads no environment. Loading it (`from_env`, the boot-time
 //! `install` and the ambient `current`) stays in `oxy-host-dispatch::hosts`.
 
-/// A value the deployment set that the hosts cannot use. The same fields as
-/// `oxy_app_core::config::ConfigError`, which converts from it, so the boot
-/// error names the variable exactly as before.
+/// A value the deployment set that the hosts cannot use. The same fields and
+/// the same `VAR="value": problem` message as `oxy_app_core::config::ConfigError`,
+/// so the boot error (`oxy-server`'s `boot_config`, which validates the hosts
+/// beside `BootConfig::init`) names the variable exactly as before.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{var}={value:?}: {problem}")]
 pub struct InvalidHosts {
