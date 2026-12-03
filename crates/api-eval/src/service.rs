@@ -264,12 +264,12 @@ impl EventHandler for EvalEventsHandler {
     }
 }
 
-/// A working copy and the host ports a context built over it carries: what
-/// `oxy test` evaluates against. The host is `oxy-server`'s, handed down
-/// through [`crate::run`] (depth E3).
+/// A working copy and the port a context over it is built through: what
+/// `oxy test` evaluates against. The port is `oxy-server`'s, handed down
+/// through [`crate::run`] (domain S3-3).
 pub type LocalWorkspace = (
     WorkspaceManager<WorkingCopy>,
-    oxy_workspace_runtime::runtime_host::RuntimeHost,
+    std::sync::Arc<dyn crate::ports::EvalContexts>,
     crate::builders::Analytics,
 );
 
@@ -321,12 +321,12 @@ pub async fn regrade_eval<P: AsRef<Path>, H: EventHandler + Send + 'static>(
 }
 
 async fn launch_eval<H: EventHandler + Send + 'static>(
-    (workspace_manager, host, analytics): LocalWorkspace,
+    (workspace_manager, contexts, analytics): LocalWorkspace,
     input: EvalInput,
     event_handler: H,
 ) -> Result<Vec<EvalResult>, OxyError> {
     let result = EvalLauncher::new(analytics)
-        .with_workspace(workspace_manager, host)
+        .with_workspace(workspace_manager, contexts)
         .await?
         .launch(input, event_handler)
         .await;

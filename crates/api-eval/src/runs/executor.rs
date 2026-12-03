@@ -11,6 +11,7 @@
 
 use std::sync::Arc;
 
+use crate::ports::{EvalCaller, EvalContext, EvalContexts};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
@@ -21,8 +22,6 @@ use oxy_config::test_config::TestFileConfig;
 use oxy_exec_types::exec_runtime::writer::EventHandler;
 use oxy_exec_types::exec_types::Event;
 use oxy_shared::errors::OxyError;
-use oxy_workspace_runtime::driver_ctx::build_eval_workspace_ctx;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -41,8 +40,9 @@ pub const EVAL_RUN_SOURCE: &str = "eval_run";
 #[derive(Clone)]
 pub struct EvalRunExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the eval's context is built with (`TaskDeps::compile_host`).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the eval's context is built through (domain S3-3; `oxy-server`'s
+    /// adapter over the workspace runtime).
+    pub contexts: std::sync::Arc<dyn EvalContexts>,
     /// The draining node's Layer-1 pre-aggregation cache (`TaskDeps::preagg`).
     /// The default (no cache) compiles every query to warehouse SQL.
     pub preagg: PreaggCacheCtx,
@@ -132,34 +132,28 @@ async fn run_queued(exec: &EvalRunExecutor, payload: EvalRunPayload) -> Result<S
 async fn project_for(
     exec: &EvalRunExecutor,
     payload: &EvalRunPayload,
-) -> Result<Arc<OxyProjectContext>, String> {
-    let ctx = build_eval_workspace_ctx(
-        payload.workspace_id,
-        &exec.db,
-        &exec.preagg.parts(),
-        &exec.host,
-    )
-    .await
-    .ok_or_else(|| format!("workspace {} could not be loaded", payload.workspace_id))?;
-    // Freshly built, so this is the only handle; stamping the identity needs
-    // the value, and `airhouse_managed` mints the caller's role from it.
-    let ctx = Arc::try_unwrap(ctx)
-        .map_err(|_| "the workspace context is shared; cannot stamp the caller".to_string())?
-        .with_subject(payload.user_id);
-    let ctx = match payload.role.clone() {
-        Some(role) => ctx.with_role(role),
-        None => ctx,
-    };
-    Ok(Arc::new(ctx))
+) -> Result<Arc<dyn EvalContext>, String> {
+    // `airhouse_managed` mints the caller's role from the identity stamped here.
+    exec.contexts
+        .for_run(
+            &exec.db,
+            payload.workspace_id,
+            &exec.preagg,
+            EvalCaller {
+                user_id: payload.user_id,
+                role: payload.role.clone(),
+            },
+        )
+        .await
 }
 
 async fn run_one_file(
     exec: &EvalRunExecutor,
-    ctx: &Arc<OxyProjectContext>,
+    ctx: &Arc<dyn EvalContext>,
     payload: &EvalRunPayload,
     file: &str,
 ) -> Result<Vec<EvalResult>, OxyError> {
-    let entry = match ctx.workspace_manager().eval_test(file).await? {
+    let entry = match ctx.source().eval_test(file).await? {
         EvalTest::Found(entry) => entry,
         EvalTest::Missing => {
             return Err(OxyError::ConfigurationError(format!(
@@ -229,20 +223,22 @@ mod tests {
     fn executor() -> EvalRunExecutor {
         EvalRunExecutor {
             db: DatabaseConnection::default(),
-            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    revisions: oxy_app_core::app_state::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                },
+            contexts: crate::eval_contexts::EvalContextsAdapter::port(
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        dispatcher: crate::no_compiles::factory(),
+                        monitoring: crate::no_monitoring::adapters(),
+                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        workspace_opener: crate::workspace_ports::workspace_opener(),
+                        local_duckdb: crate::workspace_ports::local_duckdb(),
+                        feature_flags: crate::workspace_ports::feature_flags(),
+                        metric_usage: crate::workspace_ports::metric_usage(),
+                    },
+                ),
             ),
             preagg: PreaggCacheCtx::default(),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,

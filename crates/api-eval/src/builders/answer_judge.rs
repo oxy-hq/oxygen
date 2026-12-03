@@ -45,12 +45,12 @@ impl AnswerJudge for agentic_llm::one_shot::OneShotCompleter {
 /// once: a missing model or key fails here, before any grading. `agent_name`
 /// labels the judge's genai spans.
 pub(super) async fn prepare_judge(
-    ctx: &oxy_workspace_runtime::project_ctx::OxyProjectContext,
+    ctx: &std::sync::Arc<dyn crate::ports::EvalContext>,
     model_ref: Option<&str>,
     agent_name: &str,
 ) -> Result<agentic_llm::one_shot::OneShotCompleter, String> {
-    let workspace_id = agentic_runtime::platform::ProjectContext::workspace_id(ctx);
-    agentic_llm::one_shot::prepare_one_shot(ctx, workspace_id, model_ref, agent_name).await
+    let workspace_id = agentic_runtime::platform::ProjectContext::workspace_id(&*ctx.platform());
+    agentic_llm::one_shot::prepare_one_shot(ctx.models(), workspace_id, model_ref, agent_name).await
 }
 
 #[derive(Debug, PartialEq, Eq)]

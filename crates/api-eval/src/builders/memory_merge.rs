@@ -21,7 +21,7 @@ pub(super) async fn after_pass(run: &EvalRun, target: &AgenticInput) {
         return;
     };
     let outcome = (run.analytics())
-        .merge_eval_notes(run.project_ctx(), &target.config_path, &notes)
+        .merge_eval_notes(run.project_ctx().platform(), &target.config_path, &notes)
         .await;
     if let Err(e) = &outcome {
         tracing::warn!(error = %e, notes = %notes.display(), "memory merge failed");

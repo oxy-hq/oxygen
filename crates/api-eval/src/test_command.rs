@@ -80,7 +80,7 @@ pub struct TestArgs {
 
 pub async fn handle_test_command(
     test_args: TestArgs,
-    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    contexts: std::sync::Arc<dyn crate::ports::EvalContexts>,
     analytics: crate::builders::Analytics,
 ) -> Result<(), OxyError> {
     validate_args(&test_args)?;
@@ -106,7 +106,7 @@ pub async fn handle_test_command(
         None => None,
     };
 
-    let workspace = (workspace_manager, host, analytics);
+    let workspace = (workspace_manager, contexts, analytics);
     let token_stats: SharedTokenStats = Arc::new(Mutex::new(TokenStats::default()));
     let start_time = std::time::Instant::now();
 

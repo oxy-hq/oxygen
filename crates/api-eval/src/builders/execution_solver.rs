@@ -224,11 +224,11 @@ async fn grade_ex(
 /// The grading connection for `database`, opened the way the eval's agent
 /// opens it: from the eval's project context, as its caller.
 async fn connect(
-    project_ctx: &oxy_workspace_runtime::project_ctx::OxyProjectContext,
+    project_ctx: &dyn crate::ports::EvalContext,
     database: &str,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let managed = project_ctx
-        .workspace_manager()
+        .source()
         .resolve_database(database)
         .is_ok_and(|db| matches!(db.database_type, DatabaseType::AirhouseManaged(_)));
     let target = GradingTarget {
@@ -236,7 +236,7 @@ async fn connect(
         managed,
         caller: project_ctx.subject(),
     };
-    resolve_conn(project_ctx, target).await
+    resolve_conn(project_ctx.connectors(), target).await
 }
 
 /// What the grader connects to, and as whom.
@@ -363,7 +363,7 @@ pub(super) async fn run_execution_solver(
     concurrency: usize,
 ) -> Result<MetricKind, OxyError> {
     let project_ctx = ctx.project_ctx();
-    let conn = connect(&project_ctx, &solver.database).await?;
+    let conn = connect(project_ctx.as_ref(), &solver.database).await?;
     // Same judge-model resolution as the correctness solver: `judge_model`,
     // else the project default; resolved once, fails fast before grading.
     let judge = super::answer_judge::prepare_judge(

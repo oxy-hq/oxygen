@@ -10,8 +10,8 @@ edition.workspace = true
 [dependencies]
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server registers this crate.
-# The engine builds its runs on `oxy_workspace_runtime::project_ctx::OxyProjectContext`.
-oxy-workspace-runtime = { workspace = true }
+# No oxy-workspace-runtime (domain S3-3): an eval builds its context through
+# `ports::EvalContexts`, which oxy-server implements over it.
 oxy-compile = { workspace = true }  # CompileHost: the lazy compile a run asks for
 oxy-app-core = { workspace = true }        # AppState
 oxy = { workspace = true }
@@ -57,6 +57,10 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 workspace = true
 
 [dev-dependencies]
+# `crates/server/src/surface_contexts/eval.rs`, `#[path]`-included by the run
+# executor's tests: the real context adapter over the workspace runtime
+# (domain S3-3), and the runtime host it is built with.
+oxy-workspace-runtime = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
 # takes. Tests only since domain wave S6: `src/` asks through the host's ports

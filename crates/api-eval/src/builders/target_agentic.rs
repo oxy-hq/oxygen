@@ -46,7 +46,8 @@ pub(super) async fn run_target(
     if run.reads_working_copy() {
         check_target_in_working_copy(&*run.workspace, &input.config_path).await?;
     }
-    let platform: Arc<dyn agentic_runtime::platform::PlatformContext> = run.project_ctx();
+    let platform: Arc<dyn agentic_runtime::platform::PlatformContext> =
+        run.project_ctx().platform();
 
     // Capture token usage straight off the agentic event stream — no
     // `EventKind::Usage` round-trip, no `UsageAccumulatorHandler`, no writer.

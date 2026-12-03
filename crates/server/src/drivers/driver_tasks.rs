@@ -168,7 +168,7 @@ fn register_agent_runs(
         oxy_api_eval::runs::executor::EVAL_RUN_KIND,
         Arc::new(oxy_api_eval::runs::executor::EvalRunExecutor {
             db: deps.db.clone(),
-            host: host(deps),
+            contexts: crate::surface_contexts::eval::EvalContextsAdapter::port(host(deps)),
             // A served chat's rollups: an eval scores the answer a chat gives.
             preagg: deps.preagg.clone(),
             analytics: drivers.analytics.clone(),

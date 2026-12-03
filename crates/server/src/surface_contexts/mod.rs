@@ -8,6 +8,7 @@
 //! only the composition root can implement one over the other.
 
 pub mod documents;
+pub mod eval;
 pub mod health;
 pub mod slack;
 pub mod threads;

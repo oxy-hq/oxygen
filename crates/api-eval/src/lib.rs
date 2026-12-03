@@ -32,6 +32,7 @@
 // The engine. `pub` as its types were when `oxy-app` re-exported them
 // (`surface::eval`), so none of its constructors reads as dead here.
 pub mod builders;
+pub mod ports;
 mod reporters;
 pub mod runs;
 mod service;
@@ -99,23 +100,32 @@ pub enum Command {
 /// Run `oxy dev test …`. The error propagates to the shim, as it did from
 /// `oxy-app`'s dispatcher, which prints it and exits 1.
 ///
-/// `host` is the host ports the eval's project contexts carry: `oxy-server`'s.
+/// `contexts` is what the eval's project contexts are built through:
+/// `oxy-server`'s adapter over the workspace runtime (domain S3-3).
 /// `analytics` runs the eval's agents: `oxy-server`'s detached driver ports,
 /// since `oxy dev test` has no `AgenticState` (depth agentic-4, B2).
 pub async fn run(
     command: Command,
-    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    contexts: std::sync::Arc<dyn ports::EvalContexts>,
     analytics: builders::Analytics,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match command {
         Command::Test(test_args) => {
             oxy_telemetry::sentry_config::add_operation_context("test", test_args.file.as_deref());
-            test_command::handle_test_command(test_args, host, analytics).await?;
+            test_command::handle_test_command(test_args, contexts, analytics).await?;
         }
     }
     Ok(())
 }
 
+// The adapter below names this crate by its external name, as `oxy-server`
+// does; inside the crate's own tests that name must resolve to `crate`.
+#[cfg(test)]
+extern crate self as oxy_api_eval;
+#[cfg(test)]
+#[path = "../../server/src/surface_contexts/eval.rs"]
+// The real context adapter (domain S3-3), as `oxy-server` wires it.
+mod eval_contexts;
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
