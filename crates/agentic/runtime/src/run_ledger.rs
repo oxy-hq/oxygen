@@ -41,13 +41,18 @@ fn fail(run_id: &str) -> impl FnOnce(DbErr) -> LedgerError + '_ {
     move |e| LedgerError::new(run_id, e)
 }
 
-fn ledger_run(r: run::Model) -> LedgerRun {
+/// A run row as the ledger hands it: what the orchestrator and a resuming
+/// executor read of it.
+pub fn ledger_run(r: run::Model) -> LedgerRun {
     LedgerRun {
         id: r.id,
         parent_run_id: r.parent_run_id,
         task_status: r.task_status,
         task_metadata: r.task_metadata,
         attempt: r.attempt,
+        source_type: r.source_type,
+        question: r.question,
+        metadata: r.metadata,
     }
 }
 

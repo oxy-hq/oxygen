@@ -217,7 +217,7 @@ impl TaskExecutor for PipelineTaskExecutor {
 
     async fn resume_from_state(
         &self,
-        run: &agentic_runtime::entity::run::Model,
+        run: &agentic_core::run_ledger::LedgerRun,
         suspend_data: Option<agentic_core::human_input::SuspendedRunData>,
     ) -> Result<ExecutingTask, String> {
         let source_type = run.source_type.as_deref().unwrap_or("analytics");
@@ -2546,6 +2546,7 @@ mod tests {
             value: "",
             agent_reads: Default::default(),
         });
+        let run = agentic_runtime::run_ledger::ledger_run(run);
         let err = match executor_on(platform).resume_from_state(&run, None).await {
             Err(e) => e,
             Ok(_) => panic!("a builder run must not resume"),

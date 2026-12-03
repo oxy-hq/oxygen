@@ -53,6 +53,12 @@ pub struct LedgerRun {
     pub task_status: Option<String>,
     pub task_metadata: Option<Value>,
     pub attempt: i32,
+    /// Which renderer and domain the run is (`analytics`, `workflow`, …).
+    pub source_type: Option<String>,
+    /// What the run was asked.
+    pub question: String,
+    /// The run's `metadata` JSON (its trigger, environment, runtime, …).
+    pub metadata: Option<Value>,
 }
 
 /// A run's open suspension: when it began, and its checkpoint (`None` when the

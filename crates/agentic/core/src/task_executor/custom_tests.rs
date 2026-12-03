@@ -1,9 +1,9 @@
 //! `CustomTaskRegistry`: registration, the duplicate refusal and the
 //! test-only swap.
 
-use super::super::ExecutingTask;
 use super::*;
-use agentic_core::delegation::TaskAssignment;
+use crate::airconductor::ExecutingTask;
+use crate::delegation::TaskAssignment;
 use async_trait::async_trait;
 
 struct Dummy;

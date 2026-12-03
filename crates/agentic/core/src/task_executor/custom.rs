@@ -81,5 +81,5 @@ impl CustomTaskRegistry {
 }
 
 #[cfg(test)]
-#[path = "registry_tests.rs"]
+#[path = "custom_tests.rs"]
 mod tests;

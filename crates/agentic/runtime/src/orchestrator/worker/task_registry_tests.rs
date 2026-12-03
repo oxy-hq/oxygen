@@ -1,11 +1,13 @@
-//! `TaskRegistry`: dispatch by kind, the duplicate refusal, and the fail-closed
+//! `TaskRegistry` (in `agentic_core::task_executor` since domain AC1a), as the
+//! worker starts a task through it: dispatch by kind, the duplicate refusal, and the fail-closed
 //! path for a kind nobody registered.
 
 use agentic_core::delegation::{NO_CLAIM, TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_kind::TaskKind;
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
-use super::super::start::{Started, start_task};
+use super::start::{Started, start_task};
 use super::*;
 
 /// Fails with its own name, so a test can tell which executor ran.

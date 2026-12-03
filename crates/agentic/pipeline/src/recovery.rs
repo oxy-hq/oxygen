@@ -1339,7 +1339,10 @@ async fn re_launch_task(
         .flatten();
 
     let executing = executor
-        .resume_from_state(task_run, suspend_data)
+        .resume_from_state(
+            &agentic_runtime::run_ledger::ledger_run(task_run.clone()),
+            suspend_data,
+        )
         .await
         .map_err(|e| format!("failed to resume task {}: {e}", task_run.id))?;
 

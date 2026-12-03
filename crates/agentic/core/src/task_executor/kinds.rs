@@ -3,24 +3,25 @@
 //!
 //! The worker hands each claimed task to one [`TaskExecutor`]. In a process
 //! that drains the queue that executor is a `TaskRegistry`: it reads the
-//! task's kind ([`agentic_core::delegation::TaskSpec::kind`], the stored `type`
+//! task's kind ([`crate::delegation::TaskSpec::kind`], the stored `type`
 //! tag) and runs the executor each domain registered under it, so the
 //! orchestrator never matches the set of kinds itself. A kind with no
 //! executor fails the task ([`unregistered_kind`]); it is never dropped and
 //! never marked done.
 //!
 //! `custom` is one kind here, registered once; its inner kinds are the host's
-//! [`super::CustomTaskRegistry`] (see `agentic_core::task_kind` for why the two
+//! [`super::CustomTaskRegistry`] (see `crate::task_kind` for why the two
 //! namespaces stay apart).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_core::delegation::TaskAssignment;
-use agentic_core::task_kind::TaskKind;
+use crate::delegation::TaskAssignment;
+use crate::task_kind::TaskKind;
 use async_trait::async_trait;
 
-use super::{ExecutingTask, TaskExecutor};
+use super::TaskExecutor;
+use crate::airconductor::ExecutingTask;
 
 /// A second registration of a kind, refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -82,7 +83,3 @@ impl TaskExecutor for TaskRegistry {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "task_registry_tests.rs"]
-mod tests;

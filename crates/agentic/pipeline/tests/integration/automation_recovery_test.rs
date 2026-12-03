@@ -605,7 +605,7 @@ impl TaskExecutor for AutomationDecisionStubExecutor {
 
     async fn resume_from_state(
         &self,
-        run: &agentic_runtime::entity::run::Model,
+        run: &agentic_core::run_ledger::LedgerRun,
         _: Option<agentic_core::human_input::SuspendedRunData>,
     ) -> Result<ExecutingTask, String> {
         let source_type = run.source_type.as_deref().unwrap_or("unknown");
@@ -704,7 +704,13 @@ async fn run_recovery(db: &DatabaseConnection, state: Arc<RuntimeState>, root_id
         .filter(|t| needs_resume(t, &tree, &pending_parent_ids))
     {
         let suspend_data = crud::get_suspension(db, &task_run.id).await.ok().flatten();
-        let executing = match executor.resume_from_state(task_run, suspend_data).await {
+        let executing = match executor
+            .resume_from_state(
+                &agentic_runtime::run_ledger::ledger_run(task_run.clone()),
+                suspend_data,
+            )
+            .await
+        {
             Ok(e) => e,
             Err(e) => {
                 tracing::warn!("resume_from_state failed for {}: {e}", task_run.id);

@@ -1,0 +1,49 @@
+//! [`TaskExecutor`], what the worker hands each claimed task to, and the two
+//! registries that dispatch by kind: [`TaskRegistry`] (a task's
+//! [`crate::task_kind::TaskKind`]) and [`CustomTaskRegistry`] (a `custom`
+//! task's inner kind) (domain AC1a).
+//!
+//! Moved here from `agentic_runtime::orchestrator::worker`, which re-exports
+//! each item at its old path. Every surface that runs a kind implements the
+//! executor, and when the orchestrator splits into its queue and worker crates
+//! (AC1) neither those surfaces' domains nor agentic-runtime may name the
+//! worker crate, so the contract is kernel vocabulary. A resume reads the run
+//! as the run ledger hands it ([`crate::run_ledger::LedgerRun`]), not as a
+//! database row.
+
+use async_trait::async_trait;
+
+use crate::airconductor::ExecutingTask;
+use crate::delegation::TaskAssignment;
+use crate::human_input::SuspendedRunData;
+use crate::run_ledger::LedgerRun;
+
+mod custom;
+mod kinds;
+
+pub use custom::{CustomTaskRegistry, no_custom_executor};
+pub use kinds::{DuplicateTaskKind, TaskRegistry, unregistered_kind};
+
+/// Knows how to start pipelines and automations.
+///
+/// Implemented by the pipeline layer (`agentic-pipeline`), which has access to
+/// all domain crates. The runtime only sees this trait.
+#[async_trait]
+pub trait TaskExecutor: Send + Sync + 'static {
+    /// Start executing a task assignment, returning a handle to the running task.
+    async fn execute(&self, assignment: TaskAssignment) -> Result<ExecutingTask, String>;
+
+    /// Resume a task from saved state after a server restart.
+    ///
+    /// Called by the recovery pipeline for tasks that were running or
+    /// suspended when the server crashed. The default implementation
+    /// returns an error — implementors that support restart-resume
+    /// should override this.
+    async fn resume_from_state(
+        &self,
+        _run: &LedgerRun,
+        _suspend_data: Option<SuspendedRunData>,
+    ) -> Result<ExecutingTask, String> {
+        Err("resume_from_state not supported".to_string())
+    }
+}

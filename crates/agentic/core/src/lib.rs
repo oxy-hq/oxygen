@@ -95,6 +95,9 @@ pub mod state;
 /// answers about a step's side effect before it runs.
 pub mod step_review;
 pub mod subrun;
+/// [`task_executor::TaskExecutor`], what the worker hands a claimed task to,
+/// and the registries that dispatch it by kind (domain AC1a).
+pub mod task_executor;
 /// [`task_kind::TaskKind`], the key a queued task is dispatched by (domain
 /// AC0a), and the `source_type` each stored task maps to.
 pub mod task_kind;

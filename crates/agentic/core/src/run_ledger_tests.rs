@@ -127,6 +127,9 @@ impl RunLedger<Rows> for InMemory {
                 task_status: Some("running".into()),
                 task_metadata: child.task_metadata,
                 attempt: child.attempt,
+                source_type: Some(child.source_type.to_string()),
+                question: child.question.to_string(),
+                metadata: None,
             },
         );
         Ok(())
@@ -222,6 +225,9 @@ fn run(id: &str) -> LedgerRun {
         task_status: Some("running".into()),
         task_metadata: None,
         attempt: 0,
+        source_type: Some("analytics".into()),
+        question: "q".into(),
+        metadata: None,
     }
 }
 

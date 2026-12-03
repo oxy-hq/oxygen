@@ -8,7 +8,6 @@ use std::sync::{Arc, OnceLock};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::transport::{WorkerMessage, WorkerTransport};
-use async_trait::async_trait;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
@@ -99,41 +98,16 @@ pub fn process_slots(pool: SlotPool) -> &'static Arc<Semaphore> {
 
 pub use agentic_core::airconductor::ExecutingTask;
 
-// ── TaskExecutor ─────────────────────────────────────────────────────────────
+// ── TaskExecutor and the registries ────────────────────────────────────────
 
-/// Knows how to start pipelines and automations.
-///
-/// Implemented by the pipeline layer (`agentic-pipeline`), which has access to
-/// all domain crates. The runtime only sees this trait.
-#[async_trait]
-pub trait TaskExecutor: Send + Sync + 'static {
-    /// Start executing a task assignment, returning a handle to the running task.
-    async fn execute(&self, assignment: TaskAssignment) -> Result<ExecutingTask, String>;
+pub use agentic_core::task_executor::{
+    CustomTaskRegistry, DuplicateTaskKind, TaskExecutor, TaskRegistry, no_custom_executor,
+    unregistered_kind,
+};
 
-    /// Resume a task from saved state after a server restart.
-    ///
-    /// Called by the recovery pipeline for tasks that were running or
-    /// suspended when the server crashed. The default implementation
-    /// returns an error — implementors that support restart-resume
-    /// should override this.
-    async fn resume_from_state(
-        &self,
-        _run: &crate::lifecycle::entity::run::Model,
-        _suspend_data: Option<agentic_core::human_input::SuspendedRunData>,
-    ) -> Result<ExecutingTask, String> {
-        Err("resume_from_state not supported".to_string())
-    }
-}
-
-// ── CustomTaskRegistry ──────────────────────────────────────────────────────
-
-mod registry;
-pub use registry::{CustomTaskRegistry, no_custom_executor};
-
-// ── TaskRegistry ────────────────────────────────────────────────────────────
-
-mod task_registry;
-pub use task_registry::{DuplicateTaskKind, TaskRegistry, unregistered_kind};
+#[cfg(test)]
+#[path = "worker/task_registry_tests.rs"]
+mod task_registry_tests;
 
 #[cfg(test)]
 #[path = "worker/pool_tests.rs"]
@@ -535,6 +509,7 @@ mod tests {
     use crate::orchestrator::transport::LocalTransport;
     use agentic_core::delegation::TaskSpec;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
+    use async_trait::async_trait;
     use serde_json::json;
 
     /// Helper: coordinator-side trait reference.
@@ -1230,6 +1205,7 @@ mod heartbeat_lifetime_tests {
     use agentic_core::delegation::{ClaimEpoch, SuspendReason, TaskSpec};
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, TransportError, WorkerTransport};
+    use async_trait::async_trait;
     use std::collections::HashMap;
     use std::sync::Mutex;
     use std::time::Duration;

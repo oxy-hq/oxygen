@@ -9,9 +9,9 @@ use serde_json::json;
 use super::*;
 use crate::react_run::tests::{react_run, turn};
 
-fn run_row(metadata: Option<Value>) -> agentic_runtime::entity::run::Model {
+fn run_row(metadata: Option<Value>) -> agentic_core::run_ledger::LedgerRun {
     let now = agentic_runtime::crud::now();
-    agentic_runtime::entity::run::Model {
+    agentic_runtime::run_ledger::ledger_run(agentic_runtime::entity::run::Model {
         id: "run-1".into(),
         question: "which year sold most?".into(),
         answer: None,
@@ -31,7 +31,7 @@ fn run_row(metadata: Option<Value>) -> agentic_runtime::entity::run::Model {
         workspace_id: uuid::Uuid::nil(),
         created_at: now,
         updated_at: now,
-    }
+    })
 }
 
 fn suspended(call_id: Option<&str>) -> SuspendedRunData {

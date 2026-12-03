@@ -67,7 +67,7 @@ pub(crate) fn resumes_react(
 /// latest attempt ran react: a react suspension naming no call, so the
 /// resume is a crash recovery (`answer: None`). `None` for any other run,
 /// which stays on the FSM's path.
-pub(crate) fn recovery_data(run: &agentic_runtime::entity::run::Model) -> Option<SuspendedRunData> {
+pub(crate) fn recovery_data(run: &agentic_core::run_ledger::LedgerRun) -> Option<SuspendedRunData> {
     let runtime = run.metadata.as_ref()?.get(RUNTIME_KEY)?.as_str()?;
     (runtime == REACT).then(|| SuspendedRunData {
         from_state: REACT.into(),
