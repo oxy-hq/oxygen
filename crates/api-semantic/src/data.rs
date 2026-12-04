@@ -1,6 +1,6 @@
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_shared::request_path::WorkspacePath;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{SQLParams, SemanticQueryResponse, SqlErrorResponse, WithState};
 /// The workspace beside the surface's ports (domain S3-3).
 type WithPorts<E> = WithState<E, crate::ports::SemanticPorts>;
@@ -22,7 +22,7 @@ pub async fn execute_sql(
 ) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {
     ports
         .sql
-        .execute(&workspace_manager, user.id, role, &payload)
+        .execute(&*workspace_manager, user.id, role, &payload)
         .await
         .map(extract::Json)
 }

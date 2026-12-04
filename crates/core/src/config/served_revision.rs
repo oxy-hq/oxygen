@@ -5,27 +5,12 @@
 //! the compiled revision the request reads (a pinned preview's, when one is
 //! pinned), and the commit it was compiled from.
 
+use oxy_config::revision_reads::ServedRevision;
 use sea_orm::EntityTrait;
-use serde::Serialize;
-use uuid::Uuid;
 
 use super::artifacts::ArtifactError;
 use super::compiled;
 use super::manager::{ConfigManager, DiskSlot, Origin};
-
-/// The served revision's git facts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ServedRevision {
-    pub revision_id: Uuid,
-    pub git_sha: String,
-    /// The branch the commit was compiled from, when the compile recorded one.
-    pub branch: Option<String>,
-    /// `main` for the workspace's own compile, otherwise a preview or staging kind.
-    pub kind: String,
-    /// RFC 3339; absent while the revision is still compiling.
-    pub compiled_at: Option<String>,
-    pub file_count: i32,
-}
 
 impl<S: DiskSlot> ConfigManager<S> {
     /// The revision this manager reads. [`ArtifactError::NoSource`] (retryable)
@@ -57,6 +42,7 @@ fn from_row(row: entity::revisions::Model) -> ServedRevision {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
 
     fn row() -> entity::revisions::Model {
         let at = chrono::DateTime::parse_from_rfc3339("2026-11-13T07:00:00+00:00").unwrap();

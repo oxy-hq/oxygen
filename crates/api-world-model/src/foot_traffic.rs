@@ -19,14 +19,14 @@
 use crate::apps_helpers;
 use axum::Json;
 use axum::http::StatusCode;
-use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy_config::workspace_source::WorkspaceSource;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::{Mutex, OnceCell};
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 const BESTTIME_LIVE_URL: &str = "https://besttime.app/api/v1/forecasts/live";
 // `/radar/filter` serves BestTime's web UI (HTML). The JSON equivalent
@@ -128,17 +128,12 @@ impl BesttimeOpen {
 /// config entry. Returns `None` when no `besttime` integration is configured —
 /// both handlers surface that as a 503 so the world-model FE renders the empty
 /// foot-traffic state cleanly.
-async fn besttime_key<S>(workspace: &WorkspaceManager<S>) -> Option<String> {
-    match apps_helpers::resolve_besttime(
-        workspace.config_manager.get_config(),
-        &workspace.secrets_manager,
-    )
-    .await
-    {
+async fn besttime_key(workspace: &dyn WorkspaceSource) -> Option<String> {
+    match apps_helpers::resolve_besttime(workspace.config(), workspace.secrets()).await {
         Ok(key) => key,
         Err(e) => {
             tracing::warn!(
-                workspace = %workspace.workspace_id,
+                workspace = %workspace.workspace_id(),
                 error = %e,
                 "failed to resolve besttime api key from config",
             );
@@ -299,7 +294,7 @@ pub async fn foot_traffic_current_batch(
     WorkspaceManagerReadOnly(workspace): WorkspaceManagerReadOnly,
     axum::Json(stores): axum::Json<Vec<FootTrafficRequest>>,
 ) -> Result<Json<Vec<FootTrafficCurrent>>, (StatusCode, String)> {
-    let api_key = besttime_key(&workspace).await.ok_or((
+    let api_key = besttime_key(&*workspace).await.ok_or((
         StatusCode::SERVICE_UNAVAILABLE,
         "besttime integration not configured for this workspace".to_string(),
     ))?;
@@ -531,7 +526,7 @@ pub async fn foot_traffic_radar_batch(
     WorkspaceManagerReadOnly(workspace): WorkspaceManagerReadOnly,
     axum::Json(stores): axum::Json<Vec<RadarRequest>>,
 ) -> Result<Json<Vec<RadarVenue>>, (StatusCode, String)> {
-    let api_key = besttime_key(&workspace).await.ok_or((
+    let api_key = besttime_key(&*workspace).await.ok_or((
         StatusCode::SERVICE_UNAVAILABLE,
         "besttime integration not configured for this workspace".to_string(),
     ))?;

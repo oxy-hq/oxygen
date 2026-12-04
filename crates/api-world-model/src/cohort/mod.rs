@@ -59,11 +59,10 @@ use std::sync::Arc;
 
 use axum::Json;
 use contracts_authz::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::ReadOnly;
 use oxy_airlayer_compat::engine::metric_tree_ops::BenchmarkStatistic;
 use oxy_airlayer_compat::{DatabaseConfig, SemanticEngine, SemanticLayer};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_config::workspace_source::WorkspaceSource;
 use uuid::Uuid;
 
 use crate::runtime_pool::{Executors, ScanInputs};
@@ -87,11 +86,10 @@ pub async fn post_cohort(
 ) -> Result<Json<CohortResponse>, CohortError> {
     let statistic =
         parse_statistic(req.statistic.as_deref()).map_err(CohortError::InvalidStatistic)?;
-    let prepared = prepare_ide_cohort(&workspace_manager, &req, &*runtime).await?;
+    let prepared = prepare_ide_cohort(&*workspace_manager, &req, &*runtime).await?;
     let preagg = RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
-        renewal_threshold_secs: preagg_ctx
-            .renewal_threshold_secs_or(&workspace_manager.config_manager),
+        renewal_threshold_secs: preagg_ctx.renewal_threshold_secs_or(&*workspace_manager),
         // A read surface: a cohort comparison is a display of the data, so a
         // rollup a cycle behind beats a warehouse scan.
         freshness: RollupFreshness::ServeStale,
@@ -116,7 +114,7 @@ struct PreparedCohort {
 
 /// Who the warehouse pulls run as, and with which rollup cache.
 struct Caller {
-    workspace_manager: WorkspaceManager<ReadOnly>,
+    workspace_manager: Arc<dyn WorkspaceSource>,
     user_id: Uuid,
     role: WorkspaceRole,
     preagg: RunnerPreagg,
@@ -128,7 +126,7 @@ struct Caller {
 /// Load the layer, resolve the cohort, install its guard measure and build the
 /// request's engine.
 async fn prepare_ide_cohort(
-    workspace_manager: &WorkspaceManager<ReadOnly>,
+    workspace_manager: &dyn WorkspaceSource,
     req: &CohortRequest,
     executors: &dyn WorkspaceMetricExecutors,
 ) -> Result<PreparedCohort, CohortError> {
@@ -186,7 +184,7 @@ async fn run_cohort(
     // Made on the request's task (its runtime handle and preview write hold):
     // the blocking thread below is off it.
     let executor_for = caller.executors.engine_executor_factory(
-        Arc::new(caller.workspace_manager),
+        caller.workspace_manager,
         caller.user_id,
         caller.role,
         caller.preagg,

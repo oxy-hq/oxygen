@@ -11,49 +11,13 @@
 //! Compiled only. A manager with no revision answers
 //! [`ArtifactError::NoSource`], which is retryable: compile, then reload.
 
+use oxy_config::revision_reads::{RevisionFile, RevisionFileEntry, RevisionFileKind};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
-use serde::Serialize;
 use uuid::Uuid;
 
 use super::artifacts::ArtifactError;
 use super::compiled;
 use super::manager::{ConfigManager, DiskSlot, Origin};
-
-/// What a compiled file is. Snake case on the wire.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum RevisionFileKind {
-    Config,
-    Agent,
-    View,
-    Topic,
-    Automation,
-    Query,
-    Migration,
-    Pipeline,
-    Simulation,
-    ContextDocument,
-    Monitor,
-    Reconcile,
-    WorldModel,
-}
-
-/// One file in the revision's listing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct RevisionFileEntry {
-    pub path: String,
-    pub kind: RevisionFileKind,
-}
-
-/// One file with its content as the browser shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct RevisionFile {
-    pub path: String,
-    pub kind: RevisionFileKind,
-    /// `yaml`, `sql` or `markdown`: what the viewer highlights it as.
-    pub language: &'static str,
-    pub content: String,
-}
 
 /// The root singletons and the one fixed path each compiles from
 /// (`oxy_compile::walker`). `config.yml` is reassembled from its columns.
@@ -319,18 +283,6 @@ mod tests {
         assert_eq!(file.language, "yaml");
         let back: serde_json::Value = serde_yaml::from_str(&file.content).unwrap();
         assert_eq!(back, body);
-    }
-
-    #[test]
-    fn kinds_are_snake_case_on_the_wire() {
-        let entry = RevisionFileEntry {
-            path: ".world-model.yml".into(),
-            kind: RevisionFileKind::WorldModel,
-        };
-        assert_eq!(
-            serde_json::to_value(entry).unwrap(),
-            serde_json::json!({ "path": ".world-model.yml", "kind": "world_model" })
-        );
     }
 
     /// Nothing compiled: no source, and retryable rather than an empty tree,

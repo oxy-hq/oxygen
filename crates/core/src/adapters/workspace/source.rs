@@ -23,7 +23,12 @@ use oxy_config::artifacts::{
     EvalTest, EvalTests, PipelineEntry, SimulationEntry,
 };
 use oxy_config::model::Config;
-use oxy_config::scan_dir::{MaterialisedContext, MaterialisedMonitorConfig, ScanDir};
+use oxy_config::revision_reads::{
+    ContextGraphSources, RevisionFile, RevisionFileEntry, ServedRevision,
+};
+use oxy_config::scan_dir::{
+    MaterialisedContext, MaterialisedMonitorConfig, ScanDir, SemanticEntity, SemanticTarget,
+};
 use oxy_config::test_config::TestFileConfig;
 use oxy_config::workspace_origin::Origin;
 use oxy_config::workspace_source::{
@@ -144,6 +149,22 @@ impl<S: DiskSlot + Send + Sync> CompiledDefinitions for WorkspaceManager<S> {
     ) -> Result<(Vec<CompiledArtifact>, Vec<CompiledArtifact>), ArtifactError> {
         self.config_manager.promoted_semantic_entities().await
     }
+
+    async fn served_revision(&self) -> Result<ServedRevision, ArtifactError> {
+        self.config_manager.served_revision().await
+    }
+
+    async fn revision_files(&self) -> Result<Vec<RevisionFileEntry>, ArtifactError> {
+        self.config_manager.revision_files().await
+    }
+
+    async fn revision_file(&self, path: &str) -> Result<Option<RevisionFile>, ArtifactError> {
+        self.config_manager.revision_file(path).await
+    }
+
+    async fn context_graph_sources(&self) -> Result<ContextGraphSources, ArtifactError> {
+        self.config_manager.context_graph_sources().await
+    }
 }
 
 #[async_trait]
@@ -166,6 +187,14 @@ impl<S: DiskSlot + Send + Sync> WorkspaceScan for WorkspaceManager<S> {
         &self,
     ) -> Result<Option<MaterialisedMonitorConfig>, ArtifactError> {
         scan::materialise_monitor_config(&self.config_manager).await
+    }
+
+    async fn read_semantic_entity(
+        &self,
+        entity: SemanticEntity,
+        file_path: &str,
+    ) -> Result<Option<(ScanDir, SemanticTarget)>, ArtifactError> {
+        scan::read_semantic_entity(&self.config_manager, entity, file_path).await
     }
 }
 
@@ -250,6 +279,10 @@ impl WorkingCopySource for WorkspaceManager<WorkingCopy> {
 
     fn into_read_only(&self) -> Arc<dyn WorkspaceSource> {
         Arc::new(self.clone().into_read_only())
+    }
+
+    async fn get_results_dir(&self) -> Result<PathBuf, OxyError> {
+        self.config_manager.get_results_dir().await
     }
 }
 

@@ -30,6 +30,7 @@ pub mod model;
 pub mod monitor_timezone;
 pub mod oxy;
 pub mod preagg_check;
+pub mod revision_reads;
 pub mod scan_dir;
 pub mod schema_type_converter;
 pub mod semantic_files;

@@ -21,7 +21,8 @@ contracts-authz = { workspace = true }    # EffectiveWorkspaceRole
 oxy-app-core = { workspace = true }       # preagg_cache_ctx, BootConfig
 oxy-shared = { workspace = true }         # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
-oxy = { workspace = true }                # config::scan, the workspace manager, state_dir
+# No `oxy` (domain S7-3b(iii)): the workspace-manager extractor and the scan
+# and revision reads come through oxy-workspace-request's port twin.
 oxy-config = { workspace = true }         # the scan dir, artifacts, model and preagg settings
 oxy-semantic = { workspace = true }       # the file parser a view's and a topic's details use
 oxy-airlayer-compat = { workspace = true }

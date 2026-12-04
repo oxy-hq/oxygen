@@ -76,8 +76,8 @@ pub use state::SemanticState;
 
 // The workspace-context extractors the handler modules take, imported once
 // here so each module names them as `crate::…`.
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_shared::request_path::WorkspacePath;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`, where

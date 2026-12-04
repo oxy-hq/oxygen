@@ -11,12 +11,10 @@ use agentic_connector::DatabaseConnector;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use contracts_authz::WorkspaceRole;
-use oxy::adapters::workspace::extract::{WorkspaceManagerMissing, WorkspaceManagerReadOnly};
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::ReadOnly;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 use oxy_workspace_request::SqlCaller;
+use oxy_workspace_request::workspace_manager::{WorkspaceManagerMissing, WorkspaceManagerReadOnly};
 use uuid::Uuid;
 
 /// The workspace SQL port, as the handlers take it from router state.
@@ -27,7 +25,7 @@ pub type Executors = Arc<dyn oxy_workspace_request::WorkspaceMetricExecutors>;
 /// The read-only workspace and the metric-executor port its scan resolves
 /// through: the extractor of a handler that resolves a semantic scan. It
 /// rejects exactly as [`WorkspaceManagerReadOnly`] does.
-pub struct ScanInputs(pub WorkspaceManager<ReadOnly>, pub Executors);
+pub struct ScanInputs(pub Arc<dyn WorkspaceSource>, pub Executors);
 
 impl<S> FromRequestParts<S> for ScanInputs
 where

@@ -1,6 +1,6 @@
 //! Resolvers for world-model "Apps" configured via `integrations:` in
 //! `config.yml`. Each resolver scans the config for the matching variant
-//! and resolves its `*_var` field through the [`SecretsManager`].
+//! and resolves its `*_var` field through the workspace's [`SecretResolver`].
 //!
 //! Returns `Ok(None)` when no matching integration is configured —
 //! callers (Toast webhook, OpenWeatherMap proxy, BestTime proxy) handle
@@ -15,14 +15,14 @@
 use oxy_shared::errors::OxyError;
 
 use oxy_config::model::{Config, IntegrationType};
-use oxy_platform::secrets::store::SecretsManager;
+use oxy_shared::secret_resolver::SecretResolver;
 
 /// Toast webhook secret + the list of restaurant GUIDs this workspace
 /// is authorized to accept. Returns `None` when no `toast` integration
 /// is declared.
 pub async fn resolve_toast(
     config: &Config,
-    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
+    secrets: &dyn SecretResolver,
 ) -> Result<Option<(String, Vec<String>)>, OxyError> {
     let Some(toast) = config
         .integrations
@@ -49,7 +49,7 @@ pub async fn resolve_toast(
 /// integration is declared.
 pub async fn resolve_openweather(
     config: &Config,
-    secrets: &SecretsManager,
+    secrets: &dyn SecretResolver,
 ) -> Result<Option<String>, OxyError> {
     let Some(owm) = config
         .integrations
@@ -71,7 +71,7 @@ pub async fn resolve_openweather(
 /// declared.
 pub async fn resolve_besttime(
     config: &Config,
-    secrets: &SecretsManager,
+    secrets: &dyn SecretResolver,
 ) -> Result<Option<String>, OxyError> {
     let Some(bt) = config
         .integrations
@@ -93,7 +93,7 @@ pub async fn resolve_besttime(
 /// declared.
 pub async fn resolve_unifi(
     config: &Config,
-    secrets: &SecretsManager,
+    secrets: &dyn SecretResolver,
 ) -> Result<Option<String>, OxyError> {
     let Some(unifi) = config
         .integrations

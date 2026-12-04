@@ -62,15 +62,6 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // slot so naming the type later does not read as a new disk access. The
     // working-copy needles still apply to the file.
     ("api-airway/src/source_upload.rs", "ConfigManager"),
-    // A view's and a topic's details (`oxy_api_semantic::workspace_route_roles`,
-    // FleetOk) resolve the file through the compile boundary first
-    // (`scan::read_semantic_entity`) and fall back to `try_resolve_file`, which
-    // has an impl for each capability, so a node without a working copy answers
-    // "not compiled" instead of reading. The bound that says so names the type
-    // (`ConfigManager<S>: ResolveWorkspaceFile`). The working-copy needles
-    // still apply to the file. As it was in `oxy-app`'s `api/semantic.rs`,
-    // where `route_fleet`'s handler type held the same line.
-    ("api-semantic/src/semantic.rs", "ConfigManager"),
     // The demo seed (`oxy dev seed`, and the integration fixture) deploys the example
     // apps from a workspace path it is handed. It is a CLI step, mounted on no
     // route at all, so no pod placement applies.

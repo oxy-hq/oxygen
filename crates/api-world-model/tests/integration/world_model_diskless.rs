@@ -141,7 +141,10 @@ impl Request {
 
     async fn graph(&self) -> Result<Value, (StatusCode, String)> {
         get_world_model(
-            oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+            oxy_api_world_model::ScanInputs(
+                std::sync::Arc::new(self.manager.clone()),
+                crate::executors(),
+            ),
             self.layer_cache(),
             Path(WorkspacePath {
                 workspace_id: self.workspace,
@@ -157,7 +160,10 @@ impl Request {
             serde_json::from_value(json!({ "entity": entity })).expect("instances query");
         get_world_model_instances(
             oxy_workspace_request::WithState(
-                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                oxy_api_world_model::ScanInputs(
+                    std::sync::Arc::new(self.manager.clone()),
+                    crate::executors(),
+                ),
                 crate::sql(),
             ),
             self.user(),
@@ -178,7 +184,10 @@ impl Request {
     async fn filter_counts_refusal(&self, entity: &str) -> Option<(StatusCode, String)> {
         post_world_model_filter_counts(
             oxy_workspace_request::WithState(
-                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                oxy_api_world_model::ScanInputs(
+                    std::sync::Arc::new(self.manager.clone()),
+                    crate::executors(),
+                ),
                 crate::sql(),
             ),
             self.user(),
@@ -205,7 +214,10 @@ impl Request {
                 .expect("instance-detail query");
         get_world_model_instance_detail(
             oxy_workspace_request::WithState(
-                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                oxy_api_world_model::ScanInputs(
+                    std::sync::Arc::new(self.manager.clone()),
+                    crate::executors(),
+                ),
                 crate::sql(),
             ),
             self.user(),
@@ -230,7 +242,10 @@ impl Request {
         .expect("measure-breakdown query");
         get_world_model_measure_breakdown(
             oxy_workspace_request::WithState(
-                oxy_api_world_model::ScanInputs(self.manager.clone(), crate::executors()),
+                oxy_api_world_model::ScanInputs(
+                    std::sync::Arc::new(self.manager.clone()),
+                    crate::executors(),
+                ),
                 crate::sql(),
             ),
             self.user(),

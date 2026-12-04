@@ -121,7 +121,7 @@ async fn graph(root: &std::path::Path) -> Result<serde_json::Value, (StatusCode,
     };
     ide_world_model_handler(
         crate::runtime_pool::ScanInputs(
-            manager,
+            std::sync::Arc::new(manager),
             crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::workspace_ports::local_duckdb(),

@@ -27,7 +27,8 @@ oxy-custom-apps = { workspace = true }  # the customer-app twins: the viewer's r
 oxy-airlayer-compat = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-cameras = { workspace = true }      # the camera-domain event sink
-oxy = { workspace = true }
+# No `oxy` (domain S7-3b(iii)): the extractors and the reads are
+# oxy-workspace-request's and oxy-config's ports; `oxy` is a dev-dependency.
 oxy-platform = { workspace = true }
 # The custom-app gate's Sentry mark (`GateAuth::mark_surface`, domain CA10).
 oxy-telemetry = { workspace = true }
@@ -71,6 +72,7 @@ oxy-observability = { workspace = true }  # the real adapter for the `MetricUsag
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).
 oxy-tenancy = { workspace = true }
+oxy = { workspace = true }               # the tests build a real workspace manager
 # The tests `#[path]`-include oxy-server's real workspace ports
 # (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
 # `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on

@@ -23,7 +23,7 @@ use axum::Json;
 use axum::extract::Path as AxumPath;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
-use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy_config::workspace_source::WorkspaceSource;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 const UNIFI_LIST_DEVICES_URL: &str = "https://api.ui.com/v1/devices?pageSize=200";
 const CACHE_TTL: Duration = Duration::from_secs(60);
@@ -120,17 +120,12 @@ fn cache() -> &'static Mutex<HashMap<Uuid, CachedCameras>> {
 /// handlers resolve theirs instead of reading a raw process env var. Returns
 /// `None` when no `unifi` integration is configured — `list_cameras` surfaces
 /// that as a 503 so the world-model FE renders the empty camera state cleanly.
-async fn unifi_key<S>(workspace: &WorkspaceManager<S>) -> Option<String> {
-    match apps_helpers::resolve_unifi(
-        workspace.config_manager.get_config(),
-        &workspace.secrets_manager,
-    )
-    .await
-    {
+async fn unifi_key(workspace: &dyn WorkspaceSource) -> Option<String> {
+    match apps_helpers::resolve_unifi(workspace.config(), workspace.secrets()).await {
         Ok(key) => key,
         Err(e) => {
             tracing::warn!(
-                workspace = %workspace.workspace_id,
+                workspace = %workspace.workspace_id(),
                 error = %e,
                 "failed to resolve unifi api key from config",
             );
@@ -210,7 +205,7 @@ async fn fetch_from_unifi(key: &str) -> Result<WorldModelCamerasResponse, (Statu
 pub async fn list_cameras(
     WorkspaceManagerReadOnly(workspace): WorkspaceManagerReadOnly,
 ) -> Result<Json<WorldModelCamerasResponse>, (StatusCode, String)> {
-    let workspace_id = workspace.workspace_id;
+    let workspace_id = workspace.workspace_id();
     {
         let guard = cache().lock().await;
         if let Some(cached) = guard.get(&workspace_id)
@@ -219,7 +214,7 @@ pub async fn list_cameras(
             return Ok(Json(cached.value.clone()));
         }
     }
-    let key = unifi_key(&workspace).await.ok_or((
+    let key = unifi_key(&*workspace).await.ok_or((
         StatusCode::SERVICE_UNAVAILABLE,
         "unifi integration not configured for this workspace".to_string(),
     ))?;
@@ -347,17 +342,12 @@ pub struct WeatherTilePath {
 /// `integrations.openweathermap` config entry. Returns `None` when no
 /// `openweathermap` integration is configured — both weather handlers
 /// surface that as a 503 so the world-model FE falls back gracefully.
-async fn owm_key<S>(workspace: &WorkspaceManager<S>) -> Option<String> {
-    match apps_helpers::resolve_openweather(
-        workspace.config_manager.get_config(),
-        &workspace.secrets_manager,
-    )
-    .await
-    {
+async fn owm_key(workspace: &dyn WorkspaceSource) -> Option<String> {
+    match apps_helpers::resolve_openweather(workspace.config(), workspace.secrets()).await {
         Ok(key) => key,
         Err(e) => {
             tracing::warn!(
-                workspace = %workspace.workspace_id,
+                workspace = %workspace.workspace_id(),
                 error = %e,
                 "failed to resolve openweathermap api key from config",
             );
@@ -382,7 +372,7 @@ pub async fn weather_tile(
             ),
         ));
     }
-    let key = owm_key(&workspace).await.ok_or((
+    let key = owm_key(&*workspace).await.ok_or((
         StatusCode::SERVICE_UNAVAILABLE,
         "openweathermap integration not configured for this workspace".to_string(),
     ))?;
@@ -611,8 +601,8 @@ pub async fn weather_current_batch(
     WorkspaceManagerReadOnly(workspace): WorkspaceManagerReadOnly,
     axum::Json(coords): axum::Json<Vec<WeatherCoordRequest>>,
 ) -> Result<Json<Vec<WeatherCurrent>>, (StatusCode, String)> {
-    let workspace_id = workspace.workspace_id;
-    let key = owm_key(&workspace).await.ok_or((
+    let workspace_id = workspace.workspace_id();
+    let key = owm_key(&*workspace).await.ok_or((
         StatusCode::SERVICE_UNAVAILABLE,
         "openweathermap integration not configured for this workspace".to_string(),
     ))?;

@@ -487,7 +487,7 @@ pub async fn get_preagg_status(
         workspace_id: _workspace_id,
     }): Path<WorkspacePath>,
 ) -> Result<extract::Json<PreaggStatusResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
-    let scan = crate::runtime_pool::resolve_scan(&ports, &workspace_manager).await?;
+    let scan = crate::runtime_pool::resolve_scan(&ports, &*workspace_manager).await?;
     let layer = layer_cache
         .get_or_load(scan.source_revision, scan.scan.clone())
         .await
@@ -505,7 +505,7 @@ pub async fn get_preagg_status(
     // reader and writer to two different directories, and on a feature branch,
     // the IDE's normal state, every declared rollup read "Not cached" no
     // matter what had been built.
-    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_manager.workspace_id);
+    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_manager.workspace_id());
     // Cross-node read-through: this node may never have built anything for
     // this workspace, while another node in the fleet has. Best-effort — a
     // failed or no-op fetch (no bucket configured, nothing mirrored yet)
@@ -1155,7 +1155,7 @@ pub async fn rebuild_preagg(
     // Validate against the declared set before spending a warehouse query on
     // it: a typo'd rollup name would otherwise submit a run that quietly
     // rebuilds nothing and reports success.
-    let scan = crate::runtime_pool::resolve_scan(&ports, &workspace_manager).await?;
+    let scan = crate::runtime_pool::resolve_scan(&ports, &*workspace_manager).await?;
     let layer = layer_cache
         .get_or_load(scan.source_revision, scan.scan.clone())
         .await

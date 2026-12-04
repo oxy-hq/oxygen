@@ -13,9 +13,8 @@
 use std::sync::Arc;
 
 use axum::{extract::Json, http::StatusCode};
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::DiskSlot;
 use oxy_airlayer_compat::engine::promotions::Promotions;
+use oxy_config::workspace_source::WorkspaceSource;
 use uuid::Uuid;
 
 use super::working_copy;
@@ -50,8 +49,8 @@ impl ModelSource {
     /// Compile boundary first, working copy second. A pod that has neither
     /// answers a retryable 503 with a compile already enqueued — never an
     /// empty model, which would read as "this workspace models nothing".
-    pub(super) async fn resolve<S: DiskSlot>(
-        workspace_manager: &WorkspaceManager<S>,
+    pub(super) async fn resolve(
+        workspace_manager: &dyn WorkspaceSource,
         executors: &crate::runtime_pool::Executors,
     ) -> Result<Self, WmError> {
         let scan = executors
@@ -97,8 +96,8 @@ fn internal(e: impl std::fmt::Display) -> WmError {
 ///
 /// The [`ModelSource`] comes back with it: the caller keys its engine by what
 /// the scan read.
-pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) async fn load_layer_and_promotions(
+    workspace_manager: &dyn WorkspaceSource,
     layer_cache: &SemanticLayerCacheCtx,
     executors: &crate::runtime_pool::Executors,
 ) -> Result<LoadedModel, WmError> {
@@ -118,8 +117,8 @@ pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
 /// known until the walk has run, and by then a node that could not be queried
 /// has already been reported as empty. Narrowing this to "the views this seed
 /// reaches" brings that back.
-pub(super) async fn walkable<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) async fn walkable(
+    workspace_manager: &dyn WorkspaceSource,
     layer_cache: &SemanticLayerCacheCtx,
     executors: &crate::runtime_pool::Executors,
 ) -> Result<LoadedModel, WmError> {
@@ -147,14 +146,14 @@ pub(super) async fn walkable<S: DiskSlot>(
 /// `datasources` are the `datasource:` of each view the request will query;
 /// `None` is a view that names none, which may resolve to any database and so
 /// puts every configured one in scope.
-pub(super) fn refuse_databases_this_pod_cannot_open<'a, S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) fn refuse_databases_this_pod_cannot_open<'a>(
+    workspace_manager: &dyn WorkspaceSource,
     datasources: impl IntoIterator<Item = Option<&'a str>>,
 ) -> Result<(), WmError> {
     if oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         return Ok(());
     }
-    let databases = workspace_manager.config_manager.list_databases();
+    let databases = workspace_manager.list_databases();
     match working_copy::first_needing_working_copy(&databases, datasources) {
         None => Ok(()),
         Some(name) => Err(semantic_err(
@@ -171,8 +170,8 @@ pub(super) fn refuse_databases_this_pod_cannot_open<'a, S: DiskSlot>(
 /// [`refuse_databases_this_pod_cannot_open`] for the one database `entity`'s
 /// primary view reads — the instance picker queries nothing else. An unknown
 /// entity is the caller's 404 to give.
-pub(super) fn refuse_entity_database<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) fn refuse_entity_database(
+    workspace_manager: &dyn WorkspaceSource,
     layer: &oxy_airlayer_compat::SemanticLayer,
     entity: &str,
 ) -> Result<(), WmError> {
@@ -186,8 +185,8 @@ pub(super) fn refuse_entity_database<S: DiskSlot>(
 
 /// [`load_layer_and_promotions`] for a handler that queries the one database
 /// `entity`'s primary view reads, and builds that connector before it streams.
-pub(super) async fn load_entity_model<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) async fn load_entity_model(
+    workspace_manager: &dyn WorkspaceSource,
     layer_cache: &SemanticLayerCacheCtx,
     entity: &str,
     executors: &crate::runtime_pool::Executors,
@@ -199,8 +198,8 @@ pub(super) async fn load_entity_model<S: DiskSlot>(
 
 /// The one database a measure breakdown queries: the request's `datasource`
 /// when it names one, else the entity's primary view's.
-pub(super) fn refuse_breakdown_database<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) fn refuse_breakdown_database(
+    workspace_manager: &dyn WorkspaceSource,
     layer: &oxy_airlayer_compat::SemanticLayer,
     q: &oxy_world_model::graph::WmMeasureBreakdownQuery,
 ) -> Result<(), WmError> {
@@ -220,8 +219,8 @@ pub(super) fn config_unavailable(e: oxy_world_model::WorldModelConfigError) -> W
 /// drawn without knowing it. The config is an allowlist as well as a set of
 /// labels, so a read that failed is not "no config"; one that was read and
 /// is wrong is the 500 it has always been.
-pub(super) async fn display_config<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) async fn display_config(
+    workspace_manager: &dyn WorkspaceSource,
 ) -> Result<Option<oxy_world_model::WorldModelConfig>, WmError> {
     oxy_world_model::WorldModelConfig::resolve(workspace_manager)
         .await
@@ -245,8 +244,8 @@ mod tests;
 ///
 /// A read that FAILED is not tolerated. It is not "no config", and the
 /// config carries allowlists; the handler answers the retryable 503.
-pub(super) async fn resolve_world_model_config<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) async fn resolve_world_model_config(
+    workspace_manager: &dyn WorkspaceSource,
 ) -> Result<Option<oxy_world_model::WorldModelConfig>, WmError> {
     use oxy_world_model::WorldModelConfigError::{Invalid, Unavailable};
     // By variant, not `retryable()`: a third kind of failure must be given an
@@ -261,9 +260,9 @@ pub(super) async fn resolve_world_model_config<S: DiskSlot>(
 /// The cached engine for a caller that resolved its scan through
 /// [`ModelSource`]: keyed by what that scan read, with the databases the key
 /// was fingerprinted from.
-pub(super) fn cached_engine_for_source<S: DiskSlot>(
+pub(super) fn cached_engine_for_source(
     engine_cache: &SemanticEngineCacheCtx,
-    workspace_manager: &WorkspaceManager<S>,
+    workspace_manager: &dyn WorkspaceSource,
     source: &ModelSource,
 ) -> CachedEngine {
     let databases = database_configs(workspace_manager);

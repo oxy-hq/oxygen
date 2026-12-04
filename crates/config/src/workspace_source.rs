@@ -45,7 +45,10 @@ use crate::artifacts::{
     EvalTest, EvalTests, PipelineEntry, SimulationEntry,
 };
 use crate::model::{Config, Database, Model};
-use crate::scan_dir::{MaterialisedContext, MaterialisedMonitorConfig, ScanDir};
+use crate::revision_reads::{ContextGraphSources, RevisionFile, RevisionFileEntry, ServedRevision};
+use crate::scan_dir::{
+    MaterialisedContext, MaterialisedMonitorConfig, ScanDir, SemanticEntity, SemanticTarget,
+};
 use crate::test_config::TestFileConfig;
 use crate::workspace_origin::{OnMissing, Origin};
 
@@ -222,6 +225,18 @@ pub trait CompiledDefinitions: Send + Sync {
     async fn promoted_semantic_entities(
         &self,
     ) -> Result<(Vec<CompiledArtifact>, Vec<CompiledArtifact>), ArtifactError>;
+    /// The revision this source reads and the commit it was compiled from
+    /// (domain S7-3b(iii), for the Factory's top bar). Compiled only:
+    /// [`ArtifactError::NoSource`] (retryable) when it reads none.
+    async fn served_revision(&self) -> Result<ServedRevision, ArtifactError>;
+    /// Every file the served revision records, sorted by path. Compiled only.
+    async fn revision_files(&self) -> Result<Vec<RevisionFileEntry>, ArtifactError>;
+    /// One file of the served revision, `Ok(None)` when it has none at
+    /// `path`. Compiled only.
+    async fn revision_file(&self, path: &str) -> Result<Option<RevisionFile>, ArtifactError>;
+    /// What the Context Graph page draws, from the served revision. Compiled
+    /// only.
+    async fn context_graph_sources(&self) -> Result<ContextGraphSources, ArtifactError>;
 }
 
 /// The semantic model's source and the materialised contexts, as
@@ -237,6 +252,15 @@ pub trait WorkspaceScan: Send + Sync {
     async fn materialise_monitor_config(
         &self,
     ) -> Result<Option<MaterialisedMonitorConfig>, ArtifactError>;
+    /// The scan with ONE requested view or topic of it (domain S7-3b(iii),
+    /// for the semantic detail pages), or `Ok(None)` when the scan does not
+    /// hold `file_path`, so the caller falls through to the disk. A working
+    /// copy's path is resolved inside the workspace or refused (`None`).
+    async fn read_semantic_entity(
+        &self,
+        entity: SemanticEntity,
+        file_path: &str,
+    ) -> Result<Option<(ScanDir, SemanticTarget)>, ArtifactError>;
 }
 
 /// Whether this node holds the workspace's files, and the reads that fall
@@ -323,6 +347,9 @@ pub trait WorkingCopySource: WorkspaceSource {
     async fn list_tests(&self) -> Result<Vec<PathBuf>, OxyError>;
     /// The same workspace with the requirement dropped (the files are kept).
     fn into_read_only(&self) -> Arc<dyn WorkspaceSource>;
+    /// `results/` under the working copy's state dir, created if missing
+    /// (domain S7-3b(iii), for the semantic query's Parquet result).
+    async fn get_results_dir(&self) -> Result<PathBuf, OxyError>;
 }
 
 /// The write side of a workspace's secrets, for the call sites that write

@@ -35,12 +35,8 @@ use oxy_shared::errors::OxyError;
 
 pub use builder::{ConfigBuilder, OnMissing};
 /// Decision models at a revision, read from compiled rows only (never a working copy).
-pub use context_graph::{ContextGraphSources, GraphArtifact};
 pub use manager::{ConfigManager, DiskSlot, Origin, ReadOnly, ResolveWorkspaceFile, WorkingCopy};
 pub use naming::artifact_name;
-pub use revision_files::{RevisionFile, RevisionFileEntry, RevisionFileKind};
-pub use scan::SemanticTarget;
-pub use served_revision::ServedRevision;
 
 pub fn parse_config(config_path: &PathBuf, project_path: PathBuf) -> Result<Config, OxyError> {
     let config_str = fs::read_to_string(config_path)

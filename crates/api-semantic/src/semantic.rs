@@ -24,7 +24,6 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile_cached};
 use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -32,10 +31,9 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use crate::runtime_pool::{ResultFormat, SQLParams, SemanticQueryResponse, WithPorts, WithState};
 use crate::{SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::config::scan::{self, ScanDirParse, SemanticTarget};
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_config::scan_dir::{ScanDir, SemanticEntity};
+use oxy_config::scan_dir::{ScanDir, SemanticEntity, SemanticTarget};
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_workspace_request::SqlErrorResponse;
 use oxy_workspace_request::refusal::{ErrorResponse, semantic_err};
 
@@ -124,13 +122,13 @@ pub async fn get_view_details(
     // Boundary first (a stateless serve replica has no working copy), FS fallback
     // in local / not-yet-promoted mode.
     let (scan, target) = resolve_semantic_source(
-        &workspace_manager,
+        &*workspace_manager,
         SemanticEntity::View,
         &file_path_str,
         "View",
     )
     .await?;
-    let source_revision = scan.source_revision(&workspace_manager);
+    let source_revision = scan.source_revision(&*workspace_manager);
 
     let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
     let view = match &target {
@@ -204,13 +202,13 @@ pub async fn get_topic_details(
     // referenced views hydrate from the same model (`parse_semantic_model`
     // below).
     let (scan, target) = resolve_semantic_source(
-        &workspace_manager,
+        &*workspace_manager,
         SemanticEntity::Topic,
         &file_path_str,
         "Topic",
     )
     .await?;
-    let source_revision = scan.source_revision(&workspace_manager);
+    let source_revision = scan.source_revision(&*workspace_manager);
 
     let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
     let topic = match &target {
@@ -230,7 +228,7 @@ pub async fn get_topic_details(
     // missing reference is a real authoring error — return 400 with
     // the offending name rather than silently dropping the view, so the
     // IDE can surface it to the user.
-    let parse_result = scan.parse_semantic_model().map_err(|e| {
+    let parse_result = parse_semantic_model(&scan).map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             extract::Json(ErrorResponse {
@@ -303,6 +301,39 @@ pub async fn get_topic_details(
     }))
 }
 
+/// The workspace's databases as the semantic engine takes them, for the
+/// compile and the execute (one mapping, so the two cannot drift).
+fn database_configs(workspace: &dyn WorkspaceSource) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+    workspace
+        .list_databases()
+        .iter()
+        .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
+        .collect()
+}
+
+/// Parse (and so validate) the whole semantic model a scan holds, with the
+/// `oxy_semantic` parser. `oxy::config::scan::ScanDirParse` as it was, here so
+/// this surface does not name `oxy` (domain S7-3b(iii)); `oxy-config` cannot
+/// hold it, since a kernel crate does not depend on `oxy-semantic`. Blocking,
+/// like [`ScanDir::load_layer`].
+fn parse_semantic_model(
+    scan: &ScanDir,
+) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError> {
+    match scan {
+        ScanDir::Real(root) => oxy_semantic::parse_semantic_layer_from_dir(root),
+        ScanDir::Compiled(files) => {
+            let named = |files: &[oxy_config::semantic_files::SemanticFile]| {
+                files
+                    .iter()
+                    .map(|f| (std::path::PathBuf::from(&f.file_path), f.yaml.clone()))
+                    .collect::<Vec<_>>()
+            };
+            SemanticLayerParser::new(ParserConfig::new("semantics"))
+                .parse_sources(&named(files.views()), &named(files.topics()))
+        }
+    }
+}
+
 /// The directory the file-based `oxy_semantic` parser names files relative to:
 /// the working copy's, or a placeholder for a compiled revision, which has no
 /// directory and whose files are parsed from text.
@@ -315,24 +346,21 @@ fn parser_root(scan: &ScanDir) -> &std::path::Path {
 /// revision's files, in memory) when the workspace is promoted, else the
 /// working-copy FS. Returns the scan the entity belongs to, for the full-model
 /// reads the detail handlers also do, and the entity itself.
-async fn resolve_semantic_source<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+async fn resolve_semantic_source(
+    workspace_manager: &dyn WorkspaceSource,
     entity: SemanticEntity,
     file_path_str: &str,
     label: &str,
-) -> Result<(ScanDir, SemanticTarget), (StatusCode, extract::Json<ErrorResponse>)>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
-    if let Some(found) =
-        scan::read_semantic_entity(&workspace_manager.config_manager, entity, file_path_str)
-            .await
-            .map_err(|e| {
-                semantic_err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("Failed to read semantic scan: {e}"),
-                )
-            })?
+) -> Result<(ScanDir, SemanticTarget), (StatusCode, extract::Json<ErrorResponse>)> {
+    if let Some(found) = workspace_manager
+        .read_semantic_entity(entity, file_path_str)
+        .await
+        .map_err(|e| {
+            semantic_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to read semantic scan: {e}"),
+            )
+        })?
     {
         return Ok(found);
     }
@@ -341,7 +369,6 @@ where
     // so a node without a working copy says so instead of failing to compile —
     // and instead of resolving a path under a root that is not there.
     let full_path_str = workspace_manager
-        .config_manager
         .try_resolve_file(file_path_str)
         .await
         .map_err(|e| {
@@ -360,9 +387,8 @@ where
     // Reaching here means `try_resolve_file` succeeded, which only the `WorkingCopy` impl
     // can do — so there is a working copy and its root is the scan path.
     let scan_path = workspace_manager
-        .config_manager
-        .working_copy()
-        .map(|fs| fs.root().to_path_buf())
+        .working_copy_root()
+        .map(|root| root.to_path_buf())
         .ok_or_else(|| {
             semantic_err(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -457,14 +483,9 @@ pub async fn compile_semantic_query(
 {
     // Compile boundary first — this route is FleetOk and must not depend on a
     // working copy.
-    let source = crate::runtime_pool::resolve_scan(&ports, &workspace_manager).await?;
+    let source = crate::runtime_pool::resolve_scan(&ports, &*workspace_manager).await?;
     let scan = source.scan.clone();
-    let databases: Vec<oxy_airlayer_compat::DatabaseConfig> = workspace_manager
-        .config_manager
-        .list_databases()
-        .iter()
-        .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
-        .collect();
+    let databases = database_configs(&*workspace_manager);
 
     let engine_key = engine_cache.scan_key(source.source_revision, &databases);
     let cache = engine_cache.cache.clone();
@@ -553,16 +574,11 @@ pub async fn execute_semantic_query(
     // `resolve_query_scan_source`, which the executors port resolves through.
     let source = ports
         .executors
-        .resolve_scan(&workspace_manager)
+        .resolve_scan(&*workspace_manager)
         .await
         .map_err(sql_error_503)?;
     let scan = source.scan.clone();
-    let databases: Vec<oxy_airlayer_compat::DatabaseConfig> = workspace_manager
-        .config_manager
-        .list_databases()
-        .iter()
-        .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
-        .collect();
+    let databases = database_configs(&*workspace_manager);
 
     let query = payload.query;
     // Compile through the same preagg-aware path the automation runtime
@@ -577,7 +593,7 @@ pub async fn execute_semantic_query(
     // from the warehouse, no "Pre-aggregated" badge, no error. See
     // `resolve_and_compile`'s doc.
     let preagg = ports.runtime.preagg_context(
-        workspace_manager.workspace_id,
+        workspace_manager.workspace_id(),
         preagg_cache.clone(),
         renewal_threshold_secs,
         oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
@@ -614,7 +630,7 @@ pub async fn execute_semantic_query(
             };
             ports
                 .sql
-                .execute(&workspace_manager, user.id, role, &sql_payload)
+                .execute(&*workspace_manager, user.id, role, &sql_payload)
                 .await
                 .map(extract::Json)
         }
@@ -645,14 +661,15 @@ pub async fn execute_semantic_query(
                 // DuckDB reagg result to a file in the workspace results
                 // dir and return its handle so the FE can fetch it the
                 // same way it does for warehouse queries.
-                // `get_results_dir` lives on `ConfigManager<WorkingCopy>` — writing
-                // a Parquet handle needs somewhere on this node to write it, and
-                // this route is FleetOk. Ask for the capability explicitly and
-                // refuse loudly when the node has none, rather than degrading to
-                // a path that does not exist.
+                // `get_results_dir` is a working-copy read, reached through
+                // `working_copy()`, which answers only on a process that owns
+                // the workspace files — writing a Parquet handle needs
+                // somewhere on this node to write it, and this route is
+                // FleetOk. Ask for the capability explicitly and refuse loudly
+                // when the node has none, rather than degrading to a path that
+                // does not exist.
                 let results_dir = workspace_manager
-                    .config_manager
-                    .workspace_file_resolver()
+                    .working_copy()
                     .ok_or_else(|| {
                         sql_error_503(
                             "this instance holds no working copy, so it cannot \
@@ -724,7 +741,7 @@ pub async fn execute_semantic_query(
                     };
                     ports
                         .sql
-                        .execute(&workspace_manager, user.id, role, &sql_payload)
+                        .execute(&*workspace_manager, user.id, role, &sql_payload)
                         .await
                         .map(extract::Json)
                 }

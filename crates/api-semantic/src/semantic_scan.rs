@@ -1,11 +1,10 @@
 //! The semantic-object listing and the compile boundary's revision reads.
 //!
-//! The scan readers these handlers use (the compiled-vs-disk decision for the
-//! semantic scan, an agent's `context:` root and `.monitor.yml`) live in
-//! `oxy::config::scan`, where `ConfigManager` owns that decision. This module
-//! re-exported them until 2026-11-16; every caller now names them there.
+//! The scan these handlers read (the compiled-vs-disk decision for the
+//! semantic scan) and the revision reads come through the workspace port
+//! (`oxy_config::workspace_source`), which `oxy` implements over
+//! `oxy::config::scan` and `ConfigManager`, where that decision lives.
 
-use oxy::config::scan::scan_dir;
 use oxy_config::scan_dir::ScanDir;
 
 // ── `GET /semantic/objects` ────────────────────────────────────────────────
@@ -15,7 +14,7 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use std::path::Path;
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// One view or topic: its name (the file stem) and workspace-relative path,
 /// which is what `/semantic/view/{b64}` and `/semantic/topic/{b64}` take.
@@ -39,8 +38,7 @@ pub struct SemanticObjects {
 pub async fn list_semantic_objects(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
 ) -> Result<Json<SemanticObjects>, (StatusCode, String)> {
-    let config_manager = &workspace_manager.config_manager;
-    let scan = scan_dir(config_manager).await.map_err(|e| {
+    let scan = workspace_manager.scan_dir().await.map_err(|e| {
         let status = if e.retryable() {
             StatusCode::SERVICE_UNAVAILABLE
         } else {
@@ -54,9 +52,9 @@ pub async fn list_semantic_objects(
             topics: objects(files.topics().iter().map(|f| f.file_path.as_str()), TOPIC),
         },
         ScanDir::Real(dir) => {
-            let root = config_manager
-                .working_copy()
-                .map(|w| w.root().to_path_buf())
+            let root = workspace_manager
+                .working_copy_root()
+                .map(|root| root.to_path_buf())
                 .unwrap_or_else(|| dir.clone());
             let mut paths = Vec::new();
             walk(dir, &root, &mut paths);
@@ -197,7 +195,7 @@ mod objects_tests {
 // the definitions this returns. It lives beside `/semantic/objects` because
 // both are compiled-revision reads for a Factory page (S8: no new api module).
 
-use oxy::config::ContextGraphSources;
+use oxy_config::revision_reads::ContextGraphSources;
 
 /// FleetOk. `503` (retry) when nothing is compiled yet or the boundary could
 /// not be read; never an empty graph for a workspace that was not looked at.
@@ -205,13 +203,12 @@ pub async fn get_context_graph_sources(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
 ) -> Result<Json<ContextGraphSources>, (StatusCode, String)> {
     workspace_manager
-        .config_manager
         .context_graph_sources()
         .await
         .map(Json)
         .map_err(|e| {
             tracing::warn!(
-                workspace_id = %workspace_manager.workspace_id,
+                workspace_id = %workspace_manager.workspace_id(),
                 error = %e,
                 "context graph sources could not be read"
             );
@@ -236,8 +233,8 @@ pub async fn get_context_graph_sources(
 // A YAML file's content is its stored definition re-serialised.
 
 use axum::extract::Query;
-use oxy::config::{RevisionFile, RevisionFileEntry};
 use oxy_config::artifacts::ArtifactError;
+use oxy_config::revision_reads::{RevisionFile, RevisionFileEntry, ServedRevision};
 
 /// FleetOk. The served revision's files, sorted by path. `503` (retry) when
 /// nothing is compiled yet; never an empty tree for a workspace not looked at.
@@ -245,11 +242,10 @@ pub async fn get_revision_files(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
 ) -> Result<Json<Vec<RevisionFileEntry>>, (StatusCode, String)> {
     workspace_manager
-        .config_manager
         .revision_files()
         .await
         .map(Json)
-        .map_err(|e| compiled_read_error(workspace_manager.workspace_id, e))
+        .map_err(|e| compiled_read_error(workspace_manager.workspace_id(), e))
 }
 
 #[derive(serde::Deserialize)]
@@ -262,13 +258,13 @@ pub async fn get_revision_file(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Query(RevisionFileQuery { path }): Query<RevisionFileQuery>,
 ) -> Result<Json<RevisionFile>, (StatusCode, String)> {
-    match workspace_manager.config_manager.revision_file(&path).await {
+    match workspace_manager.revision_file(&path).await {
         Ok(Some(file)) => Ok(Json(file)),
         Ok(None) => Err((
             StatusCode::NOT_FOUND,
             format!("the served revision has no file at {path}"),
         )),
-        Err(e) => Err(compiled_read_error(workspace_manager.workspace_id, e)),
+        Err(e) => Err(compiled_read_error(workspace_manager.workspace_id(), e)),
     }
 }
 
@@ -277,13 +273,12 @@ pub async fn get_revision_file(
 /// `503` (retry) when nothing is compiled yet.
 pub async fn get_served_revision(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
-) -> Result<Json<oxy::config::ServedRevision>, (StatusCode, String)> {
+) -> Result<Json<ServedRevision>, (StatusCode, String)> {
     workspace_manager
-        .config_manager
         .served_revision()
         .await
         .map(Json)
-        .map_err(|e| compiled_read_error(workspace_manager.workspace_id, e))
+        .map_err(|e| compiled_read_error(workspace_manager.workspace_id(), e))
 }
 
 /// `503` for a retryable miss (nothing compiled, the boundary unreachable),

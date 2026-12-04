@@ -6,8 +6,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use contracts_authz::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::DiskSlot;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
 use oxy_world_model::graph::{GraphConnection, GraphWarehouse};
 use uuid::Uuid;
@@ -22,13 +20,9 @@ pub trait WarehouseWorkspace: Send + Sync + 'static {
     fn source(&self) -> &dyn WorkspaceSource;
 }
 
-impl<S> WarehouseWorkspace for WorkspaceManager<S>
-where
-    S: DiskSlot + Send + Sync + 'static,
-    WorkspaceManager<S>: WorkspaceSource,
-{
+impl WarehouseWorkspace for Arc<dyn WorkspaceSource> {
     fn source(&self) -> &dyn WorkspaceSource {
-        self
+        &**self
     }
 }
 

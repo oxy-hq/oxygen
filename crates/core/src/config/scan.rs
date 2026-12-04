@@ -60,6 +60,7 @@ use oxy_config::semantic_files::{SemanticFile, reader_order, relative_scan_path}
 // workspace ports can name them.
 use oxy_config::scan_dir::{
     CompiledSemanticFiles, MaterialisedContext, MaterialisedMonitorConfig, ScanDir, SemanticEntity,
+    SemanticTarget,
 };
 
 /// [`ScanDir::parse_semantic_model`] as it was: parsing with `oxy_semantic`,
@@ -453,15 +454,6 @@ fn empty_scan() -> ScanDir {
 
 fn io_err(e: std::io::Error) -> ArtifactError {
     ArtifactError::Config(OxyError::IOError(e.to_string()))
-}
-
-/// One requested view or topic, in whichever form its source has it.
-#[derive(Debug, Clone)]
-pub enum SemanticTarget {
-    /// The file in the working copy.
-    File(PathBuf),
-    /// The compiled revision's copy of the file, which has no path.
-    Yaml { file_path: String, yaml: String },
 }
 
 /// The scan the manager reads, together with ONE requested view or topic of it,

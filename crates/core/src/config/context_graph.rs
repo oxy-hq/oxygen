@@ -10,37 +10,13 @@
 //! single-process mode on a workspace nothing has compiled) answers
 //! [`ArtifactError::NoSource`], which is retryable: compile, then reload.
 
+use oxy_config::revision_reads::{ContextGraphSources, GraphArtifact};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-use serde::Serialize;
 use uuid::Uuid;
 
 use super::artifacts::{ArtifactError, CompiledArtifact};
 use super::compiled;
 use super::manager::{ConfigManager, DiskSlot, Origin};
-
-/// One compiled artifact as the graph reads it: its name, its
-/// workspace-relative path, and the parsed YAML body.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct GraphArtifact {
-    pub name: String,
-    pub path: String,
-    pub definition: serde_json::Value,
-}
-
-/// Everything the Context Graph builds nodes from, read from one revision.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
-pub struct ContextGraphSources {
-    pub views: Vec<GraphArtifact>,
-    pub topics: Vec<GraphArtifact>,
-    pub automations: Vec<GraphArtifact>,
-    /// Analytics agents (`.agentic.yml`), the only agent kind the compile
-    /// walker records.
-    pub agents: Vec<GraphArtifact>,
-    /// Workspace-relative paths of the verified queries (`.sql`). The graph
-    /// draws one only where an automation or an agent references it, so the
-    /// SQL text is not sent.
-    pub sql_queries: Vec<String>,
-}
 
 impl<S: DiskSlot> ConfigManager<S> {
     /// The served revision's views, topics, automations, analytics agents and

@@ -124,6 +124,17 @@ pub enum SemanticEntity {
     Topic,
 }
 
+/// One requested view or topic, in whichever form its source has it: what
+/// [`crate::workspace_source::WorkspaceScan::read_semantic_entity`] hands back
+/// beside its scan. Moved here from `oxy::config::scan` in domain S7-3b(iii).
+#[derive(Debug, Clone)]
+pub enum SemanticTarget {
+    /// The file in the working copy.
+    File(PathBuf),
+    /// The compiled revision's copy of the file, which has no path.
+    Yaml { file_path: String, yaml: String },
+}
+
 /// A workspace's compiled context entities materialised at their
 /// workspace-relative paths so an analytics agent's `context:` globs resolve.
 /// The tempdir is `Arc`-held and cached per (workspace, revision): cloning a

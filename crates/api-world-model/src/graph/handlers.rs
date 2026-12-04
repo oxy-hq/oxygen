@@ -36,7 +36,7 @@ pub async fn get_world_model(
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
 ) -> Result<extract::Json<WorldModelResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
-    let source = ModelSource::resolve(&workspace_manager, &runtime).await?;
+    let source = ModelSource::resolve(&*workspace_manager, &runtime).await?;
     let layer = source.layer(&layer_cache).await.map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -46,7 +46,7 @@ pub async fn get_world_model(
         )
     })?;
 
-    let config = display_config(&workspace_manager).await?;
+    let config = display_config(&*workspace_manager).await?;
     build_world_model_response(&layer, config.as_ref())
         .map(extract::Json)
         .map_err(|message| {
@@ -67,7 +67,7 @@ pub async fn get_world_model_instances(
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
     axum::extract::Query(q): axum::extract::Query<WmInstancesQuery>,
 ) -> Result<extract::Json<WmInstancesResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
-    let source = ModelSource::resolve(&workspace_manager, &runtime).await?;
+    let source = ModelSource::resolve(&*workspace_manager, &runtime).await?;
     let layer = source.layer(&layer_cache).await.map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -76,16 +76,16 @@ pub async fn get_world_model_instances(
             }),
         )
     })?;
-    refuse_entity_database(&workspace_manager, &layer, &q.entity)?;
+    refuse_entity_database(&*workspace_manager, &layer, &q.entity)?;
     let engine = Some(cached_engine_for_source(
         &engine_cache,
-        &workspace_manager,
+        &*workspace_manager,
         &source,
     ));
     let warehouse = WorkspaceWarehouse::new(workspace_manager.clone(), user.id, role, pool);
     // The IDE's list is the warehouse's view of the world: no reach, no places.
     instances_core(
-        &workspace_manager,
+        &*workspace_manager,
         &warehouse,
         &layer,
         source.scan(),
@@ -114,8 +114,8 @@ pub async fn get_world_model_filter_instances(
 ) -> Result<extract::Json<WmInstancesResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
     let err = |code: StatusCode, message: String| (code, extract::Json(ErrorResponse { message }));
 
-    let (layer, promotions, source) = walkable(&workspace_manager, &layer_cache, &runtime).await?;
-    let wm_cfg = resolve_world_model_config(&workspace_manager).await?;
+    let (layer, promotions, source) = walkable(&*workspace_manager, &layer_cache, &runtime).await?;
+    let wm_cfg = resolve_world_model_config(&*workspace_manager).await?;
     let entity_metas = build_entity_metas(&layer, &promotions, wm_cfg.as_ref());
 
     let target_view = primary_view_of(&layer, &q.entity).ok_or_else(|| {
@@ -136,7 +136,7 @@ pub async fn get_world_model_filter_instances(
         ));
     }
 
-    let databases = database_configs(&workspace_manager);
+    let databases = database_configs(&*workspace_manager);
     let engine_key = source.engine_key(&engine_cache, &databases);
     let exec = WmExecCtx {
         warehouse: std::sync::Arc::new(WorkspaceWarehouse {
@@ -258,17 +258,17 @@ pub async fn post_world_model_filter_counts(
     Sse<impl futures::Stream<Item = Result<Event, axum::Error>>>,
     (StatusCode, extract::Json<ErrorResponse>),
 > {
-    let (layer, promotions, source) = walkable(&workspace_manager, &layer_cache, &runtime).await?;
+    let (layer, promotions, source) = walkable(&*workspace_manager, &layer_cache, &runtime).await?;
 
     // World-model config supplies per-entity display fields used to render sample
     // labels on descendant cards (mirrors the instance-detail handler).
-    let wm_cfg = resolve_world_model_config(&workspace_manager).await?;
+    let wm_cfg = resolve_world_model_config(&*workspace_manager).await?;
 
     // Collect per-entity metadata needed to build semantic queries (struct
     // hoisted to module scope so the expansion-plan helpers can share it).
     let entity_metas: Vec<EntityMeta> = build_entity_metas(&layer, &promotions, wm_cfg.as_ref());
 
-    let databases = database_configs(&workspace_manager);
+    let databases = database_configs(&*workspace_manager);
 
     // Get-or-build the cached engine. `SemanticEngine` is `Send + Sync`, so this
     // is a bare `Arc` shared by every compile below — no lock, and nothing a
@@ -383,7 +383,7 @@ pub async fn post_world_model_filter_counts(
                         async move {
                             let t0 = std::time::Instant::now();
                             let Ok(connector) =
-                                build_connector(&wm, user_id, role_c, &w.datasource, pool).await
+                                build_connector(&*wm, user_id, role_c, &w.datasource, pool).await
                             else {
                                 tracing::warn!(
                                     entity_name = %w.entity_name,
@@ -664,7 +664,7 @@ pub async fn post_world_model_filter_counts(
                             let role_c = role_b.clone();
                             async move {
                                 let connector =
-                                    build_connector(&wm, user_id, role_c, &datasource, pool)
+                                    build_connector(&*wm, user_id, role_c, &datasource, pool)
                                         .await
                                         .ok();
                                 let (matched, (sample, sample_keys)) = match connector.as_ref() {
@@ -771,7 +771,7 @@ pub async fn post_world_model_filter_counts(
                             };
                             let Some(sql) = sql else { return empty() };
                             let Ok(connector) =
-                                build_connector(&wm, user_id, role, &datasource, pool).await
+                                build_connector(&*wm, user_id, role, &datasource, pool).await
                             else {
                                 return empty();
                             };
@@ -1096,7 +1096,7 @@ pub async fn post_world_model_filter_counts(
                                     // Terminal node: scalar count + limited sample,
                                     // fired concurrently on one connector.
                                     let connector =
-                                        build_connector(&wm, user_id, role_c, &datasource, pool)
+                                        build_connector(&*wm, user_id, role_c, &datasource, pool)
                                             .await
                                             .ok();
                                     let (matched, (sample, sample_keys)) = match connector.as_ref()
@@ -1233,7 +1233,7 @@ pub async fn get_world_model_instance_detail(
     (StatusCode, extract::Json<ErrorResponse>),
 > {
     let (layer, promotions, source) =
-        load_entity_model(&workspace_manager, &layer_cache, &q.entity, &runtime).await?;
+        load_entity_model(&*workspace_manager, &layer_cache, &q.entity, &runtime).await?;
 
     let view = primary_view_of(&layer, &q.entity).ok_or_else(|| {
         (
@@ -1249,7 +1249,7 @@ pub async fn get_world_model_instance_detail(
     // Load .world-model.yml config once — used for display_field across primary, child,
     // and parent entities. A config that is absent or does not parse degrades the display
     // to the PK fallback; a read that FAILED answers the retryable 503 (it is an allowlist).
-    let wm_cfg = resolve_world_model_config(&workspace_manager).await?;
+    let wm_cfg = resolve_world_model_config(&*workspace_manager).await?;
     // Per-entity allowlist + labels for the PRIMARY entity, used to filter and relabel
     // the attribute and measure sections (mirrors apply_world_model_config for the graph).
     // `None` means no allowlist → show everything observed in the view (current behavior).
@@ -1282,7 +1282,7 @@ pub async fn get_world_model_instance_detail(
 
     // Build the primary connector once for this datasource.
     let connector = build_connector(
-        &workspace_manager,
+        &*workspace_manager,
         user.id,
         role.clone(),
         &datasource,
@@ -1298,7 +1298,7 @@ pub async fn get_world_model_instance_detail(
         )
     })?;
 
-    let databases = database_configs(&workspace_manager);
+    let databases = database_configs(&*workspace_manager);
 
     // Shared PK filters used across all per-instance queries.
     //
@@ -2072,7 +2072,7 @@ pub async fn get_world_model_measure_breakdown(
     Sse<impl futures::Stream<Item = Result<Event, axum::Error>>>,
     (StatusCode, extract::Json<ErrorResponse>),
 > {
-    let source = ModelSource::resolve(&workspace_manager, &runtime).await?;
+    let source = ModelSource::resolve(&*workspace_manager, &runtime).await?;
     let layer = source.layer(&layer_cache).await.map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -2081,8 +2081,8 @@ pub async fn get_world_model_measure_breakdown(
             }),
         )
     })?;
-    refuse_breakdown_database(&workspace_manager, &layer, &q)?;
-    let databases = database_configs(&workspace_manager);
+    refuse_breakdown_database(&*workspace_manager, &layer, &q)?;
+    let databases = database_configs(&*workspace_manager);
     // Surfaced, not swallowed: this is the airlayer validation error for the
     // workspace's own semantic files, and it is what makes an empty driver-tree
     // panel diagnosable.
@@ -2104,7 +2104,7 @@ pub async fn get_world_model_measure_breakdown(
             })?,
     );
     let warehouse = WorkspaceWarehouse::new(workspace_manager.clone(), user.id, role, pool);
-    let rx = measure_breakdown_core(&workspace_manager, &warehouse, &layer, engine, q)
+    let rx = measure_breakdown_core(&*workspace_manager, &warehouse, &layer, engine, q)
         .await
         .map_err(|(s, message)| (s, extract::Json(ErrorResponse { message })))?;
     Ok(Sse::new(create_sse_stream(rx)).keep_alive(KeepAlive::default()))
