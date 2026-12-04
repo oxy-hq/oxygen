@@ -301,7 +301,12 @@ async fn resolve_manager_path(
         )
     };
     if project_id == LOCAL_WORKSPACE_ID {
-        return resolve_local_workspace_path().map_err(invalid);
+        return resolve_local_workspace_path().map_err(|e| {
+            invalid(oxy_shared::errors::OxyError::from_kind(
+                e.kind(),
+                e.to_string(),
+            ))
+        });
     }
     effective_workspace_path(workspace_row, None)
         .await

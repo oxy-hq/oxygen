@@ -25,6 +25,7 @@ pub mod constants;
 /// The one recipe for teaching DuckDB to read `s3://` URLs (oxy-shared's until
 /// domain V3-d1).
 pub mod duckdb_s3;
+pub mod error;
 pub mod header_value;
 pub mod health_check;
 pub mod llm;
@@ -51,6 +52,8 @@ pub mod validate;
 pub mod workspace_origin;
 pub mod workspace_request_values;
 pub mod workspace_source;
+
+pub use error::ConfigError;
 
 #[cfg(test)]
 mod test_support;

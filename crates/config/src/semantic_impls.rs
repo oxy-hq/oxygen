@@ -9,11 +9,11 @@ use itertools::Itertools;
 use minijinja::value::Object;
 use schemars::schema::{Metadata, SchemaObject};
 
+use crate::error::ConfigError;
 use crate::model::{Dimension, Variables};
-use oxy_shared::errors::OxyError;
 
 impl TryInto<SchemaObject> for Dimension {
-    type Error = OxyError;
+    type Error = ConfigError;
 
     fn try_into(self) -> Result<SchemaObject, Self::Error> {
         let mut schema = SchemaObject::default();
@@ -28,19 +28,19 @@ impl TryInto<SchemaObject> for Dimension {
                 .into_iter()
                 .map(|v| {
                     serde_json::to_value(v).map_err(|err| {
-                        OxyError::SerializerError(format!(
+                        ConfigError::Serializer(format!(
                             "Failed to convert dimension into schema object: {err}"
                         ))
                     })
                 })
-                .try_collect::<serde_json::Value, Vec<_>, OxyError>()?,
+                .try_collect::<serde_json::Value, Vec<_>, ConfigError>()?,
             ..Default::default()
         }));
         if let Some(synonyms) = self.synonyms {
             schema.extensions.insert(
                 "synonyms".to_string(),
                 serde_json::to_value(synonyms).map_err(|err| {
-                    OxyError::SerializerError(format!(
+                    ConfigError::Serializer(format!(
                         "Failed to convert dimension into schema object: {err}"
                     ))
                 })?,
@@ -50,7 +50,7 @@ impl TryInto<SchemaObject> for Dimension {
             schema.extensions.insert(
                 "is_partition_key".to_string(),
                 serde_json::to_value(is_partition_key).map_err(|err| {
-                    OxyError::SerializerError(format!(
+                    ConfigError::Serializer(format!(
                         "Failed to convert dimension into schema object: {err}"
                     ))
                 })?,

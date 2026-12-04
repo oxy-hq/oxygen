@@ -154,6 +154,56 @@ impl OxyError {
     }
 }
 
+/// Rebuilds an `OxyError` variant from its payload.
+type Rebuild = fn(String) -> OxyError;
+
+/// The kind codes [`OxyError::from_kind`] maps back, each to the one variant
+/// whose [`OxyError::category`] it is. Only codes a lower crate's own error
+/// returns are here (`oxy_config::ConfigError::kind`); a code shared by several
+/// variants (`filter_validation`, `database`) cannot be, since it names no one
+/// variant. A table rather than a `match` so the lookup stays one branch: the
+/// codes are data, and `impl OxyError` is recorded at wmc 69 against 60.
+const FROM_KIND: &[(&str, Rebuild)] = &[
+    ("configuration", OxyError::ConfigurationError),
+    ("argument", OxyError::ArgumentError),
+    ("runtime", OxyError::RuntimeError),
+    ("serializer", OxyError::SerializerError),
+    ("secret_manager", OxyError::SecretManager),
+    ("secret_not_found", secret_not_found),
+];
+
+fn secret_not_found(var: String) -> OxyError {
+    OxyError::SecretNotFound(Some(var))
+}
+
+/// Whether [`OxyError::from_kind`] maps `kind` back to a variant of its own,
+/// rather than falling back to `RuntimeError`. For the round-trip test, which
+/// asserts no in-tree kind takes the fallback.
+pub fn is_known_kind(kind: &str) -> bool {
+    FROM_KIND.iter().any(|(code, _)| *code == kind)
+}
+
+impl OxyError {
+    /// The `OxyError` a lower crate's error stands for, from its kind code
+    /// (the variant's [`OxyError::category`]) and its message (the variant's
+    /// payload). The seam that lets a kernel crate below this one return its
+    /// own error without a `From` impl in either crate:
+    /// `.map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))`.
+    ///
+    /// An unknown code is a bug in the lower crate's `kind()`: it is logged and
+    /// answered as `RuntimeError`, never dropped. The round-trip test pins
+    /// every in-tree code to the table, so none takes that path.
+    pub fn from_kind(kind: &str, message: String) -> OxyError {
+        match FROM_KIND.iter().find(|(code, _)| *code == kind) {
+            Some((_, rebuild)) => rebuild(message),
+            None => {
+                tracing::warn!(kind, "unknown error kind code; answered as a runtime error");
+                OxyError::RuntimeError(message)
+            }
+        }
+    }
+}
+
 impl From<Box<dyn std::error::Error>> for OxyError {
     fn from(error: Box<dyn std::error::Error>) -> Self {
         OxyError::RuntimeError(error.to_string())

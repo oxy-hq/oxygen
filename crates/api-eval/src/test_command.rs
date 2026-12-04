@@ -86,7 +86,8 @@ pub async fn handle_test_command(
 ) -> Result<(), OxyError> {
     validate_args(&test_args)?;
 
-    let workspace_path = resolve_local_workspace_path()?;
+    let workspace_path =
+        resolve_local_workspace_path().map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
     // The local working copy, opened through the caller's opener (domain
     // S7-3b(v)): its `config.yml` (refused when absent) and the environment's
     // secrets, as the `WorkspaceBuilder` this replaced built it.

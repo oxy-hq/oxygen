@@ -60,7 +60,7 @@ fn warn_if_domain_block_list_is_set() {
 }
 
 impl Authentication {
-    pub fn from_env() -> Result<Self, oxy_shared::errors::OxyError> {
+    pub fn from_env() -> Result<Self, crate::error::ConfigError> {
         let client_id = env::var("GOOGLE_CLIENT_ID").ok();
         let client_secret = env::var("GOOGLE_CLIENT_SECRET").ok();
         let google = match (client_id, client_secret) {

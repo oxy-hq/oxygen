@@ -5,9 +5,9 @@
 
 use std::path::PathBuf;
 
-use oxy_shared::errors::OxyError;
+use crate::error::ConfigError;
 
-pub fn resolve_local_workspace_path() -> Result<PathBuf, OxyError> {
+pub fn resolve_local_workspace_path() -> Result<PathBuf, ConfigError> {
     let mut current_dir = std::env::current_dir().expect("Could not get current directory");
 
     for _ in 0..10 {
@@ -21,7 +21,7 @@ pub fn resolve_local_workspace_path() -> Result<PathBuf, OxyError> {
         }
     }
 
-    Err(OxyError::RuntimeError(
+    Err(ConfigError::Runtime(
         "Could not find config.yml".to_string(),
     ))
 }

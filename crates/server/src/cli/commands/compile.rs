@@ -78,7 +78,7 @@ pub struct CompileArgs {
 pub async fn run_compile(args: CompileArgs) -> Result<(), OxyError> {
     let workspace_path = match args.workspace_path.clone() {
         Some(p) => p,
-        None => resolve_local_workspace_path()?,
+        None => local_workspace_path()?,
     };
 
     if !workspace_path.exists() {
@@ -177,6 +177,12 @@ pub async fn run_compile(args: CompileArgs) -> Result<(), OxyError> {
     }
 
     Ok(())
+}
+
+/// The local workspace, with oxy-config's error answered as the `OxyError` it
+/// stands for (the kind-code seam, domain V3-d2).
+fn local_workspace_path() -> Result<PathBuf, OxyError> {
+    resolve_local_workspace_path().map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))
 }
 
 fn print_human_summary(outcome: &CompileOutcome) {

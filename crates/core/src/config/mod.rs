@@ -12,6 +12,8 @@ mod artifacts {
 mod agent_ref;
 mod builder;
 mod compiled;
+#[cfg(test)]
+mod config_error_round_trip_tests;
 pub(crate) use oxy_config::constants;
 mod context_documents;
 mod context_graph;

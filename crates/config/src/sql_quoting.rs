@@ -17,7 +17,7 @@
 //!   identifier and a backslash starts an escape, so there is nothing to
 //!   double that is right for every name; a dataset ID has neither.
 
-use oxy_shared::errors::OxyError;
+use crate::error::ConfigError;
 
 use crate::model::DatabaseType;
 
@@ -93,11 +93,11 @@ fn is_bigquery_dataset(name: &str) -> bool {
 /// values the schema summary returned, and those are bare dataset IDs. A
 /// project-qualified name, a region, or anything holding a backtick, a
 /// backslash or a dot is the caller's error, not a name to escape.
-pub fn bigquery_dataset(schema: &str) -> Result<&str, OxyError> {
+pub fn bigquery_dataset(schema: &str) -> Result<&str, ConfigError> {
     if is_bigquery_dataset(schema) {
         return Ok(schema);
     }
-    Err(OxyError::ArgumentError(
+    Err(ConfigError::Argument(
         "`schema` is not a BigQuery dataset name: one is letters, digits and underscores, \
          at most 1,024 of them"
             .to_string(),
@@ -113,7 +113,7 @@ pub fn bigquery_dataset(schema: &str) -> Result<&str, OxyError> {
 /// once). Each dot-separated part is letters, digits, underscores, hyphens
 /// and — for a domain-scoped project — colons; nothing that can end a quoted
 /// identifier or start an escape inside one.
-pub fn bigquery_configured_scope(key: &str) -> Result<&str, OxyError> {
+pub fn bigquery_configured_scope(key: &str) -> Result<&str, ConfigError> {
     let scope = key
         .strip_prefix('`')
         .and_then(|rest| rest.strip_suffix('`'))
@@ -127,7 +127,7 @@ pub fn bigquery_configured_scope(key: &str) -> Result<&str, OxyError> {
     if scope.len() <= 2 * BIGQUERY_DATASET_MAX && scope.split('.').all(part_ok) {
         return Ok(scope);
     }
-    Err(OxyError::ConfigurationError(format!(
+    Err(ConfigError::Configuration(format!(
         "BigQuery dataset `{key}` in config.yml is not a dataset, a `project.dataset`, or a \
          `region-…` name"
     )))
@@ -217,7 +217,7 @@ mod tests {
         ] {
             let refused = bigquery_dataset(name).unwrap_err();
             assert!(
-                matches!(refused, OxyError::ArgumentError(_)),
+                matches!(refused, ConfigError::Argument(_)),
                 "{name:?}: {refused:?}"
             );
         }
@@ -253,7 +253,7 @@ mod tests {
         ] {
             let refused = bigquery_configured_scope(key).unwrap_err();
             assert!(
-                matches!(refused, OxyError::ConfigurationError(_)),
+                matches!(refused, ConfigError::Configuration(_)),
                 "{key:?}: {refused:?}"
             );
         }

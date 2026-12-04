@@ -8,8 +8,8 @@
 use std::io;
 
 use garde::Validate;
-use oxy_shared::errors::OxyError;
 
+use crate::error::ConfigError;
 use crate::model::{Config, Database, Model};
 use crate::validate::ValidationContext;
 
@@ -19,7 +19,7 @@ impl Config {
             config: self.clone(),
         };
         if let Err(e) = self.validate_with(&context) {
-            anyhow::bail!(OxyError::ConfigurationError(format!(
+            anyhow::bail!(ConfigError::Configuration(format!(
                 "Invalid configuration: {e}"
             )));
         }

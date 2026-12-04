@@ -10,8 +10,8 @@ use serde::{
 };
 use serde_json::Value;
 
+use crate::error::ConfigError;
 use crate::schema_type_converter;
-use oxy_shared::errors::OxyError;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Default)]
 pub struct Variables {
@@ -52,7 +52,7 @@ impl Variables {
     pub fn resolve_params(
         &self,
         params: Option<HashMap<String, Value>>,
-    ) -> Result<HashMap<String, Value>, OxyError> {
+    ) -> Result<HashMap<String, Value>, ConfigError> {
         match params {
             Some(params) => self.convert_params(params),
             None => Ok(self.into()),
@@ -63,26 +63,26 @@ impl Variables {
         &self,
         value: &Value,
         schema: &SchemaObject,
-    ) -> Result<Value, OxyError> {
+    ) -> Result<Value, ConfigError> {
         schema_type_converter::convert_value_to_schema_type(value, schema)
-            .map_err(|(_, _, details)| OxyError::ArgumentError(details))
+            .map_err(|(_, _, details)| ConfigError::Argument(details))
     }
 
     // Parse YAML and directly convert to JSON Value without intermediate string conversion
-    pub fn parse_yaml_to_value(yaml_str: &str) -> Result<Value, OxyError> {
+    pub fn parse_yaml_to_value(yaml_str: &str) -> Result<Value, ConfigError> {
         serde_yaml::from_str(yaml_str)
-            .map_err(|e| OxyError::ArgumentError(format!("YAML parsing error: {e}")))
+            .map_err(|e| ConfigError::Argument(format!("YAML parsing error: {e}")))
     }
 
     /// Process YAML document with schema validation and type conversion
     pub fn process_yaml_with_schema(
         yaml_str: &str,
         variables: &Variables,
-    ) -> Result<HashMap<String, Value>, OxyError> {
+    ) -> Result<HashMap<String, Value>, ConfigError> {
         let value = Self::parse_yaml_to_value(yaml_str)?;
 
         let Value::Object(obj) = value else {
-            return Err(OxyError::ArgumentError(
+            return Err(ConfigError::Argument(
                 "Expected YAML object at root level".to_string(),
             ));
         };
@@ -94,7 +94,7 @@ impl Variables {
     fn convert_params(
         &self,
         params: HashMap<String, Value>,
-    ) -> Result<HashMap<String, Value>, OxyError> {
+    ) -> Result<HashMap<String, Value>, ConfigError> {
         let mut result = HashMap::new();
 
         for (key, schema) in &self.variables {
@@ -105,12 +105,12 @@ impl Variables {
                 if let Some(default_value) = &metadata.default {
                     result.insert(key.clone(), default_value.clone());
                 } else {
-                    return Err(OxyError::ArgumentError(format!(
+                    return Err(ConfigError::Argument(format!(
                         "Missing required variable: {key}"
                     )));
                 }
             } else {
-                return Err(OxyError::ArgumentError(format!(
+                return Err(ConfigError::Argument(format!(
                     "Missing required variable: {key}"
                 )));
             }

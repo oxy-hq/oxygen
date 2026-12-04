@@ -431,7 +431,8 @@ fn build_schema_summary_queries(database: &Database) -> Result<Vec<String>, OxyE
             .datasets()
             .keys()
             .map(|dataset| {
-                let scope = bigquery_configured_scope(dataset)?;
+                let scope = bigquery_configured_scope(dataset)
+                    .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
                 Ok(format!(
                     "SELECT table_schema, COUNT(*) AS table_count
                      FROM `{scope}.INFORMATION_SCHEMA.TABLES`
@@ -518,7 +519,8 @@ fn build_schema_tables_query(database: &Database, schema: &str) -> Result<String
              GROUP BY TABLE_NAME"
         )),
         DatabaseType::Bigquery(_) => {
-            let dataset = bigquery_dataset(schema)?;
+            let dataset = bigquery_dataset(schema)
+                .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
             Ok(format!(
                 "SELECT table_name, COUNT(*) AS column_count
              FROM `{dataset}.INFORMATION_SCHEMA.COLUMNS`
@@ -588,7 +590,8 @@ fn build_inspect_queries(database: &Database) -> Result<Vec<String>, OxyError> {
                 .datasets()
                 .keys()
                 .map(|dataset| {
-                    let scope = bigquery_configured_scope(dataset)?;
+                    let scope = bigquery_configured_scope(dataset)
+                        .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
                     Ok(format!(
                         "SELECT table_schema, table_name, COUNT(*) AS column_count
                          FROM `{scope}.INFORMATION_SCHEMA.COLUMNS`
