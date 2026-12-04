@@ -34,15 +34,9 @@ entity = { workspace = true }
 # The sub-state field types (`AppState` itself is oxy-server's since domain S1-6c):
 oxy-airlayer-compat = { workspace = true }
 
-# The sub-states and seams that carry the local DuckDB pool
-# (`agentic_connector::LocalDuckDb`; `AppState` is oxy-server's since domain S1-6c). `function_seam` names the connector
-# contract from agentic-core since domain S2-a.
-agentic-connector = { workspace = true }
-
-# The compile dispatcher (`RuntimePorts`, `seams::TaskDeps`) and `seams`'
-# `TaskExecutor` (`listener` left for oxy-server in domain S2-e). (`function_seam`'s
-# `StartAirwayRequest` is agentic-core's since domain S2-a.)
-agentic-runtime = { workspace = true }
+# (agentic-connector and agentic-runtime left in domain S2-h2: the host ports
+# went with `RuntimePorts` and `TaskDeps`, and `seams`' `TaskExecutor` is
+# agentic-core's.)
 
 # (`notifications`, `widgets` and `audience` left for `oxy-notifications` in
 # domain S2; `agentic-core` is back as a normal dependency for the seam's

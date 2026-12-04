@@ -305,7 +305,7 @@ pub async fn start_automation_run(
         // a moment) is the fix.
         Lookup::NothingCompiled | Lookup::Failed => {
             if let Ok(db) = oxy_platform::db::establish_connection().await {
-                let host = &state.runtime.compile_host;
+                let host = state.runtime.compile();
                 host.request_lazy_compile(&db, project_id).await;
             }
             return err_with_code(

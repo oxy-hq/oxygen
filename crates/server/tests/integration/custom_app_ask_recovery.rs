@@ -95,11 +95,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
 
     let gate = gate(f.workspace_id).await;
     let handler_context = gate
-        .build_project_context(
-            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
-                &handler_state(),
-            ),
-        )
+        .build_project_context(&oxy_server::surface_contexts::host_of(&handler_state()))
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
     assert_eq!(handler_context.subject(), Some(f.t.guest_id));

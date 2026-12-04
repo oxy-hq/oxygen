@@ -35,7 +35,7 @@ use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::enter_semantic_boundary;
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches};
+use oxy_app_core::sub_states::SemanticCaches;
 use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
 use oxy_workspace_runtime::metric_tree_exec::{TreeQuery, baseline_scope_core};
 use oxy_workspace_runtime::metric_tree_runner::{
@@ -61,7 +61,7 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 async fn boundary_with_layer(
     headers: &HeaderMap,
     project_id: Uuid,
-    ports: &RuntimePorts,
+    ports: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<(SemanticBoundary, oxy_airlayer_compat::SemanticLayer), Response> {
     let boundary = enter_semantic_boundary(headers, project_id, ports).await?;
     let layer = load_layer(boundary.scan.clone()).await?;

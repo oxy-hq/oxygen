@@ -105,11 +105,7 @@ async fn a_queued_run_is_finished_by_a_driver_that_never_saw_the_request() {
         .await
         .unwrap_or_else(|_| panic!("the guest passes the gate"));
     let handler_context = gate
-        .build_project_context(
-            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
-                &handler_state(),
-            ),
-        )
+        .build_project_context(&oxy_server::surface_contexts::host_of(&handler_state()))
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
     assert_eq!(handler_context.subject(), Some(f.t.guest_id));

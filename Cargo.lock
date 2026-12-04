@@ -10326,9 +10326,7 @@ dependencies = [
 name = "oxy-app-core"
 version = "0.5.163"
 dependencies = [
- "agentic-connector",
  "agentic-core",
- "agentic-runtime",
  "async-trait",
  "aws-config",
  "aws-credential-types",

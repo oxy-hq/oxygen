@@ -53,7 +53,7 @@ use axum::Router;
 use axum::routing::{get, post};
 use std::sync::Arc;
 
-use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches};
+use oxy_app_core::sub_states::SemanticCaches;
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
@@ -76,11 +76,11 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// and no router here names the composition root's state.
 #[derive(Clone)]
 pub struct CustomAppsAgentState {
-    /// The workspace runtime's host ports, which the gate's project context
-    /// and the semantic boundary are built over
-    /// ([`custom_apps_gates::runtime_host`]), and the compile ports a missed
-    /// revision is queued through.
-    pub runtime: RuntimePorts,
+    /// The workspace runtime's host, which the gate's project context and the
+    /// semantic boundary are built over, and whose compile ports a missed
+    /// revision is queued through (`RuntimeHost::compile`). `oxy-server`
+    /// builds it at the mount (domain S2-h2; app-core's `RuntimePorts` before).
+    pub runtime: oxy_workspace_runtime::runtime_host::RuntimeHost,
     /// The pre-aggregation refresh-key cache and its renewal threshold, and
     /// the parsed-layer and compiled-engine caches `/semantic-query` and the
     /// metric tree's twins hand their executors.

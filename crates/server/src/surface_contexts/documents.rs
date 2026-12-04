@@ -14,10 +14,10 @@ pub struct DocumentWorkspacesAdapter {
 }
 
 impl DocumentWorkspacesAdapter {
-    /// The port over the router's runtime ports.
-    pub fn port(ports: &oxy_app_core::sub_states::RuntimePorts) -> Arc<dyn DocumentWorkspaces> {
+    /// The port over the router state's runtime host.
+    pub fn port(state: &crate::app_state::AppState) -> Arc<dyn DocumentWorkspaces> {
         Arc::new(Self {
-            host: super::host_of(ports),
+            host: super::host_of(state),
         })
     }
 }

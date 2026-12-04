@@ -127,20 +127,12 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
 
     let live = gate(f.workspace_id)
         .await
-        .build_project_context(
-            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
-                &bare_state(),
-            ),
-        )
+        .build_project_context(&oxy_server::surface_contexts::host_of(&bare_state()))
         .await
         .unwrap_or_else(|_| panic!("the live context builds"));
     let staging_gate = gate(f.workspace_id).await.with_staging_pin(Some(pin));
     let handler_context = staging_gate
-        .build_project_context(
-            &<oxy_app_core::sub_states::RuntimePorts as axum::extract::FromRef<_>>::from_ref(
-                &bare_state(),
-            ),
-        )
+        .build_project_context(&oxy_server::surface_contexts::host_of(&bare_state()))
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
     assert_eq!(handler_context.compiled_revision(), Some(pin));

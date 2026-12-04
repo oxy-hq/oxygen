@@ -1,6 +1,6 @@
 use super::*;
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskAssignment;
-use agentic_runtime::worker::ExecutingTask;
 
 struct Dummy;
 

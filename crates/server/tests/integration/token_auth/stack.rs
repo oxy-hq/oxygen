@@ -46,7 +46,7 @@ fn documents_routes() -> Router<oxy_server::app_state::AppState> {
         &oxy_server::agentic_surface::detached_drivers(),
         oxy_api_documents::DocumentsState {
             workspaces: oxy_server::surface_contexts::documents::DocumentWorkspacesAdapter::port(
-                &oxy_app_core::sub_states::RuntimePorts::from_ref(&state),
+                &state,
             ),
             platform: state.platform_db.clone(),
         },

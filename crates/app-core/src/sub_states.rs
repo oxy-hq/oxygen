@@ -7,12 +7,12 @@
 //! crate, not in `oxy-server`:
 //!
 //! ```ignore
-//! pub fn routes(state: RuntimePorts) -> Router {
-//!     Router::new() /* handlers take State<RuntimePorts> */ .with_state(state)
+//! pub fn routes(state: SemanticCaches) -> Router {
+//!     Router::new() /* handlers take State<SemanticCaches> */ .with_state(state)
 //! }
 //! ```
 //!
-//! `oxy-server` builds the value at the mount (`RuntimePorts::from_ref(&app_state)`)
+//! `oxy-server` builds the value at the mount (`SemanticCaches::from_ref(&app_state)`)
 //! and merges the returned router. `AppState` is `oxy-server`'s since domain
 //! S1-6c (2026-12-04), and so are these types' `FromRef<AppState>` impls,
 //! beside it (`crates/server/src/app_state.rs`).
@@ -23,34 +23,16 @@
 //! a single extractor takes on its own are sub-states already, through the
 //! `FromRef` impls beside `AppState` (oxy-server's `app_state.rs`): the authority port
 //! (`Arc<dyn contracts_authz::AuthzEnforcer>`), the tenancy membership port, the
-//! compile ports (`oxy_compile::CompileHost`) and the local DuckDB pool.
+//! compile ports (`oxy_compile::CompileHost`) and the local DuckDB pool. The
+//! workspace runtime's host is no sub-state: `oxy-server` builds a
+//! `RuntimeHost` for the surfaces that take one (`surface_contexts::host_of`;
+//! the `RuntimePorts` bundle that copied its ports here went in domain S2-h2).
 
 use std::sync::Arc;
 
 use oxy_shared::serve_mode::ServeMode;
 
 use crate::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
-
-/// The host ports a surface builds an
-/// `oxy_workspace_runtime::runtime_host::RuntimeHost` from: every
-/// `RuntimeHostParts` field except the Airhouse pool ceiling, which comes
-/// from the deployment's `BootConfig`, not from router state.
-///
-/// Its own type here, not `RuntimeHost`, because `oxy-workspace-runtime` sits
-/// beside this crate: neither may implement `FromRef<AppState>` for the other's
-/// type. Once `AppState` is `oxy-server`'s, that crate may implement
-/// `FromRef<AppState> for RuntimeHost` and this bundle can go.
-#[derive(Clone)]
-pub struct RuntimePorts {
-    pub compile_host: oxy_compile::CompileHost,
-    pub compile_dispatcher: Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,
-    pub monitoring: Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
-    pub compiled_revisions: Arc<dyn oxy_compile::CompiledRevisions>,
-    pub workspace_opener: Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
-    pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
-    pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
-    pub metric_usage: &'static dyn oxy_shared::metric_usage::MetricUsage,
-}
 
 /// The node's semantic caches: the Layer-1 pre-aggregation refresh-key cache
 /// and its renewal threshold (both `None` when no preagg worker runs), and the

@@ -19,21 +19,22 @@ pub mod world_model;
 
 use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};
 
-/// The workspace runtime's host over the router's runtime ports, as each
+/// The workspace runtime's host over the router state's host ports, as each
 /// surface built it for itself before its port: the Airhouse ceiling is the
-/// boot config's, read when the adapter is built.
-pub(crate) fn host_of(ports: &oxy_app_core::sub_states::RuntimePorts) -> RuntimeHost {
+/// boot config's, read when the adapter is built. (Over app-core's
+/// `RuntimePorts` until domain S2-h2 deleted that copy of the same fields.)
+pub fn host_of(state: &crate::app_state::AppState) -> RuntimeHost {
     RuntimeHost::new(RuntimeHostParts {
-        compile: ports.compile_host.clone(),
-        dispatcher: ports.compile_dispatcher.clone(),
-        monitoring: ports.monitoring.clone(),
-        revisions: ports.compiled_revisions.clone(),
+        compile: state.compile_host.clone(),
+        dispatcher: state.compile_dispatcher.clone(),
+        monitoring: state.monitoring.clone(),
+        revisions: state.compiled_revisions.clone(),
         pool_ceiling: oxy_app_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
-        workspace_opener: ports.workspace_opener.clone(),
-        local_duckdb: ports.local_duckdb,
-        feature_flags: ports.feature_flags,
-        metric_usage: ports.metric_usage,
+        workspace_opener: state.workspace_opener.clone(),
+        local_duckdb: state.local_duckdb,
+        feature_flags: state.feature_flags,
+        metric_usage: state.metric_usage,
     })
 }

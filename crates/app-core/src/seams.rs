@@ -18,7 +18,7 @@ use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 
 use agentic_core::run_queue::RunQueue;
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use axum::Router;
 use chrono::{DateTime, Utc};
 use oxy_authz::Action;

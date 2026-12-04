@@ -317,10 +317,7 @@ pub async fn run_semantic_query(
     // The predicate is the manager's, not `role == Serve`: a Worker is equally
     // diskless and fell straight through to a scan path that is not there.
     if materialised.is_none() && !proj_ctx.workspace_manager().can_read_disk() {
-        if let Ok(db) = oxy_platform::db::establish_connection().await {
-            let host = &state.runtime.compile_host;
-            host.request_lazy_compile(&db, project_id).await;
-        }
+        enqueue_lazy_compile(&state.runtime, project_id).await;
         let mut response = err_with_code(
             StatusCode::SERVICE_UNAVAILABLE,
             format!(
@@ -880,6 +877,21 @@ async fn execute_compiled_sql(
 
     let (objects, truncated) = cap_and_flag(objects, connector_truncated);
     Ok(json_objects_to_table(objects, truncated))
+}
+
+/// Queue a deduped lazy compile of `project_id` through the runtime host's
+/// compile ports, for the stateless-fleet refusal above. A connect failure
+/// skips the enqueue: the 503 it answers with is the retry signal either way.
+async fn enqueue_lazy_compile(
+    runtime: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    project_id: uuid::Uuid,
+) {
+    if let Ok(db) = oxy_platform::db::establish_connection().await {
+        runtime
+            .compile()
+            .request_lazy_compile(&db, project_id)
+            .await;
+    }
 }
 
 #[cfg(test)]

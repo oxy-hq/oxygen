@@ -179,9 +179,7 @@ fn semantic_state(state: &AppState) -> oxy_api_semantic::SemanticState {
                 state.local_duckdb,
             ),
             runtime: crate::surface_contexts::semantic::SemanticRuntimeAdapter::port(
-                crate::surface_contexts::host_of(
-                    &oxy_app_core::sub_states::RuntimePorts::from_ref(state),
-                ),
+                crate::surface_contexts::host_of(state),
             ),
         },
         agentic: state.agentic_state.clone(),
@@ -211,9 +209,7 @@ fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
             state.local_duckdb,
         ),
         boundaries: crate::surface_contexts::world_model::CustomAppBoundariesAdapter::port(
-            crate::surface_contexts::host_of(&oxy_app_core::sub_states::RuntimePorts::from_ref(
-                state,
-            )),
+            crate::surface_contexts::host_of(state),
         ),
         caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
         tenancy: state.tenancy.clone(),

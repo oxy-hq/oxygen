@@ -96,8 +96,7 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         "../server/src/app_state.rs",
         "`AppState` (`oxy-server`'s since domain S1-6c, `oxy-app-core`'s \
-         before) carries the port, and `RuntimePorts`' `FromRef` copies it \
-         out. It carries the port and resolves nothing.",
+         before) carries the port. It carries the port and resolves nothing.",
     ),
     (
         "../api-custom-apps/src/serve/mod.rs",
@@ -129,12 +128,6 @@ const ALLOWED: &[(&str, &str)] = &[
         "../api-workspace-health/src/lib.rs",
         "`LiveEvalPorts` carries the port to the `CompiledConfigReader` \
          adapter listed below (domain S2-f). It resolves nothing.",
-    ),
-    (
-        "../app-core/src/sub_states.rs",
-        "`RuntimePorts`, the sub-state a surface builds its `RuntimeHost` \
-         from (domain S1), copies `AppState`'s `oxy_compile::CompiledRevisions` \
-         port out of router state. It carries the port and resolves nothing.",
     ),
     (
         "../api-world-model/src/toast_webhook.rs",

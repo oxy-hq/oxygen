@@ -11,7 +11,7 @@
 
 use axum::extract::FromRef;
 use oxy_app_core::app_state::PlatformDatabase;
-use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches, ServeProfile};
+use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
 use oxy_app_core::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
 use oxy_shared::serve_mode::ServeMode;
 
@@ -173,21 +173,6 @@ impl AppState {
         self.observability
             .as_ref()
             .or_else(|| oxy_observability::global::get_global())
-    }
-}
-
-impl FromRef<AppState> for RuntimePorts {
-    fn from_ref(state: &AppState) -> Self {
-        Self {
-            compile_host: state.compile_host.clone(),
-            compile_dispatcher: state.compile_dispatcher.clone(),
-            monitoring: state.monitoring.clone(),
-            compiled_revisions: state.compiled_revisions.clone(),
-            workspace_opener: state.workspace_opener.clone(),
-            local_duckdb: state.local_duckdb,
-            feature_flags: state.feature_flags,
-            metric_usage: state.metric_usage,
-        }
     }
 }
 

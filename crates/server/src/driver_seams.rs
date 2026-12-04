@@ -63,9 +63,7 @@ fn documents_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router 
     oxy_api_documents::routes(
         drivers,
         oxy_api_documents::DocumentsState {
-            workspaces: crate::surface_contexts::documents::DocumentWorkspacesAdapter::port(
-                &oxy_app_core::sub_states::RuntimePorts::from_ref(state),
-            ),
+            workspaces: crate::surface_contexts::documents::DocumentWorkspacesAdapter::port(state),
             platform: state.platform_db.clone(),
         },
     )
@@ -93,7 +91,7 @@ pub fn custom_apps_agent_state(
     state: &AppState,
 ) -> oxy_api_custom_apps_agent::CustomAppsAgentState {
     oxy_api_custom_apps_agent::CustomAppsAgentState {
-        runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+        runtime: crate::surface_contexts::host_of(state),
         caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
         agentic: state.agentic_state.clone(),
         tenancy: state.tenancy.clone(),
@@ -111,9 +109,7 @@ fn slack_public_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Rout
         oxy_api_slack::SlackWebhookState {
             caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
             contexts: crate::surface_contexts::slack::SlackContextsAdapter::port(
-                crate::surface_contexts::host_of(
-                    &oxy_app_core::sub_states::RuntimePorts::from_ref(state),
-                ),
+                crate::surface_contexts::host_of(state),
             ),
         },
     )
