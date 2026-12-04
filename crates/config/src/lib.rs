@@ -3,12 +3,12 @@
 //! pre-aggregation, auth), their parsing and validation, and the LLM model
 //! config schema.
 //!
-//! A kernel (T0) contract since domain T0, naming only `oxy-shared` (the
-//! `# V3` tier edge; `oxy-airlayer-compat` went in domain V3-c, which gave
-//! `ScanDir` plain parts and the load to compat), so every domain can name the
-//! config types without depending on `oxy`, which keeps the loading (the
-//! `ConfigManager`, the workspace manager, secrets) and is re-tiered above the
-//! domains in depth G6. Moved out of `oxy::config` (and `oxy-llm`, now deleted)
+//! A kernel (T0) contract since domain T0, naming no internal crate since
+//! domain V3-d6 (`oxy-airlayer-compat` went in V3-c, which gave `ScanDir`
+//! plain parts and the load to compat, and `oxy-shared` in V3-d6), so every
+//! domain can name the config types without depending on `oxy`, which keeps
+//! the loading (the `ConfigManager`, the workspace manager, secrets) and is
+//! re-tiered above the domains in depth G6. Moved out of `oxy::config` (and `oxy-llm`, now deleted)
 //! in depth G1 (wave G, `G-DESIGN.md` §3); `oxy` re-exports every module at its
 //! old path for one release.
 //!

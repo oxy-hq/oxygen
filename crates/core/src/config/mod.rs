@@ -25,6 +25,11 @@ mod artifacts {
         )
     }
 
+    /// A `ConfigError` from `oxy-config`, back as the `OxyError` it stands for.
+    pub(super) fn oxy_error(e: ConfigError) -> OxyError {
+        OxyError::from_kind(e.kind(), e.to_string())
+    }
+
     /// A malformed file, as the configuration fault it is.
     pub(super) fn config_fault(message: String) -> ArtifactError {
         ArtifactError::Config(ConfigError::Configuration(message))
