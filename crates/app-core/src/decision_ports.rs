@@ -72,12 +72,7 @@ pub trait DecisionApps: Send + Sync {
     ) -> Result<bool, DbErr>;
 
     /// May `caller` open `app`'s non-production environments.
-    async fn may_open_non_production(
-        &self,
-        db: &DatabaseConnection,
-        caller: &Caller,
-        app: &entity::apps::Model,
-    ) -> bool;
+    async fn may_open_non_production(&self, caller: &Caller, app: &entity::apps::Model) -> bool;
 
     /// Is `id` a build id the build store accepts.
     fn is_valid_build_id(&self, id: &str) -> bool;

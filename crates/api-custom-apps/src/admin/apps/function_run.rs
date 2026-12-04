@@ -167,7 +167,7 @@ async fn require_readable(
     if agent {
         return own_run(db, &app, caller, environment, queued_at).await;
     }
-    if caller.has_reach(db, &app).await {
+    if caller.has_reach(&app).await {
         Ok(())
     } else {
         Err(StatusCode::NOT_FOUND.into())

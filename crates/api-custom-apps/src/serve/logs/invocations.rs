@@ -146,7 +146,7 @@ async fn read_scope(
             return Ok(None);
         }
     }
-    if may_open_non_production(db, &outcome.caller, &outcome.app).await {
+    if may_open_non_production(&outcome.caller, &outcome.app).await {
         Ok(None)
     } else {
         Ok(Some(production.stored_name()))

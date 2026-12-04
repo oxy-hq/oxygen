@@ -72,7 +72,7 @@ pub async fn non_production_app(
     }
     let allowed = match environment.kind() {
         AppEnvironmentKind::Dev => may_open_environment(db, caller, &app, environment).await,
-        _ => may_open_non_production(db, caller, &app).await,
+        _ => may_open_non_production(caller, &app).await,
     };
     allowed.then_some(app)
 }

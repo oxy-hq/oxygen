@@ -432,7 +432,7 @@ async fn authorize(
     let access = async {
         if *environment == AppEnvironment::Production {
             if sandbox_agent_skips_app_access(caller) {
-                return Ok(crate::non_production::may_open_new_sandbox(db, caller, app).await);
+                return Ok(crate::non_production::may_open_new_sandbox(caller, app).await);
             }
             // The checker opens production's page, assets and beacon and
             // nothing else; the serve tree's fence keeps it to reads.

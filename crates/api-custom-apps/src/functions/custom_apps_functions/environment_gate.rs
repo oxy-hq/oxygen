@@ -379,7 +379,7 @@ pub(crate) async fn route_entrance(
         return Box::pin(super::agent_gate::entrance(db, resolved, caller, app)).await;
     }
     let non_production_reach =
-        !resolved.is_production() && may_open_non_production(db, caller, app).await;
+        !resolved.is_production() && may_open_non_production(caller, app).await;
     Entrance::Route {
         non_production_reach,
     }

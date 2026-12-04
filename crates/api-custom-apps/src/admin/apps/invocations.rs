@@ -353,7 +353,7 @@ async fn row_scope(
         environment_scope::admit_to(db, app, caller, &environment).await?;
         return Ok(None);
     }
-    if caller.has_reach(db, app).await {
+    if caller.has_reach(app).await {
         Ok(None)
     } else {
         Ok(Some(AppEnvironment::Production))

@@ -117,13 +117,8 @@ impl DecisionApps for OxyDecisionApps {
         oxy_custom_apps::auth::user_can_access_app(db, caller, app).await
     }
 
-    async fn may_open_non_production(
-        &self,
-        db: &DatabaseConnection,
-        caller: &Caller,
-        app: &entity::apps::Model,
-    ) -> bool {
-        oxy_custom_apps::non_production::may_open_non_production(db, caller, app).await
+    async fn may_open_non_production(&self, caller: &Caller, app: &entity::apps::Model) -> bool {
+        oxy_custom_apps::non_production::may_open_non_production(caller, app).await
     }
 
     fn is_valid_build_id(&self, id: &str) -> bool {

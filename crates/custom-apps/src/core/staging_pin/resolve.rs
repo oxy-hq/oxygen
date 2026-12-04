@@ -74,7 +74,7 @@ async fn may_open(
     app: &entity::apps::Model,
     environment: &AppEnvironment,
 ) -> bool {
-    crate::non_production::may_open_non_production(db, caller, app).await
+    crate::non_production::may_open_non_production(caller, app).await
         || crate::app_check::may_check_staging(db, caller, app, environment).await
 }
 

@@ -172,9 +172,7 @@ pub async fn list_app_releases(
     let days = parse_days(q.days)?;
     let db = environment_scope::connect().await?;
     let app = environment_scope::load_app(&db, id).await?;
-    let reach = Caller::new(&user, marker.as_ref())
-        .has_reach(&db, &app)
-        .await;
+    let reach = Caller::new(&user, marker.as_ref()).has_reach(&app).await;
     Ok(Json(
         releases_of((&db, sink.as_ref()), &app, days, Utc::now(), reach).await?,
     ))

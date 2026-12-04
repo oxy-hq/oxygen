@@ -79,7 +79,7 @@ pub(super) async fn app_reader(
     let environment = super::reply::environment(environment)?;
     let db = connect().await?;
     if environment != AppEnvironment::Production
-        && !may_open_non_production(&db, &outcome.caller, &outcome.app).await
+        && !may_open_non_production(&outcome.caller, &outcome.app).await
     {
         return Err(ApiError::Forbidden("non_production_refused"));
     }

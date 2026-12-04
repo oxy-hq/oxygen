@@ -188,11 +188,11 @@ async fn a_token_decision_never_meets_its_minters_cached_one() {
     let token = Caller::from_user(&token_actor(&agent.t, agent.token_id, &agent.app).user);
     let staging = AppEnvironment::Staging;
 
-    assert!(may_open_non_production(db, &minter, &agent.app).await);
+    assert!(may_open_non_production(&minter, &agent.app).await);
     assert!(!may_open_environment(db, &token, &agent.app, &staging).await);
-    assert!(!may_open_non_production(db, &token, &agent.app).await);
+    assert!(!may_open_non_production(&token, &agent.app).await);
     assert!(
-        may_open_non_production(db, &minter, &agent.app).await,
+        may_open_non_production(&minter, &agent.app).await,
         "the token's refusal did not lock the minter out of staging"
     );
     assert!(may_open_environment(db, &minter, &agent.app, &staging).await);

@@ -65,7 +65,7 @@ pub(super) async fn authorize(
         return Ok(());
     }
     let caller = oxy_server_authz::Caller::from_user(user);
-    if crate::custom_apps_env_resolve::may_open_non_production(db, &caller, app).await {
+    if crate::custom_apps_env_resolve::may_open_non_production(&caller, app).await {
         return Ok(());
     }
     Err((

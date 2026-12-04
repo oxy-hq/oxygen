@@ -132,7 +132,7 @@ async fn read_facts(
         workspace_locked: is_oxy_locked_down(db, app.project_id).await?,
         org_locked: org_locked_down(db, app.org_id).await?,
         app_admin: role == Some(app_members::ROLE_ADMIN),
-        non_production_reach: !production && may_open_non_production(db, caller, app).await,
+        non_production_reach: !production && may_open_non_production(caller, app).await,
         sandbox_exists: sandbox_row(db, app.id, environment).await?.is_some(),
     })
 }

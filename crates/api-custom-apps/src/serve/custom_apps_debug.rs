@@ -85,7 +85,7 @@ pub async fn get_debug(
     };
     let db = oxy_platform::db::establish_connection().await;
     let on_staging = match &db {
-        Ok(db) => on_staging_host(db, &headers, &caller, &app).await,
+        Ok(_) => on_staging_host(&headers, &caller, &app).await,
         Err(_) => false,
     };
     let channel = pick_channel_for(&app, on_staging);
@@ -151,7 +151,6 @@ pub async fn get_debug(
 /// the same decision that serves staging HTML. Fails closed: a lookup error is
 /// "not staging".
 async fn on_staging_host(
-    db: &sea_orm::DatabaseConnection,
     headers: &HeaderMap,
     caller: &contracts_authz::Caller,
     app: &entity::apps::Model,
@@ -161,5 +160,5 @@ async fn on_staging_host(
         oxy_host_dispatch::custom_app_env_request::request_environment(headers),
         Ok(AppEnvironment::Staging)
     );
-    staging && crate::custom_apps_env_resolve::may_open_non_production(db, caller, app).await
+    staging && crate::custom_apps_env_resolve::may_open_non_production(caller, app).await
 }

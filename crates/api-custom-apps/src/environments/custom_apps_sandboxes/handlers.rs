@@ -139,7 +139,7 @@ async fn opens(
     door: &Door<'_>,
 ) -> bool {
     let name = match door {
-        Door::New => return may_open_new_sandbox(db, caller, app).await,
+        Door::New => return may_open_new_sandbox(caller, app).await,
         Door::Named(name) | Door::Sandbox(name) => name,
     };
     match AppEnvironment::parse(name) {
@@ -148,7 +148,7 @@ async fn opens(
         // here as it always was — staging is not its to delete.
         Some(environment) if deletes_a_fixed_environment(caller, door, &environment) => false,
         Some(environment) => may_open_environment(db, caller, app, &environment).await,
-        None => !caller.is_sandbox_agent() && may_open_non_production(db, caller, app).await,
+        None => !caller.is_sandbox_agent() && may_open_non_production(caller, app).await,
     }
 }
 

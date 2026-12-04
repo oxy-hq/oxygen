@@ -357,7 +357,7 @@ pub async fn may_open(
     }
     Ok(match environment {
         RunEnvironment::Production => true,
-        RunEnvironment::Staging => ports.may_open_non_production(db, caller, &app).await,
+        RunEnvironment::Staging => ports.may_open_non_production(caller, &app).await,
     })
 }
 

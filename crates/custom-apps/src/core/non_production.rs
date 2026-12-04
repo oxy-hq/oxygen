@@ -41,14 +41,7 @@ fn non_production_cache() -> &'static DecisionCache {
 /// non-production environment only with the staff standing it carries, inside
 /// the orgs it covers. The cache holds a session's verdict per (user, app), so
 /// a token that narrows its bearer neither reads it nor writes it.
-pub async fn may_open_non_production(
-    // Unread since domain T0-c1: the enforcer opens its own database. Kept so
-    // the 25 callers do not move in the PR that changes the authz port; a
-    // follow-up drops it.
-    _db: &sea_orm::DatabaseConnection,
-    caller: &contracts_authz::Caller,
-    app: &apps::Model,
-) -> bool {
+pub async fn may_open_non_production(caller: &contracts_authz::Caller, app: &apps::Model) -> bool {
     if caller.reach().is_some_and(oxy_authz::TokenReach::narrows) {
         return decide_non_production(caller, app).await;
     }
@@ -70,12 +63,11 @@ pub async fn may_open_non_production(
 /// Never a sandbox agent token either: it reads one named sandbox of its own,
 /// not "every environment", and the decision asked here names none.
 pub async fn may_read_non_production(
-    db: &sea_orm::DatabaseConnection,
     caller: &contracts_authz::Caller,
     by_publish_token: bool,
     app: &apps::Model,
 ) -> bool {
-    !by_publish_token && may_open_non_production(db, caller, app).await
+    !by_publish_token && may_open_non_production(caller, app).await
 }
 
 /// [`may_open_non_production`] for a call site that knows **which**
@@ -95,7 +87,7 @@ pub async fn may_open_environment(
     environment: &AppEnvironment,
 ) -> bool {
     if !caller.is_sandbox_agent() {
-        return may_open_non_production(db, caller, app).await;
+        return may_open_non_production(caller, app).await;
     }
     match environment_facet(db, app, environment).await {
         Ok(facet) => decide_in(caller, app, Some(facet)).await,
@@ -182,13 +174,9 @@ fn resource_in(app: &apps::Model, facet: Option<oxy_authz::EnvFacet>) -> oxy_aut
 
 /// [`may_open_environment`] for the two routes that name no one sandbox yet:
 /// listing an app's environments, and creating one.
-pub async fn may_open_new_sandbox(
-    db: &sea_orm::DatabaseConnection,
-    caller: &contracts_authz::Caller,
-    app: &apps::Model,
-) -> bool {
+pub async fn may_open_new_sandbox(caller: &contracts_authz::Caller, app: &apps::Model) -> bool {
     if !caller.is_sandbox_agent() {
-        return may_open_non_production(db, caller, app).await;
+        return may_open_non_production(caller, app).await;
     }
     decide_in(caller, app, Some(oxy_authz::EnvFacet::NewSandbox)).await
 }

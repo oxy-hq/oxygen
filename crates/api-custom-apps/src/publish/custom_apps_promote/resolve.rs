@@ -197,7 +197,7 @@ async fn source_pointer(
     if !matches!(from, AppEnvironment::Dev { .. }) {
         return pointer(db, app, from).await;
     }
-    if !may_open_non_production(db, caller, app).await {
+    if !may_open_non_production(caller, app).await {
         return Err(PromoteError::NonProduction);
     }
     let row = sandbox_row(db, app.id, from)

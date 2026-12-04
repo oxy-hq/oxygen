@@ -112,9 +112,9 @@ impl<'a> Caller<'a> {
     /// Never a sandbox agent token either: it reads one named sandbox of its
     /// own (`agent_scope`), not "every environment", and the decision asked
     /// here names none.
-    pub(crate) async fn has_reach(&self, db: &DatabaseConnection, app: &apps::Model) -> bool {
+    pub(crate) async fn has_reach(&self, app: &apps::Model) -> bool {
         let caller = oxy_server_authz::Caller::from_user(self.user);
-        may_read_non_production(db, &caller, self.marker.is_some(), app).await
+        may_read_non_production(&caller, self.marker.is_some(), app).await
     }
 }
 
@@ -222,7 +222,7 @@ pub(crate) async fn require_reach(
     // The request's user with the credential it arrived with: a token that
     // carries no staff standing opens no non-production environment.
     let caller = oxy_server_authz::Caller::from_user(user);
-    if is_production(environment) || may_open_non_production(db, &caller, app).await {
+    if is_production(environment) || may_open_non_production(&caller, app).await {
         return Ok(());
     }
     Err(ScopeError::new(

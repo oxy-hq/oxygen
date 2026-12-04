@@ -164,7 +164,7 @@ async fn staff_environment(
     if environment == AppEnvironment::Production {
         return Ok(environment);
     }
-    if !may_open_non_production(db, caller, app).await {
+    if !may_open_non_production(caller, app).await {
         return Err(TailError::NonProductionRefused(environment.name()));
     }
     if matches!(environment, AppEnvironment::Dev { .. }) {

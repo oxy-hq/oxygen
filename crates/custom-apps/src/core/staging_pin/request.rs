@@ -123,9 +123,7 @@ pub async fn staging_app_for(
     if app.project_id != project_id {
         return None;
     }
-    may_open_non_production(db, caller, &app)
-        .await
-        .then_some(app)
+    may_open_non_production(caller, &app).await.then_some(app)
 }
 
 /// `https://host/customer-apps/<org>/<slug>/…` → slugs;

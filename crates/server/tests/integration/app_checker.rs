@@ -553,7 +553,7 @@ async fn the_checker_checks_each_environment_by_its_own_action_and_holds_no_reac
     // No non-production reach: every staff tool that asks for it refuses the
     // checker, the checks' own console routes among them, with no layer in
     // front.
-    assert!(!oxy_custom_apps::non_production::may_open_non_production(&t.db, &caller, &app).await);
+    assert!(!oxy_custom_apps::non_production::may_open_non_production(&caller, &app).await);
     let path = || Path((app_id, staging_build.to_string()));
     let shown = handlers::show(
         RefuseSandboxAgent,

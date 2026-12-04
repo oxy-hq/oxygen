@@ -10,7 +10,6 @@
 use entity::apps;
 use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
 use oxy_custom_apps::non_production::may_read_non_production;
-use sea_orm::DatabaseConnection;
 
 /// Who asks: the caller, and the publish token the request rode in on when it
 /// rode one.
@@ -33,8 +32,8 @@ impl<'a> Caller<'a> {
     /// Whether this caller may read `app`'s non-production rows: never a
     /// publish token, otherwise whoever oxy-authz lets open the app's
     /// non-production environments (`Action::AppNonProduction`).
-    pub(crate) async fn has_reach(&self, db: &DatabaseConnection, app: &apps::Model) -> bool {
+    pub(crate) async fn has_reach(&self, app: &apps::Model) -> bool {
         let caller = oxy_server_authz::Caller::from_user(self.user);
-        may_read_non_production(db, &caller, self.marker.is_some(), app).await
+        may_read_non_production(&caller, self.marker.is_some(), app).await
     }
 }

@@ -63,7 +63,7 @@ pub(crate) async fn reader(
     build: &str,
 ) -> Result<(apps::Model, app_builds::Model), ChecksError> {
     let app = app_of(db, app_id).await?;
-    if !caller.has_reach(db, &app).await {
+    if !caller.has_reach(&app).await {
         return Err(ChecksError::NotFound);
     }
     let build = build_of(db, app_id, build).await?;
@@ -100,7 +100,7 @@ pub(crate) async fn runner(
     let app = app_of(db, app_id).await?;
     let anywhere = checks(db, caller, &app, CheckEnvironment::Staging).await
         || checks(db, caller, &app, CheckEnvironment::Production).await
-        || caller.has_reach(db, &app).await;
+        || caller.has_reach(&app).await;
     if !anywhere {
         return Err(ChecksError::NotFound);
     }
@@ -117,7 +117,7 @@ pub(crate) async fn runner_in(
     app: &apps::Model,
     environment: CheckEnvironment,
 ) -> Result<(), ChecksError> {
-    if checks(db, caller, app, environment).await || caller.has_reach(db, app).await {
+    if checks(db, caller, app, environment).await || caller.has_reach(app).await {
         return Ok(());
     }
     Err(ChecksError::NotFound)

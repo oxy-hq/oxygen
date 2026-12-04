@@ -182,15 +182,7 @@ async fn log_environment(
     if environment == AppEnvironment::Production {
         return Ok(String::new());
     }
-    let db = establish_connection().await.map_err(|e| {
-        tracing::error!("db connect failed for the log environment check: {e}");
-        EnvironmentRefusal {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            code: "internal",
-            message: "the request could not be completed; retry shortly".to_string(),
-        }
-    })?;
-    if !may_open_non_production(&db, &outcome.caller, &outcome.app).await {
+    if !may_open_non_production(&outcome.caller, &outcome.app).await {
         return Err(EnvironmentRefusal {
             status: StatusCode::FORBIDDEN,
             code: "non_production_refused",
