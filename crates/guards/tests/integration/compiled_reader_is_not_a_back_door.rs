@@ -158,12 +158,6 @@ const ALLOWED: &[(&str, &str)] = &[
          `oxy_compile_runtime::ports`, depth stage C, 2026-11-27.)",
     ),
     (
-        "../app-core/src/pods/servability.rs",
-        "Decides whether a replica can serve a workspace's custom-app function \
-         locally or must relay it to the Factory. A placement decision, taken \
-         before there is a manager.",
-    ),
-    (
         "../api-workspace-health/src/compiled_config.rs",
         "Workspace health's `CompiledConfigReader` adapter. The smoke config \
          resolution reads the compiled config BEFORE building a workspace \
@@ -591,5 +585,25 @@ fn the_resolver_shares_the_one_validity_cache() {
         !mentions_compiled_reader(&home),
         "`oxy_compile::servability` should not name `compiled_reader`: it was \
          `../app-core/src/revision_pin.rs`, whose allowlist entry went with the move"
+    );
+    // The pod servability rule (`servability()`, a custom-app function's
+    // placement, taken before there is a manager) left the walk the same way
+    // in domain S2-f3, out of `../app-core/src/pods/servability.rs`, whose
+    // allowlist entry went with it. Its one revision read is the placement
+    // question through the port; a second would be a read past `ConfigManager`.
+    let pods = crate::guards_root().join("../oxy-compile/src/pod_servability.rs");
+    let pods =
+        std::fs::read_to_string(&pods).unwrap_or_else(|e| panic!("read {}: {e}", pods.display()));
+    assert_eq!(
+        pods.matches(".resolve_request_revision(").count(),
+        1,
+        "`oxy_compile::pod_servability` reads one revision, `servability()`'s, \
+         through the `CompiledRevisions` port"
+    );
+    assert!(
+        !pods.contains("compiled_reader::")
+            && !pods.contains(".resolve_workspace_config")
+            && !pods.contains(".resolve_request_revision_for_workspace("),
+        "`oxy_compile::pod_servability` should read nothing past its placement question"
     );
 }

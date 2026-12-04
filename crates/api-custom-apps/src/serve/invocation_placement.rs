@@ -45,7 +45,7 @@ use futures::future::BoxFuture;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use oxy_app_core::pods::servability::{self, Servability};
+use oxy_compile::pod_servability::{self as servability, Servability};
 
 use super::function_relay::FunctionRelay;
 

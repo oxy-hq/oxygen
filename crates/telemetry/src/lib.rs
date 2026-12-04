@@ -430,3 +430,5 @@ mod tests {
 mod sentry_filter_s1_6b_pins_tests;
 #[cfg(test)]
 mod sentry_filter_s1_6c_pins_tests;
+#[cfg(test)]
+mod sentry_filter_s2_f3_pins_tests;

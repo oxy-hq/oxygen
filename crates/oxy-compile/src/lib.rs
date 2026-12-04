@@ -73,6 +73,7 @@ pub mod eval_tests;
 pub mod lazy_compile;
 pub mod manifest;
 pub mod outcome;
+pub mod pod_servability;
 /// The part of a GitHub `push` delivery compile reads (domain wave S6).
 pub mod push;
 /// A compile a person asks for, and the [`CompileCommands`] port (domain wave S6).

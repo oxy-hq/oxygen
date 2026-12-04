@@ -18,7 +18,7 @@ use oxy::config::DiskSlot;
 use oxy_airlayer_compat::engine::promotions::Promotions;
 use uuid::Uuid;
 
-use oxy_app_core::pods::servability;
+use super::working_copy;
 use oxy_workspace_request::refusal::{ErrorResponse, semantic_err};
 use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 use oxy_world_model::graph::CachedEngine;
@@ -155,7 +155,7 @@ pub(super) fn refuse_databases_this_pod_cannot_open<'a, S: DiskSlot>(
         return Ok(());
     }
     let databases = workspace_manager.config_manager.list_databases();
-    match servability::first_needing_working_copy(&databases, datasources) {
+    match working_copy::first_needing_working_copy(&databases, datasources) {
         None => Ok(()),
         Some(name) => Err(semantic_err(
             StatusCode::CONFLICT,

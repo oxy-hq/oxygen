@@ -17,6 +17,7 @@
 mod handlers;
 mod source;
 mod warehouse;
+mod working_copy;
 
 pub use warehouse::WorkspaceWarehouse;
 

@@ -1,31 +1,17 @@
-//! What a pod with no working copy can do with a workspace, and which
-//! database a query would need the working copy for.
+//! Which database a query would need a workspace's working copy for
+//! ([`first_needing_working_copy`]): the world model names it rather than
+//! report it as empty. A database is *reachable from anywhere* when it can be
+//! queried without the working copy: a remote warehouse, a DuckDB with a
+//! compiler-made S3 mirror or a DuckLake, a key held in a secret. A raw local
+//! DuckDB or a key file lives in the checkout, and only a pod holding it can
+//! query it.
 //!
-//! **The rule: a database is never a property of the whole workspace.** A
-//! compiled workspace is served by any pod, whatever its databases are. A
-//! database this pod cannot open fails the queries that name it, and only
-//! those, and says which database it is. It never routes a request elsewhere
-//! and never refuses one that does not query it. INC-174 and INC-175 broke
-//! that rule: one file DuckDB in a workspace's config (compiled before the
-//! compile gate refused them, 2026-10-29) sent every custom-app function call
-//! on the workspace to the Factory, and with the Factory at zero replicas
-//! every one answered 503, though none of them read that database.
-//! [`Servability`] has no variant for a database, so nothing can bring that
-//! back without changing this type.
-//!
-//! A database is *reachable from anywhere* when it can be queried without the
-//! working copy: a remote warehouse, a DuckDB with a compiler-made S3 mirror
-//! or a DuckLake, a key held in a secret. A raw local DuckDB or a key file
-//! lives in the checkout, and only a pod holding it can query it.
-//! [`first_needing_working_copy`] names such a database for a caller about to
-//! query it (the world model, which would otherwise report it as empty).
-//!
-//! Callers of [`servability`]: `invocation_placement` (in
-//! `oxy-api-custom-apps`), which refuses or replays a custom-app function call
-//! only when nothing is compiled.
+//! It names a database for a query about to read it, and nothing else: whether
+//! a pod can serve the whole workspace is `oxy_compile::pod_servability`'s,
+//! which has no variant for a database (INC-174, INC-175). Here, beside its one
+//! caller, since domain S2-f3; `oxy-app-core`'s `pods::servability` before.
 
 use oxy_config::model::{Database, DatabaseType, DuckDBOptions, SnowflakeAuthType};
-use uuid::Uuid;
 
 /// True when querying `db` needs no workspace working copy on the serving node.
 /// Exhaustive over `DatabaseType` (no wildcard) so a new database kind forces an
@@ -90,39 +76,6 @@ pub fn first_needing_working_copy<'a>(
         .filter(|db| every || named.contains(db.name.as_str()))
         .find(|db| !database_is_serve_safe(db))
         .map(|db| db.name.clone())
-}
-
-/// What a pod with no working copy can do with a workspace.
-///
-/// There is deliberately no variant for "a database in the config is a file
-/// in the working copy". A compiled workspace is served by any pod whatever
-/// its databases hold; a query against one this pod cannot open fails by
-/// itself, naming the database. Answering for the whole workspace from one
-/// database is what INC-174 and INC-175 were.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Servability {
-    /// A compiled revision this request can pin: any pod serves it.
-    Anywhere,
-    /// Nothing promoted, or nothing pinnable just now: the only `config.yml`
-    /// is the working copy's. A compile changes that.
-    NotCompiled,
-}
-
-/// Whether a pod with no working copy can serve `workspace_id`.
-///
-/// Reads the revision a request would be pinned to
-/// (`compiled_reader::resolve_request_revision`, last-known-good walk and the
-/// "its config deserialises" check included), so it judges the revision the
-/// caller is about to build from. The read goes through the
-/// `CompiledRevisions` port the caller holds (domain S2-f).
-pub async fn servability(
-    revisions: &dyn oxy_compile::CompiledRevisions,
-    workspace_id: Uuid,
-) -> Servability {
-    match revisions.resolve_request_revision(workspace_id, None).await {
-        Some(_) => Servability::Anywhere,
-        None => Servability::NotCompiled,
-    }
 }
 
 #[cfg(test)]
