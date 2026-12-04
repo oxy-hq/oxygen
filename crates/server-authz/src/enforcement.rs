@@ -8,7 +8,7 @@
 //! answer exactly what the direct call answers. Nothing is decided here.
 //!
 //! The host builds it once ([`enforcer`]) and keeps it on `AppState`
-//! (`oxy_app_core::app_state::AppState::authz`).
+//! (`oxy_server::app_state::AppState::authz`, `oxy-server`'s since domain S1-6c).
 
 use std::sync::Arc;
 

@@ -7,7 +7,7 @@
 //! and those now take the port as a required value:
 //!
 //! - an extractor (`FromRequestParts<S>`) from router state, through
-//!   `PlatformDatabase: FromRef<S>` (`oxy_app_core::AppState::platform_db`);
+//!   `PlatformDatabase: FromRef<S>` (`oxy_server::app_state::AppState::platform_db`);
 //! - a middleware from the state `from_fn_with_state` mounts it with.
 //!
 //! So a guard cannot run without one: a router that does not hand it the port
