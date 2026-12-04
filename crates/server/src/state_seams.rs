@@ -116,13 +116,12 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
     admin_nests: &[previews_admin_nests],
 };
 
-/// `oxy-api-metric-monitoring`'s state: the compile ports and the DuckDB pool
-/// its extractors take, from `AppState`, and the runtime's `RunQueue` adapter
+/// `oxy-api-metric-monitoring`'s state: the metric-executor port over the
+/// compile ports and the DuckDB pool, from `AppState`, and the runtime's `RunQueue` adapter
 /// a manual scan queues its Insights delivery through (domain R2), which only
 /// this root names.
 fn metric_monitoring_state(state: &AppState) -> oxy_api_metric_monitoring::MetricMonitoringState {
     oxy_api_metric_monitoring::MetricMonitoringState {
-        compile_host: CompileHost::from_ref(state),
         executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
             CompileHost::from_ref(state),
             state.local_duckdb,

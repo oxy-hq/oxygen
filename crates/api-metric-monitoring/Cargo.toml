@@ -16,9 +16,6 @@ edition.workspace = true
 # (domain S3-2).
 oxy-workspace-request = { workspace = true }
 # The rollup short-circuit and the instance-scope rule (domain S3-2).
-# `CompileHost`, the surface state's compile ports. No handler reads them since
-# domain S7-3b(iv) took oxy's `ScanInputs` out; a follow-up drops the field.
-oxy-compile = { workspace = true }
 # No oxy-app dependency (decompose R1, 2026-11-23): the platform runtime comes
 # from the crates that hold it, and oxy-app never depends on this crate.
 oxy-app-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam
@@ -68,6 +65,9 @@ oxy-tenancy = { workspace = true }
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 oxy = { workspace = true }
 agentic-connector = { workspace = true, features = ["duckdb"] }
+# `CompileHost`, which the tests' `#[path]`-included `oxy-server` adapter
+# (`workspace_metric_executors.rs`) names; the surface itself no longer does.
+oxy-compile = { workspace = true }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test

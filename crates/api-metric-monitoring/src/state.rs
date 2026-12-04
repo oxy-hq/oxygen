@@ -5,18 +5,12 @@
 use std::sync::Arc;
 
 use axum::extract::FromRef;
-use oxy_compile::CompileHost;
 use oxy_metric_monitoring::notify::DeliveryQueue;
 use oxy_workspace_request::WorkspaceMetricExecutors;
 
 /// What the metric tree and the anomaly inbox take from router state.
 #[derive(Clone)]
 pub struct MetricMonitoringState {
-    /// The compile ports (`AppState::compile_host`). No handler reads them
-    /// since domain S7-3b(iv): the handlers take the port
-    /// `WorkspaceManagerReadOnly`, not oxy's `ScanInputs`, which carried them.
-    /// A follow-up drops the field with its `oxy-server` mount.
-    pub compile_host: CompileHost,
     /// The metric-executor port the metric tree and the anomaly handlers
     /// resolve their scan and build their runner and executors through
     /// (domain S3-2; `oxy-server`'s adapter over the workspace runtime).
@@ -25,12 +19,6 @@ pub struct MetricMonitoringState {
     /// `RunQueue` port (domain R2). `oxy-server` hands in the runtime's
     /// adapter; this crate never names it.
     pub run_queue: Arc<DeliveryQueue>,
-}
-
-impl FromRef<MetricMonitoringState> for CompileHost {
-    fn from_ref(state: &MetricMonitoringState) -> Self {
-        state.compile_host.clone()
-    }
 }
 
 impl FromRef<MetricMonitoringState> for Arc<dyn WorkspaceMetricExecutors> {

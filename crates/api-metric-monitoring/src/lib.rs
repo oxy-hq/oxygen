@@ -220,7 +220,6 @@ mod tests {
     /// `AppState` at the mount.
     fn test_state() -> MetricMonitoringState {
         MetricMonitoringState {
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::workspace_ports::local_duckdb(),
