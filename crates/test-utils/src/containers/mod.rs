@@ -47,6 +47,7 @@ use crate::migration::AdvisoryLock;
 
 mod databases;
 use databases::{create_marked_database, database_exists, ensure_template, sweep_stale_databases};
+pub use databases::{mark_database, marked_within, now_unix};
 
 /// Image tag for the test Postgres. Part of the container's name, so bumping it
 /// starts a new container rather than reusing one on the old version.

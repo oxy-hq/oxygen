@@ -401,6 +401,8 @@ async fn create_test_database(admin_url: &str, db_name: &str, schema: Schema) ->
     if !cloned {
         let _ = exec(&lock.0, &format!("CREATE DATABASE \"{db_name}\"")).await;
     }
+    // Marked under the lock every sweep takes, so no sweep sees it unmarked.
+    let _ = oxy_test_utils::containers::mark_database(&lock.0, db_name).await;
     lock.release().await;
     cloned
 }
@@ -412,6 +414,7 @@ async fn create_plain_database(admin_url: &str, db_name: &str) {
     exec(&admin, &format!("CREATE DATABASE \"{db_name}\""))
         .await
         .expect("create per-test database");
+    let _ = oxy_test_utils::containers::mark_database(&admin, db_name).await;
 }
 
 /// Builds this run's template for `schema` if it isn't there yet, and returns
@@ -431,6 +434,10 @@ async fn ensure_template(lock: &TemplateLock, admin_url: &str, schema: Schema) -
     // First test of the run to get here: clear out what earlier runs left in a
     // reused container. Databases are cheap to make and never collected, so
     // without this a long-lived container accumulates one per DB test forever.
+    // Another run's databases younger than their window (an hour for a
+    // per-test one, `STALE_AFTER` for a template) are left for a later sweep,
+    // since that run may still be live; so a reused container holds at most
+    // an hour of finished runs' per-test clones.
     drop_stale_databases(&lock.0, &short).await;
 
     // Build under a scratch name and rename on success. The rename is the
@@ -445,6 +452,8 @@ async fn ensure_template(lock: &TemplateLock, admin_url: &str, schema: Schema) -
     exec(&lock.0, &format!("CREATE DATABASE \"{scratch}\""))
         .await
         .ok()?;
+    // The rename keeps the mark, so the template is a live run's too.
+    let _ = oxy_test_utils::containers::mark_database(&lock.0, &scratch).await;
 
     let scratch_url = swap_database(admin_url, &scratch);
     let db = Database::connect(&scratch_url).await.ok()?;
@@ -463,7 +472,19 @@ async fn ensure_template(lock: &TemplateLock, admin_url: &str, schema: Schema) -
     Some(template)
 }
 
-/// Drops templates and per-test databases belonging to runs other than `keep`.
+/// How long another run's per-test database is presumed in use: the longest a
+/// single test runs. nextest here sets no `slow-timeout` (so no
+/// `terminate-after` bounds a test), and the longest crate runs take minutes,
+/// so an hour covers any one test with a wide margin while still letting the
+/// next run reclaim a finished run's clones. Templates keep `STALE_AFTER`.
+const PER_TEST_DB_LIVE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Drops templates and per-test databases belonging to runs other than `keep`,
+/// except another run's still inside its window
+/// (`oxy_test_utils::containers::marked_within`): every database made here is
+/// marked at creation, so a concurrent run's live databases are left alone.
+/// A per-test database's window is [`PER_TEST_DB_LIVE`]; a template's, the
+/// whole-run `STALE_AFTER`.
 ///
 /// The exclusion is a *containment* test, not a suffix test. It used to be
 /// `NOT LIKE '%{keep}'`, which happened to work for template names (they end in
@@ -474,8 +495,10 @@ async fn ensure_template(lock: &TemplateLock, admin_url: &str, schema: Schema) -
 /// databases. Connected ones survive — Postgres refuses to drop them — but
 /// `create_test_database` releases the advisory lock before `fresh_db` connects,
 /// and a database caught in that window was dropped out from under its test
-/// (`database "oxytest_…" does not exist`). Same window for a second concurrent
-/// nextest run against a reused container.
+/// (`database "oxytest_…" does not exist`). A second concurrent nextest run
+/// against the same Postgres had it worse: its databases carry another tag, so
+/// this sweep dropped every one not connected at that moment — a warehouse
+/// database a test made and let go of first. The creation mark closes that.
 async fn drop_stale_databases(admin: &DatabaseConnection, keep: &str) {
     // `_` is a single-character wildcard in LIKE, so an unescaped `csr_%` also
     // matches `csrXanything`. This is a DROP DATABASE loop against whatever
@@ -488,9 +511,11 @@ async fn drop_stale_databases(admin: &DatabaseConnection, keep: &str) {
         .collect();
     patterns.push("datname LIKE 'oxytpl\\_%'".to_string());
     let sql = format!(
-        "SELECT datname FROM pg_database WHERE ({}) AND datname NOT LIKE '%{keep}%'",
+        "SELECT datname, shobj_description(oid, 'pg_database') AS note FROM pg_database \
+         WHERE ({}) AND datname NOT LIKE '%{keep}%'",
         patterns.join(" OR ")
     );
+    let now = oxy_test_utils::containers::now_unix();
 
     let Ok(rows) = admin
         .query_all_raw(sea_orm::Statement::from_string(
@@ -505,6 +530,20 @@ async fn drop_stale_databases(admin: &DatabaseConnection, keep: &str) {
         let Ok(name) = row.try_get::<String>("", "datname") else {
             continue;
         };
+        // Another run's database still inside its window: that run may be
+        // live (two worktrees' runs share one Postgres on the build box), and
+        // dropping it would take the database out from under its test. A
+        // template is used for a whole run, a per-test database only for its
+        // test, so each gets its own window. Older, or unmarked, is swept.
+        let note = row.try_get::<Option<String>>("", "note").ok().flatten();
+        let window = if name.starts_with("oxytpl_") {
+            oxy_test_utils::containers::STALE_AFTER
+        } else {
+            PER_TEST_DB_LIVE
+        };
+        if oxy_test_utils::containers::marked_within(note.as_deref(), now, window) {
+            continue;
+        }
         // Best effort: another run may hold connections to its own databases.
         let _ = exec(admin, &format!("DROP DATABASE IF EXISTS \"{name}\"")).await;
     }

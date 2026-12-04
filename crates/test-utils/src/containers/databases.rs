@@ -110,6 +110,34 @@ pub(super) async fn create_marked_database(
     .unwrap_or_else(|e| panic!("mark test database {name}: {e}"));
 }
 
+/// Marks `name` as a test database created now: the comment [`marked_within`]
+/// and the sweep below read. The harness's per-test databases carry it too, so
+/// its own sweep can tell a live run's database from litter.
+pub async fn mark_database(admin: &DatabaseConnection, name: &str) -> Result<(), sea_orm::DbErr> {
+    let marker = format!("{DB_MARKER}{}", unix_now());
+    exec(
+        admin,
+        &format!("COMMENT ON DATABASE \"{name}\" IS '{marker}'"),
+    )
+    .await
+}
+
+/// Whether a database whose comment is `note` was marked no more than `window`
+/// before `now` (unix seconds): a database a run may still be using, which no
+/// sweep may drop. An unmarked database, or one marked longer ago, is not. The
+/// window is the caller's: the longest a database of that kind stays in use.
+pub fn marked_within(note: Option<&str>, now: u64, window: Duration) -> bool {
+    let cutoff = now.saturating_sub(window.as_secs());
+    note.and_then(|n| n.strip_prefix(DB_MARKER))
+        .and_then(|s| s.parse::<u64>().ok())
+        .is_some_and(|created| created >= cutoff)
+}
+
+/// Seconds since the epoch, as the marks record it.
+pub fn now_unix() -> u64 {
+    unix_now()
+}
+
 /// Drops every marked database older than [`STALE_AFTER`]. Best effort: a
 /// database something is still connected to survives until a later sweep.
 pub(super) async fn sweep_stale_databases(admin: &DatabaseConnection) {
@@ -227,6 +255,39 @@ pub(super) fn unix_now() -> u64 {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_database_is_live_only_within_its_window() {
+        use super::{DB_MARKER, marked_within};
+        use crate::containers::STALE_AFTER;
+        use std::time::Duration;
+        let now = 1_800_000_000;
+        let mark = |t: u64| format!("{DB_MARKER}{t}");
+        // Two windows: a per-test database's (an hour) and a template's.
+        let per_test = Duration::from_secs(60 * 60);
+        for window in [per_test, STALE_AFTER] {
+            let w = window.as_secs();
+            // Just created, and at the very edge of the window: in use.
+            assert!(marked_within(Some(&mark(now)), now, window));
+            assert!(marked_within(Some(&mark(now - w)), now, window));
+            // Past it: litter.
+            assert!(!marked_within(Some(&mark(now - w - 1)), now, window));
+            // Unmarked, another comment, or a mark that does not parse: not
+            // ours to protect.
+            assert!(!marked_within(None, now, window));
+            assert!(!marked_within(Some("a note somebody wrote"), now, window));
+            assert!(!marked_within(
+                Some(&format!("{DB_MARKER}soon")),
+                now,
+                window
+            ));
+        }
+        // A per-test database two hours old is litter; a template that age is
+        // still a run's.
+        let two_hours_ago = mark(now - 2 * 60 * 60);
+        assert!(!marked_within(Some(&two_hours_ago), now, per_test));
+        assert!(marked_within(Some(&two_hours_ago), now, STALE_AFTER));
+    }
     use super::*;
     use crate::containers::{connect, server_url};
 
