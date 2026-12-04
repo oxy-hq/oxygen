@@ -47,6 +47,8 @@ scripts/crabbox/demo.sh --video <slug> /admin  # screenshots and a recording of 
 scripts/crabbox/down.sh <slug>                # stop it; everything on the box is lost
 ```
 
+Every box has headless Chromium (`$BROWSER`, about 15 to 17 s more per lease): the skill's "Browser on the box" shows how to screenshot the running app.
+
 Open the app at `http://crabbox-<slug>.tailnet.oxy.tech:3000/dev-login?as=staff`. Run cargo on the box
 only through `cargo.sh`; bare `cargo` rebuilds everything.
 

@@ -3,6 +3,9 @@
 provider: aws
 target: linux
 architecture: arm64
+# A browser on every box (Crabbox's `browser` capability, chosen at lease time): on Ubuntu arm64 it is the
+# Chromium snap, about 15 to 17 s more per lease (measured 2026-12-04). See the skill, "Browser on the box".
+browser: true
 # 16 vCPU (c9gd.4xlarge), with m9gd.2xlarge (8 vCPU) as the fallback (lib.sh, CRABBOX_SERVER_TYPES). The
 # box rjust shares between 4 or 5 agents is CPU-bound: on 2026-12-03 builds waited 2 to 8.5 minutes for a
 # build slot on 8 vCPUs. A 16 vCPU box runs 3 slots (scripts/crabbox/shared-box.sh, "BUILD SLOTS"). The

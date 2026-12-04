@@ -188,7 +188,22 @@ Crabbox's generic `crabbox` skill and `crabbox init` assume a coordinator that c
 | `--allow-env`, `--env-from-profile`, `--env-helper` with anything secret | No credential goes to the box |
 | `crabbox cache stats`, `cache warm`, `cache purge` | In 0.84.0 they connect to the box's public address, not the private network: on 2026-12-04 they waited 68 s and failed, even from the laptop that had just leased the box. With `--reclaim` they first move the lease's claim to the current checkout. Nothing on a box needs them ("Known limits") |
 | `--cache-volume`, `cache.volumes` | The AWS provider has no cache volumes: nothing but the S3 build cache outlives a box |
-| desktop, `vnc`, `screenshot`, `job run`, `--profile` | Not set up here |
+| desktop, `vnc`, `screenshot`, `job run`, `--profile`, `--code` | Not set up here. The `browser` capability is on, and only that one |
+
+## Browser on the box
+
+`.crabbox.yaml` has `browser: true`, so every box gets Chromium (Crabbox's `browser` capability, which is chosen when the box is leased; a box leased without it cannot gain it). On Ubuntu 26.04 arm64, Google Chrome is not published, so Crabbox installs the Chromium snap (158.0.8127.88 on 2026-12-04): about 15 to 17 s more per lease (warmup 106 s and 108 s against 91 s: two leases with it, one without, on `m9gd.2xlarge`). It is headless only: there is no display.
+
+`/var/lib/crabbox/browser.env` sets `BROWSER` and `CHROME_BIN` to the wrapper `/usr/local/bin/crabbox-browser`. The snap cannot write to hidden directories, so give it a profile and an output file under `$HOME`, not under the workdir or `~/.cache`. A screenshot of the signed-in app, brought back to the laptop:
+
+```bash
+crabbox run --id <slug> --no-hydrate --no-sync --download '/home/crabbox/shot.png=shot.png' --shell '
+  . /var/lib/crabbox/browser.env; export CRABBOX_BROWSER_PROFILE=$HOME/browser-profile
+  "$BROWSER" --headless --no-sandbox --disable-gpu --hide-scrollbars --window-size=1440,900 \
+    --virtual-time-budget=15000 --screenshot=$HOME/shot.png "http://127.0.0.1:3000/dev-login?as=staff"'
+```
+
+`/dev-login?as=staff` signs in and lands on the home page. The app must be running (`up.sh <slug>`, not `--no-app`).
 
 ## The coordinator
 
