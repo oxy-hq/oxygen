@@ -19,17 +19,18 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use oxy_config::artifacts::{
-    AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments, EvalTest,
+    AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments,
+    EvalTest, EvalTests, PipelineEntry, SimulationEntry,
 };
 use oxy_config::model::Config;
 use oxy_config::scan_dir::{MaterialisedContext, MaterialisedMonitorConfig, ScanDir};
 use oxy_config::test_config::TestFileConfig;
 use oxy_config::workspace_origin::Origin;
 use oxy_config::workspace_source::{
-    CompiledDefinitions, DiskProbe, IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace,
-    OpenWorkspaceError, OpenedWorkspace, WorkingCopyPath, WorkingCopyPathError, WorkingCopySource,
-    WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener, WorkspaceScan, WorkspaceSecretWrites,
-    WorkspaceSecrets, WorkspaceSource,
+    CompiledDefinitions, DiskProbe, IfStoreUnavailable, OpenConfig, OpenReadOnly, OpenSecrets,
+    OpenWorkspace, OpenWorkspaceError, OpenedWorkspace, WorkingCopyPath, WorkingCopyPathError,
+    WorkingCopySource, WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener, WorkspaceScan,
+    WorkspaceSecretWrites, WorkspaceSecrets, WorkspaceSource,
 };
 use oxy_shared::errors::OxyError;
 use oxy_shared::secret_resolver::{SecretResolver, SecretWriter};
@@ -37,7 +38,7 @@ use uuid::Uuid;
 
 use super::builder::WorkspaceBuilder;
 use super::manager::WorkspaceManager;
-use crate::config::{DiskSlot, ReadOnly, WorkingCopy, scan};
+use crate::config::{DiskSlot, WorkingCopy, scan};
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_platform::secrets::store::SecretsManager;
 
@@ -115,6 +116,29 @@ impl<S: DiskSlot + Send + Sync> CompiledDefinitions for WorkspaceManager<S> {
         self.config_manager.eval_test(file_path).await
     }
 
+    async fn list_analytics_agents(&self) -> Result<Vec<AgentEntry>, ArtifactError> {
+        self.config_manager.list_analytics_agents().await
+    }
+
+    async fn list_pipelines(&self) -> Result<Vec<PipelineEntry>, ArtifactError> {
+        self.config_manager.list_pipelines().await
+    }
+
+    async fn list_simulations(&self) -> Result<Vec<SimulationEntry>, ArtifactError> {
+        self.config_manager.list_simulations().await
+    }
+
+    async fn simulation_definition(
+        &self,
+        name: &str,
+    ) -> Result<Option<serde_json::Value>, ArtifactError> {
+        self.config_manager.simulation_definition(name).await
+    }
+
+    async fn list_eval_tests(&self) -> Result<EvalTests, ArtifactError> {
+        self.config_manager.list_eval_tests().await
+    }
+
     async fn promoted_semantic_entities(
         &self,
     ) -> Result<(Vec<CompiledArtifact>, Vec<CompiledArtifact>), ArtifactError> {
@@ -169,6 +193,10 @@ impl<S: DiskSlot> DiskProbe for WorkspaceManager<S> {
         self.config_manager.results_dir()
     }
 
+    fn charts_dir(&self) -> PathBuf {
+        self.config_manager.charts_dir()
+    }
+
     async fn try_resolve_file(&self, file_ref: &str) -> Result<String, OxyError> {
         S::try_resolve_file_in(&self.config_manager, file_ref).await
     }
@@ -206,6 +234,10 @@ impl WorkingCopySource for WorkspaceManager<WorkingCopy> {
 
     async fn resolve_test(&self, test_ref: &str) -> Result<TestFileConfig, OxyError> {
         self.config_manager.resolve_test(test_ref).await
+    }
+
+    async fn list_tests(&self) -> Result<Vec<PathBuf>, OxyError> {
+        self.config_manager.list_tests().await
     }
 
     fn into_read_only(&self) -> Arc<dyn WorkspaceSource> {
@@ -255,6 +287,38 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
             manager,
             secret_store_error,
         }))
+    }
+
+    async fn open_read_only(
+        &self,
+        request: OpenReadOnly<'_>,
+    ) -> Result<Arc<dyn WorkspaceSource>, OpenWorkspaceError> {
+        let builder = WorkspaceBuilder::new(request.workspace_id)
+            .without_working_copy(
+                request.workspace_path,
+                request.revision_id,
+                request.on_missing,
+            )
+            .await
+            .map_err(OpenWorkspaceError::Config)?;
+        let (secrets, store_error) = open_secrets(request.workspace_id, request.secrets)?;
+        // The read-only source has no `secret_store_error` to carry it, so the
+        // fallback is logged here, as every `open_working_copy` caller logs it:
+        // an environment-only store means missing LLM or warehouse keys, and
+        // this line is what explains them.
+        if let Some(error) = store_error {
+            tracing::warn!(
+                workspace_id = %request.workspace_id,
+                error = %error,
+                "read-only open: no DB secrets manager; secrets resolve from the environment only"
+            );
+        }
+        let manager = builder
+            .with_secrets_manager(secrets)
+            .build()
+            .await
+            .map_err(OpenWorkspaceError::Build)?;
+        Ok(Arc::new(manager))
     }
 
     async fn working_copy_path(
@@ -337,12 +401,11 @@ impl OpenedWorkspace for OxyOpenedWorkspace {
     /// files (`workspace_fs_probe`), so a fleet replica never hands a
     /// `WorkspaceManager<WorkingCopy>` to a handler.
     fn install(self: Box<Self>, extensions: &mut http::Extensions) {
-        let manager = self.manager;
-        let read_only: WorkspaceManager<ReadOnly> = manager.clone().into_read_only();
-        extensions.insert(read_only);
-        if oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
-            extensions.insert(manager);
-        }
+        super::extract::publish_manager(
+            extensions,
+            self.manager,
+            oxy_shared::workspace_fs_probe::process_owns_workspace_files(),
+        );
     }
 }
 
@@ -351,6 +414,7 @@ mod tests {
     //! The impls are compile-time facts; these keep them from going missing.
 
     use super::*;
+    use crate::config::ReadOnly;
 
     fn source<T: WorkspaceSource + ?Sized>() {}
     fn working_copy<T: WorkingCopySource + ?Sized>() {}
@@ -441,36 +505,95 @@ mod tests {
     #[tokio::test]
     #[serial_test::serial]
     async fn install_publishes_the_working_copy_only_on_a_process_that_owns_files() {
-        let dir = tempfile::tempdir().expect("tempdir");
+        use super::super::extract::{WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy};
+        use axum::extract::FromRequestParts;
 
-        let replica = {
-            let _flag = OwnsFiles::set(false);
-            let mut ext = http::Extensions::new();
-            opened(dir.path()).await.install(&mut ext);
-            ext
+        /// The state of a route declared `IdeOnly`, as the working-copy
+        /// extractor requires.
+        struct IdeOnlyRoute;
+        impl oxy_shared::fleet_role::IdeRouterState for IdeOnlyRoute {}
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        // What `install` leaves, read back the only way the key allows since
+        // domain S7-3a: through the extractors.
+        let installed = |owns: bool| {
+            let dir = dir.path().to_path_buf();
+            async move {
+                let _flag = OwnsFiles::set(owns);
+                let mut parts = http::Request::builder()
+                    .body(())
+                    .expect("request")
+                    .into_parts()
+                    .0;
+                opened(&dir).await.install(&mut parts.extensions);
+                parts
+            }
         };
+
+        let mut replica = installed(false).await;
         assert!(
-            replica.get::<WorkspaceManager<ReadOnly>>().is_some(),
+            WorkspaceManagerReadOnly::from_request_parts(&mut replica, &())
+                .await
+                .is_ok(),
             "a diskless replica still serves read-only handlers"
         );
         assert!(
-            replica.get::<WorkspaceManager<WorkingCopy>>().is_none(),
+            WorkspaceManagerWorkingCopy::from_request_parts(&mut replica, &IdeOnlyRoute)
+                .await
+                .is_err(),
             "a diskless replica must not hand out a working copy"
         );
-
-        let ide = {
-            let _flag = OwnsFiles::set(true);
-            let mut ext = http::Extensions::new();
-            opened(dir.path()).await.install(&mut ext);
-            ext
-        };
+        // The port values (domain S7-3a) follow the same gate.
         assert!(
-            ide.get::<WorkspaceManager<ReadOnly>>().is_some(),
+            oxy_config::workspace_request_values::read_only(&replica.extensions).is_some(),
+            "a diskless replica publishes the read-only port value"
+        );
+        assert!(
+            oxy_config::workspace_request_values::working_copy(&replica.extensions).is_none(),
+            "a diskless replica must not publish a working-copy port value"
+        );
+
+        let mut ide = installed(true).await;
+        assert!(
+            WorkspaceManagerReadOnly::from_request_parts(&mut ide, &())
+                .await
+                .is_ok(),
             "a process that owns its files publishes the read-only manager too"
         );
         assert!(
-            ide.get::<WorkspaceManager<WorkingCopy>>().is_some(),
+            WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
+                .await
+                .is_ok(),
             "a process that owns its files publishes the working copy"
         );
+        assert!(
+            oxy_config::workspace_request_values::read_only(&ide.extensions).is_some()
+                && oxy_config::workspace_request_values::working_copy(&ide.extensions).is_some(),
+            "a process that owns its files publishes both port values"
+        );
+    }
+
+    /// `open_read_only` opens the workspace with no working-copy requirement:
+    /// the source reads the config, and on a node that holds the files it
+    /// still knows where they are (as `without_working_copy` does), but it is
+    /// a `dyn WorkspaceSource`, never a working copy.
+    #[tokio::test]
+    async fn open_read_only_opens_the_config_without_the_requirement() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
+            .expect("write config");
+        let workspace_id = Uuid::new_v4();
+        let source = OxyWorkspaceOpener
+            .open_read_only(OpenReadOnly {
+                workspace_id,
+                workspace_path: dir.path(),
+                revision_id: None,
+                on_missing: crate::config::OnMissing::Empty,
+                secrets: OpenSecrets::Environment,
+            })
+            .await
+            .expect("opens");
+        assert_eq!(source.workspace_id(), workspace_id);
+        assert!(source.config().models.is_empty());
     }
 }

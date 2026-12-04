@@ -6,8 +6,6 @@ use axum::response::IntoResponse;
 // beside the middleware that publishes the extensions they read.
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::extract::{WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy};
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{ReadOnly, WorkingCopy};
 
 /// A stale label is a conflict with the workspace's state; a value that is not
 /// a label at all is still a bad request. (Moved from
@@ -55,45 +53,181 @@ fn every_context_middleware_publishes_both_managers() {
         middleware.contains("opened.install(request.extensions_mut())"),
         "workspace_context.rs must publish the managers through the opener's install"
     );
-    for (name, src) in [
-        (
-            "oxy::adapters::workspace::source (the opener's install)",
-            include_str!("../../../core/src/adapters/workspace/source.rs"),
-        ),
-        (
-            "local_context.rs",
-            include_str!("../../../server/src/router/middlewares/local_context.rs"),
-        ),
+    // Since domain S7-3a both publishers go through one function,
+    // `oxy::adapters::workspace::publish_manager`: the opener's `install`
+    // calls it with the process's file ownership, `local_context` with `true`
+    // (local mode owns its files). What it publishes is driven at runtime by
+    // `publish_manager_resolves_both_extractor_families`; this keeps both
+    // callers on it, and its body publishing both capabilities both ways.
+    let source = include_str!("../../../core/src/adapters/workspace/source.rs");
+    let source = &source[..source.find("#[cfg(test)]").unwrap_or(source.len())];
+    let install = &source[source.find("fn install(").expect("the opener's install")..];
+    let install = &install[..install.find("\n    }\n").unwrap_or(install.len())];
+    assert!(
+        install.contains("publish_manager("),
+        "the opener's install must publish through `publish_manager`"
+    );
+    let local = include_str!("../../../server/src/router/middlewares/local_context.rs");
+    let local = &local[..local.find("#[cfg(test)]").unwrap_or(local.len())];
+    assert!(
+        local.contains("publish_manager(request.extensions_mut(), workspace_manager, true)"),
+        "local_context.rs must publish through `publish_manager`, owning its files"
+    );
+    // `publish_manager` sits in `extract.rs` beside the private key it
+    // inserts (`PublishedManager`), which is what confines publishing to it.
+    let extract = include_str!("../../../core/src/adapters/workspace/extract.rs");
+    let extract = &extract[..extract.find("#[cfg(test)]").unwrap_or(extract.len())];
+    let publish = &extract[extract
+        .find("pub fn publish_manager(")
+        .expect("oxy's publish_manager")..];
+    let publish = &publish[..publish.find("\n}\n").unwrap_or(publish.len())];
+    for needle in [
+        ".insert(PublishedManager(manager))",
+        "into_read_only()",
+        ".insert(PublishedManager(read_only))",
+        "publish_read_only(",
+        "publish_working_copy(",
     ] {
-        let body = &src[..src.find("#[cfg(test)]").unwrap_or(src.len())];
-        // The install body only, for the opener: its file also downgrades a
-        // manager elsewhere (`WorkingCopySource::into_read_only`).
-        let body = body.find("fn install(").map_or(body, |at| &body[at..]);
         assert!(
-            body.contains(".insert(workspace_manager)") || body.contains(".insert(manager)"),
-            "{name} should publish the WorkingCopy manager"
-        );
-        assert!(
-            body.contains("into_read_only()"),
-            "{name} publishes a `WorkspaceManager<WorkingCopy>` but no \
-             `ReadOnly` one. The read-only extractor reads its OWN \
-             extension rather than downgrading the disk one, so every \
-             handler taking `WorkspaceManagerReadOnly` gets a 503 on this \
-             surface — from the first request, with nothing in the type \
-             system to say so."
+            publish.contains(needle),
+            "`publish_manager` no longer contains `{needle}`. It must publish \
+             the read-only manager and the working copy, each as oxy's \
+             concrete manager and as the port value: the read-only extractor \
+             reads its OWN extension rather than downgrading the disk one, so \
+             a capability published one way and not the other 503s every \
+             handler on the other extractor family, from the first request."
         );
     }
 }
 
-/// The publish gate, which is the one change in this area that no compiler
-/// checks: `workspace_middleware` inserts the `WorkingCopy` extension only
-/// on a process that owns the files.
+/// Both publishers' one function, run: every extractor a handler can take
+/// resolves from what it publishes, in both extractor families (oxy's
+/// concrete one and, since domain S7-3a, `oxy_workspace_request`'s over the
+/// ports), and neither working-copy extractor resolves on a process that does
+/// not own its files.
+#[tokio::test]
+async fn publish_manager_resolves_both_extractor_families() {
+    use oxy_config::workspace_source::WorkspaceIdentity as _;
+    use oxy_workspace_request::workspace_manager as port;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    tokio::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
+        .await
+        .expect("write config");
+    let workspace_id = Uuid::new_v4();
+    let manager = WorkspaceBuilder::new(workspace_id)
+        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+        .await
+        .expect("builder")
+        .build()
+        .await
+        .expect("manager");
+    let parts = |owns_files: bool| {
+        let mut parts = axum::http::Request::builder()
+            .body(())
+            .expect("request")
+            .into_parts()
+            .0;
+        oxy::adapters::workspace::publish_manager(
+            &mut parts.extensions,
+            manager.clone(),
+            owns_files,
+        );
+        parts
+    };
+
+    let mut ide = parts(true);
+    assert!(
+        WorkspaceManagerReadOnly::from_request_parts(&mut ide, &())
+            .await
+            .is_ok()
+    );
+    assert!(
+        WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
+            .await
+            .is_ok()
+    );
+    assert!(
+        port::WorkspaceManagerReadOnly::from_request_parts(&mut ide, &())
+            .await
+            .is_ok()
+    );
+    let working_copy =
+        port::WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
+            .await
+            .ok()
+            .expect("a process that owns its files publishes the working-copy port value");
+    assert_eq!(working_copy.0.workspace_id(), workspace_id);
+
+    let mut replica = parts(false);
+    assert!(
+        WorkspaceManagerReadOnly::from_request_parts(&mut replica, &())
+            .await
+            .is_ok()
+    );
+    assert!(
+        port::WorkspaceManagerReadOnly::from_request_parts(&mut replica, &())
+            .await
+            .is_ok()
+    );
+    assert!(
+        WorkspaceManagerWorkingCopy::from_request_parts(&mut replica, &IdeOnlyRoute)
+            .await
+            .is_err()
+    );
+    assert!(
+        port::WorkspaceManagerWorkingCopy::from_request_parts(&mut replica, &IdeOnlyRoute)
+            .await
+            .is_err(),
+        "a diskless process must not hand out a working copy through the port either"
+    );
+}
+
+/// The 503 contract exists twice until S7-5 (`oxy`'s extractor rejection and
+/// `oxy_workspace_request`'s), and the frontend branches on it: the status,
+/// the body and all three headers must match, for both flavours.
+#[tokio::test]
+async fn both_missing_rejections_answer_the_same_503() {
+    async fn parts(
+        response: axum::response::Response,
+    ) -> (StatusCode, Vec<(String, String)>, Vec<u8>) {
+        let (head, body) = response.into_parts();
+        let mut headers: Vec<(String, String)> = head
+            .headers
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or_default().to_string()))
+            .collect();
+        headers.sort();
+        let body = axum::body::to_bytes(body, usize::MAX)
+            .await
+            .expect("body")
+            .to_vec();
+        (head.status, headers, body)
+    }
+    for needs_recompile in [Some(Uuid::new_v4()), None] {
+        let old = parts(
+            oxy::adapters::workspace::extract::WorkspaceManagerMissing { needs_recompile }
+                .into_response(),
+        )
+        .await;
+        let new = parts(
+            oxy_workspace_request::workspace_manager::WorkspaceManagerMissing { needs_recompile }
+                .into_response(),
+        )
+        .await;
+        assert_eq!(old, new, "needs_recompile = {needs_recompile:?}");
+        assert_eq!(old.0, StatusCode::SERVICE_UNAVAILABLE);
+    }
+}
+
+/// The publish gate: `publish_manager` publishes the `WorkingCopy` manager
+/// only when the process owns the files (`workspace_middleware` passes
+/// `process_owns_workspace_files()`; oxy's
+/// `install_publishes_the_working_copy_only_on_a_process_that_owns_files`
+/// drives that through the real `install`).
 ///
-/// Asserted on the extension map rather than through the extractor, because
-/// the map IS the mechanism — `WorkspaceManagerWorkingCopy` ignores the
-/// state it is handed and reads this one type. That the extractor rejects a
-/// missing extension is covered by
-/// `read_only_resolves_without_the_disk_manager` beside it.
+/// Read through the old extractors, because since domain S7-3a their key is
+/// private to oxy: the extractor is the only way to ask what was published.
 #[tokio::test]
 async fn a_diskless_process_publishes_no_working_copy_extension() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -107,33 +241,86 @@ async fn a_diskless_process_publishes_no_working_copy_extension() {
         .build()
         .await
         .expect("manager");
-
-    // Exactly what the middleware does, both ways round.
     let publish = |owns_files: bool| {
-        let mut ext = axum::http::Extensions::new();
-        ext.insert(manager.clone().into_read_only());
-        if owns_files {
-            ext.insert(manager.clone());
-        }
-        ext
+        let mut parts = axum::http::Request::builder()
+            .body(())
+            .expect("request")
+            .into_parts()
+            .0;
+        oxy::adapters::workspace::publish_manager(
+            &mut parts.extensions,
+            manager.clone(),
+            owns_files,
+        );
+        parts
     };
 
-    let ide = publish(true);
+    let mut ide = publish(true);
     assert!(
-        ide.get::<WorkspaceManager<WorkingCopy>>().is_some(),
+        WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
+            .await
+            .is_ok(),
         "the ide owns its files, so a handler that requires them gets them"
     );
 
-    let replica = publish(false);
+    let mut replica = publish(false);
     assert!(
-        replica.get::<WorkspaceManager<ReadOnly>>().is_some(),
+        WorkspaceManagerReadOnly::from_request_parts(&mut replica, &())
+            .await
+            .is_ok(),
         "a read-only handler keeps working — that is the whole point of the split"
     );
     assert!(
-        replica.get::<WorkspaceManager<WorkingCopy>>().is_none(),
+        WorkspaceManagerWorkingCopy::from_request_parts(&mut replica, &IdeOnlyRoute)
+            .await
+            .is_err(),
         "a handler that REQUIRES the files must be refused at the door, not \
          handed a manager rooted at a directory that is not here"
     );
+}
+
+/// The seal (domain S7-3a): a bare `WorkspaceManager` in a request's
+/// extensions satisfies neither old extractor. Their key is private to oxy
+/// and only `publish_manager` inserts it, so a publisher that hand-writes
+/// `.insert(manager)` (as `local_context` once did) gets the 503 on every
+/// request in a test, instead of serving one extractor family and not the
+/// other in production.
+#[tokio::test]
+async fn a_bare_manager_insert_satisfies_no_extractor() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    tokio::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
+        .await
+        .expect("write config");
+    let manager = WorkspaceBuilder::new(Uuid::new_v4())
+        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+        .await
+        .expect("builder")
+        .build()
+        .await
+        .expect("manager");
+    let mut parts = axum::http::Request::builder()
+        .body(())
+        .expect("request")
+        .into_parts()
+        .0;
+    parts.extensions.insert(manager.clone().into_read_only());
+    parts.extensions.insert(manager);
+
+    for rejection in [
+        WorkspaceManagerReadOnly::from_request_parts(&mut parts, &())
+            .await
+            .err()
+            .expect("a bare ReadOnly manager is not a published one"),
+        WorkspaceManagerWorkingCopy::from_request_parts(&mut parts, &IdeOnlyRoute)
+            .await
+            .err()
+            .expect("a bare WorkingCopy manager is not a published one"),
+    ] {
+        assert_eq!(
+            rejection.into_response().status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+    }
 }
 
 /// The two extractors read two extensions, so a pod can publish the
@@ -159,7 +346,7 @@ async fn read_only_resolves_without_the_disk_manager() {
         .expect("request")
         .into_parts()
         .0;
-    parts.extensions.insert(manager.into_read_only());
+    oxy::adapters::workspace::publish_manager(&mut parts.extensions, manager, false);
 
     assert!(
         WorkspaceManagerReadOnly::from_request_parts(&mut parts, &())

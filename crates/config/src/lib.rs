@@ -42,6 +42,7 @@ mod test_expect;
 pub mod tool_params;
 pub mod validate;
 pub mod workspace_origin;
+pub mod workspace_request_values;
 pub mod workspace_source;
 
 #[cfg(test)]

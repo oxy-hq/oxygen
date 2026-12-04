@@ -24,7 +24,12 @@ const WORKSPACE_FS: &[&str] = &[
     "resolve_state_dir",
     "GitClient",
     "WorkspaceManagerWorkingCopy",
-    "WorkspaceRootWorkingCopy",
+    // The working copy as a port (domain S7-3a): what the
+    // `WorkspaceManagerWorkingCopy` extractor in `oxy_workspace_request`
+    // hands a handler, and what an opener's `source()` returns. This replaced
+    // `WorkspaceRootWorkingCopy`, a needle for a type defined nowhere, which
+    // matched nothing and so guarded nothing.
+    "WorkingCopySource",
     "ConfigManager",
     // Creating a workspace scaffolds its working copy.
     "workspace_provisioning",
@@ -101,6 +106,14 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
         "api-custom-apps-agent/src/automation_run/mod.rs",
         "ConfigManager",
     ),
+    // `POST /documents/ask` (`oxy_api_documents::route_roles`, IdeOnly) opens
+    // the document agent's workspace through its `DocumentWorkspaces` port,
+    // which hands back the project context's source as a
+    // `WorkingCopySource` (`ports.rs`). It is the one access the crate's
+    // module docs and the scan list above already name; the
+    // `WorkingCopySource` needle (domain S7-3a) is the first to see it by
+    // type. The other needles still apply to the file.
+    ("api-documents/src/ports.rs", "WorkingCopySource"),
     // The eval-run route reads the test files from the compile boundary
     // (`eval_test_definitions`) through `ConfigManager`, which owns the
     // compiled-vs-disk choice.

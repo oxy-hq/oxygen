@@ -11,6 +11,7 @@
 //! for a working copy still cannot be mounted through `route_fleet`.
 
 use std::future::Future;
+use std::sync::Arc;
 
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::StatusCode;
@@ -40,6 +41,48 @@ pub struct WorkspaceManagerWorkingCopy(pub WorkspaceManager<WorkingCopy>);
 /// that never needed a disk.
 pub struct WorkspaceManagerReadOnly(pub WorkspaceManager<ReadOnly>);
 
+/// The extension key the extractors in this module read: a manager that
+/// [`publish_manager`] published. Private to this module, field and all, so
+/// nothing else can build or insert one; a bare `WorkspaceManager` in a
+/// request's extensions satisfies no extractor (domain S7-3a). That confines
+/// publishing to [`publish_manager`], which pairs each capability with its
+/// port value, so the two extractor families cannot drift apart.
+#[derive(Clone)]
+struct PublishedManager<C>(WorkspaceManager<C>);
+
+/// Publish a workspace manager for the request extractors: the read-only
+/// manager always, and the working copy only when `owns_files`. The one
+/// publisher both the opener's `OpenedWorkspace::install` and oxy-server's
+/// `local_context` call, and, since the key is private, the only one the
+/// compiler allows.
+///
+/// Since domain S7-3a each capability goes out twice: as oxy's concrete
+/// manager, which the extractors in this module read, and as the
+/// `oxy_config::workspace_request_values` port value, which
+/// `oxy_workspace_request::workspace_manager` reads. Both extractor families
+/// resolve on every request until the surfaces have moved (S7-3b) and S7-5
+/// drops the concrete half; one published without the other would 503 every
+/// handler still on the other family.
+pub fn publish_manager(
+    extensions: &mut http::Extensions,
+    manager: WorkspaceManager<WorkingCopy>,
+    owns_files: bool,
+) {
+    let read_only: WorkspaceManager<ReadOnly> = manager.clone().into_read_only();
+    oxy_config::workspace_request_values::publish_read_only(
+        extensions,
+        Arc::new(read_only.clone()),
+    );
+    extensions.insert(PublishedManager(read_only));
+    if owns_files {
+        oxy_config::workspace_request_values::publish_working_copy(
+            extensions,
+            Arc::new(manager.clone()),
+        );
+        extensions.insert(PublishedManager(manager));
+    }
+}
+
 impl<S> FromRequestParts<S> for WorkspaceManagerReadOnly
 where
     S: Send + Sync,
@@ -52,9 +95,8 @@ where
     ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
         let result = parts
             .extensions
-            .get::<WorkspaceManager<ReadOnly>>()
-            .cloned()
-            .map(WorkspaceManagerReadOnly)
+            .get::<PublishedManager<ReadOnly>>()
+            .map(|published| WorkspaceManagerReadOnly(published.0.clone()))
             .ok_or_else(|| WorkspaceManagerMissing {
                 needs_recompile: parts
                     .extensions
@@ -148,9 +190,8 @@ impl<S: IdeRouterState + Send + Sync> FromRequestParts<S> for WorkspaceManagerWo
     ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
         let result = parts
             .extensions
-            .get::<WorkspaceManager<WorkingCopy>>()
-            .cloned()
-            .map(WorkspaceManagerWorkingCopy)
+            .get::<PublishedManager<WorkingCopy>>()
+            .map(|published| WorkspaceManagerWorkingCopy(published.0.clone()))
             .ok_or_else(|| {
                 // A serve replica that short-circuited the FS fallback left
                 // this marker behind; promote it to a structured rejection.

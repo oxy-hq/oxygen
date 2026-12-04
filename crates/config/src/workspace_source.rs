@@ -41,7 +41,8 @@ use oxy_shared::secret_resolver::{SecretResolver, SecretWriter};
 use uuid::Uuid;
 
 use crate::artifacts::{
-    AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments, EvalTest,
+    AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments,
+    EvalTest, EvalTests, PipelineEntry, SimulationEntry,
 };
 use crate::model::{Config, Database, Model};
 use crate::scan_dir::{MaterialisedContext, MaterialisedMonitorConfig, ScanDir};
@@ -201,6 +202,20 @@ pub trait CompiledDefinitions: Send + Sync {
     ) -> Result<ContextDocuments, ArtifactError>;
     async fn list_automations(&self) -> Result<Vec<AutomationEntry>, ArtifactError>;
     async fn eval_test(&self, file_path: &str) -> Result<EvalTest, ArtifactError>;
+    /// The analytics agents (`.agentic.yml`) this workspace defines (domain
+    /// S7-3a, for the threads and Slack agent pickers).
+    async fn list_analytics_agents(&self) -> Result<Vec<AgentEntry>, ArtifactError>;
+    /// The Airway pipelines (`.airway.yml`) this workspace defines.
+    async fn list_pipelines(&self) -> Result<Vec<PipelineEntry>, ArtifactError>;
+    /// The simulations this workspace defines.
+    async fn list_simulations(&self) -> Result<Vec<SimulationEntry>, ArtifactError>;
+    /// One simulation's definition, by name, or `None` when there is none.
+    async fn simulation_definition(
+        &self,
+        name: &str,
+    ) -> Result<Option<serde_json::Value>, ArtifactError>;
+    /// The eval tests this workspace defines.
+    async fn list_eval_tests(&self) -> Result<EvalTests, ArtifactError>;
     /// The promoted revision's compiled semantic views and topics, or
     /// [`ArtifactError::NoSource`] when this source reads the working copy
     /// (depth G5b, for the workspace-health smoke probes).
@@ -244,6 +259,9 @@ pub trait DiskProbe: Send + Sync {
     /// Where run results are written: the working copy's state dir when it is
     /// on this node, the process state dir otherwise.
     fn results_dir(&self) -> PathBuf;
+    /// Where rendered charts are written: `charts/` under the runtime state
+    /// dir (domain S7-3a, for the threads and Slack chart reads).
+    fn charts_dir(&self) -> PathBuf;
     /// A workspace file's text, by its workspace-relative reference: refused
     /// with a configuration error on a node that holds no files.
     async fn try_resolve_file(&self, file_ref: &str) -> Result<String, OxyError>;
@@ -294,6 +312,9 @@ pub trait WorkingCopySource: WorkspaceSource {
     /// A `.test.yml` file's config, read from the working copy (`oxy test`;
     /// depth G5b, for the eval harness).
     async fn resolve_test(&self, test_ref: &str) -> Result<TestFileConfig, OxyError>;
+    /// The `.test.yml` files in the working copy (`oxy test`; domain S7-3a,
+    /// for the eval harness's listing).
+    async fn list_tests(&self) -> Result<Vec<PathBuf>, OxyError>;
     /// The same workspace with the requirement dropped (the files are kept).
     fn into_read_only(&self) -> Arc<dyn WorkspaceSource>;
 }
@@ -357,6 +378,18 @@ pub struct OpenWorkspace<'a> {
     pub workspace_id: Uuid,
     pub workspace_path: &'a Path,
     pub config: OpenConfig,
+    pub secrets: OpenSecrets,
+}
+
+/// What to open read-only: the workspace whose files, if this node holds
+/// them, are at `workspace_path`, with config read from `revision_id` when it
+/// is compiled. The source carries no working-copy requirement, so a handler
+/// handed one cannot ask for the files (domain S7-3a).
+pub struct OpenReadOnly<'a> {
+    pub workspace_id: Uuid,
+    pub workspace_path: &'a Path,
+    pub revision_id: Option<Uuid>,
+    pub on_missing: OnMissing,
     pub secrets: OpenSecrets,
 }
 
@@ -426,6 +459,17 @@ pub trait WorkspaceOpener: Send + Sync {
         &self,
         request: OpenWorkspace<'_>,
     ) -> Result<Box<dyn OpenedWorkspace>, OpenWorkspaceError>;
+
+    /// A read-only source: no working-copy requirement, so it never yields a
+    /// [`WorkingCopySource`]. Each [`OpenSecrets`] choice behaves as in
+    /// [`Self::open_working_copy`], except that an
+    /// [`IfStoreUnavailable::UseEnvironment`] fallback is logged by the opener
+    /// (a warning naming the workspace and the store error) rather than handed
+    /// back, since the source has no place to carry it.
+    async fn open_read_only(
+        &self,
+        request: OpenReadOnly<'_>,
+    ) -> Result<Arc<dyn WorkspaceSource>, OpenWorkspaceError>;
 
     /// The working copy `request` names: the workspace's root, or the branch's
     /// worktree. The branch is validated before it reaches any shell-out; the

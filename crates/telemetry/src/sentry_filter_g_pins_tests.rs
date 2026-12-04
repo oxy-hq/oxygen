@@ -80,6 +80,13 @@ const MOVED: &[(&str, &str)] = &[
         "oxy_workspace_runtime::request::host_state",
         "oxy::adapters::workspace::extract",
     ),
+    // Domain S7-3a: the extractors' port twins, which the surfaces move onto
+    // in S7-3b. Neither logs today; pinned so one that starts classifies as
+    // the old path would.
+    (
+        "oxy::adapters::workspace::extract",
+        "oxy_workspace_request::workspace_manager",
+    ),
 ];
 
 /// Kept at both paths (an `error` is an event, nothing is dropped) and not the

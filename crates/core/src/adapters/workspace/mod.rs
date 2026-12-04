@@ -7,6 +7,7 @@ pub mod manager;
 /// The workspace ports' implementations (depth G4a).
 pub mod source;
 
+pub use extract::publish_manager;
 pub use source::OxyWorkspaceOpener;
 
 use std::path::PathBuf;

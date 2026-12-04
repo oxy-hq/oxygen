@@ -7,7 +7,8 @@
 //! router state. [`workspace_sql`] is the port a surface connects to a
 //! configured database through (domain S3-1), and [`metric_executors`] the
 //! one a metric-tree surface resolves its scan and builds its runner and
-//! executors through (domain S3-2).
+//! executors through (domain S3-2). [`workspace_manager`] holds the
+//! workspace-manager extractors over the `oxy-config` ports (domain S7-3a).
 //!
 //! The one T1 home for the shared request extractors (domain S3, user decision
 //! B, 2026-12-02), so a surface reads them without naming
@@ -23,6 +24,7 @@ pub mod custom_app_http;
 pub mod metric_executors;
 pub mod refusal;
 pub mod semantic_caches;
+pub mod workspace_manager;
 pub mod workspace_sql;
 
 pub use metric_executors::{
