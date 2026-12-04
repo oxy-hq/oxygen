@@ -34,6 +34,7 @@ pub mod staging_task_executor;
 use std::collections::BTreeMap;
 
 use oxy_config::model::Database;
+use oxy_custom_apps::publisher::CompiledWorkspaceConfig;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -122,21 +123,23 @@ pub fn destinations_from_build_manifest(
 /// this catches is the likely mistake: a staging entry copied from
 /// production's and never pointed anywhere else.
 pub async fn check_mapping(
+    compiled: &dyn CompiledWorkspaceConfig,
     project_id: Uuid,
     manifest_json: Option<&serde_json::Value>,
 ) -> Result<(), MappingRefusal> {
     let Some(config) = config(manifest_json)? else {
         return Ok(());
     };
-    check_destinations(project_id, &config.destinations).await
+    check_destinations(compiled, project_id, &config.destinations).await
 }
 
 /// [`check_mapping`] for a mapping already read: the manifest's.
 pub async fn check_destinations(
+    compiled: &dyn CompiledWorkspaceConfig,
     project_id: Uuid,
     destinations: &BTreeMap<String, String>,
 ) -> Result<(), MappingRefusal> {
-    check_entries(project_id, destinations, destinations).await
+    check_entries(compiled, project_id, destinations, destinations).await
 }
 
 /// [`check_destinations`] for `entries` — the pairs to check — read as part of
@@ -151,6 +154,7 @@ pub async fn check_destinations(
 /// does not contain a chain: `pg_staging -> pg_other` turns the build's
 /// `pg -> pg_staging` into one.
 async fn check_entries(
+    compiled: &dyn CompiledWorkspaceConfig,
     project_id: Uuid,
     mapping: &BTreeMap<String, String>,
     entries: &BTreeMap<String, String>,
@@ -158,7 +162,7 @@ async fn check_entries(
     if entries.is_empty() {
         return Ok(());
     }
-    let databases = workspace_databases(project_id).await?;
+    let databases = workspace_databases(compiled, project_id).await?;
     let secrets = oxy_platform::secrets::store::SecretsManager::from_database_with_env_fallback(
         oxy_platform::secrets::secret_manager::SecretManagerService::new(project_id),
     )
@@ -263,14 +267,18 @@ fn configured<'a>(databases: &'a [Database], name: &str) -> Result<&'a Database,
 
 /// The workspace's databases from its compiled config — the revision the
 /// serve fleet reads.
-async fn workspace_databases(project_id: Uuid) -> Result<Vec<Database>, MappingRefusal> {
+async fn workspace_databases(
+    compiled: &dyn CompiledWorkspaceConfig,
+    project_id: Uuid,
+) -> Result<Vec<Database>, MappingRefusal> {
     let unchecked = |why: String| {
         MappingRefusal::Unchecked(format!(
             "nonProduction.destinations could not be checked: {why}; publish again once the \
              workspace has compiled"
         ))
     };
-    let config = oxy_app_core::compiled_reader::resolve_workspace_config(project_id, None)
+    let config = compiled
+        .compiled_workspace_config(project_id)
         .await
         .map_err(|e| unchecked(format!("the workspace config could not be read ({e})")))?
         .ok_or_else(|| unchecked("the workspace has no compiled config".to_string()))?;

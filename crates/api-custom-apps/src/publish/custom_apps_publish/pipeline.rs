@@ -135,7 +135,10 @@ async fn stages(
         .or(admitted.sandbox_app);
     let mut inflated = attempt
         .clock
-        .run(Stage::Inflate, boxed(|| inflate(db, &mut input, &admitted)))
+        .run(
+            Stage::Inflate,
+            boxed(|| inflate((db, steps), &mut input, &admitted)),
+        )
         .await?;
     let files = std::mem::take(&mut inflated.files);
 

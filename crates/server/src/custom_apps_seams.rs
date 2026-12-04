@@ -330,6 +330,24 @@ pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
         schedules: Arc::new(adapters::EnvScheduleRows),
         events: Arc::new(adapters::EventSubscriptionRows),
         env_cache: Arc::new(adapters::FunctionsEnvCache),
+        workspace_config: Arc::new(CompiledWorkspaceConfigAdapter(
+            oxy_app_core::app_state::compiled_revisions(),
+        )),
+    }
+}
+
+/// `oxy_custom_apps::publisher::CompiledWorkspaceConfig` over the compile
+/// boundary's reader (domain S2-f2a): the config of the revision a read with
+/// no branch hint is pinned to, the one the serve fleet reads.
+struct CompiledWorkspaceConfigAdapter(Arc<dyn oxy_compile::CompiledRevisions>);
+
+#[async_trait::async_trait]
+impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceConfigAdapter {
+    async fn compiled_workspace_config(
+        &self,
+        project_id: uuid::Uuid,
+    ) -> Result<Option<serde_json::Value>, sea_orm::DbErr> {
+        self.0.resolve_workspace_config(project_id, None).await
     }
 }
 
@@ -431,6 +449,7 @@ pub(crate) fn post_migrate() -> crate::router::MigrateReport {
     |build| {
         Box::pin(oxy_api_custom_apps::custom_apps_functions::preflight::run(
             build,
+            oxy_app_core::app_state::compiled_revisions(),
         ))
     }
 }

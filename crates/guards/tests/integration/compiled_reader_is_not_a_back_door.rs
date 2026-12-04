@@ -192,7 +192,16 @@ const ALLOWED: &[(&str, &str)] = &[
         "Publish checks a build's `nonProduction.destinations` against the \
          `databases` key of the promoted revision's compiled config; publish \
          has no manager, and building one would read the node's working copy. \
-         The host re-checks every staging write against its manager's config.",
+         The host re-checks every staging write against its manager's config. \
+         Since domain S2-f2a it reads through `oxy_custom_apps::publisher::\
+         CompiledWorkspaceConfig`, which the publish and the sandbox planes \
+         carry on the `Publisher`.",
+    ),
+    (
+        "../server/src/custom_apps_seams.rs",
+        "The `CompiledWorkspaceConfig` adapter over the port (domain S2-f2a), \
+         the one read the nonProduction checks above make, and the preflight's \
+         port handed to `oxy migrate`. It resolves for no request of its own.",
     ),
 ];
 
@@ -453,6 +462,9 @@ fn mentions_compiled_reader(body: &str) -> bool {
         || body.contains(".resolve_workspace_config_at(")
         // The port's widening in domain S2-f.
         || body.contains(".resolve_workspace_config(")
+        // The custom-app domain's own port over it (domain S2-f2a): its read,
+        // not its name, which the publish and the sandbox planes only carry.
+        || body.contains(".compiled_workspace_config(")
 }
 
 #[test]

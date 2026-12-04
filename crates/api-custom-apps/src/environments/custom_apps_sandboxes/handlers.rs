@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use chrono::Utc;
@@ -21,6 +21,7 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_app_core::semantic_pin_seam::SemanticPinner;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+use oxy_custom_apps::publisher::{CompiledWorkspaceConfig, Publisher};
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
@@ -201,7 +202,7 @@ pub async fn list(
 /// Optionally cut from an environment (`from`, `at`) and with planes chosen
 /// (`preset`, `planes`); see [`CreateEnvironmentRequest`].
 pub async fn create(
-    actor: RequestActor,
+    (State(publisher), actor): (State<Publisher>, RequestActor),
     marker: Option<Extension<AppPublishTokenAuth>>,
     pinner: Option<Extension<Arc<dyn SemanticPinner>>>,
     Path(id): Path<Uuid>,
@@ -216,8 +217,15 @@ pub async fn create(
     let environment = parse(&body.name)?;
     let pinner = pinner.as_ref().map(|Extension(pinner)| pinner);
     let caller = oxy_server_authz::Caller::from_user(&actor.user);
-    let (branch, semantic_branch) =
-        requested_branch(&db, &caller, &app, &environment, &body, pinner).await?;
+    let (branch, semantic_branch) = requested_branch(
+        (&db, &*publisher.workspace_config),
+        &caller,
+        &app,
+        &environment,
+        &body,
+        pinner,
+    )
+    .await?;
     ops::create_with(&db, &app, &environment, &actor, branch).await?;
     // A new sandbox holds no pin, so only a branch choice calls the port.
     let after = planes_pin::PinAfter::Create;
@@ -241,7 +249,7 @@ pub async fn create(
 /// is `400 invalid_parent`. Also the `semantic` branch to pin once the sandbox
 /// exists.
 async fn requested_branch(
-    db: &DatabaseConnection,
+    (db, compiled): (&DatabaseConnection, &dyn CompiledWorkspaceConfig),
     caller: &oxy_server_authz::Caller,
     app: &apps::Model,
     environment: &AppEnvironment,
@@ -265,7 +273,8 @@ async fn requested_branch(
         };
         let at = fork_at.map(|at| at.with_timezone(&Utc));
         let requested =
-            planes_pin::requested(db, app, environment, ask, (build, at), pinner).await?;
+            planes_pin::requested((db, compiled), app, environment, ask, (build, at), pinner)
+                .await?;
         let semantic_branch = requested.spec.semantic_branch().map(str::to_string);
         (Some(requested.stored), semantic_branch)
     } else {

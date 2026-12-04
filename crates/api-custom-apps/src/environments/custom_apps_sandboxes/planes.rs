@@ -31,7 +31,7 @@ use std::sync::Arc;
 
 use std::collections::BTreeMap;
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use chrono::{DateTime, Utc};
 use entity::{app_builds, app_environments, apps};
@@ -59,6 +59,7 @@ use crate::custom_apps_env_resolve::resolve_function_environment;
 use crate::custom_apps_functions::env_policy::EnvPolicy;
 use crate::custom_apps_nonproduction::{check_overrides, destinations_from_build_manifest};
 use oxy_custom_apps::planes::{PlaneContext, PlaneSpec, RequestedPlanes};
+use oxy_custom_apps::publisher::{CompiledWorkspaceConfig, Publisher};
 
 /// The audit action of a change of planes.
 const ACTION: &str = "app.environment.planes_set";
@@ -72,7 +73,7 @@ pub struct SetPlanesRequest {
 /// `PUT /api/customer-apps/{id}/environments/{name}/planes` — `200` with the
 /// environment as it is now.
 pub async fn set(
-    actor: RequestActor,
+    (State(publisher), actor): (State<Publisher>, RequestActor),
     marker: Option<Extension<AppPublishTokenAuth>>,
     pinner: Option<Extension<Arc<dyn SemanticPinner>>>,
     Path((id, name)): Path<(Uuid, String)>,
@@ -89,7 +90,8 @@ pub async fn set(
         return Err(SandboxError::ProductionHasNoPlanes);
     }
     let pinner = pinner.as_ref().map(|Extension(pinner)| pinner);
-    let requested = checked(&db, &app, &environment, &body.planes, pinner).await?;
+    let compiled = &*publisher.workspace_config;
+    let requested = checked((&db, compiled), &app, &environment, &body.planes, pinner).await?;
     let branch = requested.spec.semantic_branch();
     let schema_again = replace(&db, &app, &environment, &actor, requested.stored, branch).await?;
     if let Some(build_pk) = schema_again {
@@ -112,7 +114,7 @@ pub async fn set(
 /// `planes` as the request to store: an object that parses strictly and
 /// passes `validate` for `environment`, its `semantic` branch (if any) found.
 async fn checked(
-    db: &DatabaseConnection,
+    (db, compiled): (&DatabaseConnection, &dyn CompiledWorkspaceConfig),
     app: &apps::Model,
     environment: &AppEnvironment,
     planes: &Value,
@@ -128,7 +130,15 @@ async fn checked(
         .await
         .map_err(|e| SandboxError::db("resolve the environment's build", e))?;
     let ask = (None, Some(planes));
-    planes_pin::requested(db, app, environment, ask, (serving.build_id, None), pinner).await
+    planes_pin::requested(
+        (db, compiled),
+        app,
+        environment,
+        ask,
+        (serving.build_id, None),
+        pinner,
+    )
+    .await
 }
 
 /// The context of a write to `environment` of `app`: its stored row's fork
@@ -178,7 +188,7 @@ async fn load_context(
 /// `existing_branch` is the `semantic` branch the workspace was asked for and
 /// has.
 pub(super) async fn validate_choice(
-    db: &DatabaseConnection,
+    (db, compiled): (&DatabaseConnection, &dyn CompiledWorkspaceConfig),
     app: &apps::Model,
     environment: &AppEnvironment,
     spec: &PlaneSpec,
@@ -199,7 +209,7 @@ pub(super) async fn validate_choice(
     {
         let merged = merged_destinations(db, app, environment, spec, build).await?;
         ctx.warehouse_refusal =
-            check_overrides(app.project_id, &merged, &warehouse.destinations).await;
+            check_overrides(compiled, app.project_id, &merged, &warehouse.destinations).await;
     }
     spec.validate(&ctx)
         .map_err(|e| SandboxError::InvalidPlanes(e.to_string()))

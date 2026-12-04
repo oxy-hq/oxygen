@@ -25,6 +25,7 @@ use uuid::Uuid;
 
 use super::SandboxError;
 use oxy_custom_apps::planes::{PlaneSpec, RequestedPlanes};
+use oxy_custom_apps::publisher::CompiledWorkspaceConfig;
 
 /// The pinner a request found, if the composition root installed one.
 pub(crate) type Pinner<'a> = Option<&'a Arc<dyn SemanticPinner>>;
@@ -40,7 +41,7 @@ pub(crate) type Pinner<'a> = Option<&'a Arc<dyn SemanticPinner>>;
 /// will serve; `fork_at` is a create's `at`, which no row holds yet (`None`
 /// keeps the stored row's).
 pub(crate) async fn requested(
-    db: &DatabaseConnection,
+    (db, compiled): (&DatabaseConnection, &dyn CompiledWorkspaceConfig),
     app: &apps::Model,
     environment: &AppEnvironment,
     (preset, planes): (Option<&str>, Option<&Value>),
@@ -64,7 +65,7 @@ pub(crate) async fn requested(
         }
     }
     super::planes::validate_choice(
-        db,
+        (db, compiled),
         app,
         environment,
         &requested.spec,

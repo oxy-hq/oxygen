@@ -21,6 +21,7 @@
 //! your change breaks.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use chrono::{Duration, Utc};
 use oxy_config::model::Database;
@@ -59,8 +60,10 @@ pub struct Refusal {
 /// Run the preflight and return what it found, for `oxy migrate` to print.
 /// Posts to the custom-app channel when a working function would be stopped.
 /// Never fails: a preflight that cannot run says so and the rollout goes on.
-pub async fn run(build: String) -> String {
-    match check().await {
+/// `revisions` is the compile boundary's read port, which `oxy-server` hands
+/// in (domain S2-f2a).
+pub async fn run(build: String, revisions: Arc<dyn oxy_compile::CompiledRevisions>) -> String {
+    match check(&*revisions).await {
         Ok((refusals, unchecked)) => {
             let text = report(&refusals, unchecked, &build);
             if !refusals.is_empty() {
@@ -74,12 +77,14 @@ pub async fn run(build: String) -> String {
 
 /// The refusals on working functions, and how many functions could not be
 /// checked because their workspace config could not be read.
-async fn check() -> Result<(Vec<Refusal>, usize), DbErr> {
+async fn check(
+    revisions: &dyn oxy_compile::CompiledRevisions,
+) -> Result<(Vec<Refusal>, usize), DbErr> {
     let db = establish_connection()
         .await
         .map_err(|e| DbErr::Custom(e.to_string()))?;
     let functions = live_functions(&db).await?;
-    let databases = workspace_databases(&functions).await;
+    let databases = workspace_databases(revisions, &functions).await;
     let (refusals, unchecked) = evaluate(&functions, &databases);
     let mut working = Vec::new();
     for refusal in refusals {
@@ -220,13 +225,16 @@ pub async fn live_functions(db: &DatabaseConnection) -> Result<Vec<LiveFunction>
 /// Each workspace's databases, from its compiled config: the promoted revision
 /// the serve fleet reads, so no working copy is needed. A workspace that
 /// cannot be read is left out, and its functions count as unchecked.
-async fn workspace_databases(functions: &[LiveFunction]) -> HashMap<Uuid, Vec<Database>> {
+async fn workspace_databases(
+    revisions: &dyn oxy_compile::CompiledRevisions,
+    functions: &[LiveFunction],
+) -> HashMap<Uuid, Vec<Database>> {
     let mut out = HashMap::new();
     let mut projects: Vec<Uuid> = functions.iter().map(|f| f.project_id).collect();
     projects.sort();
     projects.dedup();
     for project in projects {
-        match oxy_app_core::compiled_reader::resolve_workspace_config(project, None).await {
+        match revisions.resolve_workspace_config(project, None).await {
             Ok(Some(config)) => {
                 let databases = config
                     .get("databases")

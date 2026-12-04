@@ -1,6 +1,7 @@
 //! The publish saga's carrier (domain CA3): the [`Publisher`] every publish,
-//! promote and rollback moves a build through, and the four ports it reaches
-//! the steps that run around a pointer move by. The ports are this crate's;
+//! promote and rollback moves a build through, and the ports it reaches
+//! the steps that run around a pointer move by, and the workspace's compiled
+//! config the staging checks read (domain S2-f2a). The ports are this crate's;
 //! their adapters are `oxy-api-custom-apps`', and `oxy-server` builds the
 //! `Publisher` from them once, at the seam, and hands it to the surface's state,
 //! its task executors and its seeds.
@@ -94,6 +95,22 @@ pub trait EnvCache: Send + Sync {
     fn invalidate(&self, app_id: Uuid, environment: &AppEnvironment);
 }
 
+/// The compiled `config.yml` of the revision the serve fleet reads for a
+/// workspace (the promoted default-branch revision), as JSON: what a publish
+/// checks a build's `nonProduction.destinations` against, and an environment's
+/// warehouse overrides when they are set. `Ok(None)` when nothing compiled.
+///
+/// A port, not a read: the compile boundary's reader is a technology adapter
+/// this domain may not name. `oxy-server` implements it over that reader's
+/// port (domain S2-f2a).
+#[async_trait]
+pub trait CompiledWorkspaceConfig: Send + Sync {
+    async fn compiled_workspace_config(
+        &self,
+        project_id: Uuid,
+    ) -> Result<Option<serde_json::Value>, DbErr>;
+}
+
 /// What a publish, a promote and a rollback run their steps through. Cheap to
 /// clone: every port is shared.
 #[derive(Clone)]
@@ -102,4 +119,5 @@ pub struct Publisher {
     pub schedules: Arc<dyn ScheduleReconcile>,
     pub events: Arc<dyn EventReconcile>,
     pub env_cache: Arc<dyn EnvCache>,
+    pub workspace_config: Arc<dyn CompiledWorkspaceConfig>,
 }

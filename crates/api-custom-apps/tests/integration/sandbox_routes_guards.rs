@@ -4,7 +4,7 @@
 //! a caller with no platform standing, an operator whose grant reaches
 //! another org, and that production mounts the routes inside those layers.
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
@@ -65,7 +65,7 @@ async fn a_caller_without_reach_and_a_publish_token_are_refused_by_every_handler
     assert_eq!(
         refusal(
             handlers::create(
-                RequestActor::session(tenant().0),
+                (State(crate::publisher()), RequestActor::session(tenant().0)),
                 None,
                 None,
                 Path(app),
@@ -101,7 +101,7 @@ async fn a_caller_without_reach_and_a_publish_token_are_refused_by_every_handler
     assert_eq!(
         refusal(
             handlers::create(
-                RequestActor::session(staff().0),
+                (State(crate::publisher()), RequestActor::session(staff().0)),
                 token(),
                 None,
                 Path(app),

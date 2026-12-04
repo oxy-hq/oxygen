@@ -5,6 +5,7 @@
 
 use axum::body::Bytes;
 use oxy_custom_apps::manifest::{OltpChangesConfig, oltp_changes_from_manifest};
+use oxy_custom_apps::publisher::Publisher as PublishSteps;
 use sea_orm::DatabaseConnection;
 
 use super::admit::Admitted;
@@ -35,7 +36,7 @@ type Files = Vec<(String, Vec<u8>)>;
 
 /// See the module docs. `input.tarball` is taken: it is not used afterwards.
 pub(super) async fn inflate(
-    db: &DatabaseConnection,
+    (db, steps): (&DatabaseConnection, &PublishSteps),
     input: &mut PublishInput,
     admitted: &Admitted,
 ) -> Result<Inflated, PublishError> {
@@ -73,10 +74,14 @@ pub(super) async fn inflate(
     let declared = read_declared(manifest_json.as_ref(), &files, &input.app_slug)?;
     // Where staging's warehouse writes land: an author error refuses the
     // publish, nothing staging does fails a promoting one.
-    let mapping_warning =
-        staging::mapping_warning(input.project_id, manifest_json.as_ref(), input.promote)
-            .await
-            .map_err(PublishError::DestinationMapping)?;
+    let mapping_warning = staging::mapping_warning(
+        &*steps.workspace_config,
+        input.project_id,
+        manifest_json.as_ref(),
+        input.promote,
+    )
+    .await
+    .map_err(PublishError::DestinationMapping)?;
     let (files, asset_manifest, seed_entries) =
         with_platform_assets(files, &input.build_id, manifest_json.as_ref()).await?;
     let warnings = art_warning

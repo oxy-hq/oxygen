@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use oxy_custom_apps::publisher::CompiledWorkspaceConfig;
 use uuid::Uuid;
 
 use super::check_entries;
@@ -22,11 +23,12 @@ use super::check_entries;
 /// override nobody could check is not stored. Reads nothing when there are no
 /// overrides.
 pub async fn check_overrides(
+    compiled: &dyn CompiledWorkspaceConfig,
     project_id: Uuid,
     merged: &BTreeMap<String, String>,
     overrides: &BTreeMap<String, String>,
 ) -> Option<String> {
-    match check_entries(project_id, merged, overrides).await {
+    match check_entries(compiled, project_id, merged, overrides).await {
         Ok(()) => None,
         Err(refusal) => Some(format!(
             "planes.warehouse.destinations is refused by the checks a publish runs on \
@@ -39,11 +41,24 @@ pub async fn check_overrides(
 mod tests {
     use super::*;
 
+    /// A compiled config that fails the test if it is read at all.
+    struct NeverRead;
+
+    #[async_trait::async_trait]
+    impl CompiledWorkspaceConfig for NeverRead {
+        async fn compiled_workspace_config(
+            &self,
+            _project_id: Uuid,
+        ) -> Result<Option<serde_json::Value>, sea_orm::DbErr> {
+            panic!("no overrides must read no workspace config");
+        }
+    }
+
     /// Nothing to check reads nothing: no workspace, no secrets, no database.
     #[tokio::test]
     async fn no_overrides_are_never_refused() {
         assert_eq!(
-            check_overrides(Uuid::nil(), &BTreeMap::new(), &BTreeMap::new()).await,
+            check_overrides(&NeverRead, Uuid::nil(), &BTreeMap::new(), &BTreeMap::new()).await,
             None
         );
     }

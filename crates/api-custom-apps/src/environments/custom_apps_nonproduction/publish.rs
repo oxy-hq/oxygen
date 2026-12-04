@@ -14,6 +14,7 @@
 //!   task that cannot be queued is a warning, and one that fails is recorded
 //!   as its run's failure.
 
+use oxy_custom_apps::publisher::CompiledWorkspaceConfig;
 use uuid::Uuid;
 
 use super::{MappingRefusal, check_mapping};
@@ -21,11 +22,12 @@ use super::{MappingRefusal, check_mapping};
 /// Check the build's `nonProduction` block. `Ok(Some(warning))`: it could not
 /// be checked, and the publish promotes, so it goes on.
 pub async fn mapping_warning(
+    compiled: &dyn CompiledWorkspaceConfig,
     project_id: Uuid,
     manifest_json: Option<&serde_json::Value>,
     promote: bool,
 ) -> Result<Option<String>, MappingRefusal> {
-    match check_mapping(project_id, manifest_json).await {
+    match check_mapping(compiled, project_id, manifest_json).await {
         Ok(()) => Ok(None),
         Err(MappingRefusal::Unchecked(why)) if promote => {
             tracing::warn!(%project_id, "publish: {why}");
