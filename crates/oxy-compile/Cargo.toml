@@ -16,6 +16,8 @@ entity.workspace = true
 futures.workspace = true
 hex.workspace = true
 oxy-decision-wire = { path = "../decision-wire" }
+# The semantic parser `semantic_dir` feeds files to: the kernel parser takes text.
+oxy-semantic = { workspace = true }
 # `request::Refusal::status`: the status code a route answers a refusal with.
 # The `http` types only, no web framework (moved from `oxy-compile-runtime`,
 # domain wave S6).

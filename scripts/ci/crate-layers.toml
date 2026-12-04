@@ -355,9 +355,9 @@ why = "url is `hosts`, the host parsers (`HostsConfig`'s `OXY_API_URL`, a custom
 # Kernel I/O the check cannot see (decision K: a follow-up, not a T0 blocker).
 # The kernel rule is "no I/O", and these named sites still read the disk or
 # the environment: oxy-config `auth.rs::from_env` and `validate.rs` (env
-# vars); oxy-semantic `parser.rs` (`parse_semantic_layer_from_dir`, the
-# `parse_*_file` readers). Each moves to its adapter or behind a port at its
-# next touch; this list only shrinks. Gone: oxy-config's `parser.rs` and
+# vars). Each moves to its adapter or behind a port at its
+# next touch; this list only shrinks. Gone: oxy-semantic's `parser.rs` readers (now `oxy_compile::semantic_dir`);
+# oxy-config's `parser.rs` and
 # `config_impl.rs` directory readers (dead, deleted), and agentic-semantic's
 # `rollup_manifests.rs` (now oxy-airlayer-compat's `query/rollup_manifests.rs`),
 # whose reader is test-only (the port's adapter is above the kernel). Precedent: oxy-shared's `state_dir`.

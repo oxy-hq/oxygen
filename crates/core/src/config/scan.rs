@@ -80,7 +80,7 @@ impl ScanDirParse for ScanDir {
         &self,
     ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError> {
         match self {
-            ScanDir::Real(root) => oxy_semantic::parse_semantic_layer_from_dir(root),
+            ScanDir::Real(root) => oxy_compile::semantic_dir::parse_semantic_layer_from_dir(root),
             ScanDir::Compiled(files) => {
                 let named = |files: &[SemanticFile]| -> Vec<(PathBuf, String)> {
                     files

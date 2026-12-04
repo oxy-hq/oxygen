@@ -133,7 +133,7 @@ pub async fn get_view_details(
 
     let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
     let view = match &target {
-        SemanticTarget::File(path) => parser.parse_view_file(path),
+        SemanticTarget::File(path) => oxy_compile::semantic_dir::parse_view_file(&parser, path),
         SemanticTarget::Yaml { file_path, yaml } => {
             parser.parse_view_str(yaml, std::path::Path::new(file_path))
         }
@@ -213,7 +213,7 @@ pub async fn get_topic_details(
 
     let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
     let topic = match &target {
-        SemanticTarget::File(path) => parser.parse_topic_file(path),
+        SemanticTarget::File(path) => oxy_compile::semantic_dir::parse_topic_file(&parser, path),
         SemanticTarget::Yaml { file_path, yaml } => {
             parser.parse_topic_str(yaml, std::path::Path::new(file_path))
         }
@@ -321,7 +321,7 @@ fn parse_semantic_model(
     scan: &ScanDir,
 ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError> {
     match scan {
-        ScanDir::Real(root) => oxy_semantic::parse_semantic_layer_from_dir(root),
+        ScanDir::Real(root) => oxy_compile::semantic_dir::parse_semantic_layer_from_dir(root),
         ScanDir::Compiled(files) => {
             let named = |files: &[oxy_config::semantic_files::SemanticFile]| {
                 files

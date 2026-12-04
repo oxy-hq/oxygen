@@ -4,9 +4,7 @@ use crate::validation::{ValidationResult, validate_semantic_layer, validate_vari
 use crate::variables::VariableEncoder;
 use serde_yaml;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
-use tracing::warn;
 
 /// Configuration for the semantic model parser
 #[derive(Debug, Clone)]
@@ -55,93 +53,14 @@ pub struct SemanticLayerParser {
 }
 
 impl SemanticLayerParser {
+    /// The configuration this parser was built with.
+    pub fn config(&self) -> &ParserConfig {
+        &self.config
+    }
+
     /// Creates a new parser with the given configuration
     pub fn new(config: ParserConfig) -> Self {
         Self { config }
-    }
-
-    /// Parses the semantic model from the configured directory structure.
-    /// Recursively scans the base path for `.view.yml`/`.view.yaml` and
-    /// `.topic.yml`/`.topic.yaml` files, so they can live anywhere under
-    /// the base path (flat, nested, etc.).
-    pub fn parse(&self) -> Result<ParseResult, SemanticLayerError> {
-        let mut views = Vec::new();
-        let mut topics = Vec::new();
-        let mut parsed_files = Vec::new();
-
-        if !self.config.base_path.exists() {
-            return Err(SemanticLayerError::IOError(format!(
-                "Base path not found: {}",
-                self.config.base_path.display()
-            )));
-        }
-
-        // Track visited canonical paths to avoid symlink cycles
-        let mut visited = HashSet::new();
-
-        // Recursively discover all view and topic files under the base path
-        let mut dirs_to_scan = vec![self.config.base_path.clone()];
-        while let Some(dir) = dirs_to_scan.pop() {
-            // Resolve canonical path to detect cycles.
-            // If canonicalization fails (e.g. permission error), fall back to
-            // the unresolved path.  Cycle detection is best-effort in that case.
-            let canonical = dir.canonicalize().unwrap_or_else(|e| {
-                warn!(
-                    path = %dir.display(),
-                    error = %e,
-                    "canonicalize failed; symlink cycle detection may be incomplete"
-                );
-                dir.clone()
-            });
-            if !visited.insert(canonical) {
-                continue;
-            }
-
-            let entries = fs::read_dir(&dir).map_err(|e| {
-                SemanticLayerError::IOError(format!(
-                    "Failed to read directory {}: {}",
-                    dir.display(),
-                    e
-                ))
-            })?;
-
-            for entry in entries {
-                let entry = entry.map_err(|e| {
-                    SemanticLayerError::IOError(format!("Failed to read directory entry: {}", e))
-                })?;
-                let path = entry.path();
-
-                if path.is_dir() {
-                    // Skip symlinked directories unless follow_symlinks is enabled
-                    if path.is_symlink() && !self.config.follow_symlinks {
-                        continue;
-                    }
-                    // Skip hidden directories and common non-project directories
-                    if let Some(name) = path.file_name().and_then(|n| n.to_str())
-                        && (name.starts_with('.')
-                            || name == "target"
-                            || name == "node_modules"
-                            || name == "dist"
-                            || name == "build")
-                    {
-                        continue;
-                    }
-                    dirs_to_scan.push(path);
-                } else if path.is_file() {
-                    if self.is_view_file(&path) {
-                        let view = self.parse_view_file(&path)?;
-                        views.push(view);
-                        parsed_files.push(path);
-                    } else if self.is_topic_file(&path) {
-                        let topic = self.parse_topic_file(&path)?;
-                        topics.push(topic);
-                        parsed_files.push(path);
-                    }
-                }
-            }
-        }
-
-        self.assemble(views, topics, parsed_files)
     }
 
     /// Parses a model whose files are already in memory: `(path, YAML text)`
@@ -169,7 +88,7 @@ impl SemanticLayerParser {
     }
 
     /// Validate parsed views and topics and collect the variables they use.
-    fn assemble(
+    pub fn assemble(
         &self,
         views: Vec<View>,
         topics: Vec<Topic>,
@@ -257,14 +176,6 @@ impl SemanticLayerParser {
         })
     }
 
-    pub fn parse_view_file(&self, path: &Path) -> Result<View, SemanticLayerError> {
-        // Read raw YAML content as a string
-        let content = fs::read_to_string(path).map_err(|e| {
-            SemanticLayerError::IOError(format!("Failed to read file {}: {}", path.display(), e))
-        })?;
-        self.parse_view_str(&content, path)
-    }
-
     /// Parses one view from YAML text already in memory. `path` is only used to
     /// name the file in error messages; nothing is read from it.
     pub fn parse_view_str(&self, content: &str, path: &Path) -> Result<View, SemanticLayerError> {
@@ -303,13 +214,6 @@ impl SemanticLayerParser {
         })?;
 
         Ok(view)
-    }
-
-    pub fn parse_topic_file(&self, path: &Path) -> Result<Topic, SemanticLayerError> {
-        let content = fs::read_to_string(path).map_err(|e| {
-            SemanticLayerError::IOError(format!("Failed to read file {}: {}", path.display(), e))
-        })?;
-        self.parse_topic_str(&content, path)
     }
 
     /// Parses one topic from YAML text already in memory. See
@@ -355,7 +259,7 @@ impl SemanticLayerParser {
     }
 
     /// Checks if a file is a view file based on its extension
-    fn is_view_file(&self, path: &Path) -> bool {
+    pub fn is_view_file(&self, path: &Path) -> bool {
         path.extension()
             .and_then(|ext| ext.to_str())
             .map(|ext| ext == "yaml" || ext == "yml")
@@ -368,7 +272,7 @@ impl SemanticLayerParser {
     }
 
     /// Checks if a file is a topic file based on its extension
-    fn is_topic_file(&self, path: &Path) -> bool {
+    pub fn is_topic_file(&self, path: &Path) -> bool {
         path.extension()
             .and_then(|ext| ext.to_str())
             .map(|ext| ext == "yaml" || ext == "yml")
@@ -570,14 +474,6 @@ fn reject_legacy_globals(content: &str, path: &Path) -> Result<(), SemanticLayer
     Ok(())
 }
 
-pub fn parse_semantic_layer_from_dir<P: AsRef<Path>>(
-    path: P,
-) -> Result<ParseResult, SemanticLayerError> {
-    let parser_config = ParserConfig::new(path);
-    let parser = SemanticLayerParser::new(parser_config);
-    parser.parse()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -608,58 +504,6 @@ dimensions:
 
         fn parser() -> SemanticLayerParser {
             SemanticLayerParser::new(ParserConfig::new("semantics"))
-        }
-
-        /// A model whose files are text already in memory parses to the same
-        /// layer the directory walk builds from the same documents, and a
-        /// document that does not parse names the file it came from.
-        #[test]
-        fn parse_sources_matches_parsing_the_same_files_from_a_directory() {
-            let dir = create_test_fixture();
-            std::fs::write(
-                dir.path().join("orders.view.yml"),
-                minimal_view_yaml("orders"),
-            )
-            .unwrap();
-            std::fs::write(
-                dir.path().join("items.view.yml"),
-                minimal_view_yaml("items"),
-            )
-            .unwrap();
-            let from_dir = parse_semantic_layer_from_dir(dir.path()).unwrap();
-
-            // The directory walk's order is the file system's; sort both.
-            let mut from_dir_names: Vec<String> = from_dir
-                .semantic_layer
-                .views
-                .iter()
-                .map(|v| v.name.clone())
-                .collect();
-            from_dir_names.sort();
-
-            let views = vec![
-                (
-                    PathBuf::from("views/orders.view.yml"),
-                    minimal_view_yaml("orders"),
-                ),
-                (
-                    PathBuf::from("views/items.view.yml"),
-                    minimal_view_yaml("items"),
-                ),
-            ];
-            let from_text = parser().parse_sources(&views, &[]).unwrap();
-            let mut from_text_names: Vec<String> = from_text
-                .semantic_layer
-                .views
-                .iter()
-                .map(|v| v.name.clone())
-                .collect();
-            from_text_names.sort();
-
-            assert_eq!(from_text_names, from_dir_names);
-            assert_eq!(from_text.parsed_files.len(), 2);
-            assert_eq!(from_text.variables_found, from_dir.variables_found);
-            assert!(from_text.validation.is_some(), "validation still runs");
         }
 
         #[test]
@@ -790,276 +634,66 @@ dimensions:
         }
     }
 
-    mod parse_tests {
+    mod parse_str_tests {
         use super::*;
 
-        #[test]
-        fn test_parse_missing_base_dir_fails() {
-            let config = ParserConfig::new("/nonexistent/semantics");
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_err());
-            let err = result.unwrap_err();
-            assert!(matches!(err, SemanticLayerError::IOError(_)));
-        }
-
-        #[test]
-        fn test_parse_no_view_files_with_validation_fails() {
-            let temp_dir = create_test_fixture();
-            let config = ParserConfig::new(temp_dir.path()).with_validation(true);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_err());
-            let err = result.unwrap_err();
-            assert!(matches!(err, SemanticLayerError::IOError(_)));
-        }
-
-        #[test]
-        fn test_parse_no_view_files_without_validation_returns_empty() {
-            let temp_dir = create_test_fixture();
-            let config = ParserConfig::new(temp_dir.path()).with_validation(false);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_ok());
-            let parse_result = result.unwrap();
-            assert!(parse_result.semantic_layer.views.is_empty());
-        }
-
-        #[test]
-        fn test_parse_single_view_file_flat() {
-            let temp_dir = create_test_fixture();
-            std::fs::write(
-                temp_dir.path().join("orders.view.yaml"),
-                minimal_view_yaml("orders"),
-            )
-            .unwrap();
-
-            let config = ParserConfig::new(temp_dir.path()).with_validation(false);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_ok());
-            let parse_result = result.unwrap();
-            assert_eq!(parse_result.semantic_layer.views.len(), 1);
-            assert_eq!(parse_result.semantic_layer.views[0].name, "orders");
-            assert_eq!(parse_result.parsed_files.len(), 1);
-        }
-
-        #[test]
-        fn test_parse_single_view_file_in_subdirectory() {
-            let temp_dir = create_test_fixture();
-            let views_dir = temp_dir.path().join("views");
-            std::fs::create_dir(&views_dir).unwrap();
-            std::fs::write(
-                views_dir.join("orders.view.yaml"),
-                minimal_view_yaml("orders"),
-            )
-            .unwrap();
-
-            let config = ParserConfig::new(temp_dir.path()).with_validation(false);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_ok());
-            let parse_result = result.unwrap();
-            assert_eq!(parse_result.semantic_layer.views.len(), 1);
-            assert_eq!(parse_result.semantic_layer.views[0].name, "orders");
-            assert_eq!(parse_result.parsed_files.len(), 1);
-        }
-
-        #[test]
-        fn test_parse_deeply_nested_view_file() {
-            let temp_dir = create_test_fixture();
-            let nested_dir = temp_dir.path().join("semantics/domain/subdomain");
-            std::fs::create_dir_all(&nested_dir).unwrap();
-            std::fs::write(
-                nested_dir.join("orders.view.yaml"),
-                minimal_view_yaml("orders"),
-            )
-            .unwrap();
-
-            let config = ParserConfig::new(temp_dir.path()).with_validation(false);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_ok());
-            let parse_result = result.unwrap();
-            assert_eq!(parse_result.semantic_layer.views.len(), 1);
-            assert_eq!(parse_result.semantic_layer.views[0].name, "orders");
-        }
-
-        #[test]
-        fn test_parse_multiple_view_files() {
-            let temp_dir = create_test_fixture();
-
-            std::fs::write(
-                temp_dir.path().join("orders.view.yaml"),
-                minimal_view_yaml("orders"),
-            )
-            .unwrap();
-            std::fs::write(
-                temp_dir.path().join("users.view.yaml"),
-                minimal_view_yaml("users"),
-            )
-            .unwrap();
-
-            let config = ParserConfig::new(temp_dir.path()).with_validation(false);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_ok());
-            let parse_result = result.unwrap();
-            assert_eq!(parse_result.semantic_layer.views.len(), 2);
-            assert_eq!(parse_result.parsed_files.len(), 2);
-        }
-
-        #[test]
-        fn test_parse_ignores_non_view_files() {
-            let temp_dir = create_test_fixture();
-
-            std::fs::write(
-                temp_dir.path().join("orders.view.yaml"),
-                minimal_view_yaml("orders"),
-            )
-            .unwrap();
-            std::fs::write(temp_dir.path().join("readme.txt"), "This is not a view").unwrap();
-            std::fs::write(temp_dir.path().join("data.json"), "{}").unwrap();
-
-            let config = ParserConfig::new(temp_dir.path()).with_validation(false);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_ok());
-            let parse_result = result.unwrap();
-            // Should only parse the .view.yaml file
-            assert_eq!(parse_result.semantic_layer.views.len(), 1);
-        }
-    }
-
-    mod parse_view_file_tests {
-        use super::*;
-
-        #[test]
-        fn test_parse_valid_view_file() {
-            let temp_dir = create_test_fixture();
-            let view_path = temp_dir.path().join("test.view.yaml");
-            std::fs::write(&view_path, minimal_view_yaml("test")).unwrap();
-
-            let config = ParserConfig::new(temp_dir.path());
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse_view_file(&view_path);
-            assert!(result.is_ok());
-            let view = result.unwrap();
-            assert_eq!(view.name, "test");
-        }
-
-        #[test]
-        fn test_parse_view_file_not_found_fails() {
-            let temp_dir = create_test_fixture();
-            let config = ParserConfig::new(temp_dir.path());
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse_view_file(&PathBuf::from("/nonexistent/path.yaml"));
-            assert!(result.is_err());
-            assert!(matches!(
-                result.unwrap_err(),
-                SemanticLayerError::IOError(_)
-            ));
+        fn parser() -> SemanticLayerParser {
+            SemanticLayerParser::new(ParserConfig::new("semantics"))
         }
 
         #[test]
         fn test_parse_malformed_yaml_fails() {
-            let temp_dir = create_test_fixture();
-            let view_path = temp_dir.path().join("bad.view.yaml");
-            std::fs::write(&view_path, "this: is: not: valid: yaml: [").unwrap();
-
-            let config = ParserConfig::new(temp_dir.path());
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse_view_file(&view_path);
-            assert!(result.is_err());
+            let result = parser()
+                .parse_view_str("this: is: not: valid: yaml: [", Path::new("bad.view.yaml"));
             assert!(matches!(
                 result.unwrap_err(),
                 SemanticLayerError::ParsingError(_)
             ));
         }
-    }
-
-    mod legacy_globals_rejection_tests {
-        use super::*;
 
         #[test]
         fn test_view_with_inherits_from_is_rejected() {
-            let temp_dir = create_test_fixture();
-            let view_path = temp_dir.path().join("orders.view.yaml");
-            std::fs::write(
-                &view_path,
-                r#"name: orders
+            let yaml = r#"name: orders
 inherits_from: globals.semantics.views.orders
 table: orders
 entities: []
 dimensions: []
-"#,
-            )
-            .unwrap();
-
-            let parser = SemanticLayerParser::new(ParserConfig::new(temp_dir.path()));
-            let err = parser.parse_view_file(&view_path).unwrap_err();
+"#;
+            let err = parser()
+                .parse_view_str(yaml, Path::new("orders.view.yaml"))
+                .unwrap_err();
             assert!(matches!(err, SemanticLayerError::ParsingError(_)));
             assert!(format!("{err:?}").contains("inherits_from"));
         }
 
         #[test]
         fn test_view_with_globals_template_is_rejected() {
-            let temp_dir = create_test_fixture();
-            let view_path = temp_dir.path().join("orders.view.yaml");
-            std::fs::write(
-                &view_path,
-                r#"name: orders
+            let yaml = r#"name: orders
 description: "{{ globals.semantics.descriptions.orders }}"
 table: orders
 entities: []
 dimensions: []
-"#,
-            )
-            .unwrap();
-
-            let parser = SemanticLayerParser::new(ParserConfig::new(temp_dir.path()));
-            let err = parser.parse_view_file(&view_path).unwrap_err();
+"#;
+            let err = parser()
+                .parse_view_str(yaml, Path::new("orders.view.yaml"))
+                .unwrap_err();
             assert!(matches!(err, SemanticLayerError::ParsingError(_)));
         }
 
         #[test]
         fn test_topic_with_globals_template_is_rejected() {
-            let temp_dir = create_test_fixture();
-            let topic_path = temp_dir.path().join("sales.topic.yaml");
-            std::fs::write(
-                &topic_path,
-                r#"name: sales
+            let yaml = r#"name: sales
 description: "{{globals.semantics.descriptions.sales}}"
 views: []
-"#,
-            )
-            .unwrap();
-
-            let parser = SemanticLayerParser::new(ParserConfig::new(temp_dir.path()));
-            let err = parser.parse_topic_file(&topic_path).unwrap_err();
+"#;
+            let err = parser()
+                .parse_topic_str(yaml, Path::new("sales.topic.yaml"))
+                .unwrap_err();
             assert!(matches!(err, SemanticLayerError::ParsingError(_)));
         }
-    }
-
-    mod variable_extraction_tests {
-        use super::*;
 
         #[test]
         fn test_parse_view_with_variables_succeeds() {
-            let temp_dir = create_test_fixture();
-
-            // View with variable references in table and dimension expressions
             let view_with_vars = r#"
 name: orders
 description: Test view with variables
@@ -1070,23 +704,21 @@ dimensions:
     expr: "CASE WHEN region = '{{variables.region}}' THEN amount ELSE 0 END"
     type: number
 "#;
-            std::fs::write(temp_dir.path().join("orders.view.yaml"), view_with_vars).unwrap();
-
-            let config = ParserConfig::new(temp_dir.path()).with_validation(false);
-            let parser = SemanticLayerParser::new(config);
-
-            let result = parser.parse();
-            assert!(result.is_ok());
-            let parse_result = result.unwrap();
-
-            // View should be parsed successfully
-            assert_eq!(parse_result.semantic_layer.views.len(), 1);
-            assert_eq!(parse_result.semantic_layer.views[0].name, "orders");
-
-            // The parser should preserve variable references in the parsed view
-            // Variables are stored as placeholders and extracted during parsing
+            let parser =
+                SemanticLayerParser::new(ParserConfig::new("semantics").with_validation(false));
+            let result = parser
+                .parse_sources(
+                    &[(
+                        PathBuf::from("orders.view.yaml"),
+                        view_with_vars.to_string(),
+                    )],
+                    &[],
+                )
+                .unwrap();
+            assert_eq!(result.semantic_layer.views.len(), 1);
+            assert_eq!(result.semantic_layer.views[0].name, "orders");
             assert!(
-                !parse_result.variables_found.is_empty(),
+                !result.variables_found.is_empty(),
                 "Should extract variables from view"
             );
         }

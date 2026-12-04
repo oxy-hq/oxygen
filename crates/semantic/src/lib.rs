@@ -13,6 +13,6 @@ pub use models::{
     DriverStrength, Entity, EntityType, Measure, MeasureFilter, MeasureType, SemanticLayer, Topic,
     TopicArrayFilter, TopicDateRangeFilter, TopicFilter, TopicFilterType, TopicScalarFilter, View,
 };
-pub use parser::{ParseResult, ParserConfig, SemanticLayerParser, parse_semantic_layer_from_dir};
+pub use parser::{ParseResult, ParserConfig, SemanticLayerParser};
 pub use validation::{SemanticValidator, ValidationResult, validate_semantic_layer};
 pub use variables::{VariableEncoder, VariableError};
