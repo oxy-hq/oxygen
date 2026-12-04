@@ -39,7 +39,8 @@ use crate::CustomAppsAgentState;
 
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
 use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
-use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
+use oxy_shared::pin_scope::scope_for;
+use oxy_workspace_request::custom_app_http::parse_versioned_body;
 use oxy_workspace_runtime::result_cache;
 use oxy_workspace_runtime::string_literal::string_literal_of;
 use oxy_workspace_runtime::typed_stream::typed_stream_to_json_objects;
@@ -244,7 +245,7 @@ pub async fn run_query(
     };
     // A pinned staging request may resolve a different `config.yml` (its
     // branch's databases), so it gets its own partition.
-    let cache_db = format!("{db_name}{}", result_cache::scope_for(ctx.staging_pin()));
+    let cache_db = format!("{db_name}{}", scope_for(ctx.staging_pin()));
     if !refresh && let Some(body) = result_cache::get(project_id, cache_ns, &cache_db, &sql) {
         return (
             [(axum::http::header::CONTENT_TYPE, "application/json")],

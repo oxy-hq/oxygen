@@ -33,16 +33,16 @@ use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::enter_semantic_boundary;
+use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches};
-use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
+use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
 use oxy_workspace_runtime::metric_tree_exec::{TreeQuery, baseline_scope_core};
 use oxy_workspace_runtime::metric_tree_runner::{
     OxyMetricTreeRunner, RunnerPreagg, build_query_executor,
 };
-use oxy_workspace_runtime::preagg_context::RollupFreshness;
 use oxy_workspace_runtime::semantic_boundary::{
-    SemanticBoundary, cache_lookup, cache_store, err_with_code, load_layer, wants_refresh,
+    SemanticBoundary, cache_lookup, cache_store, load_layer,
 };
 // `BASELINE_TIMEOUT` is THE workspace handler's constant, not a copy of it:
 // both surfaces query the same warehouse, so the deadline is one number in

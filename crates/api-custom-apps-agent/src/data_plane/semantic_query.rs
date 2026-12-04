@@ -42,7 +42,8 @@ use uuid::Uuid;
 use super::query::{QueryResponse, json_objects_to_table};
 use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
-use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
+use oxy_shared::pin_scope::scope_for;
+use oxy_workspace_request::custom_app_http::parse_versioned_body;
 use oxy_workspace_runtime::result_cache;
 use oxy_workspace_runtime::typed_stream::typed_stream_to_json_objects;
 
@@ -263,7 +264,7 @@ pub async fn run_semantic_query(
             .any(|kv| kv == "refresh" || kv.starts_with("refresh="))
     });
     let staging_pin = ctx.staging_pin();
-    let cache_scope = result_cache::scope_for(staging_pin);
+    let cache_scope = scope_for(staging_pin);
     if !refresh
         && let Some(cached) = result_cache::get(project_id, cache_ns, &cache_scope, &cache_sql)
     {
@@ -398,7 +399,7 @@ pub async fn run_semantic_query(
                 Some(preagg_ctx.renewal_threshold_secs_or(proj_ctx.workspace_manager())),
                 // A read surface: the route badges its answer **Pre-aggregated**, so a
                 // rollup a cycle behind is a labelled number, not a wrong one.
-                oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
+                oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
             )
         })
         .flatten();

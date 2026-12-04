@@ -36,11 +36,9 @@ use oxy_metric_monitoring::metric_tree_projection::ProjectionRequest;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionOutcome, ProjectionRun, monitor_settings_lossy, run_projection,
 };
-use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
+use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
 use oxy_workspace_runtime::metric_tree_exec::{ProjectionExec, baseline_scope_core};
-use oxy_workspace_runtime::semantic_boundary::{
-    cache_lookup, cache_store, err_with_code, load_layer, wants_refresh,
-};
+use oxy_workspace_runtime::semantic_boundary::{cache_lookup, cache_store, load_layer};
 
 /// Map the shared projection core's error onto this surface's coded envelope.
 ///

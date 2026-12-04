@@ -75,7 +75,7 @@ use uuid::Uuid;
 use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
 use oxy_custom_apps::staging_held::HeldLog;
-use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
+use oxy_workspace_request::custom_app_http::parse_versioned_body;
 
 /// The surface an automation run's held row is listed under, and its `mode`.
 const AUTOMATION_SURFACE: &str = "automation";
