@@ -56,6 +56,19 @@ A box (c9gd.4xlarge, 16 vCPU) costs about $1.02 an hour ($0.65 for the m9gd.2xla
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
 `.env` stay on the laptop.
 
+## Who used how much
+
+```bash
+just crabbox-usage                        # box-hours and estimated cost per person, today
+just crabbox-usage --since month --boxes  # this month, and every box with its slug, start and end
+```
+
+Read-only, from the laptop (`scripts/crabbox/usage.sh` has the details). `up.sh` tags each box it leases
+with `crabbox:owner`, your AWS identity, and `crabbox:slug`; the script reads the owner from each box's
+`RunInstances` event in CloudTrail, which also covers boxes from before the tag. A box that removed itself
+leaves no end time in AWS, so its end is the last expiry Crabbox set (`est` hours); `low` counts each such
+box only to its last recorded event. Cost is the on-demand instance price only.
+
 ## When something fails
 
 | What you see | What to do |

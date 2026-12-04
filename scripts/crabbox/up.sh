@@ -101,6 +101,9 @@ else
     slug=$got
     stop_cmd="AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh $slug"
   fi
+  # Who leased it, for scripts/crabbox/usage.sh and the console (lib.sh, tag_box_owner). A failure here
+  # costs only the tag: the box's RunInstances event still names its leaser.
+  tag_box_owner "$slug" || echo "NOTE: could not tag the box with its owner; usage.sh still finds the owner in CloudTrail"
 fi
 # scripts/crabbox/rjust reads this line to learn the slug of the box it asked for.
 echo "CRABBOX_SLUG $slug"

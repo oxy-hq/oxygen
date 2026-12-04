@@ -152,6 +152,13 @@ target-report:
 target-gc *args:
     python3 scripts/target-gc.py {{ args }}
 
+# Read-only: CloudTrail, describe-instances and the price list in oxy-playground.
+# e.g. `just crabbox-usage`, `just crabbox-usage --since month --boxes`.
+#
+# Crabbox box-hours and estimated cost per person (default: today)
+crabbox-usage *args:
+    @AWS_PROFILE="${AWS_PROFILE:-oxy-playground}" scripts/crabbox/usage.sh {{ args }}
+
 # DRY up workspace Cargo.toml manifests by inheriting shared deps from workspace root
 autoinherit:
     @cargo autoinherit --version >/dev/null 2>&1 || cargo install cargo-autoinherit

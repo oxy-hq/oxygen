@@ -417,8 +417,8 @@ jobs:
               - ".github/actions/setup-web-app-test-env/**"
               - ".github/scripts/agentic-healing-comment.mjs"
               - "demo_project/**"
-            # `crabbox-scripts` gates the two Crabbox script tests in `quick-checks`
-            # (cache-guards.test.sh and shared-box.test.py). Until 2026-12-03 nothing
+            # `crabbox-scripts` gates the Crabbox script tests in `quick-checks`
+            # (cache-guards.test.sh, usage.test.sh and shared-box.test.py). Until 2026-12-03 nothing
             # ran them, and cache-guards had failed 3 cases since #4852 unseen.
             # build-lease.py is in it because shared-box.test.py runs the real one.
             # And the two workflow files, the self-reference the filters above document.

@@ -1172,7 +1172,7 @@ jobs:
           echo "canary timeoutSeconds is ${got}s (floor ${floor}s)"
 
       # THE CRABBOX SCRIPT TESTS: the laptop- and box-side scripts that lease,
-      # cache and share the remote build boxes (scripts/crabbox/). Both need no
+      # cache, share and count the remote build boxes (scripts/crabbox/). None needs a
       # box, bucket or credential: aws and crabbox are stubs on PATH, and
       # shared-box.sh runs against scratch directories. shared-box.test.py's
       # settled-seed case needs reflinks (XFS) and skips here, as designed; the
@@ -1181,6 +1181,9 @@ jobs:
       - name: Crabbox cache guards
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/cache-guards.test.sh
+      - name: Crabbox usage and owner tags
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: bash scripts/crabbox/usage.test.sh
       - name: Crabbox shared-box tests
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: |

@@ -36,6 +36,39 @@ running_boxes() {
 # Crabbox gives a second box for a taken slug a suffixed one (luong-oltp-ui-6c5b next to luong-oltp-ui).
 slug_has_box() { awk -v slug="$1" '$1 == slug { found = 1 } END { exit !found }'; }
 
+# owner_from_arn <arn>: who an AWS caller is, as CloudTrail names them. The session name of an assumed
+# role (an SSO login: arn:...:assumed-role/AWSReservedSSO_.../tay@oxy.tech -> tay@oxy.tech), the user name
+# of an IAM user, else the whole ARN. scripts/crabbox/usage.sh reads the owner of a box from its
+# RunInstances event the same way, so a tagged box and an untagged one count under the same name.
+owner_from_arn() {
+  case $1 in
+    arn:aws:sts::*:assumed-role/*/* | arn:aws:iam::*:user/*) printf '%s\n' "${1##*/}" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+# tag_box_owner <slug>: tag the box that runs under <slug> with crabbox:owner (the AWS identity that leased
+# it) and crabbox:slug, so the box names its leaser while it exists (the console, describe-instances, and
+# cost allocation tags if the payer account turns them on). Crabbox has no option to add EC2 tags at
+# launch (0.84.0: CRABBOX_OWNER only names the owner to the optional coordinator), so the laptop tags the
+# box right after the lease, with its own credentials: the box gets none. The AWS identity and not the git
+# email, because AWS checked it (git's user.email is whatever the laptop says) and it is the name the
+# box's RunInstances event records, which is what usage.sh reads for boxes that are already gone.
+# Run only for a box this up.sh just leased: tagging a box someone else leased would rename its owner.
+tag_box_owner() {
+  local slug=$1 arn owner ids
+  arn=$(aws sts get-caller-identity --query Arn --output text) || return 1
+  owner=$(owner_from_arn "$arn")
+  ids=$(aws ec2 describe-instances --region "$CRABBOX_REGION" \
+    --filters Name=tag:crabbox,Values=true "Name=tag:slug,Values=$slug" Name=instance-state-name,Values=pending,running \
+    --query 'Reservations[].Instances[].InstanceId' --output text) || return 1
+  [ -n "$ids" ] || { echo "no running box carries slug $slug" >&2; return 1; }
+  # shellcheck disable=SC2086  # one word per instance id
+  aws ec2 create-tags --region "$CRABBOX_REGION" --resources $ids \
+    --tags "Key=crabbox:owner,Value=$owner" "Key=crabbox:slug,Value=$slug" || return 1
+  echo "tagged $ids crabbox:owner=$owner crabbox:slug=$slug"
+}
+
 # The boxes join the company's private network (Headscale) and are reached there, not at their public
 # address (.crabbox.yaml, `tailscale:`). Crabbox's SSH rule in the shared security group follows the
 # address of whichever laptop leased last, so a box reached at its public address is cut off when someone
