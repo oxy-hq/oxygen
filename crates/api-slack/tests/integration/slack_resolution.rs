@@ -17,6 +17,7 @@
 //! To run locally:
 //!   OXY_DATABASE_URL=postgres://... cargo nextest run -p oxy-api-slack --test integration -E 'test(slack_resolution)'
 
+use crate::slack_webhook_events::run_host;
 use entity::{
     org_members, organizations, slack_channel_defaults, slack_installations, slack_user_links,
     slack_user_preferences, users, workspace_members, workspaces,
@@ -197,10 +198,14 @@ async fn resolves_no_workspaces_when_user_has_none() {
     let user_link = seed_user_link(installation.id, &slack_user_id, user_id).await;
 
     // user_id has no workspace memberships — resolve should return NoWorkspaces.
-    let resolution =
-        oxy_api_slack::resolution::workspace_agent::resolve(&installation, &user_link, "")
-            .await
-            .expect("resolve should not error");
+    let resolution = oxy_api_slack::resolution::workspace_agent::resolve(
+        &run_host(),
+        &installation,
+        &user_link,
+        "",
+    )
+    .await
+    .expect("resolve should not error");
 
     // The user we seed is an org member (seed_org_user puts them in org_members),
     // but the org has no workspaces — expect OrgHasNoWorkspaces.
@@ -252,10 +257,14 @@ async fn resolves_from_user_preferences_when_set() {
     .await
     .expect("seed preferences");
 
-    let resolution =
-        oxy_api_slack::resolution::workspace_agent::resolve(&installation, &user_link, "")
-            .await
-            .expect("resolve should not error");
+    let resolution = oxy_api_slack::resolution::workspace_agent::resolve(
+        &run_host(),
+        &installation,
+        &user_link,
+        "",
+    )
+    .await
+    .expect("resolve should not error");
 
     match resolution {
         Resolution::Resolved {
@@ -315,10 +324,14 @@ async fn channel_default_resolves_without_picker() {
     .await
     .expect("seed channel default");
 
-    let resolution =
-        oxy_api_slack::resolution::workspace_agent::resolve(&installation, &user_link, &channel_id)
-            .await
-            .expect("resolve should not error");
+    let resolution = oxy_api_slack::resolution::workspace_agent::resolve(
+        &run_host(),
+        &installation,
+        &user_link,
+        &channel_id,
+    )
+    .await
+    .expect("resolve should not error");
 
     // With no filesystem it returns WorkspaceHasNoAgents for ws1 — that's fine,
     // the assertion is that the answer is about ws1, the channel's default.
@@ -348,6 +361,7 @@ async fn channel_default_resolves_without_picker() {
     .expect("seed a channel default across orgs");
 
     let resolution = oxy_api_slack::resolution::workspace_agent::resolve(
+        &run_host(),
         &installation,
         &user_link,
         &other_channel,

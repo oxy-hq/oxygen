@@ -72,6 +72,9 @@ pub struct SlackRunHost {
     /// adapter over the workspace runtime).
     pub contexts: std::sync::Arc<dyn crate::ports::SlackContexts>,
     pub analytics: std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>,
+    /// The compile boundary's read port: which revision a Slack read or run
+    /// is pinned to (domain S2-f2b; `oxy-server` wires it).
+    pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 // Public API
@@ -237,7 +240,8 @@ async fn run_agentic_for_slack(
     preagg: SlackRunHost,
 ) -> Result<AgentExecOutput, OxyError> {
     let workspace_manager =
-        crate::workspace::build_manager(workspace_id, "slack_agentic_run").await?;
+        crate::workspace::build_manager(&*preagg.revisions, workspace_id, "slack_agentic_run")
+            .await?;
 
     // Without the node's cache the agent still answers correctly, it just
     // compiles every semantic query to warehouse SQL rather than reading a

@@ -1,5 +1,6 @@
 use crate::client::SlackClient;
 use crate::config::SlackConfig;
+use crate::events::execution::SlackRunHost;
 use crate::home::view::{LinkedHomeInput, linked_view, unlinked_view};
 use crate::linking::magic_link::new_link_url;
 use crate::resolution::user::{ResolvedUser, resolve};
@@ -15,6 +16,7 @@ pub async fn handle(
     installation: InstallationRow,
     bot_token: String,
     slack_user_id: String,
+    host: &SlackRunHost,
 ) -> Result<(), OxyError> {
     let client = SlackClient::new();
     let base_url = SlackConfig::cached()
@@ -41,7 +43,7 @@ pub async fn handle(
                 .await
                 .map_err(|e| OxyError::DBError(e.to_string()))?;
             let prefs = UserPreferencesService::get(link.id).await?;
-            let workspaces = build_workspace_summaries(&installation)
+            let workspaces = build_workspace_summaries(host, &installation)
                 .await
                 .unwrap_or_default();
             linked_view(LinkedHomeInput {

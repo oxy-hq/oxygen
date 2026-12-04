@@ -55,7 +55,7 @@ pub async fn run_or_prompt(
     }
 
     // 2. Auto-resolve workspace/agent — may show a picker if ambiguous.
-    match resolve_ws(&installation, &user_link, &channel_id).await? {
+    match resolve_ws(&preagg, &installation, &user_link, &channel_id).await? {
         Resolution::NoWorkspaces(reason) => {
             tracing::warn!(
                 oxy_user_id = %user_link.oxy_user_id,

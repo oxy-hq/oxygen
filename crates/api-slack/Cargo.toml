@@ -16,7 +16,7 @@ edition.workspace = true
 oxy-server-authz = { workspace = true }       # the OrgAdmin role guard, OrgContextExtractor
 # No oxy-workspace-runtime (domain S3-3): a run's context is built through
 # `ports::SlackContexts`, which oxy-server implements over it.
-oxy-app-core = { workspace = true }  # the router sub-states (`sub_states`), compiled_reader, PreaggCacheCtx
+oxy-app-core = { workspace = true }  # the router sub-states (`sub_states`), PreaggCacheCtx
 oxy-slack = { workspace = true }     # config, installations, user links (shared with notifications)
 oxy-slack-client = { workspace = true }
 oxy = { workspace = true }

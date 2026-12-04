@@ -20,14 +20,16 @@ use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
-use oxy_app_core::compiled_reader;
+use oxy_compile::CompiledRevisions;
 
 /// The manager for a Slack-initiated read or run, with its `Origin` recorded so
 /// every boundary read downstream uses the revision resolved here rather than
 /// deriving its own.
 ///
-/// `caller` only labels the boundary-miss log.
+/// `revisions` is the compile boundary's read port, which `oxy-server` wires
+/// (domain S2-f2b). `caller` only labels the boundary-miss log.
 pub async fn build_manager(
+    revisions: &dyn CompiledRevisions,
     workspace_id: Uuid,
     caller: &'static str,
 ) -> Result<WorkspaceManager<WorkingCopy>, OxyError> {
@@ -36,7 +38,7 @@ pub async fn build_manager(
 
     // Resolve which revision this read is pinned to; the manager loads the
     // config from it, or from the working copy when there is none.
-    let revision_id = compiled_reader::resolve_request_revision(workspace_id, None).await;
+    let revision_id = revisions.resolve_request_revision(workspace_id, None).await;
     tracing::debug!(%workspace_id, ?revision_id, caller, "slack workspace manager");
 
     // The workspace's secrets in oxydb first, then the environment — the same

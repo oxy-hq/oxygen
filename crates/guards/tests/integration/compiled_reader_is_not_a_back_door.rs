@@ -136,7 +136,19 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     (
         "../api-slack/src/workspace.rs",
-        "Same, off the HTTP path entirely.",
+        "Same, off the HTTP path entirely. Since domain S2-f2b it asks the \
+         port its caller hands it instead of naming `compiled_reader`.",
+    ),
+    (
+        "../api-slack/src/events/execution.rs",
+        "Declares the port on `SlackRunHost`, the host every Slack read and run \
+         carries to `workspace.rs` (domain S2-f2b). It resolves nothing.",
+    ),
+    (
+        "../api-slack/src/webhooks/state.rs",
+        "Declares the port on the webhooks' router state, which `oxy-server` \
+         wires and `run_host` copies onto `SlackRunHost` (domain S2-f2b). It \
+         resolves nothing.",
     ),
     (
         "../workspace-runtime/src/scan_source.rs",

@@ -95,7 +95,9 @@ pub(crate) async fn dispatch_interactivity(
             "slack_submit_workspace_picker" => {
                 handlers::submit_workspace_picker::handle(&payload, action, &preagg).await
             }
-            "slack_reopen_picker" => handlers::reopen_picker::handle(&payload, action).await,
+            "slack_reopen_picker" => {
+                handlers::reopen_picker::handle(&payload, action, &preagg).await
+            }
             "slack_make_default" => handlers::make_default::handle(&payload, action).await,
             "slack_home_disconnect" => handlers::home_disconnect::handle(&payload).await,
             "slack_home_save_defaults" => handlers::home_save_defaults::handle(&payload).await,

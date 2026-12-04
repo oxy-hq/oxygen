@@ -20,17 +20,20 @@ use oxy_config::artifacts::{AgentRef, ArtifactError};
 use oxy_shared::errors::OxyError;
 
 use super::workspace_agent::{Resolution, resolve_for_workspace};
+use crate::events::execution::SlackRunHost;
 
 /// The resolution for workspace `ws` when the user saved `saved` as their
 /// default agent.
 pub(super) async fn resolve_saved_agent(
+    host: &SlackRunHost,
     ws: &workspaces::Model,
     saved: &str,
 ) -> Result<Resolution, OxyError> {
-    let found = match crate::workspace::build_manager(ws.id, "slack_saved_agent").await {
-        Ok(wm) => wm.config_manager.agent_by_ref(saved).await,
-        Err(e) => Err(ArtifactError::Backend(e.to_string())),
-    };
+    let found =
+        match crate::workspace::build_manager(&*host.revisions, ws.id, "slack_saved_agent").await {
+            Ok(wm) => wm.config_manager.agent_by_ref(saved).await,
+            Err(e) => Err(ArtifactError::Backend(e.to_string())),
+        };
     match decide(saved, found) {
         Saved::Run(agent_path) => Ok(Resolution::Resolved {
             workspace_id: ws.id,
@@ -42,7 +45,7 @@ pub(super) async fn resolve_saved_agent(
                 saved,
                 "slack: the saved default agent names no compiled agent; using the workspace default"
             );
-            resolve_for_workspace(ws).await
+            resolve_for_workspace(host, ws).await
         }
     }
 }

@@ -21,6 +21,9 @@ pub struct SlackWebhookState {
     /// What a run's context is built through (domain S3-3; `oxy-server`'s
     /// adapter over the workspace runtime).
     pub contexts: std::sync::Arc<dyn crate::ports::SlackContexts>,
+    /// The compile boundary's read port a run's workspace manager and the
+    /// agent picker resolve their revision through (domain S2-f2b).
+    pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 impl SlackWebhookState {
@@ -37,6 +40,7 @@ impl SlackWebhookState {
             },
             contexts: self.contexts.clone(),
             analytics,
+            revisions: self.revisions.clone(),
         }
     }
 }

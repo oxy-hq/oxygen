@@ -1,3 +1,4 @@
+use crate::events::execution::SlackRunHost;
 use crate::services::channel_defaults::ChannelDefaultsService;
 use crate::services::user_preferences::UserPreferencesService;
 use entity::org_members;
@@ -81,6 +82,7 @@ pub struct WorkspaceSummary {
 /// 4. Single workspace — if the org has exactly one workspace, resolve silently.
 /// 5. Multiple workspaces and no preference → `PickerNeeded`.
 pub async fn resolve(
+    host: &SlackRunHost,
     installation: &InstallationRow,
     user_link: &UserLinkRow,
     channel_id: &str,
@@ -150,7 +152,7 @@ pub async fn resolve(
             workspace_id = %ws.id,
             "slack resolve: using channel default"
         );
-        return resolve_for_workspace(ws).await;
+        return resolve_for_workspace(host, ws).await;
     }
 
     // 2. Honor user preferences if present and the workspace is still valid.
@@ -162,14 +164,14 @@ pub async fn resolve(
         && let Some(ws) = user_workspaces.iter().find(|w| w.id == ws_id)
     {
         if let Some(saved) = prefs.default_agent_path.as_deref() {
-            return super::saved_agent::resolve_saved_agent(ws, saved).await;
+            return super::saved_agent::resolve_saved_agent(host, ws, saved).await;
         }
-        return resolve_for_workspace(ws).await;
+        return resolve_for_workspace(host, ws).await;
     }
 
     // 3. Single workspace → use it silently.
     if user_workspaces.len() == 1 {
-        return resolve_for_workspace(&user_workspaces[0]).await;
+        return resolve_for_workspace(host, &user_workspaces[0]).await;
     }
 
     // 4. Multiple workspaces and no preference resolved — ask the user to pick.
@@ -178,7 +180,7 @@ pub async fn resolve(
         workspace_count = user_workspaces.len(),
         "slack resolve: multiple workspaces, no preference — returning PickerNeeded"
     );
-    let summaries = build_summaries_from_rows(&user_workspaces).await;
+    let summaries = build_summaries_from_rows(host, &user_workspaces).await;
     Ok(Resolution::PickerNeeded {
         workspaces: summaries,
     })
@@ -200,6 +202,7 @@ pub async fn count_org_workspaces(org_id: Uuid) -> Result<usize, OxyError> {
 
 /// Build workspace summaries for the picker UI (used by the Switch-workspace flow).
 pub async fn build_workspace_summaries(
+    host: &SlackRunHost,
     installation: &InstallationRow,
 ) -> Result<Vec<WorkspaceSummary>, OxyError> {
     let conn = establish_connection().await?;
@@ -209,15 +212,18 @@ pub async fn build_workspace_summaries(
         .await
         .map_err(|e| OxyError::DBError(e.to_string()))?;
 
-    Ok(build_summaries_from_rows(&workspaces).await)
+    Ok(build_summaries_from_rows(host, &workspaces).await)
 }
 
 /// Build summaries from a slice of workspace rows (without re-querying the DB).
-async fn build_summaries_from_rows(workspaces: &[workspaces::Model]) -> Vec<WorkspaceSummary> {
+async fn build_summaries_from_rows(
+    host: &SlackRunHost,
+    workspaces: &[workspaces::Model],
+) -> Vec<WorkspaceSummary> {
     let mut summaries = Vec::with_capacity(workspaces.len());
     for ws in workspaces {
         let WorkspaceAgents { agents, default } =
-            read_workspace_agents(ws.id).await.unwrap_or_default();
+            read_workspace_agents(host, ws.id).await.unwrap_or_default();
         summaries.push(WorkspaceSummary {
             id: ws.id,
             name: ws.name.clone(),
@@ -232,8 +238,11 @@ async fn build_summaries_from_rows(workspaces: &[workspaces::Model]) -> Vec<Work
 /// agent (configured default, falling back to alphabetical-first), or
 /// flag `WorkspaceHasNoAgents` if the workspace is empty. Shared by the
 /// channel-default / user-preference / single-workspace branches above.
-pub(super) async fn resolve_for_workspace(ws: &workspaces::Model) -> Result<Resolution, OxyError> {
-    match pick_default_agent_path(ws.id).await? {
+pub(super) async fn resolve_for_workspace(
+    host: &SlackRunHost,
+    ws: &workspaces::Model,
+) -> Result<Resolution, OxyError> {
+    match pick_default_agent_path(host, ws.id).await? {
         Some(agent_path) => Ok(Resolution::Resolved {
             workspace_id: ws.id,
             agent_path,
@@ -267,8 +276,14 @@ pub struct WorkspaceAgents {
 ///
 /// A Slack message carries no branch context, so the hint is `None`: read the
 /// promoted default-branch revision.
-pub async fn read_workspace_agents(workspace_id: Uuid) -> Result<WorkspaceAgents, OxyError> {
-    read_agents(&crate::workspace::build_manager(workspace_id, "slack_agents").await?).await
+pub async fn read_workspace_agents(
+    host: &SlackRunHost,
+    workspace_id: Uuid,
+) -> Result<WorkspaceAgents, OxyError> {
+    read_agents(
+        &crate::workspace::build_manager(&*host.revisions, workspace_id, "slack_agents").await?,
+    )
+    .await
 }
 
 /// The inventory for a manager the caller already built, so the agent chosen
@@ -313,8 +328,8 @@ fn default_agent(agents: &[String]) -> Option<String> {
 
 /// Returns all agent paths for a workspace as relative paths
 /// (e.g. `"agents/foo.agentic.yml"`), as the compiled listing carries them.
-pub async fn list_agents(workspace_id: Uuid) -> Result<Vec<String>, OxyError> {
-    Ok(read_workspace_agents(workspace_id).await?.agents)
+pub async fn list_agents(host: &SlackRunHost, workspace_id: Uuid) -> Result<Vec<String>, OxyError> {
+    Ok(read_workspace_agents(host, workspace_id).await?.agents)
 }
 
 /// Pick the preferred agent path for dispatching a Slack query against
@@ -326,11 +341,14 @@ pub async fn list_agents(workspace_id: Uuid) -> Result<Vec<String>, OxyError> {
 /// short-circuits rather than failing the whole Slack message — the
 /// caller surfaces a `WorkspaceHasNoAgents` ephemeral, which is a more
 /// useful error than a raw `ConfigurationError` bubbling out.
-pub async fn pick_default_agent_path(workspace_id: Uuid) -> Result<Option<String>, OxyError> {
+pub async fn pick_default_agent_path(
+    host: &SlackRunHost,
+    workspace_id: Uuid,
+) -> Result<Option<String>, OxyError> {
     let WorkspaceAgents {
         mut agents,
         default,
-    } = match read_workspace_agents(workspace_id).await {
+    } = match read_workspace_agents(host, workspace_id).await {
         Ok(wa) => wa,
         Err(e) => {
             tracing::warn!(

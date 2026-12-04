@@ -88,7 +88,7 @@ pub async fn handle(
     // `config.yml` if configured, otherwise the alphabetically-first one.
     let client = SlackClient::new();
     let bot_token = &tenant.bot_token;
-    let Some(agent_path) = pick_default_agent_path(workspace_id).await? else {
+    let Some(agent_path) = pick_default_agent_path(preagg, workspace_id).await? else {
         client
             .chat_post_ephemeral(
                 bot_token,

@@ -232,7 +232,7 @@ pub(crate) async fn dispatch(
             crate::events::assistant_thread::context_changed(installation).await?;
         }
         Event::AppHomeOpened { user, tab, .. } if tab == "home" => {
-            crate::events::app_home::handle(installation, bot_token, user).await?;
+            crate::events::app_home::handle(installation, bot_token, user, &preagg).await?;
         }
         Event::AppHomeOpened { .. } => {} // non-home tab, ignore
         Event::AppUninstalled { .. } | Event::TokensRevoked { .. } => {

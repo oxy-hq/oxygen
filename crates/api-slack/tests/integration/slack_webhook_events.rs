@@ -14,7 +14,8 @@ use oxy_api_slack::webhooks::events::handle_events;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// A run host with no rollup cache over the compile runtime's lazy compile.
-fn run_host() -> SlackRunHost {
+/// `slack_resolution` resolves through it too.
+pub(crate) fn run_host() -> SlackRunHost {
     SlackRunHost {
         preagg: PreaggCacheCtx::default(),
         contexts: crate::slack_contexts::SlackContextsAdapter::port(
@@ -36,6 +37,7 @@ fn run_host() -> SlackRunHost {
         ),
         // No agent runs here: the webhook's verification and dispatch only.
         analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
+        revisions: oxy_app_core::app_state::compiled_revisions(),
     }
 }
 use sha2::Sha256;

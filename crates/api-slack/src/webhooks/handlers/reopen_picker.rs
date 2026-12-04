@@ -8,6 +8,7 @@
 //! is handled by `submit_workspace_picker` once the user confirms.
 
 use crate::client::SlackClient;
+use crate::events::execution::SlackRunHost;
 use crate::pickers::workspace::workspace_picker_blocks;
 use crate::resolution::user::{ResolvedUser, resolve as resolve_user};
 use crate::resolution::workspace_agent::build_workspace_summaries;
@@ -19,12 +20,11 @@ use oxy_shared::errors::OxyError;
 pub async fn handle(
     payload: &InteractivityPayload,
     action: &InteractivityAction,
+    host: &SlackRunHost,
 ) -> Result<(), OxyError> {
-    let encoded_q = action.value.as_deref().unwrap_or_default();
-    if encoded_q.is_empty() {
-        tracing::warn!("reopen_picker: missing encoded question in action.value");
+    let Some(encoded_q) = encoded_question(action) else {
         return Ok(());
-    }
+    };
 
     let team_id = &payload.team.id;
     let Some(tenant) = tenant_resolver::resolve(team_id).await? else {
@@ -49,7 +49,7 @@ pub async fn handle(
     // Refetch — the workspace list may have grown/shrunk since the original
     // run. If it's now <2, the button shouldn't have been shown but the
     // remote state may have changed; bail quietly.
-    let workspaces = build_workspace_summaries(&tenant.installation).await?;
+    let workspaces = build_workspace_summaries(host, &tenant.installation).await?;
     if workspaces.len() < 2 {
         tracing::info!(
             workspace_count = workspaces.len(),
@@ -89,6 +89,17 @@ pub async fn handle(
     Ok(())
 }
 
+/// The question the button carries, or `None` (logged) when it carries none:
+/// the handler then returns before resolving the tenant.
+fn encoded_question(action: &InteractivityAction) -> Option<&str> {
+    let encoded_q = action.value.as_deref().unwrap_or_default();
+    if encoded_q.is_empty() {
+        tracing::warn!("reopen_picker: missing encoded question in action.value");
+        return None;
+    }
+    Some(encoded_q)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,8 +123,8 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn handle_returns_ok_when_action_value_missing() {
+    #[test]
+    fn a_missing_value_returns_before_the_tenant_lookup() {
         // No question encoded → handler logs and returns Ok, no panic, no
         // tenant resolution attempted.
         let action = InteractivityAction {
@@ -122,21 +133,18 @@ mod tests {
             selected_option: None,
         };
         let payload = payload_with_action(action);
-        // Just expect it not to panic; we can't assert tenant lookup result
-        // without a database, but the early return must be hit first.
-        let result = handle(&payload, &payload.actions[0]).await;
-        assert!(result.is_ok(), "expected Ok, got {result:?}");
+        // The early return is hit before any tenant lookup.
+        assert_eq!(encoded_question(&payload.actions[0]), None);
     }
 
-    #[tokio::test]
-    async fn handle_returns_ok_when_action_value_empty_string() {
+    #[test]
+    fn an_empty_value_returns_before_the_tenant_lookup() {
         let action = InteractivityAction {
             action_id: "slack_reopen_picker".into(),
             value: Some(String::new()),
             selected_option: None,
         };
         let payload = payload_with_action(action);
-        let result = handle(&payload, &payload.actions[0]).await;
-        assert!(result.is_ok());
+        assert_eq!(encoded_question(&payload.actions[0]), None);
     }
 }
