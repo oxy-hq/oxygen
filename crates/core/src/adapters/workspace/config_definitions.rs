@@ -11,6 +11,9 @@ use oxy_config::artifacts::{
     AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments,
     EvalTest, EvalTests, PipelineEntry, SimulationEntry,
 };
+use oxy_config::revision_reads::{
+    ContextGraphSources, RevisionFile, RevisionFileEntry, ServedRevision,
+};
 use oxy_config::workspace_source::CompiledDefinitions;
 
 use crate::config::{ConfigManager, DiskSlot};
@@ -96,5 +99,21 @@ impl<S: DiskSlot + Send + Sync> CompiledDefinitions for ConfigManager<S> {
         &self,
     ) -> Result<(Vec<CompiledArtifact>, Vec<CompiledArtifact>), ArtifactError> {
         ConfigManager::promoted_semantic_entities(self).await
+    }
+
+    async fn served_revision(&self) -> Result<ServedRevision, ArtifactError> {
+        ConfigManager::served_revision(self).await
+    }
+
+    async fn revision_files(&self) -> Result<Vec<RevisionFileEntry>, ArtifactError> {
+        ConfigManager::revision_files(self).await
+    }
+
+    async fn revision_file(&self, path: &str) -> Result<Option<RevisionFile>, ArtifactError> {
+        ConfigManager::revision_file(self, path).await
+    }
+
+    async fn context_graph_sources(&self) -> Result<ContextGraphSources, ArtifactError> {
+        ConfigManager::context_graph_sources(self).await
     }
 }
