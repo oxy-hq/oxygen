@@ -194,7 +194,12 @@ async fn what_a_replica_cannot_serve_is_replayed_to_the_factory() {
     // Servable: answered here, and the Factory is not asked.
     let local = call_function_in(&t.org_slug, "servable", READS, json!({})).await;
     assert_eq!(local.status, StatusCode::OK, "stream: {}", local.raw);
-    assert_eq!(local.frame("done"), Some(&json!({ "status": 200 })));
+    assert_eq!(
+        local.frame("done"),
+        Some(&json!({ "status": 200 })),
+        "stream: {}",
+        local.raw
+    );
     let data = local
         .frame("data")
         .unwrap_or_else(|| panic!("no data frame; stream: {}", local.raw));
