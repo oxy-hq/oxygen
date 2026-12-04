@@ -341,6 +341,7 @@ _LAYERS = {
     "agentic_facade": frozenset({"agentic-pipeline"}),
     "agentic_transport": frozenset({"agentic-http"}),
     "airlayer_owner": frozenset({"oxy-airlayer-compat"}),
+    "workspace_runtime": frozenset({"oxy-workspace-runtime"}),
 }
 
 
@@ -355,7 +356,7 @@ def _edge(source: str, target: str) -> dict[str, frozenset[str]]:
 def _self_test_rules() -> int:
     """Each rule fires on a forbidden edge, and on no legal one.
 
-    A flat table of 20 cases. ABC counts each case's assignments and
+    A flat table of 22 cases. ABC counts each case's assignments and
     conditions, so the score tracks how many rules are covered, which is the
     opposite of a warning. Splitting it further to get under the limit would
     move the number without making anything clearer — the exact gaming the
@@ -417,6 +418,10 @@ def _self_test_rules() -> int:
          _edge("agentic-analytics", "agentic-connector"), None)
     case("airlayer in its owner", _edge("oxy-airlayer-compat", "airlayer"), None)
     case("an unmapped crate", _edge("oxy-cameras", "oxy-shared"), None)
+    case("the workspace runtime naming oxy", _edge("oxy-workspace-runtime", "oxy"),
+         "workspace-runtime-names-no-oxy")
+    case("the workspace runtime naming the config ports",
+         _edge("oxy-workspace-runtime", "oxy-config"), None)
     return passed
 
 

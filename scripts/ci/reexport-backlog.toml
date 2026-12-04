@@ -491,11 +491,11 @@ allowed = [
   "oxy-previews::registry <- airhouse::preview_sql::registry::shadow_changes",
   "oxy-previews::registry <- airhouse::preview_sql::registry::state_str",
   "oxy-previews::registry <- airhouse::preview_sql::registry::upsert_shadow",
-  # oxy-workspace-runtime -> agentic-connector (1): T2 over T1: a workspace port re-
+  # oxy-workspace-runtime -> agentic-connector (1): T3 over T1 (T2 until S3-7): a workspace port re-
   # stated so a surface builds a host through the runtime (depth G5b). Remove: the
   # surface names agentic-connector, or the runtime owns the port.
   "oxy-workspace-runtime::runtime_host <- agentic_connector::LocalDuckDb",
-  # oxy-workspace-runtime -> oxy-compile (3): T2 over T1: the compile ports re-stated
+  # oxy-workspace-runtime -> oxy-compile (3): T3 over T1 (T2 until S3-7): the compile ports re-stated
   # so a surface names them through the runtime without its own oxy-compile dependency
   # (S3). That hidden edge is what this list exists to show. Remove: the surface
   # declares oxy-compile.

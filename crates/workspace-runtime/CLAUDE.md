@@ -23,9 +23,12 @@ into the agentic port traits, all of which sit below the facade:
 tests do. When the platform refactor changes those types, the churn lands
 here.
 
-It is a T2 crate (depth E12; `scripts/ci/crate-layers.toml`): it depends on T0
-and T1 crates only, and no T2 crate depends on it. It sits below `oxy-server`
-and the `api-*` surfaces, a sibling of `oxy-app-core`:
+It is a T3 crate, an adapter (domain S3-7, 2026-12-04; T2 from depth E12;
+`scripts/ci/crate-layers.toml`): it depends on T0 to T2 crates, and only
+`oxy-server` names it. No surface does: each reads it through a port of its
+own, implemented in `crates/server/src/surface_contexts/` (a surface's tests
+may still take it as a dev-dependency). It sits beside the `api-*` surfaces,
+above `oxy-app-core`:
 since depth E11 `src/` names nothing of it (a dev-dependency for the tests
 only). The middleware reads its own `WorkspaceRequestState`, which `oxy-server`
 builds from `AppState` (`crates/server/src/workspace_request_state.rs`).
@@ -111,7 +114,9 @@ They never see `oxy::*` types.
 - **Production adapters live here.** This is the only crate that implements
   the agentic port traits over a served workspace (read through the
   `oxy_config::workspace_source` ports; never add `oxy` back as a normal
-  dependency: since depth G6 both crates are T2, so the tier check refuses it)
+  dependency. From depth G6 the tier check refused it (both were T2); since
+  S3-7 a T3 crate may name `oxy`, so the `workspace-runtime-names-no-oxy`
+  rule in `scripts/ci/crate-layers.toml` holds the line instead)
   (`ProjectContext`, `WorkspaceContext`, `ThreadOwnerLookup`,
   `MetricTreeRunner`). Do not add adapters in other crates. The one exception
   is the compile worker's: `OxyCompileDispatcher`, its factory and

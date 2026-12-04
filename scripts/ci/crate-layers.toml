@@ -134,7 +134,7 @@ t2 = [
   "oxy-previews", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",
   "oxy-workspace-health",
-  "oxy-workspace-runtime", "oxy-world-model",
+  "oxy-world-model",
 ]
 # T3 adapters: a domain's driving adapters (the oxy-api-* HTTP crates) and its
 # driven adapters (its adapters/ crate, implementing the core's ports).
@@ -159,6 +159,14 @@ t3 = [
   # no tier-3 crate: what the driver calls in agentic-pipeline, the compile
   # runtime and the surfaces comes in through its `DriverHost` port, which
   # oxy-server implements.
+  # oxy-workspace-runtime sits here since domain S3-7 (2026-12-04): it is the
+  # workspace runtime's adapter (what builds and runs an `OxyProjectContext`
+  # over the connector, Airhouse, OLTP, the compile ports and authn), not a
+  # domain, so it re-tiered rather than inverting each of its seven
+  # `[domain_edges]` lines (the S6 shape). No surface names it: each reads it
+  # through its own port, whose one adapter is oxy-server's
+  # (`crates/server/src/surface_contexts/`).
+  "oxy-workspace-runtime",
   "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
   "oxy-api-admin", "oxy-api-airway", "oxy-api-automations", "oxy-commands",
   # oxy-api-custom-apps-agent sits here since domain CA3 (2026-12-02): the
@@ -234,7 +242,9 @@ allowed = [
 # split, S7 oxy split, D domain inversions, CA custom-apps core.
 # 98 lines from 21 crates on 2026-12-01, after H0a (#4736). Domain T0
 # (2026-12-02) deleted 18 by re-tiering the contracts to T0 (the `# T0` lines,
-# and three each of S2, S3 and S7's), 52 -> 34.
+# and three each of S2, S3 and S7's), 52 -> 34. Domain S3-7 (2026-12-04)
+# deleted the last seven S3 lines by re-tiering oxy-workspace-runtime to T3,
+# 12 -> 5.
 from = "t2"
 to = "t1"
 allowed = [
@@ -243,13 +253,6 @@ allowed = [
   "oxy -> oxy-platform",                        # S7
   "oxy-app-core -> oxy-auth",                   # S2
   "oxy-previews -> airhouse",                   # D
-  "oxy-workspace-runtime -> agentic-connector", # S3
-  "oxy-workspace-runtime -> agentic-runtime",   # S3
-  "oxy-workspace-runtime -> airhouse",          # S3
-  "oxy-workspace-runtime -> oxy-auth",          # S3
-  "oxy-workspace-runtime -> oxy-compile",       # S3
-  "oxy-workspace-runtime -> oxy-oltp",          # S3
-  "oxy-workspace-runtime -> oxy-platform",      # S3
 ]
 
 [reexports]
@@ -386,7 +389,8 @@ platform = ["oxy", "oxy-config", "oxy-shared"]
 # "one-upward-dependency" rule, retired in depth G6, user decision 2026-12-01).
 # It sits at T2, so the tiers already refuse it to agentic core (T0), runtime
 # and infrastructure (T1), and the sibling domains (T2, sideways). (`oxy-project`,
-# which sat beside it, was deleted in domain S7-1.)
+# which sat beside it, was deleted in domain S7-1.) The one exception is the
+# workspace runtime, T3 since domain S3-7: `workspace-runtime-names-no-oxy`.
 
 # The pure FSM framework. Zero agentic dependencies, by design.
 agentic_core = ["agentic-core"]
@@ -415,6 +419,11 @@ agentic_transport = ["agentic-http"]
 
 # The one crate allowed to declare the `airlayer` dependency.
 airlayer_owner = ["oxy-airlayer-compat"]
+
+# The workspace runtime, alone (rule workspace-runtime-names-no-oxy). From
+# depth G6 the tiers refused it `oxy` (both T2); since domain S3-7 it is T3,
+# where `oxy` (T2) is legal, so this rule holds that line instead.
+workspace_runtime = ["oxy-workspace-runtime"]
 
 [[rules]]
 name = "platform-never-agentic"
@@ -458,3 +467,9 @@ from = "*"
 except = ["airlayer_owner"]
 forbid_crates = ["airlayer"]
 why = "crates/infrastructure/semantic (oxy-airlayer-compat) is the sole member that may declare airlayer."
+
+[[rules]]
+name = "workspace-runtime-names-no-oxy"
+from = "workspace_runtime"
+forbid_crates = ["oxy"]
+why = "The workspace runtime reads a workspace through the oxy_config::workspace_source ports and opens one through the host's WorkspaceOpener (depth G5b); oxy, the adapter behind those ports, is a dev-dependency for its tests only (crates/workspace-runtime/CLAUDE.md)."
