@@ -1358,7 +1358,32 @@ airform-core = { git = "https://github.com/oxy-hq/airform.git", rev = "3e3e82886
 # `sp_api/vendor_orders.rs`, CHANGELOG and the version lines: no trait change,
 # no new dependency, no new config field. A seller `sp_api` pipeline that
 # omits `resources:` WILL run it on its next run (bmg's `amazon_sp` does).
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.71", default-features = false, features = [
+#
+# 0.1.72 carries three changes. airway-internal#271: a second vendor
+# `sp_api` resource, `vendor_order_status`, one row per purchase-order line
+# from `getPurchaseOrdersStatus` (accepted, rejected and received quantities,
+# confirmation and receive status, and Amazon's own ordered-quantity and
+# acknowledgement histories as JSON), merged on (purchase_order_number,
+# item_sequence_number) and read over the same 7-day creation windows as
+# `vendor_orders`: about 26 more GETs a run on BMG's account, no report quota.
+# airway-internal#274: `with_vendor_status_purchase_orders`, a one-off mode in
+# which `vendor_order_status` reads a list of purchase-order numbers one GET
+# each instead of its windows (for POs older than the windows reach; no
+# cursor moves). It is the ONE NEW CONFIG FIELD here,
+# `vendor_status_purchase_orders` on `SpApiParams`; absent, nothing changes.
+# airway-internal#272: the NetSuite `transactions` projection gains the
+# standard `otherrefnum` (PO/Check Number), landed raw; the identifier was
+# verified on BMG's account only. `git diff --name-only 0.1.71 0.1.72` is
+# `netsuite.rs`, `sp_api.rs` and `sp_api/{catalog_parents, vendor_orders,
+# vendor_order_status (new), vendor_status_lookup (new)}.rs`,
+# `examples/sp_api_vendor_status_probe.rs` (new), CHANGELOG and the version
+# lines: no trait change, no new dependency. WHO IT MOVES: a vendor `sp_api`
+# pipeline that omits `resources:` WILL pull `vendor_order_status` on its next
+# run (bmg's `amazon_vc` lists its resources, so it does not until bmg#423 adds
+# it), and EVERY NetSuite pipeline's `transactions` query now names
+# `otherrefnum`, so an account where SuiteQL rejected it would fail
+# `transactions` outright.
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.72", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }

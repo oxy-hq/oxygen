@@ -1567,6 +1567,15 @@ struct SpApiParams {
     /// belong to one account.
     #[serde(default)]
     partner_type: PartnerType,
+    /// A ONE-OFF backfill: purchase-order numbers `vendor_order_status` reads
+    /// one request each (`getPurchaseOrdersStatus?purchaseOrderNumber=`)
+    /// instead of its creation windows. For orders older than the windows
+    /// reach; airway checks the list (letters and digits, deduplicated, at most
+    /// 10,000) and moves no cursor. Absent on ordinary pipelines. Use it from a
+    /// pipeline of its own naming `resources: [vendor_order_status]`, so the
+    /// daily pipeline keeps its windows.
+    #[serde(default)]
+    vendor_status_purchase_orders: Option<Vec<String>>,
 }
 
 /// Hand-written: `{params:?}` must not put the seller's refresh token or the
@@ -1583,6 +1592,11 @@ impl std::fmt::Debug for SpApiParams {
             // pipeline can reach, so a run that pulled nothing is diagnosed
             // from this line.
             .field("partner_type", &self.partner_type)
+            // The count, not the list: it can run to hundreds of numbers.
+            .field(
+                "vendor_status_purchase_orders",
+                &self.vendor_status_purchase_orders.as_ref().map(Vec::len),
+            )
             .finish()
     }
 }
@@ -1670,6 +1684,9 @@ fn build_sp_api(raw: &Value) -> Result<Box<dyn SourceConnector>, AirwayError> {
     // conditional would leave the seller case relying on two defaults agreeing,
     // in two crates, with nothing that fails when they stop.
     source = source.with_partner_type(params.partner_type);
+    if let Some(numbers) = params.vendor_status_purchase_orders {
+        source = source.with_vendor_status_purchase_orders(numbers)?;
+    }
     if let Some((start, end)) = parse_backfill_window(&params.backfill_start, &params.backfill_end)?
     {
         // RESUMABLE, and the builder is named for it — `with_resumable_backfill_window`,
@@ -2352,6 +2369,7 @@ mod tests {
             backfill_start: None,
             backfill_end: None,
             partner_type: PartnerType::Seller,
+            vendor_status_purchase_orders: Some(vec!["5V6ZC6WB".to_string()]),
         };
         let rendered = format!("{params:?}");
         assert!(!rendered.contains("SUPER_SECRET_VALUE"), "{rendered}");

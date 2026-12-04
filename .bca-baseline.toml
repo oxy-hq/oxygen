@@ -52,13 +52,13 @@ value = 617.0
 path = "crates/agentic/airway/src/source_factory.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 2762.0
+value = 2770.0
 
 [[entry]]
 path = "crates/agentic/airway/src/source_factory.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 3946.0
+value = 3962.0
 
 [[entry]]
 path = "crates/agentic/airway/src/source_factory.rs"

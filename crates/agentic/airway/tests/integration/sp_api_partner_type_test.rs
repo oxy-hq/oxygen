@@ -172,6 +172,7 @@ fn a_vendor_partner_type_pulls_the_vendor_resources() {
         "vendor_sales",
         "vendor_inventory",
         "vendor_orders",
+        "vendor_order_status",
     ] {
         assert!(names.iter().any(|n| n == expected), "{expected}: {names:?}");
     }
@@ -190,4 +191,32 @@ fn a_vendor_partner_type_pulls_the_vendor_resources() {
 #[test]
 fn naming_the_seller_account_matches_leaving_it_absent() {
     assert_eq!(resource_names(Some("seller")), resource_names(None));
+}
+
+/// `vendor_status_purchase_orders` reaches airway's builder: a valid list
+/// builds, and a malformed number is refused by airway's check at config time
+/// rather than sent to Amazon.
+#[test]
+fn a_vendor_status_purchase_order_list_reaches_the_source() {
+    let with = |numbers: Value| {
+        let mut cfg = sp_api_config(Some("vendor"));
+        cfg.config
+            .as_object_mut()
+            .expect("object")
+            .insert("vendor_status_purchase_orders".to_string(), numbers);
+        build_source_connector(&cfg, None, Environment::Production)
+    };
+    let built = with(json!(["5V6ZC6WB", "3GT3NDBA"])).expect("a valid list builds");
+    assert!(
+        built
+            .resources()
+            .iter()
+            .any(|r| r.name == "vendor_order_status"),
+        "the lookup mode keeps the resource published"
+    );
+    let err = match with(json!(["5V6ZC6WB&limit=100"])) {
+        Ok(_) => panic!("a number carrying a query fragment must be refused"),
+        Err(e) => e.to_string(),
+    };
+    assert!(err.contains("purchase order number"), "{err}");
 }
