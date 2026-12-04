@@ -157,12 +157,16 @@ impl OxyError {
 /// Rebuilds an `OxyError` variant from its payload.
 type Rebuild = fn(String) -> OxyError;
 
-/// The kind codes [`OxyError::from_kind`] maps back, each to the one variant
-/// whose [`OxyError::category`] it is. Only codes a lower crate's own error
-/// returns are here (`oxy_config::ConfigError::kind`); a code shared by several
-/// variants (`filter_validation`, `database`) cannot be, since it names no one
-/// variant. A table rather than a `match` so the lookup stays one branch: the
-/// codes are data, and `impl OxyError` is recorded at wmc 69 against 60.
+/// The kind codes [`OxyError::from_kind`] maps back, each to exactly one
+/// variant. Only codes a lower crate's own error returns are here
+/// (`oxy_config::ConfigError::kind`). A code is the variant's
+/// [`OxyError::category`] where that names one variant; where several
+/// variants share a category, each gets a **seam code** of its own, used by
+/// `kind()`/`from_kind` alone and never reported: `DBError` and `Database`
+/// both report `database`, and travel as `db_error` and `database` (domain
+/// V3-d5). The rebuilt error still reports its own category, status and level.
+/// A table rather than a `match` so the lookup stays one branch: the codes are
+/// data, and `impl OxyError` is recorded at wmc 69 against 60.
 const FROM_KIND: &[(&str, Rebuild)] = &[
     ("configuration", OxyError::ConfigurationError),
     ("argument", OxyError::ArgumentError),
@@ -170,6 +174,11 @@ const FROM_KIND: &[(&str, Rebuild)] = &[
     ("serializer", OxyError::SerializerError),
     ("secret_manager", OxyError::SecretManager),
     ("secret_not_found", secret_not_found),
+    // Domain V3-d5: what the secret stores and the workspace adapters return
+    // through oxy-config's ports.
+    ("io", OxyError::IOError),
+    ("db_error", OxyError::DBError),
+    ("database", OxyError::Database),
 ];
 
 fn secret_not_found(var: String) -> OxyError {
@@ -201,6 +210,29 @@ impl OxyError {
                 OxyError::RuntimeError(message)
             }
         }
+    }
+
+    /// The inverse of [`OxyError::from_kind`]: this error's kind code and
+    /// payload, for a variant in the `from_kind` table, or `None` for any
+    /// other. An adapter that implements a lower crate's port with code that
+    /// answers in `OxyError` uses it to hand back that crate's error
+    /// (`oxy_config::ConfigError::from_kind`), and `from_kind` later rebuilds
+    /// this very variant. The payload is the variant's field, not its
+    /// `Display`: `SecretNotFound(Some(var))` gives `var`.
+    pub fn kind_parts(&self) -> Option<(&'static str, String)> {
+        let parts = match self {
+            OxyError::ConfigurationError(m) => ("configuration", m),
+            OxyError::ArgumentError(m) => ("argument", m),
+            OxyError::RuntimeError(m) => ("runtime", m),
+            OxyError::SerializerError(m) => ("serializer", m),
+            OxyError::SecretManager(m) => ("secret_manager", m),
+            OxyError::SecretNotFound(Some(var)) => ("secret_not_found", var),
+            OxyError::IOError(m) => ("io", m),
+            OxyError::DBError(m) => ("db_error", m),
+            OxyError::Database(m) => ("database", m),
+            _ => return None,
+        };
+        Some((parts.0, parts.1.clone()))
     }
 }
 

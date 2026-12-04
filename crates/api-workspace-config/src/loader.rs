@@ -14,8 +14,8 @@ use agentic_core::connector::DatabaseConnector;
 use futures::StreamExt;
 use itertools::Itertools;
 use oxy_config::model::{Database, DatabaseType, Dimension, SemanticModels};
+use oxy_config::secret_resolver::SecretResolver;
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::SecretResolver;
 use slugify::slugify;
 
 use crate::domo::DOMO;

@@ -12,7 +12,7 @@
 //! than send a write it could not tell apart from production's.
 
 use oxy_config::model::{Database, DatabaseType, DuckDBOptions};
-use oxy_shared::secret_resolver::SecretResolver;
+use oxy_config::secret_resolver::SecretResolver;
 
 /// A database's host and user, normalized for comparison.
 #[derive(Debug, Clone)]

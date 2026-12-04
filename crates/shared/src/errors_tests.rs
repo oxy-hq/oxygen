@@ -42,10 +42,57 @@ fn from_kind_rebuilds_the_variant_its_code_names() {
         "serializer",
         "secret_manager",
         "secret_not_found",
+        "io",
     ] {
         assert!(super::is_known_kind(code), "{code}");
         assert_eq!(OxyError::from_kind(code, "m".into()).category(), code);
     }
+}
+
+/// `DBError` and `Database` share the category `database`, so each travels
+/// under a seam code of its own and comes back as itself, still reporting
+/// `database` (domain V3-d5).
+#[test]
+fn the_two_database_variants_keep_apart_through_their_seam_codes() {
+    let db_error = OxyError::from_kind("db_error", "m".into());
+    let database = OxyError::from_kind("database", "m".into());
+    assert!(
+        matches!(&db_error, OxyError::DBError(m) if m == "m"),
+        "{db_error:?}"
+    );
+    assert!(
+        matches!(&database, OxyError::Database(m) if m == "m"),
+        "{database:?}"
+    );
+    assert_eq!(db_error.category(), "database");
+    assert_eq!(database.category(), "database");
+}
+
+/// `kind_parts` is `from_kind`'s inverse on every variant in the table, and
+/// `None` on any other.
+#[test]
+fn kind_parts_inverts_from_kind() {
+    for code in [
+        "configuration",
+        "argument",
+        "runtime",
+        "serializer",
+        "secret_manager",
+        "secret_not_found",
+        "io",
+        "db_error",
+        "database",
+    ] {
+        let error = OxyError::from_kind(code, "payload".into());
+        assert_eq!(
+            error.kind_parts(),
+            Some((code, "payload".to_string())),
+            "{code}"
+        );
+    }
+    assert_eq!(OxyError::SecretNotFound(None).kind_parts(), None);
+    assert_eq!(OxyError::LLMError("m".into()).kind_parts(), None);
+    assert_eq!(OxyError::DatabaseUnreachable("m".into()).kind_parts(), None);
 }
 
 /// An unknown code is a bug in the lower crate's `kind()`: it answers as a

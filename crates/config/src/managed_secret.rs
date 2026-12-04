@@ -8,8 +8,8 @@
 use secrecy::{ExposeSecret, SecretString};
 use std::fmt;
 
+use crate::secret_resolver::{InOxyError, SecretResolver};
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::SecretResolver;
 
 /// A managed secret that holds a reference to a secret key variable.
 ///
@@ -47,7 +47,7 @@ impl ManagedSecret {
         secret_manager: &dyn SecretResolver,
     ) -> Result<SecretString, OxyError> {
         secret_manager
-            .resolve_secret(&self.key_var)
+            .resolve_secret_oxy(&self.key_var)
             .await?
             .map(SecretString::from)
             .ok_or_else(|| OxyError::SecretManager(format!("Secret '{}' not found", self.key_var)))
@@ -74,7 +74,7 @@ impl ManagedSecret {
         secrets_manager: &dyn SecretResolver,
     ) -> Result<SecretString, OxyError> {
         secrets_manager
-            .resolve_secret(&self.key_var)
+            .resolve_secret_oxy(&self.key_var)
             .await?
             .map(SecretString::from)
             .ok_or_else(|| OxyError::SecretManager(format!("Secret '{}' not found", self.key_var)))
@@ -86,7 +86,7 @@ impl ManagedSecret {
         secrets_manager: &dyn SecretResolver,
     ) -> Result<String, OxyError> {
         secrets_manager
-            .resolve_secret(&self.key_var)
+            .resolve_secret_oxy(&self.key_var)
             .await?
             .ok_or_else(|| OxyError::SecretManager(format!("Secret '{}' not found", self.key_var)))
     }

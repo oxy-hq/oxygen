@@ -4,7 +4,7 @@
 /// `key_var` from the secret store, else the environment (never for a withheld
 /// name). Out of `resolve_model_impl` in depth G5a, unchanged.
 pub(super) async fn resolve_api_key(
-    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
+    secrets: &dyn oxy_config::secret_resolver::SecretResolver,
     inline: Option<String>,
     key_var: Option<&str>,
 ) -> Option<String> {

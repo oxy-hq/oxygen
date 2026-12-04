@@ -157,7 +157,7 @@ pub(crate) async fn build_unheld_connector(
 ///
 /// Takes the read port: asking what is withheld is a read (depth G4a2).
 pub fn env_fallback(
-    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
+    secrets: &dyn oxy_config::secret_resolver::SecretResolver,
     name: &str,
 ) -> Option<String> {
     if secrets.withholds(name) {

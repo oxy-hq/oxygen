@@ -10984,6 +10984,7 @@ dependencies = [
  "enum_dispatch",
  "opentelemetry",
  "opentelemetry_sdk",
+ "oxy-config",
  "oxy-shared",
  "oxy-telemetry",
  "sea-orm",

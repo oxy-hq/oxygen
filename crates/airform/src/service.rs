@@ -12,8 +12,8 @@ use airform_parser;
 use std::sync::Arc;
 
 use oxy_config::model::{DatabaseType, DuckDBOptions};
+use oxy_config::secret_resolver::SecretResolver;
 use oxy_config::workspace_source::WorkspaceConfig;
-use oxy_shared::secret_resolver::SecretResolver;
 
 use crate::config::OxyProjectConfig;
 use crate::error::AirformIntegrationError;

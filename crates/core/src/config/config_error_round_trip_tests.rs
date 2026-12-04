@@ -25,6 +25,10 @@ fn before(error: &ConfigError) -> OxyError {
         ConfigError::Serializer(m) => OxyError::SerializerError(m),
         ConfigError::SecretManager(m) => OxyError::SecretManager(m),
         ConfigError::SecretNotFound(var) => OxyError::SecretNotFound(Some(var)),
+        // Domain V3-d5: what the secret stores and workspace adapters raise.
+        ConfigError::Io(m) => OxyError::IOError(m),
+        ConfigError::DbError(m) => OxyError::DBError(m),
+        ConfigError::Database(m) => OxyError::Database(m),
     }
 }
 
@@ -41,13 +45,16 @@ const PAYLOADS: &[&str] = &[
 
 /// One of every variant, with each payload.
 fn samples() -> Vec<ConfigError> {
-    let variants: [fn(String) -> ConfigError; 6] = [
+    let variants: [fn(String) -> ConfigError; 9] = [
         ConfigError::Configuration,
         ConfigError::Argument,
         ConfigError::Runtime,
         ConfigError::Serializer,
         ConfigError::SecretManager,
         ConfigError::SecretNotFound,
+        ConfigError::Io,
+        ConfigError::DbError,
+        ConfigError::Database,
     ];
     variants
         .iter()
@@ -80,7 +87,13 @@ fn every_config_error_round_trips_to_the_oxy_error_it_replaced() {
         assert_eq!(format!("{got:?}"), format!("{want:?}"), "{error:?}");
         assert_eq!(got.to_string(), want.to_string(), "{error:?}: Display");
         assert_eq!(got.category(), want.category(), "{error:?}: category");
-        assert_eq!(error.kind(), want.category(), "{error:?}: kind()");
+        // kind() is the category, or the seam code where two variants share
+        // one (`db_error`, `database`); `kind_parts` is the same code.
+        assert_eq!(
+            want.kind_parts(),
+            Some((error.kind(), error.to_string())),
+            "{error:?}: kind()"
+        );
         assert_eq!(got.sentry_level(), want.sentry_level(), "{error:?}: level");
         assert_eq!(
             StatusCode::from(got),
@@ -90,7 +103,7 @@ fn every_config_error_round_trips_to_the_oxy_error_it_replaced() {
     }
 }
 
-/// The six variants span both statuses and both levels, so a table entry
+/// The variants span both statuses and both levels, so a table entry
 /// pointing at the wrong variant cannot pass by sharing them.
 #[test]
 fn the_round_trip_keeps_each_variants_status_and_level() {
@@ -125,6 +138,21 @@ fn the_round_trip_keeps_each_variants_status_and_level() {
             StatusCode::INTERNAL_SERVER_ERROR,
             tracing::Level::WARN,
         ),
+        (
+            ConfigError::Io("i".into()),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            tracing::Level::ERROR,
+        ),
+        (
+            ConfigError::DbError("d".into()),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            tracing::Level::ERROR,
+        ),
+        (
+            ConfigError::Database("d".into()),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            tracing::Level::ERROR,
+        ),
     ];
     for (error, status, level) in cases {
         let got = round_trip(&error);
@@ -144,4 +172,36 @@ fn a_missing_secret_comes_back_with_its_variable_name() {
         "{got:?}"
     );
     assert_eq!(got.to_string(), "Some(\"SNOWFLAKE_KEY\")");
+}
+
+/// The other direction, for an adapter implementing one of oxy-config's ports
+/// in `OxyError` (the secret stores, `oxy_platform::secrets::config_error`):
+/// every `OxyError` in the seam goes down to a `ConfigError` and comes back as
+/// itself, with the same `Debug`, `Display`, category, level and status.
+#[test]
+fn every_seam_oxy_error_survives_the_trip_down_and_back() {
+    for error in samples() {
+        let original = before(&error);
+        let (kind, payload) = original.kind_parts().expect("in the seam");
+        let down = ConfigError::from_kind(kind, payload).expect("a ConfigError kind");
+        assert_eq!(down, error, "{original:?}: down");
+        let back = round_trip(&down);
+        assert_eq!(format!("{back:?}"), format!("{original:?}"));
+        assert_eq!(back.to_string(), original.to_string());
+        assert_eq!(back.category(), original.category());
+        assert_eq!(back.sentry_level(), original.sentry_level());
+        assert_eq!(StatusCode::from(back), StatusCode::from(original));
+    }
+}
+
+/// `DBError` and `Database` share the category `database`; through their
+/// seam codes each comes back as itself, and both still report `database`.
+#[test]
+fn the_two_database_variants_stay_apart_and_both_report_database() {
+    let db_error = round_trip(&ConfigError::DbError("x".into()));
+    let database = round_trip(&ConfigError::Database("x".into()));
+    assert!(matches!(db_error, OxyError::DBError(_)), "{db_error:?}");
+    assert!(matches!(database, OxyError::Database(_)), "{database:?}");
+    assert_eq!(db_error.category(), "database");
+    assert_eq!(database.category(), "database");
 }

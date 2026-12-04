@@ -7,8 +7,8 @@
 //! query runs through the workspace SQL port's DOMO connector.
 
 use oxy_config::model::DOMO as DOMOConfig;
+use oxy_config::secret_resolver::SecretResolver;
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::SecretResolver;
 use reqwest::Client;
 
 use self::ai::DOMOAI;
@@ -36,7 +36,8 @@ impl DOMO {
         let mut headers = reqwest::header::HeaderMap::new();
         let domo_auth_token = secrets_manager
             .resolve_secret(&config.developer_token_var)
-            .await?
+            .await
+            .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?
             .ok_or(OxyError::ConfigurationError(format!(
                 "DOMO token variable '{}' not found or is empty",
                 config.developer_token_var

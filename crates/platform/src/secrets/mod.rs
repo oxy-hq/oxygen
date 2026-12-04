@@ -14,6 +14,7 @@ pub mod key_check;
 pub mod master_key;
 mod org_secrets;
 mod resolver;
+pub use resolver::config_error;
 pub mod secret_manager;
 pub mod store;
 

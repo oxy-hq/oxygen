@@ -13,7 +13,7 @@
 //! old path for one release.
 //!
 //! Secrets are named, not held: a field that reads one takes the kernel
-//! [`SecretResolver`](oxy_shared::secret_resolver::SecretResolver), which the
+//! [`SecretResolver`](secret_resolver::SecretResolver), which the
 //! platform's stores implement. `model` imports it as `Secrets`, which keeps
 //! the signatures as short as the `&SecretsManager` they replaced.
 
@@ -40,6 +40,7 @@ pub mod redact;
 pub mod revision_reads;
 pub mod scan_dir;
 pub mod schema_type_converter;
+pub mod secret_resolver;
 pub mod semantic_files;
 mod semantic_impls;
 pub mod semantic_query;

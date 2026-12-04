@@ -28,9 +28,9 @@ use std::sync::Arc;
 use agentic_core::connector::DatabaseConnector;
 use oxy_config::constants::{DATABASE_SEMANTIC_PATH, SEMANTIC_MODEL_PATH};
 use oxy_config::model::{Database, DatabaseType, SemanticModels};
+use oxy_config::secret_resolver::SecretResolver;
 use oxy_config::workspace_source::WorkspaceConfig;
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::SecretResolver;
 
 use crate::loader::SchemaLoader;
 use crate::sync_filter::SyncFilter;

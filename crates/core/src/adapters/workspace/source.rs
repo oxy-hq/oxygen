@@ -29,6 +29,7 @@ use oxy_config::revision_reads::{
 use oxy_config::scan_dir::{
     MaterialisedContext, MaterialisedMonitorConfig, ScanDir, SemanticEntity, SemanticTarget,
 };
+use oxy_config::secret_resolver::{SecretResolver, SecretWriter};
 use oxy_config::test_config::TestFileConfig;
 use oxy_config::workspace_origin::Origin;
 use oxy_config::workspace_source::{
@@ -39,7 +40,6 @@ use oxy_config::workspace_source::{
     WorkspaceSecrets, WorkspaceSource,
 };
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::{SecretResolver, SecretWriter};
 use uuid::Uuid;
 
 use super::builder::WorkspaceBuilder;

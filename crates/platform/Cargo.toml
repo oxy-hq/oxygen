@@ -11,6 +11,9 @@ authors.workspace = true
 # Errors + entity types are platform-shared.
 oxy-shared = { workspace = true }
 entity = { workspace = true }
+# The secret ports (`SecretResolver`, `SecretWriter`) the stores implement,
+# and the `ConfigError` they answer in (domain V3-d5).
+oxy-config = { workspace = true }
 # The pool health monitor records its probe timings and failures through the
 # OpenTelemetry API's global meter (`db::pool_metrics`), not through
 # oxy-telemetry, which installs the provider at boot. Its gauges are atomics in

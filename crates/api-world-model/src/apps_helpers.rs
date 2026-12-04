@@ -15,7 +15,7 @@
 use oxy_shared::errors::OxyError;
 
 use oxy_config::model::{Config, IntegrationType};
-use oxy_shared::secret_resolver::SecretResolver;
+use oxy_config::secret_resolver::SecretResolver;
 
 /// Toast webhook secret + the list of restaurant GUIDs this workspace
 /// is authorized to accept. Returns `None` when no `toast` integration
@@ -41,7 +41,8 @@ pub async fn resolve_toast(
             "webhook_secret",
             None,
         )
-        .await?;
+        .await
+        .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
     Ok(Some((secret, toast.restaurant_guids.clone())))
 }
 
@@ -63,7 +64,8 @@ pub async fn resolve_openweather(
     };
     let key = secrets
         .resolve_config_value(None, Some(&owm.api_key_var), "api_key", None)
-        .await?;
+        .await
+        .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
     Ok(Some(key))
 }
 
@@ -85,7 +87,8 @@ pub async fn resolve_besttime(
     };
     let key = secrets
         .resolve_config_value(None, Some(&bt.api_key_var), "api_key", None)
-        .await?;
+        .await
+        .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
     Ok(Some(key))
 }
 
@@ -107,6 +110,7 @@ pub async fn resolve_unifi(
     };
     let key = secrets
         .resolve_config_value(None, Some(&unifi.api_key_var), "api_key", None)
-        .await?;
+        .await
+        .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
     Ok(Some(key))
 }

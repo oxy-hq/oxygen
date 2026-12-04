@@ -27,7 +27,7 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 
 # The workspace config and secrets ports (`oxy_config::workspace_source`,
-# `oxy_shared::secret_resolver`), not the `oxy` adapter (domain S7-4).
+# `oxy_config::secret_resolver`), not the `oxy` adapter (domain S7-4).
 oxy-config = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }

@@ -2,10 +2,10 @@ use crate::connection_string::{
     ConnectionStringFormatter, ConnectionStringParser, PostgresConnectionString,
 };
 use crate::managed_secret::ManagedSecret;
+use crate::secret_resolver::SecretResolver as Secrets;
 use crate::validate::ValidationContext;
 use garde::Validate;
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::SecretResolver as Secrets;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

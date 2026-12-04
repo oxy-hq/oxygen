@@ -23,6 +23,11 @@
 //! it displays the bare variable name, and `from_kind` rebuilds
 //! `OxyError::SecretNotFound(Some(name))`, whose `Display` is the
 //! `Some("NAME")` it always was.
+//!
+//! **A kind code is the variant's category, or a seam code** where two
+//! `OxyError` variants share one: `DbError` travels as `db_error`, `Database`
+//! as `database`, and each `OxyError` rebuilt from them still reports the
+//! category `database` (domain V3-d5).
 
 use thiserror::Error;
 
@@ -47,6 +52,20 @@ pub enum ConfigError {
     /// no store holds. Displays the bare name (see the module docs).
     #[error("{0}")]
     SecretNotFound(String),
+
+    // Domain V3-d5: what the platform's secret stores and the workspace
+    // adapters return through this crate's ports (`SecretResolver`,
+    // `workspace_source`). `DBError` and `Database` share the category
+    // `database`, so each has a seam code of its own (see `kind`).
+    /// `OxyError::IOError`.
+    #[error("{0}")]
+    Io(String),
+    /// `OxyError::DBError`. Seam code `db_error`; reports `database`.
+    #[error("{0}")]
+    DbError(String),
+    /// `OxyError::Database`. Seam code `database`; reports `database`.
+    #[error("{0}")]
+    Database(String),
 }
 
 impl ConfigError {
@@ -60,6 +79,29 @@ impl ConfigError {
             ConfigError::Serializer(_) => "serializer",
             ConfigError::SecretManager(_) => "secret_manager",
             ConfigError::SecretNotFound(_) => "secret_not_found",
+            ConfigError::Io(_) => "io",
+            ConfigError::DbError(_) => "db_error",
+            ConfigError::Database(_) => "database",
         }
+    }
+
+    /// The inverse of [`ConfigError::kind`]: the variant a kind code names,
+    /// carrying `message`, or `None` for a code no variant has. An adapter
+    /// that implements one of this crate's ports in `OxyError` writes
+    /// `e.kind_parts().and_then(|(k, m)| ConfigError::from_kind(k, m))`.
+    pub fn from_kind(kind: &str, message: String) -> Option<ConfigError> {
+        let variant: fn(String) -> ConfigError = match kind {
+            "configuration" => ConfigError::Configuration,
+            "argument" => ConfigError::Argument,
+            "runtime" => ConfigError::Runtime,
+            "serializer" => ConfigError::Serializer,
+            "secret_manager" => ConfigError::SecretManager,
+            "secret_not_found" => ConfigError::SecretNotFound,
+            "io" => ConfigError::Io,
+            "db_error" => ConfigError::DbError,
+            "database" => ConfigError::Database,
+            _ => return None,
+        };
+        Some(variant(message))
     }
 }

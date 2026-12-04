@@ -176,7 +176,7 @@ async fn fence_databases<'a>(
     databases: &[oxy_config::model::Database],
     production_keys: impl Iterator<Item = &'a String>,
     mapped: &str,
-    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
+    secrets: &dyn oxy_config::secret_resolver::SecretResolver,
 ) -> Result<MappedWrite, String> {
     let find = |name: &str| {
         databases

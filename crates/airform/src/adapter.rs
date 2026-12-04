@@ -15,8 +15,8 @@ use oxy_config::model::{
     BigQuery, BigQueryKey, ClickHouse, Database, DatabaseType, MotherDuck, Mysql, Postgres,
     Redshift, Snowflake,
 };
+use oxy_config::secret_resolver::SecretResolver;
 use oxy_config::workspace_source::WorkspaceConfig;
-use oxy_shared::secret_resolver::SecretResolver;
 
 use crate::config::OxyProjectConfig;
 use crate::error::AirformIntegrationError;

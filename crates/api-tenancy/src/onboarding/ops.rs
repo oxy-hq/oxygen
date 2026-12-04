@@ -94,7 +94,7 @@ async fn connect() -> Result<sea_orm::DatabaseConnection, (StatusCode, String)> 
 /// local. Shared by `onboarding_readiness` and `github_setup` so the two
 /// presence checks can't drift out of sync again.
 pub(super) async fn secret_is_set(
-    secrets_manager: &dyn oxy_shared::secret_resolver::SecretResolver,
+    secrets_manager: &dyn oxy_config::secret_resolver::SecretResolver,
     db_secret_manager: &SecretManagerService,
     is_local: bool,
     var_name: &str,

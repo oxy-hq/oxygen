@@ -11,8 +11,8 @@ use crate::{
         storage::{SecretsFallbackStorage, SecretsStorageImpl},
     },
 };
+use oxy_config::secret_resolver::SecretResolver;
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::SecretResolver;
 
 #[derive(Debug, Clone)]
 pub struct SecretsManager {
@@ -142,6 +142,7 @@ impl SecretsManager {
         // `resolve_secret`, so withheld names stay withheld.
         SecretResolver::resolve_config_value(self, direct_value, var_name, field_name, default)
             .await
+            .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))
     }
 }
 

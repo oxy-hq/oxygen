@@ -9,8 +9,8 @@
 //! in depth G5b; `oxy` re-exports it at the old path.
 
 use crate::model::HeaderValue;
+use crate::secret_resolver::{InOxyError, SecretResolver};
 use oxy_shared::errors::OxyError;
-use oxy_shared::secret_resolver::SecretResolver;
 
 /// Extension trait for resolving secrets in a [`HeaderValue`].
 pub trait HeaderValueExt {
@@ -25,7 +25,7 @@ impl HeaderValueExt for HeaderValue {
         match self {
             HeaderValue::Direct(value) => Ok(value.clone()),
             HeaderValue::EnvVar { env_var } => {
-                let result = secrets_manager.resolve_secret(env_var).await?;
+                let result = secrets_manager.resolve_secret_oxy(env_var).await?;
                 match result {
                     Some(res) => Ok(res),
                     None => Err(OxyError::SecretNotFound(Some(env_var.clone()))),
