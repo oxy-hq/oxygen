@@ -14,9 +14,10 @@ use clap::Parser;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-use ::oxy::adapters::workspace::builder::WorkspaceBuilder;
-use ::oxy::adapters::workspace::manager::WorkspaceManager;
-use ::oxy::config::resolve_local_workspace_path;
+use oxy_config::local_workspace::resolve_local_workspace_path;
+use oxy_config::workspace_source::{
+    OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError, WorkingCopySource, WorkspaceOpener,
+};
 use oxy_shared::errors::OxyError;
 
 use crate::builders::types::EvalResult;
@@ -24,7 +25,6 @@ use crate::reporters::{JsonReporter, PrettyReporter, Reporter};
 use crate::service::{
     EvalEventsHandler, SharedTokenStats, TokenStats, regrade_eval, run_eval_with_tag,
 };
-use oxy::config::WorkingCopy;
 
 const TEST_FILE_SUFFIX: &str = ".test.yml";
 
@@ -80,33 +80,47 @@ pub struct TestArgs {
 
 pub async fn handle_test_command(
     test_args: TestArgs,
+    opener: &dyn WorkspaceOpener,
     contexts: std::sync::Arc<dyn crate::ports::EvalContexts>,
     analytics: crate::builders::Analytics,
 ) -> Result<(), OxyError> {
     validate_args(&test_args)?;
 
     let workspace_path = resolve_local_workspace_path()?;
-    let workspace_manager = WorkspaceBuilder::new(Uuid::nil())
-        .with_working_copy(
-            &workspace_path,
-            None,
-            oxy_config::workspace_origin::OnMissing::Fail,
-        )
-        .await?
-        .build()
+    // The local working copy, opened through the caller's opener (domain
+    // S7-3b(v)): its `config.yml` (refused when absent) and the environment's
+    // secrets, as the `WorkspaceBuilder` this replaced built it.
+    let opened = opener
+        .open_working_copy(OpenWorkspace {
+            workspace_id: Uuid::nil(),
+            workspace_path: &workspace_path,
+            config: OpenConfig::Read {
+                revision_id: None,
+                on_missing: oxy_config::workspace_origin::OnMissing::Fail,
+            },
+            secrets: OpenSecrets::Environment,
+        })
         .await
-        .map_err(|e| OxyError::from(anyhow::anyhow!("Failed to create project: {e}")))?;
+        .map_err(|e| match e {
+            OpenWorkspaceError::Config(e) => e,
+            OpenWorkspaceError::Secrets(e) | OpenWorkspaceError::Build(e) => {
+                OxyError::from(anyhow::anyhow!("Failed to create project: {e}"))
+            }
+        })?;
+    let workspace_manager = opened.source();
+    let secret_writes = opened.secret_writes();
 
-    let file_paths = resolve_test_files(&workspace_manager, test_args.file.as_deref()).await?;
+    let file_paths =
+        resolve_test_files(workspace_manager.as_ref(), test_args.file.as_deref()).await?;
 
     let case_index = match test_args.case.as_deref() {
         // `validate_args` guarantees a file was supplied alongside --case, so
         // `file_paths` holds exactly that one entry.
-        Some(case) => resolve_case_index(&workspace_manager, case, &file_paths[0]).await?,
+        Some(case) => resolve_case_index(workspace_manager.as_ref(), case, &file_paths[0]).await?,
         None => None,
     };
 
-    let workspace = (workspace_manager, contexts, analytics);
+    let workspace = (workspace_manager, secret_writes, contexts, analytics);
     let token_stats: SharedTokenStats = Arc::new(Mutex::new(TokenStats::default()));
     let start_time = std::time::Instant::now();
 
@@ -167,11 +181,11 @@ fn validate_args(test_args: &TestArgs) -> Result<(), OxyError> {
 ///
 /// The `.test.yml` suffix is already enforced by [`validate_args`].
 async fn resolve_test_files(
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace_manager: &dyn WorkingCopySource,
     file: Option<&str>,
 ) -> Result<Vec<PathBuf>, OxyError> {
     let Some(file) = file else {
-        let test_files = workspace_manager.config_manager.list_tests().await?;
+        let test_files = workspace_manager.list_tests().await?;
         if test_files.is_empty() {
             return Err(OxyError::ConfigurationError(
                 "No .test.yml files found in the project".to_string(),
@@ -195,13 +209,12 @@ async fn resolve_test_files(
 /// Resolves `--case` to a 0-based index. Accepts an integer index, a case
 /// `name`, or an exact `prompt` string.
 async fn resolve_case_index(
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace_manager: &dyn WorkingCopySource,
     case_str: &str,
     file_path: &Path,
 ) -> Result<Option<usize>, OxyError> {
     let test_config = workspace_manager
-        .config_manager
-        .resolve_test(file_path)
+        .resolve_test(&file_path.to_string_lossy())
         .await?;
 
     if let Ok(idx) = case_str.parse::<usize>() {
@@ -243,14 +256,13 @@ async fn resolve_case_index(
 /// Case labels and per-case run count, used to drive the progress bar so it can
 /// show which case is currently being worked on.
 async fn collect_case_info(
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace_manager: &dyn WorkingCopySource,
     file_path: &Path,
     test_args: &TestArgs,
     case_index: Option<usize>,
 ) -> (Vec<String>, usize) {
     let Ok(test_config) = workspace_manager
-        .config_manager
-        .resolve_test(file_path)
+        .resolve_test(&file_path.to_string_lossy())
         .await
     else {
         return (vec![], 0);
@@ -296,7 +308,7 @@ async fn run_one_file(
         .unwrap_or_else(|| file_path.to_string_lossy().to_string());
 
     let (case_labels, runs_per_case) =
-        collect_case_info(&workspace.0, file_path, test_args, case_index).await;
+        collect_case_info(workspace.0.as_ref(), file_path, test_args, case_index).await;
 
     let handler = EvalEventsHandler::new(test_args.quiet, Arc::clone(token_stats))
         .with_test_label(file_name.clone())

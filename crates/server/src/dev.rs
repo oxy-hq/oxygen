@@ -55,6 +55,7 @@ pub async fn run(group: DevGroup, seams: SurfaceSeams) -> RunResult {
         DevCommand::Eval(command) => {
             oxy_api_eval::run(
                 command,
+                crate::workspace_ports::workspace_opener().as_ref(),
                 crate::surface_contexts::eval::EvalContextsAdapter::port(
                     crate::runtime_host::runtime_host(),
                 ),

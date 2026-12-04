@@ -5,8 +5,6 @@ use minijinja::Value;
 use tokio::sync::mpsc::Sender;
 use tracing::Instrument;
 
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy_config::constants::EVAL_SOURCE_ROOT;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
 use oxy_exec_types::{
@@ -151,16 +149,17 @@ impl EvalLauncher {
 
     pub async fn with_workspace(
         mut self,
-        workspace: WorkspaceManager<WorkingCopy>,
+        workspace: Arc<dyn WorkingCopySource>,
+        secret_writes: Arc<dyn WorkspaceSecretWrites>,
         contexts: Arc<dyn EvalContexts>,
     ) -> Result<Self, OxyError> {
         // `oxy test` on a working copy: the context port is `oxy-server`'s,
         // handed down through `oxy_api_eval::run` (domain S3-3).
         self.eval_run = Some(EvalRun {
-            workspace: Arc::new(workspace.clone()),
+            workspace,
             project: EvalProject::PerUse {
                 contexts,
-                secret_writes: Arc::new(workspace),
+                secret_writes,
             },
             analytics: self.analytics.clone(),
             source: Source {

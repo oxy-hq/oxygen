@@ -4,8 +4,8 @@ use indicatif::{ProgressBar, ProgressStyle};
 use itertools::Itertools;
 use tokio::sync::Mutex;
 
-use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_config::constants::EVAL_SOURCE;
+use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
 use oxy_exec_types::{
     exec_runtime::writer::EventHandler,
     exec_types::{Event, EventKind, ProgressType},
@@ -14,7 +14,6 @@ use oxy_shared::errors::OxyError;
 
 use crate::builders::EvalLauncher;
 use crate::builders::types::{EvalInput, EvalResult};
-use oxy::config::WorkingCopy;
 
 /// Global token stats accumulated across all eval runs, shared between
 /// the event handler and the calling command.
@@ -264,11 +263,13 @@ impl EventHandler for EvalEventsHandler {
     }
 }
 
-/// A working copy and the port a context over it is built through: what
-/// `oxy test` evaluates against. The port is `oxy-server`'s, handed down
-/// through [`crate::run`] (domain S3-3).
+/// A working copy, its secret write port, and the port a context over it is
+/// built through: what `oxy test` evaluates against. The working copy is
+/// opened through the caller's opener and the context port is `oxy-server`'s,
+/// both handed down through [`crate::run`] (domains S7-3b(v), S3-3).
 pub type LocalWorkspace = (
-    WorkspaceManager<WorkingCopy>,
+    Arc<dyn WorkingCopySource>,
+    Arc<dyn WorkspaceSecretWrites>,
     std::sync::Arc<dyn crate::ports::EvalContexts>,
     crate::builders::Analytics,
 );
@@ -321,12 +322,12 @@ pub async fn regrade_eval<P: AsRef<Path>, H: EventHandler + Send + 'static>(
 }
 
 async fn launch_eval<H: EventHandler + Send + 'static>(
-    (workspace_manager, contexts, analytics): LocalWorkspace,
+    (workspace_manager, secret_writes, contexts, analytics): LocalWorkspace,
     input: EvalInput,
     event_handler: H,
 ) -> Result<Vec<EvalResult>, OxyError> {
     let result = EvalLauncher::new(analytics)
-        .with_workspace(workspace_manager, contexts)
+        .with_workspace(workspace_manager, secret_writes, contexts)
         .await?
         .launch(input, event_handler)
         .await;

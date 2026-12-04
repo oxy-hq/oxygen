@@ -100,19 +100,21 @@ pub enum Command {
 /// Run `oxy dev test …`. The error propagates to the shim, as it did from
 /// `oxy-app`'s dispatcher, which prints it and exits 1.
 ///
+/// `opener` opens the local working copy (`oxy-server`'s, domain S7-3b(v)).
 /// `contexts` is what the eval's project contexts are built through:
 /// `oxy-server`'s adapter over the workspace runtime (domain S3-3).
 /// `analytics` runs the eval's agents: `oxy-server`'s detached driver ports,
 /// since `oxy dev test` has no `AgenticState` (depth agentic-4, B2).
 pub async fn run(
     command: Command,
+    opener: &dyn oxy_config::workspace_source::WorkspaceOpener,
     contexts: std::sync::Arc<dyn ports::EvalContexts>,
     analytics: builders::Analytics,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match command {
         Command::Test(test_args) => {
             oxy_telemetry::sentry_config::add_operation_context("test", test_args.file.as_deref());
-            test_command::handle_test_command(test_args, contexts, analytics).await?;
+            test_command::handle_test_command(test_args, opener, contexts, analytics).await?;
         }
     }
     Ok(())
