@@ -41,7 +41,10 @@ async fn revision(db: &DatabaseConnection, workspace: Uuid) -> Uuid {
     revisions::ActiveModel {
         revision_id: ActiveValue::Set(id),
         workspace_id: ActiveValue::Set(workspace),
-        git_sha: ActiveValue::Set("0123abc".into()),
+        // One SHA per row: `idx_revisions_idempotent_ready_main` allows one ready
+        // `main` revision per (workspace, git_sha), so a fixed SHA collides as soon
+        // as a test seeds two in one workspace.
+        git_sha: ActiveValue::Set(id.simple().to_string()),
         branch: ActiveValue::Set(Some("main".into())),
         schema_version: ActiveValue::Set(1),
         status: ActiveValue::Set("ready".into()),

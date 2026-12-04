@@ -658,7 +658,8 @@ async function compileAndPromote(opts, staff, _canary, workspaceId) {
       undefined,
       "compile status"
     );
-    const latest = s.json.rows?.[0];
+    // The admin list contract: a bare array, newest first (#5067).
+    const latest = s.json?.[0];
     if (latest?.status === "ready" && latest.is_current_for_workspace) {
       note(`revision ${latest.revision_id} ready and promoted (${latest.duration_ms ?? "?"} ms)`);
       return;

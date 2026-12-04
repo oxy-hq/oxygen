@@ -789,7 +789,7 @@ CUSTOMER_APPS_JSON=$(curl -s --max-time 10 -H "Authorization: $TOKEN" "${S1_BASE
 CUSTOMER_APP_ID=$(echo "$CUSTOMER_APPS_JSON" | jq -r '[((.items? // .))[] | select(.org_slug=="local" and .slug=="oxy-starter")][0].id // empty' 2>/dev/null)
 ORG_APPS_JSON=$(curl -s --max-time 10 -H "Authorization: $TOKEN" "${S1_BASE}/api/orgs/${ORG_ID}/apps")
 ORG_APP_ID=$(echo "$ORG_APPS_JSON" | jq -r '(.items? // .) | .[0].id // empty' 2>/dev/null)
-# /api/admin/compiles responds {"rows":[{revision_id,...}]} — verified live.
+# /api/admin/compiles responds a bare array [{revision_id,...}] (the admin list contract, #5067); the jq still accepts the old {"rows":[...]}.
 ADMIN_COMPILES_JSON=$(curl -s --max-time 10 -H "Authorization: $TOKEN" "${S1_BASE}/api/admin/compiles")
 ADMIN_COMPILE_REV=$(echo "$ADMIN_COMPILES_JSON" | jq -r '(.rows? // .items? // .) | (.[0].revision_id // .[0].id // empty)' 2>/dev/null)
 AIRWAY_RANGES_JSON=$(curl -s --max-time 10 -H "Authorization: $TOKEN" "${S1_BASE}/api/${WS}/agentic-airway/backfill-ranges?pipeline_ref=sql_ingest")
