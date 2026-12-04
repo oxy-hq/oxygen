@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use contracts_authz::{
     AuthRefused, Authenticated, AuthzError, CredentialView, RequestAuthenticator, TokenFacts,
-    UserLookupError, UserRow,
+    UserLookup, UserLookupError, UserRow,
 };
 use entity::platform_db::InstalledPlatformDb;
 use oxy_authz::{Identity, SandboxAgent};
@@ -71,24 +71,44 @@ impl RequestAuthenticator for PlatformAuthenticator {
         })
     }
 
-    async fn user_by_identity(
-        &self,
-        identity: &Identity,
-    ) -> Result<Option<UserRow>, UserLookupError> {
+    async fn user_by_identity(&self, identity: &Identity) -> Result<UserLookup, UserLookupError> {
         let user = UserService::find_user_by_identity(self.platform.clone(), identity)
             .await
             .map_err(|e| lookup_error(&e))?;
-        Ok(user.map(|user| UserRow {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            picture: user.picture,
-            status: match user.status {
-                entity::users::UserStatus::Active => contracts_authz::UserStatus::Active,
-                entity::users::UserStatus::Deleted => contracts_authz::UserStatus::Deleted,
-            },
-        }))
+        Ok(match user {
+            None => UserLookup::Nobody,
+            Some(user) => lookup_of(user),
+        })
     }
+}
+
+/// The row a door may admit, or why not. An account that is not active is
+/// refused here, once, for every custom-app door (the data-plane gate, the
+/// bundle/function resolver, a sandbox agent token's minter, the app-events
+/// API), with the reason `/api`'s `auth_middleware` logs for the same refusal.
+fn lookup_of(user: oxy_auth::types::AuthenticatedUser) -> UserLookup {
+    let status = match user.status {
+        entity::users::UserStatus::Active => contracts_authz::UserStatus::Active,
+        entity::users::UserStatus::Deleted => contracts_authz::UserStatus::Deleted,
+    };
+    if status != contracts_authz::UserStatus::Active {
+        tracing::warn!(
+            "Inactive user {} (status: {}) attempted to access protected route",
+            user.label(),
+            user.status.as_str()
+        );
+        return UserLookup::NotActive {
+            user_id: user.id,
+            status,
+        };
+    }
+    UserLookup::Active(UserRow {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        picture: user.picture,
+        status,
+    })
 }
 
 /// A failed user read, classified as the gate's codes are. Building the pool
@@ -138,5 +158,37 @@ mod tests {
         assert!(unreachable(OxyError::Database("pool timed out".into())));
         assert!(unreachable(OxyError::DatabaseUnreachable("reset".into())));
         assert!(!unreachable(OxyError::DBError("syntax error".into())));
+    }
+
+    fn user(status: entity::users::UserStatus) -> oxy_auth::types::AuthenticatedUser {
+        oxy_auth::types::AuthenticatedUser {
+            id: Uuid::from_u128(0xDE1),
+            email: Some("gone@oxy.tech".into()),
+            name: "Gone".into(),
+            picture: None,
+            status,
+            credential: None,
+        }
+    }
+
+    /// The bug this port's outcome exists for: a deleted user's row came back
+    /// as a row, and the custom-app gate admitted it. Only an active account
+    /// is a row a door can admit; a deleted one is refused, by id.
+    #[test]
+    fn only_an_active_account_is_a_row_to_admit() {
+        match lookup_of(user(entity::users::UserStatus::Active)) {
+            UserLookup::Active(row) => {
+                assert_eq!(row.id, Uuid::from_u128(0xDE1));
+                assert_eq!(row.status, contracts_authz::UserStatus::Active);
+            }
+            other => panic!("an active user is admitted, got {other:?}"),
+        }
+        match lookup_of(user(entity::users::UserStatus::Deleted)) {
+            UserLookup::NotActive { user_id, status } => {
+                assert_eq!(user_id, Uuid::from_u128(0xDE1));
+                assert_eq!(status, contracts_authz::UserStatus::Deleted);
+            }
+            other => panic!("a deleted user is refused, got {other:?}"),
+        }
     }
 }

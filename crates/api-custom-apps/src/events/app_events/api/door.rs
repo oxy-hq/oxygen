@@ -162,7 +162,11 @@ async fn authenticate(headers: &HeaderMap) -> Result<AuthenticatedUser, ApiError
     let authn = oxy_app_core::gate_authn::PlatformAuthenticator::new(crate::auth_platform());
     let row = oxy_custom_apps::gate::gate_user(&authn, &identity)
         .await
-        .map_err(|_| ApiError::Unauthenticated("the credential names nobody".into()))?;
+        .map_err(|e| match e {
+            // A deleted account: `403`, as `/api` answers the same session.
+            oxy_custom_apps::gate::GateError::UserNotActive => ApiError::Forbidden("forbidden"),
+            _ => ApiError::Unauthenticated("the credential names nobody".into()),
+        })?;
     Ok(AuthenticatedUser {
         id: row.id,
         email: row.email,

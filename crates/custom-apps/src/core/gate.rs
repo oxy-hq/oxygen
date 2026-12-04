@@ -13,9 +13,15 @@
 //!
 //! ## Cost, and what is — and is not — remembered
 //!
-//! The chain is memoised where memoising cannot over-admit, and nowhere else:
+//! The chain is memoised where memoising cannot over-admit (with the one
+//! bounded exception the user cache states below), and nowhere else:
 //!
-//! - the **user** for 60 s (the cache the bundle path reads);
+//! - the **user** for 60 s (the cache the bundle path reads). Only an
+//!   active account's row is cached; a deleted one is refused `403` at the
+//!   lookup, as `/api` refuses it. The one over-admission any memo here
+//!   allows is this cache's: a user deleted after their row was cached keeps
+//!   being admitted by that replica until the entry ages out, at most 60 s.
+//!   `/api` reads the row on every request and has no such window;
 //! - the **ring's term** — `allows(facts, WorkspaceDataAccess, workspace)` —
 //!   per `(user_id, project_id, org_id)` for 60 s, dropped by every
 //!   `invalidate_access_cache` hook. A term is remembered only when the
@@ -46,7 +52,7 @@
 //!
 //! The staging pin is per request by design.
 
-use contracts_authz::{RequestAuthenticator, UserLookupError, UserRow};
+use contracts_authz::{RequestAuthenticator, UserLookup, UserLookupError, UserRow};
 use entity::db_failure::DbFailure;
 use entity::prelude::Workspaces;
 use oxy_authz::Identity;
@@ -156,6 +162,10 @@ impl CustomAppContext {
 pub enum GateError {
     /// The credential names no user. Never cached.
     UserNotFound,
+    /// The credential names a user whose account is not active (deleted):
+    /// `403`, as `/api`'s `auth_middleware` answers the same session. Never
+    /// cached.
+    UserNotActive,
     /// The user lookup failed.
     UserLookupFailed { code: &'static str },
     /// The workspace does not exist, or an API token has no grant on it — the
@@ -189,7 +199,8 @@ impl GateError {
         match self {
             GateError::UserNotFound | GateError::AuthenticationRequired => 401,
             GateError::ProjectNotFound => 404,
-            GateError::NoOwningOrganization
+            GateError::UserNotActive
+            | GateError::NoOwningOrganization
             | GateError::OriginNotAllowed
             | GateError::NotAMember => 403,
             GateError::UserLookupFailed { .. }
@@ -204,6 +215,7 @@ impl GateError {
     pub fn message(&self) -> &'static str {
         match self {
             GateError::UserNotFound => "user not found",
+            GateError::UserNotActive => "user is not active",
             GateError::UserLookupFailed { .. } => "user lookup failed",
             GateError::ProjectNotFound => "project not found",
             GateError::WorkspaceLookupFailed { .. } => "workspace lookup failed",
@@ -235,6 +247,7 @@ impl GateError {
             | GateError::DatabaseUnavailable { code } => Some(*code),
             GateError::SemanticBranchNotReady(_) => Some("semantic_branch_not_ready"),
             GateError::UserNotFound
+            | GateError::UserNotActive
             | GateError::ProjectNotFound
             | GateError::NoOwningOrganization
             | GateError::AuthenticationRequired
@@ -457,7 +470,8 @@ async fn gates(
 /// Step 3: the user the credential names, from the cache the bundle path
 /// keeps (`auth::user_cache_key` — the id, or the address only
 /// for a provider identity naming nobody yet). A miss is loaded and cached;
-/// a credential naming nobody is `401`, never cached.
+/// a credential naming nobody is `401` and an account that is not active
+/// `403` (`/api`'s answer), neither cached: the cache holds active rows only.
 pub async fn gate_user(
     authn: &dyn RequestAuthenticator,
     identity: &Identity,
@@ -467,11 +481,12 @@ pub async fn gate_user(
         return Ok(user);
     }
     match authn.user_by_identity(identity).await {
-        Ok(Some(user)) => {
+        Ok(UserLookup::Active(user)) => {
             set_cached_user(cache_key, user.clone());
             Ok(user)
         }
-        Ok(None) => Err(GateError::UserNotFound),
+        Ok(UserLookup::Nobody) => Err(GateError::UserNotFound),
+        Ok(UserLookup::NotActive { .. }) => Err(GateError::UserNotActive),
         Err(e) => {
             let code = user_lookup_failure_code(&e);
             error!(code, error = %e, "user lookup failed");
@@ -777,6 +792,7 @@ mod tests {
         let unreachable = DbFailure::Unreachable.code();
         let cases = [
             (GateError::UserNotFound, 401, "user not found", None),
+            (GateError::UserNotActive, 403, "user is not active", None),
             (
                 GateError::UserLookupFailed { code: unreachable },
                 500,

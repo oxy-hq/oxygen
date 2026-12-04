@@ -120,6 +120,9 @@ pub async fn authorize(
         Err(Refusal::NotFound | Refusal::Forbidden(_)) => {
             return page(StatusCode::FORBIDDEN, "You don't have access to this app.");
         }
+        Err(Refusal::NotActive) => {
+            return page(StatusCode::FORBIDDEN, "This account is not active.");
+        }
         Err(Refusal::Internal(_)) => return internal(),
     };
     // A person's login only: a token already carries a narrowed reach, and a

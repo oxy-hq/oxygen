@@ -807,7 +807,8 @@ fn refuse(refusal: Refusal, at: RefusedAt<'_>, started: std::time::Instant) -> R
             Refusal::NotFound | Refusal::Forbidden(_) => {
                 return oxy_app_core::agent_body::Refusal::not_found().into_response();
             }
-            Refusal::Internal(_) => {}
+            // A deleted account is `/api`'s `403` for a token too, answered below.
+            Refusal::NotActive | Refusal::Internal(_) => {}
         }
     }
     match refusal {
@@ -838,6 +839,10 @@ fn refuse(refusal: Refusal, at: RefusedAt<'_>, started: std::time::Instant) -> R
             at.to_sign_in()
         }
         Refusal::UnknownUser => at.to_sign_in(),
+        // A deleted account: `/api`'s `403`, never a sign-in it cannot pass.
+        Refusal::NotActive => {
+            (StatusCode::FORBIDDEN, "This account is not active.").into_response()
+        }
         Refusal::NotFound => no_store_404(),
         Refusal::Forbidden(denied) => {
             // A 403 is not an app fault and does not dent the SLI (see

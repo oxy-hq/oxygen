@@ -1135,7 +1135,7 @@
   "store_ops | crew_ungranted | reach store-ops-draft": "only [\"store_a\"]",
   "store_ops | crew_ungranted | reach store-ops-members-direct": "only [\"store_a\"]",
   "store_ops | crew_ungranted | reach store-ops-members-team": "only [\"store_a\"]",
-  "store_ops | deleted_member | data-plane gate": "allow",
+  "store_ops | deleted_member | data-plane gate": "refused 403 UserNotActive",
   "store_ops | direct_grant_member | appRole store-ops": "none",
   "store_ops | direct_grant_member | appRole store-ops-draft": "none",
   "store_ops | direct_grant_member | appRole store-ops-members-direct": "member",

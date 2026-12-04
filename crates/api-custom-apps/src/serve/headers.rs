@@ -170,6 +170,16 @@ pub(super) async fn redirect_legacy_uuid(
     else {
         return redirect_to_login(headers, uri).into_response();
     };
+    // A deleted account: `403`, as `/api` and the resolver behind the pretty
+    // path answer it, before the redirect could name the app's org and slug.
+    if user.status != entity::users::UserStatus::Active {
+        tracing::warn!(
+            "Inactive user {} (status: {}) attempted to access protected route",
+            user.label(),
+            user.status.as_str()
+        );
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let caller = oxy_server_authz::Caller::from_user(&user.with_credential(credential));
 
     let db = match establish_connection().await {

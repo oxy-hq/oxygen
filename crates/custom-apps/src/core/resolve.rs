@@ -15,7 +15,8 @@
 //! 2. **User**, from the 60 s cache keyed by who the credential names
 //!    (`custom_apps_auth::user_cache_key`). A sandbox agent token bypasses it
 //!    in both directions: its minter's row is read now, so a change to the
-//!    minter is seen by the next request.
+//!    minter is seen by the next request. An account that is not active
+//!    (deleted) is refused `403` here, before any row, as `/api` refuses it.
 //! 3. **Rows**, from the `(org_slug, app_slug)` cache; a miss costs the org,
 //!    the app and the environment builds, together, and is cached together.
 //! 4. **Existence to this caller.** A token with no grant on the app's
@@ -36,7 +37,9 @@
 //! answers `no_store_404` and records a 403 against the app for the SLI;
 //! `authenticate_and_authorize` maps the same refusals to bare statuses.
 
-use contracts_authz::{AuthRefused, Caller, CredentialView, RequestAuthenticator, UserRow};
+use contracts_authz::{
+    AuthRefused, Caller, CredentialView, RequestAuthenticator, UserLookup, UserLookupError, UserRow,
+};
 use entity::prelude::{Apps, Organizations};
 use entity::{apps, organizations};
 use http::HeaderMap;
@@ -81,8 +84,14 @@ pub enum Refusal {
     /// No usable credential. The authenticator's error, for the operator's
     /// log line ("no cookie" vs "stale JWT" vs "wrong domain").
     Unauthenticated(String),
-    /// A credential that names nobody (a deleted user, a dangling token).
+    /// A credential that names nobody (a dangling token, a user id with no
+    /// row).
     UnknownUser,
+    /// A credential naming a user whose account is not active (deleted):
+    /// `403`, as `/api`'s `auth_middleware` answers the same session. Not
+    /// [`Self::Forbidden`], which is a known user refused one app; this one is
+    /// refused every app, before any row is read.
+    NotActive,
     /// No such org, no such app — or none *to this caller*.
     NotFound,
     /// Known app, known user, no access. The app is carried so the serve
@@ -112,7 +121,7 @@ impl Refusal {
         match self {
             Refusal::Unauthenticated(_) | Refusal::UnknownUser => StatusCode::UNAUTHORIZED,
             Refusal::NotFound => StatusCode::NOT_FOUND,
-            Refusal::Forbidden(_) => StatusCode::FORBIDDEN,
+            Refusal::NotActive | Refusal::Forbidden(_) => StatusCode::FORBIDDEN,
             Refusal::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -281,13 +290,7 @@ async fn principal(
     let user = if agent::is_agent(credential.as_ref()) {
         // Boxed, so the token's branch adds a pointer to this future, which
         // the function route awaits inline.
-        Box::pin(agent::fresh_user(authn, identity))
-            .await
-            .map_err(|e| {
-                tracing::error!("user lookup failed: {e}");
-                Refusal::internal(None, None)
-            })?
-            .ok_or(Refusal::UnknownUser)?
+        admitted(Box::pin(agent::fresh_user(authn, identity)).await)?
     } else {
         cached_or_loaded_user(authn, identity).await?
     };
@@ -302,20 +305,33 @@ async fn cached_or_loaded_user(
     if let Some(user) = cached_user(&cache_key) {
         return Ok(user);
     }
-    let user = authn
-        .user_by_identity(identity)
-        .instrument(tracing::info_span!(
-            target: "custom_apps_serve",
-            "custom_app_user_lookup"
-        ))
-        .await
-        .map_err(|e| {
-            tracing::error!("user lookup failed: {e}");
-            Refusal::internal(None, None)
-        })?
-        .ok_or(Refusal::UnknownUser)?;
+    let user = admitted(
+        authn
+            .user_by_identity(identity)
+            .instrument(tracing::info_span!(
+                target: "custom_apps_serve",
+                "custom_app_user_lookup"
+            ))
+            .await,
+    )?;
     set_cached_user(cache_key, user.clone());
     Ok(user)
+}
+
+/// The row a lookup admits, or the refusal: nobody is `401`, an account that
+/// is not active `403` (refused, and logged, by the authenticator), a failed
+/// read `500`. Both of step 2's branches answer through this, so the cached
+/// path and the sandbox agent token's fresh read cannot disagree.
+fn admitted(lookup: Result<UserLookup, UserLookupError>) -> Result<UserRow, Refusal> {
+    match lookup {
+        Ok(UserLookup::Active(user)) => Ok(user),
+        Ok(UserLookup::Nobody) => Err(Refusal::UnknownUser),
+        Ok(UserLookup::NotActive { .. }) => Err(Refusal::NotActive),
+        Err(e) => {
+            tracing::error!("user lookup failed: {e}");
+            Err(Refusal::internal(None, None))
+        }
+    }
 }
 
 /// Step 3: the rows, through the `(org_slug, app_slug)` cache. A miss is not
@@ -461,4 +477,43 @@ async fn authorize(
             tracing::error!("Access check failed for custom app {}: {e}", app.id);
             Refusal::internal(Some(app), Some(caller.user_id))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use contracts_authz::UserStatus;
+
+    /// Step 2's three outcomes, as the two branches (cached, and a sandbox
+    /// agent token's fresh read) both answer them: only an active row is
+    /// admitted; nobody is `401`; a deleted account is `403`, `/api`'s answer.
+    #[test]
+    fn only_an_active_row_passes_step_two() {
+        let row = UserRow {
+            id: Uuid::from_u128(1),
+            email: None,
+            name: "Crew".into(),
+            picture: None,
+            status: UserStatus::Active,
+        };
+        assert!(
+            matches!(admitted(Ok(UserLookup::Active(row))), Ok(r) if r.id == Uuid::from_u128(1))
+        );
+        let status = |lookup| admitted(lookup).err().map(|r: Refusal| r.status());
+        assert_eq!(
+            status(Ok(UserLookup::Nobody)),
+            Some(http::StatusCode::UNAUTHORIZED)
+        );
+        assert_eq!(
+            status(Ok(UserLookup::NotActive {
+                user_id: Uuid::from_u128(2),
+                status: UserStatus::Deleted,
+            })),
+            Some(http::StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            status(Err(UserLookupError::Unreachable("reset".into()))),
+            Some(http::StatusCode::INTERNAL_SERVER_ERROR)
+        );
+    }
 }

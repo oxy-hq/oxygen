@@ -62,6 +62,16 @@ pub(crate) async fn recheck(
     .map_err(|e| format!("minter lookup failed: {e}"))?
     .ok_or_else(|| ENDED.to_string())?
     .with_credential(Some(resolved.credential));
+    // A minter deleted since the run was queued: refused as `/api` refuses
+    // their token, and as the resolver refuses it on the next `/fn` call.
+    if minter.status != entity::users::UserStatus::Active {
+        tracing::warn!(
+            "Inactive user {} (status: {}) attempted to access protected route",
+            minter.label(),
+            minter.status.as_str()
+        );
+        return Err("the user who minted the token that queued this run is not active".into());
+    }
     let app = apps::Entity::find_by_id(app_id)
         .one(db)
         .await

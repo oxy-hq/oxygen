@@ -6,6 +6,11 @@
 //! `authenticate_and_authorize`, which also keeps the user row for 60 s — so
 //! while admission did not read `users.status`, a deactivated minter's token
 //! kept invoking functions and reading logs.
+//!
+//! A deleted user's browser **session** is not refused at admission (only
+//! `auth_middleware` read its status, `/api` alone): the custom-app doors read
+//! the row themselves, through `RequestAuthenticator::user_by_identity`, which
+//! now refuses an account that is not active with `/api`'s `403`.
 
 use std::sync::Arc;
 
@@ -17,6 +22,7 @@ use entity::organizations;
 use entity::users::{self, UserStatus};
 use oxy_api_custom_apps::{logs as custom_apps_logs, serve as custom_apps_serve};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_custom_apps::gate::GateError;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
@@ -207,4 +213,91 @@ async fn a_service_account_whose_user_row_is_deactivated_is_refused_cached_or_no
     oxy_auth::token::cache::clear();
     let (status, _) = with_token(&secret, "GET", "/orgs", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "and from the database");
+}
+
+/// The custom-app data-plane gate (`check_custom_app_gates`, behind `/query`,
+/// `/semantic-query`, the ask and the automation run), for `credential`.
+async fn data_plane_gate(fx: &Fixture, credential: &Credential) -> Result<(), GateError> {
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert(credential.0, credential.1.parse().expect("a header value"));
+    oxy_custom_apps::gate::check_custom_app_gates(
+        &headers,
+        fx.workspace_id,
+        oxy_api_custom_apps::gate_auth(),
+    )
+    .await
+    .map(|_| ())
+}
+
+/// What the app's page (`serve_pretty`, through the resolver) and `/logs`
+/// (`authenticate_and_authorize`, the same resolver) answer `credential`.
+async fn page_and_logs(paths: &Paths, credential: &Credential) -> [StatusCode; 2] {
+    let headers = [(credential.0, credential.1.as_str())];
+    let page = paths.logs.trim_end_matches("logs").to_string();
+    let (page, _) = call(function_surface(), "GET", &page, &headers, None).await;
+    let (logs, _) = call(logs_surface(), "GET", &paths.logs, &headers, None).await;
+    [page, logs]
+}
+
+/// The bug: deleting a user flips `users.status` and nothing else, so their
+/// browser session stays valid. `/api` refuses it (`auth_middleware`: `403`).
+/// The custom-app doors read the same row and used to admit it, because none
+/// of them read its status. Each now answers `/api`'s `403`.
+///
+/// Deleted BEFORE the first request: a row cached while the user was active
+/// is admitted by that replica for up to 60 s (the gate's documented bound),
+/// which is not what this pins.
+#[tokio::test]
+async fn a_deleted_users_live_session_is_refused_at_every_custom_app_door() {
+    let (fx, paths) = app_fixture().await;
+    let session: Credential = ("cookie", fx.cookie.clone());
+    set_status(&fx, UserStatus::Deleted).await;
+
+    let headers = [(session.0, session.1.as_str())];
+    let (status, _) = call(flat_api(), "GET", "/orgs", &headers, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "/api: the answer to match");
+
+    assert_eq!(
+        data_plane_gate(&fx, &session).await,
+        Err(GateError::UserNotActive),
+        "the data-plane gate"
+    );
+    assert_eq!(
+        GateError::UserNotActive.status(),
+        StatusCode::FORBIDDEN.as_u16()
+    );
+    assert_eq!(
+        page_and_logs(&paths, &session).await,
+        [StatusCode::FORBIDDEN; 2],
+        "the app's page and /logs, through the resolver"
+    );
+    // The refusals were not cached, and the session was never revoked: an
+    // account that is active again is admitted at once.
+    set_status(&fx, UserStatus::Active).await;
+    assert_eq!(data_plane_gate(&fx, &session).await, Ok(()), "reactivated");
+    for status in page_and_logs(&paths, &session).await {
+        assert!(
+            ![StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN].contains(&status)
+                && !status.is_redirection(),
+            "reactivated: admitted, got {status}"
+        );
+    }
+}
+
+/// A deleted owner's token is still refused where it is admitted (`401`,
+/// `api_key_infra::active`), ahead of the gate's own check: the token paths
+/// never reached the gap the session did.
+#[tokio::test]
+async fn a_deleted_owners_token_is_refused_at_the_data_plane_gate() {
+    let (fx, _) = app_fixture().await;
+    let (_, pat) = minted_pat(&fx, None).await;
+    set_status(&fx, UserStatus::Deleted).await;
+    for credential in [bearer(&pat), api_key(&pat)] {
+        assert_eq!(
+            data_plane_gate(&fx, &credential).await,
+            Err(GateError::AuthenticationRequired),
+            "{}",
+            credential.0
+        );
+    }
 }

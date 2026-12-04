@@ -59,8 +59,8 @@ pub mod workspace_role;
 
 pub use assume::ActingAs;
 pub use authn::{
-    AuthRefused, Authenticated, CredentialView, RequestAuthenticator, TokenFacts, UserLookupError,
-    UserRow,
+    AuthRefused, Authenticated, CredentialView, RequestAuthenticator, TokenFacts, UserLookup,
+    UserLookupError, UserRow,
 };
 pub use caller::Caller;
 pub use enforcer::{AuthzEnforcer, Enforce};

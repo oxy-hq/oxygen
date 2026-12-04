@@ -84,11 +84,29 @@ pub trait RequestAuthenticator: Send + Sync {
         sandbox_agent: SandboxAgent,
     ) -> Result<Authenticated, AuthRefused>;
 
-    /// The user row `identity` names; `Ok(None)` when it names nobody.
-    async fn user_by_identity(
-        &self,
-        identity: &Identity,
-    ) -> Result<Option<UserRow>, UserLookupError>;
+    /// The user `identity` names, and whether that user may be let in: an
+    /// account that is not active (a deleted user whose session or token is
+    /// still live) is [`UserLookup::NotActive`], refused as `/api`'s
+    /// `auth_middleware` refuses it, never handed back as a row to admit.
+    async fn user_by_identity(&self, identity: &Identity) -> Result<UserLookup, UserLookupError>;
+}
+
+/// What reading the user a credential names found.
+///
+/// Three outcomes, not an `Option` of a row that carries its status: the row
+/// used to come back with `status` set and the custom-app gate never read it,
+/// so a deleted user's live session was admitted there while `/api` refused
+/// it. A caller now cannot reach a row without having handled the account
+/// that is not active.
+#[derive(Clone, Debug)]
+pub enum UserLookup {
+    /// An active user: the only row a door may admit.
+    Active(UserRow),
+    /// The credential names nobody (a dangling token, a user id with no row).
+    Nobody,
+    /// The user exists and is not active. `/api` answers this `403`; the
+    /// implementation has logged the refusal, with `/api`'s reason.
+    NotActive { user_id: Uuid, status: UserStatus },
 }
 
 /// The facts of a credential's own grants a domain reads after authentication.

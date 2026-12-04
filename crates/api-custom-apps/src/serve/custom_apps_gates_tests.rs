@@ -21,6 +21,11 @@ async fn a_gate_error_becomes_the_response_it_always_was() {
             json!({ "message": "user not found" }),
         ),
         (
+            GateError::UserNotActive,
+            StatusCode::FORBIDDEN,
+            json!({ "message": "user is not active" }),
+        ),
+        (
             GateError::UserLookupFailed { code: unreachable },
             StatusCode::INTERNAL_SERVER_ERROR,
             json!({ "message": "user lookup failed", "code": "database_unreachable" }),

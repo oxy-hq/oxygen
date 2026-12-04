@@ -21,7 +21,7 @@
 //! Every function is the unchanged path for every other credential, with no
 //! extra read: the custom-app serving chain stays fully cached for them.
 
-use contracts_authz::{CredentialView, RequestAuthenticator, UserLookupError, UserRow};
+use contracts_authz::{CredentialView, RequestAuthenticator, UserLookup, UserLookupError};
 use entity::{app_members, apps};
 use oxy_authz::Identity;
 use oxy_shared::custom_app_environment::AppEnvironment;
@@ -62,12 +62,12 @@ pub fn holds_staging(caller: &contracts_authz::Caller, app: &apps::Model) -> boo
     })
 }
 
-/// The minter behind a sandbox agent token, read now. `Ok(None)` when no such
-/// user exists any more.
+/// The minter behind a sandbox agent token, read now: `Nobody` when no such
+/// user exists any more, `NotActive` when the minter was deleted.
 pub async fn fresh_user(
     authn: &dyn RequestAuthenticator,
     identity: &Identity,
-) -> Result<Option<UserRow>, UserLookupError> {
+) -> Result<UserLookup, UserLookupError> {
     authn.user_by_identity(identity).await
 }
 
