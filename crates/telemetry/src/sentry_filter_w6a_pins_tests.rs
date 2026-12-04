@@ -10,11 +10,12 @@
 //! - `custom_apps_gates` carried the `custom_apps` marker at its old path, so
 //!   every line was dropped from every Sentry surface. Its new path,
 //!   `oxy_workspace_runtime::custom_apps_gates`, carries the marker too.
-//! - `semantic_boundary` sat under `oxy_app::server::api::projects`, which is
-//!   kept (an `error` is an event) and is the data plane (its Sentry Logs are
+//! - `semantic_boundary` sat under `oxy_app::server::api::projects`, which was
+//!   kept (an `error` is an event) and the data plane (its Sentry Logs are
 //!   shaped). Its new path is deliberately not under a `custom_apps*` module,
 //!   which would drop it, and has its own `DATA_PLANE_MODULE_PREFIXES` row,
-//!   because a line can carry the semantic-model load's error text.
+//!   because a line can carry the semantic-model load's error text. (The old
+//!   `projects` prefix row went with its crate; the pins below use live paths.)
 //!
 //! The pins for the rest of the old `projects` module (the automation run's
 //! row and its preview settle, from CA1 and P1) moved here from
@@ -25,14 +26,10 @@ use tracing::Level;
 
 use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_disposition};
 
-/// Dropped at every level and from Sentry Logs, and not the data plane, at the
-/// old path and the new one alike.
+/// Dropped at every level and from Sentry Logs, and not the data plane.
 #[test]
 fn the_custom_app_gate_stays_dropped_after_moving_down() {
-    for module in [
-        "oxy_app::server::api::custom_apps_gates",
-        "oxy_workspace_runtime::custom_apps_gates",
-    ] {
+    for module in ["oxy_workspace_runtime::custom_apps_gates"] {
         for level in [Level::ERROR, Level::WARN, Level::INFO] {
             assert_eq!(
                 sentry_disposition(module, &level),
@@ -46,13 +43,10 @@ fn the_custom_app_gate_stays_dropped_after_moving_down() {
 }
 
 /// Kept (an `error` is an event, a `warn` a breadcrumb, the log not dropped)
-/// and shaped as the data plane, at the old path and the new one alike.
+/// and shaped as the data plane.
 #[test]
 fn the_semantic_boundary_keeps_its_sentry_lines_after_moving_down() {
-    for module in [
-        "oxy_app::server::api::projects::semantic_boundary",
-        "oxy_workspace_runtime::semantic_boundary",
-    ] {
+    for module in ["oxy_workspace_runtime::semantic_boundary"] {
         assert_eq!(
             sentry_disposition(module, &Level::ERROR),
             Disposition::Event,
@@ -87,7 +81,7 @@ fn the_semantic_boundary_row_claims_only_its_module() {
 /// went down from `oxy_app::server::api::projects::automation_run` to
 /// `oxy_custom_apps::automation_run` (2026-11-22): an issue at `error`, a
 /// breadcrumb at `warn`, not dropped from Sentry Logs, and shaped there as
-/// data plane — at the old path and the new one. The exemption is a path
+/// data plane, at each path it has had since. The exemption is a path
 /// segment: a sibling that shares the name, the surface's own
 /// `automation_run` and every other module of the crate stay dropped. Its
 /// preview settle kept the same class when it went down the same day to
@@ -97,9 +91,6 @@ fn the_semantic_boundary_row_claims_only_its_module() {
 #[test]
 fn the_automation_run_row_keeps_its_sentry_class_after_the_move() {
     for module in [
-        "oxy_app::server::api::projects::automation_run",
-        "oxy_app::server::api::projects::automation_run::settle",
-        "oxy_app::server::api::projects::automation_run::preview_settle",
         "oxy_custom_apps::automation_run",
         "oxy_custom_apps::automation_run::settle",
         // The preview settle at its path from 2026-11-22, and at its path

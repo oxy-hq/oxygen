@@ -64,7 +64,7 @@ fn a_drop_target_reaches_no_sentry_surface_through_the_shipped_layers() {
         tracing::warn!(target: "oxy::app_function", "pager warn");
         tracing::error!(target: "oxy_api_custom_apps_agent::data_plane::query", "query error");
         tracing::warn!(target: "oxy_api_custom_apps_agent::data_plane::query", "query warn");
-        tracing::error!(target: "oxy_app::server::api::threads", "oxy's own error");
+        tracing::error!(target: "oxy_api_threads::thread", "oxy's own error");
     });
 
     let messages: Vec<&str> = events
@@ -96,8 +96,8 @@ fn a_drop_target_reaches_no_sentry_surface_through_the_shipped_layers() {
 fn log_only_and_breadcrumb_reach_their_surfaces_through_the_shipped_layers() {
     let (events, logs) = capture_events_and_logs(|| {
         tracing::error!(target: HTTP_TRACE_TARGET, status = 502, "request failed");
-        tracing::warn!(target: "oxy_app::server::api::threads", "a platform warning");
-        tracing::error!(target: "oxy_app::server::api::threads", "oxy's own error");
+        tracing::warn!(target: "oxy_api_threads::thread", "a platform warning");
+        tracing::error!(target: "oxy_api_threads::thread", "oxy's own error");
     });
 
     let messages: Vec<&str> = events
@@ -152,7 +152,7 @@ fn the_shipped_tracing_layer_sends_no_transaction() {
             tracing::subscriber::with_default(subscriber, || {
                 let span = tracing::error_span!("a_request", oxy.sql = "select 1");
                 let _entered = span.enter();
-                tracing::error!(target: "oxy_app::server::api::threads", "oxy's own error");
+                tracing::error!(target: "oxy_api_threads::thread", "oxy's own error");
             });
         },
         sentry::ClientOptions::new().traces_sample_rate(1.0),

@@ -15,11 +15,11 @@ use tracing::Level;
 
 use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_disposition};
 
-/// The old and new module path of every module BL1 moved. Most of the
-/// drivers' lines name `target: "recovery"` or `"background"`, which the move
-/// does not touch; the rest log under the module path pinned here.
-fn moved_pairs() -> Vec<(String, String)> {
-    let mut pairs = Vec::new();
+/// The module path of every module BL1 moved. Most of the drivers' lines name
+/// `target: "recovery"` or `"background"`, which the move does not touch; the
+/// rest log under the module path pinned here.
+fn moved_modules() -> Vec<String> {
+    let mut modules = Vec::new();
     for module in [
         "recovery",
         "periodic",
@@ -30,53 +30,44 @@ fn moved_pairs() -> Vec<(String, String)> {
         "drive_policy",
         "run_retention",
         "fleet_jobs",
+        "audit_anchor",
+        "token_usage_flush",
     ] {
-        pairs.push((
-            format!("oxy_app::server::router::{module}"),
-            format!("oxy_server::drivers::{module}"),
-        ));
+        modules.push(format!("oxy_server::drivers::{module}"));
     }
-    for module in ["audit_anchor", "token_usage_flush"] {
-        pairs.push((
-            format!("oxy_app::server::{module}"),
-            format!("oxy_server::drivers::{module}"),
-        ));
-    }
-    pairs
+    modules
 }
 
-/// Platform code in `oxy-app`: kept (an `error` is an event, nothing is
-/// dropped) and not the data plane, at the old path and the new one alike.
+/// Platform code: kept (an `error` is an event, nothing is dropped) and not
+/// the data plane.
 #[test]
 fn the_bl1_drivers_keep_their_sentry_lines_after_moving_up() {
-    for (old, new) in &moved_pairs() {
-        for module in [old.as_str(), new.as_str()] {
-            assert_eq!(
-                sentry_disposition(module, &Level::ERROR),
-                Disposition::Event,
-                "{module}"
-            );
-            assert!(!drop_log(Some(module)), "{module}");
-            assert!(!is_data_plane_module(module), "{module}");
-        }
+    for module in &moved_modules() {
+        assert_eq!(
+            sentry_disposition(module, &Level::ERROR),
+            Disposition::Event,
+            "{module}"
+        );
+        assert!(!drop_log(Some(module)), "{module}");
+        assert!(!is_data_plane_module(module), "{module}");
     }
 }
 
-/// Every level classifies the same at the new path as at the old one.
+/// Every level below ERROR is a breadcrumb, until DEBUG and TRACE, which reach
+/// no surface.
 #[test]
-fn the_bl1_drivers_classify_alike_at_every_level() {
-    for (old, new) in &moved_pairs() {
-        for level in [
-            Level::ERROR,
-            Level::WARN,
-            Level::INFO,
-            Level::DEBUG,
-            Level::TRACE,
+fn the_bl1_drivers_classify_by_level() {
+    for module in &moved_modules() {
+        for (level, expected) in [
+            (Level::WARN, Disposition::Breadcrumb),
+            (Level::INFO, Disposition::Breadcrumb),
+            (Level::DEBUG, Disposition::Drop),
+            (Level::TRACE, Disposition::Drop),
         ] {
             assert_eq!(
-                sentry_disposition(old, &level),
-                sentry_disposition(new, &level),
-                "{old} -> {new} at {level}"
+                sentry_disposition(module, &level),
+                expected,
+                "{module} at {level}"
             );
         }
     }

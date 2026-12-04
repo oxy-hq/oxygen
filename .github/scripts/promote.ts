@@ -277,7 +277,7 @@ const CI_FAILED = new Set(["failure", "cancelled", "timed_out", "startup_failure
 /**
  * The Sentry release a served `/api/version` body names: `build_info.sentry_release`,
  * verbatim. A binary from before that field reports its semver as `version`, and
- * `crates/core/src/sentry_config.rs` composes `oxy@<version>+<sha>` from it.
+ * `crates/telemetry/src/sentry_config.rs` composes `oxy@<version>+<sha>` from it.
  */
 export function servedRelease(body: {
   version?: string;

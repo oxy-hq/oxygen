@@ -13,20 +13,17 @@ use tracing::Level;
 
 use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_disposition};
 
-/// `agentic_wiring::preview_airhouse` (and its `backend`, `batch` and `ports`)
-/// and `server::previews::airhouse_duckdb` were platform code in `oxy-app`:
-/// kept, and not the data plane (neither path was ever a
-/// `DATA_PLANE_MODULE_PREFIXES` entry). They stay so at their new paths, and
-/// the old ones, still re-exported, are pinned beside them.
+/// The preview connector (and its `backend`, `batch` and `ports`) and the
+/// DuckDB double were platform code in `oxy-app`: kept, and not the data plane
+/// (neither was ever a `DATA_PLANE_MODULE_PREFIXES` entry). They stay so at
+/// their paths here.
 #[test]
 fn the_preview_connector_keeps_its_sentry_lines_after_moving_down() {
     for module in [
-        "oxy_app::agentic_wiring::preview_airhouse",
         "oxy_workspace_runtime::preview_airhouse",
         "oxy_workspace_runtime::preview_airhouse::backend",
         "oxy_workspace_runtime::preview_airhouse::batch",
         "oxy_workspace_runtime::preview_airhouse::ports",
-        "oxy_app::server::previews::airhouse_duckdb",
         "oxy_workspace_runtime::airhouse_duckdb",
         // Depth E4 (2026-11-29): the production port (`WorkspaceAirhouse`, out
         // of `preview_airhouse::ports`) and the DuckDB double went up to the

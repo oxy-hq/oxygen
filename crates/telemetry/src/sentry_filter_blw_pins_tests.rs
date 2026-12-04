@@ -14,47 +14,33 @@ use tracing::Level;
 
 use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_disposition};
 
-/// The old and new module path of the boot section's one log line (the
-/// `--no-workers` notice). Every job it starts logs from its own module, which
-/// the move does not touch.
-const MOVED: &[(&str, &str)] = &[(
-    "oxy_app::server::router::entry",
-    "oxy_server::commands::serve_background",
-)];
+/// The module path of the boot section's one log line (the `--no-workers`
+/// notice). Every job it starts logs from its own module, which the move does
+/// not touch.
+const MODULE: &str = "oxy_server::commands::serve_background";
 
 /// Platform code: kept (an `error` is an event, nothing is dropped) and not
-/// the data plane, at the old path and the new one alike.
+/// the data plane.
 #[test]
 fn the_serve_boot_keeps_its_sentry_lines_after_moving_up() {
-    for (old, new) in MOVED {
-        for module in [*old, *new] {
-            assert_eq!(
-                sentry_disposition(module, &Level::ERROR),
-                Disposition::Event,
-                "{module}"
-            );
-            assert!(!drop_log(Some(module)), "{module}");
-            assert!(!is_data_plane_module(module), "{module}");
-        }
-    }
+    assert_eq!(
+        sentry_disposition(MODULE, &Level::ERROR),
+        Disposition::Event
+    );
+    assert!(!drop_log(Some(MODULE)));
+    assert!(!is_data_plane_module(MODULE));
 }
 
-/// Every level classifies the same at the new path as at the old one.
+/// Every level below ERROR is a breadcrumb, until DEBUG and TRACE, which reach
+/// no surface.
 #[test]
-fn the_serve_boot_classifies_alike_at_every_level() {
-    for (old, new) in MOVED {
-        for level in [
-            Level::ERROR,
-            Level::WARN,
-            Level::INFO,
-            Level::DEBUG,
-            Level::TRACE,
-        ] {
-            assert_eq!(
-                sentry_disposition(old, &level),
-                sentry_disposition(new, &level),
-                "{old} -> {new} at {level}"
-            );
-        }
+fn the_serve_boot_classifies_by_level() {
+    for (level, expected) in [
+        (Level::WARN, Disposition::Breadcrumb),
+        (Level::INFO, Disposition::Breadcrumb),
+        (Level::DEBUG, Disposition::Drop),
+        (Level::TRACE, Disposition::Drop),
+    ] {
+        assert_eq!(sentry_disposition(MODULE, &level), expected, "at {level}");
     }
 }

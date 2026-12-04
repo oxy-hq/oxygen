@@ -258,7 +258,7 @@ jobs:
           # `main-<sha>` images, and the weekly `X.Y.Z` image is a retag of one,
           # so from the 2026-09-25 cutover no bundle any customer loaded had a
           # DSN. An edge build names its release as the backend does,
-          # `oxy@<version>+<sha>` (crates/core/src/sentry_config.rs release_id), so
+          # `oxy@<version>+<sha>` (crates/telemetry/src/sentry_config.rs release_id), so
           # a page's errors and the server's share a release — set in `run:`
           # below, where Cargo.toml is readable. Empty secrets still keep the
           # bundle dark and the build map-free (web-app/vite.config.ts

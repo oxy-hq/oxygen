@@ -49,25 +49,28 @@ const API = "https://sentry.io/api/0";
 const EXPECTED_CLIENT_ERRORS = [
   {
     pattern: /no api key found in headers/,
-    why: "caller sent no X-API-Key — an unauthenticated request, not a defect in our code",
+    why: "caller sent no X-API-Key — an unauthenticated request, not a defect in our code"
   },
   {
     pattern: /jwt validation failed: expiredsignature/,
-    why: "an expired token the client is expected to refresh",
+    why: "an expired token the client is expected to refresh"
   },
   {
     pattern: /authentication failed: no api key/,
-    why: "same unauthenticated caller, surfaced from a second layer",
-  },
+    why: "same unauthenticated caller, surfaced from a second layer"
+  }
 ];
 
 // Words that outrank raw volume. A fault that loses rows or panics is worth a
 // slot at 5 events; a retryable one is not at 500.
 const SEVERITY_MARKERS = [
-  { pattern: /\b(lost|loses|losing|discard(?:ed|ing)?|dropp(?:ed|ing)|data loss)\b/, label: "possible data loss" },
+  {
+    pattern: /\b(lost|loses|losing|discard(?:ed|ing)?|dropp(?:ed|ing)|data loss)\b/,
+    label: "possible data loss"
+  },
   { pattern: /\b(panic(?:ked|s)?|unwrap|index out of bounds|overflow)\b/, label: "panic" },
   { pattern: /\bcorrupt(?:ed|ion)?\b/, label: "corruption" },
-  { pattern: /\b(deadlock|leaked?|exhaust(?:ed|ion))\b/, label: "resource exhaustion" },
+  { pattern: /\b(deadlock|leaked?|exhaust(?:ed|ion))\b/, label: "resource exhaustion" }
 ];
 
 function parseArgs(argv) {
@@ -76,7 +79,7 @@ function parseArgs(argv) {
     environment: process.env.SENTRY_ENVIRONMENT || "production",
     statsPeriod: process.env.SENTRY_STATS_PERIOD || "7d",
     top: Number(process.env.SENTRY_TOP || 8),
-    out: process.env.SENTRY_OUT || ".sentry-triage",
+    out: process.env.SENTRY_OUT || ".sentry-triage"
   };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i]?.replace(/^--/, "");
@@ -110,7 +113,8 @@ async function api(token, path, params = {}, attempt = 1) {
   try {
     res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   } catch (err) {
-    if (attempt >= MAX_ATTEMPTS) throw new Error(`GET ${url.pathname} failed after ${attempt} attempts: ${err.message}`);
+    if (attempt >= MAX_ATTEMPTS)
+      throw new Error(`GET ${url.pathname} failed after ${attempt} attempts: ${err.message}`);
     await sleep(500 * 2 ** (attempt - 1));
     return api(token, path, params, attempt + 1);
   }
@@ -151,7 +155,7 @@ function normalizeTitle(title) {
 //
 //   * Customer SQL. `data.rs` logs the failing statement, so a connector blip
 //     puts a customer's predicates and schema names (`netsuite.…`, a literal
-//     SKU) in the brief. The codebase already holds this line — sentry_config.rs
+//     SKU) in the brief. The codebase already holds this line — crates/telemetry/src/sentry_config.rs
 //     pins `traces_sample_rate(0.0)` specifically so span fields like `oxy.sql`
 //     "must not leave the process" — and an issue tracker is further out than a
 //     transaction, not nearer. Which statement it was never helps here anyway:
@@ -229,7 +233,7 @@ async function fetchDetail(token, issue, environment) {
 
   // Present when something actually threw — browser errors out of oxy-web, and
   // Rust panics. Keep only in-app frames; the tokio/axum scaffolding around
-  // them is noise that sentry_config.rs already marks as out-of-app.
+  // them is noise that crates/telemetry/src/sentry_config.rs already marks as out-of-app.
   const exception = (event.entries || []).find((e) => e.type === "exception");
   const frames = (exception?.data?.values || [])
     .flatMap((v) => v.stacktrace?.frames || [])
@@ -238,7 +242,7 @@ async function fetchDetail(token, issue, environment) {
     .map((f) => ({
       file: f.filename || f.absPath || null,
       line: f.lineNo ?? null,
-      fn: f.function || null,
+      fn: f.function || null
     }));
 
   return {
@@ -254,13 +258,13 @@ async function fetchDetail(token, issue, environment) {
       ? Object.fromEntries(
           Object.entries(fields)
             .filter(([k, v]) => k !== "type" && k !== "error" && v !== "" && v != null)
-            .map(([k, v]) => [k, redactField(k, v)]),
+            .map(([k, v]) => [k, redactField(k, v)])
         )
       : null,
     location: location
       ? { file: location.file, line: location.line, module: location.module_path }
       : null,
-    frames,
+    frames
   };
 }
 
@@ -271,12 +275,15 @@ function renderMarkdown(report) {
   L.push(
     `Org \`${report.org}\` · projects scanned: ${
       report.projectsScanned.map((p) => `\`${p}\``).join(", ") || "_none_"
-    }` + (report.projectsSkipped.length ? ` · skipped (no \`${report.environment}\` environment): ${report.projectsSkipped.map((p) => `\`${p}\``).join(", ")}` : ""),
+    }` +
+      (report.projectsSkipped.length
+        ? ` · skipped (no \`${report.environment}\` environment): ${report.projectsSkipped.map((p) => `\`${p}\``).join(", ")}`
+        : "")
   );
   L.push("");
   L.push(
     `${report.totalIssues} unresolved issues collapsed into ${report.totalGroups} distinct faults. ` +
-      `${report.candidates.length} triaged below; ${report.knownNoise.length} held back as expected client behaviour.`,
+      `${report.candidates.length} triaged below; ${report.knownNoise.length} held back as expected client behaviour.`
   );
   L.push("");
 
@@ -293,11 +300,14 @@ function renderMarkdown(report) {
       `**${c.events}** events`,
       c.users ? `${c.users} users` : null,
       `level \`${d.level || "?"}\``,
-      d.release ? `release \`${d.release}\`` : null,
+      d.release ? `release \`${d.release}\`` : null
     ].filter(Boolean);
     L.push(bits.join(" · "));
     if (c.severity.length) L.push("");
-    if (c.severity.length) L.push(`> ⚠️ **${c.severity.join(", ")}** — flagged from the message text, outranks event count.`);
+    if (c.severity.length)
+      L.push(
+        `> ⚠️ **${c.severity.join(", ")}** — flagged from the message text, outranks event count.`
+      );
     L.push("");
     if (d.error) {
       L.push("**Error**");
@@ -320,7 +330,11 @@ function renderMarkdown(report) {
       L.push("");
     }
     if (d.fields && Object.keys(d.fields).length) {
-      L.push(`**Fields** ${Object.entries(d.fields).map(([k, v]) => `\`${k}=${v}\``).join(" ")}`);
+      L.push(
+        `**Fields** ${Object.entries(d.fields)
+          .map(([k, v]) => `\`${k}=${v}\``)
+          .join(" ")}`
+      );
       L.push("");
     }
     if (d.unavailable) {
@@ -329,7 +343,7 @@ function renderMarkdown(report) {
     }
     L.push(
       `**Sentry** ${c.members.map((m) => `[${m.shortId}](${m.permalink})`).join(", ")}` +
-        (d.serverName ? ` · last seen on \`${d.serverName}\`` : ""),
+        (d.serverName ? ` · last seen on \`${d.serverName}\`` : "")
     );
     L.push("");
   });
@@ -368,7 +382,7 @@ async function main() {
   const skipped = projects.filter((p) => !(p.environments || []).includes(opts.environment));
   console.error(
     `scanning ${inScope.length}/${projects.length} projects for environment=${opts.environment}: ` +
-      `[${inScope.map((p) => p.slug).join(", ")}] skipped [${skipped.map((p) => p.slug).join(", ")}]`,
+      `[${inScope.map((p) => p.slug).join(", ")}] skipped [${skipped.map((p) => p.slug).join(", ")}]`
   );
 
   const issues = [];
@@ -378,7 +392,7 @@ async function main() {
       statsPeriod: opts.statsPeriod,
       environment: opts.environment,
       project: project.id,
-      limit: 100,
+      limit: 100
     });
     for (const issue of batch) issues.push({ ...issue, projectSlug: project.slug });
   }
@@ -418,16 +432,20 @@ async function main() {
       users: c.users,
       severity: c.severity,
       projectSlug: c.lead.projectSlug,
-      members: c.members.map((m) => ({ shortId: m.shortId, permalink: m.permalink, count: Number(m.count || 0) })),
-      detail: c.detail,
-    })),
+      members: c.members.map((m) => ({
+        shortId: m.shortId,
+        permalink: m.permalink,
+        count: Number(m.count || 0)
+      })),
+      detail: c.detail
+    }))
   };
 
   await mkdir(opts.out, { recursive: true });
   await writeFile(join(opts.out, "brief.json"), JSON.stringify(report, null, 2));
   await writeFile(join(opts.out, "brief.md"), renderMarkdown(report));
   console.error(
-    `wrote ${opts.out}/brief.md — ${report.candidates.length} candidates, ${knownNoise.length} held back`,
+    `wrote ${opts.out}/brief.md — ${report.candidates.length} candidates, ${knownNoise.length} held back`
   );
 }
 

@@ -9,12 +9,11 @@ use tracing::Level;
 
 use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_disposition};
 
-/// Kept and not the data plane, at its old paths and its home since depth E4
+/// Kept and not the data plane, at its earlier path and its home since depth E4
 /// (2026-11-29), beside the axum adapter in the workspace runtime.
 #[test]
 fn the_preview_read_only_table_keeps_its_sentry_line_after_moving_down() {
     for module in [
-        "oxy_app::server::previews::read_only",
         "oxy_previews::read_only",
         "oxy_workspace_runtime::request::preview_read_only",
     ] {

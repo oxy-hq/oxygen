@@ -111,10 +111,6 @@ fn the_legacy_term_guards_keep_their_sentry_lines_after_the_move() {
         "oxy_server_authz::oxy_app_admin_guard",
         "oxy_server_authz::oxy_owner_or_app_admin_guard",
         "oxy_server_authz::platform_cap_guard",
-        // The old paths, as they classified on main.
-        "oxy_app::server::api::middlewares::oxy_app_admin_guard",
-        "oxy_app::server::api::middlewares::oxy_owner_or_app_admin_guard",
-        "oxy_app::server::api::middlewares::platform_cap_guard",
     ] {
         assert_eq!(
             sentry_disposition(module, &Level::ERROR),

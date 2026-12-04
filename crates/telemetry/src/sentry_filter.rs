@@ -76,7 +76,7 @@ pub enum Disposition {
 const CUSTOM_APP_TARGET_PREFIXES: [&str; 2] = ["oxy::app_function", "custom_app_function"];
 
 /// Every `custom_apps_*` module's default target contains this, whatever crate
-/// it lives in (`oxy_app::server::api::custom_apps_serve`,
+/// it lives in (`oxy_api_custom_apps::serve`,
 /// `oxy_host_dispatch::custom_apps_host_dispatch`).
 ///
 /// **This deliberately costs us Sentry visibility into Oxy's own custom-app
@@ -158,15 +158,12 @@ fn is_custom_app_namespace(name: &str) -> bool {
 /// (the folded agentic-semantic compile); `oxy_platform::db` is Oxy's own
 /// Postgres, not a tenant warehouse. Prefixes, matched a path segment at a time
 /// by [`is_data_plane_module`].
-const DATA_PLANE_MODULE_PREFIXES: [&str; 13] = [
-    // The automation run's row state machine (`settle`), which stayed when its
-    // handlers left, and the semantic boundary the twins enter by. (`/query`,
-    // `/semantic-query` and the metric tree's twins moved to
-    // `oxy_api_custom_apps::data_plane`, and the agent ask, its run stream and
-    // the automation run's handlers and executor to `oxy_api_custom_apps::
-    // {agent_ask, agent_run_stream, automation_run}`, whose `custom_apps` path drops
-    // their lines: [`drop_log`].) Unused since DEL; kept so the old paths' pins hold.
-    "oxy_app::server::api::projects",
+const DATA_PLANE_MODULE_PREFIXES: [&str; 12] = [
+    // (The old `oxy_app::server::api::projects` prefix is gone with its crate. Its
+    // `/query`, `/semantic-query` and metric-tree twins, the agent ask, its run
+    // stream and the automation run's handlers moved to `oxy_api_custom_apps`,
+    // whose `custom_apps` path drops their lines: [`drop_log`]. Its automation
+    // run state machine and semantic boundary are the rows below.)
     // The semantic boundary, down from `projects` (W6a): sentry_filter_w6a_pins_tests.
     "oxy_workspace_runtime::semantic_boundary",
     // The automation run's row state machine itself, down from
@@ -524,7 +521,7 @@ mod tests {
     #[test]
     fn error_on_a_platform_target_is_an_event() {
         assert_eq!(
-            sentry_disposition("oxy_app::server::api::threads", &Level::ERROR),
+            sentry_disposition("oxy_api_threads::thread", &Level::ERROR),
             Disposition::Event
         );
     }
@@ -532,7 +529,7 @@ mod tests {
     #[test]
     fn warn_on_a_platform_target_is_only_a_breadcrumb() {
         assert_eq!(
-            sentry_disposition("oxy_app::server::api::threads", &Level::WARN),
+            sentry_disposition("oxy_api_threads::thread", &Level::WARN),
             Disposition::Breadcrumb
         );
     }
@@ -563,8 +560,6 @@ mod tests {
     #[test]
     fn custom_apps_module_targets_are_dropped_at_every_level() {
         let targets = [
-            "oxy_app::server::api::custom_apps_functions::runtime",
-            "oxy_app::server::api::custom_apps_serve",
             "custom_apps_serve",
             "oxy_host_dispatch::custom_apps_host_dispatch",
             // The serving lift: the crate name carries the marker, so the modules
@@ -611,14 +606,14 @@ mod tests {
     }
 
     /// The drop rule must not swallow platform code that merely names an app:
-    /// the app-function webhook's `db connection failed` is Oxy's own error.
+    /// `agentic_runtime::app_function_queue` is Oxy's own code, and `app_function`
+    /// in its path is not the custom-app target prefix. (The app-function webhook
+    /// receiver now lives under `oxy_api_custom_apps`, so the crate-name marker
+    /// drops it; that is a different rule from the one pinned here.)
     #[test]
     fn a_platform_target_that_only_mentions_apps_is_kept() {
         assert_eq!(
-            sentry_disposition(
-                "oxy_app::server::api::webhooks::app_function",
-                &Level::ERROR
-            ),
+            sentry_disposition("agentic_runtime::app_function_queue", &Level::ERROR),
             Disposition::Event
         );
     }
@@ -689,7 +684,7 @@ mod tests {
             "oxy_usage_report::store",
             "oxy_usage_report::view",
             // What stayed: the anchor loop's own log line.
-            "oxy_app::server::audit_anchor",
+            "oxy_server::drivers::audit_anchor",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -709,25 +704,20 @@ mod tests {
     /// none may read as `oxy::connector` (data plane) or `oxy::app_function`.
     #[test]
     fn the_boot_modules_keep_their_sentry_lines_after_moving_up() {
-        for (old, new) in [
-            ("oxy_app::observability_boot", "observability_boot"),
-            ("oxy_app::server::metrics_server", "metrics_server"),
-            ("oxy_app::server::admission", "admission"),
-            (
-                "oxy_app::observability_boot::retry",
-                "observability_boot::retry",
-            ),
+        for module in [
+            "observability_boot",
+            "metrics_server",
+            "admission",
+            "observability_boot::retry",
         ] {
-            let new = format!("oxy_server::{new}");
-            for module in [old, new.as_str()] {
-                assert_eq!(
-                    sentry_disposition(module, &Level::ERROR),
-                    Disposition::Event,
-                    "{module}"
-                );
-                assert!(!drop_log(Some(module)), "{module}");
-                assert!(!is_data_plane_module(module), "{module}");
-            }
+            let module = format!("oxy_server::{module}");
+            assert_eq!(
+                sentry_disposition(&module, &Level::ERROR),
+                Disposition::Event,
+                "{module}"
+            );
+            assert!(!drop_log(Some(&module)), "{module}");
+            assert!(!is_data_plane_module(&module), "{module}");
         }
     }
 
@@ -776,9 +766,6 @@ mod tests {
             "oxy_app_core::session::cookie_session",
             "oxy_app_core::session::token_session",
             "oxy_app_core::session::dto",
-            // The old path, as it classified on main.
-            "oxy_app::server::api::auth",
-            "oxy_app::server::api::auth::ops",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -804,10 +791,6 @@ mod tests {
             "oxy_server_authz::org_context",
             "oxy_server_authz::app_scope_guard",
             "oxy_server_authz::assume",
-            // The old paths, as they classified on main.
-            "oxy_app::server::api::middlewares::org_context",
-            "oxy_app::server::api::middlewares::app_scope_guard",
-            "oxy_app::server::api::admin::assume",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -830,50 +813,28 @@ mod tests {
     /// ERROR, not the data plane.
     #[test]
     fn pod_placement_keeps_its_sentry_lines_after_the_move() {
-        for (new, old) in [
-            (
-                "oxy_app_core::pods::role_manifest",
-                "oxy_app::server::role_manifest",
-            ),
+        for new in [
+            "oxy_app_core::pods::role_manifest",
             // In `oxy-server` since domain S2-j.
-            (
-                "oxy_server::role_middleware",
-                "oxy_app::server::role_middleware",
-            ),
-            ("oxy_server::ide_proxy", "oxy_app::server::ide_proxy"),
-            (
-                "oxy_app_core::pods::servability",
-                "oxy_app::server::servability",
-            ),
-            (
-                "oxy_app_core::pods::role_router",
-                "oxy_app::server::router::role_router",
-            ),
-            ("oxy_app_core::pods", "oxy_app::server::router"),
-            (
-                "oxy_app_core::listener",
-                "oxy_app::server::task_router_listener",
-            ),
+            "oxy_server::role_middleware",
+            "oxy_server::ide_proxy",
+            "oxy_app_core::pods::servability",
+            "oxy_app_core::pods::role_router",
+            "oxy_app_core::pods",
+            "oxy_app_core::listener",
         ] {
             for level in [Level::ERROR, Level::WARN, Level::INFO] {
+                let expected = match level {
+                    Level::ERROR => Disposition::Event,
+                    _ => Disposition::Breadcrumb,
+                };
                 assert_eq!(
                     sentry_disposition(new, &level),
-                    sentry_disposition(old, &level),
-                    "{new} at {level} classifies unlike {old}"
+                    expected,
+                    "{new} at {level}"
                 );
             }
-            assert_eq!(
-                sentry_disposition(new, &Level::ERROR),
-                Disposition::Event,
-                "{new}"
-            );
-            assert_eq!(drop_log(Some(new)), drop_log(Some(old)), "{new}");
             assert!(!drop_log(Some(new)), "{new}");
-            assert_eq!(
-                is_data_plane_module(new),
-                is_data_plane_module(old),
-                "{new}"
-            );
             assert!(!is_data_plane_module(new), "{new}");
         }
     }
@@ -929,7 +890,7 @@ mod tests {
     fn debug_and_trace_reach_no_sentry_surface() {
         for level in [Level::DEBUG, Level::TRACE] {
             assert_eq!(
-                sentry_disposition("oxy_app::server::api::threads", &level),
+                sentry_disposition("oxy_api_threads::thread", &level),
                 Disposition::Drop,
                 "{level}"
             );
@@ -1013,8 +974,8 @@ mod tests {
             tracing::subscriber::with_default(subscriber, || {
                 tracing::error!(target: "custom_app_function", "a tenant's ctx.log error");
                 tracing::error!(target: "oxy::app_function", "the function pager");
-                tracing::error!(target: "oxy_app::server::api::custom_apps_serve", "bundle");
-                tracing::error!(target: "oxy_app::server::api::threads", "oxy's own error");
+                tracing::error!(target: "oxy_api_custom_apps::serve", "bundle");
+                tracing::error!(target: "oxy_api_threads::thread", "oxy's own error");
             });
         });
 
@@ -1038,7 +999,7 @@ mod tests {
         let events = sentry::test::with_captured_events(|| {
             let subscriber = tracing_subscriber::registry().with(sentry_tracing_layer());
             tracing::subscriber::with_default(subscriber, || {
-                tracing::warn!(target: "oxy_app::server::api::threads", "a platform warning");
+                tracing::warn!(target: "oxy_api_threads::thread", "a platform warning");
             });
         });
         assert!(events.is_empty(), "a warn must not raise an event");
@@ -1051,8 +1012,6 @@ mod tests {
     #[test]
     fn a_log_from_a_custom_app_module_is_dropped() {
         for module in [
-            "oxy_app::server::api::custom_apps_functions::runtime",
-            "oxy_app::server::api::custom_apps_serve",
             "oxy_host_dispatch::custom_apps_host_dispatch",
             "oxy_api_custom_apps::serve",
             // The data plane's query routes, since they moved out of `oxy-app`'s
@@ -1084,10 +1043,8 @@ mod tests {
     /// every log not built by `sentry-tracing`.
     #[test]
     fn a_log_from_a_platform_module_is_kept() {
-        assert!(!drop_log(Some("oxy_app::server::api::threads")));
-        assert!(!drop_log(Some(
-            "oxy_app::server::api::webhooks::app_function"
-        )));
+        assert!(!drop_log(Some("oxy_api_threads::thread")));
+        assert!(!drop_log(Some("agentic_runtime::app_function_queue")));
         // The public webhook receivers that left `oxy-app` on 2026-11-15 are
         // platform code too: no rule names them, so they keep their lines.
         assert!(!drop_log(Some("oxy_api_github::webhook")));
@@ -1131,11 +1088,10 @@ mod tests {
             "oxy_api_workspaces::apps",
             // The semantic scan resolution, down from `api::semantic` into the
             // workspace runtime (Wave D1, 2026-11-16): kept, as it was there.
-            "oxy_app::agentic_wiring::scan_source",
+            "oxy_workspace_runtime::scan_source",
             // The Dev Portal's SQL execution, down from `api::data` the same
             // day: kept, as it was there; and again into the workspace runtime
             // (2026-11-22, W1b), still kept.
-            "oxy_app::agentic_wiring::sql_exec",
             "oxy_workspace_runtime::sql_exec",
             // The rollup ledger, down from `oxy-app`'s preagg runtime into
             // `oxy-compile` (Wave D2, 2026-11-16), then into `oxy-preagg` with
@@ -1160,7 +1116,7 @@ mod tests {
             // The manifest write lock followed it (out of
             // `oxy_app::server::preagg_workspace`), classified as it was there.
             "oxy_preagg::manifest_lock",
-            "oxy_app::server::preagg_executor",
+            "oxy_api_semantic::preagg_executor",
             // The workspace runtime's leaves, down from `oxy_app::agentic_wiring`
             // and `oxy_app::server::{runtime_artifact, api::typed_stream}` into
             // `oxy-workspace-runtime` (2026-11-21): kept, as they were there.
@@ -1179,13 +1135,6 @@ mod tests {
             "oxy_workspace_runtime::connector",
             "oxy_workspace_runtime::sql_http",
             "oxy_workspace_runtime::preagg_workspace",
-            // The automatic compile enqueue, out of the workspace middleware
-            // into `compile_reconcile` (2026-11-21, with its throttle), and the
-            // compile task enqueue, out of `api::compile` into
-            // `compile_request`: kept, as each was where it came from.
-            "oxy_app::server::compile_reconcile::enqueue",
-            "oxy_app::server::compile_reconcile::lazy_compile_throttle",
-            "oxy_app::server::compile_request::enqueue_task",
             // Insights delivery, out of `oxy_app::server::anomaly_notify`
             // (2026-11-21): platform code that posts to the tenant's own
             // Slack, not custom-app code, so it keeps its lines as there.
@@ -1266,7 +1215,6 @@ mod tests {
             "oxy_api_semantic::semantic_scan",
             "oxy_api_semantic::data",
             "oxy_api_semantic::preagg",
-            "oxy_app::agentic_wiring::sql_http",
             // The admin split (PR 1): staff-console sections out of oxy-app's
             // `api::admin`, Postgres only, kept and not the data plane as there.
             "oxy_api_tenancy::admin::org_subdomains",
@@ -1356,7 +1304,6 @@ mod tests {
             // `oxy_app::server::api::middlewares::sentry_surface`, which still
             // re-exports it: it logs nothing itself, and its path carries no
             // `custom_apps` marker here either. Kept, as it was there.
-            "oxy_app::server::api::middlewares::sentry_surface",
             "oxy_telemetry::sentry_surface",
         ] {
             assert!(!drop_log(Some(module)), "{module}");
@@ -1435,7 +1382,7 @@ mod tests {
                     status = 502,
                     "request failed"
                 );
-                tracing::error!(target: "oxy_app::server::api::threads", "oxy's own error");
+                tracing::error!(target: "oxy_api_threads::thread", "oxy's own error");
             });
         });
 
@@ -1589,12 +1536,6 @@ mod tests {
     #[test]
     fn data_plane_modules_are_matched_a_segment_at_a_time() {
         for module in [
-            "oxy_app::server::api::projects",
-            // The automation run's preview settle's old path, and the old
-            // path of the row state machine.
-            "oxy_app::server::api::projects::automation_run",
-            "oxy_app::server::api::projects::automation_run::preview_settle",
-            "oxy_app::server::api::projects::automation_run::settle",
             // The row state machine at its new path (2026-11-22).
             "oxy_custom_apps::automation_run",
             "oxy_custom_apps::automation_run::settle",
@@ -1618,11 +1559,9 @@ mod tests {
             assert!(is_data_plane_module(module), "{module}");
         }
         for module in [
-            "oxy_app::server::api::threads",
-            "oxy_app::server::api::projects_admin",
+            "oxy_api_threads::thread",
             // The custom-app surface tag (2026-11-21): a hub tag, no warehouse,
-            // not the data plane at its old path or its new one.
-            "oxy_app::server::api::middlewares::sentry_surface",
+            // not the data plane.
             "oxy_telemetry::sentry_surface",
             // The IDE twins: workspace-scoped, behind the workspace middleware.
             "oxy_api_world_model::cohort",
@@ -1707,7 +1646,7 @@ mod tests {
             // The semantic scan resolution (Wave D1, 2026-11-16): the compile
             // boundary and the compile queue, no warehouse; not the custom-app
             // data plane, as `api::semantic` was not.
-            "oxy_app::agentic_wiring::scan_source",
+            "oxy_workspace_runtime::scan_source",
             // The rollup ledger (Wave D2, down from `oxy-app`'s preagg
             // runtime): a file in the cache directory, no warehouse. In
             // `oxy-preagg` since domain wave D (2026-12-01), with the blob
@@ -1731,7 +1670,7 @@ mod tests {
             // `oxy_app::server::preagg_executor`, which keeps the executor
             // shell), classified as it was there.
             "oxy_preagg::cycle",
-            "oxy_app::server::preagg_executor",
+            "oxy_api_semantic::preagg_executor",
             // The workspace runtime's leaves (2026-11-21, out of
             // `oxy_app::agentic_wiring` and `oxy_app::server`): the Airhouse
             // pool and `ctx.airhouse` open connections and the typed-stream
@@ -1755,14 +1694,6 @@ mod tests {
             "oxy_workspace_runtime::connector",
             "oxy_workspace_runtime::sql_http",
             "oxy_workspace_runtime::preagg_workspace",
-            // The automatic compile enqueue (2026-11-21, out of the workspace
-            // middleware into `compile_reconcile`, with its throttle) and the
-            // compile task enqueue (out of `api::compile` into
-            // `compile_request`): Postgres and the compile queue, no
-            // warehouse, and neither old path was the data plane.
-            "oxy_app::server::compile_reconcile::enqueue",
-            "oxy_app::server::compile_reconcile::lazy_compile_throttle",
-            "oxy_app::server::compile_request::enqueue_task",
             // The compile boundary's runtime leaves, down from `oxy-app`'s
             // `server::compile_{git,config_gate,oltp,maintenance}` into
             // `oxy-compile-runtime` (2026-11-21): kept and not the data
@@ -1837,7 +1768,6 @@ mod tests {
             "oxy_api_semantic::semantic_scan",
             "oxy_api_semantic::data",
             "oxy_api_semantic::preagg",
-            "oxy_app::agentic_wiring::sql_http",
             // The admin split (PR 1): staff-console sections out of oxy-app's
             // `api::admin`, Postgres only, kept and not the data plane as there.
             "oxy_api_tenancy::admin::org_subdomains",

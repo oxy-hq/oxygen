@@ -2,7 +2,7 @@ use std::env;
 use tracing::info;
 
 /// Crates whose frames are "in app" — ours. Sentry matches these as prefixes of
-/// a frame's function name (`oxy_app::…`, `agentic_runtime::…`), collapses the
+/// a frame's function name (`oxy_server::…`, `agentic_runtime::…`), collapses the
 /// tokio/axum/tower frames around them, and picks the culprit from them. Before
 /// this, every frame arrived `inApp: false`.
 const IN_APP_CRATE_PREFIXES: [&str; 3] = ["oxy", "agentic", "airhouse"];
@@ -618,14 +618,11 @@ mod tests {
             .expect("init_sentry must install a before_send_log callback; it is barrier 2");
 
         assert!(
-            before_send_log(tracing_log(Some(
-                "oxy_app::server::api::custom_apps_functions::runtime"
-            )))
-            .is_none(),
+            before_send_log(tracing_log(Some("oxy_api_custom_apps::serve"))).is_none(),
             "the installed callback must drop a custom-app module's log"
         );
         assert!(
-            before_send_log(tracing_log(Some("oxy_app::server::api::threads"))).is_some(),
+            before_send_log(tracing_log(Some("oxy_api_threads::thread"))).is_some(),
             "and must keep an ordinary platform log"
         );
     }
@@ -747,7 +744,7 @@ mod tests {
             .before_send_log
             .clone()
             .expect("init_sentry must install a before_send_log callback");
-        let log = data_bearing_log("oxy_app::server::api::threads");
+        let log = data_bearing_log("oxy_api_threads::thread");
 
         assert_eq!(before_send_log(log.clone()), Some(log));
     }
@@ -769,7 +766,7 @@ mod tests {
 
         let mut scope = sentry::Scope::default();
         scope.set_tag(CUSTOM_APP_SURFACE_TAG, CUSTOM_APP_SURFACE);
-        let mut log = tracing_log(Some("oxy_app::server::api::threads"));
+        let mut log = tracing_log(Some("oxy_api_threads::thread"));
         scope.apply_to_log(&mut log);
 
         assert!(
