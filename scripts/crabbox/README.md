@@ -82,4 +82,5 @@ box only to its last recorded event. Cost is the on-demand instance price only.
 | `Network is unreachable` mid-command | The laptop slept. `down.sh <slug>`, then `up.sh` again |
 | The box seems stale | `down.sh <slug>`, then `up.sh` again. Never `crabbox run --full-resync` |
 | `NOTE: this laptop reaches crabbox-<slug> through a Tailscale relay` | Syncs will be slow (about 1 MiB/s). Try another network, or turn on UPnP or NAT-PMP on your router |
+| `waiting for the stopped box crabbox-<slug> to leave the private network` | Headscale keeps a stopped box's name for about 6 minutes. Wait, or use another slug (`CRABBOX_STALE_NAME_WAIT=<seconds>` sets the limit) |
 | A warning about the coordinator | Not a failure. The command carries on |

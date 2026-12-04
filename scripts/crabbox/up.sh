@@ -87,6 +87,7 @@ else
     } >&2
     exit 1
   fi
+  wait_for_stale_name "$slug"
   leased=1
   # The key and the control server go to this one command only. Crabbox puts the key in the box's user data,
   # and the box joins as crabbox-<slug> with tag:crabbox.

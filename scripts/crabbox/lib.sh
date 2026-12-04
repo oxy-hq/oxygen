@@ -165,6 +165,44 @@ note_if_relayed() {
   esac
 }
 
+# stopped_box_listed <slug>: succeeds when this laptop's `tailscale status` lists crabbox-<slug>, exactly,
+# as offline. Fails when it is absent or online, or when tailscale is missing or cannot answer.
+stopped_box_listed() {
+  command -v tailscale >/dev/null 2>&1 || return 1
+  tailscale status --json 2>/dev/null | python3 -c '
+import json, sys
+want = "crabbox-" + sys.argv[1]
+try:
+    peers = (json.load(sys.stdin).get("Peer") or {}).values()
+except ValueError:
+    sys.exit(1)
+for p in peers:
+    names = {p.get("HostName", ""), (p.get("DNSName") or "").split(".")[0]}
+    if want in names and not p.get("Online"):
+        sys.exit(0)
+sys.exit(1)
+' "$1"
+}
+
+# wait_for_stale_name <slug>: before leasing a new box, wait for a stopped box of the same name to leave the
+# private network. Headscale keeps its node, offline, for 5 minutes (ephemeral.inactivity_timeout) plus its cleanup pass, 336 s when measured, and
+# a new box cannot take the name meanwhile: on 2026-12-04 such a lease hung at boot for about 20 minutes.
+# CRABBOX_STALE_NAME_WAIT (seconds, default 480) is the limit; CRABBOX_STALE_NAME_INTERVAL (default 10) the poll.
+wait_for_stale_name() {
+  local slug=$1 limit=${CRABBOX_STALE_NAME_WAIT:-480} interval=${CRABBOX_STALE_NAME_INTERVAL:-10} waited=0
+  [ "${CRABBOX_NETWORK:-tailscale}" != public ] || return 0
+  stopped_box_listed "$slug" || return 0
+  echo "waiting for the stopped box crabbox-$slug to leave the private network (about 6 minutes at most) before leasing the same name again"
+  while stopped_box_listed "$slug"; do
+    if [ "$waited" -ge "$limit" ]; then
+      echo "crabbox-$slug is still listed as offline on the private network after ${limit}s. Pick a different slug, or try again later." >&2
+      return 1
+    fi
+    sleep "$interval"
+    waited=$((waited + interval))
+  done
+}
+
 # lease_box <slug>: crabbox warmup (with --ttl $CRABBOX_LEASE_TTL when set; Crabbox caps it at
 # $CRABBOX_MAX_TTL, 4h unless raised, 24h at most), trying each type in each subnet until one launches. Only a capacity
 # answer (the errors Crabbox itself treats as retryable for capacity) moves on; any other failure stops.
