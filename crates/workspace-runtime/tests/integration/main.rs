@@ -155,6 +155,11 @@ pub(crate) fn harness_run_resolver(
 /// mounted with (depth E10: its fail-safe relay to the ide node).
 #[path = "../../../server/src/ide_forwarder.rs"]
 mod ide_forwarder;
+/// The relay `ide_forwarder` calls, `oxy-server`'s since domain S2-j (it was
+/// `oxy_app_core::pods::ide_proxy`), included beside it so the forwarder
+/// relays exactly as production's does.
+#[path = "../../../server/src/ide_proxy.rs"]
+mod ide_proxy;
 /// `oxy-server`'s `PlatformPublisher`, for the routers here that mount
 /// `workspace_middleware` (depth E6, 5/5: the workspace runtime publishes the
 /// facade's platform handle through it).

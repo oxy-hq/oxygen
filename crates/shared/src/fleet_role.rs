@@ -62,11 +62,11 @@ pub struct NeedsRecompileMarker {
 /// `workspace-{runtime,editing}` from a hand-written path table in
 /// `role_manifest`, but nothing consumed the distinction — the FE banner keys
 /// off `x-oxy-required-role` alone (see `ideHealth.ts`) — so the table was
-/// pure drift risk. `oxy_app_core::pods::ide_proxy::forward_to_ide_opt` already WARNs with the failing `url`,
+/// pure drift risk. `oxy_server::ide_proxy::forward_to_ide_opt` already WARNs with the failing `url`,
 /// which is the signal ops actually had.
 // `oxy-api-workspaces`' details and `oxy-workspace-runtime`'s workspace
 // middleware raise the "materializing" 503 with it; it was
-// `oxy_app_core::pods::ide_proxy`'s until depth E10.
+// the ide relay's (then `oxy_app_core::pods::ide_proxy`) until depth E10.
 pub const HEADER_UNAVAILABLE: &str = "x-oxy-unavailable";
 
 /// Process-role for this server.

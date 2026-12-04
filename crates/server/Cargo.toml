@@ -173,6 +173,11 @@ oxy-cli-shim = { path = "../cli-shim" }
 oxy = { workspace = true }
 oxy-observability = { workspace = true }
 oxy-telemetry = { workspace = true }
+# `ide_proxy`, the relay to the Factory (domain S2-j, out of `oxy-app-core`):
+# it streams a request body upstream (`reqwest::Body::wrap_stream`) on
+# `oxy_http::builder()`'s client.
+oxy-http = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
 
 axum = { workspace = true }
 # `workspace_ports`: the `LocalDuckDb` port the composition root implements

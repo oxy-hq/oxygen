@@ -247,6 +247,7 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
                 oxy_server::runtime_host::compile_host(),
                 crate::usage_sink(),
                 oxy_app_core::app_state::compiled_revisions(),
+                crate::function_relay(),
             ),
         )
             as std::sync::Arc<

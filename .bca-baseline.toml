@@ -6615,7 +6615,7 @@ metric = "loc.ploc"
 value = 612.0
 
 [[entry]]
-path = "crates/app-core/src/pods/ide_proxy.rs"
+path = "crates/server/src/ide_proxy.rs"
 qualified = "relay"
 metric = "abc"
 value = 47.10626285325551

@@ -496,16 +496,26 @@ pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 /// The serve route's required state as the tests mount it: the data-plane
-/// executor below, no preagg cache (no rebuild worker runs here) and
-/// production's usage sink.
+/// executor below, no preagg cache (no rebuild worker runs here),
+/// production's usage sink and production's relay to the Factory.
 pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
-    oxy_api_custom_apps::serve::ServeState::new(
-        query_executor(),
-        oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        usage_sink(),
-        oxy_app_core::app_state::compiled_revisions(),
-    )
+    oxy_api_custom_apps::serve::ServeState::new(oxy_api_custom_apps::serve::ServeParts {
+        query_exec: query_executor(),
+        preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
+        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        usage_sink: usage_sink(),
+        revisions: oxy_app_core::app_state::compiled_revisions(),
+        relay: function_relay(),
+    })
+}
+
+/// Production's relay to the Factory (domain S2-j: `oxy-server`'s
+/// `IdeProxyFunctionRelay` over its `ide_proxy`), so a test invocation is
+/// placed exactly as production places it. A test that sets
+/// `OXY_IDE_UPSTREAM` (`custom_app_functions_forwarded`) drives the real hop.
+pub(crate) fn function_relay()
+-> std::sync::Arc<dyn oxy_api_custom_apps::serve::function_relay::FunctionRelay> {
+    oxy_server::custom_apps_function_relay()
 }
 
 /// Production's custom-app usage sink (domain CA8), which in a test process,

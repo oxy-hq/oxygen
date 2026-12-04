@@ -45,9 +45,9 @@ use futures::future::BoxFuture;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use oxy_app_core::pods::role_manifest::current_process_role;
 use oxy_app_core::pods::servability::{self, Servability};
-use oxy_app_core::pods::{ide_proxy, role_middleware};
+
+use super::function_relay::FunctionRelay;
 
 /// The header a client retries on — the one `/api/projects/*` answers with
 /// when the boundary has nothing for a workspace.
@@ -111,12 +111,14 @@ pub(crate) fn elsewhere<'a>(
         &'a oxy_compile::CompileHost,
         &'a dyn oxy_compile::CompiledRevisions,
     ),
+    relay: &'a dyn FunctionRelay,
 ) -> BoxFuture<'a, Option<Response>> {
     Box::pin(placed_elsewhere(
         db,
         project_id,
         arrived,
         (compile, revisions),
+        relay,
     ))
 }
 
@@ -128,6 +130,7 @@ async fn placed_elsewhere(
         &oxy_compile::CompileHost,
         &dyn oxy_compile::CompiledRevisions,
     ),
+    relay: &dyn FunctionRelay,
 ) -> Option<Response> {
     // A pod with the working copy serves any workspace from it, as it always
     // has, so it does not ask.
@@ -135,10 +138,10 @@ async fn placed_elsewhere(
         return None;
     }
     let servability = servability::servability(revisions, project_id).await;
-    let upstream = ide_proxy::ide_upstream();
+    let upstream = relay.upstream();
     // Configured, not proven up: whether it answers is learned by asking. A
     // request that already crossed from a replica is not forwarded again.
-    let factory_reachable = upstream.is_some() && !ide_proxy::forwarded_once(arrived.headers);
+    let factory_reachable = upstream.is_some() && !relay.forwarded_once(arrived.headers);
     let placement = place(false, servability, factory_reachable);
     if placement == Placement::Here {
         return None;
@@ -153,15 +156,9 @@ async fn placed_elsewhere(
         "function invocation: this pod holds no working copy and the workspace has nothing compiled"
     );
     Some(match (placement, upstream) {
-        (Placement::Factory, Some(upstream)) => relayed(
-            ide_proxy::forward_to_ide_opt(
-                upstream,
-                replay(&arrived),
-                ide_proxy::ForwardReason::Function,
-            )
-            .await,
-            project_id,
-        ),
+        (Placement::Factory, Some(upstream)) => {
+            relayed(relay.forward(upstream, replay(&arrived)).await, project_id)
+        }
         _ => refusal(project_id),
     })
 }
@@ -170,14 +167,15 @@ async fn placed_elsewhere(
 /// replica with no Factory gives, so a stopped or restarting Factory still
 /// yields the 503 a client retries on rather than `forward_to_ide`'s 502.
 ///
-/// Only an answer is stamped as `role_middleware` stamps the routes it
-/// forwards itself (`x-oxy-forwarded-via: serve@…`, the Factory's
-/// `x-oxy-served-by`) — the only trace of the hop a caller or
-/// `fleet-assert.sh` has. A refusal was produced here and reads as such.
+/// Only an answer carries the stamp the relay put on it, as the role
+/// middleware stamps the routes it forwards itself (`x-oxy-forwarded-via:
+/// serve@…`, the Factory's `x-oxy-served-by`) — the only trace of the hop a
+/// caller or `fleet-assert.sh` has ([`FunctionRelay::forward`]). A refusal was
+/// produced here and reads as such.
 fn relayed(forwarded: Result<Response, Request<Body>>, project_id: Uuid) -> Response {
     match forwarded {
-        Ok(answer) => role_middleware::stamp_forwarded_via(answer, current_process_role()),
-        // `forward_to_ide_opt` has logged the URL and the transport error.
+        Ok(answer) => answer,
+        // The relay has logged the URL and the transport error.
         Err(_unreachable) => refusal(project_id),
     }
 }
@@ -287,19 +285,29 @@ mod tests {
         assert_eq!(error_of(response).await, error_of(expected).await);
     }
 
+    /// The relay's answer, as the relay stamped it, reaches the caller
+    /// untouched. That the relay stamps this replica's name on it is
+    /// `oxy-server`'s `IdeProxyFunctionRelay`'s test (domain S2-j).
     #[test]
     fn a_factory_that_answers_is_relayed_under_this_replicas_name() {
         let mut answer = Response::new(Body::from("from the factory"));
         answer
             .headers_mut()
             .insert("x-oxy-served-by", HeaderValue::from_static("ide@factory#1"));
+        answer.headers_mut().insert(
+            "x-oxy-forwarded-via",
+            HeaderValue::from_static("serve@replica#1"),
+        );
         let response = relayed(Ok(answer), Uuid::new_v4());
         assert_eq!(response.status(), StatusCode::OK, "the Factory's status");
         assert_eq!(
             response.headers().get("x-oxy-served-by").unwrap(),
             "ide@factory#1"
         );
-        assert!(response.headers().contains_key("x-oxy-forwarded-via"));
+        assert_eq!(
+            response.headers().get("x-oxy-forwarded-via").unwrap(),
+            "serve@replica#1"
+        );
     }
 
     #[tokio::test]

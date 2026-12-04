@@ -57,6 +57,11 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `oxy-server`'s `ide_proxy`, `#[path]`-included beside `ide_forwarder`
+# (domain S2-j): the relay streams the body upstream (`reqwest`'s `stream`)
+# and records its metrics.
+oxy-telemetry = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
 # Tests only (domain S3 B2): `src/` takes the workspace path from the kernel
 # (`oxy_shared::request_path`); the integration tests mount the workspace
 # middleware itself.

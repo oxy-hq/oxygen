@@ -92,6 +92,8 @@ const PAIRS: &[(&str, &str)] = &[
         "oxy_app::server::role_middleware",
         "oxy_server::role_middleware",
     ),
+    // Domain S2-j: the Factory relay, `oxy_app_core::pods::ide_proxy` from G3.
+    ("oxy_app::server::ide_proxy", "oxy_server::ide_proxy"),
     (
         "oxy_app::server::auth_provider_check",
         "oxy_server::auth_provider_check",

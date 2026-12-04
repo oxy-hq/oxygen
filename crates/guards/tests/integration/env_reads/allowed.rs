@@ -650,8 +650,8 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_IDE_UPSTREAM",
-        "crates/app-core/src/pods/ide_proxy.rs",
-        "read at the call site with its default (moved from oxy-app unchanged, decompose G3); migrate to BootConfig when the module is next changed",
+        "crates/server/src/ide_proxy.rs",
+        "read at the call site with its default (moved from oxy-app unchanged, decompose G3, then to oxy-server unchanged, domain S2-j); migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_IMAGE_TAG",

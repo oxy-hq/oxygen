@@ -7,7 +7,7 @@
 //! rules, which drifted from `role_manifest` and caused three outages), the
 //! serve replica forwards the request to the ide pod itself.
 //!
-//! Consequence: [`role_manifest::classify`] is the routing AUTHORITY, in the
+//! Consequence: [`crate::role_manifest::classify`] is the routing AUTHORITY, in the
 //! same binary that serves traffic. There is no external route list (chart
 //! `ideRoutes` → ALB) to drift from the code, and the edge load balancer just
 //! round-robins. (Residual, smaller, in-binary risk: `classify` still defaults
@@ -150,7 +150,7 @@ fn route_label(req: &Request) -> String {
     if let Some(matched) = req.extensions().get::<MatchedPath>() {
         return matched.as_str().to_string();
     }
-    super::role_manifest::declared_pattern(req.method().as_str(), req.uri().path())
+    oxy_app_core::pods::role_manifest::declared_pattern(req.method().as_str(), req.uri().path())
         .unwrap_or_else(|| "other".to_string())
 }
 
@@ -513,7 +513,7 @@ mod tests {
     fn forwarded_request_still_passes_the_origin_allowlist() {
         let inbound = browser_request();
         assert!(
-            crate::origin::is_allowed_origin(&inbound),
+            oxy_shared::origin::is_allowed_origin(&inbound),
             "precondition: the request is allowed at the serve replica"
         );
 
@@ -523,7 +523,7 @@ mod tests {
             "Host still must not cross the hop — reqwest sets the upstream's"
         );
         assert!(
-            crate::origin::is_allowed_origin(&out),
+            oxy_shared::origin::is_allowed_origin(&out),
             "origin allowlist must reach the same verdict on the ide pod; \
              without X-Forwarded-Host this is the 403 that broke every \
              custom-app query"
@@ -547,7 +547,7 @@ mod tests {
 
         let out = forwarded(&h);
         assert_eq!(out.get(HEADER_FORWARDED_HOST).unwrap(), "app.oxygen-hq.com");
-        assert!(crate::origin::is_allowed_origin(&out));
+        assert!(oxy_shared::origin::is_allowed_origin(&out));
     }
 
     /// Org subdomains and custom-app subdomains are separate hosts; the
@@ -567,7 +567,7 @@ mod tests {
             out.get(HEADER_FORWARDED_HOST).unwrap(),
             "acme.oxygen-hq.com"
         );
-        assert!(crate::origin::is_allowed_origin(&out));
+        assert!(oxy_shared::origin::is_allowed_origin(&out));
     }
 
     /// A cross-site origin must still be refused after the hop. The fix carries
@@ -583,7 +583,7 @@ mod tests {
 
         let out = forwarded(&h);
         assert!(
-            !crate::origin::is_allowed_origin(&out),
+            !oxy_shared::origin::is_allowed_origin(&out),
             "carrying the public host must not turn the allowlist into a pass-through"
         );
     }

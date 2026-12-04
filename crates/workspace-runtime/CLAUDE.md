@@ -73,7 +73,7 @@ port does not compile.
 The fourth field is the required `IdeForwarder` (depth E10): the middleware's
 fail-safe relay to the ide node when a serve replica has nothing compiled.
 `oxy-server`'s `IdeProxyForwarder` implements it over
-`oxy_app_core::pods::ide_proxy`, which owns the upstream, the loop guard and
+`oxy_server::ide_proxy` (in `oxy-app-core` until domain S2-j), which owns the upstream, the loop guard and
 the hop.
 
 The request pins (`with_pinned_revision`, `with_staging_pin`,

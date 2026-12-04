@@ -727,7 +727,7 @@ role_for_tpl() { # tpl -> prints the catalog role, or "unknown"
 # a given request can be higher, and one rule raises it: a non-empty `branch`
 # query parameter promotes FleetOk to IdeOnly, because serving a named branch
 # means reading a working copy parked on it. See `escalate_for_branch` in
-# crates/app-core/src/pods/role_middleware.rs — this mirrors it exactly, including
+# crates/server/src/role_middleware.rs — this mirrors it exactly, including
 # that an already-IdeOnly route is unaffected and that `branch=` with an empty
 # value does NOT escalate.
 #

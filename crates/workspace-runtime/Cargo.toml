@@ -111,6 +111,12 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `oxy-server`'s `ide_proxy`, `#[path]`-included beside `ide_forwarder`
+# (domain S2-j): the relay streams the body upstream on `oxy_http`'s client
+# and records its metrics.
+oxy-http = { workspace = true }
+oxy-telemetry = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
 # Tests only (domain S3, decision B): `factory_access` drives the Factory-access
 # extractor, which lives in `oxy-workspace-request`; `src/` does not name it.
 oxy-workspace-request = { workspace = true }

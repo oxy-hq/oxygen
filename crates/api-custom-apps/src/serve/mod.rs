@@ -79,6 +79,7 @@ pub mod custom_apps_gates;
 pub mod custom_apps_shell_context;
 pub mod custom_apps_tail;
 pub mod custom_domains;
+pub mod function_relay;
 pub mod health;
 pub mod home_widgets;
 pub mod html_cache;
@@ -149,6 +150,7 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
 /// whose empty fields are the deliberate "no cache" case, and `ctx.semantic` then compiles straight
 /// to warehouse SQL. `compile` is what an invocation with nothing promoted asks its lazy compile
 /// through (domain wave S6). `usage_sink` is where `ctx.platform.facts` reads the page views (CA8).
+/// `relay` replays an invocation this pod cannot run to the Factory (S2-j).
 #[derive(Clone)]
 pub struct ServeState {
     pub(crate) query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
@@ -158,22 +160,40 @@ pub struct ServeState {
     /// The compiled-revision resolver an invocation asks whether this pod can
     /// serve its workspace through (`servability`, domain S2-f).
     pub(crate) revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
+    /// Where an invocation this pod cannot run is replayed: the Factory, over
+    /// `oxy-server`'s relay ([`function_relay`], domain S2-j).
+    pub(crate) relay: std::sync::Arc<dyn function_relay::FunctionRelay>,
+}
+
+/// Everything a [`ServeState`] is built from, each one required (the fields
+/// are [`ServeState`]'s, documented there). A struct rather than six
+/// arguments, so a mount names each part.
+pub struct ServeParts {
+    pub query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
+    pub preagg: PreaggCacheCtx,
+    pub compile: oxy_compile::CompileHost,
+    pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
+    pub relay: std::sync::Arc<dyn function_relay::FunctionRelay>,
 }
 
 impl ServeState {
-    pub fn new(
-        query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
-        preagg: PreaggCacheCtx,
-        compile: oxy_compile::CompileHost,
-        usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-        revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
-    ) -> Self {
+    pub fn new(parts: ServeParts) -> Self {
+        let ServeParts {
+            query_exec,
+            preagg,
+            compile,
+            usage_sink,
+            revisions,
+            relay,
+        } = parts;
         Self {
             query_exec,
             preagg,
             compile,
             usage_sink,
             revisions,
+            relay,
         }
     }
 }

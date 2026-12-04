@@ -23,6 +23,8 @@ pub struct Runtime {
     /// The compiled-revision resolver the invocation's placement reads
     /// (domain S2-f).
     revisions: Arc<dyn oxy_compile::CompiledRevisions>,
+    /// Where an invocation this pod cannot run is replayed (domain S2-j).
+    relay: Arc<dyn crate::serve::function_relay::FunctionRelay>,
 }
 
 impl Runtime {
@@ -31,12 +33,14 @@ impl Runtime {
         compile: oxy_compile::CompileHost,
         usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
         revisions: Arc<dyn oxy_compile::CompiledRevisions>,
+        relay: Arc<dyn crate::serve::function_relay::FunctionRelay>,
     ) -> Self {
         Self {
             executor,
             compile,
             usage_sink,
             revisions,
+            relay,
         }
     }
 }
@@ -51,13 +55,14 @@ impl FunctionRuntime for Runtime {
             request.uri,
             request.headers,
             request.body,
-            crate::serve::ServeState::new(
-                self.executor.clone(),
-                request.preagg,
-                self.compile.clone(),
-                self.usage_sink.clone(),
-                self.revisions.clone(),
-            ),
+            crate::serve::ServeState::new(crate::serve::ServeParts {
+                query_exec: self.executor.clone(),
+                preagg: request.preagg,
+                compile: self.compile.clone(),
+                usage_sink: self.usage_sink.clone(),
+                revisions: self.revisions.clone(),
+                relay: self.relay.clone(),
+            }),
         )
     }
 }

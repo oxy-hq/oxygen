@@ -71,7 +71,7 @@ pub struct WorkspaceRequestState {
 /// (`OXY_IDE_UPSTREAM`, the loop guard, the proxy hop) is the role layer's, so
 /// the middleware asks through this port. Required: [`WorkspaceMiddlewareState`]
 /// cannot be built without one. The one production implementation is
-/// `oxy-server`'s `IdeProxyForwarder`, over `oxy_app_core::pods::ide_proxy`.
+/// `oxy-server`'s `IdeProxyForwarder`, over `oxy_server::ide_proxy`.
 pub trait IdeForwarder: Send + Sync {
     /// The ide upstream to relay `request` to, or `None` when this pod relays
     /// nothing (no upstream configured: local, single node) or `request` was

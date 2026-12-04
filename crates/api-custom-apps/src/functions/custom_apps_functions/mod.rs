@@ -1415,6 +1415,7 @@ async fn connect_and_place(
         app.project_id,
         arrived,
         (&ports.compile, ports.revisions.as_ref()),
+        ports.relay.as_ref(),
     )
     .await
     {

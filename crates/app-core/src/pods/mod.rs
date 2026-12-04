@@ -1,11 +1,7 @@
-//! Pod placement: which pod may answer a request, and the relay to the one
-//! that may.
+//! Pod placement: which pod may answer a request.
 //!
 //! - [`role_manifest`]: the process role and the route declarations the router
 //!   installs, which `classify` reads.
-//! - [`role_middleware`]: the layer that refuses (421) or relays an `IdeOnly`
-//!   route on a pod with no working copy.
-//! - [`ide_proxy`]: the relay itself, to the Factory (`OXY_IDE_UPSTREAM`).
 //! - [`servability`]: whether a pod with no working copy can serve a workspace.
 //!
 //! Moved down from `oxy-app`'s `server::{role_manifest, role_middleware,
@@ -15,9 +11,10 @@
 //!
 //! The router where a route's pod is a type (`role_router`, `IdeState`,
 //! `FleetState`) is `oxy-server`'s `router` since domain S1-6b: only the
-//! composition root mounts routes, and both states wrap `AppState`.
+//! composition root mounts routes, and both states wrap `AppState`. The relay
+//! to the Factory (`ide_proxy`) and the layer that calls it
+//! (`role_middleware`) are `oxy-server`'s since domain S2-j: the relay records
+//! metrics and propagates the trace, and app-core names no telemetry.
 
-pub mod ide_proxy;
 pub mod role_manifest;
-pub mod role_middleware;
 pub mod servability;

@@ -44,8 +44,8 @@ mod core_routes;
 mod custom_apps_seams;
 mod threads_seams;
 pub use custom_apps_seams::{
-    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_publisher,
-    custom_apps_state,
+    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_function_relay,
+    custom_apps_publisher, custom_apps_state,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
@@ -53,10 +53,15 @@ pub use custom_apps_seams::{
 pub mod dev;
 mod drivers;
 pub mod experiment_seams;
+/// `oxy-api-custom-apps`' `FunctionRelay` port over `ide_proxy` (domain S2-j).
+pub mod function_relay;
 #[cfg(test)]
 mod healthcheck_tests;
 /// The workspace runtime's `IdeForwarder` port (depth E10).
 pub mod ide_forwarder;
+/// The relay to the Factory (`OXY_IDE_UPSTREAM`), out of `oxy-app-core`'s
+/// `pods` (domain S2-j).
+pub mod ide_proxy;
 pub(crate) mod listener;
 mod logging;
 // Core's managed-connection port, installed by `cli::prepare` (decompose CLI).

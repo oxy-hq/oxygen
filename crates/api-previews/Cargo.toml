@@ -61,6 +61,11 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# `oxy-server`'s `ide_proxy`, `#[path]`-included beside `ide_forwarder`
+# (domain S2-j): the relay streams the body upstream on `oxy_http`'s client
+# and records its metrics.
+oxy-http = { workspace = true }
+oxy-telemetry = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
 # takes. Tests only since domain wave S6: `src/` asks through the host's ports
@@ -101,7 +106,7 @@ flate2 = { workspace = true }
 wiremock = { workspace = true }
 tar = { workspace = true }
 base64 = { workspace = true }
-reqwest = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
 serde_yaml = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }

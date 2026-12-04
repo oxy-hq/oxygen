@@ -835,14 +835,12 @@ mod tests {
                 "oxy_app_core::pods::role_manifest",
                 "oxy_app::server::role_manifest",
             ),
+            // In `oxy-server` since domain S2-j.
             (
-                "oxy_app_core::pods::role_middleware",
+                "oxy_server::role_middleware",
                 "oxy_app::server::role_middleware",
             ),
-            (
-                "oxy_app_core::pods::ide_proxy",
-                "oxy_app::server::ide_proxy",
-            ),
+            ("oxy_server::ide_proxy", "oxy_app::server::ide_proxy"),
             (
                 "oxy_app_core::pods::servability",
                 "oxy_app::server::servability",

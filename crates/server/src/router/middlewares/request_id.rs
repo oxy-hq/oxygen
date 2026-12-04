@@ -77,7 +77,7 @@ pub async fn request_id_middleware(mut req: Request, next: Next) -> Response {
     // unconditionally, whatever headers arrive.
     let internal_hop = accept_inbound(
         crate::role_manifest::current_process_role(),
-        oxy_app_core::pods::ide_proxy::already_forwarded(&req),
+        crate::ide_proxy::already_forwarded(&req),
     );
     let inbound = internal_hop
         .then(|| {

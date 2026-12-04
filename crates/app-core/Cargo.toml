@@ -22,7 +22,6 @@ oxy-platform = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
-oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
 oxy-authz = { workspace = true }
@@ -30,7 +29,6 @@ oxy-authz = { workspace = true }
 # (`session`), whose platform-standing flags it reads. Not `oxy-server-authz`
 # since depth D5: the host hands the enforcer in.
 contracts-authz = { workspace = true }
-oxy-telemetry = { workspace = true }
 entity = { workspace = true }
 
 # AppState field types (lifted here so the router + surface crates can hold it):
@@ -67,9 +65,6 @@ base64 = { workspace = true, features = ["std"] }
 # `session`: the session JWT.
 jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
 
-# `pods::ide_proxy`: the Factory relay streams a request body upstream
-# (`reqwest::Body::wrap_stream`) on `oxy_http::builder()`'s client.
-reqwest = { workspace = true, features = ["stream"] }
 async-trait = { workspace = true }
 axum = { workspace = true }
 sea-orm = { workspace = true }
@@ -98,9 +93,6 @@ oxy-tenancy = { workspace = true }
 # `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
 # from elsewhere in the graph.
 agentic-connector = { workspace = true, features = ["duckdb"] }
-# `pods::ide_proxy`'s tests drive a router to completion (`block_on`). A normal
-# dependency until `write_hold` went to `oxy-workspace-runtime` (depth E10).
-futures = { workspace = true }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
 # `app_state`'s test builds an `AppState` with the real enforcer.
