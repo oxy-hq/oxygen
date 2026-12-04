@@ -309,9 +309,12 @@ fn the_documented_scope_exceptions_keep_their_checks() {
 ///
 /// `scope_org_filter` deliberately collapses `Err` to "don't filter" — right for a
 /// listing, catastrophic for `batch/delete`, where it would turn one transient `DbErr`
-/// into a cross-tenant delete. The write paths therefore take the fallible
-/// `scope_org_filter_checked`. This pins that they keep taking it: the lenient helper is
-/// one autocomplete away, and the failure is silent.
+/// into a cross-tenant delete. The batch path takes the reach the console's door
+/// recorded (`AdminScope`), which fails closed before the handler runs: an unreadable
+/// grant records no scope, and the extractor answers 500 rather than reading as
+/// unbounded (`admin_scope::from_extensions`). This pins that it keeps taking it, and
+/// that neither lenient helper creeps back in: they are one autocomplete away, and the
+/// failure is silent.
 #[test]
 fn scope_write_paths_use_the_fallible_helper() {
     let src = read("crates/api-custom-apps/src/admin/apps/handlers.rs");
@@ -329,12 +332,22 @@ fn scope_write_paths_use_the_fallible_helper() {
             .split("\n}\n")
             .next()
             .unwrap_or_default();
+        let signature = src
+            .split(&format!("async fn {func}("))
+            .nth(1)
+            .and_then(|rest| rest.split(')').next())
+            .unwrap_or_default();
         assert!(
-            body.contains("scope_org_filter_checked("),
-            "`{func}` no longer calls `scope_org_filter_checked(..)`.\n\
+            signature.contains("scope: &AdminScope"),
+            "`{func}` no longer takes the door's `AdminScope`.\n\
              It is a WRITE path: an unreadable grant must refuse, not fall back to \
-             \"unbounded\". The lenient `scope_org_filter` is for listings only — using \
-             it here means a transient DbErr silently removes the scope fence."
+             \"unbounded\", and the door's scope is what refuses it."
+        );
+        assert!(
+            !body.contains("scope_org_filter(") && !body.contains("scope_org_filter_checked("),
+            "`{func}` reads the grant itself again. Take the door's `AdminScope`: the \
+             lenient `scope_org_filter` is for listings only, and a transient DbErr through \
+             it silently removes the scope fence."
         );
     }
 }
@@ -1344,12 +1357,11 @@ fn scoped_admin_reads_on_the_airway_console_filter_by_scope() {
 ///
 /// These files still call a self-reading helper, each for a reason: they are not behind
 /// the staff door (`assume`, the sandbox-staff token), they compute one *person's*
-/// reach rather than the caller's (`user_scope`), or they are the batch write path
-/// pinned to the fallible helper (`split_by_scope`). The list only shrinks: a file not
+/// reach rather than the caller's (`user_scope`). The custom-app batch path
+/// (`split_by_scope`) left it on 2026-12-04: it takes the door's scope. The list only shrinks: a file not
 /// on it fails, and a file on it that no longer calls one fails until its line goes.
 const SELF_READING_SCOPE_BACKLOG: &[&str] = &[
     "crates/api-admin/src/assume.rs",
-    "crates/api-custom-apps/src/admin/apps/handlers.rs",
     "crates/api-identity/src/admin/user_scope.rs",
     "crates/api-identity/src/user_tokens/sandbox_staff.rs",
 ];

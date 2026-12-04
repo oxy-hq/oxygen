@@ -23,7 +23,6 @@ use crate::custom_apps_source::SourceSpec;
 
 pub(crate) use super::dto::{CreateAppRequest, ListAppsQuery};
 use oxy_custom_apps::app_names::{is_valid_slug, validate_display_name};
-use oxy_server_authz::staff::org_filter::scope_org_filter_checked;
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.
 pub use super::ops::{publish_one, publish_one_asking, unpublish_one};
@@ -45,24 +44,18 @@ pub use crate::custom_apps_agent_built::PromoteRefusal;
 /// Splits the requested ids into the ones this grant reaches and per-item failures for
 /// the rest. Out-of-scope ids report the same "not found" an out-of-scope single read
 /// gets, so batching cannot be used to probe the registry.
+///
+/// The reach is the one the console's door recorded (`AdminScope`), read once per
+/// request. It fails CLOSED on an unreadable grant before this runs: the door records
+/// no scope, and the extractor answers 500 rather than reading as unbounded, so one
+/// transient `DbErr` cannot turn `batch/delete` into a cross-tenant delete.
 async fn split_by_scope(
     db: &sea_orm::DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    scope: &AdminScope,
     ids: Vec<Uuid>,
 ) -> Result<(Vec<Uuid>, Vec<BatchItemResult>), StatusCode> {
-    // Fail CLOSED on an unreadable grant. Collapsing `Err` to "unbounded" here would let
-    // a single transient `DbErr` turn `batch/delete` into a cross-tenant delete.
-    let orgs = match scope_org_filter_checked(db, user).await {
-        Ok(None) => return Ok((ids, Vec::new())), // unbounded grant — nothing to fence
-        Ok(Some(orgs)) => orgs,
-        Err(e) => {
-            tracing::error!(
-                target: "authz",
-                error = %e,
-                "platform grant unreadable on a batch WRITE — refusing"
-            );
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        }
+    let Some(orgs) = scope.orgs() else {
+        return Ok((ids, Vec::new())); // unbounded grant — nothing to fence
     };
 
     // One query for the whole batch: id → org. A failure here must NOT degrade to an
@@ -1490,12 +1483,13 @@ pub async fn batch_publish_apps(
     // What each move runs its steps through (domain CA3).
     axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
     actor: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
     validate_batch(&req.ids)?;
     let db = establish_connection().await.map_err(internal)?;
     // Scope exception #2 — ids come from the body; see `split_by_scope`.
-    let (ids, mut results) = split_by_scope(&db, &actor.user, req.ids)
+    let (ids, mut results) = split_by_scope(&db, &scope, req.ids)
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
     let checks = MoveChecks {
@@ -1528,12 +1522,13 @@ pub async fn batch_promote_latest_apps(
     // What each move runs its steps through (domain CA3).
     axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
     actor: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
     validate_batch(&req.ids)?;
     let db = establish_connection().await.map_err(internal)?;
     // Scope exception #2 — ids come from the body; see `split_by_scope`.
-    let (ids, mut results) = split_by_scope(&db, &actor.user, req.ids)
+    let (ids, mut results) = split_by_scope(&db, &scope, req.ids)
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
     let checks = MoveChecks {
@@ -1558,12 +1553,13 @@ pub async fn batch_promote_latest_apps(
 pub async fn batch_unpublish_apps(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
     actor: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
     validate_batch(&req.ids)?;
     let db = establish_connection().await.map_err(internal)?;
     // Scope exception #2 — ids come from the body; see `split_by_scope`.
-    let (ids, mut results) = split_by_scope(&db, &actor.user, req.ids)
+    let (ids, mut results) = split_by_scope(&db, &scope, req.ids)
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
     for id in ids {
@@ -1585,12 +1581,13 @@ pub async fn batch_unpublish_apps(
 pub async fn batch_delete_apps(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
     actor: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
     validate_batch(&req.ids)?;
     let db = establish_connection().await.map_err(internal)?;
     // Scope exception #2 — ids come from the body; see `split_by_scope`.
-    let (ids, mut results) = split_by_scope(&db, &actor.user, req.ids)
+    let (ids, mut results) = split_by_scope(&db, &scope, req.ids)
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
     for id in ids {

@@ -28,6 +28,7 @@ use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_custom_apps::usage_airhouse::{KIND_VIEW, UsageFact, UsageSink};
 use oxy_custom_apps::usage_fixtures::FakeAirhouse;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,
@@ -289,7 +290,11 @@ async fn a_batch_delete_audits_and_queues_each_deleted_app() {
     let w = world().await;
     let req = serde_json::from_value(json!({ "ids": w.apps })).expect("a batch body");
 
-    let Json(resp) = batch_delete_apps(RefuseSandboxAgent, w.actor.clone(), Json(req))
+    // The reach the console's door records; the actor is the Global Owner, so unbounded.
+    let scope = AdminScope::resolve(&w.db, &w.actor.user)
+        .await
+        .expect("the owner's reach");
+    let Json(resp) = batch_delete_apps(RefuseSandboxAgent, w.actor.clone(), scope, Json(req))
         .await
         .expect("batch delete");
     assert!(resp.results.iter().all(|r| r.ok), "{:?}", resp.results);

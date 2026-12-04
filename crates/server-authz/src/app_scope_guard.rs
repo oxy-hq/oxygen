@@ -16,7 +16,7 @@
 //! the handler carrying the check cites its number back:
 //! * **#1 `create_app`** — the org arrives in the body; checked in the handler.
 //! * **#2 the `batch/*` endpoints** — ids arrive in the body; checked per id via
-//!   `split_by_scope` in `handlers.rs`.
+//!   `split_by_scope` in `handlers.rs`, against the `AdminScope` the door recorded.
 //! * **#3 list-shaped reads that name no app** — `list_apps`, and `list_grants`'s
 //!   workspace picker; filtered as rows through `scope_org_filter`.
 //! * **#4 the `storage/*` routes** — the target is a `?appId=` query param
