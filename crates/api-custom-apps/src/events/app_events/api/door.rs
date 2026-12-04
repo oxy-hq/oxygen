@@ -159,7 +159,7 @@ async fn authenticate(headers: &HeaderMap) -> Result<AuthenticatedUser, ApiError
             .await
             .map_err(|e| ApiError::Unauthenticated(e.to_string()))?;
     // The gate's 60 s user cache, read through the same authenticator.
-    let authn = oxy_app_core::gate_authn::PlatformAuthenticator::new(crate::auth_platform());
+    let authn = oxy_auth::gate_authn::PlatformAuthenticator::new(crate::auth_platform());
     let row = oxy_custom_apps::gate::gate_user(&authn, &identity)
         .await
         .map_err(|e| match e {

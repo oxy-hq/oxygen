@@ -21,7 +21,7 @@ oxy-config = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
-# The model, and its enforcement port (`gate_authn`, `decision_ports`) and the
+# The model, and its enforcement port (`decision_ports`) and the
 # login payload's `Caller` (`session`), whose platform-standing flags it reads.
 # Not `oxy-server-authz` since depth D5: the host hands the enforcer in.
 oxy-authz = { workspace = true }

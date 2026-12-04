@@ -56,7 +56,7 @@ pub(crate) async fn instance_key(
         return Ok(key);
     };
     let since = own_since(
-        (db, &oxy_app_core::gate_authn::TokenGrantFacts),
+        (db, &oxy_auth::gate_authn::TokenGrantFacts),
         app.id,
         &resolved.environment,
         token,

@@ -111,7 +111,7 @@ impl Principal for GateUser {
 /// with, the authentication port, the hosts the request's app is named in
 /// (an org subdomain's `Referer`), the platform database the gate and the
 /// resolver read through, and the Sentry mark. All required; the surface
-/// supplies them (`ServerAuthz`, `oxy_app_core::gate_authn::PlatformAuthenticator`,
+/// supplies them (`ServerAuthz`, `oxy_auth::gate_authn::PlatformAuthenticator`,
 /// this process's `HostsConfig`, `oxy_platform::ProcessPlatformDb` and
 /// `oxy_telemetry::sentry_filter::mark_custom_app_surface`).
 #[derive(Clone)]

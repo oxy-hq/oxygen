@@ -151,7 +151,7 @@ async fn agent_environment(outcome: &AuthOutcome, raw: Option<&str>) -> Result<A
     let since = match token {
         Some(token) => {
             own_since(
-                (&db, &oxy_app_core::gate_authn::TokenGrantFacts),
+                (&db, &oxy_auth::gate_authn::TokenGrantFacts),
                 app.id,
                 &environment,
                 token,

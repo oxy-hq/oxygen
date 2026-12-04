@@ -1,16 +1,19 @@
 //! The kernel's authentication ports (`oxy_authz::{RequestAuthenticator,
-//! TokenFacts}`) over `oxy-auth`: the one implementation of each, which a
+//! TokenFacts}`) over this crate: the one implementation of each, which a
 //! surface hands a domain that authenticates a request itself (the custom-app
-//! gate, domain CA5). Here, not in `oxy-auth`, because every surface names this
-//! crate and none may name a sibling, and because `oxy-auth` naming the
-//! contract would lengthen the dependency chain past the depth ratchet.
+//! gate, domain CA5). It lived in `oxy-app-core` while the ports were in
+//! `contracts-authz`, because naming that contract from here would have
+//! lengthened the dependency chain past the depth ratchet. Since the contract
+//! folded into `oxy-authz` (domain V3-f), this crate's edge to the ports is the
+//! T1 → T0 one it already had, so authentication's adapter sits with
+//! authentication (Q1 P2) and the depth stays 4.
 //!
 //! What crosses the port is the projection authorization is built from, never
 //! this crate's user or credential: the identity, the credential's id and its
 //! [`credential_parts`], and the user's row. The domain attaches the credential
 //! to the row it read (and cached) and fills the user's fields in, which is
-//! `oxy_auth::caller_parts` of that user with the credential attached
-//! (`oxy_auth`'s `caller_tests`).
+//! [`crate::caller_parts`] of that user with the credential attached
+//! (`caller_tests`).
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -23,11 +26,11 @@ use oxy_authz::{Identity, SandboxAgent};
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::credential_parts;
-use oxy_auth::ports::AuthPlatform;
-use oxy_auth::user::UserService;
+use crate::authenticator::Authenticator;
+use crate::built_in::BuiltInAuthenticator;
+use crate::credential_parts;
+use crate::ports::AuthPlatform;
+use crate::user::UserService;
 
 /// Authenticates through [`BuiltInAuthenticator`] on `platform`, and reads
 /// users through [`UserService::find_user_by_identity`].
@@ -86,7 +89,7 @@ impl RequestAuthenticator for PlatformAuthenticator {
 /// refused here, once, for every custom-app door (the data-plane gate, the
 /// bundle/function resolver, a sandbox agent token's minter, the app-events
 /// API), with the reason `/api`'s `auth_middleware` logs for the same refusal.
-fn lookup_of(user: oxy_auth::types::AuthenticatedUser) -> UserLookup {
+fn lookup_of(user: crate::types::AuthenticatedUser) -> UserLookup {
     let status = match user.status {
         entity::users::UserStatus::Active => oxy_authz::UserStatus::Active,
         entity::users::UserStatus::Deleted => oxy_authz::UserStatus::Deleted,
@@ -140,7 +143,7 @@ impl TokenFacts for TokenGrantFacts {
             .connect()
             .await
             .map_err(|e| unavailable(&e))?;
-        oxy_auth::token::sandbox::staging_since(&db, token_id, app_id)
+        crate::token::sandbox::staging_since(&db, token_id, app_id)
             .await
             .map_err(|e| unavailable(&e))
     }
@@ -160,8 +163,8 @@ mod tests {
         assert!(!unreachable(OxyError::DBError("syntax error".into())));
     }
 
-    fn user(status: entity::users::UserStatus) -> oxy_auth::types::AuthenticatedUser {
-        oxy_auth::types::AuthenticatedUser {
+    fn user(status: entity::users::UserStatus) -> crate::types::AuthenticatedUser {
+        crate::types::AuthenticatedUser {
             id: Uuid::from_u128(0xDE1),
             email: Some("gone@oxy.tech".into()),
             name: "Gone".into(),

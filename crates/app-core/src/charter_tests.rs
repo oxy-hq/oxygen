@@ -45,9 +45,6 @@ const CHARTER: &[(&str, Kind)] = &[
     ("decision_seam", Seam),
     ("forwarded", Request),
     ("function_seam", Seam),
-    // The kernel authentication ports over oxy-auth, which every surface hands
-    // the custom-app gate (domain CA5): no context owns authentication's plumbing.
-    ("gate_authn", Authz),
     ("http_cache", Service),
     ("member_authz", Authz),
     ("origin", Request),

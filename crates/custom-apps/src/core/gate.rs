@@ -295,7 +295,7 @@ impl GateError {
 /// headers alone.
 ///
 /// `auth` is what the request is authenticated through and its caller built
-/// with, which the surface supplies (`ServerAuthz` and app-core's
+/// with, which the surface supplies (`ServerAuthz` and oxy-auth's
 /// `PlatformAuthenticator` in the server).
 pub async fn check_custom_app_gates(
     headers: &http::HeaderMap,
@@ -771,7 +771,7 @@ mod tests {
     use super::*;
 
     /// The port's two lookup failures are the gate's two codes. Which
-    /// `OxyError` is which is the adapter's (`oxy_app_core::gate_authn`), pinned
+    /// `OxyError` is which is the adapter's (`oxy_auth::gate_authn`), pinned
     /// there.
     #[test]
     fn a_lookup_failure_keeps_its_code() {
