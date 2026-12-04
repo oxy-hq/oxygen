@@ -269,7 +269,7 @@ class Sweep(unittest.TestCase):
 class Slots(unittest.TestCase):
     """shared-box.sh "BUILD SLOTS": auto by vCPUs, capped by memory; a number as it is."""
 
-    def slots(self, want, cpus, mem_gib):
+    def slots(self, want, cpus, mem_gib, cmd="slots"):
         tmp = tempfile.mkdtemp()
         try:
             meminfo = os.path.join(tmp, "meminfo")
@@ -277,7 +277,7 @@ class Slots(unittest.TestCase):
                 # MemTotal is a little under the instance's nominal memory, as on the box.
                 f.write(f"MemTotal:       {int(mem_gib * 1048576 * 0.97)} kB\nMemFree:  1 kB\n")
             path = stub_bin(tmp, {"nproc": f"echo {cpus}"})
-            r = subprocess.run(["bash", os.path.join(REPO, "scripts/crabbox/shared-box.sh"), "slots", want],
+            r = subprocess.run(["bash", os.path.join(REPO, "scripts/crabbox/shared-box.sh"), cmd, want],
                                env=dict(os.environ, PATH=path + ":" + os.environ["PATH"], HOME=tmp,
                                         RJUST_BOX_MEMINFO=meminfo),
                                capture_output=True, text=True)
@@ -291,6 +291,13 @@ class Slots(unittest.TestCase):
         self.assertEqual(self.slots("auto", 8, 64), "2", "r9gd.2xlarge")
         self.assertEqual(self.slots("auto", 16, 16), "1", "memory caps it")
         self.assertEqual(self.slots("auto", 2, 4), "1", "never 0")
+
+    def test_jobs_per_slot_is_the_cores_shared_out(self):
+        self.assertEqual(self.slots("auto", 16, 32, "jobs"), "6", "c9gd.4xlarge: 3 slots, measured")
+        self.assertEqual(self.slots("auto", 8, 32, "jobs"), "4", "m9gd.2xlarge: 2 slots")
+        self.assertEqual(self.slots("auto", 2, 4, "jobs"), "2", "never under 2")
+        self.assertEqual(self.slots("1", 16, 32, "jobs"), "16", "a lone slot keeps every core")
+        self.assertEqual(self.slots("8", 16, 32, "jobs"), "2", "never under 2")
 
     def test_a_number_is_used_as_it_is(self):
         self.assertEqual(self.slots("2", 16, 32), "2")

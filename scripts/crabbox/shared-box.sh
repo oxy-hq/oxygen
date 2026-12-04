@@ -102,6 +102,24 @@ slot_count() {
   echo $((by_cpu < by_mem ? by_cpu : by_mem))
 }
 
+# JOBS PER SLOT. Nothing capped cargo's parallelism, so each slot's cargo ran nproc jobs: 3 slots x 16 = 48
+# rustc on 16 cores, up to 247 rustc/cc/ld processes, 600+ load, the 16 GB swap file full within 2 minutes.
+# Measured 2026-12-04 on the c9gd.4xlarge, 3 recipes at once (`rjust test-build`, a workspace-wide rebuild),
+# defaults against CARGO_BUILD_JOBS=6, quiet box:
+#   16 jobs each   1052 s and 1161 s   30.3 GB used, swap full (16 GB), 3 and 4 OOM kills (systemd, ld);
+#                                       the first run lost all 3 recipes (ssh exit 255), the second 2 of 3 (ld killed)
+#   6 jobs each    124 s and 119 s     19.7 GB and 18.8 GB used, 12 GB available at the low, no kills, all 3 passed
+#   1 recipe alone 48 s at 16 jobs, 53 s at 6 (+10%): the price of the cap for a lone build.
+# So total jobs ~ cores: ceil(vCPUs / slots), 6 on this box, never under 2. A number of slots from
+# RJUST_BUILD_SLOTS moves it too, since it is derived from slot_count.
+jobs_per_slot() {
+  local slots=$1 cpus jobs
+  cpus=$(nproc)
+  jobs=$(((cpus + slots - 1) / slots))
+  [ "$jobs" -ge 2 ] || jobs=2
+  echo "$jobs"
+}
+
 # SWAP, the OOM guard. 3 slots on 32 GiB leave about 4 GB of headroom at a link peak, and when that runs
 # out the kernel kills a link (a recipe fails with signal 9, which reads like a compiler crash). A swap
 # file on the local NVMe that /work is on (the gd instances' disk, 474 to 950 GB) lets that peak spill a
@@ -346,15 +364,16 @@ seed_commit() {
 # tree staged while a build runs is built next, and an older one is never built over a newer one. The
 # locks are THE SEED'S LOCKS above. A failed build leaves the mark where it was.
 warm() {
-  local slots staged built
+  local slots jobs staged built
   slots=$(slot_count "$1")
+  jobs=$(jobs_per_slot "$slots")
   shift
   [ "$#" -gt 0 ] || set -- just test-build
   own_dir "$RJ_ROOT"
   exec 7>"$RUN_LOCK"
   flock -n 7 || { echo "rjust (box): a warm-seed is already running; it builds the newest staged tree next"; return 0; }
   bash "$BASE/scripts/crabbox/wait-restore.sh"
-  export CARGO_PROFILE_DEV_DEBUG=0 OXY_BUILD_SLOTS=$slots GIT_CEILING_DIRECTORIES=/work
+  export CARGO_PROFILE_DEV_DEBUG=0 OXY_BUILD_SLOTS=$slots CARGO_BUILD_JOBS=$jobs GIT_CEILING_DIRECTORIES=/work
   # One build per round, each under its own build slot and WARM_LOCK, both let go between rounds: a
   # directory that needs seeding, or a recipe that needs a slot, waits for at most one warm build, never
   # for a run of them. The slot comes first and WARM_LOCK second, so while a round only queues for a
@@ -606,8 +625,9 @@ hold_dir() {
 }
 
 run() {
-  local dir=$1 rel=$2 slots min_free=$4 free
+  local dir=$1 rel=$2 slots jobs min_free=$4 free
   slots=$(slot_count "$3")
+  jobs=$(jobs_per_slot "$slots")
   shift 4
   [ "${1:-}" != "--" ] || shift
   cd "$dir" || die "no $dir"
@@ -629,7 +649,7 @@ run() {
     echo "rjust (box): WARNING only ${free}G free on $BASE (threshold ${min_free}G); see rjust status" >&2
   # CARGO_PROFILE_DEV_DEBUG=0: the cache was built with it (scripts/crabbox/cargo.sh), and it is part of
   # cargo's profile hash, so without it nothing restored is reused.
-  export CARGO_PROFILE_DEV_DEBUG=0 OXY_BUILD_SLOTS=$slots
+  export CARGO_PROFILE_DEV_DEBUG=0 OXY_BUILD_SLOTS=$slots CARGO_BUILD_JOBS=$jobs
   if [ "$(cat "$SEEDED" 2>/dev/null)" = clone ]; then
     # A subcommand, not the function: run_watched starts its command with setsid, which needs a program.
     run_watched bash "${BASH_SOURCE[0]}" fixed-path "$PWD" "$rel" "$@"
@@ -808,6 +828,7 @@ case $cmd in
   forget) forget "$@" ;;
   gc) gc "$@" ;;
   slots) slot_count "${1:?usage: shared-box.sh slots <slots>}" ;;
+  jobs) jobs_per_slot "$(slot_count "${1:?usage: shared-box.sh jobs <slots>}")" ;;
   ensure-swap) own_dir "$RJ_ROOT" && ensure_swap ;;
   *) die "unknown command $cmd" ;;
 esac
