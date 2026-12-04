@@ -1187,6 +1187,9 @@ jobs:
       - name: Crabbox stale-name wait
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/stale-name.test.sh
+      - name: Crabbox box sizes
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: bash scripts/crabbox/box-sizes.test.sh
       - name: Crabbox shared-box tests
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: |

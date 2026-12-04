@@ -38,7 +38,10 @@ Settings are in `.crabbox.yaml`. Read its comments before changing it.
 export AWS_PROFILE=oxy-playground
 scripts/crabbox/up.sh <slug>            # lease, restore the cache, sync, build, start the app
 scripts/crabbox/up.sh --no-app <slug>   # the same without building or starting anything: builds and tests only
+scripts/crabbox/up.sh --size large <slug>   # small | standard (default) | large; `up.sh --sizes` lists them
 ```
+
+- Use the default size unless the user needs several builds at once (`large`). `up.sh` prints the size, type and price before it leases. `CRABBOX_SIZE` and `--size` pick one; `CRABBOX_SERVER_TYPES` wins over both. Do not pick `small` for Rust-heavy work.
 
 - One slug per agent or worktree, for example `<user>-<branch>`. Never share a slug, and never pass a new one to get around an error.
 - It prints the seconds each step took, the two ways to open the app, and the stop command.
@@ -130,7 +133,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 
 ## Limits and cost
 
-- A box is a `c9gd.4xlarge` (16 vCPU, 32 GiB) in Singapore, about $1.02 an hour. `up.sh` falls back to other zones, then `m9gd.2xlarge` (8 vCPU, about $0.65) and `m8gd.2xlarge`, when AWS has no capacity.
+- Sizes (Singapore, on-demand, plus about $0.03 an hour for the root volume), each falling back to the next type when AWS has no capacity: `small` m9gd.xlarge (4 vCPU, 16 GiB, $0.31; peak memory 6.3 GiB in a build from nothing with the app running, about 1.4x slower per edit than standard); `standard`, the default, m9gd.2xlarge then m8gd.2xlarge (8 vCPU, 32 GiB, $0.63); `large` c9gd.4xlarge, m9gd.4xlarge, then m9gd.2xlarge (16 vCPU, 32 GiB, $1.00). One build is no faster on 16 vCPUs than on 8, so `large` is only for several builds at once.
 - At most 4 boxes run in the account. That is a check in `up.sh`, not an AWS rule; AWS itself stops at 64 vCPUs, which is four 16 vCPU boxes.
 - A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 4 hours whatever happens (5 at the most; 12 for the box `rjust` shares, below).
 - The account's budget is $350 a month, which leaves about 90 box-hours at the m9gd.2xlarge rate and about 60 at the c9gd.4xlarge rate. It emails; it stops nothing.
@@ -148,7 +151,7 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 ```
 
 - `rjust` takes the same arguments as `just`, streams the output and exits with the recipe's code. `just check` and `just build-backend` always exit 0 (they end in `|| true`): read their output, or use `just unit` / `just test-crate` when the code matters.
-- The first call leases the box with `up.sh --no-app` if none runs. It refuses to lease from a worktree whose `scripts/crabbox/`, `.crabbox.yaml` or `scripts/seed-target.py` differ from `origin/main` (`RJUST_LEASE_FROM_WORKTREE=1` overrides), and it never leases a second box while one with that slug runs.
+- The first call leases the box with `up.sh --size large --no-app` if none runs, so the shared box stays 16 vCPU. It refuses to lease from a worktree whose `scripts/crabbox/`, `.crabbox.yaml` or `scripts/seed-target.py` differ from `origin/main` (`RJUST_LEASE_FROM_WORKTREE=1` overrides), and it never leases a second box while one with that slug runs.
 - Each worktree syncs into its own directory, `/work/wt/<worktree>-<hash8>`, made as a copy of `/work/oxygen-internal` (where the build cache was restored), so its first build compiles only what differs.
 - At most `RJUST_BUILD_SLOTS` recipes build at once on the box; the others wait and print that they are waiting. The default, `auto`, lets the box size it: 3 on a `c9gd.4xlarge`, 2 on an `m9gd.2xlarge` (`(vCPUs + 4) / 6`, at most one per 10 GiB; `shared-box.sh`, "BUILD SLOTS").
 - The box has a 16 GB swap file on its local disk (`/work/swapfile`, `vm.swappiness=10`), turned on before each recipe if it is not on, so a link peak over 32 GiB spills to swap instead of being killed. It is a safety net, not room for more slots. When a recipe fails and the kernel killed a process for memory meanwhile, `rjust` says so; the failure is the box's memory, not the code. `rjust status` shows the swap.
@@ -219,6 +222,6 @@ Optional, and nothing in this skill depends on it. An engineer who ran `scripts/
 - The web bundle is rebuilt on every `up.sh` (20 s), so `crates/server`, which embeds it, always recompiles.
 - The build directory is on the instance's local disk and does not survive a reboot or a stop.
 - Crabbox's cache controls save no time here (`cache:` in `.crabbox.yaml`). Measured 2026-12-04 on an m9gd.2xlarge: `pnpm install` 3.4 s on a new box, 0.3 s on a later run, 1.4 s from the store alone; the Postgres image pull 4.1 s, in the background. pnpm keeps its store (1.1 GB) in `/work/oxygen-internal/.pnpm-store` on the local disk, which the sync leaves alone. Do not move it to Crabbox's `/var/cache/crabbox/pnpm`: that is on the root volume, where an install from the store took 19 s with a cold page cache, against 2.0 s.
-- The box has 16 vCPUs since 2026-12-03. A 16 vCPU box shortened a cold build by only about a minute and a half, but the box `rjust` shares is CPU-bound by its queue, not by one build: with 4 to 5 agents, builds waited 2 to 8.5 minutes for one of an 8 vCPU box's 2 slots. It halves how many boxes fit in the quota.
+- The `large` size (16 vCPUs) exists since 2026-12-03. A 16 vCPU box shortened a cold build by only about a minute and a half, but the box `rjust` shares is CPU-bound by its queue, not by one build: with 4 to 5 agents, builds waited 2 to 8.5 minutes for one of an 8 vCPU box's 2 slots. It halves how many boxes fit in the quota.
 - Spot boxes were reclaimed after 25 minutes in testing, so the config uses on-demand.
 - A lease can take 20 minutes, not 2. On 2026-12-03 two leases in a row of one slug, each started right after `down.sh` of the slug's previous box, waited for a first box that never opened SSH (22 and 2222 closed) before Crabbox retried with a new one: warmup 1,304 s and 1,284 s, against 100 s for that slug's first lease that day. The cause was not found; a stale private-network node still holding `crabbox-<slug>` is a guess. The rest of that `up.sh` took 274 s: prepare 41 s, sync 52 s, cache restore 71 s in the background, `pnpm install` 4 s, web build 16 s, cargo 118 s (`Cargo.lock` ahead of the cache), app start and seed 3 s.

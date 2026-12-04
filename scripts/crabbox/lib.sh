@@ -115,20 +115,110 @@ crabbox_tailnet_key() {
     --query Parameter.Value --output text
 }
 
-# Where a new box may launch, in order: Graviton5 first, only types with local NVMe (the build directory
-# needs it) and at least 32 GiB of memory (c9gd.2xlarge's 16 GiB is too little, as CI found), across the
-# three public subnets of the account's default VPC in Singapore. All three types are offered in all
-# three zones there.
-# c9gd.4xlarge first (16 vCPU, 32 GiB, 950 GB, about $1.02 an hour in Singapore): the shared rjust box is
-# CPU-bound, and on 2026-12-03 builds waited 2 to 8.5 minutes for one of an m9gd.2xlarge's 2 slots with
-# 4 to 5 agents; it runs 3 (shared-box.sh, "BUILD SLOTS"). The extra cores are for builds running at
-# once: one build alone was no faster on 16 vCPUs than on 8 (a check of the whole graph from nothing took
-# 118 s and 119 s, measured in Singapore the same day).
-# m9gd.2xlarge after (8 vCPU, 32 GiB, about $0.65), m8gd.2xlarge last (Graviton4, about a third slower
-# per build): r9gd, the last choice while the boxes were in Oregon, is not offered in Singapore.
-# A zone can be out of one type while the next has it (seen in us-west-2a on 2026-12-02).
-CRABBOX_SERVER_TYPES=${CRABBOX_SERVER_TYPES:-c9gd.4xlarge m9gd.2xlarge m8gd.2xlarge}
+# Where a new box may launch: Graviton only, only types with local NVMe (the build directory needs it, and
+# Crabbox's own --class names resolve to families without one), across the three public subnets of the
+# account's default VPC in Singapore. A zone can be out of one type while the next has it (seen in
+# us-west-2a on 2026-12-02). All the types below are offered in all three zones.
 CRABBOX_SUBNETS=${CRABBOX_SUBNETS:-subnet-05e80759530c4e4ba subnet-02cdf4b6cb081e47c subnet-0863b4269b13426c3} # ap-southeast-1a, 1b, 1c
+
+# Box sizes: a size is an ordered list of exact instance types (Crabbox's --type is exact, so lease_box
+# walks the list on a capacity error). up.sh --size <name> or CRABBOX_SIZE picks one; CRABBOX_SERVER_TYPES,
+# when set, replaces the list and wins over both. `up.sh --sizes` prints the table.
+# Measured in Singapore on 2026-12-03, same cache, one build at a time:
+#                                          m7gd.2xl  m8gd.2xl  m9gd.2xl  c9gd.4xl
+#   vCPU / GiB                             8 / 32    8 / 32    8 / 32    16 / 32
+#   first build after restore (71 crates)  192 s     161 s     90 s      95 s
+#   edit in crates/core (14 crates)        12.3 s    9.1 s     6.1 s     5.2 s
+#   cargo check -p oxy-server from nothing 245 s     189 s     119 s     118 s
+# One build gains nothing from 16 vCPUs; they pay only when several builds run at once, which is why
+# `large` exists (the box rjust shares between worktrees: 3 build slots, shared-box.sh "BUILD SLOTS").
+# small (m9gd.xlarge, 4 vCPU, 16 GiB), measured 2026-12-04 with the app and Postgres running: edit in crates/core
+# 8.5 s, in crates/shared 18.5 s, cargo test -p oxy-auth 5.7 s, a dev-profile oxy-server build from nothing
+# 9 min 21 s; peak memory 6.3 GiB of 15.6 (sampled every second), no swap, nothing killed. Not measured: release
+# builds, several builds at once (CI found 16 GiB too little for its Rust jobs).
+CRABBOX_DEFAULT_SIZE=standard
+CRABBOX_SIZES="small standard large"
+
+# size_types <size>: the instance types of a size, in the order lease_box tries them. Fails for a name
+# that is not a size.
+size_types() {
+  case $1 in
+    small) echo "m9gd.xlarge m8gd.xlarge" ;;
+    standard) echo "m9gd.2xlarge m8gd.2xlarge" ;;
+    large) echo "c9gd.4xlarge m9gd.4xlarge m9gd.2xlarge" ;;
+    *) return 1 ;;
+  esac
+}
+
+# size_use <size>: when to pick it.
+size_use() {
+  case $1 in
+    small) echo "Web changes and light Rust work, one build at a time; cheapest. About 1.4x slower per edit than standard. 16 GiB: never run several builds at once or a release build on it." ;;
+    standard) echo "One person, one build at a time, the app running. The default." ;;
+    large) echo "Several builds at once, as on the box rjust shares between worktrees." ;;
+  esac
+}
+
+# type_spec <type>: vCPUs, memory in GiB and on-demand Linux price per hour in Singapore (AWS pricing
+# API, 2026-12-04); the 200 GB root volume adds about $0.026 an hour.
+type_spec() {
+  case $1 in
+    m9gd.xlarge) echo "4 16 0.314" ;;
+    m8gd.xlarge) echo "4 16 0.288" ;;
+    m9gd.2xlarge) echo "8 32 0.627" ;;
+    m8gd.2xlarge) echo "8 32 0.576" ;;
+    c9gd.4xlarge) echo "16 32 0.997" ;;
+    m9gd.4xlarge) echo "16 64 1.255" ;;
+  esac
+}
+
+# size_line <size>: "<size>: <type>, <n> vCPU, <n> GiB, about $<p> an hour" for the first type of a size.
+size_line() {
+  local type vcpu mem price
+  type=$(size_types "$1" | cut -d' ' -f1)
+  read -r vcpu mem price <<<"$(type_spec "$type")"
+  echo "$1: $type, $vcpu vCPU, $mem GiB, about \$$price an hour"
+}
+
+# print_sizes: every size, one line of numbers and one line on when to use it.
+print_sizes() {
+  local size mark
+  for size in $CRABBOX_SIZES; do
+    mark=""
+    [ "$size" != "$CRABBOX_DEFAULT_SIZE" ] || mark=" (default)"
+    echo "$(size_line "$size")$mark"
+    echo "    $(size_use "$size")"
+  done
+  echo "Pick one: up.sh --size <name> <slug>, or CRABBOX_SIZE=<name>. CRABBOX_SERVER_TYPES=\"<type> ...\" names exact types and wins over both."
+}
+
+# require_size <size>: exit 1 with the valid names unless it is a size.
+require_size() {
+  size_types "$1" >/dev/null 2>&1 || {
+    echo "Unknown size '$1'. The sizes are: $CRABBOX_SIZES (up.sh --sizes says when to use each)." >&2
+    exit 1
+  }
+}
+
+# server_types: what lease_box tries, in order: $CRABBOX_SERVER_TYPES when set, else the types of
+# $CRABBOX_SIZE (default $CRABBOX_DEFAULT_SIZE).
+server_types() {
+  if [ -n "${CRABBOX_SERVER_TYPES:-}" ]; then
+    echo "$CRABBOX_SERVER_TYPES"
+  else
+    size_types "${CRABBOX_SIZE:-$CRABBOX_DEFAULT_SIZE}"
+  fi
+}
+
+# announce_size: the line up.sh prints before it leases a box.
+announce_size() {
+  local size=${CRABBOX_SIZE:-$CRABBOX_DEFAULT_SIZE}
+  if [ -n "${CRABBOX_SERVER_TYPES:-}" ]; then
+    echo "Box types from CRABBOX_SERVER_TYPES: $CRABBOX_SERVER_TYPES (the size is ignored)"
+  else
+    echo "Box size: $(size_line "$size"). Another: up.sh --size <name> (up.sh --sizes lists them)"
+  fi
+}
 
 # Open UDP 41641, the port Tailscale on a box listens on, in the security group Crabbox puts its boxes in
 # (`crabbox-runners`, one per VPC, which Crabbox creates on the first lease there). Crabbox itself opens
@@ -207,9 +297,10 @@ wait_for_stale_name() {
 # $CRABBOX_MAX_TTL, 4h unless raised, 24h at most), trying each type in each subnet until one launches. Only a capacity
 # answer (the errors Crabbox itself treats as retryable for capacity) moves on; any other failure stops.
 lease_box() {
-  local slug=$1 type subnet out rc
+  local slug=$1 type subnet out rc types
+  types=$(server_types) || return 1
   out=$(mktemp "${TMPDIR:-/tmp}/crabbox-warmup.XXXXXX")
-  for type in $CRABBOX_SERVER_TYPES; do
+  for type in $types; do
     for subnet in $CRABBOX_SUBNETS; do
       echo "leasing $type in $subnet"
       rc=0
@@ -227,7 +318,7 @@ lease_box() {
     done
   done
   rm -f "$out"
-  echo "no capacity for $CRABBOX_SERVER_TYPES in any of $CRABBOX_SUBNETS" >&2
+  echo "no capacity for $types in any of $CRABBOX_SUBNETS" >&2
   return 1
 }
 

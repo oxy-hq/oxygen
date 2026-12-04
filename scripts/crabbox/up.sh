@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Runs on the laptop. Lease a box and bring the app up on it. Usage: up.sh [--no-app] <slug>
+# Runs on the laptop. Lease a box and bring the app up on it. Usage: up.sh [--size <name>] [--no-app] <slug>
+#
+# --size <name> picks the box size (CRABBOX_SIZE does too): small, standard (the default) or large. `up.sh --sizes`
+# prints each size with its type, vCPUs, memory, price and when to use it. CRABBOX_SERVER_TYPES, when set,
+# names exact instance types and wins over both (lib.sh, "Box sizes").
 #
 # --no-app leases, restores the cache, installs the toolchain and syncs the tree, but builds and starts
 # nothing: the box is ready for builds and tests (scripts/crabbox/rjust leases this way).
@@ -13,12 +17,27 @@
 #   CRABBOX_MAX_BOXES=<n>  how many boxes may run in the account before a new one is refused (default in lib.sh)
 set -euo pipefail
 no_app=0
-if [ "${1:-}" = --no-app ]; then no_app=1; shift; fi
-slug=${1:?usage: up.sh [--no-app] <slug>}
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    --no-app) no_app=1; shift ;;
+    --size) CRABBOX_SIZE=${2:?--size needs a name: small, standard or large}; shift 2 ;;
+    --size=*) CRABBOX_SIZE=${1#--size=}; shift ;;
+    --sizes)
+      cd "$(git rev-parse --show-toplevel)"
+      # shellcheck source=scripts/crabbox/lib.sh
+      . scripts/crabbox/lib.sh
+      print_sizes
+      exit 0
+      ;;
+    *) break ;;
+  esac
+done
+slug=${1:?usage: up.sh [--size <name>] [--no-app] <slug>   (up.sh --sizes lists the sizes)}
 [ -n "${AWS_PROFILE:-}" ] || { echo "AWS_PROFILE is not set. Run: export AWS_PROFILE=oxy-playground" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/crabbox/lib.sh
 . scripts/crabbox/lib.sh
+[ -n "${CRABBOX_SERVER_TYPES:-}" ] || require_size "${CRABBOX_SIZE:-$CRABBOX_DEFAULT_SIZE}"
 keep_laptop_awake
 require_private_network
 
@@ -89,6 +108,7 @@ else
   fi
   wait_for_stale_name "$slug"
   leased=1
+  announce_size
   # The key and the control server go to this one command only. Crabbox puts the key in the box's user data,
   # and the box joins as crabbox-<slug> with tag:crabbox.
   ts_key=$(crabbox_tailnet_key) || { echo "could not read the private-network key $CRABBOX_TAILNET_KEY_PARAM from SSM" >&2; exit 1; }

@@ -40,6 +40,7 @@ Pick a slug that is yours alone, for example `<name>-<branch>`. One slug is one 
 
 ```bash
 scripts/crabbox/up.sh <slug>                  # lease, build, start the app; 3 to 9 minutes; prints the URL
+scripts/crabbox/up.sh --size large <slug>     # a bigger box (see "Box sizes"); up.sh --sizes lists them
 crabbox run --id <slug> --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'            # after an edit
 crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- test -p <crate>
 scripts/crabbox/ci-replay.sh <run url>        # what failed in a CI run, and how to replay it on the box
@@ -55,7 +56,23 @@ only through `cargo.sh`; bare `cargo` rebuilds everything.
 For a shell on the box, `crabbox ssh --id <slug>` prints the `ssh` command to run. An open ssh session
 does not count as use, so the box can still remove itself while you are in it.
 
-A box (c9gd.4xlarge, 16 vCPU) costs about $1.02 an hour ($0.65 for the m9gd.2xlarge fallback), at most 4 run at once, and a forgotten one removes itself within 4 hours.
+## Box sizes
+
+Use the default (`standard`) unless you need something else. One build alone is no faster on 16 vCPUs than on
+8; extra vCPUs only help when several builds run at once.
+
+| Size | For | Type | vCPU | GiB | $/hour |
+| ---- | ---- | ---- | ---- | ---- | ---- |
+| `small` | Web changes and light Rust work, one build at a time; about 1.4x slower per edit than `standard`; not for several builds at once or release builds | m9gd.xlarge | 4 | 16 | 0.31 |
+| `standard` (default) | One person, one build at a time, the app running | m9gd.2xlarge | 8 | 32 | 0.63 |
+| `large` | Several builds at once (the box `rjust` shares between worktrees) | c9gd.4xlarge | 16 | 32 | 1.00 |
+
+Pick one with `up.sh --size <name>` or `CRABBOX_SIZE=<name>`; `up.sh --sizes` prints this table with when to use
+each. `CRABBOX_SERVER_TYPES="<type> ..."` names exact instance types and wins over both. Each size lists
+a second and third type that `up.sh` falls back to when AWS has no capacity. Prices are Singapore on-demand
+per hour, plus about $0.03 for the root volume. At most 4 boxes run at once, and a forgotten one removes
+itself within 4 hours.
+
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
 `.env` stay on the laptop.
 

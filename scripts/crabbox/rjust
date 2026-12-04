@@ -9,7 +9,7 @@
 #   scripts/crabbox/rjust warm-seed [<ref>]      # build origin/main (or <ref>) in the box's seed, so
 #                                                # new worktree directories start from it (see below)
 #
-# Each call: finds the box for slug <user>-shared, or leases one with `up.sh --no-app`; syncs this
+# Each call: finds the box for slug <user>-shared, or leases one with `up.sh --size large --no-app`; syncs this
 # worktree into its own directory on the box (/work/wt/<worktree>-<hash8>); seeds that directory's
 # target/ from the box's /work/oxygen-internal the first time; runs `just <recipe>` there over plain
 # ssh. Output streams back and rjust exits with the recipe's exit code. The recipes take the build
@@ -199,7 +199,7 @@ ensure_box() {
       if [ "$slug" = "$user-shared" ]; then
         export CRABBOX_LEASE_TTL=12h CRABBOX_MAX_TTL=12h
       fi
-      "$crabbox_dir/up.sh" --no-app "$slug" | tee "$state/up.log" >&2 || rc=$?
+      "$crabbox_dir/up.sh" --size large --no-app "$slug" | tee "$state/up.log" >&2 || rc=$?
       # Recorded whether or not up.sh finished: a box that failed in setup still runs, and the next rjust
       # must find it (and refuse it, if its restore failed) instead of leasing another.
       leased_as=$(sed -n 's/^leased [^ ]* slug=\([^ ]*\) .*/\1/p' "$state/up.log" | tail -1)
