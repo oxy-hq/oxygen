@@ -191,10 +191,11 @@ impl PreviewAnalyzeExecutor {
     pub fn airhouse(
         db: DatabaseConnection,
         run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+        contexts: Arc<dyn crate::ports::PreviewContexts>,
     ) -> Self {
         Self {
             db,
-            airhouse: WorkspaceAirhouse::shared(),
+            airhouse: WorkspaceAirhouse::shared(contexts),
             run_queue,
         }
     }

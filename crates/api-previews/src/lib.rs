@@ -59,6 +59,7 @@ pub mod compile_staging;
 pub mod drop;
 pub mod handlers;
 pub mod maintenance;
+pub mod ports;
 /// [`preview_runtime::PreviewRunResolver`], the global-run driver's
 /// `RunPlatformResolver` for preview-owned roots (up from the workspace
 /// runtime in depth E6).
@@ -186,24 +187,14 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
     ROLES
 }
 
-/// Three of the four task kinds previews queue, with their executors (the
-/// Airway sample is `oxy-server`'s `drivers::driver_tasks`'). Each was
+/// One of the four task kinds previews queue, with its executor: the schema
+/// drop. The change check, the compare and the Airway sample are
+/// `oxy-server`'s `drivers::driver_tasks`'. Each was
 /// registered in `oxy-app`'s driver registry until 2026-11-14; a node without
 /// one fails the task as an unknown kind rather than running anything as
 /// production.
 pub fn tasks() -> Vec<TaskSeam> {
     vec![
-        // The Airway change check. Reads the compile boundary and, at most, a
-        // Reader on the workspace's Airhouse.
-        TaskSeam {
-            kind: analyze::PREVIEW_ANALYZE_KIND,
-            build: |deps| {
-                Arc::new(analyze::PreviewAnalyzeExecutor::airhouse(
-                    deps.db.clone(),
-                    Arc::clone(deps.run_queue),
-                ))
-            },
-        },
         // The TTL drop, queued by `maintenance`. Drops only schemas a registry
         // row claimed by the run vouches for, through a system Writer that
         // sends fixed DDL.
@@ -211,12 +202,11 @@ pub fn tasks() -> Vec<TaskSeam> {
             kind: drop::PREVIEW_SCHEMA_DROP_KIND,
             build: |deps| Arc::new(drop::PreviewSchemaDropExecutor::airhouse(deps.db.clone())),
         },
-        // The compare of a finished transform build with live, queued by
-        // `maintenance::enqueue_compares`. Reads only; its outcome is counts.
-        TaskSeam {
-            kind: compare::PREVIEW_COMPARE_KIND,
-            build: |deps| Arc::new(compare::PreviewCompareExecutor::airhouse(deps.db.clone())),
-        },
+        // The Airway change check and the compare are not here either: each
+        // reads the workspace's Airhouse through the previews' context port
+        // (`ports::PreviewContexts`), which a seam cannot carry, so
+        // `oxy-server` registers them on every driver itself
+        // (`drivers::driver_tasks`, domain S3-7), as it does the sample.
         // An Airway sample, queued by the run queue's step, is not here: its
         // executor starts the sample through the airway driver port, which a
         // seam cannot carry, so `oxy-server` registers it on every driver
@@ -258,16 +248,15 @@ mod tests {
 
     /// Persisted contract: these strings are in `agentic_task_queue` rows.
     #[test]
-    /// Less the Airway sample since depth agentic-4 B4, which `oxy-server`
-    /// registers with the driver ports; its string is held by
-    /// `sample::PREVIEW_AIRWAY_SAMPLE_KIND` below.
-    fn the_task_kinds_are_the_three_the_fleet_knew_on_the_seam() {
+    /// Less the Airway sample since depth agentic-4 B4, and the change check
+    /// and compare since domain S3-7, which `oxy-server` registers with the
+    /// ports a seam cannot carry; their strings are held below.
+    fn the_task_kinds_are_the_one_the_fleet_knows_on_the_seam() {
         let kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
-        assert_eq!(
-            kinds,
-            ["preview_analyze", "preview_schema_drop", "preview_compare"]
-        );
+        assert_eq!(kinds, ["preview_schema_drop"]);
         assert_eq!(sample::PREVIEW_AIRWAY_SAMPLE_KIND, "preview_airway_sample");
+        assert_eq!(analyze::PREVIEW_ANALYZE_KIND, "preview_analyze");
+        assert_eq!(compare::PREVIEW_COMPARE_KIND, "preview_compare");
     }
 
     /// Moved from `oxy-app`'s `role_manifest_tests` with the routes. Asked of

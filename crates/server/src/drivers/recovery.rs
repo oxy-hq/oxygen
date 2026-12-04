@@ -296,10 +296,11 @@ pub(super) fn build_custom_task_registry(
             ),
         }),
     );
-    // Workspace previews' kinds (the change check, the TTL drop, the
-    // transform compare) are `oxy-api-previews`' since 2026-11-14, handed in
-    // with the surfaces' kinds below (`PREVIEW_TASK_KINDS`); its Airway sample
-    // runs on the airway driver port, so `driver_tasks` registers it (B4).
+    // Workspace previews' TTL drop is `oxy-api-previews`' since 2026-11-14,
+    // handed in with the surfaces' kinds below (`PREVIEW_TASK_KINDS`); its
+    // Airway sample runs on the airway driver port (B4), and its change check
+    // and compare on the previews' context port (domain S3-7), so
+    // `driver_tasks` registers those.
     // The surfaces' kinds, handed in by the composition root
     // (`SurfaceSeams::tasks`): the custom-app kinds, the experiment and
     // simulation kinds (`oxy-api-experiment`: a simulation run, the price job,

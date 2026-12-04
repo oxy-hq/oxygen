@@ -13,6 +13,7 @@ pub mod documents;
 pub mod eval;
 pub mod experiment;
 pub mod health;
+pub mod previews;
 pub mod semantic;
 pub mod slack;
 pub mod threads;

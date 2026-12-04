@@ -51,7 +51,11 @@ use oxy_commands::drivers::drive_policy;
 /// point that is not handed it does not compile.
 pub(crate) fn preview_airhouse()
 -> std::sync::Arc<dyn agentic_connector::preview_airhouse::PreviewAirhousePorts> {
-    oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared()
+    oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(
+        crate::surface_contexts::previews::PreviewContextsAdapter::port(
+            crate::runtime_host::runtime_host(),
+        ),
+    )
 }
 
 /// The resolver every recovery entry point is handed: the caller resolver
@@ -70,7 +74,7 @@ pub(crate) fn run_resolver(
         oxy_api_previews::preview_runtime::PreviewRunResolver::shared(
             db,
             preview_airhouse(),
-            &host,
+            crate::surface_contexts::previews::PreviewContextsAdapter::port(host.clone()),
             crate::runtime_host::run_observers(),
         ),
         &host,

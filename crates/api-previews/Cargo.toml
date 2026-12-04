@@ -9,9 +9,6 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# The preview platform the runs execute on (the preview Airhouse and context,
-# the run resolver, the workspace middleware and SQL execution).
-oxy-workspace-runtime = { workspace = true }
 # The previews' rows (registry, DDL, namespace, sources, pin, the run queue),
 # below oxy-app since 2026-11-22.
 oxy-previews = { workspace = true }
@@ -61,6 +58,10 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# The tests build the preview platform the runs execute on through oxy-server's
+# previews context adapter (`#[path]`-included); the crate itself names no
+# workspace runtime since domain S3-7 (P-2).
+oxy-workspace-runtime = { workspace = true }
 # `oxy-server`'s `ide_proxy`, `#[path]`-included beside `ide_forwarder`
 # (domain S2-j): the relay streams the body upstream on `oxy_http`'s client
 # and records its metrics.

@@ -71,22 +71,24 @@ impl Lake {
         Arc::new(PreviewRunResolver::new(
             fx.db.clone(),
             ports(self.0.clone()).unwrap().shared(),
-            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    dispatcher: std::sync::Arc::new(
-                        crate::compile_dispatcher::OxyCompileDispatcherFactory,
-                    ),
-                    monitoring: crate::no_monitoring::adapters(),
-                    revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                },
+            crate::preview_contexts::PreviewContextsAdapter::port(
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        dispatcher: std::sync::Arc::new(
+                            crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                        ),
+                        monitoring: crate::no_monitoring::adapters(),
+                        revisions: oxy_compile_runtime::compiled_revisions(),
+                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        workspace_opener: crate::workspace_ports::workspace_opener(),
+                        local_duckdb: crate::workspace_ports::local_duckdb(),
+                        feature_flags: crate::workspace_ports::feature_flags(),
+                        metric_usage: crate::workspace_ports::metric_usage(),
+                    },
+                ),
             ),
             agentic_runtime::state::RunObservers::none(),
         ))

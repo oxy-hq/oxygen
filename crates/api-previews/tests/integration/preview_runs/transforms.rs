@@ -232,7 +232,7 @@ fn airhouse_resolver(
     Arc::new(PreviewRunResolver::new(
         db.clone(),
         airhouse,
-        &host,
+        crate::preview_contexts::PreviewContextsAdapter::port(host),
         agentic_runtime::state::RunObservers::none(),
     ))
 }

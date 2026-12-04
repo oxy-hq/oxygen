@@ -175,12 +175,24 @@ fn a_missing_notification_kind_is_a_startup_error_that_names_it() {
 #[test]
 fn the_procedure_run_and_sample_kinds_are_not_asked_of_the_seams() {
     let mut seams = complete();
-    seams
-        .tasks
-        .retain(|t| t.kind != "custom_app_procedure_run" && t.kind != "preview_airway_sample");
+    seams.tasks.retain(|t| {
+        !matches!(
+            t.kind,
+            "custom_app_procedure_run"
+                | "preview_airway_sample"
+                | "preview_analyze"
+                | "preview_compare"
+        )
+    });
     assert_eq!(require_task_kinds(&seams.tasks), Ok(()));
     assert!(!CUSTOM_APP_TASK_KINDS.contains(&"custom_app_procedure_run"));
-    assert!(!PREVIEW_TASK_KINDS.contains(&"preview_airway_sample"));
+    for kind in [
+        "preview_airway_sample",
+        "preview_analyze",
+        "preview_compare",
+    ] {
+        assert!(!PREVIEW_TASK_KINDS.contains(&kind), "{kind}");
+    }
 }
 
 /// The custom-app ask left the seams in depth agentic-4 B3, as the health
@@ -228,9 +240,11 @@ fn the_anomaly_task_kind_is_the_one_the_queue_holds() {
 #[test]
 fn a_missing_preview_kind_is_a_startup_error_that_names_it() {
     let mut seams = complete();
-    seams.tasks.retain(|t| t.kind != "preview_analyze");
+    // The schema drop: the one preview kind still handed in through the seams
+    // (the change check and compare left them in domain S3-7).
+    seams.tasks.retain(|t| t.kind != "preview_schema_drop");
     let err = require_task_kinds(&seams.tasks).unwrap_err();
-    assert!(err.contains("preview_analyze"), "{err}");
+    assert!(err.contains("preview_schema_drop"), "{err}");
 }
 
 /// Without the TTL sweep, expired preview schemas are never dropped.

@@ -28,8 +28,8 @@ use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use agentic_connector::preview_airhouse::PreviewAirhousePorts;
-use oxy_workspace_runtime::preview_ctx::PreviewPlatformContext;
-use oxy_workspace_runtime::runtime_host::RuntimeHost;
+
+use crate::ports::PreviewContexts;
 
 /// The kinds whose runs are driven on the base platform: the change check and
 /// the compare are `TaskSpec::Custom` work that reads through its own
@@ -46,8 +46,9 @@ pub struct PreviewRunResolver {
     db: DatabaseConnection,
     /// Where preview runs' managed-Airhouse writes go.
     airhouse: Arc<dyn PreviewAirhousePorts>,
-    /// The host ports a preview platform's inner context is built with.
-    host: RuntimeHost,
+    /// Opens a preview's platform (domain S3-7: over the workspace runtime,
+    /// wired by `oxy-server`).
+    contexts: Arc<dyn PreviewContexts>,
     /// Told of each preview run this resolver retires (domain AC0b).
     observers: agentic_runtime::state::RunObservers,
 }
@@ -61,14 +62,13 @@ impl PreviewRunResolver {
     pub fn new(
         db: DatabaseConnection,
         airhouse: Arc<dyn PreviewAirhousePorts>,
-        host: &RuntimeHost,
+        contexts: Arc<dyn PreviewContexts>,
         observers: agentic_runtime::state::RunObservers,
     ) -> Self {
-        let host = host.clone();
         Self {
             db,
             airhouse,
-            host,
+            contexts,
             observers,
         }
     }
@@ -76,10 +76,10 @@ impl PreviewRunResolver {
     pub fn shared(
         db: &DatabaseConnection,
         airhouse: Arc<dyn PreviewAirhousePorts>,
-        host: &RuntimeHost,
+        contexts: Arc<dyn PreviewContexts>,
         observers: agentic_runtime::state::RunObservers,
     ) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(db.clone(), airhouse, host, observers))
+        Arc::new(Self::new(db.clone(), airhouse, contexts, observers))
     }
 }
 
@@ -111,16 +111,13 @@ impl RunPlatformResolver for PreviewRunResolver {
                 )
                 .await);
         }
-        match PreviewPlatformContext::new_with(
-            &self.db,
-            &row,
-            Arc::clone(&self.airhouse),
-            &self.host,
-        )
-        .await
+        match self
+            .contexts
+            .open(&self.db, &row, Arc::clone(&self.airhouse))
+            .await
         {
-            Ok(platform) => Ok(Arc::new(platform)),
-            Err(e) if e.is_transient() => Err(e.to_string()),
+            Ok(preview) => Ok(preview.platform()),
+            Err(e) if e.transient => Err(e.to_string()),
             Err(e) => Err(self.retire(root, &e.to_string()).await),
         }
     }

@@ -78,22 +78,24 @@ async fn an_app_scoped_rotator_registered_behind_the_save_never_runs() {
     let executor = PreviewAirwaySampleExecutor {
         db: fx.db.clone(),
         airhouse: Arc::new(DuckDbAirhouse::new(conn).unwrap()),
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: std::sync::Arc::new(
-                    crate::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-            },
+        contexts: crate::preview_contexts::PreviewContextsAdapter::port(
+            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: std::sync::Arc::new(
+                        crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                    ),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_compile_runtime::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
+                },
+            ),
         ),
         // Production's port over the fixture's database (depth agentic-4 B4).
         airway: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(

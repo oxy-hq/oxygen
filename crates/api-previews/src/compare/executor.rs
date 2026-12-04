@@ -24,10 +24,13 @@ pub struct PreviewCompareExecutor {
 
 impl PreviewCompareExecutor {
     /// On the workspace's own Airhouse.
-    pub fn airhouse(db: DatabaseConnection) -> Self {
+    pub fn airhouse(
+        db: DatabaseConnection,
+        contexts: Arc<dyn crate::ports::PreviewContexts>,
+    ) -> Self {
         Self {
             db,
-            airhouse: WorkspaceAirhouse::shared(),
+            airhouse: WorkspaceAirhouse::shared(contexts),
         }
     }
 }

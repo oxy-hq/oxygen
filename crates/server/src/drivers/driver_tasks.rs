@@ -11,7 +11,9 @@
 //! The kinds: the health eval and the eval run (B2); the queued chat run, the
 //! memory merge and the custom-app ask (B3); the custom-app procedure run and
 //! the workspace preview's Airway sample (B4); a scheduled or manual Oxy
-//! Function run (B4b).
+//! Function run (B4b); the workspace preview's change check and compare, which
+//! read the workspace's Airhouse through the previews' context port (domain
+//! S3-7).
 
 use std::sync::Arc;
 
@@ -25,7 +27,7 @@ use oxy_workspace_runtime::runtime_host::RuntimeHost;
 /// `agentic_task_queue` rows. The composition's seams must not carry any of
 /// them ([`require_task_kinds`] refuses to start), and the registry holds
 /// every one with no seam at all (`recovery`'s `seam_tests`).
-pub(crate) const KINDS: [&str; 8] = [
+pub(crate) const KINDS: [&str; 10] = [
     "health_eval_workspace",
     "eval_run",
     "analytics_chat_run",
@@ -34,6 +36,8 @@ pub(crate) const KINDS: [&str; 8] = [
     "custom_app_procedure_run",
     "preview_airway_sample",
     "app_function",
+    "preview_analyze",
+    "preview_compare",
 ];
 
 /// The rollup cycle's kind, which `build_custom_task_registry` registers
@@ -129,11 +133,36 @@ pub(super) fn register(
         Arc::new(
             oxy_api_previews::sample::PreviewAirwaySampleExecutor::airhouse(
                 deps.db.clone(),
-                host(),
+                preview_contexts(),
                 drivers.airway.clone(),
             ),
         ),
     );
+    // A workspace preview's change check, queued by the compile worker, and
+    // the compare of a finished transform build with live, queued by its
+    // maintenance: both read the workspace's Airhouse through the previews'
+    // context port, which a seam cannot carry (domain S3-7; `TaskSeam`s in
+    // `oxy-api-previews` before).
+    reg.register(
+        oxy_api_previews::analyze::PREVIEW_ANALYZE_KIND,
+        Arc::new(oxy_api_previews::analyze::PreviewAnalyzeExecutor::airhouse(
+            deps.db.clone(),
+            Arc::clone(deps.run_queue),
+            preview_contexts(),
+        )),
+    );
+    reg.register(
+        oxy_api_previews::compare::PREVIEW_COMPARE_KIND,
+        Arc::new(oxy_api_previews::compare::PreviewCompareExecutor::airhouse(
+            deps.db.clone(),
+            preview_contexts(),
+        )),
+    );
+}
+
+/// The previews' context port over this binary's runtime host (domain S3-7).
+fn preview_contexts() -> Arc<dyn oxy_api_previews::ports::PreviewContexts> {
+    crate::surface_contexts::previews::PreviewContextsAdapter::port(host())
 }
 
 /// The executors that run analytics agents: the health eval and the eval run
@@ -220,6 +249,8 @@ mod tests {
                 oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND,
                 oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
                 oxy_api_custom_apps::app_function_executor::APP_FUNCTION_KIND,
+                oxy_api_previews::analyze::PREVIEW_ANALYZE_KIND,
+                oxy_api_previews::compare::PREVIEW_COMPARE_KIND,
             ]
         );
     }

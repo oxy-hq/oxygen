@@ -41,22 +41,24 @@ pub(crate) fn harness_run_resolver(
     oxy_api_previews::preview_runtime::PreviewRunResolver::shared(
         db,
         crate::compile_from_git_support::UnconfiguredPreviewAirhouse::shared(),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: std::sync::Arc::new(
-                    crate::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-            },
+        crate::preview_contexts::PreviewContextsAdapter::port(
+            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: std::sync::Arc::new(
+                        crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                    ),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_compile_runtime::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
+                },
+            ),
         ),
         agentic_runtime::state::RunObservers::none(),
     )
@@ -104,6 +106,30 @@ mod no_monitoring;
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;
+
+/// `oxy-server`'s previews context adapter (domain S3-7), which the
+/// resolvers and executors here open previews through.
+#[path = "../../../server/src/surface_contexts/previews.rs"]
+mod preview_contexts;
+
+/// The production preview resolver over the workspace's Airhouse, its
+/// previews opened on `host`, reporting a retired run to nobody.
+pub(crate) fn preview_resolver(
+    db: &sea_orm::DatabaseConnection,
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+) -> oxy_api_previews::preview_runtime::PreviewRunResolver {
+    oxy_api_previews::preview_runtime::PreviewRunResolver::new(
+        db.clone(),
+        oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(contexts()),
+        preview_contexts::PreviewContextsAdapter::port(host),
+        agentic_runtime::state::RunObservers::none(),
+    )
+}
+
+/// The previews' context port over [`runtime_host`].
+pub(crate) fn contexts() -> std::sync::Arc<dyn oxy_api_previews::ports::PreviewContexts> {
+    preview_contexts::PreviewContextsAdapter::port(runtime_host())
+}
 
 /// The runtime host the previews' routers and workers here are built with:
 /// production's compile dispatcher, no monitoring, and the real workspace and

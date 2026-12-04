@@ -43,6 +43,7 @@ async fn run_the_check(db: &DatabaseConnection, run_id: &str) {
     let exec = PreviewAnalyzeExecutor::airhouse(
         db.clone(),
         std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        crate::contexts(),
     );
     let mut task = exec
         .execute(TaskAssignment {

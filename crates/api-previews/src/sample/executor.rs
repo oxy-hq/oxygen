@@ -14,8 +14,8 @@ use serde_json::Value;
 use super::outcome::{Watched, watch};
 use super::{PREVIEW_AIRWAY_SAMPLE_KIND, RUN_KIND, SampleOptions, deadline, max_secs, remaining};
 use crate::airhouse_ports::WorkspaceAirhouse;
+use crate::ports::PreviewContexts;
 use agentic_connector::preview_airhouse::PreviewAirhousePorts;
-use oxy_workspace_runtime::preview_ctx::PreviewPlatformContext;
 
 /// Runs a `preview_airway_sample` task. Registered on every driver by
 /// `oxy-server`'s `drivers::driver_tasks`, with the airway driver port the
@@ -24,8 +24,8 @@ use oxy_workspace_runtime::preview_ctx::PreviewPlatformContext;
 pub struct PreviewAirwaySampleExecutor {
     pub db: DatabaseConnection,
     pub airhouse: Arc<dyn PreviewAirhousePorts>,
-    /// The host ports the preview platform's context is built with.
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// Opens the preview's platform (domain S3-7, wired by `oxy-server`).
+    pub contexts: Arc<dyn PreviewContexts>,
     /// The airway driver port: `AirwayRuns::preview_sample`, on the preview's
     /// own platform.
     pub airway: Arc<dyn AirwayRuns>,
@@ -35,13 +35,13 @@ impl PreviewAirwaySampleExecutor {
     /// On the workspace's own Airhouse.
     pub fn airhouse(
         db: DatabaseConnection,
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+        contexts: Arc<dyn PreviewContexts>,
         airway: Arc<dyn AirwayRuns>,
     ) -> Self {
         Self {
             db,
-            airhouse: WorkspaceAirhouse::shared(),
-            host,
+            airhouse: WorkspaceAirhouse::shared(Arc::clone(&contexts)),
+            contexts,
             airway,
         }
     }
@@ -58,15 +58,11 @@ impl TaskExecutor for PreviewAirwaySampleExecutor {
             .filter(|r| r.kind == RUN_KIND)
             .ok_or_else(|| format!("preview sample {run_id} has no workspace_preview_runs row"))?;
         let options = SampleOptions::from_json(&row.options)?;
-        let platform = PreviewPlatformContext::new_with(
-            &self.db,
-            &row,
-            Arc::clone(&self.airhouse),
-            &self.host,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-        let platform = Arc::new(platform);
+        let platform = self
+            .contexts
+            .open(&self.db, &row, Arc::clone(&self.airhouse))
+            .await
+            .map_err(|e| e.to_string())?;
         let sample = PreviewSampleRequest {
             preview_key: row.preview_key.clone(),
             window: options.window.map(|w| SampleWindow {
@@ -74,9 +70,9 @@ impl TaskExecutor for PreviewAirwaySampleExecutor {
                 to: w.to,
             }),
             resources: options.resources.clone(),
-            sandbox: platform.sample().and_then(|s| s.sandbox()).cloned(),
+            sandbox: platform.sample_sandbox(),
         };
-        let as_platform: Arc<dyn PlatformContext> = platform.clone();
+        let as_platform: Arc<dyn PlatformContext> = platform.platform();
         let target = row.target_ref.clone().unwrap_or_default();
         let started = self
             .airway
@@ -86,7 +82,7 @@ impl TaskExecutor for PreviewAirwaySampleExecutor {
             Ok(inner) => inner,
             // The platform's own words when it refused the destination: the
             // pipeline port could only answer "none".
-            Err(e) => return Err(platform.sample().and_then(|s| s.refusal()).unwrap_or(e)),
+            Err(e) => return Err(platform.sample_refusal().unwrap_or(e)),
         };
         let watched = Watched {
             db: self.db.clone(),

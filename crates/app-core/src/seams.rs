@@ -645,16 +645,16 @@ pub const HEALTH_TASK_KINDS: [&str; 1] = ["health_eval_workspace"];
 /// nobody would be told.
 pub const ANOMALY_TASK_KINDS: [&str; 1] = ["anomaly_notify"];
 
-/// The `TaskSpec::Custom` kinds workspace previews queue: the change check
-/// (queued by the compile worker through `previews::queue`), the TTL schema
-/// drop and the transform compare. Their executors are `oxy-api-previews`'s
-/// since 2026-11-14, handed in through [`SurfaceSeams::tasks`]; a test there
-/// holds its constants to these strings. The Airway sample
-/// (`preview_airway_sample`, queued by the run queue's step) is not listed
-/// since depth agentic-4 B4: its executor starts on the airway driver port, so
-/// `oxy-server` registers it on every driver itself.
-pub const PREVIEW_TASK_KINDS: [&str; 3] =
-    ["preview_analyze", "preview_schema_drop", "preview_compare"];
+/// The `TaskSpec::Custom` kind workspace previews queue through the seams:
+/// the TTL schema drop. Its executor is `oxy-api-previews`'s since 2026-11-14,
+/// handed in through [`SurfaceSeams::tasks`]; a test there holds its constant
+/// to this string. Not listed: the Airway sample (`preview_airway_sample`,
+/// since depth agentic-4 B4: it starts on the airway driver port), and the
+/// change check (`preview_analyze`) and the transform compare
+/// (`preview_compare`, both since domain S3-7: they read the workspace's
+/// Airhouse through the previews' context port). A seam can carry neither, so
+/// `oxy-server` registers those on every driver itself.
+pub const PREVIEW_TASK_KINDS: [&str; 1] = ["preview_schema_drop"];
 
 /// The background job a serve process needs for previews: the TTL sweep that
 /// queues schema drops and compares (`oxy-api-previews`, 2026-11-14).

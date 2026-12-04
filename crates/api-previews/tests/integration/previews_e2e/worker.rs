@@ -55,8 +55,8 @@ pub(super) async fn start(fx: &Fx) -> Worker {
     let ws = fx.ws;
     let resolver = PreviewRunResolver::shared(
         &db,
-        oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
-        &crate::runtime_host(),
+        oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(crate::contexts()),
+        crate::contexts(),
         agentic_runtime::state::RunObservers::none(),
     );
     let mut registry = CustomTaskRegistry::new();
@@ -65,6 +65,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
         Arc::new(PreviewAnalyzeExecutor::airhouse(
             db.clone(),
             std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+            crate::contexts(),
         )),
     );
     let registry = Arc::new(registry);

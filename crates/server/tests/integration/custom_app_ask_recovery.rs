@@ -64,7 +64,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
         oxy_api_previews::preview_runtime::PreviewRunResolver::shared(
             db,
             crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
-            &host,
+            oxy_server::surface_contexts::previews::PreviewContextsAdapter::port(host.clone()),
             agentic_runtime::state::RunObservers::none(),
         ),
         &host,
@@ -278,7 +278,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
             oxy_api_previews::preview_runtime::PreviewRunResolver::shared(
                 &t.db,
                 crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
-                &HOST,
+                oxy_server::surface_contexts::previews::PreviewContextsAdapter::port(HOST.clone()),
                 agentic_runtime::state::RunObservers::none(),
             ),
             &HOST,

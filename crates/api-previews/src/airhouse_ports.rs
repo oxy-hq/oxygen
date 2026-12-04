@@ -28,18 +28,23 @@ use oxy_previews::ddl::SchemaCreator;
 use oxy_previews::ddl_airhouse::AirhousePreviewDdl;
 use oxy_previews::registry::{self, RegistryError};
 use oxy_previews::sources::SourceRequestError;
-use oxy_workspace_runtime::preview_airhouse::AirhouseBackend;
 use sea_orm::DatabaseConnection;
+
+use crate::ports::PreviewContexts;
 use uuid::Uuid;
 
 /// The workspace's Airhouse: preview credentials from the token broker,
-/// schemas created on a system Writer (`ddl_airhouse`).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct WorkspaceAirhouse;
+/// schemas created on a system Writer (`ddl_airhouse`). Its batches' backend
+/// (the runtime's pooled preview connections) comes through `contexts`, which
+/// `oxy-server` wires (domain S3-7).
+#[derive(Clone)]
+pub struct WorkspaceAirhouse {
+    contexts: Arc<dyn PreviewContexts>,
+}
 
 impl WorkspaceAirhouse {
-    pub fn shared() -> Arc<dyn PreviewAirhousePorts> {
-        Arc::new(Self)
+    pub fn shared(contexts: Arc<dyn PreviewContexts>) -> Arc<dyn PreviewAirhousePorts> {
+        Arc::new(Self { contexts })
     }
 }
 
@@ -116,13 +121,7 @@ impl PreviewAirhousePorts for WorkspaceAirhouse {
         workspace_id: Uuid,
         ns: &PreviewNamespace,
     ) -> Arc<dyn PreviewAirhouseBackend> {
-        Arc::new(AirhouseBackend::new(
-            workspace_id,
-            ns.clone(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-        ))
+        self.contexts.airhouse_backend(workspace_id, ns)
     }
 
     fn schemas(&self, workspace_id: Uuid, ns: &PreviewNamespace) -> Arc<dyn PreviewSchemas> {
