@@ -804,6 +804,7 @@ pub fn public_routes(state: CustomAppsState) -> Router {
 pub fn admin_sections(state: CustomAppsState) -> Vec<oxy_app_core::seams::AdminSection> {
     vec![oxy_app_core::seams::AdminSection {
         capability: oxy_authz::Action::PlatformApps,
+        reach: oxy_app_core::seams::SectionReach::PerOrg,
         routes: admin_routes(state).with_state(()),
         decls: vec![],
     }]

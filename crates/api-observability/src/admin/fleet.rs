@@ -20,8 +20,9 @@ use crate::ObservabilityState;
 use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
+use oxy_app_core::admin_db::connect;
 use oxy_app_core::admin_db::db_err;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -32,7 +33,7 @@ use super::cost_to_serve::{
     self, BYTES_PER_GB_DECIMAL, Basis, PriorMissing, PriorReads, TrafficRead, Window,
     accumulate_cost, cost_to_serve,
 };
-use super::{WindowQuery, connect_fleet, rates, storage_rollup};
+use super::{WindowQuery, rates, storage_rollup};
 
 /// One org's row.
 ///
@@ -303,28 +304,28 @@ fn storage_or_unread(
 
 async fn fleet(
     State(state): State<ObservabilityState>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<WindowQuery>,
 ) -> Result<Json<Fleet>, Response> {
     let days = q.days();
     let window = days.max(0) as u32;
-    let (db, scope) = connect_fleet(&actor).await?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let apps_measured = state.measured();
 
     // A bounded grant that reaches no org sees an empty list, and no statement
     // runs: an empty `IN ()` would either fail to parse or, read the other way,
     // match every org — which is the opposite of what the fence is for.
-    if scope.as_deref().is_some_and(<[Uuid]>::is_empty) {
+    if scope.orgs().is_some_and(<[Uuid]>::is_empty) {
         return Ok(Json(Fleet::empty(window, apps_measured)));
     }
 
-    let orgs = visible_orgs(&db, scope.as_deref()).await.map_err(db_err)?;
+    let orgs = visible_orgs(&db, scope.orgs()).await.map_err(db_err)?;
     let org_ids: Vec<Uuid> = orgs.iter().map(|o| o.id).collect();
     let fleet_bill = rates::fleet_cost_usd_month();
     let reader = Reader {
         state: &state,
         db: &db,
-        scope: scope.as_deref(),
+        scope: scope.orgs(),
         org_ids: &org_ids,
         org_keys: org_ids.iter().map(Uuid::to_string).collect(),
         days,

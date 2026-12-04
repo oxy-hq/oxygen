@@ -49,7 +49,7 @@
 //! `.airway.yml`. A two-org operator could enumerate every tenant's airway
 //! pipelines through it, which is strictly more than `get_config` ever
 //! returned. So [`preview_policy`] resolves the caller's reach with the same
-//! `scope_org_filter` `get_config` uses and hands it to
+//! reach (`AdminScope::org_vec`) `get_config` uses and hands it to
 //! [`super::preview_scan::scan_pipelines`].
 //!
 //! **The withheld portion is reported as a count, never dropped.** A bounded
@@ -85,12 +85,10 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-
 use super::KNOWN_SOURCE_KINDS;
 use super::preview_scan::scan_pipelines;
 use oxy_app_core::admin_db::{connect, db_err, error_body};
-use oxy_server_authz::staff::org_filter::scope_org_filter;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 #[derive(Debug, Deserialize)]
 pub struct PreviewQuery {
@@ -196,7 +194,7 @@ pub struct UnevaluatedPipeline {
 /// compiled rows win over the working copy, and why the scan is fenced to the
 /// caller's platform scope.
 pub async fn preview_policy(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(source_kind): Path<String>,
     Query(query): Query<PreviewQuery>,
 ) -> Result<Json<PolicyPreviewResponse>, Response> {
@@ -226,18 +224,15 @@ pub async fn preview_policy(
     })?;
 
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    // The same LENIENT read-path filter `get_config` takes, from the module
-    // that owns the rule — not a second spelling of it. `Err` collapsing to
-    // "don't filter" is deliberate and is argued there: a read prefers showing
-    // rows to presenting an empty console as the truth, while this surface's
-    // writes fail closed.
-    let scope = scope_org_filter(&db, &actor).await;
+    // The same reach `get_config` takes: resolved once at the staff gate, which
+    // refuses an unreadable grant, so no lenient fallback is needed here.
+    let reach = scope.org_vec();
     let scan = scan_pipelines(
         &db,
         &source_kind,
         admission.contract_policy,
         admission.environment,
-        scope.as_deref(),
+        reach.as_deref(),
     )
     .await
     .map_err(db_err)?;

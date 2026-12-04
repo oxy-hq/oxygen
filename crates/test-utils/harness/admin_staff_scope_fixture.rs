@@ -105,6 +105,17 @@ pub fn as_actor(user: &AuthenticatedUser) -> AuthenticatedUserExtractor {
     AuthenticatedUserExtractor(user.clone())
 }
 
+/// The reach the staff gate records for `user` (`AdminScope`), for a test that calls a
+/// handler directly rather than through the door.
+pub async fn scope_of(
+    db: &DatabaseConnection,
+    user: &AuthenticatedUser,
+) -> oxy_server_authz::staff::admin_scope::AdminScope {
+    oxy_server_authz::staff::admin_scope::AdminScope::resolve(db, user)
+        .await
+        .expect("the grant is readable in a test")
+}
+
 pub async fn seed_org(db: &DatabaseConnection, tag: &str) -> Uuid {
     let id = Uuid::new_v4();
     organizations::ActiveModel {

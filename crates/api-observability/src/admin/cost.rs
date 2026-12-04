@@ -19,8 +19,9 @@ use crate::ObservabilityState;
 use axum::extract::{Path, Query};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
+use oxy_app_core::admin_db::connect;
 use oxy_app_core::admin_db::db_err;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_usage_report::llm_usage::price;
 use sea_orm::FromQueryResult;
 use serde::Serialize;
@@ -28,7 +29,7 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 
 use super::cost_rollup::{self, BucketModelRow, DayModelRow};
-use super::{WindowQuery, connect_scoped, cost_to_serve};
+use super::{WindowQuery, cost_to_serve};
 
 /// Window totals. Tokens are always real; `cost_usd` covers only the runs
 /// whose model has a rate, and `unpriced_runs` names the rest rather than
@@ -124,17 +125,20 @@ pub(super) fn router() -> Router<ObservabilityState> {
 
 /// One org's spend over the window.
 ///
-/// The staff-scope fence runs first ([`connect_scoped`]): `PlatformOperate` is
+/// The staff-scope fence runs first (`scope.require`): `PlatformOperate` is
 /// held by every Global Admin regardless of bound, so unfenced this would read
 /// another tenant's spend. An out-of-scope org answers **not found**, which is
 /// what a scope boundary looks like everywhere in this console.
 async fn org_cost(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Query(q): Query<WindowQuery>,
 ) -> Result<Json<OrgCost>, Response> {
     let days = q.days();
-    let db = connect_scoped(&actor, org_id).await?;
+    scope
+        .require(org_id)
+        .map_err(axum::response::IntoResponse::into_response)?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let org = load_identity(&db, org_id).await.map_err(db_err)?;
 
     let day_rows = cost_rollup::fetch_days(&db, days, org_id)

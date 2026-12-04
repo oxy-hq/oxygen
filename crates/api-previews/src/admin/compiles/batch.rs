@@ -5,14 +5,12 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::source::{CompileVia, enqueue_main};
 use super::{BATCH_MAX_IDS, connect, error_body, promote_one};
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 // POST /admin/compiles/batch/run — enqueue a compile per workspace
 
@@ -41,7 +39,7 @@ pub struct BatchRunResponse {
 /// the rest of the batch.
 pub async fn batch_run_compile(
     State(compile): State<oxy_compile::CompileHost>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Json(req): Json<BatchRunRequest>,
 ) -> Result<Json<BatchRunResponse>, Response> {
     if req.workspace_ids.len() > BATCH_MAX_IDS {
@@ -72,7 +70,7 @@ pub async fn batch_run_compile(
             db: &db,
             host: &compile,
         };
-        let row = match run_one_compile(via, &actor, workspace_id, req.promote).await {
+        let row = match run_one_compile(via, &scope, workspace_id, req.promote).await {
             Ok(task_id) => {
                 enqueued += 1;
                 BatchRunResultRow {
@@ -102,12 +100,13 @@ pub async fn batch_run_compile(
 /// missing one does, so a batch cannot be used to probe the workspace directory.
 async fn run_one_compile(
     via: CompileVia<'_>,
-    actor: &AuthenticatedUser,
+    scope: &AdminScope,
     workspace_id: Uuid,
     promote: bool,
 ) -> Result<String, String> {
     let db = via.db;
-    scope::deny_out_of_scope_for_workspace(db, actor, workspace_id)
+    scope
+        .require_workspace(db, workspace_id)
         .await
         .map_err(|status| match status {
             StatusCode::NOT_FOUND => format!("workspace {workspace_id} not found"),
@@ -146,7 +145,7 @@ pub struct BatchPromoteResponse {
 /// (not found, not promotable, DB error) is captured in its result row without
 /// aborting the rest of the batch.
 pub async fn batch_promote(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Json(req): Json<BatchPromoteRequest>,
 ) -> Result<Json<BatchPromoteResponse>, Response> {
     if req.revision_ids.len() > BATCH_MAX_IDS {
@@ -172,7 +171,7 @@ pub async fn batch_promote(
     let mut results = Vec::with_capacity(revision_ids.len());
     let mut promoted = 0usize;
     for revision_id in revision_ids {
-        let row = match promote_one(&db, &actor, revision_id).await {
+        let row = match promote_one(&db, &scope, revision_id).await {
             Ok(workspace_id) => {
                 promoted += 1;
                 BatchPromoteResultRow {

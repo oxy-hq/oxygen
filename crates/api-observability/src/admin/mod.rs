@@ -29,8 +29,9 @@
 //! **The staff-scope fence runs before the read.** `PlatformOperate` is held
 //! by every Global Admin *regardless of bound*, so an unfenced read answers
 //! another tenant's spend to an org-scoped App Operator. The fence is
-//! `oxy_server_authz::staff::scope`'s, never re-decided here — the one rule
-//! authz has. An out-of-scope org answers **not found**, which is what a scope
+//! `oxy_server_authz::staff::admin_scope::AdminScope`'s (resolved once at the
+//! staff gate, which also fences `{org_id}` in the path), never re-decided here —
+//! each handler still states it with `scope.require(org_id)`. An out-of-scope org answers **not found**, which is what a scope
 //! boundary looks like throughout this console.
 //!
 //! **"Not measured" is a third outcome.** Cost comes from Postgres and is
@@ -56,15 +57,13 @@ mod storage_rollup;
 use crate::ObservabilityState;
 use axum::Router;
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use oxy_app_core::admin_db::{connect, error_body};
+use axum::response::Response;
+use oxy_app_core::admin_db::error_body;
 use oxy_app_core::seams::AdminSection;
-use oxy_auth::AuthenticatedUser;
 use oxy_authz::Action;
 use oxy_shared::errors::OxyError;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use serde::Deserialize;
-use uuid::Uuid;
 
 /// The capability that admits a caller.
 ///
@@ -86,6 +85,7 @@ pub const CAPABILITY: Action = Action::PlatformOperate;
 pub fn admin_sections(state: ObservabilityState) -> Vec<AdminSection> {
     vec![AdminSection {
         capability: CAPABILITY,
+        reach: oxy_app_core::seams::SectionReach::PerOrg,
         routes: routes(state).with_state(()),
         decls: route_roles().to_vec(),
     }]
@@ -149,36 +149,6 @@ impl WindowQuery {
     pub(super) fn days(&self) -> i32 {
         self.days.unwrap_or(30).clamp(1, 365)
     }
-}
-
-/// A connection, with this org already checked against the caller's grant.
-///
-/// The fence first, then the read — not the other way around, and never a
-/// hand-rolled role check. An out-of-scope org answers not found.
-pub(super) async fn connect_scoped(
-    actor: &AuthenticatedUser,
-    org_id: Uuid,
-) -> Result<sea_orm::DatabaseConnection, Response> {
-    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, actor, org_id)
-        .await
-        .map_err(IntoResponse::into_response)?;
-    Ok(db)
-}
-
-/// A connection and the caller's org fence for a cross-tenant read.
-///
-/// `None` is an unbounded reader. `Some(orgs)` is a bounded grant, and
-/// `Some(&[])` is a grant that reaches nothing — which the caller must
-/// short-circuit rather than pass to an `IN ()`.
-pub(super) async fn connect_fleet(
-    actor: &AuthenticatedUser,
-) -> Result<(sea_orm::DatabaseConnection, Option<Vec<Uuid>>), Response> {
-    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = oxy_server_authz::staff::scope::list_scope(&db, actor)
-        .await
-        .map_err(IntoResponse::into_response)?;
-    Ok((db, scope))
 }
 
 /// An observability-store failure, as this console reports one.

@@ -27,6 +27,7 @@ pub fn admin_nests(compile: CompileHost) -> Vec<AdminNest> {
     vec![AdminNest {
         prefix: "/compiles",
         capability: Action::PlatformOperate,
+        reach: oxy_app_core::seams::SectionReach::PerOrg,
         routes: compiles::router().with_state::<()>(compile).with_state(()),
         role: RouteRole::FleetOk,
         why: "the compile operator surface reads the revisions tables",

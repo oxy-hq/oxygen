@@ -13,7 +13,7 @@ use uuid::Uuid;
 #[path = "../../../test-utils/harness/admin_staff_scope_fixture.rs"]
 #[allow(dead_code)]
 pub(crate) mod fixture;
-use fixture::{as_actor, reply, world};
+use fixture::{reply, scope_of, world};
 
 /// One run with one LLM call, in `workspace`, as the FSM records it: input on
 /// `llm_start`, none on `llm_end`.
@@ -51,7 +51,7 @@ async fn a_bounded_grants_llm_usage_counts_only_its_own_orgs_runs() {
     llm_run(&w.db, w.ws_orphan).await;
     let query = || Query(UsageQuery::default());
 
-    let usage = reply(llm_usage(as_actor(&w.bounded), query()).await).await;
+    let usage = reply(llm_usage(scope_of(&w.db, &w.bounded).await, query()).await).await;
     assert_eq!(usage.status, StatusCode::OK);
     assert_eq!(
         usage.body["total"]["run_count"], 1,
@@ -66,7 +66,7 @@ async fn a_bounded_grants_llm_usage_counts_only_its_own_orgs_runs() {
     );
 
     for (who, actor) in w.everything_readers() {
-        let usage = reply(llm_usage(as_actor(actor), query()).await).await;
+        let usage = reply(llm_usage(scope_of(&w.db, actor).await, query()).await).await;
         assert_eq!(usage.body["total"]["run_count"], 4, "{who}");
         assert_eq!(usage.column(Some("by_org"), "org_id").len(), 2, "{who}");
     }
@@ -95,7 +95,14 @@ async fn a_react_runs_input_is_the_provider_count() {
         ),
     ];
     seed_run(&w.db, w.ws_a, &events).await;
-    let usage = reply(llm_usage(as_actor(&w.bounded), Query(UsageQuery::default())).await).await;
+    let usage = reply(
+        llm_usage(
+            scope_of(&w.db, &w.bounded).await,
+            Query(UsageQuery::default()),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(usage.status, StatusCode::OK);
     assert_eq!(
         usage.body["total"]["input_tokens"], 340,

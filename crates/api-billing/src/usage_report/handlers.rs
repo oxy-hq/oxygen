@@ -1,11 +1,7 @@
 //! The usage report's console endpoints. Transport only: each one resolves the
 //! caller, calls into the module, and serializes.
 
-use axum::{
-    Json,
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
+use axum::{Json, http::StatusCode, response::Response};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::Scope;
@@ -14,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use oxy_app_core::admin_db::{connect, db_err, error_body};
 use oxy_app_core::emails::usage_report::{DeliveryMode, delivery_mode};
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 use oxy_usage_report::store;
 use oxy_usage_report::view::ReportView;
@@ -52,14 +48,12 @@ pub struct CopySent {
 /// counts for the last completed week. A grant bounded to some orgs sees those
 /// orgs only, with totals and highlights worked out for them. Pure Postgres
 /// read of a stored row (FleetOk).
-pub async fn latest_report(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
-) -> Result<Json<LatestReport>, Response> {
+pub async fn latest_report(scope: AdminScope) -> Result<Json<LatestReport>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = reader_scope(&db, &actor).await?;
+    let reach = reader_scope(&scope);
     let report = store::latest(&db).await.map_err(db_err)?;
     Ok(Json(LatestReport {
-        report: report.map(|r| ReportView::of(&r, &scope)),
+        report: report.map(|r| ReportView::of(&r, &reach)),
     }))
 }
 
@@ -91,12 +85,13 @@ pub async fn set_email_preference(
 /// where the deployment does not send mail.
 pub async fn send_to_me(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
 ) -> Result<Json<CopySent>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let to = address(&actor)?.to_string();
-    let scope = reader_scope(&db, &actor).await?;
+    let reach = reader_scope(&scope);
     let console = oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url();
-    let mode = delivery::send_copy(&db, &to, &scope, console.as_deref())
+    let mode = delivery::send_copy(&db, &to, &reach, console.as_deref())
         .await
         .map_err(copy_error)?;
     let outcome = match mode {
@@ -118,19 +113,14 @@ async fn preference_of(
     })
 }
 
-/// Where the caller's grant reaches, read through the console's one scope
-/// door. An unreadable grant is a 500 there, never "sees everything".
-async fn reader_scope(
-    db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
-) -> Result<Scope, Response> {
-    let reach = scope::list_scope(db, actor)
-        .await
-        .map_err(IntoResponse::into_response)?;
-    Ok(match reach {
+/// Where the caller's grant reaches, as resolved once at the staff gate. An
+/// unreadable grant never gets this far (the extractor answers 500), so it
+/// cannot read as "sees everything".
+fn reader_scope(scope: &AdminScope) -> Scope {
+    match scope.org_vec() {
         None => Scope::All,
         Some(orgs) => Scope::Orgs(orgs),
-    })
+    }
 }
 
 fn address(actor: &AuthenticatedUser) -> Result<&str, Response> {

@@ -33,7 +33,7 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -126,7 +126,7 @@ pub async fn create_org(
     {
         // `load_platform_facts` returns `None` ONLY on a DbErr — `Ok(None)` (a real
         // non-staff caller) still yields `Some(facts)`. So an unreadable grant must be a
-        // 500, not a 403: the same rule `deny_out_of_scope` and `split_by_scope` settled
+        // 500, not a 403: the same rule `AdminScope` and `split_by_scope` settled
         // in this change. Answering "you don't have permission" to a database blip is
         // both wrong and unactionable, and two call sites disagreeing about it is the
         // drift the helper split was meant to end.
@@ -439,12 +439,13 @@ pub struct TransferOwnershipBody {
 /// bounded grant now lists the orgs it names; the filter sits ahead of the paging, so
 /// pages are full and `rel="next"` is exact.
 pub async fn list_orgs_meta(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     OriginalUri(uri): OriginalUri,
     Query(q): Query<ListMetaQuery>,
 ) -> Result<Paged<AdminOrgMeta>, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
-    let reach = scope::list_scope(&db, &actor).await?;
+    let reach = scope.org_vec();
     let page = q.page.unwrap_or(0);
     // CLAMPED AT BOTH ENDS. `?page_size=0` past a top-only clamp is an infinite
     // pagination loop, not an empty page: the offset stays 0 on every page while
@@ -511,12 +512,13 @@ pub async fn list_orgs_meta(
 }
 
 pub async fn get_org_detail(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<AdminOrgDetail>, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
-    // Scope: a bounded grant must not reach this org. See `admin::scope`.
-    scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    // Scope: a bounded grant must not reach this org. See `AdminScope`.
+    scope.require(org_id)?;
     let org = organizations::Entity::find_by_id(org_id)
         .one(&db)
         .await
@@ -561,6 +563,7 @@ pub async fn get_org_detail(
 
 pub async fn rename_org(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<RenameOrgBody>,
 ) -> Result<Json<AdminOrgMeta>, StatusCode> {
@@ -573,8 +576,8 @@ pub async fn rename_org(
     }
 
     let db = establish_connection().await.map_err(internal)?;
-    // Scope: a bounded grant must not reach this org. See `admin::scope`.
-    scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    // Scope: a bounded grant must not reach this org. See `AdminScope`.
+    scope.require(org_id)?;
     let org = organizations::Entity::find_by_id(org_id)
         .one(&db)
         .await
@@ -645,11 +648,12 @@ pub async fn rename_org(
 
 pub async fn delete_org(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
-    // Scope: a bounded grant must not reach this org. See `admin::scope`.
-    scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    // Scope: a bounded grant must not reach this org. See `AdminScope`.
+    scope.require(org_id)?;
     // The OLTP staging branch — a copy of the org's data — before the cascade
     // takes the row that names it. ONLY the branch: tearing down production
     // OLTP from here is not in this change (the delete below can still 409 on
@@ -693,12 +697,13 @@ pub async fn delete_org(
 
 pub async fn transfer_ownership(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<TransferOwnershipBody>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
-    // Scope: a bounded grant must not reach this org. See `admin::scope`.
-    scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    // Scope: a bounded grant must not reach this org. See `AdminScope`.
+    scope.require(org_id)?;
     organizations::Entity::find_by_id(org_id)
         .one(&db)
         .await

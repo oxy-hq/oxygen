@@ -23,21 +23,13 @@
 
 use axum::http::StatusCode;
 use axum::response::Response;
-use oxy_auth::types::AuthenticatedUser;
 use sea_orm::{DatabaseBackend, DatabaseConnection, FromQueryResult, Statement, Value};
 use uuid::Uuid;
 
 use super::internal_jobs::not_found_row;
 use oxy_app_core::admin_db::{db_err, error_body};
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_server_authz::staff::scope;
-
-/// The caller's listing scope, as this surface's error type.
-pub(super) async fn listing_scope(
-    db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
-) -> Result<Option<Vec<Uuid>>, Response> {
-    scope::list_scope(db, actor).await.map_err(unreadable)
-}
 
 /// ` AND <run_col> IN (<runs of the grant's orgs>)` for a bounded grant; empty for an
 /// unbounded one. For the queue queries that do not already join `workspaces` — the
@@ -71,7 +63,7 @@ struct TaskOrgRow {
 /// bounded grant cannot probe the queue for another tenant's task ids.
 pub(super) async fn deny_out_of_scope_task(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    scope: &AdminScope,
     task_id: &str,
 ) -> Result<(), Response> {
     let task = TaskOrgRow::find_by_statement(Statement::from_sql_and_values(
@@ -87,8 +79,8 @@ pub(super) async fn deny_out_of_scope_task(
     .await
     .map_err(db_err)?
     .ok_or_else(not_found_row)?;
-    scope::deny_out_of_scope_opt(db, actor, task.org_id)
-        .await
+    scope
+        .require_opt(task.org_id)
         .map_err(|status| match status {
             StatusCode::NOT_FOUND => not_found_row(),
             _ => unreadable(status),
@@ -96,16 +88,11 @@ pub(super) async fn deny_out_of_scope_task(
 }
 
 /// Refuse a fleet-wide action for a bounded grant.
-pub(super) async fn deny_out_of_scope_fleet(
-    db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
-) -> Result<(), Response> {
-    scope::deny_out_of_scope_platform(db, actor)
-        .await
-        .map_err(|status| match status {
-            StatusCode::NOT_FOUND => error_body(status, "not_found", None),
-            _ => unreadable(status),
-        })
+pub(super) fn deny_out_of_scope_fleet(scope: &AdminScope) -> Result<(), Response> {
+    scope.require_platform().map_err(|status| match status {
+        StatusCode::NOT_FOUND => error_body(status, "not_found", None),
+        _ => unreadable(status),
+    })
 }
 
 fn unreadable(status: StatusCode) -> Response {

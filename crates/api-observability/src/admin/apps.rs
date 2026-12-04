@@ -18,15 +18,16 @@ use crate::ObservabilityState;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
+use oxy_app_core::admin_db::connect;
 use oxy_app_core::admin_db::db_err;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_observability::types::OrgAppTraffic;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::Serialize;
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use super::{WindowQuery, connect_scoped};
+use super::WindowQuery;
 
 /// Totals and the latency tail. Latency is milliseconds as `f64` because these
 /// are interpolated quantiles — a p95 over an even sample is not one of the
@@ -183,12 +184,15 @@ async fn app_names(
 
 async fn org_apps(
     State(state): State<ObservabilityState>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Query(q): Query<WindowQuery>,
 ) -> Result<Json<OrgApps>, Response> {
     let days = q.days();
-    let db = connect_scoped(&actor, org_id).await?;
+    scope
+        .require(org_id)
+        .map_err(axum::response::IntoResponse::into_response)?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
 
     // No store configured: say so rather than reporting a quiet org.
     let Some(store) = state.store() else {

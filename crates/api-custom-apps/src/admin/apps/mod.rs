@@ -88,6 +88,8 @@ use crate::CustomAppsState;
 
 /// The one guard stack of the custom-app admin surface, innermost first:
 ///
+/// 0. `admin_scope::fence_path_ids` — an `{org_id}` / `{workspace_id}` outside the
+///    grant answers 404, as on the `/admin` console.
 /// 1. `block_admin_while_acting` — refused while a staff operator is acting as
 ///    a tenant; you cannot wield staff powers and wear a customer's identity.
 /// 2. `app_scope_guard::enforce_app_scope` — which apps this grant may touch,
@@ -109,6 +111,12 @@ where
     S: Clone + Send + Sync + 'static,
 {
     routes
+        // An `{org_id}` outside the grant (`storage/meter/{org_id}`) is a 404 before the
+        // handler, from the reach the door recorded (`AdminScope`).
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            oxy_server_authz::staff::admin_scope::fence_path_ids,
+        ))
         .layer(middleware::from_fn_with_state(
             platform.clone(),
             block_admin_while_acting,

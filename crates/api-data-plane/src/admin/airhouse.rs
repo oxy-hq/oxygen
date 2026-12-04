@@ -10,7 +10,7 @@
 //! lets a `global_admin` bounded to two orgs act on every workspace on the
 //! deployment.
 //!
-//! **`deny_out_of_scope_opt`, not `deny_out_of_scope`.** An Airhouse tenant is
+//! **`AdminScope::require_opt`, not `require`.** An Airhouse tenant is
 //! keyed by workspace, and a workspace's `org_id` is nullable. `if let
 //! Some(org) = ws.org_id { deny(..) }` is the obvious spelling and the wrong
 //! one — the `None` arm is not a check that passes, it is no check at all. The
@@ -30,7 +30,7 @@ use uuid::Uuid;
 /// service-account rotation. Out of the `airhouse` crate in crate-depth B2.
 pub mod inner;
 
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub fn router<S>() -> Router<S>
 where
@@ -84,20 +84,20 @@ async fn workspace_org(
 /// throwing most of them away.
 pub async fn list_fleet(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
 ) -> Result<Json<inner::AirhouseFleet>, StatusCode> {
-    let db = conn().await?;
-    let scope = oxy_server_authz::staff::org_filter::scope_org_filter(&db, &user).await;
-    inner::list_fleet(&user, scope.as_deref()).await
+    let org_scope = scope.org_vec();
+    inner::list_fleet(&user, org_scope.as_deref()).await
 }
 
 /// Filtered like [`list_fleet`]: a bounded operator gets their own orgs'
 /// tenants, and totals over those. Read-only, so nothing is audited.
 pub async fn stats(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
 ) -> Result<Json<inner::AirhouseStats>, StatusCode> {
-    let db = conn().await?;
-    let scope = oxy_server_authz::staff::org_filter::scope_org_filter(&db, &user).await;
-    inner::stats(&user, scope.as_deref()).await
+    let org_scope = scope.org_vec();
+    inner::stats(&user, org_scope.as_deref()).await
 }
 
 /// Audited, like every other staff mutation on this console.
@@ -108,13 +108,12 @@ pub async fn stats(
 /// `/admin/audit` is where an operator goes to find out who did it.
 pub async fn provision(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<inner::AirhouseFleetRow>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
     let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
-    scope::deny_out_of_scope_opt(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
 
     let out = inner::provision(
         AuthenticatedUserExtractor(user.user.clone()),
@@ -172,13 +171,12 @@ pub async fn provision(
 /// operator to read `/admin/audit` needs to know.
 pub async fn rotate_sa(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<inner::RotatedSa>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
     let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
-    scope::deny_out_of_scope_opt(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
 
     let out = inner::rotate_service_account(
         AuthenticatedUserExtractor(user.user.clone()),

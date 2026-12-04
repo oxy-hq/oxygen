@@ -215,12 +215,16 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: oxy_authz::Action::PlatformOrgs,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             // Lifted into the console's tree: the section needs no router state.
             routes: admin_routes().with_state(()),
             decls: vec![],
         },
         AdminSection {
             capability: oxy_authz::Action::PlatformPartners,
+            // A partnership relates two orgs and the registry spans every one, so a
+            // bounded grant gets no access (ruled 2026-10-03).
+            reach: oxy_app_core::seams::SectionReach::PlatformWide,
             routes: admin_partner_routes().with_state(()),
             decls: vec![],
         },

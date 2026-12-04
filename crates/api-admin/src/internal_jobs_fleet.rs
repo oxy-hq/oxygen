@@ -5,14 +5,15 @@
 //! Split out of `internal_jobs.rs` by responsibility; the routes are mounted there.
 
 use axum::Json;
+use axum::http::StatusCode;
 use axum::response::Response;
 use chrono::{DateTime, FixedOffset};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::Serialize;
 
-use super::internal_jobs_reach::{deny_out_of_scope_fleet, listing_scope, run_scope_clause};
+use super::internal_jobs_reach::{deny_out_of_scope_fleet, run_scope_clause};
 use oxy_app_core::admin_db::{connect, db_err};
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 // Worker fleet
 
@@ -36,17 +37,14 @@ struct WorkerRow {
     inflight_count: i64,
 }
 
-pub async fn list_workers(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
-) -> Result<Json<WorkersResponse>, Response> {
+pub async fn list_workers(scope: AdminScope) -> Result<Json<WorkersResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = listing_scope(&db, &actor).await?;
     // Aggregate by worker_id over rows the worker has touched in the last
     // 24h or that are still claimed. Inflight = currently `claimed` by them.
     // A bounded grant sees the workers that touched ITS orgs' tasks, counted
     // over those tasks only — not the fleet's whole in-flight load.
     let mut values: Vec<sea_orm::Value> = Vec::new();
-    let in_scope = run_scope_clause("run_id", scope.as_deref(), &mut values);
+    let in_scope = run_scope_clause("run_id", scope.orgs(), &mut values);
     let rows = WorkerRow::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         format!(
@@ -91,8 +89,13 @@ pub struct ScheduledJobDto {
     pub trigger_path: Option<&'static str>,
 }
 
-pub(super) async fn list_scheduled() -> Json<Vec<ScheduledJobDto>> {
-    Json(scheduled_jobs())
+/// The registry names the platform's own loops, not any tenant's: ruled
+/// platform-wide (2026-10-03, `roles-and-authorization.md`), so a bounded grant is refused.
+pub(super) async fn list_scheduled(
+    scope: AdminScope,
+) -> Result<Json<Vec<ScheduledJobDto>>, StatusCode> {
+    scope.require_platform()?;
+    Ok(Json(scheduled_jobs()))
 }
 
 /// Static registry — wiring real `last_known_run_at` is future work; for
@@ -144,10 +147,10 @@ pub struct RunReaperResponse {
 
 pub async fn run_reaper(
     axum::extract::State(observers): axum::extract::State<agentic_runtime::state::RunObservers>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
 ) -> Result<Json<RunReaperResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    deny_out_of_scope_fleet(&db, &actor).await?;
+    deny_out_of_scope_fleet(&scope)?;
     let dead_letter = agentic_runtime::crud::DeadLetterPorts::new(
         std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
         observers,
@@ -167,11 +170,9 @@ pub struct RunRetentionResponse {
 /// Manually sweep old terminal task-queue rows using the same retention
 /// windows the periodic loop uses (read from the environment). Lets an
 /// operator reclaim space immediately instead of waiting for the next cycle.
-pub async fn run_retention(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
-) -> Result<Json<RunRetentionResponse>, Response> {
+pub async fn run_retention(scope: AdminScope) -> Result<Json<RunRetentionResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    deny_out_of_scope_fleet(&db, &actor).await?;
+    deny_out_of_scope_fleet(&scope)?;
     let cfg = agentic_runtime::background::RetentionConfig::from_env();
     // Retention deletes terminal queue rows; it ends no run, so nobody is told.
     let dead_letter = agentic_runtime::crud::DeadLetterPorts::new(

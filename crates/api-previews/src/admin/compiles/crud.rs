@@ -6,14 +6,13 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use chrono::{DateTime, Utc};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::source::{self, CompileSource};
-use super::{PromoteError, connect, db_err, error_body, listing_scope, promote_one};
-use oxy_server_authz::staff::scope;
+use super::{PromoteError, connect, db_err, error_body, promote_one};
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 // GET /admin/compiles
 
@@ -61,16 +60,15 @@ pub struct ListResponse {
 }
 
 pub async fn list_compiles(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<ListResponse>, Response> {
     let db = connect().await?;
-    let reach = listing_scope(&db, &actor).await?;
     let limit = query.limit.unwrap_or(50).clamp(1, 200);
 
     let mut find =
         entity::revisions::Entity::find().order_by_desc(entity::revisions::Column::StartedAt);
-    if let Some(orgs) = reach {
+    if let Some(orgs) = scope.org_vec() {
         // The caller's grant scope, as the same subquery shape the `org_id`
         // filter below uses — in the query, so `limit` applies to what the
         // caller may see. A workspace with no org is in no bounded grant.
@@ -187,7 +185,7 @@ pub struct CompileDetail {
 }
 
 pub async fn get_compile(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(revision_id): Path<Uuid>,
 ) -> Result<Json<CompileDetail>, Response> {
     let db = connect().await?;
@@ -205,7 +203,8 @@ pub async fn get_compile(
         .ok_or_else(not_found)?;
     // A revision outside the caller's grant answers exactly what a missing one
     // does — same status, same body — so ids cannot be probed.
-    scope::deny_out_of_scope_for_workspace(&db, &actor, row.workspace_id)
+    scope
+        .require_workspace(&db, row.workspace_id)
         .await
         .map_err(|status| match status {
             StatusCode::NOT_FOUND => not_found(),
@@ -312,7 +311,7 @@ pub struct RunCompileResponse {
 
 pub async fn run_compile_now(
     State(compile): State<oxy_compile::CompileHost>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Json(req): Json<RunCompileRequest>,
 ) -> Result<Json<RunCompileResponse>, Response> {
     let db = connect().await?;
@@ -321,7 +320,8 @@ pub async fn run_compile_now(
     // the worker will fail with a confusing FK violation when it
     // tries to insert the revisions row. The same read is the scope fence: a
     // workspace outside the caller's grant answers the 404 a missing one does.
-    scope::deny_out_of_scope_for_workspace(&db, &actor, req.workspace_id)
+    scope
+        .require_workspace(&db, req.workspace_id)
         .await
         .map_err(|status| match status {
             StatusCode::NOT_FOUND => error_body(
@@ -369,11 +369,11 @@ pub struct PromoteResponse {
 /// (`ready`/`main`); its rows are retained until the retention window, so any
 /// revision still in the timeline is promotable.
 pub async fn promote_to_revision(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(revision_id): Path<Uuid>,
 ) -> Result<Json<PromoteResponse>, Response> {
     let db = connect().await?;
-    match promote_one(&db, &actor, revision_id).await {
+    match promote_one(&db, &scope, revision_id).await {
         Ok(workspace_id) => Ok(Json(PromoteResponse {
             revision_id,
             workspace_id,

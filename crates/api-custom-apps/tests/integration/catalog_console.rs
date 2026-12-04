@@ -12,6 +12,7 @@ use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_server::dev::seed::fixture as seed;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -37,6 +38,13 @@ async fn catalog() -> Catalog {
     Catalog { db, staff, app }
 }
 
+/// The reach the staff gate records for `user`, for a handler called directly.
+async fn scope_of(db: &DatabaseConnection, user: &AuthenticatedUser) -> AdminScope {
+    AdminScope::resolve(db, user)
+        .await
+        .expect("the grant is readable in a test")
+}
+
 fn actor(user: &AuthenticatedUser) -> RequestActor {
     RequestActor::session(user.clone())
 }
@@ -50,7 +58,7 @@ async fn installs_of(db: &DatabaseConnection, app_id: Uuid) -> Vec<apps::Model> 
 async fn install_into(c: &Catalog, org_id: Uuid) -> Result<Uuid, StatusCode> {
     install_into_org(
         RefuseSandboxAgent,
-        actor(&c.staff),
+        (scope_of(&c.db, &c.staff).await, actor(&c.staff)),
         None,
         Path(c.app.id),
         Json(InstallBody { org_id }),
@@ -71,7 +79,7 @@ async fn the_catalog_lists_apps_with_their_installs_and_missing_orgs() {
     install_into(&c, installed.id).await.expect("install");
     set_default_flag(&c.db, c.app.id).await;
 
-    let Json(entries) = list_catalog(actor(&c.staff))
+    let Json(entries) = list_catalog(scope_of(&c.db, &c.staff).await)
         .await
         .expect("list the catalog");
     let entry = entries
@@ -121,7 +129,7 @@ async fn default_on_installs_everywhere() {
     seed_workspace(&c.db, org.id).await;
     let (status, Json(entry)) = set_default(
         RefuseSandboxAgent,
-        actor(&c.staff),
+        (scope_of(&c.db, &c.staff).await, actor(&c.staff)),
         None,
         Path(c.app.id),
         Json(DefaultBody { default: true }),
@@ -151,7 +159,7 @@ async fn default_on_is_refused_to_a_grant_that_does_not_reach_every_org() {
     let operator = scoped_operator(&c.db, &[c.app.org_id]).await;
     let refused = set_default(
         RefuseSandboxAgent,
-        actor(&operator),
+        (scope_of(&c.db, &operator).await, actor(&operator)),
         None,
         Path(c.app.id),
         Json(DefaultBody { default: true }),
@@ -200,7 +208,7 @@ async fn refresh_answers_the_installs_state() {
     let id = install_into(&c, org.id).await.expect("install");
     let Json(row) = refresh_install(
         RefuseSandboxAgent,
-        actor(&c.staff),
+        scope_of(&c.db, &c.staff).await,
         None,
         Path((c.app.id, id)),
     )
@@ -209,7 +217,7 @@ async fn refresh_answers_the_installs_state() {
     assert_eq!(row.store, "ready");
     let other = refresh_install(
         RefuseSandboxAgent,
-        actor(&c.staff),
+        scope_of(&c.db, &c.staff).await,
         None,
         Path((Uuid::new_v4(), id)),
     )
@@ -226,9 +234,15 @@ async fn retire_removes_every_install_and_unlists() {
         install_into(&c, org.id).await.expect("install");
     }
     set_default_flag(&c.db, c.app.id).await;
-    let status = retire(RefuseSandboxAgent, actor(&c.staff), None, Path(c.app.id))
-        .await
-        .expect("retire");
+    let status = retire(
+        RefuseSandboxAgent,
+        scope_of(&c.db, &c.staff).await,
+        actor(&c.staff),
+        None,
+        Path(c.app.id),
+    )
+    .await
+    .expect("retire");
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert!(installs_of(&c.db, c.app.id).await.is_empty());
     assert!(
@@ -300,7 +314,14 @@ async fn retire_refused_outside_scope() {
     install_into(&c, mine.id).await.expect("install mine");
     install_into(&c, theirs.id).await.expect("install theirs");
     let operator = scoped_operator(&c.db, &[mine.id, c.app.org_id]).await;
-    let refused = retire(RefuseSandboxAgent, actor(&operator), None, Path(c.app.id)).await;
+    let refused = retire(
+        RefuseSandboxAgent,
+        scope_of(&c.db, &operator).await,
+        actor(&operator),
+        None,
+        Path(c.app.id),
+    )
+    .await;
     assert_eq!(refused.err().map(|(s, _)| s), Some(StatusCode::FORBIDDEN));
     assert_eq!(
         installs_of(&c.db, c.app.id).await.len(),

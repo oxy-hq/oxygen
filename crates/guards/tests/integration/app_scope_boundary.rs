@@ -284,8 +284,7 @@ fn the_documented_scope_exceptions_keep_their_checks() {
 
     // #1 — registration takes its org from the body.
     assert!(
-        handlers.contains("deny_out_of_scope(&db, &user, req.org_id)")
-            || handlers.contains("scope::deny_out_of_scope(&db, &user, req.org_id)"),
+        squash(&handlers).contains("scope.require(req.org_id)"),
         "`create_app` no longer checks the body's `org_id` against the caller's scope. \
          A bounded grant could register an app in an org it cannot reach, then reach it \
          legitimately ever after — scope would be bypassable by creating your way in."
@@ -300,7 +299,7 @@ fn the_documented_scope_exceptions_keep_their_checks() {
     // Open paren for the same reason as `split_by_scope(` above: these files name their
     // helpers in comments, so a bare substring matches prose and asserts nothing.
     assert!(
-        oxy_access.contains("scope_org_filter(&db, &user)"),
+        oxy_access.contains("scope.org_vec()"),
         "`oxy_access::list_grants` no longer filters by scope — the \"Add custom app\" \
          picker becomes a cross-tenant directory listing of every org's workspaces."
     );
@@ -376,6 +375,25 @@ fn publish_tokens_are_fenced_to_their_minter() {
 /// the org logo trio, and `transfer_org`, which left the workspaces section when
 /// the one-per-org index gave it a coded refusal and that file went over the size
 /// limit (the workspaces section still mounts its route).
+/// `body` with every whitespace character removed, so a needle survives rustfmt
+/// breaking a method chain across lines (`scope\n    .require(org_id)`).
+fn squash(body: &str) -> String {
+    body.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// Where a handler body checks the gate-resolved `AdminScope`, if it does: a
+/// `scope.require*` call, or one of the named wrappers that take the scope
+/// (`require_org(&scope, ..)`, airway's `deny_out_of_scope_for_workspace`). Since
+/// the scope moved to the staff gate (2026-12-04) a handler can no longer call a
+/// fence that reads the grant itself, so the needle is the extractor's own check.
+fn scope_fence(body: &str) -> Option<usize> {
+    let body = squash(body);
+    ["scope.require", "require_org(&scope", "deny_out_of_scope"]
+        .iter()
+        .filter_map(|needle| body.find(needle))
+        .min()
+}
+
 const DELEGATES: &[&str] = &[
     "crates/api-tenancy/src/org_logo.rs",
     "crates/api-tenancy/src/admin/workspace_transfer.rs",
@@ -432,11 +450,11 @@ fn every_org_scoped_route_resolves_to_a_fenced_handler() {
     // which for `delete_org` is exactly the hole this test was written to close.
     //
     // Every extracted section whose org-keyed handlers spell the fence in their
-    // own body is here. Not here, because they fence through a helper this
-    // needle does not see (and so would fail it): `oxy-api-observability`'s
-    // `apps` / `cost` / `resources` (`connect_scoped`), and `oxy-api-custom-apps`'
-    // storage meter (`org_in_scope`). `oxy-api-airway`'s section is a directory
-    // and is pinned by `scoped_admin_writes_fence_before_touching_the_database`.
+    // own body is here. `oxy-api-airway`'s section is a directory and is pinned by
+    // `scoped_admin_writes_fence_before_touching_the_database`. Behind this per-handler
+    // check is the structural one: `admin_scope::fence_path_ids` refuses an
+    // out-of-scope `{org_id}` / `{workspace_id}` on every staff route before any
+    // handler runs (`the_staff_surface_fences_path_ids_at_the_gate`).
     let extracted_sections = [
         "crates/api-tenancy/src/admin/orgs.rs",
         "crates/api-tenancy/src/admin/workspaces.rs",
@@ -563,7 +581,7 @@ fn every_org_scoped_route_resolves_to_a_fenced_handler() {
                         );
                     };
                     assert!(
-                        body.contains("deny_out_of_scope"),
+                        scope_fence(&body).is_some(),
                         "`{name}` is mounted on an org-scoped route in {file} and does not \
                          fence. A bounded grant reaches every other tenant through it."
                     );
@@ -709,18 +727,18 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
                 .next()
                 .unwrap_or_default();
 
-            // Bare name, no paren: workspaces call `deny_out_of_scope_opt(`, and `read`
-            // has already stripped the comments that could otherwise satisfy it.
-            let fence = body.find("deny_out_of_scope").unwrap_or_else(|| {
+            // `read` has already stripped the comments that could otherwise satisfy it.
+            let body = squash(body);
+            let fence = scope_fence(&body).unwrap_or_else(|| {
                 panic!(
-                    "`{handler}` ({file}) does not call `deny_out_of_scope(..)`.\n\
+                    "`{handler}` ({file}) does not check its `AdminScope`.\n\
                      The capability guard cannot fence this — it decides on a resource with \
                      no org — so a grant bounded to one tenant reaches every other one here."
                 )
             });
 
             // If the handler opens a transaction, the fence must come first.
-            if let Some(begin) = body.find("db.begin(") {
+            if let Some(begin) = body.find("db.begin()") {
                 assert!(
                     fence < begin,
                     "`{handler}` ({file}) fences AFTER opening its transaction. It still \
@@ -1296,22 +1314,124 @@ fn scoped_admin_reads_on_the_airway_console_filter_by_scope() {
             .next()
             .unwrap_or_default();
 
-        // The extractor is half of it: without an actor there is nothing to
-        // resolve a scope from, which is exactly how `preview_policy` shipped.
+        // The extractor is half of it: without the gate's `AdminScope` there is
+        // nothing to narrow by, which is exactly how `preview_policy` shipped.
         assert!(
-            body.contains("AuthenticatedUserExtractor"),
-            "`{handler}` ({file}) takes no `AuthenticatedUserExtractor`, so it cannot know \
-             who is asking. The capability guard decides on a resource with no org, so a \
+            body.contains("AdminScope"),
+            "`{handler}` ({file}) takes no `AdminScope`, so it cannot know whose rows \
+             it may return. The capability guard decides on a resource with no org, so a \
              grant bounded to one tenant reads every other one here."
         );
-        // And the shared read-path filter is the other half — the same one
-        // `admin::apps::handlers` owns, never a second spelling of it.
+        // And it narrows by it: the gate's reach, never a second spelling of it.
         assert!(
-            body.contains("scope_org_filter"),
-            "`{handler}` ({file}) does not call `scope_org_filter(..)`. Every read on this \
+            squash(body).contains("scope.org_vec()") || squash(body).contains("scope.orgs()"),
+            "`{handler}` ({file}) does not narrow by `scope.orgs()`. Every read on this \
              console that returns per-tenant rows narrows them; the docs in \
              `oxy-api-airway`'s `admin/mod.rs` and `handlers.rs` state that as a property of the \
              whole surface."
         );
     }
+}
+
+/// The grant's scope is read **once, at the staff gate** (`AdminScope`, 2026-12-04).
+///
+/// Before it, every handler re-read the caller's `app_admins` row through one of six
+/// helpers (`deny_out_of_scope*`, `list_scope`, `scope_org_filter*`), and a handler
+/// that forgot was a cross-tenant read: the observability `cost` / `apps` /
+/// `resources` routes and the scheduled registry shipped that way. A handler now takes
+/// the `AdminScope` the door resolved, and an `{org_id}` / `{workspace_id}` in the path
+/// is refused at the gate (`fence_path_ids`) before any handler runs.
+///
+/// These files still call a self-reading helper, each for a reason: they are not behind
+/// the staff door (`assume`, the sandbox-staff token), they compute one *person's*
+/// reach rather than the caller's (`user_scope`), or they are the batch write path
+/// pinned to the fallible helper (`split_by_scope`). The list only shrinks: a file not
+/// on it fails, and a file on it that no longer calls one fails until its line goes.
+const SELF_READING_SCOPE_BACKLOG: &[&str] = &[
+    "crates/api-admin/src/assume.rs",
+    "crates/api-custom-apps/src/admin/apps/handlers.rs",
+    "crates/api-identity/src/admin/user_scope.rs",
+    "crates/api-identity/src/user_tokens/sandbox_staff.rs",
+];
+
+/// `*.rs` under a `src/` beneath `dir`, skipping build output.
+fn crate_sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if path
+                .file_name()
+                .is_some_and(|n| n == "target" || n == "tests")
+            {
+                continue;
+            }
+            crate_sources(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs")
+            && path.components().any(|c| c.as_os_str() == "src")
+        {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn admin_handlers_take_their_scope_from_the_gate() {
+    // Open parens: the bare names appear in prose, and airway's own
+    // `deny_out_of_scope_for_workspace(&db, &scope, ..)` takes the gate's scope.
+    const SELF_READERS: &[&str] = &[
+        "deny_out_of_scope(",
+        "deny_out_of_scope_opt(",
+        "deny_out_of_scope_platform(",
+        "list_scope(",
+        "scope_org_filter(",
+        "scope_org_filter_checked(",
+    ];
+    let root = repo_root();
+    let mut files = Vec::new();
+    crate_sources(&root.join("crates"), &mut files);
+    assert!(files.len() > 500, "scanned only {} files", files.len());
+
+    let mut found: Vec<String> = files
+        .iter()
+        .filter_map(|path| {
+            let rel = path
+                .strip_prefix(&root)
+                .ok()?
+                .to_string_lossy()
+                .replace('\\', "/");
+            // The gate's own home, and in-crate unit tests that exercise the old readers.
+            if rel.starts_with("crates/server-authz/") || rel.ends_with("_tests.rs") {
+                return None;
+            }
+            let src = read(&rel);
+            SELF_READERS
+                .iter()
+                .any(|needle| src.contains(needle))
+                .then_some(rel)
+        })
+        .collect();
+    found.sort();
+
+    let unlisted: Vec<&String> = found
+        .iter()
+        .filter(|f| !SELF_READING_SCOPE_BACKLOG.contains(&f.as_str()))
+        .collect();
+    assert!(
+        unlisted.is_empty(),
+        "these files read the caller's grant scope themselves instead of taking the \
+         `AdminScope` the staff gate resolved: {unlisted:?}. Take `scope: AdminScope` \
+         and call `scope.require(org_id)` / `scope.orgs()`."
+    );
+    let stale: Vec<&&str> = SELF_READING_SCOPE_BACKLOG
+        .iter()
+        .filter(|f| !found.iter().any(|g| g == *f))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "{stale:?} no longer read scope themselves: delete their lines from \
+         `SELF_READING_SCOPE_BACKLOG`, which only shrinks."
+    );
 }

@@ -9,7 +9,9 @@ use axum::Router;
 use axum::middleware;
 
 use crate::admin;
+use oxy_app_core::seams::SectionReach;
 use oxy_server_authz::org_context;
+use oxy_server_authz::staff::admin_scope;
 use oxy_server_authz::{oxy_owner_or_app_admin_guard, platform_cap_guard};
 
 use oxy_shared::fleet_role::RouteRoleDecl;
@@ -110,7 +112,7 @@ pub(super) fn build_global_routes(
             nest.role,
             staff_nest(
                 nest.routes.with_state(()),
-                nest.capability,
+                (nest.capability, nest.reach),
                 &app_state.platform_db,
             ),
             nest.why,
@@ -145,10 +147,22 @@ pub(super) fn build_global_routes(
 /// Each reads the platform database through `platform`, the state's port.
 fn staff_nest(
     routes: Router<AppState>,
-    capability: oxy_server_authz::Action,
+    (capability, reach): (oxy_server_authz::Action, SectionReach),
     platform: &oxy_server_authz::PlatformDatabase,
 ) -> Router<AppState> {
+    let routes = match reach {
+        SectionReach::PerOrg => routes,
+        SectionReach::PlatformWide => {
+            routes.layer(middleware::from_fn(admin_scope::require_unbounded))
+        }
+    };
     routes
+        // An `{org_id}` / `{workspace_id}` outside the grant is a 404 before the
+        // handler, as on the console (`admin::router`).
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            admin_scope::fence_path_ids,
+        ))
         .layer(middleware::from_fn_with_state(
             platform.clone(),
             platform_cap_guard::require(capability),

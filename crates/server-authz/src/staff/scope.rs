@@ -59,8 +59,9 @@ async fn caller_scope(
 ///
 /// **500 on an unreadable grant** (from [`caller_scope`]). These are write paths;
 /// treating "unknown" as "unbounded" is how one transient `DbErr` hands out tenant
-/// Owner or drops a tenant. The lenient read-path behaviour lives in
-/// `apps::handlers::scope_org_filter` and is deliberately not shared with this.
+/// Owner or drops a tenant. Behind the staff door, handlers take
+/// [`super::admin_scope::AdminScope`] instead, which the gate resolves once and which
+/// refuses (500) the same way when the grant cannot be read.
 ///
 /// Callers pass their own connection: this module opens none, so a handler that already
 /// has a handle does not pay for a second. `platform_cap_guard` opens its own because it
@@ -135,9 +136,9 @@ pub async fn deny_out_of_scope_opt(
 ///   event). Only an unbounded grant and the Global Owner do — the same answer
 ///   [`deny_out_of_scope_opt`] gives a single org-less resource.
 /// * **500 on an unreadable grant.** These listings carry tenant content — audit rows,
-///   task payloads, run errors — so "unknown" must not read as "unbounded". That is the
-///   opposite of `apps::handlers::scope_org_filter`, which lists a registry the caller
-///   could already enumerate and prefers showing rows to showing an error.
+///   task payloads, run errors — so "unknown" must not read as "unbounded". The lenient
+///   `scope_org_filter` (an unreadable grant lists unfiltered) is kept for the surfaces
+///   outside the staff door; behind it, `AdminScope` answers 500 instead.
 /// * **No standing reaches nothing.** `platform_cap_guard` makes that unreachable over
 ///   HTTP; if the guard above a handler ever changes, the listing comes back empty
 ///   rather than whole.

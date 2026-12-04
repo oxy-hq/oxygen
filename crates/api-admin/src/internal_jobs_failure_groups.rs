@@ -15,13 +15,12 @@ use axum::Json;
 use axum::extract::Query;
 use axum::response::Response;
 use chrono::{DateTime, FixedOffset};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::internal_jobs_reach::listing_scope;
 use oxy_app_core::admin_db::{connect, db_err};
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_server_authz::staff::scope::org_scope_clause;
 
 /// How far back a group may reach. A week by default: long enough to see a nightly
@@ -186,14 +185,13 @@ fn failure_groups_sql(scope: Option<&[Uuid]>, values: &mut Vec<sea_orm::Value>) 
 }
 
 pub async fn failure_groups(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<FailureGroupsQuery>,
 ) -> Result<Json<FailureGroupsResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = listing_scope(&db, &actor).await?;
     let days = q.days.unwrap_or(DEFAULT_DAYS).clamp(1, MAX_DAYS);
     let mut values: Vec<sea_orm::Value> = vec![(days as i32).into(), GROUP_LIMIT.into()];
-    let sql = failure_groups_sql(scope.as_deref(), &mut values);
+    let sql = failure_groups_sql(scope.orgs(), &mut values);
     let rows = GroupRaw::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         sql,

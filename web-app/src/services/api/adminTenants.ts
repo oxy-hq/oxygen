@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios";
 import type { PlatformRoleId } from "@/types/access";
+import { fetchAdminPage } from "./adminList";
 import { apiClient } from "./axios";
 
 // Shared types
@@ -310,14 +311,8 @@ export const AdminUsersService = {
 
   /** One page with its total (`x-total-count`) and whether `Link` offers a next one. */
   async listPage(query: ListUsersQuery): Promise<AdminUsersPage> {
-    const res = await apiClient.get<AdminUserRow[]>("/admin/users", { params: query });
-    const total = Number(res.headers?.["x-total-count"]);
-    const link = res.headers?.link;
-    return {
-      rows: res.data,
-      total: Number.isFinite(total) && res.headers?.["x-total-count"] != null ? total : null,
-      hasMore: typeof link === "string" && /rel="?next"?/.test(link)
-    };
+    const page = await fetchAdminPage<AdminUserRow>({ path: "/admin/users", params: query });
+    return { rows: page.items, total: page.total, hasMore: page.next !== null };
   },
 
   async detail(userId: string): Promise<AdminUserDetail> {

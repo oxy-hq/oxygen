@@ -44,9 +44,9 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::dto::ApiErr;
-use super::handlers::scope_org_filter_checked;
 use super::ops::{api_err, internal};
 use crate::catalog_installs::{Ensured, ensure_install, refresh_store, sweep};
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub const CATALOG_DEFAULT_SET: &str = "app.catalog_default_set";
 pub const CATALOG_INSTALLED: &str = "app.catalog_installed";
@@ -138,14 +138,9 @@ pub struct InstallBody {
 
 type Scope = Option<HashSet<Uuid>>;
 
-async fn scope_of(db: &DatabaseConnection, actor: &RequestActor) -> Result<Scope, ApiErr> {
-    scope_org_filter_checked(db, &actor.user)
-        .await
-        .map(|scope| scope.map(|orgs| orgs.into_iter().collect()))
-        .map_err(|e| {
-            tracing::error!(target: "authz", error = %e, "platform grant unreadable on a catalog read");
-            api_err(StatusCode::INTERNAL_SERVER_ERROR, "Could not verify grant scope.")
-        })
+/// The caller's reach, resolved once at the staff gate, as a set (`None` = every org).
+fn scope_of(scope: &AdminScope) -> Scope {
+    scope.orgs().map(|orgs| orgs.iter().copied().collect())
 }
 
 fn reaches(scope: &Scope, org_id: Uuid) -> bool {
@@ -163,9 +158,9 @@ fn refuse_publish_token(marker: Option<&Extension<AppPublishTokenAuth>>) -> Resu
 }
 
 /// `GET /api/customer-apps/catalog`.
-pub async fn list_catalog(actor: RequestActor) -> Result<Json<Vec<CatalogEntry>>, ApiErr> {
+pub async fn list_catalog(scope: AdminScope) -> Result<Json<Vec<CatalogEntry>>, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
-    let scope = scope_of(&db, &actor).await?;
+    let scope = scope_of(&scope);
     let listings = CatalogApps::find()
         .order_by_asc(catalog_apps::Column::AppId)
         .all(&db)
@@ -351,14 +346,15 @@ fn label(app: &apps::Model) -> String {
 /// `PUT /api/customer-apps/{id}/catalog/default`.
 pub async fn set_default(
     _: RefuseSandboxAgent,
-    actor: RequestActor,
+    // One tuple extractor: who is asking and what they reach.
+    (scope, actor): (AdminScope, RequestActor),
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     Json(body): Json<DefaultBody>,
 ) -> Result<(StatusCode, Json<CatalogEntry>), ApiErr> {
     refuse_publish_token(marker.as_ref())?;
     let db = establish_connection().await.map_err(internal)?;
-    let scope = scope_of(&db, &actor).await?;
+    let scope = scope_of(&scope);
     // A default app goes into every org, so only a grant that reaches every
     // org may make one. Turning it off touches no org's install.
     if body.default && scope.is_some() {
@@ -400,14 +396,15 @@ pub async fn set_default(
 /// `POST /api/customer-apps/{id}/catalog/installs`.
 pub async fn install_into_org(
     _: RefuseSandboxAgent,
-    actor: RequestActor,
+    // One tuple extractor: who is asking and what they reach.
+    (scope, actor): (AdminScope, RequestActor),
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     Json(body): Json<InstallBody>,
 ) -> Result<Json<InstallRow>, ApiErr> {
     refuse_publish_token(marker.as_ref())?;
     let db = establish_connection().await.map_err(internal)?;
-    let scope = scope_of(&db, &actor).await?;
+    let scope = scope_of(&scope);
     if !reaches(&scope, body.org_id) {
         return Err(api_err(
             StatusCode::FORBIDDEN,
@@ -468,13 +465,13 @@ async fn row_of(db: &DatabaseConnection, install: &apps::Model) -> Result<Instal
 /// `POST /api/customer-apps/{id}/catalog/installs/{install_id}/refresh`.
 pub async fn refresh_install(
     _: RefuseSandboxAgent,
-    actor: RequestActor,
+    scope: AdminScope,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, install_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<InstallRow>, ApiErr> {
     refuse_publish_token(marker.as_ref())?;
     let db = establish_connection().await.map_err(internal)?;
-    let scope = scope_of(&db, &actor).await?;
+    let scope = scope_of(&scope);
     let install = Apps::find_by_id(install_id)
         .one(&db)
         .await
@@ -552,13 +549,14 @@ async fn record_retired(
 /// `POST /api/customer-apps/{id}/catalog/retire`.
 pub async fn retire(
     _: RefuseSandboxAgent,
+    scope: AdminScope,
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiErr> {
     refuse_publish_token(marker.as_ref())?;
     let db = establish_connection().await.map_err(internal)?;
-    let scope = scope_of(&db, &actor).await?;
+    let scope = scope_of(&scope);
     let (app, _) = listed_app(&db, id).await?;
     let installs = oxy_custom_apps::catalog::installs_of(&db, id)
         .await

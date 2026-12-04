@@ -6,13 +6,12 @@ use axum::Json;
 use axum::extract::Query;
 use axum::response::Response;
 use chrono::{DateTime, Utc};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{connect, db_err, listing_scope};
-use oxy_server_authz::staff::scope::org_scope_clause;
+use super::{connect, db_err};
 
 #[derive(Debug, Default, Deserialize)]
 pub struct WorkspacesQuery {
@@ -143,11 +142,10 @@ impl From<WorkspaceAggRow> for WorkspaceRow {
 /// is opened to find what is broken, and at a page size of 200 a failing workspace must
 /// not be pushed past the limit by quiet ones that compiled more recently.
 pub async fn list_workspaces(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(query): Query<WorkspacesQuery>,
 ) -> Result<Json<WorkspacesResponse>, Response> {
     let db = connect().await?;
-    let reach = listing_scope(&db, &actor).await?;
     let limit = query.limit.unwrap_or(50).clamp(1, 200) as i64;
     let offset = query.offset.unwrap_or(0) as i64;
 
@@ -173,7 +171,7 @@ pub async fn list_workspaces(
         q_param.into(),
         status_param.into(),
     ];
-    let in_scope = org_scope_clause("w.org_id", reach.as_deref(), &mut values);
+    let in_scope = scope.sql_clause("w.org_id", &mut values);
     let sql = workspaces_sql(&in_scope);
 
     let rows = WorkspaceAggRow::find_by_statement(Statement::from_sql_and_values(

@@ -55,7 +55,7 @@ use oxy_authz::Action;
 /// `route_layer` on a router merged inside `admin::router`, which is exactly
 /// what `extracted_sections` builds. Neither declares anything: the console's
 /// `/{*rest}` FleetOk wildcard places them, as it did. The handlers narrow a
-/// bounded grant to the orgs it reaches themselves (`staff::scope`).
+/// bounded grant to the orgs it reaches themselves (the `AdminScope` extractor).
 ///
 /// The routers need no router state (domain S1): each is `Router<()>`, lifted
 /// into the console's tree here with `.with_state(())`.
@@ -63,11 +63,13 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: Action::PlatformOperate,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: usage_report::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformGrants,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: usage_report::recipients::router().with_state(()),
             decls: Vec::new(),
         },

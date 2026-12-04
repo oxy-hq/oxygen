@@ -21,7 +21,7 @@ use axum::Router;
 use axum::extract::{Path, Query};
 use axum::response::Response;
 use axum::routing::get;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -29,7 +29,6 @@ use super::metrics_pricing::{build_org_detail, build_overview};
 use super::metrics_rollup::{fetch_day_model_rows, fetch_org_model_rows, fetch_org_usage_day_rows};
 use crate::ObservabilityState;
 use oxy_app_core::admin_db::{connect, db_err};
-use oxy_server_authz::staff::scope::list_scope;
 
 pub(crate) fn router() -> Router<ObservabilityState> {
     Router::new()
@@ -112,19 +111,16 @@ pub struct UsageQuery {
 // Handler
 
 pub async fn llm_usage(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<UsageQuery>,
 ) -> Result<Json<LlmUsageOverview>, Response> {
     let days = q.days.unwrap_or(30).clamp(1, 365);
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = list_scope(&db, &actor)
-        .await
-        .map_err(axum::response::IntoResponse::into_response)?;
 
-    let day_rows = fetch_day_model_rows(&db, days, scope.as_deref())
+    let day_rows = fetch_day_model_rows(&db, days, scope.orgs())
         .await
         .map_err(db_err)?;
-    let org_rows = fetch_org_model_rows(&db, days, scope.as_deref())
+    let org_rows = fetch_org_model_rows(&db, days, scope.orgs())
         .await
         .map_err(db_err)?;
 
@@ -132,7 +128,7 @@ pub async fn llm_usage(
 }
 
 async fn org_llm_usage(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Query(q): Query<UsageQuery>,
 ) -> Result<Json<OrgUsageDetail>, Response> {
@@ -142,8 +138,8 @@ async fn org_llm_usage(
     // unfenced this reads another tenant's LLM cost and token totals. Milder than the
     // subdomain toggle — a read, and cost rather than content — but the same axis, and
     // it is the fourth `{org_id}` router rather than a special case.
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor, org_id)
-        .await
+    scope
+        .require(org_id)
         .map_err(axum::response::IntoResponse::into_response)?;
     let day_rows = fetch_org_usage_day_rows(&db, days, org_id)
         .await

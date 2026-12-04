@@ -17,7 +17,7 @@ use oxy_server_authz::staff::scope::list_scope;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
 
-use super::fixture::{World, as_actor, grant, seed_user, world};
+use super::fixture::{World, as_actor, grant, scope_of, seed_user, world};
 
 fn uri(path: &'static str) -> OriginalUri {
     OriginalUri(Uri::from_static(path))
@@ -70,7 +70,12 @@ async fn a_bounded_grant_cannot_revoke_another_orgs_invitation() {
     let theirs = invitation(&w, w.org_b, &invitee).await;
     let mine = invitation(&w, w.org_a, &invitee).await;
 
-    let refused = revoke_user_invitation(as_actor(&w.bounded), Path((invitee.id, theirs))).await;
+    let refused = revoke_user_invitation(
+        as_actor(&w.bounded),
+        scope_of(&w.db, &w.bounded).await,
+        Path((invitee.id, theirs)),
+    )
+    .await;
     assert_eq!(refused, Err(StatusCode::NOT_FOUND));
     assert!(
         org_invitations::Entity::find_by_id(theirs)
@@ -81,8 +86,18 @@ async fn a_bounded_grant_cannot_revoke_another_orgs_invitation() {
         "org B's invitation was revoked by a grant bounded to org A"
     );
 
-    let revoked = revoke_user_invitation(as_actor(&w.bounded), Path((invitee.id, mine))).await;
+    let revoked = revoke_user_invitation(
+        as_actor(&w.bounded),
+        scope_of(&w.db, &w.bounded).await,
+        Path((invitee.id, mine)),
+    )
+    .await;
     assert_eq!(revoked, Ok(StatusCode::NO_CONTENT));
-    let revoked = revoke_user_invitation(as_actor(&w.owner), Path((invitee.id, theirs))).await;
+    let revoked = revoke_user_invitation(
+        as_actor(&w.owner),
+        scope_of(&w.db, &w.owner).await,
+        Path((invitee.id, theirs)),
+    )
+    .await;
     assert_eq!(revoked, Ok(StatusCode::NO_CONTENT));
 }

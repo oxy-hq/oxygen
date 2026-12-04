@@ -128,6 +128,7 @@ pub fn admin_nests(run_observers: agentic_runtime::state::RunObservers) -> Vec<A
     vec![AdminNest {
         prefix: "/internal-jobs",
         capability: Action::PlatformOperate,
+        reach: oxy_app_core::seams::SectionReach::PerOrg,
         routes: internal_jobs::router().with_state(run_observers),
         role: RouteRole::FleetOk,
         why: "job admin reads the task queue tables",
@@ -154,7 +155,7 @@ pub fn admin_nests(run_observers: agentic_runtime::state::RunObservers) -> Vec<A
 /// declares nothing: the console's `/{*rest}` FleetOk wildcard places it,
 /// as it did. `oxy-app` applies the guard; this crate only names the
 /// capability. The audit handlers narrow by grant scope themselves
-/// (`staff::scope`).
+/// (the `AdminScope` extractor).
 ///
 /// **The grant table is capability-gated, not owner-only.** It was owner-only
 /// for one release, on the reasoning that "a capability that could edit the
@@ -173,21 +174,27 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: Action::PlatformAudit,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: audit::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformGrants,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: app_admins::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformOperate,
+            // Deployment-wide (ruled 2026-10-03): a bounded grant gets no access.
+            reach: oxy_app_core::seams::SectionReach::PlatformWide,
             routes: feature_flags::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformOperate,
+            // Deployment-wide (ruled 2026-10-03): a bounded grant gets no access.
+            reach: oxy_app_core::seams::SectionReach::PlatformWide,
             routes: routing::router().with_state(()),
             decls: Vec::new(),
         },

@@ -21,7 +21,7 @@
 //! correlation noisier. The per-app listings still read the others.
 //!
 //! **Scope.** Rows are filtered to the orgs the caller's platform grant reaches
-//! (`scope_org_filter_checked`), so an App Operator bounded to some orgs sees
+//! (the reach the staff gate resolved, `AdminScope`), so an App Operator bounded to some orgs sees
 //! theirs and an out-of-scope `org_id` / `app_id` is an empty page, not a
 //! refusal. An unreadable grant is a 500, never "unbounded": the registry list
 //! shows rows through a blip, but these rows are tenants' error text. An
@@ -62,8 +62,8 @@ use chrono::{DateTime, Duration, Utc};
 use entity::prelude::{AppFunctionInvocations, Apps, Organizations};
 use entity::{app_function_invocations, apps, org_billing, organizations};
 use migration::FUNCTION_INVOCATION_FAILURE_PREDICATE as FAILURE_PREDICATE;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
@@ -72,7 +72,6 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::environment_scope::ScopeError;
-use super::handlers::scope_org_filter_checked;
 
 /// Rows returned when the caller names no `limit`.
 pub const DEFAULT_LIMIT: u64 = 100;
@@ -231,7 +230,7 @@ impl Request {
 }
 
 pub async fn list_function_failures(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     query: Result<Query<FailuresQuery>, QueryRejection>,
 ) -> Result<Json<FailuresPage>, ScopeError> {
     let Query(q) = query.map_err(|e| bad("invalid_query", e.to_string()))?;
@@ -239,13 +238,10 @@ pub async fn list_function_failures(
     let db = establish_connection()
         .await
         .map_err(|e| ScopeError::internal("DB connection error", e))?;
-    // Capabilities gate the route; the grant's scope filters the rows. Fails
-    // closed, unlike the registry list: these rows are tenants' own error
-    // text, and an unreadable grant must not read as "every org".
-    let scope = scope_org_filter_checked(&db, &user)
-        .await
-        .map_err(|e| ScopeError::internal("platform grant unreadable", e))?;
-    Ok(Json(failures(&db, scope.as_deref(), &request).await?))
+    // Capabilities gate the route; the grant's scope filters the rows. The gate
+    // refused an unreadable grant before this ran: these rows are tenants' own
+    // error text, and an unreadable grant must not read as "every org".
+    Ok(Json(failures(&db, scope.orgs(), &request).await?))
 }
 
 /// One page of `request`, limited to the apps of `scope`'s orgs (`None`: all).

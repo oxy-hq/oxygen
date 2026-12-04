@@ -166,7 +166,7 @@ fn upload_routes() -> Router<oxy_server_authz::PlatformDatabase> {
 /// layer cannot: `Resource::platform()` has no org, so a bounded grant passes
 /// every capability gate. `admin::handlers` fences both override writes and
 /// filters the overrides `get_config` returns; `admin::preview` narrows the
-/// cross-tenant scan with `scope_org_filter` and reports the withheld rest as a
+/// cross-tenant scan with `AdminScope::org_vec` and reports the withheld rest as a
 /// count.
 ///
 /// KNOWN LIMITATION, accepted rather than overlooked: the **global row stays
@@ -185,6 +185,7 @@ fn upload_routes() -> Router<oxy_server_authz::PlatformDatabase> {
 pub fn admin_sections() -> Vec<oxy_app_core::seams::AdminSection> {
     vec![oxy_app_core::seams::AdminSection {
         capability: oxy_authz::Action::PlatformOperate,
+        reach: oxy_app_core::seams::SectionReach::PerOrg,
         // Lifted into the console's tree: the routes need no router state.
         routes: admin_routes().with_state(()),
         decls: Vec::new(),

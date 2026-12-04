@@ -35,8 +35,8 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::dto::ApiErr;
-use super::handlers::scope_org_filter_checked;
 use super::ops::{api_err, internal};
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 /// `/{id}/catalog`, merged into the console tree under its guard stack.
 pub(super) fn routes() -> axum::Router<crate::CustomAppsState> {
@@ -92,17 +92,18 @@ pub(super) fn catalog_refusal(refusal: CatalogRefusal) -> ApiErr {
 
 /// `GET /api/customer-apps/{id}/catalog`.
 pub async fn get_catalog(
-    actor: RequestActor,
+    scope: AdminScope,
     Path(id): Path<Uuid>,
 ) -> Result<Json<CatalogResponse>, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
     app_or_404(&db, id).await?;
-    Ok(Json(response(&db, &actor, id).await?))
+    Ok(Json(response(&db, &scope, id).await?))
 }
 
 /// `PUT /api/customer-apps/{id}/catalog`: list the app for install.
 pub async fn list_app(
     _: RefuseSandboxAgent,
+    scope: AdminScope,
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
@@ -127,12 +128,13 @@ pub async fn list_app(
         )
         .await;
     }
-    Ok(Json(response(&db, &actor, id).await?))
+    Ok(Json(response(&db, &scope, id).await?))
 }
 
 /// `DELETE /api/customer-apps/{id}/catalog`: unlist the app.
 pub async fn unlist_app(
     _: RefuseSandboxAgent,
+    scope: AdminScope,
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
@@ -157,7 +159,7 @@ pub async fn unlist_app(
         )
         .await;
     }
-    Ok(Json(response(&db, &actor, id).await?))
+    Ok(Json(response(&db, &scope, id).await?))
 }
 
 fn refuse_publish_token(marker: Option<&Extension<AppPublishTokenAuth>>) -> Result<(), ApiErr> {
@@ -183,25 +185,20 @@ fn label(app: &entity::apps::Model) -> String {
 }
 
 /// The listing and the installs. `app_scope_guard` checked `{id}`; the
-/// installs live in other orgs, so they are filtered by the grant's scope here,
-/// failing closed on an unreadable grant as every targeted read does.
+/// installs live in other orgs, so they are filtered by the grant's scope here
+/// (the reach the staff gate resolved, which refused an unreadable grant).
 async fn response(
     db: &DatabaseConnection,
-    actor: &RequestActor,
+    scope: &AdminScope,
     id: Uuid,
 ) -> Result<CatalogResponse, ApiErr> {
     let listing = catalog::listing(db, id).await.map_err(internal)?;
-    let scope = scope_org_filter_checked(db, &actor.user)
-        .await
-        .map_err(|e| {
-            tracing::error!(target: "authz", error = %e, "platform grant unreadable on a catalog read");
-            api_err(StatusCode::INTERNAL_SERVER_ERROR, "Could not verify grant scope.")
-        })?;
+    let scope = scope.orgs();
     let installs: Vec<entity::apps::Model> = catalog::installs_of(db, id)
         .await
         .map_err(internal)?
         .into_iter()
-        .filter(|app| scope.as_ref().is_none_or(|orgs| orgs.contains(&app.org_id)))
+        .filter(|app| scope.is_none_or(|orgs| orgs.contains(&app.org_id)))
         .collect();
     let org_ids: Vec<Uuid> = installs.iter().map(|app| app.org_id).collect();
     let org_slugs: std::collections::HashMap<Uuid, String> = if org_ids.is_empty() {

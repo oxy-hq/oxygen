@@ -92,6 +92,16 @@ async fn enforce_cap(
         }
     };
 
+    // The reach this request carries from here on (`AdminScope`), from the same facts
+    // the decision below reads. Unknown standing records nothing, so a handler asking
+    // for it answers 500, except for the Global Owner.
+    let mut request = request;
+    crate::staff::admin_scope::AdminScope::insert_from_facts(
+        request.extensions_mut(),
+        facts.as_ref(),
+        is_owner,
+    );
+
     let allowed = match facts {
         Some(facts) => enforce(
             "guard.platform_cap",

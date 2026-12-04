@@ -232,7 +232,7 @@ async fn load_scan_rows(
 /// A workspace with a NULL `org_id` is **excluded for a bounded grant** — a null
 /// org is by definition not in `Scope::Orgs(..)`. Same direction as
 /// `handlers::list_airway_config` takes for an org-less override and as
-/// `scope::deny_out_of_scope_opt` takes for an org-less workspace: an org that
+/// `AdminScope::require_opt` takes for an org-less workspace: an org that
 /// cannot be established means refuse.
 async fn load_workspaces(
     db: &DatabaseConnection,

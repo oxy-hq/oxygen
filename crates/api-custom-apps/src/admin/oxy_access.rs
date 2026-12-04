@@ -17,8 +17,8 @@ use axum::Json;
 use axum::http::StatusCode;
 use entity::prelude::{Organizations, Users, WorkspaceOxyLockdown, Workspaces};
 use entity::{organizations, users, workspace_oxy_lockdown, workspaces};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use uuid::Uuid;
@@ -40,9 +40,7 @@ pub struct OxyAccessRow {
     pub locked_at: Option<String>,
 }
 
-pub async fn list_grants(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-) -> Result<Json<Vec<OxyAccessRow>>, StatusCode> {
+pub async fn list_grants(scope: AdminScope) -> Result<Json<Vec<OxyAccessRow>>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("oxy-access list: DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
@@ -54,7 +52,7 @@ pub async fn list_grants(
     // browses every org's workspaces to populate the "Add custom app" picker. A bounded
     // grant must see only its own orgs here, or the picker becomes a cross-tenant
     // directory listing.
-    if let Some(orgs) = oxy_server_authz::staff::org_filter::scope_org_filter(&db, &user).await {
+    if let Some(orgs) = scope.org_vec() {
         query = query.filter(workspaces::Column::OrgId.is_in(orgs));
     }
     let all_ws = query.all(&db).await.map_err(db_err)?;

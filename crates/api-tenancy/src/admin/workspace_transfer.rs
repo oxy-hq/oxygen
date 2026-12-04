@@ -12,7 +12,7 @@ use chrono::Utc;
 use entity::{organizations, workspaces};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Set};
 use serde::Deserialize;
 use uuid::Uuid;
@@ -55,6 +55,7 @@ pub struct TransferOrgBody {
 /// narrowed to it keep the old org: see the grain memo §7.2 before using this.
 pub async fn transfer_org(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
     Json(body): Json<TransferOrgBody>,
 ) -> Result<StatusCode, Coded> {
@@ -63,9 +64,7 @@ pub async fn transfer_org(
         .map_err(|e| bare(internal(e)))?;
     // Both ends: fencing only the source would let a bounded grant move a workspace it
     // legitimately holds INTO an org it has no reach over.
-    scope::deny_out_of_scope(&db, &actor, body.new_org_id)
-        .await
-        .map_err(bare)?;
+    scope.require(body.new_org_id).map_err(bare)?;
     organizations::Entity::find_by_id(body.new_org_id)
         .one(&db)
         .await
@@ -79,9 +78,7 @@ pub async fn transfer_org(
         .ok_or_else(|| bare(StatusCode::NOT_FOUND))?;
     // Scope: keyed by the workspace's OWNING org, resolved above — a workspace is not
     // itself scopeable, so the fence has to read through it. See `admin::scope`.
-    scope::deny_out_of_scope_opt(&db, &actor, ws.org_id)
-        .await
-        .map_err(bare)?;
+    scope.require_opt(ws.org_id).map_err(bare)?;
     if holds_another_workspace(&db, body.new_org_id, workspace_id)
         .await
         .map_err(|e| bare(internal(e)))?

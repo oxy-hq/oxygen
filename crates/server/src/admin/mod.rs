@@ -45,9 +45,11 @@ use axum::middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 use crate::router::{AdminSection, AppState};
+use oxy_app_core::seams::SectionReach;
 use oxy_server_authz::Action;
 use oxy_server_authz::oxy_owner_guard;
 use oxy_server_authz::platform_cap_guard;
+use oxy_server_authz::staff::admin_scope;
 
 /// Admin routes are flat under `/api/admin/*` after the 2026-04-28 redesign.
 /// Endpoints:
@@ -234,6 +236,13 @@ pub(crate) fn router(
         .route_layer(middleware::from_fn_with_state(
             platform.clone(),
             assume::block_admin_while_acting,
+        ))
+        // An `{org_id}` or `{workspace_id}` outside the caller's grant is a 404 before
+        // any handler runs, on every section: the reach the door recorded
+        // (`AdminScope`) decides, so a new route is fenced without remembering to be.
+        .route_layer(middleware::from_fn_with_state(
+            platform.clone(),
+            admin_scope::fence_path_ids,
         ));
 
     // Assume-role itself lives at `/api/assume`, NOT here — see
@@ -263,6 +272,14 @@ fn extracted_sections(
         // A section's routes arrive applied (`Router<()>`, domain S1-6a);
         // lifted into this tree before its guard goes on.
         let section_routes: Router<AppState> = section.routes.with_state(());
+        // Inside the capability guard (a later `route_layer` runs first), so a caller
+        // without the capability gets its 403 before a scope answer.
+        let section_routes = match section.reach {
+            SectionReach::PerOrg => section_routes,
+            SectionReach::PlatformWide => {
+                section_routes.route_layer(middleware::from_fn(admin_scope::require_unbounded))
+            }
+        };
         let routes = match section.capability {
             Action::PlatformOwnerOnly => section_routes.route_layer(middleware::from_fn(
                 oxy_owner_guard::oxy_owner_guard_middleware,
@@ -377,6 +394,7 @@ mod tests {
         let owner_only = extracted_sections(
             vec![AdminSection {
                 capability: Action::PlatformOwnerOnly,
+                reach: oxy_app_core::seams::SectionReach::PerOrg,
                 routes: Router::new().route("/owner-only/probe", get(|| async { StatusCode::OK })),
                 decls: Vec::new(),
             }],
@@ -415,6 +433,7 @@ mod tests {
         let guarded = extracted_sections(
             vec![AdminSection {
                 capability: Action::PlatformOrgs,
+                reach: oxy_app_core::seams::SectionReach::PerOrg,
                 routes: probe(),
                 decls: Vec::new(),
             }],

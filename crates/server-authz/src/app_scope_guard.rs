@@ -21,9 +21,9 @@
 //!   workspace picker; filtered as rows through `scope_org_filter`.
 //! * **#4 the `storage/*` routes** — the target is a `?appId=` query param
 //!   (`storage/history`), an `{org_id}` path segment (`storage/meter/{org_id}`), or absent
-//!   entirely (`storage`, `storage/sweep`). Each checks itself: list-shaped reads filter
-//!   rows through `scope_org_filter`, targeted ones go through `handlers::org_in_scope`
-//!   and 404.
+//!   entirely (`storage`, `storage/sweep`). Each checks the `AdminScope` the staff gate
+//!   resolved: list-shaped reads filter rows by `scope.orgs()`, targeted ones call
+//!   `scope.require(..)` and 404.
 //!
 //! Those four are the complete exception list. Keep it that way: a new route whose
 //! target org isn't in `{id}` needs its own check, and should say so out loud — #3 is the

@@ -68,14 +68,13 @@ use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::environment_scope::{self, ScopeError};
-use super::handlers::org_in_scope;
 
 /// Hops from the focus when the caller names none.
 pub(crate) const DEFAULT_DEPTH: u32 = 2;
@@ -295,7 +294,7 @@ impl Params {
 /// `GET /data-flow` — the org's declared graph, shaped by `focus`, `depth`
 /// and `level`.
 pub async fn get_data_flow(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     marker: Option<axum::Extension<AppPublishTokenAuth>>,
     query: Result<Query<DataFlowQuery>, QueryRejection>,
 ) -> Result<Json<DataFlow>, ScopeError> {
@@ -305,10 +304,7 @@ pub async fn get_data_flow(
     let Query(q) = query.map_err(|e| bad_request("invalid_query", e.to_string()))?;
     let params = Params::parse(q)?;
     let db = environment_scope::connect().await?;
-    let in_scope = org_in_scope(&db, &user, params.org_id)
-        .await
-        .map_err(|_| ScopeError::internal("platform grant unreadable", "data-flow scope"))?;
-    if !in_scope {
+    if scope.require(params.org_id).is_err() {
         return Err(not_found("org_not_found", "no such organization"));
     }
     let load::Loaded {

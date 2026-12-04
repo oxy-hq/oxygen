@@ -35,7 +35,7 @@ pub fn router() -> Router {
 
 /// `GET /admin/audit/verify/{org_id}` — recompute an org's hash chain.
 pub async fn verify_audit_chain(
-    oxy_auth::extractor::AuthenticatedUserExtractor(actor): oxy_auth::extractor::AuthenticatedUserExtractor,
+    scope: oxy_server_authz::staff::admin_scope::AdminScope,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<audit::ChainReport>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -45,7 +45,7 @@ pub async fn verify_audit_chain(
     // Scope. Found by the merge-derived coverage test on its first run — a fifth
     // `{org_id}` router nobody had swept. Verifying another tenant's hash chain is a
     // read of that tenant's audit trail.
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    scope.require(org_id)?;
     audit::verify_chain(&db, org_id)
         .await
         .map(Json)
@@ -59,7 +59,7 @@ pub async fn verify_audit_chain(
 /// recent anchor written to S3 under Object Lock. `configured: false` when no
 /// anchor bucket is set.
 pub async fn verify_audit_anchor(
-    oxy_auth::extractor::AuthenticatedUserExtractor(actor): oxy_auth::extractor::AuthenticatedUserExtractor,
+    scope: oxy_server_authz::staff::admin_scope::AdminScope,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<oxy_app_core::audit::anchor::AnchorReport>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -68,7 +68,7 @@ pub async fn verify_audit_anchor(
     })?;
     // Same scope rule as the chain verifier: another tenant's anchor is a
     // read of that tenant's audit trail.
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    scope.require(org_id)?;
     let cfg = oxy_app_core::audit::anchor::AnchorConfig::from_env();
     let s3 = oxy_custom_apps::storage::s3::client().await;
     // A verification that cannot complete — an unlocked or lapsed object, a
@@ -174,7 +174,7 @@ impl From<entity::audit_events::Model> for StaffAuditEventDto {
 /// `?org_id=` outside it returns an empty page, and an event with no org — a
 /// platform-level action — is visible only to an unbounded grant and the Global Owner.
 pub async fn list_audit(
-    oxy_auth::extractor::AuthenticatedUserExtractor(actor): oxy_auth::extractor::AuthenticatedUserExtractor,
+    scope: oxy_server_authz::staff::admin_scope::AdminScope,
     OriginalUri(uri): OriginalUri,
     Query(q): Query<AuditQuery>,
 ) -> Result<Paged<StaffAuditEventDto>, StatusCode> {
@@ -189,7 +189,7 @@ pub async fn list_audit(
         outcome: q.outcome,
         q: q.q,
         token_id: q.token_id,
-        org_scope: oxy_server_authz::staff::scope::list_scope(&db, &actor).await?,
+        org_scope: scope.org_vec(),
         exclude_system: q.exclude_system.unwrap_or(false),
         since: q.since,
         until: q.until,

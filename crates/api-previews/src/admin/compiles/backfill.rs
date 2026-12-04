@@ -4,12 +4,12 @@
 use axum::Json;
 use axum::extract::State;
 use axum::response::Response;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde::Serialize;
 
 use super::source::{CompileVia, enqueue_main};
-use super::{connect, db_err, listing_scope};
+use super::{connect, db_err};
 
 /// Max workspaces enqueued per backfill call. Bounds the in-memory load, the
 /// per-request wall-clock (sequential enqueues), and the resulting compile
@@ -46,15 +46,14 @@ pub struct SkippedWorkspace {
 /// deployment is uncompiled.
 pub async fn backfill_uncompiled(
     State(compile): State<oxy_compile::CompileHost>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
 ) -> Result<Json<BackfillResponse>, Response> {
     let db = connect().await?;
-    let reach = listing_scope(&db, &actor).await?;
 
     let mut find = entity::workspaces::Entity::find()
         .filter(entity::workspaces::Column::Path.is_not_null())
         .filter(entity::workspaces::Column::CurrentRevisionId.is_null());
-    if let Some(orgs) = reach {
+    if let Some(orgs) = scope.org_vec() {
         find = find.filter(entity::workspaces::Column::OrgId.is_in(orgs));
     }
     let uncompiled = find

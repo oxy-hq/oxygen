@@ -28,6 +28,7 @@ use axum::http::StatusCode;
 use entity::users::UserStatus;
 use entity::{airway_source_config, organizations, workspaces};
 use oxy_auth::types::AuthenticatedUser;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set,
 };
@@ -479,6 +480,13 @@ fn status_of(result: Result<(), axum::response::Response>) -> Option<StatusCode>
     result.err().map(|resp| resp.status())
 }
 
+/// The reach the staff gate would record for `actor`.
+async fn scope_for(db: &DatabaseConnection, actor: &AuthenticatedUser) -> AdminScope {
+    AdminScope::resolve(db, actor)
+        .await
+        .expect("the grant is readable in a test")
+}
+
 #[tokio::test]
 async fn a_bounded_grant_may_write_an_override_inside_its_scope() {
     let Some(db) = test_db().await else {
@@ -493,7 +501,7 @@ async fn a_bounded_grant_may_write_an_override_inside_its_scope() {
     let actor = seed_actor(&db, Some(&[org])).await;
 
     assert_eq!(
-        status_of(deny_out_of_scope_for_workspace(&db, &actor, ws).await),
+        status_of(deny_out_of_scope_for_workspace(&db, &scope_for(&db, &actor).await, ws).await),
         None,
         "a grant that reaches this workspace's org passes the fence"
     );
@@ -524,7 +532,9 @@ async fn a_bounded_grant_is_refused_an_override_outside_its_scope() {
     let actor = seed_actor(&db, Some(&[mine])).await;
 
     assert_eq!(
-        status_of(deny_out_of_scope_for_workspace(&db, &actor, their_ws).await),
+        status_of(
+            deny_out_of_scope_for_workspace(&db, &scope_for(&db, &actor).await, their_ws).await
+        ),
         Some(StatusCode::NOT_FOUND),
         "404, not 403 — an operator with no reach into a tenant must not learn \
          its workspaces exist by being told 'forbidden'"
@@ -550,7 +560,9 @@ async fn a_bounded_grant_is_refused_an_org_less_workspace() {
     let actor = seed_actor(&db, Some(&[org])).await;
 
     assert_eq!(
-        status_of(deny_out_of_scope_for_workspace(&db, &actor, orphan_ws).await),
+        status_of(
+            deny_out_of_scope_for_workspace(&db, &scope_for(&db, &actor).await, orphan_ws).await
+        ),
         Some(StatusCode::NOT_FOUND)
     );
 
@@ -579,7 +591,9 @@ async fn an_unbounded_grant_reaches_every_workspace() {
 
     for ws in [ws_a, ws_b, orphan] {
         assert_eq!(
-            status_of(deny_out_of_scope_for_workspace(&db, &actor, ws).await),
+            status_of(
+                deny_out_of_scope_for_workspace(&db, &scope_for(&db, &actor).await, ws).await
+            ),
             None,
             "an unbounded grant is not narrowed by this fence"
         );
@@ -602,7 +616,10 @@ async fn a_missing_workspace_is_indistinguishable_from_an_unreachable_one() {
 
     let actor = seed_actor(&db, None).await;
     assert_eq!(
-        status_of(deny_out_of_scope_for_workspace(&db, &actor, Uuid::new_v4()).await),
+        status_of(
+            deny_out_of_scope_for_workspace(&db, &scope_for(&db, &actor).await, Uuid::new_v4())
+                .await
+        ),
         Some(StatusCode::NOT_FOUND),
         "even an unbounded grant gets 404 for a workspace that isn't there"
     );

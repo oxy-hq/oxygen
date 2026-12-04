@@ -14,6 +14,7 @@ use entity::workspaces::WorkspaceStatus;
 use entity::{org_subdomains, organizations, workspaces};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -119,33 +120,28 @@ async fn build_response(
 
 /// Bridge the shared fence into this module's `ApiError`.
 ///
-/// Named for what it calls, not for what it is: the coverage test looks for
-/// `deny_out_of_scope` in a handler body, and a wrapper called `fence` made the two
-/// fenced handlers here read as unfenced.
-async fn deny_out_of_scope(
-    db: &sea_orm::DatabaseConnection,
-    actor: &oxy_auth::types::AuthenticatedUser,
-    org_id: Uuid,
-) -> Result<(), ApiError> {
-    oxy_server_authz::staff::scope::deny_out_of_scope(db, actor, org_id)
-        .await
-        // 404 stays 404: the message is generic on purpose, so an out-of-scope caller
-        // learns nothing the status doesn't already say.
+/// The 404 stays a 404 with a generic message on purpose, so an out-of-scope caller
+/// learns nothing the status doesn't already say.
+fn require_org(scope: &AdminScope, org_id: Uuid) -> Result<(), ApiError> {
+    scope
+        .require(org_id)
         .map_err(|status| (status, "not found".to_string()))
 }
 
 pub async fn get_subdomain(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<AdminOrgSubdomainResponse>, ApiError> {
     let db = establish_connection().await.map_err(db_err)?;
-    deny_out_of_scope(&db, &actor, org_id).await?;
+    require_org(&scope, org_id)?;
     let org = load_org(&db, org_id).await?;
     Ok(Json(build_response(&db, &org).await?))
 }
 
 pub async fn set_subdomain(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<SetOrgSubdomainBody>,
 ) -> Result<Json<AdminOrgSubdomainResponse>, ApiError> {
@@ -157,7 +153,7 @@ pub async fn set_subdomain(
     // tenant could disable another's `<slug>.oxygen-hq.com`, and
     // `org_host_dispatch::invalidate_cache()` makes it take effect at once: a logo is
     // defacement, this is the tenant's production entry point.
-    deny_out_of_scope(&db, &actor, org_id).await?;
+    require_org(&scope, org_id)?;
     let org = load_org(&db, org_id).await?;
 
     if body.enabled && org_host_dispatch::is_reserved_label(&org.slug) {

@@ -18,7 +18,7 @@ use uuid::Uuid;
 #[path = "../../../test-utils/harness/admin_staff_scope_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
-use fixture::{Reply, as_actor, reply, world};
+use fixture::{Reply, reply, scope_of, world};
 
 async fn health_row(db: &DatabaseConnection, workspace: Uuid) {
     let now = Utc::now().fixed_offset();
@@ -38,10 +38,10 @@ async fn health_row(db: &DatabaseConnection, workspace: Uuid) {
     .expect("seed health row");
 }
 
-async fn eval_as(actor: &AuthenticatedUser, workspace: Uuid) -> Reply {
+async fn eval_as(db: &DatabaseConnection, actor: &AuthenticatedUser, workspace: Uuid) -> Reply {
     reply(
         trigger_workspace_health_eval(
-            as_actor(actor),
+            scope_of(db, actor).await,
             Path(workspace),
             Query(TriggerEvalParams::default()),
         )
@@ -57,7 +57,7 @@ async fn a_bounded_grant_reads_and_evaluates_only_its_own_orgs_workspace_health(
         health_row(&w.db, ws).await;
     }
 
-    let rollup = reply(list_workspace_health(as_actor(&w.bounded)).await).await;
+    let rollup = reply(list_workspace_health(scope_of(&w.db, &w.bounded).await).await).await;
     assert_eq!(rollup.status, StatusCode::OK);
     assert_eq!(
         rollup.column(Some("workspaces"), "workspace_id"),
@@ -67,27 +67,27 @@ async fn a_bounded_grant_reads_and_evaluates_only_its_own_orgs_workspace_health(
 
     // Enqueuing an eval can bill a tenant's warehouse and agent tokens. Out of
     // scope answers what a workspace that does not exist answers.
-    let missing = eval_as(&w.bounded, Uuid::new_v4()).await;
+    let missing = eval_as(&w.db, &w.bounded, Uuid::new_v4()).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     for ws in [w.ws_b, w.ws_orphan] {
-        let refused = eval_as(&w.bounded, ws).await;
+        let refused = eval_as(&w.db, &w.bounded, ws).await;
         assert_eq!(refused.status, StatusCode::NOT_FOUND, "evaluated {ws}");
         assert_eq!(refused.body, missing.body);
     }
     assert_eq!(
-        eval_as(&w.bounded, w.ws_a).await.status,
+        eval_as(&w.db, &w.bounded, w.ws_a).await.status,
         StatusCode::ACCEPTED
     );
 
     for (who, actor) in w.everything_readers() {
-        let rollup = reply(list_workspace_health(as_actor(actor)).await).await;
+        let rollup = reply(list_workspace_health(scope_of(&w.db, actor).await).await).await;
         assert_eq!(
             rollup.column(Some("workspaces"), "workspace_id").len(),
             3,
             "{who}"
         );
         assert_eq!(
-            eval_as(actor, w.ws_b).await.status,
+            eval_as(&w.db, actor, w.ws_b).await.status,
             StatusCode::ACCEPTED,
             "{who}"
         );
@@ -105,7 +105,7 @@ async fn the_health_rollup_leaves_out_a_deleted_workspaces_last_verdict() {
     }
 
     for (who, actor) in w.everything_readers() {
-        let rollup = reply(list_workspace_health(as_actor(actor)).await).await;
+        let rollup = reply(list_workspace_health(scope_of(&w.db, actor).await).await).await;
         assert_eq!(
             rollup.column(Some("workspaces"), "workspace_id"),
             vec![w.ws_a.to_string()],

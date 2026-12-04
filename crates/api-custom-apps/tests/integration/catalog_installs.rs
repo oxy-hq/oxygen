@@ -130,6 +130,7 @@ macro_rules! refused {
 pub(super) async fn list(staff: &AuthenticatedUser, app_id: Uuid) -> Result<(), Refused> {
     list_app(
         RefuseSandboxAgent,
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
         RequestActor::session(staff.clone()),
         None,
         Path(app_id),
@@ -142,6 +143,7 @@ pub(super) async fn list(staff: &AuthenticatedUser, app_id: Uuid) -> Result<(), 
 async fn unlist(staff: &AuthenticatedUser, app_id: Uuid) -> Result<(), Refused> {
     unlist_app(
         RefuseSandboxAgent,
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
         RequestActor::session(staff.clone()),
         None,
         Path(app_id),
@@ -153,7 +155,7 @@ async fn unlist(staff: &AuthenticatedUser, app_id: Uuid) -> Result<(), Refused> 
 
 /// Create an install of `catalog_app_id` in `org_id` through the console.
 pub(super) async fn install(
-    staff: &AuthenticatedUser,
+    _staff: &AuthenticatedUser,
     catalog_app_id: Uuid,
     org_id: Uuid,
     project_id: Uuid,
@@ -169,7 +171,7 @@ pub(super) async fn install(
     .expect("a valid CreateAppRequest body");
     create_app(
         RefuseSandboxAgent,
-        AuthenticatedUserExtractor(staff.clone()),
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
         Json(req),
     )
     .await
@@ -325,7 +327,7 @@ async fn an_installs_health_is_its_catalog_apps_build() {
 async fn an_installs_pictures_are_pinned_to_the_build_it_serves() {
     let s = served().await;
     let Json(detail) = get_app(
-        AuthenticatedUserExtractor(s.staff.clone()),
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
         Path(s.install_id),
     )
     .await
@@ -458,6 +460,7 @@ impl Console {
     async fn delete(&self, id: Uuid) -> Result<(), Refused> {
         delete_app(
             RefuseSandboxAgent,
+            oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
             RequestActor::session(self.staff.clone()),
             Path(id),
         )
@@ -471,6 +474,7 @@ impl Console {
         update_app(
             RefuseSandboxAgent,
             AuthenticatedUserExtractor(self.staff.clone()),
+            oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
             Path(id),
             Json(req),
         )
@@ -540,7 +544,7 @@ async fn the_listing_names_its_installs() {
     let c = console().await;
     let install_id = c.installed().await;
     let Json(listing) = get_catalog(
-        RequestActor::session(c.staff.clone()),
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
         Path(c.catalog_app_id),
     )
     .await

@@ -9,6 +9,7 @@ use entity::prelude::{AppBuilds, AppFunctions, Apps, OrgMembers, Organizations, 
 use entity::{app_functions, apps, org_members};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder,
     QuerySelect, TransactionTrait,
@@ -22,7 +23,7 @@ use crate::custom_apps_source::SourceSpec;
 
 pub(crate) use super::dto::{CreateAppRequest, ListAppsQuery};
 use oxy_custom_apps::app_names::{is_valid_slug, validate_display_name};
-pub(crate) use oxy_server_authz::staff::org_filter::{scope_org_filter, scope_org_filter_checked};
+use oxy_server_authz::staff::org_filter::scope_org_filter_checked;
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.
 pub use super::ops::{publish_one, publish_one_asking, unpublish_one};
@@ -35,37 +36,6 @@ use crate::custom_apps_promote::audit::{deleted_entry, published_entry, unpublis
 // not its bare status. The partner console takes it from here, the one module
 // of this crate it already promotes through.
 pub use crate::custom_apps_agent_built::PromoteRefusal;
-
-/// Scope exception #4 (see `app_scope_guard`): the **storage** routes name their target
-/// with something other than `{id}` — a `?appId=` query param, an `{org_id}` path segment,
-/// or nothing at all (the fleet rollup). The path-based guard sees none of those, so each
-/// of those handlers has to say out loud that it checked, which is what this is for.
-///
-/// Fails CLOSED, unlike [`scope_org_filter`]: these are targeted reads of one named org,
-/// so collapsing `Err` to "unbounded" would hand a bounded grant another tenant's figures
-/// on a transient `DbErr`. The lenient variant is for *list* endpoints, where the same
-/// collapse only over-shows rows the caller could already enumerate.
-///
-/// `Ok(false)` means out of scope; every caller turns that into **404, not 403** — the
-/// rule `app_scope_guard` sets so ids cannot be probed for existence.
-pub(crate) async fn org_in_scope(
-    db: &sea_orm::DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
-    org_id: Uuid,
-) -> Result<bool, StatusCode> {
-    match scope_org_filter_checked(db, user).await {
-        Ok(None) => Ok(true), // unbounded grant
-        Ok(Some(orgs)) => Ok(orgs.contains(&org_id)),
-        Err(e) => {
-            tracing::error!(
-                target: "authz",
-                error = %e,
-                "platform grant unreadable on a scoped storage read — refusing"
-            );
-            Err(StatusCode::INTERNAL_SERVER_ERROR)
-        }
-    }
-}
 
 /// Scope exception #2 (see `app_scope_guard`): **batch** ids travel in the request body,
 /// where the path-based guard cannot see them. Without this, `batch/delete` would happily
@@ -183,7 +153,7 @@ pub async fn get_org_for_project(
 
 pub async fn create_app(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Json(req): Json<CreateAppRequest>,
 ) -> Result<Json<AppResponse>, ApiErr> {
     let db = establish_connection().await.map_err(|e| {
@@ -195,8 +165,8 @@ pub async fn create_app(
     // the path-based guard can't see it. Without this a grant bounded to org A could
     // register an app in org B and then reach it legitimately ever after — scope would
     // be bypassable by creating your way in.
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &user, req.org_id)
-        .await
+    scope
+        .require(req.org_id)
         .map_err(|s| api_err(s, "Organization not found."))?;
     // An install serves another app's builds, so the grant must reach that
     // app's org too: otherwise a grant bounded to org A could serve org B's
@@ -213,15 +183,13 @@ pub async fn create_app(
             )
         };
         let target = target.ok_or_else(missing)?;
-        oxy_server_authz::staff::scope::deny_out_of_scope(&db, &user, target.org_id)
-            .await
-            .map_err(|s| {
-                if s == StatusCode::NOT_FOUND {
-                    missing()
-                } else {
-                    api_err(s, "Could not verify access to the catalog app.")
-                }
-            })?;
+        scope.require(target.org_id).map_err(|s| {
+            if s == StatusCode::NOT_FOUND {
+                missing()
+            } else {
+                api_err(s, "Could not verify access to the catalog app.")
+            }
+        })?;
     }
 
     let created = create_app_unscoped(Json(req)).await?;
@@ -438,15 +406,10 @@ const MAX_LIST_LIMIT: u64 = 200;
 
 pub async fn list_apps(
     State(sink): State<std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>>,
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<ListAppsQuery>,
 ) -> Result<Json<ListAppsResponse>, StatusCode> {
-    let db = establish_connection().await.map_err(|e| {
-        tracing::error!("DB connection error: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-    let scope = scope_org_filter(&db, &user).await;
-    list_apps_scoped((q, scope), sink.as_ref()).await
+    list_apps_scoped((q, scope.org_vec()), sink.as_ref()).await
 }
 
 /// The registry list, with an explicit org filter — `None` for a grant with no scope.
@@ -711,7 +674,7 @@ pub async fn list_my_apps(
 }
 
 pub async fn get_app(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(id): Path<Uuid>,
 ) -> Result<Json<AppResponse>, StatusCode> {
     let db = establish_connection()
@@ -722,7 +685,7 @@ pub async fn get_app(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &user, row.org_id).await?;
+    scope.require(row.org_id)?;
     let org = Organizations::find_by_id(row.org_id)
         .one(&db)
         .await
@@ -792,8 +755,8 @@ fn oltp_store_blocks(action: &str, org_id: Uuid, writer: &oxy_oltp::schema::Writ
 /// 500 (unreadable grant) doesn't read as "App not found."; the 404 IS the
 /// intended scope-hiding answer for out-of-scope.
 async fn app_in_scope(
+    scope: &AdminScope,
     db: &sea_orm::DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
     id: Uuid,
 ) -> Result<apps::Model, ApiErr> {
     let existing = Apps::find_by_id(id)
@@ -801,16 +764,14 @@ async fn app_in_scope(
         .await
         .map_err(internal)?
         .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "App not found."))?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(db, user, existing.org_id)
-        .await
-        .map_err(|s| {
-            let msg = if s == StatusCode::NOT_FOUND {
-                "App not found."
-            } else {
-                "Could not verify access to this app."
-            };
-            api_err(s, msg)
-        })?;
+    scope.require(existing.org_id).map_err(|s| {
+        let msg = if s == StatusCode::NOT_FOUND {
+            "App not found."
+        } else {
+            "Could not verify access to this app."
+        };
+        api_err(s, msg)
+    })?;
     Ok(existing)
 }
 
@@ -840,11 +801,12 @@ fn source_columns(
 pub async fn update_app(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateAppRequest>,
 ) -> Result<Json<AppResponse>, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
-    let existing = app_in_scope(&db, &user, id).await?;
+    let existing = app_in_scope(&scope, &db, id).await?;
     let org_id = existing.org_id;
 
     if let Some(slug) = req.slug.as_deref() {
@@ -1480,6 +1442,7 @@ fn rollback_refusal(status: StatusCode, code: &'static str, message: &str) -> Pr
 
 pub async fn delete_app(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    scope: AdminScope,
     actor: oxy_app_core::audit::RequestActor,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiErr> {
@@ -1492,18 +1455,16 @@ pub async fn delete_app(
         .await
         .map_err(internal)?
         .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "App not found."))?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor.user, row.org_id)
-        .await
-        // Status-aware so a 500 (unreadable grant) doesn't read as "App not
-        // found." The 404 IS the intended scope-hiding answer for out-of-scope.
-        .map_err(|s| {
-            let msg = if s == StatusCode::NOT_FOUND {
-                "App not found."
-            } else {
-                "Could not verify access to this app."
-            };
-            api_err(s, msg)
-        })?;
+    scope.require(row.org_id).map_err(|s| {
+        // Status-aware so a 500 doesn't read as "App not found." The 404 IS the
+        // intended scope-hiding answer for out-of-scope.
+        let msg = if s == StatusCode::NOT_FOUND {
+            "App not found."
+        } else {
+            "Could not verify access to this app."
+        };
+        api_err(s, msg)
+    })?;
     delete_app_unscoped(id, &actor).await
 }
 

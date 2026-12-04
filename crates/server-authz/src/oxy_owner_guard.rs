@@ -28,6 +28,11 @@ pub async fn oxy_owner_guard_middleware(
     if !crate::globals::is_global_owner(&caller) {
         return Err(StatusCode::FORBIDDEN);
     }
+    // Root reaches every org (`AdminScope`), read from the env like the check above.
+    let mut request = request;
+    request
+        .extensions_mut()
+        .insert(crate::staff::admin_scope::AdminScope::unbounded());
     Ok(next.run(request).await)
 }
 

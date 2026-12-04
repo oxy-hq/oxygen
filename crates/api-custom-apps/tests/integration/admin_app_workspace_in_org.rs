@@ -138,10 +138,16 @@ async fn patch(
     body: serde_json::Value,
 ) -> Result<(Uuid, String), (StatusCode, String)> {
     let req = serde_json::from_value(body).expect("a valid UpdateAppRequest body");
-    update_app(RefuseSandboxAgent, actor(f), Path(f.app_id), Json(req))
-        .await
-        .map(|Json(resp)| (resp.project_id, resp.name))
-        .map_err(|(status, Json(err))| (status, err.message))
+    update_app(
+        RefuseSandboxAgent,
+        actor(f),
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
+        Path(f.app_id),
+        Json(req),
+    )
+    .await
+    .map(|Json(resp)| (resp.project_id, resp.name))
+    .map_err(|(status, Json(err))| (status, err.message))
 }
 
 /// The seeded Global Owner as the request principal.
@@ -164,7 +170,7 @@ fn actor(f: &Fixture) -> AuthenticatedUserExtractor {
 /// unscoped registration it delegates to is private: the handler is the one way
 /// in. `scaffold_pr: false` keeps GitHub out of it.
 async fn create(
-    f: &Fixture,
+    _f: &Fixture,
     org_id: Uuid,
     project_id: Uuid,
 ) -> Result<(Uuid, Uuid), (StatusCode, String)> {
@@ -175,10 +181,14 @@ async fn create(
         "scaffold_pr": false,
     }))
     .expect("a valid CreateAppRequest body");
-    create_app(RefuseSandboxAgent, actor(f), Json(req))
-        .await
-        .map(|Json(resp)| (resp.id, resp.project_id))
-        .map_err(|(status, Json(err))| (status, err.message))
+    create_app(
+        RefuseSandboxAgent,
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
+        Json(req),
+    )
+    .await
+    .map(|Json(resp)| (resp.id, resp.project_id))
+    .map_err(|(status, Json(err))| (status, err.message))
 }
 
 async fn reload(db: &DatabaseConnection, app_id: Uuid) -> apps::Model {

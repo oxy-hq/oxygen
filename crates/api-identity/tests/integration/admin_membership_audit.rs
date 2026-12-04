@@ -25,6 +25,7 @@ use oxy_api_identity::admin::users_admin::{
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder,
@@ -111,6 +112,25 @@ async fn events_for(conn: &DatabaseConnection, org_id: Uuid) -> Vec<audit_events
         .expect("load audit events")
 }
 
+/// `add_to_org` as unbounded staff: the step this file repeats.
+async fn add_as_staff(
+    staff: &users::Model,
+    user_id: Uuid,
+    org_id: Uuid,
+    role: &str,
+) -> Result<axum::http::StatusCode, axum::response::Response> {
+    add_to_org(
+        actor_of(staff),
+        AdminScope::unbounded(),
+        Path(user_id),
+        Json(AddToOrgBody {
+            org_id,
+            role: role.into(),
+        }),
+    )
+    .await
+}
+
 /// The whole lifecycle in one test, because the interesting assertions are about the
 /// SEQUENCE: add → change → remove has to read as a story, and the `before`/`after`
 /// payloads are what make it one.
@@ -127,32 +147,19 @@ async fn staff_membership_changes_are_audited_end_to_end() {
     let org = seed_org(&conn).await;
     // A second owner, so the last-owner guard doesn't block the demote/remove below.
     let other = seed_user(&conn, "owner").await;
-    add_to_org(
-        actor_of(&staff),
-        Path(other.id),
-        Json(AddToOrgBody {
-            org_id: org.id,
-            role: "owner".into(),
-        }),
-    )
-    .await
-    .expect("seed second owner");
+    add_as_staff(&staff, other.id, org.id, "owner")
+        .await
+        .expect("seed second owner");
 
     // ── add ──────────────────────────────────────────────────────────────────
-    add_to_org(
-        actor_of(&staff),
-        Path(target.id),
-        Json(AddToOrgBody {
-            org_id: org.id,
-            role: "admin".into(),
-        }),
-    )
-    .await
-    .expect("add_to_org");
+    add_as_staff(&staff, target.id, org.id, "admin")
+        .await
+        .expect("add_to_org");
 
     // ── change role ──────────────────────────────────────────────────────────
     update_role(
         actor_of(&staff),
+        AdminScope::unbounded(),
         Path((target.id, org.id)),
         Json(UpdateRoleBody {
             role: "member".into(),
@@ -162,9 +169,13 @@ async fn staff_membership_changes_are_audited_end_to_end() {
     .expect("update_role");
 
     // ── remove ───────────────────────────────────────────────────────────────
-    remove_from_org(actor_of(&staff), Path((target.id, org.id)))
-        .await
-        .expect("remove_from_org");
+    remove_from_org(
+        actor_of(&staff),
+        AdminScope::unbounded(),
+        Path((target.id, org.id)),
+    )
+    .await
+    .expect("remove_from_org");
 
     let events = events_for(&conn, org.id).await;
     let actions: Vec<&str> = events.iter().map(|e| e.action.as_str()).collect();
@@ -235,6 +246,7 @@ async fn a_refused_membership_change_writes_no_audit_row() {
 
     add_to_org(
         actor_of(&staff),
+        AdminScope::unbounded(),
         Path(only_owner.id),
         Json(AddToOrgBody {
             org_id: org.id,
@@ -249,6 +261,7 @@ async fn a_refused_membership_change_writes_no_audit_row() {
     // The last-owner guard refuses this.
     let demote = update_role(
         actor_of(&staff),
+        AdminScope::unbounded(),
         Path((only_owner.id, org.id)),
         Json(UpdateRoleBody {
             role: "member".into(),
@@ -257,7 +270,12 @@ async fn a_refused_membership_change_writes_no_audit_row() {
     .await;
     assert!(demote.is_err(), "demoting the last owner must be refused");
 
-    let removal = remove_from_org(actor_of(&staff), Path((only_owner.id, org.id))).await;
+    let removal = remove_from_org(
+        actor_of(&staff),
+        AdminScope::unbounded(),
+        Path((only_owner.id, org.id)),
+    )
+    .await;
     assert!(removal.is_err(), "removing the last owner must be refused");
 
     assert_eq!(

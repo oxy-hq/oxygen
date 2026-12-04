@@ -42,6 +42,14 @@ pub async fn oxy_owner_or_app_admin_guard_middleware(
         Ok(db) => crate::loader::load_platform_facts(&db, &caller).await,
         Err(_) => None,
     };
+    // The door records the caller's reach for everything behind it (`AdminScope`),
+    // from the facts it just read: no handler reads the grant again.
+    let mut request = request;
+    crate::staff::admin_scope::AdminScope::insert_from_facts(
+        request.extensions_mut(),
+        facts.as_ref(),
+        crate::globals::is_global_owner(&caller),
+    );
     let allowed = match facts {
         Some(facts) => crate::enforce(
             "guard.oxy_owner_or_app_admin",

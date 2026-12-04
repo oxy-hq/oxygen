@@ -10,17 +10,16 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::Response;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement,
 };
 use serde::{Deserialize, Serialize};
 
 use super::internal_jobs::not_found_row;
-use super::internal_jobs_reach::{deny_out_of_scope_task, listing_scope, run_scope_clause};
+use super::internal_jobs_reach::{deny_out_of_scope_task, run_scope_clause};
 use super::internal_jobs_rows::{ENRICHED_SELECT, EnrichedQueueRowRaw, QueueRowDto, QueueRowRaw};
 use oxy_app_core::admin_db::{connect, db_err, error_body};
-use oxy_server_authz::staff::scope::org_scope_clause;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 // Recent failures
 
@@ -30,14 +29,13 @@ pub struct LimitQuery {
 }
 
 pub async fn recent_failures(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<LimitQuery>,
 ) -> Result<Json<Vec<QueueRowDto>>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = listing_scope(&db, &actor).await?;
     let limit = q.limit.unwrap_or(50).clamp(1, 500) as i64;
     let mut values: Vec<sea_orm::Value> = vec![limit.into()];
-    let in_scope = org_scope_clause("w.org_id", scope.as_deref(), &mut values);
+    let in_scope = scope.sql_clause("w.org_id", &mut values);
     let sql = format!(
         "{ENRICHED_SELECT} \
          WHERE q.queue_status IN ('failed', 'dead'){in_scope} \
@@ -75,18 +73,17 @@ struct CountRow {
 }
 
 pub async fn list_dead_letter(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<DeadLetterQuery>,
 ) -> Result<Json<DeadLetterResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = listing_scope(&db, &actor).await?;
     let limit = q.limit.unwrap_or(50).clamp(1, 500) as i64;
     let offset = q.offset.unwrap_or(0) as i64;
 
     // The scope goes into BOTH statements: the page, ahead of LIMIT/OFFSET, and
     // the total, which would otherwise report every tenant's dead-letter depth.
     let mut values: Vec<sea_orm::Value> = vec![limit.into(), offset.into()];
-    let in_scope = org_scope_clause("w.org_id", scope.as_deref(), &mut values);
+    let in_scope = scope.sql_clause("w.org_id", &mut values);
     let sql = format!(
         "{ENRICHED_SELECT} \
          WHERE q.queue_status = 'dead'{in_scope} \
@@ -103,7 +100,7 @@ pub async fn list_dead_letter(
     .map_err(db_err)?;
 
     let mut count_values: Vec<sea_orm::Value> = Vec::new();
-    let count_scope = run_scope_clause("run_id", scope.as_deref(), &mut count_values);
+    let count_scope = run_scope_clause("run_id", scope.orgs(), &mut count_values);
     let total = CountRow::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         format!(
@@ -145,11 +142,11 @@ async fn current_status(db: &DatabaseConnection, task_id: &str) -> Result<Option
 }
 
 pub async fn reenqueue_dead(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(task_id): Path<String>,
 ) -> Result<Json<QueueRowDto>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    deny_out_of_scope_task(&db, &actor, &task_id).await?;
+    deny_out_of_scope_task(&db, &scope, &task_id).await?;
     let status = current_status(&db, &task_id).await.map_err(db_err)?;
     match status.as_deref() {
         None => Err(not_found_row()),
@@ -224,11 +221,11 @@ pub async fn reenqueue_dead(
 }
 
 pub async fn delete_dead(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(task_id): Path<String>,
 ) -> Result<StatusCode, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    deny_out_of_scope_task(&db, &actor, &task_id).await?;
+    deny_out_of_scope_task(&db, &scope, &task_id).await?;
     let status = current_status(&db, &task_id).await.map_err(db_err)?;
     match status.as_deref() {
         None => Err(not_found_row()),

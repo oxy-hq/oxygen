@@ -275,8 +275,12 @@ pub fn build_cors_layer() -> CorsLayer {
         // `airway_unavailable`); the body is prose for a person, the header is
         // the field a client branches on, and it reads null cross-origin
         // without this.
+        // `x-total-count` is the staff console's list total beside `Link`
+        // (`oxy_app_core::pagination`); "Showing 100 of 312" reads null
+        // cross-origin without it.
         .expose_headers([
             header::LINK,
+            HeaderName::from_static("x-total-count"),
             HeaderName::from_static(crate::router::middlewares::request_id::REQUEST_ID_HEADER),
             HeaderName::from_static(oxy_workspace_runtime::request::preview_pin::RESPONSE_HEADER),
             HeaderName::from_static(agentic_http::routes::airway_not_servable::HEADER_ERROR_CODE),
@@ -488,6 +492,7 @@ mod router_split_tests {
     async fn an_admin_section_mounts_under_admin_behind_its_capability() {
         let section = AdminSection {
             capability: oxy_server_authz::Action::PlatformOrgs,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/seam-probe", axum::routing::post(|| async { "ok" })),
             decls: vec![oxy_shared::fleet_role::RouteRoleDecl {
                 method: "POST",
@@ -529,6 +534,7 @@ mod router_split_tests {
         let nest = AdminNest {
             prefix: "/seam-nest",
             capability: oxy_server_authz::Action::PlatformOperate,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/probe", axum::routing::get(|| async { "ok" })),
             role: oxy_shared::fleet_role::RouteRole::FleetOk,
             why: "a probe",
@@ -601,6 +607,7 @@ mod router_split_tests {
         let nest = AdminNest {
             prefix: "/seam-nest",
             capability: oxy_server_authz::Action::PlatformOperate,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/probe", axum::routing::get(|| async { "ok" })),
             role: oxy_shared::fleet_role::RouteRole::FleetOk,
             why: "a probe",

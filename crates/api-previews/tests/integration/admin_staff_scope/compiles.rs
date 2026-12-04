@@ -22,7 +22,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use super::fixture::{World, as_actor, reply, world};
+use super::fixture::{World, reply, scope_of, world};
 
 /// The compile host `oxy-server` wires into `AppState`, as a handler's state.
 fn host() -> State<oxy_compile::CompileHost> {
@@ -103,8 +103,14 @@ async fn a_bounded_grant_lists_and_reads_only_its_own_orgs_revisions() {
     let w = world().await;
     let rev = seed_revisions(&w).await;
 
-    let listed =
-        reply(list_compiles(as_actor(&w.bounded), Query(ListQuery::default())).await).await;
+    let listed = reply(
+        list_compiles(
+            scope_of(&w.db, &w.bounded).await,
+            Query(ListQuery::default()),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(listed.status, StatusCode::OK);
     assert_eq!(
         listed.column(Some("rows"), "revision_id"),
@@ -121,29 +127,37 @@ async fn a_bounded_grant_lists_and_reads_only_its_own_orgs_revisions() {
             ..ListQuery::default()
         },
     ] {
-        let asked = reply(list_compiles(as_actor(&w.bounded), Query(query)).await).await;
+        let asked =
+            reply(list_compiles(scope_of(&w.db, &w.bounded).await, Query(query)).await).await;
         assert!(
             asked.column(Some("rows"), "revision_id").is_empty(),
             "a filter naming org B returned org B's revisions"
         );
     }
 
-    let overview =
-        reply(list_workspaces(as_actor(&w.bounded), Query(WorkspacesQuery::default())).await).await;
+    let overview = reply(
+        list_workspaces(
+            scope_of(&w.db, &w.bounded).await,
+            Query(WorkspacesQuery::default()),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(
         overview.column(Some("rows"), "workspace_id"),
         vec![w.ws_a.to_string()]
     );
 
     // By id: the same 404 a revision that does not exist gets.
-    let missing = reply(get_compile(as_actor(&w.bounded), Path(Uuid::new_v4())).await).await;
+    let missing =
+        reply(get_compile(scope_of(&w.db, &w.bounded).await, Path(Uuid::new_v4())).await).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     for id in [rev.b, rev.orphan] {
-        let read = reply(get_compile(as_actor(&w.bounded), Path(id)).await).await;
+        let read = reply(get_compile(scope_of(&w.db, &w.bounded).await, Path(id)).await).await;
         assert_eq!(read.status, StatusCode::NOT_FOUND, "read revision {id}");
         assert_eq!(read.body["code"], missing.body["code"]);
     }
-    let mine = reply(get_compile(as_actor(&w.bounded), Path(rev.a)).await).await;
+    let mine = reply(get_compile(scope_of(&w.db, &w.bounded).await, Path(rev.a)).await).await;
     assert_eq!(mine.status, StatusCode::OK, "{}", mine.body);
 }
 
@@ -157,7 +171,7 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
         let run = reply(
             run_compile_now(
                 host(),
-                as_actor(&w.bounded),
+                scope_of(&w.db, &w.bounded).await,
                 Json(RunCompileRequest {
                     workspace_id: ws,
                     git_sha: None,
@@ -173,7 +187,8 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
         assert_eq!(compiles_enqueued(&w.db, ws).await, 0);
     }
     for (id, ws) in [(rev.b, w.ws_b), (rev.orphan, w.ws_orphan)] {
-        let promoted = reply(promote_to_revision(as_actor(&w.bounded), Path(id)).await).await;
+        let promoted =
+            reply(promote_to_revision(scope_of(&w.db, &w.bounded).await, Path(id)).await).await;
         assert_eq!(promoted.status, StatusCode::NOT_FOUND, "promoted {id}");
         assert_eq!(promoted.body["code"], "revision_not_found");
         assert_eq!(
@@ -188,7 +203,7 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
     let batch = reply(
         batch_run_compile(
             host(),
-            as_actor(&w.bounded),
+            scope_of(&w.db, &w.bounded).await,
             Json(BatchRunRequest {
                 workspace_ids: vec![w.ws_a, w.ws_b, w.ws_orphan],
                 promote: false,
@@ -207,7 +222,7 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
 
     let batch = reply(
         batch_promote(
-            as_actor(&w.bounded),
+            scope_of(&w.db, &w.bounded).await,
             Json(BatchPromoteRequest {
                 revision_ids: vec![rev.a, rev.b, rev.orphan],
             }),
@@ -226,7 +241,8 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
 async fn a_bounded_grants_backfill_compiles_only_its_own_orgs_workspaces() {
     let w = world().await;
 
-    let backfill = reply(backfill_uncompiled(host(), as_actor(&w.bounded)).await).await;
+    let backfill =
+        reply(backfill_uncompiled(host(), scope_of(&w.db, &w.bounded).await).await).await;
     assert_eq!(backfill.status, StatusCode::OK);
     assert_eq!(backfill.body["enqueued"], 1, "{}", backfill.body);
     assert_eq!(compiles_enqueued(&w.db, w.ws_a).await, 1);
@@ -234,7 +250,8 @@ async fn a_bounded_grants_backfill_compiles_only_its_own_orgs_workspaces() {
     assert_eq!(compiles_enqueued(&w.db, w.ws_orphan).await, 0);
 
     // Unchanged for an all-orgs grant: every uncompiled workspace on the deployment.
-    let backfill = reply(backfill_uncompiled(host(), as_actor(&w.unbounded)).await).await;
+    let backfill =
+        reply(backfill_uncompiled(host(), scope_of(&w.db, &w.unbounded).await).await).await;
     assert_eq!(backfill.body["enqueued"], 3, "{}", backfill.body);
     assert_eq!(compiles_enqueued(&w.db, w.ws_b).await, 1);
 }
@@ -246,26 +263,36 @@ async fn unbounded_staff_operate_every_tenants_compiles() {
     let rev = seed_revisions(&w).await;
 
     for (who, actor) in w.everything_readers() {
-        let listed = reply(list_compiles(as_actor(actor), Query(ListQuery::default())).await).await;
+        let listed =
+            reply(list_compiles(scope_of(&w.db, actor).await, Query(ListQuery::default())).await)
+                .await;
         let ids = listed.column(Some("rows"), "revision_id");
         for id in [rev.a, rev.b, rev.orphan] {
             assert!(ids.contains(&id.to_string()), "{who} lost revision {id}");
         }
-        let overview =
-            reply(list_workspaces(as_actor(actor), Query(WorkspacesQuery::default())).await).await;
+        let overview = reply(
+            list_workspaces(
+                scope_of(&w.db, actor).await,
+                Query(WorkspacesQuery::default()),
+            )
+            .await,
+        )
+        .await;
         assert_eq!(
             overview.column(Some("rows"), "workspace_id").len(),
             3,
             "{who}"
         );
-        let read = reply(get_compile(as_actor(actor), Path(rev.b)).await).await;
+        let read = reply(get_compile(scope_of(&w.db, actor).await, Path(rev.b)).await).await;
         assert_eq!(read.status, StatusCode::OK, "{who}: {}", read.body);
     }
 
-    let promoted = reply(promote_to_revision(as_actor(&w.unbounded), Path(rev.b)).await).await;
+    let promoted =
+        reply(promote_to_revision(scope_of(&w.db, &w.unbounded).await, Path(rev.b)).await).await;
     assert_eq!(promoted.status, StatusCode::OK, "{}", promoted.body);
     assert_eq!(current_revision(&w.db, w.ws_b).await, Some(rev.b));
-    let promoted = reply(promote_to_revision(as_actor(&w.owner), Path(rev.orphan)).await).await;
+    let promoted =
+        reply(promote_to_revision(scope_of(&w.db, &w.owner).await, Path(rev.orphan)).await).await;
     assert_eq!(promoted.status, StatusCode::OK, "{}", promoted.body);
 }
 
@@ -288,10 +315,11 @@ async fn runs_of(db: &DatabaseConnection, workspace: Uuid, source_type: &str) ->
 async fn a_git_source_compile_is_checked_then_queued_as_its_own_kind() {
     const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
     let w = world().await;
+    let scope = scope_of(&w.db, &w.bounded).await;
     let run = |git_sha: &str| {
         run_compile_now(
             host(),
-            as_actor(&w.bounded),
+            scope.clone(),
             Json(RunCompileRequest {
                 workspace_id: w.ws_a,
                 git_sha: Some(git_sha.to_string()),
@@ -382,7 +410,8 @@ async fn run_compile_now_queues_the_commit_github_has_when_it_can_serve_the_bran
         promote: true,
         source: CompileSource::default(),
     };
-    let queued = reply(run_compile_now(host(), as_actor(&w.unbounded), Json(body)).await).await;
+    let queued =
+        reply(run_compile_now(host(), scope_of(&w.db, &w.unbounded).await, Json(body)).await).await;
     assert_eq!(queued.status, StatusCode::OK, "{}", queued.body);
     assert_eq!(
         runs_of(&w.db, ws, "compile").await,

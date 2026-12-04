@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { AdminWorkspacesService, type ListWorkspacesQuery } from "@/services/api/adminTenants";
+import {
+  type AdminWorkspaceRow,
+  AdminWorkspacesService,
+  type ListWorkspacesQuery
+} from "@/services/api/adminTenants";
+import { useAdminList } from "../adminList/useAdminList";
 import queryKeys from "../queryKey";
 
 function errMessage(err: unknown, fallback: string): string {
@@ -26,6 +31,21 @@ export const useAdminWorkspacesList = (
     queryFn: () => AdminWorkspacesService.list(query),
     enabled: options.enabled ?? true,
     placeholderData: options.keepPreviousData ? (prev) => prev : undefined
+  });
+
+/** How many rows the directory page asks for at a time. */
+export const WORKSPACE_PAGE_SIZE = 100;
+
+/**
+ * The `/admin/workspaces` directory, a page at a time through the server's `Link`, so a
+ * deployment past one page says so and offers the rest (it used to stop at the first 50
+ * and look complete).
+ */
+export const useAdminWorkspacePages = (query: Pick<ListWorkspacesQuery, "search" | "status">) =>
+  useAdminList<AdminWorkspaceRow>({
+    queryKey: queryKeys.adminWorkspaces.pages(),
+    path: "/admin/workspaces-meta",
+    params: { ...query, page_size: WORKSPACE_PAGE_SIZE }
   });
 
 /** The server's largest page (`page_size` is clamped to 200). */

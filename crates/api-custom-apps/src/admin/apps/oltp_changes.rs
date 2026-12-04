@@ -24,6 +24,7 @@ use entity::prelude::Apps;
 use oxy_app_core::audit::{self, RequestActor};
 use oxy_oltp::schema::app_writer_name;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -84,8 +85,8 @@ impl Audit<'_> {
 /// The app `id`, if the caller's staff grant reaches its org; a not-found
 /// either way, so an operator out of scope learns nothing.
 async fn app_in_scope(
+    scope: &AdminScope,
     db: &DatabaseConnection,
-    actor: &RequestActor,
     id: Uuid,
 ) -> Result<entity::apps::Model, Refusal> {
     let app = Apps::find_by_id(id)
@@ -93,8 +94,8 @@ async fn app_in_scope(
         .await
         .map_err(internal)?
         .ok_or((StatusCode::NOT_FOUND, "not found".to_owned()))?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(db, &actor.user, app.org_id)
-        .await
+    scope
+        .require(app.org_id)
         .map_err(|s| (s, "not found".to_owned()))?;
     Ok(app)
 }
@@ -113,12 +114,13 @@ pub fn routes() -> axum::Router<crate::CustomAppsState> {
 
 pub async fn resync(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    scope: AdminScope,
     actor: RequestActor,
     Path(id): Path<Uuid>,
     Json(body): Json<ResyncRequest>,
 ) -> Result<Json<ResyncReport>, Refusal> {
     let db = establish_connection().await.map_err(internal)?;
-    let app = app_in_scope(&db, &actor, id).await?;
+    let app = app_in_scope(&scope, &db, id).await?;
     let table = body.table.as_deref();
     let started = json!({ "app": app.slug, "table": table });
     Audit {
@@ -176,6 +178,7 @@ pub struct IntervalSet {
 /// the org's first pass is already paced.
 pub async fn set_interval(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    scope: AdminScope,
     actor: RequestActor,
     Path(id): Path<Uuid>,
     Json(body): Json<IntervalRequest>,
@@ -193,7 +196,7 @@ pub async fn set_interval(
         ));
     }
     let db = establish_connection().await.map_err(internal)?;
-    let app = app_in_scope(&db, &actor, id).await?;
+    let app = app_in_scope(&scope, &db, id).await?;
     let previous = marks::interval(&db, app.org_id, PRODUCTION)
         .await
         .map_err(internal)?;
@@ -237,11 +240,12 @@ pub struct SyncQueued {
 /// would relay nothing.
 pub async fn sync(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    scope: AdminScope,
     actor: RequestActor,
     Path(id): Path<Uuid>,
 ) -> Result<Json<SyncQueued>, Refusal> {
     let db = establish_connection().await.map_err(internal)?;
-    let app = app_in_scope(&db, &actor, id).await?;
+    let app = app_in_scope(&scope, &db, id).await?;
     if !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), app.org_id) {
         return Err((
             StatusCode::CONFLICT,
@@ -278,12 +282,12 @@ pub struct StatusQuery {
 /// `?backlog=true` only, its rows waiting in the store: the one part that
 /// opens the store, and so wakes a suspended compute.
 pub async fn get_status(
-    actor: RequestActor,
+    scope: AdminScope,
     Path(id): Path<Uuid>,
     Query(query): Query<StatusQuery>,
 ) -> Result<Json<Status>, Refusal> {
     let db = establish_connection().await.map_err(internal)?;
-    let app = app_in_scope(&db, &actor, id).await?;
+    let app = app_in_scope(&scope, &db, id).await?;
     let mark = status::mark(&db, app.org_id, PRODUCTION)
         .await
         .map_err(internal)?;

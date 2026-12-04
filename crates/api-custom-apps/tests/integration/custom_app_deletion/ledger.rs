@@ -7,6 +7,7 @@ use oxy_api_custom_apps::admin::apps::handlers::delete_app;
 use oxy_api_custom_apps::custom_apps_usage_purge::ledger::{self, Failure, MAX_ATTEMPTS};
 use oxy_api_custom_apps::custom_apps_usage_purge::{attempt, requeue_owed_at};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};
 
 use super::*;
@@ -14,9 +15,14 @@ use super::*;
 impl World {
     /// Delete app `i` and return when, so a test can step the clock from there.
     async fn delete(&self, i: usize) -> DateTime<Utc> {
-        delete_app(RefuseSandboxAgent, self.actor.clone(), Path(self.apps[i]))
-            .await
-            .expect("delete");
+        delete_app(
+            RefuseSandboxAgent,
+            AdminScope::unbounded(),
+            self.actor.clone(),
+            Path(self.apps[i]),
+        )
+        .await
+        .expect("delete");
         Utc::now()
     }
 

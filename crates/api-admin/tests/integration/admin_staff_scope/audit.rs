@@ -12,7 +12,7 @@ use oxy_auth::types::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use super::fixture::{Reply, as_actor, reply, world};
+use super::fixture::{Reply, reply, scope_of, world};
 
 fn uri(path: &'static str) -> OriginalUri {
     OriginalUri(Uri::from_static(path))
@@ -30,10 +30,15 @@ async fn audit_event(db: &DatabaseConnection, org: Option<Uuid>, label: &str) ->
         .to_string()
 }
 
-async fn audit_as(actor: &AuthenticatedUser, org_id: Option<Uuid>, limit: Option<u64>) -> Reply {
+async fn audit_as(
+    db: &DatabaseConnection,
+    actor: &AuthenticatedUser,
+    org_id: Option<Uuid>,
+    limit: Option<u64>,
+) -> Reply {
     reply(
         list_audit(
-            as_actor(actor),
+            scope_of(db, actor).await,
             uri("/api/admin/audit"),
             Query(AuditQuery {
                 action: Some("staff_scope.probe".into()),
@@ -63,7 +68,7 @@ async fn a_bounded_grant_reads_only_its_own_orgs_audit_events() {
     let theirs = audit_event(&w.db, Some(w.org_b), "b-1").await;
     let platform = audit_event(&w.db, None, "platform-1").await;
 
-    let listed = audit_as(&w.bounded, None, None).await;
+    let listed = audit_as(&w.db, &w.bounded, None, None).await;
     assert_eq!(listed.status, StatusCode::OK);
     let ids = listed.column(None, "id");
     assert_eq!(ids, vec![mine], "exactly org A's event, nothing else");
@@ -74,7 +79,7 @@ async fn a_bounded_grant_reads_only_its_own_orgs_audit_events() {
     );
 
     // Asking for the other org by id is the same question with a filter on it.
-    let asked = audit_as(&w.bounded, Some(w.org_b), None).await;
+    let asked = audit_as(&w.db, &w.bounded, Some(w.org_b), None).await;
     assert_eq!(asked.status, StatusCode::OK);
     assert!(
         asked.column(None, "id").is_empty(),
@@ -96,7 +101,7 @@ async fn a_bounded_grants_audit_pages_are_full_and_do_not_count_other_tenants() 
         audit_event(&w.db, Some(w.org_b), &format!("b-{i}")).await;
     }
 
-    let first = audit_as(&w.bounded, None, Some(2)).await;
+    let first = audit_as(&w.db, &w.bounded, None, Some(2)).await;
     let ids = first.column(None, "id");
     assert_eq!(
         ids.len(),
@@ -106,7 +111,7 @@ async fn a_bounded_grants_audit_pages_are_full_and_do_not_count_other_tenants() 
     assert!(ids.iter().all(|id| mine.contains(id)));
     assert!(first.has_next(), "three of org A's events, two shown");
 
-    let all = audit_as(&w.bounded, None, Some(3)).await;
+    let all = audit_as(&w.db, &w.bounded, None, Some(3)).await;
     assert_eq!(all.column(None, "id").len(), 3);
     assert!(
         !all.has_next(),
@@ -123,7 +128,7 @@ async fn unbounded_staff_read_every_audit_event_including_platform_level() {
     let platform = audit_event(&w.db, None, "platform-1").await;
 
     for (who, actor) in w.everything_readers() {
-        let ids = audit_as(actor, None, None).await.column(None, "id");
+        let ids = audit_as(&w.db, actor, None, None).await.column(None, "id");
         for id in [&a, &b, &platform] {
             assert!(ids.contains(id), "{who} no longer reads audit event {id}");
         }
@@ -149,10 +154,11 @@ async fn the_log_hides_system_rows_on_request_bounds_by_date_and_names_the_org()
 
     let list = |exclude_system, since, until| {
         let unbounded = w.unbounded.clone();
+        let db = w.db.clone();
         async move {
             reply(
                 list_audit(
-                    as_actor(&unbounded),
+                    scope_of(&db, &unbounded).await,
                     uri("/api/admin/audit"),
                     Query(AuditQuery {
                         action: Some("staff_scope.probe".into()),

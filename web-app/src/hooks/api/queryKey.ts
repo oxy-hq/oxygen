@@ -872,6 +872,8 @@ const adminWorkspacesKeys = {
   list: (search?: string, status?: string, orgId?: string) =>
     [...adminWorkspacesKeys.all, "list", search ?? "", status ?? "", orgId ?? ""] as const,
   detail: (workspaceId: string) => [...adminWorkspacesKeys.all, "detail", workspaceId] as const,
+  /** The directory page, a page at a time (`useAdminList` appends the filters). */
+  pages: () => [...adminWorkspacesKeys.all, "pages"] as const,
   /** The "Open Factory…" picker: the newest page, or a search by workspace name. */
   picker: (search: string) => [...adminWorkspacesKeys.all, "picker", search] as const,
   factoryAccess: (workspaceId: string) =>

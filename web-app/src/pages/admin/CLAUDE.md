@@ -144,6 +144,15 @@ decided once, there:
   `/customer-apps?org=&q=`), counts for the summary (`/admin/orgs-meta/summary`,
   `/customer-apps/orgs`), and a deep link reads its one entity on its own. A paged list
   orders by a **total** order (`…, id`), or OFFSET repeats one row and skips another.
+- **A new or migrated list page (not a column) pages through `useAdminList`**
+  (`hooks/api/adminList/`) with `AdminLoadMore` under its rows and its filters in the URL
+  (`useAdminListParams`); `/admin/workspaces` is the first. Explorer, compiles history and
+  dead-letter still page their own way and move one at a time. The next page is always
+  the server's `Link: rel="next"`, read only in `services/api/adminList.ts`.
+  `adminListGuard.test.ts` fails a second `Link` parser anywhere in `src`, and an index
+  page that names no kit frame (`AdminPage`, `AdminPageBar`, `AdminDetailHeader` or a
+  column browser) or draws its states without `AdminAsync` / `useAdminList`, apart from
+  the composite pages in its shrink-only `NO_ASYNC_BACKLOG`.
 - **A read that still returns a whole list has a cap and says when it cut**
   (`/admin/airhouse`, `/admin/oltp`, `/admin/observability/fleet`, the catalog's install
   lists: 500 rows, ordered, with a total or a `truncated` flag the page states).

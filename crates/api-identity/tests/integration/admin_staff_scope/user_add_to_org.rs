@@ -30,16 +30,17 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use super::fixture::{Reply, grant, member_of, reply, seed_org, seed_user, world};
+use super::fixture::{Reply, grant, member_of, reply, scope_of, seed_org, seed_user, world};
 use super::user_detail::invite;
 
-async fn add(actor: &AuthenticatedUser, user: Uuid, org: Uuid) -> Reply {
+async fn add(db: &DatabaseConnection, actor: &AuthenticatedUser, user: Uuid, org: Uuid) -> Reply {
     let body = Json(AddToOrgBody {
         org_id: org,
         role: "member".to_string(),
     });
+    let scope = scope_of(db, actor).await;
     let actor = RequestActor::session(actor.clone());
-    reply(add_to_org(actor, Path(user), body).await).await
+    reply(add_to_org(actor, scope, Path(user), body).await).await
 }
 
 async fn suspend(actor: &AuthenticatedUser, user: Uuid) -> Reply {
@@ -134,7 +135,7 @@ async fn a_bounded_grant_cannot_add_a_user_in_no_org_and_then_suspend_them() {
     let w = world().await;
     let loner = seed_user(&w.db, "loner@tenant.test").await;
 
-    let added = add(&w.bounded, loner.id, w.org_a).await;
+    let added = add(&w.db, &w.bounded, loner.id, w.org_a).await;
     let suspended = suspend(&w.bounded, loner.id).await;
     assert_eq!(
         status_of(&w.db, loner.id).await,
@@ -143,7 +144,7 @@ async fn a_bounded_grant_cannot_add_a_user_in_no_org_and_then_suspend_them() {
         added.status,
         suspended.status
     );
-    let missing = add(&w.bounded, Uuid::new_v4(), w.org_a).await;
+    let missing = add(&w.db, &w.bounded, Uuid::new_v4(), w.org_a).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     assert_eq!(added.status, StatusCode::NOT_FOUND, "{}", added.body);
     assert_eq!(
@@ -156,14 +157,14 @@ async fn a_bounded_grant_cannot_add_a_user_in_no_org_and_then_suspend_them() {
     // A member of org B only is no closer: they are not the grant's to see either.
     let in_b = seed_user(&w.db, "in-b@tenant.test").await;
     member_of(&w.db, in_b.id, w.org_b, OrgRole::Member).await;
-    let added = add(&w.bounded, in_b.id, w.org_a).await;
+    let added = add(&w.db, &w.bounded, in_b.id, w.org_a).await;
     assert_eq!(added.status, StatusCode::NOT_FOUND, "{}", added.body);
     assert_eq!(orgs_of(&w.db, in_b.id).await, vec![w.org_b]);
 
     // An all-orgs grant and the Global Owner keep what they had.
     for (n, (who, actor)) in w.everything_readers().into_iter().enumerate() {
         let target = seed_user(&w.db, &format!("loner-{n}@tenant.test")).await;
-        let added = add(actor, target.id, w.org_a).await;
+        let added = add(&w.db, actor, target.id, w.org_a).await;
         assert_eq!(added.status, StatusCode::CREATED, "{who}: {}", added.body);
         assert_eq!(orgs_of(&w.db, target.id).await, vec![w.org_a], "{who}");
     }
@@ -184,7 +185,7 @@ async fn a_bounded_grant_adds_only_someone_it_already_reaches() {
     // Already a member of org A: the grant reaches them, so its other org is open.
     let in_a = seed_user(&w.db, "in-a@tenant.test").await;
     member_of(&w.db, in_a.id, w.org_a, OrgRole::Member).await;
-    let added = add(&over_a_and_c, in_a.id, org_c).await;
+    let added = add(&w.db, &over_a_and_c, in_a.id, org_c).await;
     assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
     let mut orgs = orgs_of(&w.db, in_a.id).await;
     orgs.sort();
@@ -192,7 +193,7 @@ async fn a_bounded_grant_adds_only_someone_it_already_reaches() {
     want.sort();
     assert_eq!(orgs, want);
     // Adding them to the org they are in is the membership's own conflict.
-    let again = add(&w.bounded, in_a.id, w.org_a).await;
+    let again = add(&w.db, &w.bounded, in_a.id, w.org_a).await;
     assert_eq!(again.status, StatusCode::CONFLICT, "{}", again.body);
 
     // In no org yet, with a pending invitation from org A. Not reach: an assume session
@@ -201,14 +202,14 @@ async fn a_bounded_grant_adds_only_someone_it_already_reaches() {
     for org in [w.org_a, w.org_b] {
         let invited = seed_user(&w.db, &format!("invited-{org}@tenant.test")).await;
         invite(&w, org, &invited).await;
-        let added = add(&w.bounded, invited.id, w.org_a).await;
+        let added = add(&w.db, &w.bounded, invited.id, w.org_a).await;
         assert_eq!(added.status, StatusCode::NOT_FOUND, "{}", added.body);
         assert!(orgs_of(&w.db, invited.id).await.is_empty());
     }
     // An all-orgs grant adds an invitee, as before.
     let invited = seed_user(&w.db, "invited-unbounded@tenant.test").await;
     invite(&w, w.org_a, &invited).await;
-    let added = add(&w.unbounded, invited.id, w.org_a).await;
+    let added = add(&w.db, &w.unbounded, invited.id, w.org_a).await;
     assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
 }
 
@@ -218,12 +219,12 @@ async fn a_service_account_is_never_made_an_org_member() {
     let account = seed_service_account(&w.db, w.org_a).await;
 
     // A bounded grant cannot see it (it is in no org by membership), so it is missing.
-    let refused = add(&w.bounded, account, w.org_a).await;
+    let refused = add(&w.db, &w.bounded, account, w.org_a).await;
     assert_eq!(refused.status, StatusCode::NOT_FOUND, "{}", refused.body);
 
     // Unbounded callers can see it, so they are told why.
     for (who, actor) in w.everything_readers() {
-        let refused = add(actor, account, w.org_a).await;
+        let refused = add(&w.db, actor, account, w.org_a).await;
         assert_eq!(
             refused.status,
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -244,7 +245,7 @@ async fn a_service_account_is_never_made_an_org_member() {
     // A frontline worker holds no `org_members` row either, so a bounded grant does not
     // reach one through enrolment.
     let crew = seed_frontline_worker(&w.db, w.org_a).await;
-    let refused = add(&w.bounded, crew, w.org_a).await;
+    let refused = add(&w.db, &w.bounded, crew, w.org_a).await;
     assert_eq!(refused.status, StatusCode::NOT_FOUND, "{}", refused.body);
     assert!(orgs_of(&w.db, crew).await.is_empty());
 }

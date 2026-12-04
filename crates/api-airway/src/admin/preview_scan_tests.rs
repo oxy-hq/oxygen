@@ -744,7 +744,7 @@ async fn a_bounded_grant_scans_only_its_own_orgs_and_counts_the_remainder() {
     assert!(
         mine(&scan, orphan_ws).is_empty(),
         "an org-less workspace is refused for a bounded grant, same direction as \
-         `deny_out_of_scope_opt`"
+         `AdminScope::require_opt`"
     );
     assert!(
         scan.out_of_scope_pipelines >= 2,

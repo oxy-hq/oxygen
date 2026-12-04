@@ -17,6 +17,7 @@ use chrono::Utc;
 use entity::organizations;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
 
@@ -148,18 +149,15 @@ async fn load_org_for_admin(org_id: Uuid) -> Result<organizations::Model, Status
 /// (the frontend then renders the name initial). Same XSS-hardening headers as
 /// every other logo serve path.
 pub async fn admin_get_org_logo(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Response, StatusCode> {
     // Scope. These three sit on `orgs_admin::router()`, which every other route fenced —
-    // they were missed because they are implemented HERE, in a file about images, which
-    // is the same shape `admin::scope`'s module doc says has now been got wrong four
-    // times: mounted in a fenced router, implemented in an unfenced file.
-    let db = establish_connection().await.map_err(|e| {
-        tracing::error!("org logo: DB connect failed: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    // they were missed because they are implemented HERE, in a file about images:
+    // mounted in a fenced router, implemented in an unfenced file. The explicit check
+    // stays even though the staff gate's path fence also covers `{org_id}`.
+    scope.require(org_id)?;
     let org = load_org_for_admin(org_id).await?;
     let bytes = org.logo.ok_or(StatusCode::NOT_FOUND)?;
     let mime = org
@@ -170,20 +168,17 @@ pub async fn admin_get_org_logo(
 
 /// `PUT /api/admin/orgs/{org_id}/logo` — store raw image bytes for any tenant.
 pub async fn admin_upload_org_logo(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<StatusCode, StatusCode> {
     // Scope. These three sit on `orgs_admin::router()`, which every other route fenced —
-    // they were missed because they are implemented HERE, in a file about images, which
-    // is the same shape `admin::scope`'s module doc says has now been got wrong four
-    // times: mounted in a fenced router, implemented in an unfenced file.
-    let db = establish_connection().await.map_err(|e| {
-        tracing::error!("org logo: DB connect failed: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor, org_id).await?;
+    // they were missed because they are implemented HERE, in a file about images:
+    // mounted in a fenced router, implemented in an unfenced file. The explicit check
+    // stays even though the staff gate's path fence also covers `{org_id}`.
+    scope.require(org_id)?;
 
     let Some(content_type) = allowed_content_type(&headers) else {
         return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);
@@ -212,18 +207,19 @@ pub async fn admin_upload_org_logo(
 
 /// `DELETE /api/admin/orgs/{org_id}/logo` — clear any tenant's logo.
 pub async fn admin_delete_org_logo(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     // Scope. These three sit on `orgs_admin::router()`, which every other route fenced —
-    // they were missed because they are implemented HERE, in a file about images, which
-    // is the same shape `admin::scope`'s module doc says has now been got wrong four
-    // times: mounted in a fenced router, implemented in an unfenced file.
+    // they were missed because they are implemented HERE, in a file about images:
+    // mounted in a fenced router, implemented in an unfenced file. The explicit check
+    // stays even though the staff gate's path fence also covers `{org_id}`.
+    scope.require(org_id)?;
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("org logo: DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor, org_id).await?;
 
     let org = load_org_for_admin(org_id).await?;
     let mut active: organizations::ActiveModel = org.into();

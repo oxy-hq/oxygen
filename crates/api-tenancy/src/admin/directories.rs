@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use entity::{org_members, organizations, workspaces};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult, PaginatorTrait, QueryFilter,
     QueryOrder, Statement,
@@ -157,11 +157,12 @@ struct DirectoryCounts {
 /// Takes the list's narrowing too: `matching` counts what `/admin/orgs-meta` would
 /// return for it, from the same query, so the two cannot disagree.
 pub async fn org_directory_summary(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<ListMetaQuery>,
 ) -> Result<Json<OrgDirectorySummary>, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
-    let reach = scope::list_scope(&db, &actor).await?;
+    let reach = scope.org_vec();
     let matching = org_directory(&q, reach.clone())?
         .count(&db)
         .await

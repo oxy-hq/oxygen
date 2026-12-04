@@ -12,8 +12,7 @@ use axum::{
 };
 use chrono::Utc;
 use oxy_app_core::admin_db::{connect, db_err, error_body};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_workspace_health::history::{HealthHistory, history_of, window_days};
 use oxy_workspace_health::{WorkspaceHealthResponse, health_rollup};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
@@ -30,13 +29,10 @@ use uuid::Uuid;
 /// the partner-scoped view already uses — and a workspace with no org is
 /// platform-level, so it is not among them.
 pub async fn list_workspace_health(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
 ) -> Result<Json<WorkspaceHealthResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let reach = scope::list_scope(&db, &actor)
-        .await
-        .map_err(IntoResponse::into_response)?;
-    let in_reach = match reach {
+    let in_reach = match scope.org_vec() {
         None => None,
         Some(orgs) => Some(workspaces_of(&db, orgs).await.map_err(db_err)?),
     };
@@ -101,12 +97,13 @@ pub struct TriggerEvalParams {
 /// warehouse queries and agent tokens on a smoke run, and a workspace outside the
 /// grant answers the same 404 a missing one does.
 pub async fn trigger_workspace_health_eval(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(workspace_id): Path<uuid::Uuid>,
     Query(params): Query<TriggerEvalParams>,
 ) -> Result<Response, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    scope::deny_out_of_scope_for_workspace(&db, &actor, workspace_id)
+    scope
+        .require_workspace(&db, workspace_id)
         .await
         .map_err(|status| match status {
             StatusCode::NOT_FOUND => error_body(status, "workspace_not_found", None),
@@ -132,12 +129,13 @@ pub struct HistoryParams {
 /// grant reads the history of its own orgs' workspaces, and one outside the
 /// grant answers the 404 a missing workspace does.
 pub async fn workspace_health_history(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<HistoryParams>,
 ) -> Result<Json<HealthHistory>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    scope::deny_out_of_scope_for_workspace(&db, &actor, workspace_id)
+    scope
+        .require_workspace(&db, workspace_id)
         .await
         .map_err(|status| match status {
             StatusCode::NOT_FOUND => error_body(status, "workspace_not_found", None),

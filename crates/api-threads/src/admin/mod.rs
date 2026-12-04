@@ -23,6 +23,7 @@ pub const CAPABILITY: Action = Action::PlatformExplorer;
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![AdminSection {
         capability: CAPABILITY,
+        reach: oxy_app_core::seams::SectionReach::PerOrg,
         // Lifted into the console's tree: the Explorer needs no router state.
         routes: crate::admin_routes().with_state(()),
         decls: route_roles().to_vec(),

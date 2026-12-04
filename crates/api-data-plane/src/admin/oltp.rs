@@ -1,7 +1,7 @@
 //! Scope fence + audit for the admin OLTP surface.
 //!
 //! The handlers themselves live in [`crate::oltp::admin`]. This module owns the
-//! *routes*, so every org-keyed one passes through [`scope::deny_out_of_scope`]
+//! *routes*, so every org-keyed one passes through [`AdminScope::require`]
 //! before the handler runs.
 //!
 //! **Why a shim and not a check inside `oxy-oltp`.** The fence reads
@@ -33,8 +33,7 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
-use oxy_server_authz::staff::org_filter::scope_org_filter;
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub fn router<S>() -> Router<S>
 where
@@ -86,8 +85,8 @@ where
 /// A connection, or a 500 that says which surface failed.
 ///
 /// Deliberately NOT "connect and fence": every handler below spells
-/// `scope::deny_out_of_scope` out itself. `app_scope_boundary.rs` reads handler
-/// bodies for that exact call, so a helper that hid it would pass the test
+/// `scope.require` out itself. `app_scope_boundary.rs` reads handler
+/// bodies for that fence call, so a helper that hid it would pass the test
 /// while making the property it pins invisible — and the fence is a rule that
 /// has now been forgotten four times.
 async fn conn() -> Result<sea_orm::DatabaseConnection, StatusCode> {
@@ -126,17 +125,16 @@ pub struct FleetQuery {
 /// `total_orgs` and whether the 500-row cap cut anything — is opt-in with
 /// `?shape=fleet`, which the console asks for. Either way the rows are capped.
 pub async fn list_tenants(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    AuthenticatedUserExtractor(_): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<FleetQuery>,
 ) -> Result<axum::response::Response, StatusCode> {
     use axum::response::IntoResponse;
     let db = conn().await?;
-    // `None` is unbounded — the Global Owner and `Scope::All`. This is the
-    // lenient read-path filter by design: an unreadable grant lists everything
-    // rather than showing an operator an empty fleet, which is the split
-    // `scope_org_filter_checked` documents.
-    let scope = scope_org_filter(&db, &user).await;
-    let fleet = inner::list_tenants(&db, scope).await?;
+    // `None` is unbounded — the Global Owner and `Scope::All`. The staff gate
+    // resolved the grant once and refused an unreadable one, so there is no
+    // lenient fallback to make here.
+    let fleet = inner::list_tenants(&db, scope.org_vec()).await?;
     Ok(fleet_body(fleet, q.shape.as_deref())?.into_response())
 }
 
@@ -192,10 +190,10 @@ mod fleet_shape_tests {
 
 pub async fn get_status(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<crate::oltp::handlers::ConnectionInfoResponse>, StatusCode> {
-    let db = conn().await?;
-    scope::deny_out_of_scope(&db, &user, org_id).await?;
+    scope.require(org_id)?;
     inner::get_status(AuthenticatedUserExtractor(user), Path(org_id)).await
 }
 
@@ -204,22 +202,21 @@ pub async fn get_status(
 /// not: it reads, and it hands the caller nothing it could not already see.
 pub async fn test_connection(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<crate::oltp::probe::ConnectionTestResponse>, StatusCode> {
-    let db = conn().await?;
-    scope::deny_out_of_scope(&db, &user, org_id).await?;
+    scope.require(org_id)?;
     crate::oltp::probe::test_connection(AuthenticatedUserExtractor(user), Path(org_id)).await
 }
 
 pub async fn provision(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::ProvisionRequest>,
 ) -> Result<Json<crate::oltp::handlers::ConnectionInfoResponse>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let writers = body.writers.clone();
     let branch = body.branch.clone();
     let out = inner::provision(
@@ -254,13 +251,12 @@ pub async fn provision(
 /// without an audit event, and the chip UI turned it into a one-click action.
 pub async fn set_visibility(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::VisibilityRequest>,
 ) -> Result<Json<crate::oltp::handlers::ConnectionInfoResponse>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let (writer, visible) = (body.writer.clone(), body.visible);
     let out = inner::set_visibility(
         AuthenticatedUserExtractor(user.user.clone()),
@@ -286,12 +282,11 @@ pub async fn set_visibility(
 /// aggregator they may not have.
 pub async fn deprovision(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<crate::oltp::handlers::ConnectionInfoResponse>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     // Read the database name BEFORE the delete: afterwards the row is gone and
     // the audit entry would name nothing.
     let label = crate::oltp::handlers::status_for_org(&db, org_id)
@@ -323,13 +318,12 @@ pub async fn deprovision(
 /// from the one that destroyed the tenant.
 pub async fn deprovision_writer(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::DeprovisionWriterRequest>,
 ) -> Result<Json<crate::oltp::handlers::ConnectionInfoResponse>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let writer = body.writer.clone();
 
     let out = inner::deprovision_writer(
@@ -354,13 +348,12 @@ pub async fn deprovision_writer(
 /// credential — the one thing on this surface that leaves the console entirely.
 pub async fn credentials(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::CredentialsRequest>,
 ) -> Result<Json<inner::CredentialsResponse>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let role = body.role.clone();
     let out = inner::credentials(
         AuthenticatedUserExtractor(user.user.clone()),
@@ -387,12 +380,10 @@ pub async fn credentials(
 /// credentials, so not audited — the same line `get_status` draws.
 pub async fn get_branch(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path((org_id, branch)): Path<(Uuid, String)>,
 ) -> Result<Json<crate::oltp::branches::BranchStatusResponse>, (StatusCode, String)> {
-    let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     crate::oltp::branches::get_branch(AuthenticatedUserExtractor(user), Path((org_id, branch)))
         .await
 }
@@ -402,13 +393,12 @@ pub async fn get_branch(
 /// "reset" for it would be the one lie the log must not tell.
 pub async fn reset_branch(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path((org_id, branch)): Path<(Uuid, String)>,
     Json(body): Json<crate::oltp::branches::ResetRequest>,
 ) -> Result<(StatusCode, Json<crate::oltp::branches::ResetResponse>), (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let confirmed = body.confirm;
     // Who the reset reaches, read BEFORE it runs: a reset that fails part way
     // may already have discarded their staging data, and the audit row is where
@@ -444,12 +434,11 @@ pub async fn reset_branch(
 /// row records the verdict's counts; a violation is a successful audit.
 pub async fn audit(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<oxy_oltp::confinement_audit::ConfinementAudit>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let out = crate::oltp::confinement::audit(
         AuthenticatedUserExtractor(user.user.clone()),
         Path(org_id),
@@ -470,12 +459,11 @@ pub async fn audit(
 /// return and this shim never sees.
 pub async fn rotate_role(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path((org_id, role)): Path<(Uuid, String)>,
 ) -> Result<Json<crate::oltp::confinement::RotatedRole>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let out = crate::oltp::confinement::rotate(
         AuthenticatedUserExtractor(user.user.clone()),
         Path((org_id, role.clone())),
@@ -505,13 +493,12 @@ pub async fn rotate_role(
 /// and `out.is_ok()` alone would log a failed apply as a success.
 pub async fn apply(
     user: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<crate::oltp::apply::ApplyRequest>,
 ) -> Result<Json<crate::oltp::apply::ApplyResponse>, (StatusCode, String)> {
     let db = conn().await.map_err(msg)?;
-    scope::deny_out_of_scope(&db, &user, org_id)
-        .await
-        .map_err(msg)?;
+    scope.require(org_id).map_err(msg)?;
     let requested = body.workspace_id;
     // Before the DDL, not only after: if this request dies mid-apply (a pod
     // restart, a dropped connection), files it committed stay on the

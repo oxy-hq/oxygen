@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use oxy_app_core::audit::{self, RequestActor};
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -113,12 +113,11 @@ pub struct UpdateWorkspaceBody {
 /// is platform-level — unbounded grants and the Global Owner only — which is the
 /// answer `get_workspace_detail` already gives for the same row.
 pub async fn list_workspaces(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     OriginalUri(uri): OriginalUri,
     Query(q): Query<ListWorkspacesQuery>,
 ) -> Result<Paged<AdminWorkspaceRow>, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
-    let reach = scope::list_scope(&db, &actor).await?;
     let page = q.page.unwrap_or(0);
     // CLAMPED AT BOTH ENDS. `?page_size=0` past a top-only clamp is an infinite
     // pagination loop, not an empty page: the offset stays 0 on every page while
@@ -127,8 +126,8 @@ pub async fn list_workspaces(
     let page_size = q.page_size.unwrap_or(50).clamp(1, 200);
 
     let mut query = super::directories::workspace_list();
-    if let Some(orgs) = reach {
-        query = query.filter(workspaces::Column::OrgId.is_in(orgs));
+    if let Some(orgs) = scope.orgs() {
+        query = query.filter(workspaces::Column::OrgId.is_in(orgs.iter().copied()));
     }
 
     if let Some(needle) = q.search.as_ref().filter(|s| !s.trim().is_empty()) {
@@ -252,7 +251,7 @@ fn sql_placeholders(n: usize) -> String {
 }
 
 pub async fn get_workspace_detail(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<AdminWorkspaceDetail>, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
@@ -263,7 +262,7 @@ pub async fn get_workspace_detail(
         .ok_or(StatusCode::NOT_FOUND)?;
     // Scope: keyed by the workspace's OWNING org, resolved above — a workspace is not
     // itself scopeable, so the fence has to read through it. See `admin::scope`.
-    scope::deny_out_of_scope_opt(&db, &actor, ws.org_id).await?;
+    scope.require_opt(ws.org_id)?;
 
     let member_count = workspace_members::Entity::find()
         .filter(workspace_members::Column::WorkspaceId.eq(ws.id))
@@ -306,6 +305,7 @@ pub async fn get_workspace_detail(
 
 pub async fn update_workspace(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
     Json(body): Json<UpdateWorkspaceBody>,
 ) -> Result<StatusCode, StatusCode> {
@@ -322,7 +322,7 @@ pub async fn update_workspace(
         .ok_or(StatusCode::NOT_FOUND)?;
     // Scope: keyed by the workspace's OWNING org, resolved above — a workspace is not
     // itself scopeable, so the fence has to read through it. See `admin::scope`.
-    scope::deny_out_of_scope_opt(&db, &actor, ws.org_id).await?;
+    scope.require_opt(ws.org_id)?;
 
     let mut active: workspaces::ActiveModel = ws.into();
     if let Some(name) = trimmed_name {
@@ -341,6 +341,7 @@ pub async fn update_workspace(
 
 pub async fn delete_workspace(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
@@ -351,7 +352,7 @@ pub async fn delete_workspace(
         .await
         .map_err(internal)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    scope::deny_out_of_scope_opt(&db, &actor, ws.org_id).await?;
+    scope.require_opt(ws.org_id)?;
     // The delete cascades the tenant row away, not the tenant in Airhouse: record
     // it for removal in the same transaction, so both commit or neither does.
     let tenants = airhouse::workspace_delete::tenants_of(&db, &[workspace_id]).await;
@@ -404,7 +405,7 @@ pub struct FactoryAccessList {
 /// `GET /admin/workspaces/{id}/factory-access` — the people who could be let into
 /// this workspace's Factory (every member of its org), and who has been.
 pub async fn list_factory_access(
-    actor: RequestActor,
+    scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<FactoryAccessList>, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
@@ -417,7 +418,7 @@ pub async fn list_factory_access(
     // `/admin/workspaces/{id}` route: a bounded grant reaches its own orgs' Factory
     // access and no other's. A workspace with no org has no members to name, so it
     // answers the 404 a missing row gets.
-    scope::deny_out_of_scope_opt(&db, &actor, ws.org_id).await?;
+    scope.require_opt(ws.org_id)?;
     let org_id = ws.org_id.ok_or(StatusCode::NOT_FOUND)?;
 
     let roles: HashMap<Uuid, String> = org_members::Entity::find()
@@ -491,6 +492,7 @@ pub async fn list_factory_access(
 /// operator who reads it as access.
 pub async fn grant_factory_access(
     actor: RequestActor,
+    scope: AdminScope,
     Path((workspace_id, user_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, (StatusCode, Json<serde_json::Value>)> {
     let to_status = |s: StatusCode| (s, Json(serde_json::json!({})));
@@ -506,9 +508,7 @@ pub async fn grant_factory_access(
     // `/admin/workspaces/{id}` route: a bounded grant reaches its own orgs' Factory
     // access and no other's. A workspace with no org has no members to name, so it
     // answers the 404 a missing row gets.
-    scope::deny_out_of_scope_opt(&db, &actor, ws.org_id)
-        .await
-        .map_err(to_status)?;
+    scope.require_opt(ws.org_id).map_err(to_status)?;
     let org_id = ws.org_id.ok_or_else(|| to_status(StatusCode::NOT_FOUND))?;
 
     let user = users::Entity::find_by_id(user_id)
@@ -581,6 +581,7 @@ pub async fn grant_factory_access(
 /// left the org too.
 pub async fn revoke_factory_access(
     actor: RequestActor,
+    scope: AdminScope,
     Path((workspace_id, user_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
@@ -593,7 +594,7 @@ pub async fn revoke_factory_access(
     // `/admin/workspaces/{id}` route: a bounded grant reaches its own orgs' Factory
     // access and no other's. A workspace with no org has no members to name, so it
     // answers the 404 a missing row gets.
-    scope::deny_out_of_scope_opt(&db, &actor, ws.org_id).await?;
+    scope.require_opt(ws.org_id)?;
     let org_id = ws.org_id.ok_or(StatusCode::NOT_FOUND)?;
 
     let removed = workspace_factory_grants::Entity::delete_by_id((ws.id, user_id))

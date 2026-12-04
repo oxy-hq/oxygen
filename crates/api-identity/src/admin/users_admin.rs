@@ -42,7 +42,7 @@ use serde_json::json;
 
 use crate::admin::user_scope;
 use oxy_app_core::audit;
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::ExprTrait;
 
 pub(crate) fn router() -> Router {
@@ -645,6 +645,7 @@ async fn audit_status_change(
 /// this closes, just narrower.
 pub async fn add_to_org(
     actor: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path(user_id): Path<Uuid>,
     Json(body): Json<AddToOrgBody>,
 ) -> Result<StatusCode, Response> {
@@ -670,8 +671,8 @@ pub async fn add_to_org(
     //
     // 404, matching every other out-of-scope answer in this change: an operator with no
     // reach into an org must not learn it exists by being told "forbidden".
-    scope::deny_out_of_scope(&db, &actor, body.org_id)
-        .await
+    scope
+        .require(body.org_id)
         .map_err(IntoResponse::into_response)?;
     user_scope::deny_addition_out_of_scope(&db, &actor, &target)
         .await
@@ -762,6 +763,7 @@ async fn insert_membership(
 
 pub async fn update_role(
     actor: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path((user_id, org_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateRoleBody>,
 ) -> Result<StatusCode, Response> {
@@ -770,9 +772,7 @@ pub async fn update_role(
     let db = establish_connection().await.map_err(internal_resp)?;
     // Same fence as `add_to_org` — changing or revoking standing inside a tenant is as
     // scoped an act as granting it.
-    scope::deny_out_of_scope(&db, &actor, org_id)
-        .await
-        .map_err(IntoResponse::into_response)?;
+    scope.require(org_id).map_err(IntoResponse::into_response)?;
     let tx = db.begin().await.map_err(internal_resp)?;
 
     let membership = org_members::Entity::find()
@@ -861,14 +861,13 @@ pub async fn update_role(
 
 pub async fn remove_from_org(
     actor: oxy_app_core::audit::RequestActor,
+    scope: AdminScope,
     Path((user_id, org_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, Response> {
     let db = establish_connection().await.map_err(internal_resp)?;
     // Same fence as `add_to_org` — revoking standing inside a tenant is as scoped an act
     // as granting it.
-    scope::deny_out_of_scope(&db, &actor, org_id)
-        .await
-        .map_err(IntoResponse::into_response)?;
+    scope.require(org_id).map_err(IntoResponse::into_response)?;
     let tx = db.begin().await.map_err(internal_resp)?;
 
     // Look the target up first so we know if removing them strips the last
@@ -1009,6 +1008,7 @@ async fn load_user_invitations(
 /// `remove_from_org` exist here rather than reusing the org routes.
 pub async fn revoke_user_invitation(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path((user_id, invitation_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
@@ -1028,7 +1028,7 @@ pub async fn revoke_user_invitation(
     // **Scope.** An invitation belongs to the org that issued it, and the path names
     // only the invitee — so without this a grant bounded to one tenant could revoke
     // another tenant's pending invitation by id. 404, like a missing one.
-    scope::deny_out_of_scope(&db, &actor, invitation.org_id).await?;
+    scope.require(invitation.org_id)?;
 
     // The path names a user, so refuse to act on an invitation belonging to a
     // different address — a mistyped id must 404, not revoke someone else's.

@@ -15,7 +15,7 @@
 //!
 //! The third route that returns per-tenant rows is the policy preview, and it
 //! lives next door: `super::preview::preview_policy` takes the same
-//! [`scope_org_filter`] and hands it to the scan. This list named only the
+//! reach (`AdminScope::org_vec`) and hands it to the scan. This list named only the
 //! routes in *this file* for one release, which read as a complete inventory of
 //! the surface's fences and was not one — the preview was returning every
 //! tenant's workspace ids and `.airway.yml` paths the whole time. It is
@@ -38,8 +38,6 @@ use axum::response::Response;
 use chrono::{DateTime, FixedOffset};
 use entity::airway_source_config::Column as ConfigColumn;
 use entity::{airway_source_config, workspaces};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
@@ -47,8 +45,7 @@ use uuid::Uuid;
 
 use super::KNOWN_SOURCE_KINDS;
 use oxy_app_core::admin_db::{connect, db_err, error_body};
-use oxy_server_authz::staff::org_filter::scope_org_filter;
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 /// A config row's two editable fields plus its freshness. Shared shape for
 /// both the global row and a workspace override — `updated_at` lets Task 5's
@@ -99,17 +96,12 @@ pub struct AirwayConfigResponse {
 /// would leave a scoped operator editing overrides whose inherited fields they
 /// cannot see. That the same operator can *write* it is the accepted residual
 /// recorded at the mount point in `admin::mod`.
-pub async fn get_config(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
-) -> Result<Json<AirwayConfigResponse>, Response> {
+pub async fn get_config(scope: AdminScope) -> Result<Json<AirwayConfigResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    // The LENIENT read-path filter (`Err` → don't filter), deliberately: the
-    // same one `admin::oxy_access` reuses, and the same split `apps::handlers`
-    // documents — a read prefers showing rows to presenting an empty console as
-    // though it were the truth, while the writes below fail closed. One rule,
-    // stated once, in the module that owns it.
-    let scope = scope_org_filter(&db, &actor).await;
-    let resp = list_airway_config(&db, scope.as_deref())
+    // The staff gate resolved the grant once and refused an unreadable one, so
+    // the read path needs no lenient fallback of its own.
+    let reach = scope.org_vec();
+    let resp = list_airway_config(&db, reach.as_deref())
         .await
         .map_err(db_err)?;
     Ok(Json(resp))
@@ -138,7 +130,7 @@ pub async fn get_config(
 /// A workspace with a NULL `org_id`, or an override whose workspace row the
 /// join could not resolve, is **dropped for a bounded grant** — a null org is
 /// by definition not in `Scope::Orgs(..)`. Same direction as
-/// `scope::deny_out_of_scope_opt`, whose `None` arm exists because the obvious
+/// `AdminScope::require_opt`, whose `None` arm exists because the obvious
 /// `if let Some(org)` spelling is not a check that passes but no check at all.
 pub(crate) async fn list_airway_config(
     db: &DatabaseConnection,
@@ -388,7 +380,7 @@ pub(crate) async fn delete_override(
 
 /// Refuse when the caller's platform grant does not reach `workspace_id`.
 ///
-/// The shared fence (`admin::scope::deny_out_of_scope_opt`) is keyed by **org**,
+/// The shared fence (`AdminScope::require_opt`) is keyed by **org**,
 /// and a workspace is not itself scopeable — so, exactly as
 /// `workspaces_admin` does, this reads the workspace's owning org first and
 /// fences on that. A missing workspace answers the same `404` an out-of-scope
@@ -400,13 +392,13 @@ pub(crate) async fn delete_override(
 /// isn't there used to surface as a raw FK violation (`500`). It is now the
 /// `404` it always was.
 ///
-/// Named to end in `deny_out_of_scope`'s spelling on purpose — the same wrapper
-/// shape `org_subdomains` uses — so the boundary scan in
-/// `crates/guards/tests/integration/app_scope_boundary.rs` can see the fence at the call
-/// site rather than through one more indirection.
+/// Kept as a wrapper (rather than `AdminScope::require_workspace`) for the error
+/// body: the refusal answers `workspace_not_found` in this surface's shape. Its name
+/// is the one the boundary scan in
+/// `crates/guards/tests/integration/app_scope_boundary.rs` looks for at the call site.
 async fn deny_out_of_scope_for_workspace(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    scope: &AdminScope,
     workspace_id: Uuid,
 ) -> Result<(), Response> {
     let ws = workspaces::Entity::find_by_id(workspace_id)
@@ -414,16 +406,14 @@ async fn deny_out_of_scope_for_workspace(
         .await
         .map_err(db_err)?
         .ok_or_else(|| error_body(StatusCode::NOT_FOUND, "workspace_not_found", None))?;
-    scope::deny_out_of_scope_opt(db, actor, ws.org_id)
-        .await
-        .map_err(|status| match status {
-            StatusCode::NOT_FOUND => error_body(status, "workspace_not_found", None),
-            other => error_body(
-                other,
-                "scope_unreadable",
-                Some("platform grant could not be read".into()),
-            ),
-        })
+    scope.require_opt(ws.org_id).map_err(|status| match status {
+        StatusCode::NOT_FOUND => error_body(status, "workspace_not_found", None),
+        other => error_body(
+            other,
+            "scope_unreadable",
+            Some("platform grant could not be read".into()),
+        ),
+    })
 }
 
 /// `PUT /api/admin/airway/config/{source_kind}`.
@@ -459,12 +449,12 @@ pub async fn delete_global_config(Path(source_kind): Path<String>) -> Result<Sta
 /// tenants they reach, so without this a grant bounded to two orgs could pin a
 /// third tenant's pipelines to `require_declared`.
 pub async fn put_workspace_override(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path((source_kind, workspace_id)): Path<(String, Uuid)>,
     Json(req): Json<UpsertConfigRequest>,
 ) -> Result<StatusCode, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    deny_out_of_scope_for_workspace(&db, &actor, workspace_id).await?;
+    deny_out_of_scope_for_workspace(&db, &scope, workspace_id).await?;
     upsert_override(
         &db,
         &source_kind,
@@ -483,11 +473,11 @@ pub async fn put_workspace_override(
 /// pair — it drops the workspace back onto the global row, which may be
 /// stricter than the override it replaces — so both verbs carry the same check.
 pub async fn delete_workspace_override(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path((source_kind, workspace_id)): Path<(String, Uuid)>,
 ) -> Result<StatusCode, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    deny_out_of_scope_for_workspace(&db, &actor, workspace_id).await?;
+    deny_out_of_scope_for_workspace(&db, &scope, workspace_id).await?;
     delete_override(&db, &source_kind, workspace_id)
         .await
         .map_err(config_write_err)?;

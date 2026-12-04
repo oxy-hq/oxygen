@@ -27,14 +27,15 @@ use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
 use chrono::{DateTime, FixedOffset, Utc};
+use oxy_app_core::admin_db::connect;
 use oxy_app_core::admin_db::db_err;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::FromQueryResult;
 use serde::Serialize;
 use uuid::Uuid;
 
 use super::meters::build_meters;
-use super::{WindowQuery, connect_scoped, rates, storage_rollup};
+use super::{WindowQuery, rates, storage_rollup};
 
 /// How far we can stand behind a meter's figure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -157,12 +158,15 @@ async fn read_fleet_wall_ms(state: &ObservabilityState, days: i32) -> Option<f64
 
 async fn org_resources(
     State(state): State<ObservabilityState>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Query(q): Query<WindowQuery>,
 ) -> Result<Json<OrgResources>, Response> {
     let days = q.days();
-    let db = connect_scoped(&actor, org_id).await?;
+    scope
+        .require(org_id)
+        .map_err(axum::response::IntoResponse::into_response)?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let (start, end) = window_bounds(days);
 
     let provisioned_mb = rates::provisioned_memory_mb();

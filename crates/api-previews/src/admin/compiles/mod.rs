@@ -30,7 +30,6 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use oxy_auth::types::AuthenticatedUser;
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement, TransactionTrait,
 };
@@ -38,7 +37,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use oxy_compile::CompileHost;
-use oxy_server_authz::staff::scope;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub(crate) fn router() -> Router<CompileHost> {
     Router::new()
@@ -63,18 +62,6 @@ pub(super) async fn connect() -> Result<DatabaseConnection, Response> {
             Some("Database connection failed".into()),
         )
     })
-}
-
-// Grant scope
-
-/// The caller's listing scope (`None` = unbounded), as this surface's error type.
-pub(super) async fn listing_scope(
-    db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
-) -> Result<Option<Vec<Uuid>>, Response> {
-    scope::list_scope(db, actor)
-        .await
-        .map_err(|status| error_body(status, "scope_unreadable", None))
 }
 
 // Shared enqueue helper
@@ -172,7 +159,7 @@ impl PromoteError {
 /// status through a "not promotable" message — and is never repointed.
 pub(super) async fn promote_one(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    scope: &AdminScope,
     revision_id: Uuid,
 ) -> Result<Uuid, PromoteError> {
     let rev = entity::revisions::Entity::find_by_id(revision_id)
@@ -182,7 +169,8 @@ pub(super) async fn promote_one(
     let Some(rev) = rev else {
         return Err(PromoteError::NotFound);
     };
-    scope::deny_out_of_scope_for_workspace(db, actor, rev.workspace_id)
+    scope
+        .require_workspace(db, rev.workspace_id)
         .await
         .map_err(|status| match status {
             StatusCode::NOT_FOUND => PromoteError::NotFound,

@@ -241,9 +241,14 @@ async fn deleting_an_app_writes_an_audit_row_and_queues_the_purge_of_its_facts()
     let w = world().await;
     assert_eq!((w.facts_of(0), w.facts_of(1)), (1, 1));
 
-    let status = delete_app(RefuseSandboxAgent, w.actor.clone(), Path(w.apps[0]))
-        .await
-        .expect("delete");
+    let status = delete_app(
+        RefuseSandboxAgent,
+        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
+        w.actor.clone(),
+        Path(w.apps[0]),
+    )
+    .await
+    .expect("delete");
     assert_eq!(status, StatusCode::NO_CONTENT);
 
     assert!(!w.app_exists(0).await);

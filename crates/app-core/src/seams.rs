@@ -62,6 +62,25 @@ impl Default for SurfaceSeam {
     }
 }
 
+/// Whose rows a staff section holds, which decides what a **bounded** grant (one
+/// naming its orgs) gets at the gate. Named by the section, like its capability,
+/// and applied by `oxy-server`, so a section cannot skip the decision.
+///
+/// The rule it encodes is `internal-docs/roles-and-authorization.md`, "Scope on the
+/// rest of the console". The reach itself is `oxy_server_authz::staff::admin_scope`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SectionReach {
+    /// Each row belongs to one org, directly or through a workspace. The console's
+    /// path fence answers 404 for an `{org_id}` / `{workspace_id}` outside the grant
+    /// before the handler runs; a listing narrows itself through the `AdminScope`
+    /// extractor.
+    PerOrg,
+    /// Deployment-wide: rows that belong to no org or span several (the partner
+    /// registry, feature flags, the route table). A bounded grant gets 404 on the
+    /// whole section; only an all-orgs grant and the Global Owner reach it.
+    PlatformWide,
+}
+
 /// One staff-console section an extracted surface contributes under
 /// `/api/admin`.
 ///
@@ -80,6 +99,8 @@ pub struct AdminSection {
     /// (`platform_cap_guard::require`). Finer, per-verb checks stay in the
     /// handlers, as they do for the in-tree sections.
     pub capability: Action,
+    /// What a bounded grant reaches in this section ([`SectionReach`]).
+    pub reach: SectionReach,
     /// The section's routes, relative to `/admin`. Must not be empty: the
     /// capability is applied with `route_layer`, which axum refuses on a
     /// router with no routes.
@@ -117,6 +138,8 @@ pub struct AdminNest {
     /// The capability that admits a caller to the tree
     /// (`platform_cap_guard::require`), the innermost of the three layers.
     pub capability: Action,
+    /// What a bounded grant reaches in this tree ([`SectionReach`]).
+    pub reach: SectionReach,
     /// The tree's routes, relative to the prefix.
     pub routes: Router,
     /// Pod placement for the whole prefix: `nest_all` declares both shapes.

@@ -1,6 +1,13 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
+import { type AdminListPage, fetchAdminPage } from "@/services/api/adminList";
 import {
   type AdminCreateOrgBody,
   type AdminOrgMeta,
@@ -13,6 +20,14 @@ import queryKeys from "../queryKey";
 /** Server hard-caps `page_size` at 200; request at the cap so a caller draining
  *  every page issues the fewest requests. */
 const ORGS_PAGE_SIZE = 200;
+
+const ORGS_META_PATH = "/admin/orgs-meta";
+
+/** Keep the consumers' shape: `data.pages` is one array of orgs per page. */
+const pagesOfItems = (data: InfiniteData<AdminListPage<AdminOrgMeta>, string | null>) => ({
+  pages: data.pages.map((page) => page.items),
+  pageParams: data.pageParams
+});
 
 function errMessage(err: unknown, fallback: string): string {
   if (isAxiosError(err)) return err.response?.data?.message ?? err.message;
@@ -62,25 +77,20 @@ export const useAdminOrgsList = (
  * Every org on the deployment, across all pages. Callers drain it by
  * auto-calling `fetchNextPage` while `hasNextPage` — the pattern the admin Apps
  * list uses — so counts and the "no access" set are exhaustive, not capped at
- * one page.
- *
- * "Is there more" is inferred from a FULL PAGE, because the response body is a
- * bare array with no total in it. That is correct but costs one extra empty
- * request when the row count is an exact multiple of the page size. The
- * endpoint now also answers `Link: <…>; rel="next"` (`oxy_app_core::pagination`,
- * exposed through CORS), which is exact — reading it here means threading
- * response headers through `AdminOrgsService.list`, so it is left as the
- * obvious next cleanup rather than done half-way.
+ * one page. The next page is the server's `Link: rel="next"` (`adminList.ts`),
+ * so the last page costs no extra empty request.
  */
 export const useAllAdminOrgs = (enabled = true) =>
   useInfiniteQuery({
     enabled,
     queryKey: [...queryKeys.adminOrgs.all, "all-pages"] as const,
     queryFn: ({ pageParam }) =>
-      AdminOrgsService.list({ page: pageParam, page_size: ORGS_PAGE_SIZE }),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, _all, lastPageParam) =>
-      lastPage.length === ORGS_PAGE_SIZE ? lastPageParam + 1 : undefined
+      fetchAdminPage<AdminOrgMeta>(
+        pageParam ?? { path: ORGS_META_PATH, params: { page: 0, page_size: ORGS_PAGE_SIZE } }
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next ?? undefined,
+    select: pagesOfItems
   });
 
 /** How many orgs a column asks for at a time. */
@@ -102,10 +112,15 @@ export const useAdminOrgPages = (query: AdminOrgPagesQuery, options: { enabled?:
     enabled: options.enabled ?? true,
     queryKey: queryKeys.adminOrgs.pages(query),
     queryFn: ({ pageParam }) =>
-      AdminOrgsService.list({ ...query, page: pageParam, page_size: ORG_COLUMN_PAGE }),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage: AdminOrgMeta[], _all, lastPageParam: number) =>
-      lastPage.length === ORG_COLUMN_PAGE ? lastPageParam + 1 : undefined,
+      fetchAdminPage<AdminOrgMeta>(
+        pageParam ?? {
+          path: ORGS_META_PATH,
+          params: { ...query, page: 0, page_size: ORG_COLUMN_PAGE }
+        }
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next ?? undefined,
+    select: pagesOfItems,
     // A new search keeps the old rows up until the new ones land, instead of a skeleton
     // per keystroke.
     placeholderData: (previous) => previous

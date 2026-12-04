@@ -16,7 +16,7 @@
 //! inside the `COUNT(*) OVER()` window, so neither a page nor the total includes a
 //! row from an org the grant does not name. A thread or run whose workspace has no
 //! org (or that has no workspace) is platform-level: unbounded grants and the Global
-//! Owner only. See `oxy_server_authz::staff::scope::list_scope`.
+//! Owner only. See `oxy_server_authz::staff::admin_scope::AdminScope`.
 //!
 //! Results are paginated (`page`, `page_size`, 1-indexed) and can be narrowed
 //! with `status` and `source_type` filters on top of the free-text `search`.
@@ -46,8 +46,7 @@ use uuid::Uuid;
 
 use axum::response::{IntoResponse, Response};
 use oxy_app_core::admin_db::{connect, db_err};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_server_authz::staff::scope::{list_scope, org_scope_clause};
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -134,13 +133,10 @@ pub struct ThreadRow {
 }
 
 pub async fn search_threads(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<SearchQuery>,
 ) -> Result<Json<PagedResponse<ThreadRow>>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = list_scope(&db, &actor)
-        .await
-        .map_err(IntoResponse::into_response)?;
     let org_id = normalize_org_id(q.org_id).map_err(IntoResponse::into_response)?;
     let pagination = paginate(q.page, q.page_size);
     let search = q.search.unwrap_or_default();
@@ -160,7 +156,7 @@ pub async fn search_threads(
         pagination.offset.into(),
         org_id.into(),
     ];
-    let in_scope = org_scope_clause("w.org_id", scope.as_deref(), &mut values);
+    let in_scope = scope.sql_clause("w.org_id", &mut values);
     let sql = format!(
         "SELECT t.id AS id, t.title AS title, left(t.input, 200) AS input_snippet, \
                 t.source_type AS source_type, t.is_processing AS is_processing, \
@@ -216,13 +212,10 @@ pub struct RunRow {
 }
 
 pub async fn search_runs(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<SearchQuery>,
 ) -> Result<Json<PagedResponse<RunRow>>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = list_scope(&db, &actor)
-        .await
-        .map_err(IntoResponse::into_response)?;
     let org_id = normalize_org_id(q.org_id).map_err(IntoResponse::into_response)?;
     let pagination = paginate(q.page, q.page_size);
     let search = q.search.unwrap_or_default();
@@ -240,7 +233,7 @@ pub async fn search_runs(
         pagination.offset.into(),
         org_id.into(),
     ];
-    let in_scope = org_scope_clause("w.org_id", scope.as_deref(), &mut values);
+    let in_scope = scope.sql_clause("w.org_id", &mut values);
     let sql = format!(
         "SELECT ar.id AS id, left(ar.question, 200) AS question_snippet, \
                 ar.task_status AS task_status, ar.source_type AS source_type, \

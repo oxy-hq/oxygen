@@ -31,7 +31,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::admin_staff_scope_directories::fixture::{
-    Reply, as_actor, reply, seed_org as seed_named_org, world,
+    Reply, as_actor, reply, scope_of, seed_org as seed_named_org, world,
 };
 use crate::common::{Schema, fresh_db};
 use crate::workspace_repository_columns::seed_namespace;
@@ -215,10 +215,16 @@ async fn two_creates_racing_past_the_check_end_in_one_workspace() {
     assert_eq!(refused.status_code(), StatusCode::CONFLICT);
 }
 
-async fn transfer(actor: &AuthenticatedUser, workspace: Uuid, org: Uuid) -> Reply {
+async fn transfer(
+    db: &DatabaseConnection,
+    actor: &AuthenticatedUser,
+    workspace: Uuid,
+    org: Uuid,
+) -> Reply {
     reply(
         transfer_org(
             as_actor(actor),
+            scope_of(db, actor).await,
             PathParam(workspace),
             Json(TransferOrgBody { new_org_id: org }),
         )
@@ -233,20 +239,20 @@ async fn transfer(actor: &AuthenticatedUser, workspace: Uuid, org: Uuid) -> Repl
 async fn transfer_org_refuses_a_target_that_has_its_workspace() {
     let w = world().await;
 
-    let crowded = transfer(&w.owner, w.ws_orphan, w.org_a).await;
+    let crowded = transfer(&w.db, &w.owner, w.ws_orphan, w.org_a).await;
     assert_eq!(crowded.status, StatusCode::CONFLICT, "{}", crowded.body);
     assert_eq!(crowded.body["error"], "org_has_workspace");
     assert_eq!(load(&w.db, w.ws_orphan).await.org_id, None, "nothing moved");
 
     // Into the org it is already in: not a second workspace.
     assert_eq!(
-        transfer(&w.owner, w.ws_a, w.org_a).await.status,
+        transfer(&w.db, &w.owner, w.ws_a, w.org_a).await.status,
         StatusCode::NO_CONTENT
     );
 
     let fresh = seed_named_org(&w.db, "fresh").await;
     assert_eq!(
-        transfer(&w.owner, w.ws_orphan, fresh).await.status,
+        transfer(&w.db, &w.owner, w.ws_orphan, fresh).await.status,
         StatusCode::NO_CONTENT
     );
     assert_eq!(load(&w.db, w.ws_orphan).await.org_id, Some(fresh));

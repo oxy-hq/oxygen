@@ -10,7 +10,7 @@
 //! exactly wrong for an operator who is not a member of the org at all.
 //!
 //! **There is deliberately no `router()` here.** These handlers are mounted by
-//! [`crate::admin::oltp`], which calls `scope::deny_out_of_scope`
+//! [`crate::admin::oltp`], which calls `AdminScope::require`
 //! on every org-keyed one before delegating. A router beside these handlers
 //! could not do that while they sat in `oxy-oltp` — the fence reads
 //! `app_admins` through `server::authz::globals`, which lived above that

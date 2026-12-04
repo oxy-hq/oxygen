@@ -6,7 +6,7 @@
 //!
 //! **Workspace-keyed, not org-keyed** — an Airhouse tenant is one per
 //! workspace, not one per org. That is why the scope fence
-//! ([`crate::admin::airhouse`]) uses `deny_out_of_scope_opt`: a workspace's org is nullable,
+//! ([`crate::admin::airhouse`]) uses `AdminScope::require_opt`: a workspace's org is nullable,
 //! and a null org must refuse for a bounded grant rather than pass unchecked.
 //!
 //! There is deliberately **no `router()` here**: the routes are

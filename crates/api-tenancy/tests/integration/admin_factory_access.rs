@@ -15,29 +15,29 @@ use oxy_api_tenancy::admin::workspaces::{
 };
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AuthenticatedUser;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 // The fixture is loaded once, by the directories case; a second `mod` of the same
 // file is `clippy::duplicate_mod`.
 use crate::admin_staff_scope_directories::fixture::{
-    Reply, World, member_of, reply, seed_user, seed_workspace, world,
+    Reply, World, member_of, reply, scope_of, seed_user, seed_workspace, world,
 };
 
 fn actor(user: &AuthenticatedUser) -> RequestActor {
     RequestActor::session(user.clone())
 }
 
-async fn list(who: &AuthenticatedUser, ws: Uuid) -> Reply {
-    reply(list_factory_access(actor(who), Path(ws)).await).await
+async fn list(db: &DatabaseConnection, who: &AuthenticatedUser, ws: Uuid) -> Reply {
+    reply(list_factory_access(scope_of(db, who).await, Path(ws)).await).await
 }
 
-async fn grant(who: &AuthenticatedUser, ws: Uuid, user: Uuid) -> Reply {
-    reply(grant_factory_access(actor(who), Path((ws, user))).await).await
+async fn grant(db: &DatabaseConnection, who: &AuthenticatedUser, ws: Uuid, user: Uuid) -> Reply {
+    reply(grant_factory_access(actor(who), scope_of(db, who).await, Path((ws, user))).await).await
 }
 
-async fn revoke(who: &AuthenticatedUser, ws: Uuid, user: Uuid) -> Reply {
-    reply(revoke_factory_access(actor(who), Path((ws, user))).await).await
+async fn revoke(db: &DatabaseConnection, who: &AuthenticatedUser, ws: Uuid, user: Uuid) -> Reply {
+    reply(revoke_factory_access(actor(who), scope_of(db, who).await, Path((ws, user))).await).await
 }
 
 async fn grants_in(w: &World, ws: Uuid) -> Vec<Uuid> {
@@ -64,7 +64,7 @@ async fn an_operator_grants_and_revokes_a_member_and_the_list_says_so() {
     let admin = member_a(&w, "admin@acme.test", OrgRole::Admin).await;
     let plain = member_a(&w, "plain@acme.test", OrgRole::Member).await;
 
-    let before = list(&w.unbounded, w.ws_a).await;
+    let before = list(&w.db, &w.unbounded, w.ws_a).await;
     assert_eq!(before.status, StatusCode::OK);
     assert!(
         before.body.get("enforced").is_none(),
@@ -75,12 +75,12 @@ async fn an_operator_grants_and_revokes_a_member_and_the_list_says_so() {
     assert!(members.iter().all(|m| m["granted"] == false));
 
     assert_eq!(
-        grant(&w.unbounded, w.ws_a, plain.id).await.status,
+        grant(&w.db, &w.unbounded, w.ws_a, plain.id).await.status,
         StatusCode::NO_CONTENT
     );
     assert_eq!(grants_in(&w, w.ws_a).await, vec![plain.id]);
 
-    let after = list(&w.unbounded, w.ws_a).await;
+    let after = list(&w.db, &w.unbounded, w.ws_a).await;
     let members = after.body["members"].as_array().unwrap();
     // Granted first, so the list reads as who has it.
     assert_eq!(members[0]["user_id"], plain.id.to_string());
@@ -94,7 +94,7 @@ async fn an_operator_grants_and_revokes_a_member_and_the_list_says_so() {
     );
 
     assert_eq!(
-        revoke(&w.unbounded, w.ws_a, plain.id).await.status,
+        revoke(&w.db, &w.unbounded, w.ws_a, plain.id).await.status,
         StatusCode::NO_CONTENT
     );
     assert!(grants_in(&w, w.ws_a).await.is_empty());
@@ -106,12 +106,12 @@ async fn granting_twice_is_one_grant_and_revoking_nothing_is_not_an_error() {
     let plain = member_a(&w, "plain@acme.test", OrgRole::Member).await;
 
     assert_eq!(
-        grant(&w.unbounded, w.ws_a, plain.id).await.status,
+        grant(&w.db, &w.unbounded, w.ws_a, plain.id).await.status,
         StatusCode::NO_CONTENT
     );
     // The second operator does not take the grant over: the first author stands.
     assert_eq!(
-        grant(&w.owner, w.ws_a, plain.id).await.status,
+        grant(&w.db, &w.owner, w.ws_a, plain.id).await.status,
         StatusCode::NO_CONTENT
     );
     assert_eq!(grants_in(&w, w.ws_a).await, vec![plain.id]);
@@ -123,11 +123,11 @@ async fn granting_twice_is_one_grant_and_revoking_nothing_is_not_an_error() {
     assert_eq!(row.granted_by, Some(w.unbounded.id));
 
     assert_eq!(
-        revoke(&w.unbounded, w.ws_a, plain.id).await.status,
+        revoke(&w.db, &w.unbounded, w.ws_a, plain.id).await.status,
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        revoke(&w.unbounded, w.ws_a, plain.id).await.status,
+        revoke(&w.db, &w.unbounded, w.ws_a, plain.id).await.status,
         StatusCode::NO_CONTENT
     );
 }
@@ -139,13 +139,15 @@ async fn only_a_member_of_the_workspaces_org_can_be_granted() {
     let stranger = seed_user(&w.db, "stranger@elsewhere.test").await;
     member_of(&w.db, stranger.id, w.org_b, OrgRole::Owner).await;
 
-    let r = grant(&w.unbounded, w.ws_a, stranger.id).await;
+    let r = grant(&w.db, &w.unbounded, w.ws_a, stranger.id).await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(r.body["error"], "not_an_org_member");
     assert!(grants_in(&w, w.ws_a).await.is_empty());
 
     assert_eq!(
-        grant(&w.unbounded, w.ws_a, Uuid::new_v4()).await.status,
+        grant(&w.db, &w.unbounded, w.ws_a, Uuid::new_v4())
+            .await
+            .status,
         StatusCode::NOT_FOUND,
         "no such user"
     );
@@ -157,7 +159,7 @@ async fn only_a_member_of_the_workspaces_org_can_be_granted() {
 async fn a_grant_whose_holder_left_the_org_is_listed_and_removable() {
     let w = world().await;
     let leaver = member_a(&w, "leaver@acme.test", OrgRole::Member).await;
-    grant(&w.unbounded, w.ws_a, leaver.id).await;
+    grant(&w.db, &w.unbounded, w.ws_a, leaver.id).await;
 
     entity::org_members::Entity::delete_many()
         .filter(entity::org_members::Column::UserId.eq(leaver.id))
@@ -165,14 +167,14 @@ async fn a_grant_whose_holder_left_the_org_is_listed_and_removable() {
         .await
         .unwrap();
 
-    let listed = list(&w.unbounded, w.ws_a).await;
+    let listed = list(&w.db, &w.unbounded, w.ws_a).await;
     let members = listed.body["members"].as_array().unwrap();
     assert_eq!(members.len(), 1);
     assert_eq!(members[0]["granted"], true);
     assert!(members[0]["org_role"].is_null());
 
     assert_eq!(
-        revoke(&w.unbounded, w.ws_a, leaver.id).await.status,
+        revoke(&w.db, &w.unbounded, w.ws_a, leaver.id).await.status,
         StatusCode::NO_CONTENT
     );
     assert!(grants_in(&w, w.ws_a).await.is_empty());
@@ -185,7 +187,7 @@ async fn a_grant_is_for_one_workspace() {
     let second_ws = seed_workspace(&w.db, "a2", Some(w.org_a)).await;
     let plain = member_a(&w, "plain@acme.test", OrgRole::Member).await;
 
-    grant(&w.unbounded, w.ws_a, plain.id).await;
+    grant(&w.db, &w.unbounded, w.ws_a, plain.id).await;
     assert_eq!(grants_in(&w, w.ws_a).await, vec![plain.id]);
     assert!(grants_in(&w, second_ws).await.is_empty());
 }
@@ -200,25 +202,25 @@ async fn a_bounded_grant_reaches_only_its_own_orgs_workspaces() {
     let plain_b = seed_user(&w.db, "plain@other.test").await;
     member_of(&w.db, plain_b.id, w.org_b, OrgRole::Member).await;
 
-    assert_eq!(list(&w.bounded, w.ws_a).await.status, StatusCode::OK);
+    assert_eq!(list(&w.db, &w.bounded, w.ws_a).await.status, StatusCode::OK);
     assert_eq!(
-        grant(&w.bounded, w.ws_a, plain_a.id).await.status,
+        grant(&w.db, &w.bounded, w.ws_a, plain_a.id).await.status,
         StatusCode::NO_CONTENT
     );
 
     for (what, ws) in [("org B's", w.ws_b), ("the org-less", w.ws_orphan)] {
         assert_eq!(
-            list(&w.bounded, ws).await.status,
+            list(&w.db, &w.bounded, ws).await.status,
             StatusCode::NOT_FOUND,
             "listing {what} workspace"
         );
         assert_eq!(
-            grant(&w.bounded, ws, plain_b.id).await.status,
+            grant(&w.db, &w.bounded, ws, plain_b.id).await.status,
             StatusCode::NOT_FOUND,
             "granting in {what} workspace"
         );
         assert_eq!(
-            revoke(&w.bounded, ws, plain_b.id).await.status,
+            revoke(&w.db, &w.bounded, ws, plain_b.id).await.status,
             StatusCode::NOT_FOUND,
             "revoking in {what} workspace"
         );
@@ -226,7 +228,7 @@ async fn a_bounded_grant_reaches_only_its_own_orgs_workspaces() {
     assert!(grants_in(&w, w.ws_b).await.is_empty());
 
     assert_eq!(
-        grant(&w.owner, w.ws_b, plain_b.id).await.status,
+        grant(&w.db, &w.owner, w.ws_b, plain_b.id).await.status,
         StatusCode::NO_CONTENT
     );
     assert_eq!(grants_in(&w, w.ws_b).await, vec![plain_b.id]);
@@ -237,7 +239,7 @@ async fn a_bounded_grant_reaches_only_its_own_orgs_workspaces() {
 async fn a_workspace_with_no_org_has_nobody_to_grant() {
     let w = world().await;
     assert_eq!(
-        list(&w.owner, w.ws_orphan).await.status,
+        list(&w.db, &w.owner, w.ws_orphan).await.status,
         StatusCode::NOT_FOUND
     );
 }

@@ -53,17 +53,16 @@ use axum::extract::Query;
 use axum::http::StatusCode;
 use entity::apps;
 use entity::prelude::Apps;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_observability::burn_rate::{ALERT_WINDOWS_MINUTES, SloConfig, evaluate as evaluate_burn};
 use oxy_observability::fleet_health::{AppHealth, AppVerdict, classify};
 use oxy_observability::heartbeat::{self, Heartbeat};
 use oxy_observability::types::AppAvailabilityWindow;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::handlers::scope_org_filter;
 use super::ops::org_slugs_for;
 
 /// Most apps one request may evaluate.
@@ -169,7 +168,7 @@ impl FleetSummary {
 }
 
 pub async fn get_fleet_health(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
     Query(q): Query<FleetHealthQuery>,
 ) -> Result<Json<FleetHealthResponse>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -178,7 +177,7 @@ pub async fn get_fleet_health(
     })?;
     // Same row filter as the registry list: capabilities gate verbs, scope
     // filters rows. An out-of-scope app is absent, not denied.
-    let scope = scope_org_filter(&db, &user).await;
+    let scope = scope.org_vec();
     let limit = q.limit.unwrap_or(MAX_PAGE).clamp(1, MAX_PAGE);
     let (rows, total) = published_page(&db, scope, limit, q.offset).await?;
 

@@ -26,8 +26,8 @@ use entity::prelude::{AppStorageUsage, AppStorageUsageSamples, Apps, Organizatio
 use entity::{app_storage_usage, app_storage_usage_samples, apps, organizations};
 
 use crate::custom_apps_storage as storage;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 // ── DTOs ─────────────────────────────────────────────────────────────────────
 
@@ -189,11 +189,8 @@ pub async fn fleet_rows_scoped(
 /// that means anything; showing the true fleet totals beside a filtered table
 /// would both leak the size of the rest of the fleet and label a subtotal as a
 /// total. `app_scope_guard` cannot do this for us: it keys on a `{id}` path
-/// segment and this route has none — see `handlers::org_in_scope`.
-pub async fn fleet(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    Query(q): Query<FleetQuery>,
-) -> axum::response::Response {
+/// segment and this route has none — the staff gate's `AdminScope` carries the reach.
+pub async fn fleet(scope: AdminScope, Query(q): Query<FleetQuery>) -> axum::response::Response {
     let Ok(db) = establish_connection().await else {
         return err(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -202,10 +199,9 @@ pub async fn fleet(
         );
     };
 
-    // Lenient (`Err` → unfiltered), matching `list_apps`: this is a list read, so
-    // an unreadable grant over-showing beats a staff operator seeing an empty
-    // registry during a DB blip. The targeted routes below fail closed instead.
-    let scope = super::handlers::scope_org_filter(&db, &user).await;
+    // The reach was resolved once at the staff gate, which refuses an unreadable
+    // grant before this runs, so a list read and a targeted read see the same scope.
+    let scope = scope.org_vec();
 
     let usage = match fleet_rows_scoped(&db, scope.as_deref()).await {
         Ok(u) => u,
@@ -601,7 +597,7 @@ fn try_claim_sweep(scope: &Option<Vec<Uuid>>) -> SweepClaim {
 /// amplifier rather than a disclosure, but the same missing check.
 pub async fn sweep_now(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    scope: AdminScope,
 ) -> axum::response::Response {
     let Ok(db) = establish_connection().await else {
         return err(
@@ -611,19 +607,9 @@ pub async fn sweep_now(
         );
     };
 
-    // Fails closed: this one spends money, so an unreadable grant must not
-    // degrade to "sweep everything".
-    let scope = match super::handlers::scope_org_filter_checked(&db, &user).await {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!(target: "authz", error = %e, "platform grant unreadable on a storage SWEEP — refusing");
-            return err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "ScopeUnavailable",
-                "could not resolve your access scope",
-            );
-        }
-    };
+    // This one spends money, so it takes the gate's resolved reach: an unreadable
+    // grant was refused (500) before this ran, never degraded to "sweep everything".
+    let scope = scope.org_vec();
 
     match try_claim_sweep(&scope) {
         SweepClaim::Claimed => {}
@@ -745,10 +731,7 @@ const MAX_HISTORY_DAYS: i64 = 365;
 /// rows — so it takes the same lenient path. Splitting that the other way put a
 /// 500'd chart above an over-showing table during a single grants-table blip, and
 /// neither half's rule predicted which you'd get.
-pub async fn history(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    Query(q): Query<HistoryQuery>,
-) -> axum::response::Response {
+pub async fn history(scope: AdminScope, Query(q): Query<HistoryQuery>) -> axum::response::Response {
     let Ok(db) = establish_connection().await else {
         return err(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -757,19 +740,7 @@ pub async fn history(
         );
     };
 
-    let scope = if let Some(app_id) = q.app_id {
-        let scope = match super::handlers::scope_org_filter_checked(&db, &user).await {
-            Ok(s) => s,
-            Err(e) => {
-                tracing::error!(target: "authz", error = %e, "platform grant unreadable on a targeted storage history — refusing");
-                return err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "ScopeUnavailable",
-                    "could not resolve your access scope",
-                );
-            }
-        };
-
+    if let Some(app_id) = q.app_id {
         // Resolve the app's owning org and check it directly. Passing the org
         // scope to `load_history` and letting it return an empty series would
         // read as "this app has no history" — indistinguishable from a real
@@ -786,23 +757,18 @@ pub async fn history(
                 );
             }
         };
-        let reachable = match (&scope, owning_org) {
-            (None, _) => true,                              // unbounded grant
-            (Some(orgs), Some(org)) => orgs.contains(&org), // bounded: must be in reach
-            // No app row. Fall through to the empty series rather than 404'ing
-            // here, so a bounded operator can't tell an unknown id from one that
-            // exists in an org they can't reach — same rule as `split_by_scope`.
-            (Some(_), None) => true,
-        };
-        if !reachable {
+        // No app row falls through to the empty series rather than 404'ing
+        // here, so a bounded operator can't tell an unknown id from one that
+        // exists in an org they can't reach — same rule as `split_by_scope`.
+        if let Some(org) = owning_org
+            && scope.require(org).is_err()
+        {
             return err(StatusCode::NOT_FOUND, "AppNotFound", "app not found");
         }
-        scope
-    } else {
-        // Fleet form: the same list read `fleet` performs, so the same lenient
-        // filter — see this function's doc comment.
-        super::handlers::scope_org_filter(&db, &user).await
-    };
+    }
+    // Both forms read the one reach the staff gate resolved: the targeted form
+    // is checked above, the fleet form is the chart over [`fleet`]'s table.
+    let scope = scope.org_vec();
 
     let days = q.days.unwrap_or(30).clamp(1, MAX_HISTORY_DAYS);
     match storage::metering::load_history(&db, q.app_id, scope.as_deref(), days).await {
@@ -820,10 +786,7 @@ pub async fn history(
 /// The target org is `{org_id}`, not `{id}`, so `app_scope_guard` passes it
 /// through untouched — this is the billing figure for one named tenant, so it
 /// checks scope itself and 404s (not 403s) when the grant doesn't reach it.
-pub async fn org_meter(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    Path(org_id): Path<Uuid>,
-) -> axum::response::Response {
+pub async fn org_meter(scope: AdminScope, Path(org_id): Path<Uuid>) -> axum::response::Response {
     let Ok(db) = establish_connection().await else {
         return err(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -831,16 +794,8 @@ pub async fn org_meter(
             "could not reach the database",
         );
     };
-    match super::handlers::org_in_scope(&db, &user, org_id).await {
-        Ok(true) => {}
-        Ok(false) => return err(StatusCode::NOT_FOUND, "OrgNotFound", "org not found"),
-        Err(status) => {
-            return err(
-                status,
-                "ScopeUnavailable",
-                "could not resolve your access scope",
-            );
-        }
+    if let Err(status) = scope.require(org_id) {
+        return err(status, "OrgNotFound", "org not found");
     }
     match storage::metering::meter_org_month_to_date(&db, org_id).await {
         Ok(m) => Json(serde_json::json!({

@@ -49,6 +49,7 @@ pub mod smoke;
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![AdminSection {
         capability: oxy_authz::Action::PlatformOperate,
+        reach: oxy_app_core::seams::SectionReach::PerOrg,
         // Lifted into the console's tree: the routes need no router state.
         routes: admin_routes().with_state(()),
         decls: Vec::new(),

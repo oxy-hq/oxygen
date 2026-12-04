@@ -34,7 +34,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::{delete, get, post};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement};
 use serde::Serialize;
 use uuid::Uuid;
@@ -52,7 +52,7 @@ pub use super::internal_jobs_fleet::{
     RunReaperResponse, RunRetentionResponse, ScheduledJobDto, WorkerDto, WorkersResponse,
     list_workers, run_reaper, run_retention,
 };
-use super::internal_jobs_reach::{listing_scope, run_scope_clause};
+use super::internal_jobs_reach::run_scope_clause;
 pub use super::internal_jobs_rows::QueueRowDto;
 use oxy_app_core::admin_db::{connect, db_err, error_body};
 
@@ -103,14 +103,9 @@ struct StatusBucketRow {
     cnt: i64,
 }
 
-pub async fn queue_stats(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
-) -> Result<Json<QueueStatsResponse>, Response> {
+pub async fn queue_stats(scope: AdminScope) -> Result<Json<QueueStatsResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let scope = listing_scope(&db, &actor).await?;
-    let stats = fetch_queue_stats(&db, scope.as_deref())
-        .await
-        .map_err(db_err)?;
+    let stats = fetch_queue_stats(&db, scope.orgs()).await.map_err(db_err)?;
     Ok(Json(stats))
 }
 

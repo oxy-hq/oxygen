@@ -10,14 +10,13 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use entity::prelude::Apps;
 use entity::{apps, organizations};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Select};
 use uuid::Uuid;
 
 use super::dto::{AppOrgRow, ListAppsQuery};
 use crate::CustomAppsState;
-use oxy_server_authz::staff::org_filter::scope_org_filter;
+use oxy_server_authz::staff::admin_scope::AdminScope;
 
 /// The orgs that have apps, with counts: the browser's first tier, without walking the
 /// registry to derive it.
@@ -106,16 +105,13 @@ fn name_or_slug_like(needle: &str) -> sea_orm::Condition {
 /// The browser's Organizations tier used to be derived from the whole registry, which
 /// meant walking every page of it before the first column could paint. This is one
 /// GROUP BY, bounded by the number of orgs rather than of apps.
-pub async fn list_app_orgs(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-) -> Result<Json<Vec<AppOrgRow>>, StatusCode> {
+pub async fn list_app_orgs(scope: AdminScope) -> Result<Json<Vec<AppOrgRow>>, StatusCode> {
     use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("DB connection error: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let scope = scope_org_filter(&db, &user).await;
-    let (scoped, values): (String, Vec<sea_orm::Value>) = match scope {
+    let (scoped, values): (String, Vec<sea_orm::Value>) = match scope.org_vec() {
         Some(orgs) if orgs.is_empty() => return Ok(Json(vec![])),
         Some(orgs) => (
             format!(

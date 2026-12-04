@@ -415,6 +415,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // and does not hold this; they manage their own on `/user/tokens`.
         AdminSection {
             capability: Action::PlatformOperate,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             // Each section is lifted into the console's tree: none needs
             // router state (domain S1).
             routes: admin::sandbox_agent_tokens::router().with_state(()),
@@ -424,6 +425,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // grant table's capability governs the grant in credential form.
         AdminSection {
             capability: Action::PlatformGrants,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: admin::standing_tokens::router().with_state(()),
             decls: Vec::new(),
         },
@@ -432,6 +434,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // grant passes this gate; the handlers fence each person and org.
         AdminSection {
             capability: Action::PlatformUsers,
+            reach: oxy_app_core::seams::SectionReach::PerOrg,
             routes: admin_users_routes().with_state(()),
             decls: Vec::new(),
         },
