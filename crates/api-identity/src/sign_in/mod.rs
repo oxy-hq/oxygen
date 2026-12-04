@@ -33,7 +33,7 @@ pub use handlers::*;
 
 /// The caller a token session is: its user under its credential, as
 /// `oxy-server-authz` projects every request's caller, on the port
-/// (`oxy_app_core::session::CallerOf`).
+/// (`crate::token_session::CallerOf`).
 pub(crate) fn token_session_caller(
     user: &entity::users::Model,
     credential: &oxy_auth::token::CredentialContext,

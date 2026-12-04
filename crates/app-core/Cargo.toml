@@ -52,8 +52,8 @@ aws-sdk-s3 = { workspace = true }
 lettre = { workspace = true }
 base64 = { workspace = true, features = ["std"] }
 
-# `session`: the session JWT.
-jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
+# (`session`'s JWT left with Q1 P3: it is signed and verified through the
+# kernel port `oxy_shared::session_cookie::SessionAuthn`, which oxy-auth implements.)
 
 async-trait = { workspace = true }
 axum = { workspace = true }

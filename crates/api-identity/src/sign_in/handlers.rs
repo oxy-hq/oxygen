@@ -15,10 +15,9 @@ use oxy_app_core::sub_states::ServeProfile;
 use oxy_observability::ObservabilityHandle;
 use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
 
-use oxy_app_core::session::{
-    AuthResponse, Claims, hydrate_token_session, login_response, validate_return_to_url,
-};
+use oxy_app_core::session::{AuthResponse, login_response, validate_return_to_url};
 use oxy_host_dispatch::link_base::extract_base_url_from_headers;
+use oxy_shared::session_cookie::Claims;
 
 use super::dto::*;
 use super::ops::*;
@@ -56,7 +55,7 @@ pub async fn get_session(
     // A session a token opened hydrates as itself — never into the fresh
     // thirty-day login minted below.
     if oxy_auth::token::browser_session::token_id_of(&jwt).is_some() {
-        return hydrate_token_session(
+        return crate::token_session::hydrate(
             &crate::auth_platform(),
             &headers,
             jwt,

@@ -9,11 +9,7 @@
 //! else.
 
 use axum::http::HeaderMap;
-use jsonwebtoken::{Validation, decode};
-use oxy_auth::ports::AuthPlatform;
-use oxy_auth::session_key::{self, Purpose};
-
-use super::dto::Claims;
+use oxy_shared::session_cookie::{SessionAuthn, extract_session_cookie};
 
 /// The user id (`sub`) of the `oxy_session` cookie on this request, when that
 /// cookie holds a token the server would accept: signed with this deployment's
@@ -23,79 +19,42 @@ use super::dto::Claims;
 ///
 /// The cookie alone. An `Authorization` header is ignored on purpose: the web
 /// app attaches its stored bearer token to every call, and the question this
-/// answers is whether the *cookie* still backs that token. The key is read
-/// through `platform`, the host's auth port.
+/// answers is whether the *cookie* still backs that token. The token is
+/// verified through `session`, the session key's port ([`SessionAuthn`]); the
+/// key cases (forged, expired, other purpose) are `oxy-auth`'s `session_authn` tests.
 pub async fn session_cookie_user_id(
-    platform: &AuthPlatform,
+    session: &dyn SessionAuthn,
     headers: &HeaderMap,
 ) -> Option<String> {
-    let jwt = oxy_auth::built_in::extract_session_cookie(headers)?;
-    let key = session_key::decoding_key(platform, Purpose::Session)
-        .await
-        .ok()?;
-    decode::<Claims>(&jwt, &key, &Validation::default())
-        .ok()
-        .map(|data| data.claims.sub)
+    let jwt = extract_session_cookie(headers)?;
+    session.verify_session(&jwt).await.map(|claims| claims.sub)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
-    use chrono::Utc;
-    use entity::platform_db::{ConnectFuture, PlatformDb};
-    use jsonwebtoken::{EncodingKey, Header, encode};
     use oxy_shared::errors::OxyError;
+    use oxy_shared::session_cookie::Claims;
 
-    /// An auth port with no database and no master key. Every test installs
-    /// the root first (`session_key_bytes`), so the port is never read.
-    fn test_platform() -> AuthPlatform {
-        struct NoDatabase;
+    /// A port that accepts a token `ok:<sub>` and nothing else, so these tests
+    /// are about which header is read, not about the key.
+    struct Fake;
 
-        impl PlatformDb for NoDatabase {
-            type Error = OxyError;
-
-            fn connect(&self) -> ConnectFuture<'_, OxyError> {
-                Box::pin(async { Err(OxyError::DBError("no database in this unit test".into())) })
-            }
-
-            fn master_key_text_for_signing(&self) -> Option<String> {
-                None
-            }
-
-            fn seal(&self, _: &[u8]) -> Result<Vec<u8>, OxyError> {
-                Err(OxyError::DBError("no master key in this unit test".into()))
-            }
-
-            fn open(&self, _: &[u8]) -> Result<Vec<u8>, OxyError> {
-                Err(OxyError::DBError("no master key in this unit test".into()))
-            }
+    #[async_trait::async_trait]
+    impl SessionAuthn for Fake {
+        async fn sign_session(&self, claims: &Claims) -> Result<String, OxyError> {
+            Ok(format!("ok:{}", claims.sub))
         }
 
-        AuthPlatform::new(NoDatabase)
-    }
-
-    /// This process's session key, with a root fixed so no database is read.
-    async fn session_key_bytes() -> [u8; 32] {
-        session_key::install_root_for_tests([7; 32]);
-        session_key::key(&test_platform(), Purpose::Session)
-            .await
-            .expect("a key")
-    }
-
-    fn jwt(sub: &str, key: &[u8], exp_offset_secs: i64) -> String {
-        let now = Utc::now().timestamp();
-        encode(
-            &Header::default(),
-            &Claims {
+        async fn verify_session(&self, jwt: &str) -> Option<Claims> {
+            jwt.strip_prefix("ok:").map(|sub| Claims {
                 sub: sub.to_string(),
                 email: String::new(),
-                exp: (now + exp_offset_secs) as usize,
-                iat: now as usize,
-            },
-            &EncodingKey::from_secret(key),
-        )
-        .expect("encode")
+                exp: 0,
+                iat: 0,
+            })
+        }
     }
 
     fn headers(pairs: &[(&'static str, String)]) -> HeaderMap {
@@ -108,61 +67,35 @@ mod tests {
 
     #[tokio::test]
     async fn a_valid_session_cookie_names_its_user() {
-        let tok = jwt("user-a", &session_key_bytes().await, 3600);
-        let h = headers(&[("cookie", format!("oxy_kiosk=k.s; oxy_session={tok}"))]);
+        let h = headers(&[("cookie", "oxy_kiosk=k.s; oxy_session=ok:user-a".into())]);
         assert_eq!(
-            session_cookie_user_id(&test_platform(), &h)
-                .await
-                .as_deref(),
+            session_cookie_user_id(&Fake, &h).await.as_deref(),
             Some("user-a")
         );
     }
 
     #[tokio::test]
     async fn the_authorization_header_is_not_the_cookie() {
-        let key = session_key_bytes().await;
-        let tok = jwt("user-a", &key, 3600);
         // A bearer alone — the web app after `/api/logout` cleared the cookie.
-        let h = headers(&[("authorization", tok.clone())]);
-        assert_eq!(session_cookie_user_id(&test_platform(), &h).await, None);
+        let h = headers(&[("authorization", "ok:user-a".into())]);
+        assert_eq!(session_cookie_user_id(&Fake, &h).await, None);
         // Both, naming different people: the cookie's answer, not the bearer's.
-        let other = jwt("user-b", &key, 3600);
         let h = headers(&[
-            ("authorization", tok),
-            ("cookie", format!("oxy_session={other}")),
+            ("authorization", "ok:user-a".into()),
+            ("cookie", "oxy_session=ok:user-b".into()),
         ]);
         assert_eq!(
-            session_cookie_user_id(&test_platform(), &h)
-                .await
-                .as_deref(),
+            session_cookie_user_id(&Fake, &h).await.as_deref(),
             Some("user-b")
         );
     }
 
     #[tokio::test]
-    async fn an_expired_forged_or_empty_cookie_names_nobody() {
-        let key = session_key_bytes().await;
-        let cookie = |value: String| headers(&[("cookie", format!("oxy_session={value}"))]);
-
-        let expired = jwt("user-a", &key, -3600);
-        assert_eq!(
-            session_cookie_user_id(&test_platform(), &cookie(expired)).await,
-            None
-        );
-        // Signed with a key that is not this deployment's — the string every
-        // session was once signed with among them.
-        for not_ours in [&b"not-our-key"[..], &b"authentication_secret"[..]] {
-            let forged = jwt("user-a", not_ours, 3600);
-            assert_eq!(
-                session_cookie_user_id(&test_platform(), &cookie(forged)).await,
-                None
-            );
-        }
+    async fn a_refused_or_empty_cookie_names_nobody() {
+        let refused = headers(&[("cookie", "oxy_session=forged".into())]);
+        assert_eq!(session_cookie_user_id(&Fake, &refused).await, None);
         let empty = headers(&[("cookie", "oxy_session=; x=y".into())]);
-        assert_eq!(session_cookie_user_id(&test_platform(), &empty).await, None);
-        assert_eq!(
-            session_cookie_user_id(&test_platform(), &HeaderMap::new()).await,
-            None
-        );
+        assert_eq!(session_cookie_user_id(&Fake, &empty).await, None);
+        assert_eq!(session_cookie_user_id(&Fake, &HeaderMap::new()).await, None);
     }
 }

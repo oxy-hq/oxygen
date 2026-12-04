@@ -34,7 +34,8 @@ use uuid::Uuid;
 use super::cookie::SessionCookie;
 use super::error::MobileAuthError;
 use super::frontline;
-use oxy_app_core::session::{Claims, SESSION_TTL_SECS, create_auth_token_with_ttl};
+use oxy_app_core::session::{SESSION_TTL_SECS, create_auth_token_with_ttl};
+use oxy_shared::session_cookie::Claims;
 
 /// The window a mobile sign-in gets: a browser login's thirty days.
 pub(super) const LOGIN_WINDOW_SECS: i64 = SESSION_TTL_SECS;
@@ -96,9 +97,14 @@ async fn signed_in_user(
 /// session is created. Its expiry is read back off the JWT, so what the app is
 /// told — and the cookie's expiry — is what the token says, to the second.
 pub(super) async fn mint(user: &users::Model, window: Duration) -> Result<Minted, MobileAuthError> {
-    let token = create_auth_token_with_ttl(&crate::auth_platform(), user.clone(), window)
-        .await
-        .map_err(|status| MobileAuthError::Internal(format!("mint a session: {status}")))?;
+    let token = create_auth_token_with_ttl(
+        &crate::session_authn(),
+        &oxy_platform::ProcessPlatformDb,
+        user.clone(),
+        window,
+    )
+    .await
+    .map_err(|status| MobileAuthError::Internal(format!("mint a session: {status}")))?;
     let claims = verify(&token)
         .await
         .map_err(|_| MobileAuthError::Internal("a session just minted does not verify".into()))?;

@@ -68,14 +68,16 @@ pub(super) const OAUTH_STATE_TTL_SECS: i64 = 10 * 60;
 
 pub(super) const OAUTH_STATE_PURPOSE: &str = "oauth-state";
 
-/// [`oxy_app_core::session::finalize_login`] on this process's auth port: the
-/// token, the `UserInfo` payload and the org memberships every sign-in returns.
+/// [`oxy_app_core::session::finalize_login`] through this process's session
+/// key and platform database: the token, the `UserInfo` payload and the org
+/// memberships every sign-in returns.
 pub(super) async fn finalize_login(
     user: users::Model,
     connection: &DatabaseConnection,
 ) -> Result<(String, UserInfo, Vec<OrgInfo>), StatusCode> {
     oxy_app_core::session::finalize_login(
-        &crate::auth_platform(),
+        &crate::session_authn(),
+        &oxy_platform::ProcessPlatformDb,
         user,
         connection,
         oxy_server_authz::enforcer(),

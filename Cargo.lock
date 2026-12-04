@@ -10339,7 +10339,6 @@ dependencies = [
  "entity",
  "handlebars",
  "hex",
- "jsonwebtoken 11.1.0",
  "lettre",
  "once_cell",
  "oxy-airlayer-compat",

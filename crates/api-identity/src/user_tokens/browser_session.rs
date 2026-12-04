@@ -50,7 +50,8 @@ use super::audit::{self, Event};
 use super::error::TokenError;
 use super::handlers::parse;
 use super::service;
-use oxy_app_core::session::{AuthResponse, token_session_response};
+use crate::token_session::{SessionJwt, token_session_response};
+use oxy_app_core::session::AuthResponse;
 
 /// The web app's page that redeems a ticket. The ticket rides in the URL
 /// **fragment**, which a browser never sends: it reaches no access log and no
@@ -144,9 +145,13 @@ pub async fn redeem_ticket(
     let credential = admitted(&session).await?;
     record_opened(&db, &row, &user, &credential, &session, &headers).await?;
 
-    let max_age = Some(session.max_age_secs(now));
+    let cookie_max_age_secs = Some(session.max_age_secs(now));
     let caller = crate::sign_in::token_session_caller(&user, &credential);
-    token_session_response(&headers, &user, &caller, session.jwt, max_age, &db)
+    let session = SessionJwt {
+        jwt: session.jwt,
+        cookie_max_age_secs,
+    };
+    token_session_response(&headers, &user, &caller, session, &db)
         .await
         .map_err(|status| TokenError::Internal(format!("token session payload: {status}")))
 }

@@ -201,7 +201,10 @@ async fn guest_row(t: &Tenant) -> users::Model {
 /// A browser session for `user`, as the `Cookie` header carries it.
 pub(crate) async fn session_of(user: users::Model) -> String {
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+            oxy_platform::ProcessPlatformDb,
+        )),
+        &oxy_platform::ProcessPlatformDb,
         user,
     )
     .await
@@ -316,7 +319,9 @@ async fn session_user(cookie: &str) -> Uuid {
     let mut headers = HeaderMap::new();
     headers.insert(header::COOKIE, cookie.parse().expect("a cookie header"));
     let sub = oxy_app_core::session::session_cookie_user_id(
-        &oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+            oxy_platform::ProcessPlatformDb,
+        )),
         &headers,
     )
     .await

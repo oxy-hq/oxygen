@@ -216,6 +216,23 @@ pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
     oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
 }
 
+/// The session key's port over this process's platform
+/// (`oxy_shared::session_cookie::SessionAuthn`, Q1 P3): what app-core's
+/// session signs and reads the session JWT through.
+pub(crate) fn session_authn() -> oxy_auth::session_authn::SessionKeyAuthn {
+    oxy_auth::session_authn::SessionKeyAuthn::new(auth_platform())
+}
+
+/// A session for `user` lapsing after `ttl`, through [`session_authn`] on this
+/// process's platform database (the shift session `frontline::login` opens).
+pub(crate) async fn mint_session(
+    user: entity::users::Model,
+    ttl: chrono::Duration,
+) -> Result<String, axum::http::StatusCode> {
+    let platform = oxy_platform::ProcessPlatformDb;
+    oxy_app_core::session::create_auth_token_with_ttl(&session_authn(), &platform, user, ttl).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

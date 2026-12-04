@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 #[derive(Serialize)]
 pub struct AuthResponse {
@@ -28,12 +28,4 @@ pub struct UserInfo {
     pub picture: Option<String>,
     pub is_owner: bool,
     pub is_app_admin: bool,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct Claims {
-    pub sub: String,
-    pub email: String,
-    pub exp: usize,
-    pub iat: usize,
 }

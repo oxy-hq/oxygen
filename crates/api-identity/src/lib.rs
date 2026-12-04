@@ -70,6 +70,8 @@ pub mod public_rate_limit;
 pub mod sign_in;
 pub mod token_activity;
 pub mod token_sweep;
+// A token session's login response and hydration (from app-core, Q1 P3).
+mod token_session;
 pub mod user;
 pub mod user_tokens;
 
@@ -574,6 +576,13 @@ const WORKSPACE_ROLES: &[RouteRoleDecl] = &[fleet("/api-tokens")];
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).
 pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
     oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
+}
+
+/// The session key's port over this process's platform
+/// (`oxy_shared::session_cookie::SessionAuthn`, Q1 P3): what app-core's
+/// session signs and reads the session JWT through.
+pub(crate) fn session_authn() -> oxy_auth::session_authn::SessionKeyAuthn {
+    oxy_auth::session_authn::SessionKeyAuthn::new(auth_platform())
 }
 
 #[cfg(test)]

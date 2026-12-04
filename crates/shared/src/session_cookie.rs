@@ -5,8 +5,18 @@
 //! and org host dispatch can tell a signed-in browser without depending on
 //! `oxy-auth` (internal-docs/crate-tiers.md, D5). It reads a header and
 //! nothing else: whether the token is valid is still `oxy-auth`'s question.
+//!
+//! That question is asked through [`SessionAuthn`], the driven port the
+//! session JWT is signed and verified through, with its payload [`Claims`]
+//! (Q1 P3): a kernel port with one shape, so `oxy-auth` (T1) implements it
+//! directly (`oxy_auth::session_authn::SessionKeyAuthn`) and `oxy-app-core`
+//! (T2) mints and reads sessions without naming `oxy-auth`'s session key.
 
 use ::http::HeaderMap;
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+
+use crate::errors::OxyError;
 
 /// Cookie name carrying the JWT for browser sessions. Set by every login
 /// finalize path (Google/GitHub/Okta/magic-link) so that `*.oxygen-hq.com`
@@ -39,6 +49,31 @@ pub fn extract_session_cookie(header: &HeaderMap) -> Option<String> {
         }
     }
     None
+}
+
+/// The payload of a browser session's JWT. Moved down from `oxy-app-core`'s
+/// `session` with the port (Q1 P3); its wire shape is unchanged.
+#[derive(Serialize, Deserialize)]
+pub struct Claims {
+    pub sub: String,
+    pub email: String,
+    pub exp: usize,
+    pub iat: usize,
+}
+
+/// Signs and verifies a browser session's JWT with this deployment's session
+/// key. The key never leaves the implementation.
+#[async_trait]
+pub trait SessionAuthn: Send + Sync {
+    /// `claims` as a JWT under the default header, signed with the session
+    /// key. An error when the key cannot be read or the token not encoded;
+    /// the implementation logs the encode failure, the caller answers 500.
+    async fn sign_session(&self, claims: &Claims) -> Result<String, OxyError>;
+
+    /// The claims of `jwt` when it is signed with the session key and not
+    /// expired (the default validation). `None` for anything else, including
+    /// when the key itself cannot be read.
+    async fn verify_session(&self, jwt: &str) -> Option<Claims>;
 }
 
 #[cfg(test)]

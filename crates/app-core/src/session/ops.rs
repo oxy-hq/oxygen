@@ -3,14 +3,12 @@ use axum::{
     response::Json,
 };
 use chrono::{Duration, Utc};
+use entity::platform_db::PlatformDb;
 use entity::users;
-use jsonwebtoken::{Header, encode};
-use oxy_auth::ports::{AuthDb, AuthPlatform};
-use oxy_auth::session_key::{self, Purpose};
+use oxy_shared::errors::OxyError;
+use oxy_shared::session_cookie::{Claims, SESSION_COOKIE_NAME, SessionAuthn};
 use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use url::Url;
-
-use oxy_auth::constants::SESSION_COOKIE_NAME;
 
 use super::dto::*;
 
@@ -27,13 +25,14 @@ pub const SESSION_TTL_SECS: i64 = 30 * 24 * 60 * 60;
 /// Mint a session token with the default thirty-day window.
 ///
 /// The window is [`SESSION_TTL_SECS`], shared with the cookie that
-/// wraps this JWT so the two cannot drift. `platform` is the host's auth port
-/// the session key is read through.
+/// wraps this JWT so the two cannot drift. `session` signs it with the session
+/// key; `platform` is the database the user's `last_login_at` is written to.
 pub async fn create_auth_token(
-    platform: &AuthPlatform,
+    session: &dyn SessionAuthn,
+    platform: &dyn PlatformDb<Error = OxyError>,
     user: users::Model,
 ) -> Result<String, StatusCode> {
-    create_auth_token_with_ttl(platform, user, Duration::seconds(SESSION_TTL_SECS)).await
+    create_auth_token_with_ttl(session, platform, user, Duration::seconds(SESSION_TTL_SECS)).await
 }
 
 /// Mint a session token with an explicit lifetime.
@@ -44,11 +43,12 @@ pub async fn create_auth_token(
 /// should not outlive the shift. Sharing the minting path rather than writing a
 /// second one keeps there being exactly one place a session is created.
 pub async fn create_auth_token_with_ttl(
-    platform: &AuthPlatform,
+    session: &dyn SessionAuthn,
+    platform: &dyn PlatformDb<Error = OxyError>,
     user: users::Model,
     ttl: Duration,
 ) -> Result<String, StatusCode> {
-    let connection = AuthDb::connect(platform).await.map_err(|e| {
+    let connection = platform.connect().await.map_err(|e| {
         tracing::error!("Failed to establish database connection: {}", e);
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
@@ -77,15 +77,12 @@ pub async fn create_auth_token_with_ttl(
         iat: now.timestamp() as usize,
     };
 
-    let key = session_key::encoding_key(platform, Purpose::Session)
+    // The adapter logs an encode failure; a key it cannot read answers 500
+    // unlogged, as it always did.
+    session
+        .sign_session(&claims)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let token = encode(&Header::default(), &claims, &key).map_err(|e| {
-        tracing::error!("Failed to generate JWT token: {}", e);
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    Ok(token)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 /// Build the `Set-Cookie` header value for the session cookie that wraps
@@ -315,15 +312,17 @@ pub fn login_response(
 /// and admin status are per-org and appear on `OrgInfo` below — not on
 /// `UserInfo` — so that callers never have to reason about a global role.
 ///
-/// `authz` is the enforcement port the session's caller carries
-/// (`oxy_server_authz::enforcer()`, handed in by the sign-in routes).
+/// `session` and `platform` are [`create_auth_token`]'s. `authz` is the
+/// enforcement port the session's caller carries (`oxy_server_authz::enforcer()`,
+/// handed in by the sign-in routes).
 pub async fn finalize_login(
-    platform: &AuthPlatform,
+    session: &dyn SessionAuthn,
+    platform: &dyn PlatformDb<Error = OxyError>,
     user: users::Model,
     connection: &DatabaseConnection,
     authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
 ) -> Result<(String, UserInfo, Vec<OrgInfo>), StatusCode> {
-    let token = create_auth_token(platform, user.clone())
+    let token = create_auth_token(session, platform, user.clone())
         .await
         .map_err(|e| {
             tracing::error!("Failed to create auth token: {}", e);
@@ -341,9 +340,9 @@ pub async fn finalize_login(
 
 /// What a session's response says about who it is: the profile, and the orgs
 /// `caller` reaches. For a login that is every org the user belongs to; for a
-/// session a token opened (`super::token_session`) it is the orgs the token
-/// touches, so the web app lands somewhere the session can actually read.
-pub(super) async fn session_payload(
+/// session a token opened (`oxy-api-identity`'s `token_session`) it is the orgs
+/// the token touches, so the web app lands somewhere the session can actually read.
+pub async fn session_payload(
     user: &users::Model,
     caller: &contracts_authz::Caller,
     connection: &DatabaseConnection,

@@ -10,6 +10,10 @@
 //! - the JWT is never re-minted here. A login's cookie hydrates into a fresh
 //!   thirty-day session (`get_session`); a token session's hydrates as itself,
 //!   or a narrow, twelve-hour credential would trade up to its owner's login.
+//!
+//! Up from `oxy-app-core`'s `session::token_session` in Q1 P3: this crate is
+//! its one consumer, and it authenticates through `oxy-auth`'s token
+//! mechanics, which a surface (T3) may name and app-core (T2) may not.
 
 use axum::Json;
 use axum::http::{HeaderMap, StatusCode, header::SET_COOKIE};
@@ -19,27 +23,37 @@ use oxy_auth::ports::{AuthDb, AuthPlatform};
 use oxy_auth::token::CredentialContext;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
-use super::dto::AuthResponse;
-use super::ops::{build_session_cookie_with_max_age, is_request_secure, session_payload};
+use oxy_app_core::session::{
+    AuthResponse, build_session_cookie_with_max_age, is_request_secure, session_payload,
+};
 
 /// Builds the authorization caller a token session is, from its user and
 /// credential. The sign-in routes pass `oxy_server_authz::Caller::of(..)`
 /// projected onto the port (`.into()`): this crate does not depend on
 /// `oxy-server-authz`, and does not build a caller from parts itself.
-pub type CallerOf = fn(&users::Model, &CredentialContext) -> contracts_authz::Caller;
+pub(crate) type CallerOf = fn(&users::Model, &CredentialContext) -> contracts_authz::Caller;
 
-/// The response that hands `jwt` to a browser as `user`'s session, as
-/// `caller` (the user under the session's credential, built by the route).
-/// `cookie_max_age_secs` sets the `oxy_session` cookie to lapse with the JWT;
-/// `None` leaves the cookie alone, for a browser that already holds it.
-pub async fn token_session_response(
+/// A token session's JWT and how its cookie is set: `cookie_max_age_secs`
+/// sets the `oxy_session` cookie to lapse with the JWT; `None` leaves the
+/// cookie alone, for a browser that already holds it.
+pub(crate) struct SessionJwt {
+    pub(crate) jwt: String,
+    pub(crate) cookie_max_age_secs: Option<i64>,
+}
+
+/// The response that hands `session`'s JWT to a browser as `user`'s session,
+/// as `caller` (the user under the session's credential, built by the route).
+pub(crate) async fn token_session_response(
     request_headers: &HeaderMap,
     user: &users::Model,
     caller: &contracts_authz::Caller,
-    jwt: String,
-    cookie_max_age_secs: Option<i64>,
+    session: SessionJwt,
     connection: &DatabaseConnection,
 ) -> Result<(HeaderMap, Json<AuthResponse>), StatusCode> {
+    let SessionJwt {
+        jwt,
+        cookie_max_age_secs,
+    } = session;
     let (user_info, orgs) = session_payload(user, caller, connection).await?;
 
     let mut response_headers = HeaderMap::new();
@@ -73,7 +87,7 @@ pub async fn token_session_response(
 ///
 /// `caller_of` builds the session's caller from the user and credential it
 /// authenticated as ([`CallerOf`]).
-pub async fn hydrate(
+pub(crate) async fn hydrate(
     platform: &AuthPlatform,
     request_headers: &HeaderMap,
     jwt: String,
@@ -99,5 +113,9 @@ pub async fn hydrate(
         .filter(|u| u.status == UserStatus::Active)
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let caller = caller_of(&user, &credential);
-    token_session_response(request_headers, &user, &caller, jwt, None, &connection).await
+    let session = SessionJwt {
+        jwt,
+        cookie_max_age_secs: None,
+    };
+    token_session_response(request_headers, &user, &caller, session, &connection).await
 }

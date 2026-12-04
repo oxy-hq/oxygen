@@ -119,7 +119,10 @@ pub(crate) async fn fixture_with(schema: Schema) -> Fixture {
     let user = seed_user(&db, "owner").await;
     let (org_id, workspace_id) = seed_workspace(&db).await;
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+            oxy_platform::ProcessPlatformDb,
+        )),
+        &oxy_platform::ProcessPlatformDb,
         user.clone(),
     )
     .await

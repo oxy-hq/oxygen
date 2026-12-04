@@ -174,7 +174,10 @@ async fn person(db: &DatabaseConnection) -> (AuthenticatedUser, String) {
         .expect("query user")
         .expect("seeded");
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+            oxy_platform::ProcessPlatformDb,
+        )),
+        &oxy_platform::ProcessPlatformDb,
         row.clone(),
     )
     .await

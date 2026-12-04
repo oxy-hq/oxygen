@@ -108,7 +108,10 @@ async fn admin_of_new_org(db: &DatabaseConnection) -> (Uuid, Router, String) {
     let admin = seed_user(db, Some(email)).await;
     let membership = seed_admin_membership(db, org_id, admin.id).await;
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+            oxy_platform::ProcessPlatformDb,
+        )),
+        &oxy_platform::ProcessPlatformDb,
         admin.clone(),
     )
     .await

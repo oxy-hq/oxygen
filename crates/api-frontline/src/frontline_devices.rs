@@ -772,7 +772,7 @@ async fn bound_status(
     };
     // Whose session the tablet's cookie carries, read and never renewed. The
     // web app on a kiosk compares it with the account it holds a token for.
-    let session_user_id = session_cookie_user_id(&crate::auth_platform(), headers).await;
+    let session_user_id = session_cookie_user_id(&crate::session_authn(), headers).await;
     Ok(Some(bound_status_json(
         &device,
         &org,
