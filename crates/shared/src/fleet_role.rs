@@ -35,6 +35,13 @@ use std::sync::OnceLock;
 /// not compile. A marker trait rather than a generic `IdeState<S>` wrapper,
 /// because the wrapper would make `oxy-server`'s `FromRef` impls for its
 /// wrapped state foreign on both sides (the orphan rule).
+///
+/// **Sealed by a guard, not by the type system.** Rust cannot restrict a
+/// kernel trait's impls to one downstream crate, and any surface that
+/// implemented this on its own state could take a working-copy extractor on a
+/// FleetOk route. `oxy-guards`' `ide_router_state_impls` lists every impl in
+/// `crates/` (oxy-server's `IdeState`, plus two test-only states) and fails on
+/// any other (domain S7-3a-2). Do not implement it anywhere else.
 pub trait IdeRouterState {}
 
 /// Marker inserted by the workspace middleware when a serve replica

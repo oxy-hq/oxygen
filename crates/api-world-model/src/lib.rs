@@ -369,6 +369,7 @@ mod tests {
             tenancy: crate::workspace_ports::tenancy_membership(),
             profile: ServeProfile::cloud(),
             revisions: oxy_app_core::app_state::compiled_revisions(),
+            opener: crate::workspace_ports::read_only_workspace_opener(),
         }
     }
 

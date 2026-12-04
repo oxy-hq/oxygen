@@ -15,6 +15,7 @@ mod compiled;
 pub(crate) use oxy_config::constants;
 mod context_documents;
 mod context_graph;
+mod escalate;
 mod manager;
 mod naming;
 pub use oxy_config::oxy;

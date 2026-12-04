@@ -262,6 +262,12 @@ pub trait DiskProbe: Send + Sync {
     /// Where rendered charts are written: `charts/` under the runtime state
     /// dir (domain S7-3a, for the threads and Slack chart reads).
     fn charts_dir(&self) -> PathBuf;
+    /// The working copy, escalated from this source: `Some` only on a
+    /// process that owns workspace files (`workspace_fs_probe`) and whose
+    /// working-copy root is a directory here, `None` everywhere else (every
+    /// fleet replica), whatever the source holds. The door a read-only handler
+    /// uses for "the disk if there is one" (domain S7-3a-2).
+    fn working_copy(&self) -> Option<Arc<dyn WorkingCopySource>>;
     /// A workspace file's text, by its workspace-relative reference: refused
     /// with a configuration error on a node that holds no files.
     async fn try_resolve_file(&self, file_ref: &str) -> Result<String, OxyError>;
@@ -450,6 +456,26 @@ pub struct WorkingCopyPathError {
     pub error: OxyError,
 }
 
+/// Opens a workspace read-only: the opener a fleet surface holds (domain
+/// S7-3a-2). Split from [`WorkspaceOpener`] by pod, so a surface state that
+/// holds only this one cannot open a working copy at all: it has no method
+/// that returns one. A required field of its holder, wired by `oxy-server`;
+/// `oxy`'s `OxyWorkspaceOpener` is the one production implementation.
+#[async_trait]
+pub trait ReadOnlyWorkspaceOpener: Send + Sync {
+    /// A read-only source: no working-copy requirement and no working-copy
+    /// slot, so it never yields a [`WorkingCopySource`], not even through
+    /// [`DiskProbe::working_copy`] on a process that owns the files. Each [`OpenSecrets`] choice behaves as in
+    /// [`WorkspaceOpener::open_working_copy`], except that an
+    /// [`IfStoreUnavailable::UseEnvironment`] fallback is logged by the opener
+    /// (a warning naming the workspace and the store error) rather than handed
+    /// back, since the source has no place to carry it.
+    async fn open_read_only(
+        &self,
+        request: OpenReadOnly<'_>,
+    ) -> Result<Arc<dyn WorkspaceSource>, OpenWorkspaceError>;
+}
+
 /// Builds a workspace source where a surface holds none yet. A required field
 /// of its holder, wired by `oxy-server`; `oxy`'s `OxyWorkspaceOpener` is the
 /// one production implementation.
@@ -459,17 +485,6 @@ pub trait WorkspaceOpener: Send + Sync {
         &self,
         request: OpenWorkspace<'_>,
     ) -> Result<Box<dyn OpenedWorkspace>, OpenWorkspaceError>;
-
-    /// A read-only source: no working-copy requirement, so it never yields a
-    /// [`WorkingCopySource`]. Each [`OpenSecrets`] choice behaves as in
-    /// [`Self::open_working_copy`], except that an
-    /// [`IfStoreUnavailable::UseEnvironment`] fallback is logged by the opener
-    /// (a warning naming the workspace and the store error) rather than handed
-    /// back, since the source has no place to carry it.
-    async fn open_read_only(
-        &self,
-        request: OpenReadOnly<'_>,
-    ) -> Result<Arc<dyn WorkspaceSource>, OpenWorkspaceError>;
 
     /// The working copy `request` names: the workspace's root, or the branch's
     /// worktree. The branch is validated before it reaches any shell-out; the

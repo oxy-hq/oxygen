@@ -36,6 +36,28 @@ pub struct WorldModelState {
     /// The compiled-revision resolver the Toast webhook pins its workspace
     /// read through (`AppState::compiled_revisions`, domain S2-f).
     pub revisions: Arc<dyn oxy_compile::CompiledRevisions>,
+    /// What the Toast webhook opens its workspace through (domain S7-3a-2):
+    /// the read-only opener alone, because these routes serve on fleet
+    /// replicas, so nothing here can open a working copy. Required, never an
+    /// `Option`.
+    pub opener: Arc<dyn oxy_config::workspace_source::ReadOnlyWorkspaceOpener>,
+}
+
+/// What the Toast webhook opens its workspace with: the revision it pins and
+/// the read-only opener (domain S7-3a-2), one extractor for both.
+#[derive(Clone)]
+pub struct ToastPorts {
+    pub revisions: Arc<dyn oxy_compile::CompiledRevisions>,
+    pub opener: Arc<dyn oxy_config::workspace_source::ReadOnlyWorkspaceOpener>,
+}
+
+impl FromRef<WorldModelState> for ToastPorts {
+    fn from_ref(state: &WorldModelState) -> Self {
+        ToastPorts {
+            revisions: state.revisions.clone(),
+            opener: state.opener.clone(),
+        }
+    }
 }
 
 impl FromRef<WorldModelState> for Executors {

@@ -28,9 +28,9 @@ use oxy_config::test_config::TestFileConfig;
 use oxy_config::workspace_origin::Origin;
 use oxy_config::workspace_source::{
     CompiledDefinitions, DiskProbe, IfStoreUnavailable, OpenConfig, OpenReadOnly, OpenSecrets,
-    OpenWorkspace, OpenWorkspaceError, OpenedWorkspace, WorkingCopyPath, WorkingCopyPathError,
-    WorkingCopySource, WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener, WorkspaceScan,
-    WorkspaceSecretWrites, WorkspaceSecrets, WorkspaceSource,
+    OpenWorkspace, OpenWorkspaceError, OpenedWorkspace, ReadOnlyWorkspaceOpener, WorkingCopyPath,
+    WorkingCopyPathError, WorkingCopySource, WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener,
+    WorkspaceScan, WorkspaceSecretWrites, WorkspaceSecrets, WorkspaceSource,
 };
 use oxy_shared::errors::OxyError;
 use oxy_shared::secret_resolver::{SecretResolver, SecretWriter};
@@ -197,6 +197,14 @@ impl<S: DiskSlot> DiskProbe for WorkspaceManager<S> {
         self.config_manager.charts_dir()
     }
 
+    fn working_copy(&self) -> Option<Arc<dyn WorkingCopySource>> {
+        if !oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
+            return None;
+        }
+        let escalated = self.config_manager.escalate_to_working_copy()?;
+        Some(Arc::new(self.clone().into_working_copy(escalated)))
+    }
+
     async fn try_resolve_file(&self, file_ref: &str) -> Result<String, OxyError> {
         S::try_resolve_file_in(&self.config_manager, file_ref).await
     }
@@ -289,6 +297,28 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
         }))
     }
 
+    async fn working_copy_path(
+        &self,
+        request: WorkingCopyPath<'_>,
+    ) -> Result<PathBuf, WorkingCopyPathError> {
+        let WorkingCopyPath {
+            workspace_id,
+            root,
+            branch,
+        } = request;
+        oxy_git::workspace_path::effective_path(workspace_id, root, branch)
+            .await
+            .map_err(|error| WorkingCopyPathError {
+                names_detached_head: branch
+                    .map(str::trim)
+                    .is_some_and(oxy_git::is_detached_label),
+                error,
+            })
+    }
+}
+
+#[async_trait]
+impl ReadOnlyWorkspaceOpener for OxyWorkspaceOpener {
     async fn open_read_only(
         &self,
         request: OpenReadOnly<'_>,
@@ -319,25 +349,6 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
             .await
             .map_err(OpenWorkspaceError::Build)?;
         Ok(Arc::new(manager))
-    }
-
-    async fn working_copy_path(
-        &self,
-        request: WorkingCopyPath<'_>,
-    ) -> Result<PathBuf, WorkingCopyPathError> {
-        let WorkingCopyPath {
-            workspace_id,
-            root,
-            branch,
-        } = request;
-        oxy_git::workspace_path::effective_path(workspace_id, root, branch)
-            .await
-            .map_err(|error| WorkingCopyPathError {
-                names_detached_head: branch
-                    .map(str::trim)
-                    .is_some_and(oxy_git::is_detached_label),
-                error,
-            })
     }
 }
 
@@ -573,10 +584,10 @@ mod tests {
         );
     }
 
-    /// `open_read_only` opens the workspace with no working-copy requirement:
-    /// the source reads the config, and on a node that holds the files it
-    /// still knows where they are (as `without_working_copy` does), but it is
-    /// a `dyn WorkspaceSource`, never a working copy.
+    /// `open_read_only` opens the workspace with no working-copy requirement
+    /// and no working-copy slot (as `without_working_copy` does): the source
+    /// reads the config, and it is a `dyn WorkspaceSource`, never a working
+    /// copy.
     #[tokio::test]
     async fn open_read_only_opens_the_config_without_the_requirement() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -595,5 +606,59 @@ mod tests {
             .expect("opens");
         assert_eq!(source.workspace_id(), workspace_id);
         assert!(source.config().models.is_empty());
+    }
+
+    /// The escalation door (domain S7-3a-2): `DiskProbe::working_copy` is
+    /// `None` on a process that does not own workspace files, even when the
+    /// source carries a working-copy root that is a directory on this node
+    /// (the read-only source the workspace middleware publishes), and `Some`
+    /// only when the process owns them. A source from the read-only opener
+    /// carries no slot, so it never escalates, whoever owns the files.
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn working_copy_escalates_only_on_a_process_that_owns_files() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
+            .expect("write config");
+        // What the middleware publishes for read-only handlers: the opened
+        // working copy with the requirement dropped, the slot kept.
+        let published = || async { opened(dir.path()).await.source().into_read_only() };
+        let fleet = || async {
+            OxyWorkspaceOpener
+                .open_read_only(OpenReadOnly {
+                    workspace_id: Uuid::new_v4(),
+                    workspace_path: dir.path(),
+                    revision_id: None,
+                    on_missing: crate::config::OnMissing::Empty,
+                    secrets: OpenSecrets::Environment,
+                })
+                .await
+                .expect("opens")
+        };
+
+        {
+            let _flag = OwnsFiles::set(false);
+            let source = published().await;
+            assert!(
+                source.working_copy_root().is_some(),
+                "the source does carry the root, so the gate is what refuses"
+            );
+            assert!(
+                source.working_copy().is_none(),
+                "a process that owns no workspace files never hands out a working copy"
+            );
+        }
+        {
+            let _flag = OwnsFiles::set(true);
+            let source = published().await;
+            let working_copy = source
+                .working_copy()
+                .expect("a process that owns its files escalates");
+            assert_eq!(working_copy.workspace_id(), source.workspace_id());
+            assert!(
+                fleet().await.working_copy().is_none(),
+                "the read-only opener's source has no slot to escalate from"
+            );
+        }
     }
 }

@@ -215,6 +215,10 @@ fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
         tenancy: state.tenancy.clone(),
         profile: oxy_app_core::sub_states::ServeProfile::from_ref(state),
         revisions: state.compiled_revisions.clone(),
+        // Read-only by pod (domain S7-3a-2): the world-model routes serve on
+        // fleet replicas (the Toast webhook is FleetOk), so the state holds an
+        // opener with no working-copy method at all.
+        opener: crate::workspace_ports::read_only_workspace_opener(),
     }
 }
 

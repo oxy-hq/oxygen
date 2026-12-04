@@ -192,6 +192,7 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
 
     let resolved = load_toast_config(
         oxy_app_core::app_state::compiled_revisions().as_ref(),
+        crate::workspace_ports::read_only_workspace_opener().as_ref(),
         configured,
     )
     .await
@@ -214,6 +215,7 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     let unpromoted = seed_workspace(&db, seed_org(&db).await, None).await;
     let resolved = load_toast_config(
         oxy_app_core::app_state::compiled_revisions().as_ref(),
+        crate::workspace_ports::read_only_workspace_opener().as_ref(),
         unpromoted,
     )
     .await
@@ -229,6 +231,7 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     let no_integrations = seed_workspace(&db, seed_org(&db).await, Some(json!([]))).await;
     let resolved = load_toast_config(
         oxy_app_core::app_state::compiled_revisions().as_ref(),
+        crate::workspace_ports::read_only_workspace_opener().as_ref(),
         no_integrations,
     )
     .await

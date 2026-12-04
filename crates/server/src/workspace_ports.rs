@@ -21,6 +21,15 @@ pub fn workspace_opener() -> Arc<oxy::adapters::workspace::OxyWorkspaceOpener> {
     Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener)
 }
 
+/// `oxy`'s opener for a fleet surface state (domain S7-3a-2). The state's
+/// field is `Arc<dyn ReadOnlyWorkspaceOpener>`, so what it holds can open a
+/// workspace but never a working copy; the concrete type is returned here only
+/// because test crates `#[path]`-include this file without naming
+/// `oxy-config`.
+pub fn read_only_workspace_opener() -> Arc<oxy::adapters::workspace::OxyWorkspaceOpener> {
+    Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener)
+}
+
 /// The local-directory DuckDB pool, over `oxy`'s process-wide one.
 pub fn local_duckdb() -> &'static OxyLocalDuckDb {
     &OxyLocalDuckDb

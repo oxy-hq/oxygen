@@ -22,7 +22,7 @@ use oxy_platform::secrets::store::SecretsManager;
 /// is declared.
 pub async fn resolve_toast(
     config: &Config,
-    secrets: &SecretsManager,
+    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
 ) -> Result<Option<(String, Vec<String>)>, OxyError> {
     let Some(toast) = config
         .integrations

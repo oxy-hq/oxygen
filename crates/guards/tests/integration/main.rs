@@ -32,6 +32,7 @@ mod document_write_guards;
 mod env_reads;
 mod gated_caller_has_one_constructor;
 mod handler_spawns;
+mod ide_router_state_impls;
 mod no_dropped_partner_tables;
 mod paginated_links_keep_the_api_prefix;
 mod sentry_hub_scan;
