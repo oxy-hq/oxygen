@@ -160,16 +160,19 @@ impl AdminScope {
     }
 
     /// Resolve a workspace's org and fence on it. A missing workspace answers the same
-    /// 404 as an out-of-scope one, so the route cannot probe the directory. An
-    /// unbounded grant reads nothing.
+    /// 404 as an out-of-scope one, so the route cannot probe the directory.
+    ///
+    /// It reads the workspace for an unbounded grant too: the handlers that call it
+    /// (a compile run, a health eval) rely on that read as their existence check, as
+    /// they did on `scope::deny_out_of_scope_for_workspace` before #5026, and an
+    /// unbounded caller naming a missing workspace gets the same 404. The path fence
+    /// ([`fence_path_ids`]) does not call it for an unbounded grant, so it still reads
+    /// nothing there.
     pub async fn require_workspace(
         &self,
         db: &DatabaseConnection,
         workspace_id: Uuid,
     ) -> Result<(), StatusCode> {
-        if self.is_unbounded() {
-            return Ok(());
-        }
         let workspace = entity::workspaces::Entity::find_by_id(workspace_id)
             .one(db)
             .await

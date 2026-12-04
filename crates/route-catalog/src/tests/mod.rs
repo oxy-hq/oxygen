@@ -254,6 +254,9 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // Unit-test router exercising the fail-closed guard against a platform
     // database whose every connect fails; not a served route.
     "crates/server-authz/src/no_database_tests.rs",
+    // Fixture routers for the staff gate's path-id fence and platform-wide
+    // section tests (`AdminScope`, #5026); not a served route.
+    "crates/server-authz/src/staff/admin_scope_tests.rs",
 ];
 
 /// The floor exists so a router refactor the lexical walker can no longer

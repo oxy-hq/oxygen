@@ -2847,10 +2847,40 @@ const ADMIN_SPLIT_PR4_ROUTES: &[(&str, &str, Option<u16>)] = &[
 /// workspace-keyed route answers the fence's 404, never 403, so the console
 /// does not confirm the tenant exists. The three writes whose body names a
 /// writer or role answer the JSON extractor's 422, which runs before the
-/// handler's fence — as on `main`.
+/// handler's fence — as on `main`, until #5026: the console's path fence
+/// (`admin_scope::fence_path_ids`) now answers an out-of-scope `{org_id}` with
+/// its 404 before the body is read, so those three are 404 too.
 const ADMIN_SPLIT_PR4_OUT_OF_SCOPE: &[u16] = &[
-    200, 404, 404, 404, 422, 422, 422, 404, 404, 404, 404, 404, 404, 200, 404, 404,
+    200, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 200, 404, 404,
 ];
+
+/// What an App Operator bounded to another org gets on each route, for the same
+/// org and workspace. The two fleet lists, which name no tenant, are the
+/// section capability's 403: the operator holds neither `PlatformOltp` nor
+/// `PlatformAirhouse`. Every route naming org B or its workspace is the path
+/// fence's 404, which runs before the capability guard on the console (#5026).
+const ADMIN_SPLIT_PR4_OPERATOR_OUT_OF_SCOPE: &[u16] = &[
+    403, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 403, 404, 404,
+];
+
+/// Assert a bounded caller's answers about another org against the table for its
+/// role: `operator` for the App Operator, `admin` for the Global Admin.
+fn assert_out_of_scope(
+    role: &str,
+    answers: &[(Method, String, StatusCode)],
+    operator: &[u16],
+    admin: &[u16],
+) {
+    let table = if role == "app_operator" {
+        operator
+    } else {
+        admin
+    };
+    assert_eq!(table.len(), answers.len(), "one expected answer per route");
+    for ((method, path, got), expected) in answers.iter().zip(table) {
+        assert_eq!(got.as_u16(), *expected, "{role} {method} {path}: got {got}");
+    }
+}
 
 fn admin_split_pr4_routes(o: &str, w: &str) -> Vec<(Method, String)> {
     ADMIN_SPLIT_PR4_ROUTES
@@ -2874,8 +2904,10 @@ fn admin_split_pr4_routes(o: &str, w: &str) -> Vec<(Method, String)> {
 /// * the same owner while acting as a tenant: 403 everywhere;
 /// * the guest as a partner: 403 everywhere, with the partner console's 200
 ///   as the control;
-/// * the guest as an App Operator bounded to one org: 403 everywhere — it
-///   holds neither capability, so the section's layer refuses it;
+/// * the guest as an App Operator bounded to one org: it holds neither
+///   capability, so the section's layer refuses it (403) on the fleet lists;
+///   a route naming another org or its workspace is the path fence's 404
+///   first (#5026; [`ADMIN_SPLIT_PR4_OPERATOR_OUT_OF_SCOPE`]);
 /// * the guest as a Global Admin bounded to one org, asking about another:
 ///   the per-org fence's answers ([`ADMIN_SPLIT_PR4_OUT_OF_SCOPE`]);
 ///
@@ -3054,8 +3086,8 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
         .expect("remove the partner org");
 
     // Staff bounded to org A, asking about org B (which exists, with a
-    // workspace): the App Operator is refused by the section's capability, the
-    // Global Admin by the per-org fence.
+    // workspace): the path fence refuses both on every route naming B, and the
+    // section's capability refuses the App Operator on the fleet lists.
     let in_scope = org("Admin split 4 in scope")
         .insert(&db)
         .await
@@ -3115,10 +3147,12 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
             .await
             .expect("remove the grant");
         oxy_server_authz::globals::invalidate_admin_cache();
-        for ((method, path, got), main) in answers.iter().zip(ADMIN_SPLIT_PR4_OUT_OF_SCOPE) {
-            let expected = if role == "app_operator" { 403 } else { *main };
-            assert_eq!(got.as_u16(), expected, "{role} {method} {path}: got {got}");
-        }
+        assert_out_of_scope(
+            role,
+            &answers,
+            ADMIN_SPLIT_PR4_OPERATOR_OUT_OF_SCOPE,
+            ADMIN_SPLIT_PR4_OUT_OF_SCOPE,
+        );
     }
     entity::workspaces::Entity::delete_by_id(ws.id)
         .exec(&db)
@@ -3194,6 +3228,12 @@ const ADMIN_SPLIT_PR5_ROUTES: &[(&str, &str, Option<&str>, u16)] = &[
 /// capability layer admits it and the handler is what refuses.
 const ADMIN_SPLIT_PR5_OUT_OF_SCOPE: &[u16] = &[200, 404, 404, 404, 404, 404, 404, 404];
 
+/// What an App Operator bounded to org A gets for the same person, invitation
+/// and org: the section capability's 403 (it holds no `PlatformUsers`), except
+/// the two routes whose path names org B, which the console's path fence
+/// answers with its 404 first (#5026).
+const ADMIN_SPLIT_PR5_OPERATOR_OUT_OF_SCOPE: &[u16] = &[403, 403, 403, 403, 403, 404, 404, 403];
+
 /// [`ADMIN_SPLIT_PR5_ROUTES`] with the ids filled in: `(method, path, body)`.
 fn admin_split_pr5_routes(u: &str, o: &str, i: &str) -> Vec<(Method, String, Option<String>)> {
     ADMIN_SPLIT_PR5_ROUTES
@@ -3263,8 +3303,10 @@ async fn admin_split_pr5_user(db: &sea_orm::DatabaseConnection, tag: &str) -> uu
 /// * the same owner while acting as a tenant: 403 everywhere;
 /// * the guest as a partner: 403 everywhere, with the partner console's 200
 ///   as the control;
-/// * the guest as an App Operator bounded to one org: 403 everywhere — it
-///   does not hold `PlatformUsers`, so the section's layer refuses it;
+/// * the guest as an App Operator bounded to one org: it does not hold
+///   `PlatformUsers`, so the section's layer refuses it (403), on every read
+///   about a person in its own org too; a route naming another org is the path
+///   fence's 404 first (#5026; [`ADMIN_SPLIT_PR5_OPERATOR_OUT_OF_SCOPE`]);
 /// * the guest as a Global Admin bounded to org A, asking about a person in
 ///   org B: the per-person and per-org fences' 404s
 ///   ([`ADMIN_SPLIT_PR5_OUT_OF_SCOPE`]), and nothing the writes named moved;
@@ -3544,10 +3586,12 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
             .await
             .expect("remove the grant");
         oxy_server_authz::globals::invalidate_admin_cache();
-        for ((method, path, got), main) in answers.iter().zip(ADMIN_SPLIT_PR5_OUT_OF_SCOPE) {
-            let expected = if role == "app_operator" { 403 } else { *main };
-            assert_eq!(got.as_u16(), expected, "{role} {method} {path}: got {got}");
-        }
+        assert_out_of_scope(
+            role,
+            &answers,
+            ADMIN_SPLIT_PR5_OPERATOR_OUT_OF_SCOPE,
+            ADMIN_SPLIT_PR5_OUT_OF_SCOPE,
+        );
         for (path, got) in home_answers {
             let expected = if role == "app_operator" { 403 } else { 200 };
             assert_eq!(
@@ -3627,7 +3671,8 @@ fn the_composition_carries_the_fifth_split_section() {
 ///   (the door admits any standing);
 /// * a Global Admin bounded to org A gets the handlers' own fences on org B's
 ///   workspace and revision (404s, and "not found" per batch item), and org
-///   A's rows on the reads;
+///   A's rows on the reads — except the platform-wide schedule list, which a
+///   bounded grant does not reach at all (404, #5026);
 /// * a path neither tree mounts, and each bare or slashed prefix that is not a
 ///   route, is the outer router's 404 for every caller — the guards never see
 ///   it, as on `main`.
@@ -3685,7 +3730,9 @@ const ADMIN_NEST_ROUTES: &[(&str, &str, Option<&str>, [u16; 8], [u16; 8])] = &[
         "GET",
         "/admin/internal-jobs/scheduled",
         None,
-        [403, 200, 403, 403, 403, 200, 403, 200],
+        // Platform-wide (#5026, `require_platform`): every tenant's schedules at
+        // once, so a bounded grant gets the 404 an out-of-scope id gets.
+        [403, 200, 403, 403, 403, 404, 403, 404],
         [403, 405, 403, 403, 403, 405, 403, 405],
     ),
     (
@@ -4220,24 +4267,38 @@ fn the_composition_carries_the_compile_console_nest() {
 
 /// The platform audit log's routes (`oxy-api-admin`'s section since the admin
 /// split's audit move, 2026-11-20), as `(method, path, owner, bounded global
-/// admin asking about org B, the same asking about org A)`, read off the
-/// served router on `main` (dfd8ec6edc) before the move. `{o}` is an org id.
+/// admin asking about org B, the same asking about org A, an App Operator
+/// bounded to org A asking about org B)`, read off the served router on `main`
+/// (dfd8ec6edc) before the move. `{o}` is an org id.
+///
+/// Since #5026 the console's path fence (`admin_scope::fence_path_ids`) answers
+/// an `{org_id}` outside the grant with a 404 before the section's capability
+/// guard and the method router: so a bounded caller asking about org B gets 404
+/// on every path naming B, the wrong verbs included, where it used to get the
+/// capability's 403 (App Operator) or the 405 (Global Admin).
 ///
 /// Every other caller this test sends — not staff, the owner while acting,
-/// an App Operator bounded to org A (no `PlatformAudit`) — is 403 on each of
-/// these, the wrong verbs included.
-const ADMIN_AUDIT_ROUTES: &[(&str, &str, u16, u16, u16)] = &[
-    ("GET", "/admin/audit", 200, 200, 200),
-    ("GET", "/admin/audit?org_id={o}", 200, 200, 200),
-    ("GET", "/admin/audit?org_id=not-a-uuid", 400, 400, 400),
-    ("GET", "/admin/audit/verify/{o}", 200, 404, 200),
-    ("GET", "/admin/audit/anchor/{o}", 200, 404, 200),
-    ("GET", "/admin/audit/verify/not-a-uuid", 400, 400, 400),
-    ("POST", "/admin/audit", 405, 405, 405),
-    ("DELETE", "/admin/audit/verify/{o}", 405, 405, 405),
-    ("TRACE", "/admin/audit", 405, 405, 405),
-    ("TRACE", "/admin/audit/anchor/{o}", 405, 405, 405),
+/// the App Operator asking about its own org A (no `PlatformAudit`: the
+/// capability layer's witness) — is 403 on each of these, the wrong verbs
+/// included.
+const ADMIN_AUDIT_ROUTES: &[(&str, &str, u16, u16, u16, u16)] = &[
+    ("GET", "/admin/audit", 200, 200, 200, 403),
+    ("GET", "/admin/audit?org_id={o}", 200, 200, 200, 403),
+    ("GET", "/admin/audit?org_id=not-a-uuid", 400, 400, 400, 403),
+    ("GET", "/admin/audit/verify/{o}", 200, 404, 200, 404),
+    ("GET", "/admin/audit/anchor/{o}", 200, 404, 200, 404),
+    ("GET", "/admin/audit/verify/not-a-uuid", 400, 400, 400, 403),
+    ("POST", "/admin/audit", 405, 405, 405, 403),
+    ("DELETE", "/admin/audit/verify/{o}", 405, 404, 405, 404),
+    ("TRACE", "/admin/audit", 405, 405, 405, 403),
+    ("TRACE", "/admin/audit/anchor/{o}", 405, 404, 405, 404),
 ];
+
+/// The [`ADMIN_AUDIT_ROUTES`] columns a bounded caller is held to, asking about
+/// org B and then about org A: the App Operator's own column about B, and 403
+/// everywhere about A; the Global Admin's two.
+const AUDIT_OPERATOR_COLS: (Option<usize>, Option<usize>) = (Some(3), None);
+const AUDIT_ADMIN_COLS: (Option<usize>, Option<usize>) = (Some(1), Some(2));
 
 /// Paths the section does not mount: the outer router's 404 for every caller.
 const ADMIN_AUDIT_UNMOUNTED: &[&str] = &[
@@ -4248,14 +4309,15 @@ const ADMIN_AUDIT_UNMOUNTED: &[&str] = &[
 ];
 
 async fn admin_audit_sweep(router: &Router, who: &str, org: &str, col: Option<usize>) {
-    for (m, p, owner, ga_out, ga_in) in ADMIN_AUDIT_ROUTES {
+    for (m, p, owner, ga_out, ga_in, op_out) in ADMIN_AUDIT_ROUTES {
         let path = p.replace("{o}", org);
         let method = Method::from_bytes(m.as_bytes()).unwrap();
         let want = match col {
             None => 403,
             Some(0) => *owner,
             Some(1) => *ga_out,
-            Some(_) => *ga_in,
+            Some(2) => *ga_in,
+            Some(_) => *op_out,
         };
         let got = status(router, &method, &path).await;
         assert_eq!(got.as_u16(), want, "{who} {m} {p}: got {got}");
@@ -4272,8 +4334,10 @@ async fn admin_audit_sweep(router: &Router, who: &str, org: &str, col: Option<us
 /// while acting, and `PlatformAudit` — answering what `main` answered before
 /// the move ([`ADMIN_AUDIT_ROUTES`]). The bounded App Operator is the
 /// capability layer's witness: the door admits any standing, so without
-/// `PlatformAudit` on the section it would reach the handlers. The bounded
-/// Global Admin's 404s on org B are the handlers' own fences.
+/// `PlatformAudit` on the section it would reach the handlers: asking about its
+/// own org A it is refused on every route. Asking about org B, the paths that
+/// name B are the path fence's 404 first (#5026). The bounded Global Admin's
+/// 404s on org B are that fence's, and the handlers' own behind it.
 #[tokio::test]
 async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
     if db_unavailable() {
@@ -4401,9 +4465,9 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
         // from the non-staff pass above is in it.
         oxy_server_authz::globals::invalidate_admin_cache();
         let (out_col, in_col) = if role == "app_operator" {
-            (None, None)
+            AUDIT_OPERATOR_COLS
         } else {
-            (Some(1), Some(2))
+            AUDIT_ADMIN_COLS
         };
         let b = out_of_scope.id.to_string();
         let a = in_scope.id.to_string();

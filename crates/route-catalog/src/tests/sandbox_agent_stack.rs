@@ -250,11 +250,16 @@ fn guarded_span(nest: &str) -> (usize, usize) {
     (open, close)
 }
 
-/// The console's layers are the four the table's `CONSOLE` rows were written
-/// from: two decide a platform action each, two decide none. A fifth layer
+/// The console's layers are the five the table's `CONSOLE` rows were written
+/// from: two decide a platform action each, three decide none. A sixth layer
 /// fails here until someone says what it decides — and if that is an action
 /// the token does not cover, the loop is refused on every console row. They
 /// are named once, in `admin::apps::guarded`, which the nest calls.
+///
+/// The fifth, `admin_scope::fence_path_ids` (#5026), decides no action: it
+/// answers 404 for an `{org_id}` or `{workspace_id}` in the path outside the
+/// reach the door recorded, and no row of the allow-list names either, so it
+/// passes every console row through (checked below).
 #[test]
 fn the_console_mounts_the_layers_the_table_was_written_from() {
     let router = source("api-custom-apps/src/lib.rs");
@@ -274,15 +279,16 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
     let guarded = &stack[stack.find("pub fn guarded<S>").expect("guarded")..];
     let guarded = &guarded[..guarded.find("\n}\n").expect("end of guarded")];
     // Every layer of any kind counts: a stateless `from_fn`, a
-    // `from_fn_with_state` (each of today's four, mounted with the platform
+    // `from_fn_with_state` (each of today's five, mounted with the platform
     // database port it reads through) or any other `.layer(`.
     let layers = guarded.matches(".layer(").count();
     assert_eq!(
-        layers, 4,
+        layers, 5,
         "`admin::apps::guarded` has {layers} layers: state in `stack_of` what the new one \
          decides, for every console row"
     );
     for layer in [
+        "admin_scope::fence_path_ids",
         "block_admin_while_acting",
         "app_scope_guard::enforce_app_scope",
         "platform_cap_guard::require(Action::PlatformApps)",
@@ -294,6 +300,18 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
         );
     }
     assert_eq!(guarded.matches("platform_cap_guard::require(").count(), 1);
+    // The path-id fence decides no action, and refuses only a path naming an
+    // org or a workspace: none of the token's rows does, so it covers them all.
+    for allowed in SANDBOX_ALLOWED {
+        assert!(
+            !allowed.shape.contains("{org_id}") && !allowed.shape.contains("{workspace_id}"),
+            "{} {} {} names an org or a workspace in its path: `fence_path_ids` fences it on \
+             the reach the door recorded, so state in `stack_of` what that decides for the token",
+            allowed.row,
+            allowed.method,
+            allowed.shape
+        );
+    }
     let door = source("server-authz/src/oxy_owner_or_app_admin_guard.rs");
     assert!(
         door.contains("crate::Action::PlatformOps"),
