@@ -355,8 +355,7 @@ async fn seed_app_admins_from_env() -> Result<(), OxyError> {
 /// stopped the boot in `BootConfig::init`: a credential that silently failed to
 /// configure would read as "the service is down", not as a typo.
 async fn init_service_tokens() -> Result<(), OxyError> {
-    let tokens = oxy_app_core::config::BootConfig::current()
-        .service_tokens()
+    let tokens = crate::boot_config::service_tokens(&oxy_app_core::config::BootConfig::current())
         .map_err(|e| OxyError::ConfigurationError(e.to_string()))?;
     let count = tokens.len();
     oxy_auth::token::service::install(tokens).map_err(OxyError::ConfigurationError)?;

@@ -4,7 +4,7 @@
 use super::*;
 use axum::http::Request;
 use entity::users::UserStatus;
-use oxy_auth::token::StoredKind;
+use oxy_authz::StoredKind;
 
 fn user() -> AuthenticatedUser {
     AuthenticatedUser {

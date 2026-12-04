@@ -489,35 +489,8 @@ pub fn spawn_audit_prune_loop(platform: crate::app_state::PlatformDatabase) {
                 },
                 Err(e) => tracing::warn!(error = %e, "audit prune: DB connect failed; skipping"),
             }
-            prune_token_usage(&*platform).await;
         }
     });
-}
-
-/// Per-token daily usage rides the same daily sweep as the audit log, on its
-/// own (longer) window. Idempotent, so every replica running it is harmless.
-async fn prune_token_usage(
-    platform: &dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>,
-) {
-    use oxy_auth::token::usage;
-    let db = match entity::platform_db::PlatformDb::connect(platform).await {
-        Ok(db) => db,
-        Err(e) => {
-            tracing::warn!(error = %e, "token usage prune: DB connect failed; skipping");
-            return;
-        }
-    };
-    match usage::prune_older_than(&db, usage::USAGE_RETENTION_DAYS).await {
-        Ok(n) if n > 0 => {
-            tracing::info!(
-                pruned = n,
-                retain_days = usage::USAGE_RETENTION_DAYS,
-                "token usage prune"
-            )
-        }
-        Ok(_) => {}
-        Err(e) => tracing::warn!(error = %e, "token usage prune failed"),
-    }
 }
 
 fn compute_hash(prev: Option<&str>, content: &str) -> String {

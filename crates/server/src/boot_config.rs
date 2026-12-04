@@ -12,7 +12,8 @@
 
 use std::sync::Arc;
 
-use oxy_app_core::config::BootConfig;
+use oxy_app_core::config::{BootConfig, ConfigError};
+use oxy_auth::token::service::ServiceToken;
 use oxy_host_dispatch::hosts::{self, HostsConfig};
 
 /// Parse the environment once, refuse a value the process cannot use, keep the
@@ -20,8 +21,22 @@ use oxy_host_dispatch::hosts::{self, HostsConfig};
 /// message `BootConfig::init` gave (`VAR="value": problem`).
 pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     let config = BootConfig::init().map_err(|e| e.to_string())?;
+    service_tokens(&config).map_err(|e| e.to_string())?;
     hosts::install(validated(hosts::from_env())?);
     Ok(config)
+}
+
+/// The services `OXY_SERVICE_TOKENS` configures, or why it cannot be used. The
+/// value is never echoed: the error names the variable and the problem. Parsed
+/// here since q1 P1 so `oxy-app-core` names no token parser; `init` runs it so a
+/// malformed value still refuses the boot.
+pub(crate) fn service_tokens(config: &BootConfig) -> Result<Vec<ServiceToken>, ConfigError> {
+    let raw = config.service_tokens.as_deref().unwrap_or_default();
+    oxy_auth::token::service::parse(raw).map_err(|problem| ConfigError {
+        var: "OXY_SERVICE_TOKENS",
+        value: "(not shown)".to_string(),
+        problem,
+    })
 }
 
 /// `hosts`, or why the deployment's hosts cannot be used.
@@ -42,6 +57,29 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         HostsConfig::parse(&|name| map.get(name).cloned())
+    }
+
+    // `BootConfig::validate`'s service-token assertions, moved with the parse.
+
+    #[test]
+    fn a_malformed_service_token_list_refuses_the_boot() {
+        let parse = |raw: &str| {
+            let map = HashMap::from([("OXY_SERVICE_TOKENS".to_string(), raw.to_string())]);
+            service_tokens(&BootConfig::parse(&|name| map.get(name).cloned()))
+        };
+        let hash = "a".repeat(64);
+        let good = format!(r#"[{{"name":"ferret","role":"global_admin","sha256":"{hash}"}}]"#);
+        assert_eq!(parse(&good).unwrap().len(), 1);
+
+        for bad in [
+            "not json".to_string(),
+            good.replace("global_admin", "global_owner"),
+            good.replace(&hash, &"A".repeat(64)),
+        ] {
+            let err = parse(&bad).err().unwrap_or_else(|| panic!("{bad}"));
+            assert_eq!(err.var, "OXY_SERVICE_TOKENS");
+            assert!(!err.to_string().contains(&hash), "{err}");
+        }
     }
 
     // The two hosts assertions `oxy_app_core::config`'s tests made while the

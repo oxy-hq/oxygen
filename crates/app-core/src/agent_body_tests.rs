@@ -3,7 +3,7 @@
 use axum::Router;
 use axum::http::Request as HttpRequest;
 use axum::routing::get;
-use oxy_auth::token::StoredKind;
+use oxy_authz::StoredKind;
 use tower::ServiceExt;
 use uuid::Uuid;
 

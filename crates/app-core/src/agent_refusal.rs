@@ -79,7 +79,7 @@ impl<S: Send + Sync> FromRequestParts<S> for RefuseSandboxAgent {
 #[cfg(test)]
 mod tests {
     use axum::http::Request;
-    use oxy_auth::token::StoredKind;
+    use oxy_authz::StoredKind;
     use uuid::Uuid;
 
     use super::*;

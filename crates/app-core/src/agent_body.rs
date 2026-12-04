@@ -275,7 +275,7 @@ pub async fn shape_for_agent(request: Request, next: Next) -> Response {
 /// session or a legacy key), so the request either authenticated with it or
 /// was answered `401`.
 fn answered_to_agent(headers: &HeaderMap, status: StatusCode) -> bool {
-    status != StatusCode::UNAUTHORIZED && oxy_auth::token::presents_sandbox_agent(headers)
+    status != StatusCode::UNAUTHORIZED && oxy_shared::token_shape::presents_sandbox_agent(headers)
 }
 
 /// `status`, as a route that authenticates in its handler refuses with it

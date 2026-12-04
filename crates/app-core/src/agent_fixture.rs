@@ -1,9 +1,9 @@
 //! Test fixture: a request authenticated with a sandbox agent token.
 
 use crate::audit::RequestActor;
-use oxy_auth::token::{AppSandboxGrant, CredentialContext, StoredKind};
+use oxy_auth::token::CredentialContext;
 use oxy_auth::types::AuthenticatedUser;
-use oxy_authz::{RoleCeiling, TokenGrant};
+use oxy_authz::{AppSandboxGrant, RoleCeiling, StoredKind, TokenGrant};
 use uuid::Uuid;
 
 /// The credential admission builds for token `token_id`, granted `app_id` of
