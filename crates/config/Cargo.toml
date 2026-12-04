@@ -14,7 +14,6 @@ publish.workspace = true
 # exceptions (`scripts/ci/crate-layers.toml` `[kernel.exceptions.oxy-config]`).
 
 [dependencies]
-oxy-shared = { workspace = true }
 
 anyhow = { workspace = true }
 async-trait = { workspace = true }

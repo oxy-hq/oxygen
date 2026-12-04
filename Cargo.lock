@@ -10571,7 +10571,6 @@ dependencies = [
  "indoc",
  "itertools 0.15.0",
  "minijinja",
- "oxy-shared",
  "schemars 0.8.22",
  "secrecy",
  "serde",
