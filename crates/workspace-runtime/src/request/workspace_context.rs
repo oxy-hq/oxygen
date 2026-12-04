@@ -939,3 +939,8 @@ async fn open_request_workspace(
 #[cfg(test)]
 #[path = "workspace_context_tests.rs"]
 mod tests;
+
+/// V3-e1 parity: every stored role converts and orders as before.
+#[cfg(test)]
+#[path = "workspace_context_v3e1_tests.rs"]
+mod v3e1_parity;

@@ -145,3 +145,25 @@ fn stored_role(role: WorkspaceRole) -> entity::workspace_members::WorkspaceRole 
         WorkspaceRole::Viewer => Stored::Viewer,
     }
 }
+
+/// V3-e1 parity: the broker's mapping reads the stored role the contract's
+/// role came from, for every stored value.
+#[cfg(test)]
+mod v3e1_parity {
+    use super::stored_role;
+    use entity::workspace_members::WorkspaceRole as Stored;
+    use sea_orm::Iterable;
+
+    #[test]
+    fn stored_role_round_trips_every_stored_value() {
+        for stored in Stored::iter() {
+            let contract: super::WorkspaceRole =
+                serde_json::from_str(&serde_json::to_string(&stored).unwrap()).unwrap();
+            assert_eq!(stored_role(contract.clone()), stored);
+            assert_eq!(
+                airhouse::airhouse_role_for(stored_role(contract)),
+                airhouse::airhouse_role_for(stored.clone())
+            );
+        }
+    }
+}
