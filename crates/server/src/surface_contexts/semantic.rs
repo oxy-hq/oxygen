@@ -15,6 +15,7 @@ use async_trait::async_trait;
 use oxy::adapters::workspace::background::build_workspace_manager;
 use oxy_airlayer_compat::query::compile::{PreaggContext, PreaggSource};
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
+use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_api_semantic::ports::{CycleWorkspaceOpened, RefreshKeyCacheHandle, SemanticRuntime};
 use oxy_preagg::cycle::{CycleHost, CycleWorkspace};
 use oxy_workspace_runtime::preagg_context;
@@ -114,7 +115,7 @@ impl CycleWorkspace for PreaggViews {
     /// draining this Custom task), the workspace's FS second (works only when this
     /// node happens to have it checked out). Mirrors
     /// `scan_source::resolve_query_scan_source` + the same loader
-    /// (`ScanDir::load_layer`) every other semantic-model
+    /// (`LayerSource::from_parts(..).load_layer()`) every other semantic-model
     /// surface in this crate already resolves through — replaces this module's old
     /// direct `**/*.view.yml` FS glob, which only ever worked on the ide node and
     /// is exactly the limitation this rewrite exists to lift.
@@ -129,10 +130,12 @@ impl CycleWorkspace for PreaggViews {
         .await
         .map_err(|e| e.message())?;
         let scan = scan.scan.clone();
-        let layer = tokio::task::spawn_blocking(move || scan.load_layer())
-            .await
-            .map_err(|e| format!("load_views task panicked: {e}"))?
-            .map_err(|e| format!("failed to load semantic model: {e}"))?;
+        let layer = tokio::task::spawn_blocking(move || {
+            LayerSource::from_parts(scan.directory(), scan.compiled_yaml()).load_layer()
+        })
+        .await
+        .map_err(|e| format!("load_views task panicked: {e}"))?
+        .map_err(|e| format!("failed to load semantic model: {e}"))?;
 
         Ok(layer
             .views

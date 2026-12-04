@@ -1283,7 +1283,19 @@ impl WmExecCtx {
         let cache = self.engine_cache.clone();
         let key = self.engine_key;
         tokio::task::spawn_blocking(move || {
-            resolve_and_compile_cached(&cache, key, &sp, &dbs, &cfg, None, Some(layer)).ok()
+            resolve_and_compile_cached(
+                &cache,
+                key,
+                &oxy_airlayer_compat::layer_source::LayerSource::from_parts(
+                    sp.directory(),
+                    sp.compiled_yaml(),
+                ),
+                &dbs,
+                &cfg,
+                None,
+                Some(layer),
+            )
+            .ok()
         })
         .await
         .ok()

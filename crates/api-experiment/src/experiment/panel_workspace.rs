@@ -9,6 +9,7 @@ use std::sync::{Arc, LazyLock};
 use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
+use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_shared::errors::OxyError;
 use oxy_workspace_request::EngineExecutorFactory;
 use sea_orm::DatabaseConnection;
@@ -70,10 +71,12 @@ pub(super) async fn open(
         })?;
     // `ScanDir`: the compiled model in memory or a directory on disk (#3833).
     let scan_dir = scan.scan.clone();
-    let layer = tokio::task::spawn_blocking(move || scan_dir.load_layer())
-        .await
-        .map_err(|e| workspace_fault("loading the semantic model", e))?
-        .map_err(|e| workspace_fault("loading the semantic model", format!("{e:?}")))?;
+    let layer = tokio::task::spawn_blocking(move || {
+        LayerSource::from_parts(scan_dir.directory(), scan_dir.compiled_yaml()).load_layer()
+    })
+    .await
+    .map_err(|e| workspace_fault("loading the semantic model", e))?
+    .map_err(|e| workspace_fault("loading the semantic model", format!("{e:?}")))?;
     let databases = scan.databases;
     let source_revision = scan.source_revision;
     drop(scan.scan); // the layer is parsed; nothing reads the scan directory again

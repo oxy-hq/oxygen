@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use oxy_airlayer_compat::layer_source::LayerSource;
 use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile_cached};
 use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -315,7 +316,7 @@ fn database_configs(workspace: &dyn WorkspaceSource) -> Vec<oxy_airlayer_compat:
 /// `oxy_semantic` parser. `oxy::config::scan::ScanDirParse` as it was, here so
 /// this surface does not name `oxy` (domain S7-3b(iii)); `oxy-config` cannot
 /// hold it, since a kernel crate does not depend on `oxy-semantic`. Blocking,
-/// like [`ScanDir::load_layer`].
+/// like loading the layer (`LayerSource::load_layer`).
 fn parse_semantic_model(
     scan: &ScanDir,
 ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError> {
@@ -493,7 +494,8 @@ pub async fn compile_semantic_query(
         // Compile to warehouse SQL only (no preagg cache) — IDE preview
         // should always show the human-readable warehouse SQL, not the
         // local-Parquet rewrite.
-        resolve_and_compile_cached(&cache, engine_key, &scan, &databases, &query, None, None)
+        let source = LayerSource::from_parts(scan.directory(), scan.compiled_yaml());
+        resolve_and_compile_cached(&cache, engine_key, &source, &databases, &query, None, None)
     })
     .await
     .map_err(|e| {
@@ -607,7 +609,7 @@ pub async fn execute_semantic_query(
         resolve_and_compile_cached(
             &cache,
             engine_key,
-            &scan,
+            &LayerSource::from_parts(scan.directory(), scan.compiled_yaml()),
             &databases,
             &query,
             preagg.as_ref(),

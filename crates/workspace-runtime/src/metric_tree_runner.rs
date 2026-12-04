@@ -16,7 +16,6 @@ use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use contracts_authz::WorkspaceRole;
-use oxy_airlayer_compat::DatabaseConfig;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::EngineError;
 use oxy_airlayer_compat::engine::metric_tree::MetricTree;
@@ -25,7 +24,8 @@ use oxy_airlayer_compat::engine::metric_tree_ops::{
 };
 use oxy_airlayer_compat::engine::query::{QueryFilter, QueryRequest};
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
-use oxy_airlayer_compat::{MetricTreeRunner, MetricTreeRunnerError};
+use oxy_airlayer_compat::{DatabaseConfig, layer_source::LayerSource};
+use oxy_airlayer_compat::{LoadLayer, MetricTreeRunner, MetricTreeRunnerError};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
@@ -248,7 +248,8 @@ impl OxyMetricTreeRunner {
     /// (oxy-hq/oxygen#878). Callers now resolve the root through the compile
     /// boundary first (`scan_source::resolve_query_scan_source`) and pass it in.
     pub fn load_layer_at(scan: &ScanDir) -> Result<SemanticLayer, MetricTreeRunnerError> {
-        scan.load_layer()
+        LayerSource::from_parts(scan.directory(), scan.compiled_yaml())
+            .load_layer()
             .map_err(|e| MetricTreeRunnerError::LayerLoad(e.to_string()))
     }
 
@@ -276,8 +277,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
         let scan = self.effective_scan().ok_or_else(|| {
             MetricTreeRunnerError::LayerLoad(self.scan_root.unavailable_reason().to_string())
         })?;
-        scan.load_layer()
-            .map_err(|e| MetricTreeRunnerError::LayerLoad(e.to_string()))
+        Self::load_layer_at(&scan)
     }
 
     async fn list_databases(&self) -> Vec<DatabaseConfig> {

@@ -7,6 +7,7 @@
 //! branch's model.
 
 use oxy_airlayer_compat::query::compile::PreaggContext;
+use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 
 use super::*;
 
@@ -43,7 +44,13 @@ impl ProjectFunctionHost {
         let hub = sentry::Hub::current();
         let compiled = tokio::task::spawn_blocking(move || {
             sentry::Hub::run(hub, || {
-                resolve_and_compile(&scan, &databases, &query, preagg.as_ref(), pre_loaded_layer)
+                resolve_and_compile(
+                    &LayerSource::from_parts(scan.directory(), scan.compiled_yaml()),
+                    &databases,
+                    &query,
+                    preagg.as_ref(),
+                    pre_loaded_layer,
+                )
             })
         })
         .await
@@ -64,7 +71,10 @@ impl ProjectFunctionHost {
         // Sentry hubs are per thread; keep the invocation's on the blocking pool.
         let hub = sentry::Hub::current();
         let layer = tokio::task::spawn_blocking(move || {
-            sentry::Hub::run(hub, || scan_for_layer.load_layer())
+            sentry::Hub::run(hub, || {
+                LayerSource::from_parts(scan_for_layer.directory(), scan_for_layer.compiled_yaml())
+                    .load_layer()
+            })
         })
         .await
         .map_err(|e| format!("semantic layer task panicked: {e}"))?

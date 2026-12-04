@@ -15,8 +15,6 @@ publish.workspace = true
 
 [dependencies]
 oxy-shared = { workspace = true }
-# `ScanDir`'s airlayer load (`LoadLayer`), depth G4a. A kernel crate.
-oxy-airlayer-compat = { workspace = true }
 
 anyhow = { workspace = true }
 async-trait = { workspace = true }

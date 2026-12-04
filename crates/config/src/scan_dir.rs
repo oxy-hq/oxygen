@@ -93,27 +93,20 @@ impl ScanDir {
         }
     }
 
-    /// Parse the airlayer semantic model. Blocking: it parses every file, so
-    /// call it from a blocking task.
-    pub fn load_layer(
-        &self,
-    ) -> Result<oxy_airlayer_compat::SemanticLayer, oxy_airlayer_compat::SemanticError> {
+    /// The compiled revision's view and topic YAML, in reader order
+    /// ([`CompiledSemanticFiles`]), or `None` for the working copy, whose
+    /// model is [`Self::directory`]. With `directory` these are the plain
+    /// parts `oxy_airlayer_compat::layer_source::LayerSource::from_parts`
+    /// loads the model from (domain V3-c: compat owns the load, so this crate
+    /// names nothing of airlayer's).
+    pub fn compiled_yaml(&self) -> Option<(Vec<&str>, Vec<&str>)> {
         match self {
-            ScanDir::Real(root) => oxy_airlayer_compat::load_layer_from_dir(root),
-            ScanDir::Compiled(files) => {
-                let views: Vec<&str> = files.views.iter().map(|f| f.yaml.as_str()).collect();
-                let topics: Vec<&str> = files.topics.iter().map(|f| f.yaml.as_str()).collect();
-                oxy_airlayer_compat::build_layer_from_yaml(&views, &topics)
-            }
+            ScanDir::Real(_) => None,
+            ScanDir::Compiled(files) => Some((
+                files.views.iter().map(|f| f.yaml.as_str()).collect(),
+                files.topics.iter().map(|f| f.yaml.as_str()).collect(),
+            )),
         }
-    }
-}
-
-impl oxy_airlayer_compat::LoadLayer for ScanDir {
-    fn load_layer(
-        &self,
-    ) -> Result<oxy_airlayer_compat::SemanticLayer, oxy_airlayer_compat::SemanticError> {
-        ScanDir::load_layer(self)
     }
 }
 

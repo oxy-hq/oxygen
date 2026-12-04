@@ -34,6 +34,7 @@ pub mod anomaly_store;
 pub mod content_alias;
 pub mod engine_cache;
 pub mod layer_cache;
+pub mod layer_source;
 pub mod lever_conflicts;
 pub mod metric_tree;
 pub mod metric_tree_runner;

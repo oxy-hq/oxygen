@@ -13,6 +13,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
+use oxy_airlayer_compat::layer_source::LayerSource;
 use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use oxy_airlayer_compat::{LoadLayer, MetricTreeRunner, SemanticLayer};
 use oxy_config::scan_dir::ScanDir;
@@ -108,7 +109,8 @@ pub async fn resolve_scan(
 
 /// Parse the workspace's semantic model from an already-resolved scan.
 pub fn load_layer_at(scan: &ScanDir) -> Result<SemanticLayer, MetricTreeError> {
-    scan.load_layer()
+    LayerSource::from_parts(scan.directory(), scan.compiled_yaml())
+        .load_layer()
         .map_err(|e| MetricTreeError::LayerLoad(e.to_string()))
 }
 

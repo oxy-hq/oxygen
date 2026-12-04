@@ -469,7 +469,10 @@ pub async fn run_semantic_query(
             oxy_airlayer_compat::query::compile::resolve_and_compile_cached(
                 &engine_cache,
                 engine_key,
-                &scan,
+                &oxy_airlayer_compat::layer_source::LayerSource::from_parts(
+                    scan.directory(),
+                    scan.compiled_yaml(),
+                ),
                 &databases,
                 &req_clone,
                 preagg.as_ref(),

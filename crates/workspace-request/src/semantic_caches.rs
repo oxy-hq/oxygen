@@ -13,6 +13,7 @@ use std::future::Future;
 use axum::extract::FromRequestParts;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
+use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use uuid::Uuid;
 
 /// Per-workspace airlayer SemanticLayer cache. Left by workspace_middleware
@@ -62,11 +63,13 @@ impl SemanticLayerCacheCtx {
         }
         tracing::info!(workspace_id = %self.workspace_id, source = ?key.source, directory = ?scan.directory(), "semantic model cache miss — loading");
         let t0 = std::time::Instant::now();
-        let layer = tokio::task::spawn_blocking(move || scan.load_layer())
-            .await
-            .map_err(|e| {
-                oxy_airlayer_compat::SemanticError::Engine(format!("blocking task failed: {e}"))
-            })??;
+        let layer = tokio::task::spawn_blocking(move || {
+            LayerSource::from_parts(scan.directory(), scan.compiled_yaml()).load_layer()
+        })
+        .await
+        .map_err(|e| {
+            oxy_airlayer_compat::SemanticError::Engine(format!("blocking task failed: {e}"))
+        })??;
         tracing::info!(workspace_id = %self.workspace_id, source = ?key.source, elapsed_ms = t0.elapsed().as_millis(), "semantic model loaded");
         let arc_layer = std::sync::Arc::new(layer);
         self.cache.insert(key, arc_layer.clone());

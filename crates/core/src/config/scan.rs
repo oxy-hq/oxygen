@@ -65,10 +65,11 @@ use oxy_config::scan_dir::{
 
 /// [`ScanDir::parse_semantic_model`] as it was: parsing with `oxy_semantic`,
 /// which `oxy-config` cannot depend on, so it is an extension trait here
-/// (depth G4a). `load_layer` stayed on the type.
+/// (depth G4a). The layer load moved to compat in domain V3-c
+/// (`oxy_airlayer_compat::layer_source::LayerSource`).
 pub trait ScanDirParse {
     /// Parse the semantic model with the `oxy_semantic` parser, which also
-    /// validates it. Blocking, like [`ScanDir::load_layer`].
+    /// validates it. Blocking, like loading the layer (`LayerSource::load_layer`).
     fn parse_semantic_model(
         &self,
     ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError>;
@@ -922,6 +923,7 @@ pub async fn materialise_monitor_config<S: DiskSlot>(
 mod tests {
     use super::*;
     use VerifiedQueryEntry as CompiledVerifiedQuery;
+    use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 
     fn vq(file_path: &str, content: &str) -> CompiledVerifiedQuery {
         CompiledVerifiedQuery {
@@ -964,7 +966,9 @@ mod tests {
         // An empty model, held in memory — which on this node is the truth, not
         // a guess about files it cannot see.
         assert!(scan.is_compiled(), "nothing on disk is read");
-        let layer = scan.load_layer().expect("an empty scan loads");
+        let layer = LayerSource::from_parts(scan.directory(), scan.compiled_yaml())
+            .load_layer()
+            .expect("an empty scan loads");
         assert!(layer.views.is_empty());
         assert!(layer.topics.is_none());
     }
@@ -1423,7 +1427,9 @@ mod tests {
         .await
         .expect("read");
 
-        let layer = scan.load_layer().expect("the model loads from memory");
+        let layer = LayerSource::from_parts(scan.directory(), scan.compiled_yaml())
+            .load_layer()
+            .expect("the model loads from memory");
         let names: Vec<&str> = layer.views.iter().map(|v| v.name.as_str()).collect();
         assert_eq!(
             names,

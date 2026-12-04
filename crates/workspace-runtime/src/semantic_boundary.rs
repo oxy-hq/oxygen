@@ -35,6 +35,7 @@ use uuid::Uuid;
 
 use crate::custom_apps_gates::{GatedCaller, GatedCallerExt};
 use crate::project_ctx::OxyProjectContext;
+use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_config::scan_dir::ScanDir;
 
 #[derive(Serialize)]
@@ -176,7 +177,13 @@ pub async fn load_layer(scan: ScanDir) -> Result<oxy_airlayer_compat::SemanticLa
     // a panic while parsing the model is captured under the custom-app surface
     // tag (`middlewares::sentry_surface`), not on the pool thread's bare hub.
     let hub = sentry::Hub::current();
-    match tokio::task::spawn_blocking(move || sentry::Hub::run(hub, || scan.load_layer())).await {
+    match tokio::task::spawn_blocking(move || {
+        sentry::Hub::run(hub, || {
+            LayerSource::from_parts(scan.directory(), scan.compiled_yaml()).load_layer()
+        })
+    })
+    .await
+    {
         Ok(Ok(layer)) => Ok(layer),
         Ok(Err(e)) => Err(err_with_code(
             StatusCode::INTERNAL_SERVER_ERROR,

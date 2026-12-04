@@ -61,6 +61,7 @@ use axum::Json;
 use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::BenchmarkStatistic;
 use oxy_airlayer_compat::{DatabaseConfig, SemanticEngine, SemanticLayer};
+use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::WorkspaceSource;
 use uuid::Uuid;
@@ -139,8 +140,7 @@ async fn prepare_ide_cohort(
         .await
         .map_err(CohortError::ScanUnavailable)?;
     // The text the metric-tree runner's `load_layer_at` gave this refusal.
-    let layer = source
-        .scan
+    let layer = LayerSource::from_parts(source.scan.directory(), source.scan.compiled_yaml())
         .load_layer()
         .map_err(|e| CohortError::LayerLoad(format!("failed to load semantic model: {e}")))?;
 

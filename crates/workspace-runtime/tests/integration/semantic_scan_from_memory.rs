@@ -16,6 +16,7 @@
 use entity::{semantic_topics, semantic_views};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::config::scan::{ScanDirParse, read_semantic_entity, scan_dir};
+use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_config::scan_dir::{SemanticEntity, SemanticTarget};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
@@ -114,7 +115,9 @@ async fn a_compiled_model_is_read_and_parsed_without_writing_a_directory() {
         "a compiled scan has no directory"
     );
 
-    let layer = scan.load_layer().expect("the model loads from memory");
+    let layer = LayerSource::from_parts(scan.directory(), scan.compiled_yaml())
+        .load_layer()
+        .expect("the model loads from memory");
     let views: Vec<&str> = layer.views.iter().map(|v| v.name.as_str()).collect();
     assert_eq!(
         views,

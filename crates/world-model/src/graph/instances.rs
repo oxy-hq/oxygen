@@ -2,6 +2,7 @@
 //! instance picker.
 
 use http::StatusCode;
+use oxy_airlayer_compat::layer_source::LayerSource;
 use oxy_airlayer_compat::query::compile::{
     CompiledQuery, resolve_and_compile, resolve_and_compile_cached,
 };
@@ -119,13 +120,19 @@ pub async fn instances_core(
         Some(cached) => resolve_and_compile_cached(
             &cached.cache,
             cached.key,
-            &scan,
+            &LayerSource::from_parts(scan.directory(), scan.compiled_yaml()),
             &cached.databases,
             &semantic_config,
             None,
             Some(layer_clone),
         ),
-        None => resolve_and_compile(&scan, &databases, &semantic_config, None, Some(layer_clone)),
+        None => resolve_and_compile(
+            &LayerSource::from_parts(scan.directory(), scan.compiled_yaml()),
+            &databases,
+            &semantic_config,
+            None,
+            Some(layer_clone),
+        ),
     })
     .await
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?

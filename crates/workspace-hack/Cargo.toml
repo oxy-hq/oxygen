@@ -27,6 +27,8 @@ approx = { version = "0.5" }
 argon2 = { version = "0.6" }
 arrow = { version = "58", features = ["chrono-tz", "ffi", "prettyprint"] }
 arrow-array = { version = "58", default-features = false, features = ["chrono-tz", "ffi"] }
+arrow-cast = { version = "58", default-features = false, features = ["prettyprint"] }
+arrow-data = { version = "58", default-features = false, features = ["ffi"] }
 arrow-ipc = { version = "58", features = ["lz4", "zstd"] }
 arrow-schema = { version = "58", default-features = false, features = ["canonical_extension_types", "ffi"] }
 async-compression = { version = "0.4", default-features = false, features = ["brotli", "bzip2", "gzip", "tokio", "xz", "zstd"] }
@@ -67,6 +69,7 @@ const-oid = { version = "0.9", default-features = false, features = ["db", "std"
 crc32fast = { version = "1" }
 crossbeam-channel = { version = "0.5" }
 crossbeam-deque = { version = "0.8" }
+crossbeam-queue = { version = "0.3" }
 crossbeam-utils = { version = "0.8" }
 crypto-bigint = { version = "0.7", features = ["alloc", "getrandom", "hybrid-array", "subtle", "zeroize"] }
 crypto-common = { version = "0.2", default-features = false, features = ["getrandom"] }
@@ -244,6 +247,7 @@ chacha20 = { version = "0.10", default-features = false, features = ["legacy", "
 chrono = { version = "0.4", features = ["serde"] }
 cipher = { version = "0.5", default-features = false, features = ["block-padding", "rand_core", "stream-wrapper"] }
 crc32fast = { version = "1" }
+crossbeam-queue = { version = "0.3" }
 crossbeam-utils = { version = "0.8" }
 crypto-common = { version = "0.2", default-features = false, features = ["getrandom"] }
 ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
@@ -325,6 +329,7 @@ syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-trai
 sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 thiserror = { version = "2" }
 time = { version = "0.3", features = ["local-offset", "macros", "serde-well-known"] }
+time-macros = { version = "0.2", default-features = false, features = ["formatting", "parsing", "serde"] }
 tinystr = { version = "0.8", features = ["zerovec"] }
 tokio = { version = "1", features = ["full", "test-util"] }
 tokio-stream = { version = "0.1", features = ["fs", "net", "sync"] }
