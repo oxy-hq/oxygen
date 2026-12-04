@@ -17,22 +17,71 @@ use axum::http::Extensions;
 use contracts_authz::{
     ActingAs, AuthzEnforcer, AuthzError, Checked, Enforce, PartnerReach, PlatformFlags,
 };
-use oxy_authz::{Cap, PrincipalFacts};
+use entity::platform_db::InstalledPlatformDb;
+use oxy_authz::{Cap, PrincipalFacts, TokenReach};
+use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use crate::caller::Caller;
+use crate::platform_db::PlatformDatabase;
 
-/// The enforcement port, answered by this crate's functions.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct ServerAuthz;
+/// The enforcement port, answered by this crate's functions over the platform
+/// database it opens itself (domain T0-c1, decision F).
+///
+/// **A failed open answers as an unknown read.** Each method then gives the
+/// answer its function gives when its query fails, worked out here without a
+/// connection: `false`, `None`, empty or `Err`, and what needs no query (a
+/// Global Owner's `OXY_OWNER` standing; a session's shipped check, which the
+/// model may only subtract from). Never more: where the function would have
+/// answered from a warm cache, a failed open answers as if the cache were cold,
+/// which is stricter. Until T0-c1 every caller opened the connection and passed
+/// it in.
+#[derive(Clone)]
+pub struct ServerAuthz {
+    platform: PlatformDatabase,
+}
+
+impl ServerAuthz {
+    /// The enforcer over `platform`: what a test hands a database that is down.
+    pub fn over(platform: PlatformDatabase) -> Self {
+        Self { platform }
+    }
+
+    /// The platform database, or `None` (logged) when it cannot be opened.
+    async fn open(&self, read: &'static str) -> Option<DatabaseConnection> {
+        match self.platform.connect().await {
+            Ok(db) => Some(db),
+            Err(error) => {
+                tracing::warn!(
+                    target: "authz",
+                    read,
+                    %error,
+                    "the platform database could not be opened; the read answers as unknown"
+                );
+                None
+            }
+        }
+    }
+}
+
+impl Default for ServerAuthz {
+    /// Over the platform port the process installed at boot
+    /// (`oxy_platform::ProcessPlatformDb::install`, which `oxy-server` runs for
+    /// every command), looked up at each open: the one production database,
+    /// which the guards also read.
+    fn default() -> Self {
+        Self::over(InstalledPlatformDb::<OxyError>::shared())
+    }
+}
 
 /// The one implementation of the port, for the host to hold on `AppState`, and
 /// the one every caller this crate builds carries ([`Caller::of`],
-/// [`Caller::without_credential`]). `ServerAuthz` is stateless (its caches are
-/// process statics), so every handle is the same enforcer.
+/// [`Caller::without_credential`]). Its caches are process statics and its
+/// database is the installed platform port, so every handle is the same
+/// enforcer.
 pub fn enforcer() -> Arc<dyn AuthzEnforcer> {
-    Arc::new(ServerAuthz)
+    Arc::new(ServerAuthz::default())
 }
 
 /// The wrapper the existing functions take, holding the port caller's values.
@@ -40,16 +89,24 @@ fn wrap(caller: &contracts_authz::Caller) -> Caller {
     Caller::from(caller.clone())
 }
 
+fn unavailable(error: impl std::fmt::Display) -> AuthzError {
+    AuthzError::Unavailable(error.to_string())
+}
+
+/// What `crate::enforce_for` answers when the facts cannot be read: the shipped
+/// check for a session, a refusal for a token that narrows its bearer.
+fn enforce_unknown(caller: &contracts_authz::Caller, existing_allow: bool) -> bool {
+    existing_allow && !caller.reach().is_some_and(TokenReach::narrows)
+}
+
 #[async_trait]
 impl AuthzEnforcer for ServerAuthz {
-    async fn enforce_for(
-        &self,
-        db: &DatabaseConnection,
-        caller: &contracts_authz::Caller,
-        ask: Enforce<'_>,
-    ) -> bool {
+    async fn enforce_for(&self, caller: &contracts_authz::Caller, ask: Enforce<'_>) -> bool {
+        let Some(db) = self.open("enforce_for").await else {
+            return enforce_unknown(caller, ask.existing_allow);
+        };
         crate::enforce_for(
-            db,
+            &db,
             &wrap(caller),
             ask.label,
             ask.action,
@@ -61,55 +118,61 @@ impl AuthzEnforcer for ServerAuthz {
 
     async fn load_principal_facts(
         &self,
-        db: &DatabaseConnection,
         caller: &contracts_authz::Caller,
     ) -> Option<PrincipalFacts> {
-        crate::loader::load_principal_facts(db, &wrap(caller)).await
+        let db = self.open("load_principal_facts").await?;
+        crate::loader::load_principal_facts(&db, &wrap(caller)).await
     }
 
     async fn load_principal_facts_scoped(
         &self,
-        db: &DatabaseConnection,
         caller: &contracts_authz::Caller,
         include_workspace_facts: bool,
     ) -> Option<PrincipalFacts> {
-        crate::loader::load_principal_facts_scoped(db, &wrap(caller), include_workspace_facts).await
+        let db = self.open("load_principal_facts_scoped").await?;
+        crate::loader::load_principal_facts_scoped(&db, &wrap(caller), include_workspace_facts)
+            .await
     }
 
     async fn platform_reaches(
         &self,
-        db: &DatabaseConnection,
         caller: &contracts_authz::Caller,
         cap: Cap,
         org_id: Uuid,
     ) -> bool {
-        crate::globals::platform_reaches(db, &wrap(caller), cap, org_id).await
+        let Some(db) = self.open("platform_reaches").await else {
+            return crate::globals::is_global_owner(&wrap(caller));
+        };
+        crate::globals::platform_reaches(&db, &wrap(caller), cap, org_id).await
     }
 
     async fn platform_reaches_checked(
         &self,
-        db: &DatabaseConnection,
         caller: &contracts_authz::Caller,
         cap: Cap,
         org_id: Uuid,
     ) -> Result<bool, AuthzError> {
-        Ok(crate::globals::platform_reaches_checked(db, &wrap(caller), cap, org_id).await?)
+        let caller = wrap(caller);
+        let db = match self.platform.connect().await {
+            Ok(db) => db,
+            Err(_) if crate::globals::is_global_owner(&caller) => return Ok(true),
+            Err(error) => return Err(unavailable(error)),
+        };
+        crate::globals::platform_reaches_checked(&db, &caller, cap, org_id)
+            .await
+            .map_err(unavailable)
     }
 
-    async fn platform_standing(
-        &self,
-        db: &DatabaseConnection,
-        caller: &contracts_authz::Caller,
-    ) -> PlatformFlags {
-        crate::globals::platform_standing(db, &wrap(caller)).await
+    async fn platform_standing(&self, caller: &contracts_authz::Caller) -> PlatformFlags {
+        let Some(db) = self.open("platform_standing").await else {
+            return crate::globals::platform_standing_offline(&wrap(caller));
+        };
+        crate::globals::platform_standing(&db, &wrap(caller)).await
     }
 
-    async fn platform_standing_checked(
-        &self,
-        db: &DatabaseConnection,
-        caller: &contracts_authz::Caller,
-    ) -> Option<Checked> {
-        crate::globals::platform_standing_checked(db, &wrap(caller)).await
+    async fn platform_standing_checked(&self, caller: &contracts_authz::Caller) -> Option<Checked> {
+        let db = self.open("platform_standing_checked").await?;
+        crate::globals::platform_standing_checked(&db, &wrap(caller)).await
     }
 
     fn invalidate_admin_cache(&self) {
@@ -118,59 +181,65 @@ impl AuthzEnforcer for ServerAuthz {
 
     async fn partner_grants_app_access(
         &self,
-        db: &DatabaseConnection,
         caller: &contracts_authz::Caller,
         org_id: Uuid,
     ) -> bool {
-        crate::partner_authz::partner_grants_app_access(db, &wrap(caller), org_id).await
+        let Some(db) = self.open("partner_grants_app_access").await else {
+            return false;
+        };
+        crate::partner_authz::partner_grants_app_access(&db, &wrap(caller), org_id).await
     }
 
     async fn partner_reach(
         &self,
-        db: &DatabaseConnection,
         caller: &contracts_authz::Caller,
         org_id: Uuid,
         cap: Cap,
     ) -> Option<PartnerReach> {
-        crate::partner_authz::partner_reach(db, &wrap(caller), org_id, cap).await
+        let db = self.open("partner_reach").await?;
+        crate::partner_authz::partner_reach(&db, &wrap(caller), org_id, cap).await
     }
 
-    async fn may_act_as(
-        &self,
-        db: &DatabaseConnection,
-        caller: &contracts_authz::Caller,
-        org_id: Uuid,
-    ) -> Option<ActingAs> {
-        crate::assume_authority::may_act_as(db, &wrap(caller), org_id).await
+    async fn may_act_as(&self, caller: &contracts_authz::Caller, org_id: Uuid) -> Option<ActingAs> {
+        let Some(db) = self.open("may_act_as").await else {
+            // `platform_reaches` answers a Global Owner with no query; the
+            // partner half needs the database.
+            return crate::globals::is_global_owner(&wrap(caller)).then_some(ActingAs::Staff);
+        };
+        crate::assume_authority::may_act_as(&db, &wrap(caller), org_id).await
     }
 
-    async fn is_session_live(
-        &self,
-        db: &DatabaseConnection,
-        caller: &contracts_authz::Caller,
-        org_id: Uuid,
-    ) -> bool {
-        crate::assume_liveness::is_session_live(db, &wrap(caller), org_id).await
+    async fn is_session_live(&self, caller: &contracts_authz::Caller, org_id: Uuid) -> bool {
+        let Some(db) = self.open("is_session_live").await else {
+            return false;
+        };
+        crate::assume_liveness::is_session_live(&db, &wrap(caller), org_id).await
     }
 
-    async fn live_assumed_org_ids(
-        &self,
-        db: &DatabaseConnection,
-        caller: &contracts_authz::Caller,
-    ) -> Vec<Uuid> {
-        crate::assume_liveness::live_assumed_org_ids(db, &wrap(caller)).await
+    async fn live_assumed_org_ids(&self, caller: &contracts_authz::Caller) -> Vec<Uuid> {
+        let Some(db) = self.open("live_assumed_org_ids").await else {
+            return Vec::new();
+        };
+        crate::assume_liveness::live_assumed_org_ids(&db, &wrap(caller)).await
     }
 
-    async fn request_facts(
-        &self,
-        db: &DatabaseConnection,
-        extensions: &mut Extensions,
-    ) -> Option<PrincipalFacts> {
-        crate::request_facts_with(db, extensions).await
+    async fn request_facts(&self, extensions: &mut Extensions) -> Option<PrincipalFacts> {
+        // A memoized answer opens no connection, as `request_facts_with` reads it.
+        if let Some(facts) = extensions.get::<PrincipalFacts>() {
+            return Some(facts.clone());
+        }
+        let db = self.open("request_facts").await?;
+        crate::request_facts_with(&db, extensions).await
     }
 
-    async fn may_preview(&self, db: &DatabaseConnection, extensions: &mut Extensions) -> bool {
-        crate::preview_guard::may_preview_on(db, extensions).await
+    async fn may_preview(&self, extensions: &mut Extensions) -> bool {
+        // Previews fail closed for everyone when the database cannot be opened,
+        // as `preview_guard::may_preview_in` answers and the preview pin did
+        // before T0-c1.
+        let Some(db) = self.open("may_preview").await else {
+            return false;
+        };
+        crate::preview_guard::may_preview_on(&db, extensions).await
     }
 }
 
@@ -214,18 +283,11 @@ mod tests {
                 member_orgs: vec![Uuid::from_u128(7)],
                 ..Default::default()
             });
-            let read = block_on(
-                caller
-                    .authz()
-                    .request_facts(&DatabaseConnection::default(), &mut extensions),
-            );
+            let read = block_on(caller.authz().request_facts(&mut extensions));
             assert_eq!(read.map(|f| f.member_orgs), Some(vec![Uuid::from_u128(7)]));
             // The port's caller it converts to keeps the same enforcer.
             let port: contracts_authz::Caller = caller.into();
-            assert!(!block_on(port.authz().may_preview(
-                &DatabaseConnection::default(),
-                &mut Extensions::new()
-            )));
+            assert!(!block_on(port.authz().may_preview(&mut Extensions::new())));
         }
     }
 
@@ -236,9 +298,69 @@ mod tests {
         let b = Caller::from(contracts_authz::Caller::without_credential(
             Uuid::from_u128(1),
             "ada@example.com",
-            Arc::new(ServerAuthz),
+            Arc::new(ServerAuthz::default()),
         ));
         assert_eq!(a, b);
+    }
+
+    /// The enforcer over a platform database that is down: every open fails.
+    fn down() -> ServerAuthz {
+        ServerAuthz::over(Arc::new(crate::platform_db::test_support::NoDatabase))
+    }
+
+    /// **A failed open answers as an unknown read** (domain T0-c1, decision F):
+    /// with the platform database down, every read answers what its function
+    /// answers when a query fails, and none answers "allowed" on its own. This is the
+    /// PR's table, row by row, for a session caller who is not an `OXY_OWNER`.
+    #[test]
+    fn every_read_answers_as_a_failed_read_when_the_database_cannot_be_opened() {
+        let authz = down();
+        let caller: contracts_authz::Caller =
+            Caller::without_credential(Uuid::from_u128(1), "ada@example.com").into();
+        let org = Uuid::from_u128(7);
+        let ask = |existing_allow| Enforce {
+            label: "test.failed_open",
+            action: oxy_authz::Action::AppNonProduction,
+            resource: oxy_authz::Resource::app(Uuid::from_u128(9), org),
+            existing_allow,
+        };
+        block_on(async {
+            // Unknown facts: a session defers to the shipped check (the model
+            // only subtracts), so the answer is never more than `existing_allow`.
+            assert!(authz.enforce_for(&caller, ask(true)).await, "defers");
+            assert!(!authz.enforce_for(&caller, ask(false)).await, "never adds");
+            assert!(authz.load_principal_facts(&caller).await.is_none());
+            assert!(
+                authz
+                    .load_principal_facts_scoped(&caller, true)
+                    .await
+                    .is_none()
+            );
+            assert!(!authz.platform_reaches(&caller, Cap::DevelopApps, org).await);
+            assert!(matches!(
+                authz
+                    .platform_reaches_checked(&caller, Cap::DevelopApps, org)
+                    .await,
+                Err(AuthzError::Unavailable(_))
+            ));
+            assert_eq!(
+                authz.platform_standing(&caller).await,
+                PlatformFlags::default()
+            );
+            assert!(authz.platform_standing_checked(&caller).await.is_none());
+            assert!(!authz.partner_grants_app_access(&caller, org).await);
+            assert!(
+                authz
+                    .partner_reach(&caller, org, Cap::ManageApps)
+                    .await
+                    .is_none()
+            );
+            assert!(authz.may_act_as(&caller, org).await.is_none());
+            assert!(!authz.is_session_live(&caller, org).await);
+            assert!(authz.live_assumed_org_ids(&caller).await.is_empty());
+            assert!(authz.request_facts(&mut Extensions::new()).await.is_none());
+            assert!(!authz.may_preview(&mut Extensions::new()).await);
+        });
     }
 
     /// The port's facts read answers from the memo in the request's extensions,
@@ -251,8 +373,7 @@ mod tests {
         };
         let mut extensions = Extensions::new();
         extensions.insert(facts);
-        let read =
-            block_on(ServerAuthz.request_facts(&DatabaseConnection::default(), &mut extensions));
+        let read = block_on(down().request_facts(&mut extensions));
         assert_eq!(read.map(|f| f.member_orgs), Some(vec![Uuid::from_u128(7)]));
     }
 
@@ -261,8 +382,7 @@ mod tests {
     #[test]
     fn the_ports_may_preview_fails_closed_without_a_workspace() {
         let mut extensions = Extensions::new();
-        let may =
-            block_on(ServerAuthz.may_preview(&DatabaseConnection::default(), &mut extensions));
+        let may = block_on(down().may_preview(&mut extensions));
         assert!(!may);
     }
 

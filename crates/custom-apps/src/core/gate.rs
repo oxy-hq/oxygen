@@ -512,7 +512,7 @@ pub async fn gate_verdict(
     // `shipped && term`, so the model can only ever tighten it — a mis-modeled
     // ring can't hand a partner another tenant's data. Cannot be sampled: an
     // authorization decision has to be deterministic.
-    let allowed = shipped && model_term(db, caller, org_id, project_id, shipped).await;
+    let allowed = shipped && model_term(caller, org_id, project_id, shipped).await;
     Ok(GateVerdict {
         workspace,
         org_id,
@@ -599,12 +599,12 @@ async fn shipped_workspace_access(
             frontline_worker_with_app_grant(db, org_id, caller.user_id, project_id).await
                 || (caller
                     .authz()
-                    .platform_reaches(db, caller, oxy_authz::Cap::DevelopApps, org_id)
+                    .platform_reaches(caller, oxy_authz::Cap::DevelopApps, org_id)
                     .await
                     && !is_oxy_locked_down(db, project_id).await.unwrap_or(true))
                 || caller
                     .authz()
-                    .partner_grants_app_access(db, caller, org_id)
+                    .partner_grants_app_access(caller, org_id)
                     .await,
         ),
         Err(e) => {
@@ -645,7 +645,6 @@ async fn shipped_workspace_access(
 /// open a hole, and a blip must not 403 every legitimate app user — and that
 /// deferral is this request's alone: nothing is cached on that arm.
 async fn model_term(
-    db: &DatabaseConnection,
     caller: &contracts_authz::Caller,
     org_id: Uuid,
     project_id: Uuid,
@@ -659,7 +658,7 @@ async fn model_term(
     let resource = oxy_authz::Resource::workspace(project_id, org_id);
     let term = caller
         .authz()
-        .load_principal_facts_scoped(db, caller, false)
+        .load_principal_facts_scoped(caller, false)
         .await
         .map(|facts| {
             // `enforce` is the warn-on-disagreement; its verdict is

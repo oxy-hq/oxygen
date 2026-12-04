@@ -349,8 +349,7 @@ pub(super) async fn session_payload(
     connection: &DatabaseConnection,
 ) -> Result<(UserInfo, Vec<OrgInfo>), StatusCode> {
     // Reported on the payload, not decided here — the flag door, not a ring.
-    use contracts_authz::AuthzEnforcer as _;
-    let standing = caller.authz().platform_standing(connection, caller).await;
+    let standing = caller.authz().platform_standing(caller).await;
     let user_info = UserInfo {
         id: user.id.to_string(),
         email: user.label().to_string(),

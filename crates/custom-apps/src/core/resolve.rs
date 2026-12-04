@@ -236,7 +236,7 @@ async fn resolve(
     // draft previews.
     let is_staff = caller
         .authz()
-        .platform_reaches(&db, &caller, oxy_authz::Cap::DevelopApps, app.org_id)
+        .platform_reaches(&caller, oxy_authz::Cap::DevelopApps, app.org_id)
         .await;
 
     Ok(AppRequest {

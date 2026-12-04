@@ -164,7 +164,6 @@ impl<S> FromRequestParts<S> for FactoryAccess
 where
     S: Send + Sync,
     Arc<dyn AuthzEnforcer>: FromRef<S>,
-    PlatformDatabase: FromRef<S>,
 {
     type Rejection = Infallible;
 
@@ -173,13 +172,9 @@ where
             return Ok(Self(true));
         };
         let authz = Arc::<dyn AuthzEnforcer>::from_ref(state);
-        let platform = PlatformDatabase::from_ref(state);
         // An unreadable standing — no connection, or unknown facts — answers `true`.
-        let Ok(db) = platform.connect().await else {
-            return Ok(Self(true));
-        };
         Ok(Self(
-            match authz.request_facts(&db, &mut parts.extensions).await {
+            match authz.request_facts(&mut parts.extensions).await {
                 Some(facts) => may_use_factory(&facts, workspace.id, org_id),
                 None => true,
             },

@@ -15,12 +15,12 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use contracts_authz::{
-    AuthRefused, Authenticated, CredentialView, RequestAuthenticator, TokenFacts, UserLookupError,
-    UserRow,
+    AuthRefused, Authenticated, AuthzError, CredentialView, RequestAuthenticator, TokenFacts,
+    UserLookupError, UserRow,
 };
+use entity::platform_db::InstalledPlatformDb;
 use oxy_authz::{Identity, SandboxAgent};
 use oxy_shared::errors::OxyError;
-use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
 use oxy_auth::authenticator::Authenticator;
@@ -100,18 +100,26 @@ pub fn lookup_error(e: &OxyError) -> UserLookupError {
     }
 }
 
-/// A token's own grants, from `api_token_grants`.
+/// A token's own grants, from `api_token_grants`, read over the platform
+/// database the process installed (`oxy_platform::ProcessPlatformDb`), which
+/// it opens itself (domain T0-c1): the port takes no database.
 pub struct TokenGrantFacts;
 
 #[async_trait]
 impl TokenFacts for TokenGrantFacts {
     async fn staging_since(
         &self,
-        db: &DatabaseConnection,
         token_id: Uuid,
         app_id: Uuid,
-    ) -> Result<Option<DateTime<Utc>>, DbErr> {
-        oxy_auth::token::sandbox::staging_since(db, token_id, app_id).await
+    ) -> Result<Option<DateTime<Utc>>, AuthzError> {
+        let unavailable = |e: &dyn std::fmt::Display| AuthzError::Unavailable(e.to_string());
+        let db = InstalledPlatformDb::<OxyError>::shared()
+            .connect()
+            .await
+            .map_err(|e| unavailable(&e))?;
+        oxy_auth::token::sandbox::staging_since(&db, token_id, app_id)
+            .await
+            .map_err(|e| unavailable(&e))
     }
 }
 

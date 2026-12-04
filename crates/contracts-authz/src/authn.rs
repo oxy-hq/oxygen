@@ -14,7 +14,6 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use entity::users::UserStatus;
 use oxy_authz::{CallerParts, Identity, SandboxAgent};
-use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
 /// What authenticating a request found.
@@ -97,10 +96,12 @@ pub trait RequestAuthenticator: Send + Sync {
 pub trait TokenFacts: Send + Sync {
     /// When the token was granted `app_id`'s staging (its earliest live
     /// `app_staging` grant); `None` for a token that holds none.
+    ///
+    /// The implementation opens the platform database itself (domain T0-c1);
+    /// a failed open or read is [`crate::AuthzError::Unavailable`].
     async fn staging_since(
         &self,
-        db: &DatabaseConnection,
         token_id: Uuid,
         app_id: Uuid,
-    ) -> Result<Option<DateTime<Utc>>, DbErr>;
+    ) -> Result<Option<DateTime<Utc>>, crate::AuthzError>;
 }

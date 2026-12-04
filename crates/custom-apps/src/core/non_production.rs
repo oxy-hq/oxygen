@@ -42,18 +42,21 @@ fn non_production_cache() -> &'static DecisionCache {
 /// the orgs it covers. The cache holds a session's verdict per (user, app), so
 /// a token that narrows its bearer neither reads it nor writes it.
 pub async fn may_open_non_production(
-    db: &sea_orm::DatabaseConnection,
+    // Unread since domain T0-c1: the enforcer opens its own database. Kept so
+    // the 25 callers do not move in the PR that changes the authz port; a
+    // follow-up drops it.
+    _db: &sea_orm::DatabaseConnection,
     caller: &contracts_authz::Caller,
     app: &apps::Model,
 ) -> bool {
     if caller.reach().is_some_and(oxy_authz::TokenReach::narrows) {
-        return decide_non_production(db, caller, app).await;
+        return decide_non_production(caller, app).await;
     }
     let key = (caller.user_id, app.id);
     if let Some(allowed) = non_production_cache().get(&key) {
         return allowed;
     }
-    let allowed = decide_non_production(db, caller, app).await;
+    let allowed = decide_non_production(caller, app).await;
     non_production_cache().insert(key, allowed);
     allowed
 }
@@ -95,7 +98,7 @@ pub async fn may_open_environment(
         return may_open_non_production(db, caller, app).await;
     }
     match environment_facet(db, app, environment).await {
-        Ok(facet) => decide_in(db, caller, app, Some(facet)).await,
+        Ok(facet) => decide_in(caller, app, Some(facet)).await,
         Err(e) => {
             tracing::error!(app_id = %app.id, error = %e, "sandbox agent: environment lookup failed");
             false
@@ -150,11 +153,12 @@ async fn decide_checked(
     };
     let existing_allow = caller
         .authz()
-        .platform_reaches_checked(db, caller, oxy_authz::Cap::DevelopApps, app.org_id)
-        .await?;
+        .platform_reaches_checked(caller, oxy_authz::Cap::DevelopApps, app.org_id)
+        .await
+        .map_err(|e| DbErr::Custom(e.to_string()))?;
     let facts = caller
         .authz()
-        .load_principal_facts(db, caller)
+        .load_principal_facts(caller)
         .await
         .ok_or_else(|| DbErr::Custom("the caller's facts could not be read".into()))?;
     Ok(oxy_authz::enforce(
@@ -186,7 +190,7 @@ pub async fn may_open_new_sandbox(
     if !caller.is_sandbox_agent() {
         return may_open_non_production(db, caller, app).await;
     }
-    decide_in(db, caller, app, Some(oxy_authz::EnvFacet::NewSandbox)).await
+    decide_in(caller, app, Some(oxy_authz::EnvFacet::NewSandbox)).await
 }
 
 /// What `environment` is to the authorization model: fixed, or a sandbox with
@@ -221,18 +225,13 @@ async fn sandbox_creator<C: ConnectionTrait>(
         .and_then(|row| row.created_by_token_id))
 }
 
-async fn decide_non_production(
-    db: &sea_orm::DatabaseConnection,
-    caller: &contracts_authz::Caller,
-    app: &apps::Model,
-) -> bool {
-    decide_in(db, caller, app, None).await
+async fn decide_non_production(caller: &contracts_authz::Caller, app: &apps::Model) -> bool {
+    decide_in(caller, app, None).await
 }
 
 /// The decision, for the environment `facet` names — or for none, which a
 /// sandbox agent token is refused.
 async fn decide_in(
-    db: &sea_orm::DatabaseConnection,
     caller: &contracts_authz::Caller,
     app: &apps::Model,
     facet: Option<oxy_authz::EnvFacet>,
@@ -240,7 +239,7 @@ async fn decide_in(
     let resource = resource_in(app, facet);
     let existing_allow = caller
         .authz()
-        .platform_reaches(db, caller, oxy_authz::Cap::DevelopApps, app.org_id)
+        .platform_reaches(caller, oxy_authz::Cap::DevelopApps, app.org_id)
         .await;
     let ask = contracts_authz::Enforce {
         label: "custom_app_non_production",
@@ -248,7 +247,7 @@ async fn decide_in(
         resource,
         existing_allow,
     };
-    caller.authz().enforce_for(db, caller, ask).await
+    caller.authz().enforce_for(caller, ask).await
 }
 
 #[cfg(test)]

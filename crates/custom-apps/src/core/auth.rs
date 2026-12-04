@@ -119,7 +119,7 @@ pub async fn user_can_access_app(
     }
     let shipped = shipped_app_access(db, caller, app).await?;
     let allowed = if shipped {
-        model_app_access(db, caller, app, shipped).await
+        model_app_access(caller, app, shipped).await
     } else {
         shipped
     };
@@ -136,7 +136,6 @@ pub async fn user_can_access_app(
 /// `enforce_for` does: the shipped answer for a session, a refusal for a
 /// token that narrows its bearer.
 async fn model_app_access(
-    db: &DatabaseConnection,
     caller: &contracts_authz::Caller,
     app: &apps::Model,
     shipped: bool,
@@ -144,7 +143,7 @@ async fn model_app_access(
     let resource = app_access_resource(app).published_from(app.project_id);
     match caller
         .authz()
-        .load_principal_facts_scoped(db, caller, false)
+        .load_principal_facts_scoped(caller, false)
         .await
     {
         Some(facts) => oxy_authz::enforce(
@@ -206,7 +205,7 @@ pub async fn shipped_app_access(
     // the failure surface, as an `Err` for the caller to retry or refuse.
     let staff = caller
         .authz()
-        .platform_reaches_checked(db, caller, oxy_authz::Cap::DevelopApps, app.org_id)
+        .platform_reaches_checked(caller, oxy_authz::Cap::DevelopApps, app.org_id)
         .await;
     let staff_allowed = match staff {
         Ok(true) => !is_oxy_locked_down(db, app.project_id).await?,
@@ -255,8 +254,9 @@ pub async fn shipped_app_access(
     // Refused without knowing whether the caller is staff: that is no verdict,
     // so it is neither answered nor cached.
     if !allowed && let Err(e) = staff {
-        // The port's `AuthzError` carries the `DbErr` unchanged.
-        return Err(e.into());
+        // The port's `AuthzError` carries the database's message (domain T0-c1:
+        // the enforcer opens its own connection, so it names no `DbErr`).
+        return Err(DbErr::Custom(e.to_string()));
     }
     Ok(allowed)
 }
@@ -371,7 +371,7 @@ pub async fn resolve_app_role(
             .published_from(app.project_id);
     let (is_admin, facts_loaded) = match caller
         .authz()
-        .load_principal_facts_scoped(db, caller, false)
+        .load_principal_facts_scoped(caller, false)
         .await
     {
         Some(facts) => (
@@ -427,7 +427,7 @@ async fn memo_eligibility(
     db: &DatabaseConnection,
     caller: &contracts_authz::Caller,
 ) -> MemoEligibility {
-    let Some(standing) = caller.authz().platform_standing_checked(db, caller).await else {
+    let Some(standing) = caller.authz().platform_standing_checked(caller).await else {
         return MemoEligibility::Unknown;
     };
     if standing.flags.is_staff() {

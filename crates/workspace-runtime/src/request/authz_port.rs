@@ -13,7 +13,6 @@ use axum::http::Extensions;
 use contracts_authz::{ActingAs, AuthzEnforcer, Caller};
 use oxy_auth::token::CredentialContext;
 use oxy_auth::types::AuthenticatedUser;
-use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 /// The caller of a request: its authenticated user AND the credential the
@@ -38,13 +37,9 @@ pub(super) fn request_caller(
 /// when there is authority. Both read the CALLER: standing is what the
 /// credential carries, and a session belongs to the credential that opened it,
 /// so a new-format token does not inherit the browser's. Both fail closed.
-pub(super) async fn assume_authority(
-    db: &DatabaseConnection,
-    caller: &Caller,
-    org_id: Uuid,
-) -> (Option<ActingAs>, bool) {
+pub(super) async fn assume_authority(caller: &Caller, org_id: Uuid) -> (Option<ActingAs>, bool) {
     let authz = caller.authz();
-    let authority = authz.may_act_as(db, caller, org_id).await;
-    let live = authority.is_some() && authz.is_session_live(db, caller, org_id).await;
+    let authority = authz.may_act_as(caller, org_id).await;
+    let live = authority.is_some() && authz.is_session_live(caller, org_id).await;
     (authority, live)
 }

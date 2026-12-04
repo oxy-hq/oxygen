@@ -37,7 +37,6 @@ use axum::http::request::Parts;
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use contracts_authz::AuthzEnforcer;
-use entity::platform_db::PlatformDb;
 use entity::workspaces;
 use oxy_authz::factory::{may_check_compile, may_use_factory};
 
@@ -119,15 +118,13 @@ fn workspace_of(parts: &Parts) -> Option<(workspaces::Model, uuid::Uuid)> {
 pub fn gate(
     request: Request<Body>,
     authz: &Arc<dyn AuthzEnforcer>,
-    platform: &super::host_state::PlatformDatabase,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Request<Body>, Response>> + Send>> {
-    Box::pin(decide(request, authz.clone(), platform.clone()))
+    Box::pin(decide(request, authz.clone()))
 }
 
 async fn decide(
     request: Request<Body>,
     authz: Arc<dyn AuthzEnforcer>,
-    platform: super::host_state::PlatformDatabase,
 ) -> Result<Request<Body>, Response> {
     let (mut parts, body) = request.into_parts();
     if is_external(&parts)
@@ -145,11 +142,9 @@ async fn decide(
         return Err(unavailable());
     };
     let checks_a_compile = routes::checks_a_compile(parts.method.as_str(), parts.uri.path());
-    // No connection to read the facts with fails closed, as unknown facts do.
-    let Ok(db) = platform.connect().await else {
-        return Err(unavailable());
-    };
-    match authz.request_facts(&db, &mut parts.extensions).await {
+    // Unknown facts fail closed, a database the enforcer could not open
+    // included (it opens its own since domain T0-c1).
+    match authz.request_facts(&mut parts.extensions).await {
         Some(facts) if may_use_factory(&facts, workspace.id, org_id) => {
             Ok(Request::from_parts(parts, body))
         }
@@ -268,35 +263,6 @@ mod tests {
         })
     }
 
-    /// A platform database port whose connect hands back a connection that is
-    /// never queried (`DatabaseConnection::default()`, disconnected): the gate
-    /// opens one before reading the facts, which these tests memoize.
-    fn unqueried_platform() -> super::super::host_state::PlatformDatabase {
-        struct Unqueried;
-        impl entity::platform_db::PlatformDb for Unqueried {
-            type Error = oxy_shared::errors::OxyError;
-            fn connect(
-                &self,
-            ) -> entity::platform_db::ConnectFuture<'_, oxy_shared::errors::OxyError> {
-                Box::pin(async { Ok(sea_orm::DatabaseConnection::default()) })
-            }
-            fn master_key_text_for_signing(&self) -> Option<String> {
-                None
-            }
-            fn seal(&self, _: &[u8]) -> Result<Vec<u8>, oxy_shared::errors::OxyError> {
-                Err(oxy_shared::errors::OxyError::RuntimeError(
-                    "no master key (test)".into(),
-                ))
-            }
-            fn open(&self, _: &[u8]) -> Result<Vec<u8>, oxy_shared::errors::OxyError> {
-                Err(oxy_shared::errors::OxyError::RuntimeError(
-                    "no master key (test)".into(),
-                ))
-            }
-        }
-        Arc::new(Unqueried)
-    }
-
     /// The gate's answer for `method path`, with the facts pre-inserted where
     /// `request_facts` memoizes them, so no database is read.
     async fn gate_status(
@@ -311,9 +277,9 @@ mod tests {
             .unwrap();
         request.extensions_mut().insert(workspace());
         request.extensions_mut().insert(facts);
-        // The shipped enforcer: it answers from the memoized facts above, over
-        // a connection that is never queried.
-        decide(request, oxy_server_authz::enforcer(), unqueried_platform())
+        // The shipped enforcer: it answers from the memoized facts above and
+        // opens no connection (domain T0-c1).
+        decide(request, oxy_server_authz::enforcer())
             .await
             .err()
             .map(|refusal| refusal.status())

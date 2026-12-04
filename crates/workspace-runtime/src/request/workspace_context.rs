@@ -143,7 +143,7 @@ pub async fn workspace_middleware(
     // The Factory's routes are for Oxy staff, the org's owners and admins, and the
     // members an operator granted this workspace to. A no-op for every route a customer
     // reaches — see `server::factory_access`.
-    request = match super::factory_access::gate(request, &state.authz, &state.platform_db).await {
+    request = match super::factory_access::gate(request, &state.authz).await {
         Ok(request) => request,
         Err(refusal) => return Ok(refusal),
     };
@@ -157,7 +157,6 @@ pub async fn workspace_middleware(
         query.branch.as_deref(),
         request,
         &state.authz,
-        &state.platform_db,
     )
     .await;
     // There is no working copy to read: the request is served from the
@@ -484,7 +483,7 @@ pub async fn resolve_effective_role(
             // must stay opaque (naming the org to anyone who guesses a workspace
             // id is disclosure), while staff and partners get the explanation and
             // the way through.
-            let (authority, live) = super::authz_port::assume_authority(db, caller, org_id).await;
+            let (authority, live) = super::authz_port::assume_authority(caller, org_id).await;
 
             if let (Some(authority), true) = (authority, live) {
                 let now = Utc::now().into();

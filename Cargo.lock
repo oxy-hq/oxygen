@@ -3452,7 +3452,6 @@ dependencies = [
  "entity",
  "http 1.5.0",
  "oxy-authz",
- "sea-orm",
  "thiserror 2.0.21",
  "uuid",
  "workspace-hack",

@@ -152,7 +152,7 @@ pub async fn resolve_actor(
     // function resolves WHICH actor you are, and the answer decides the rest.
     if caller
         .authz()
-        .platform_reaches(db, caller, oxy_authz::Cap::ManageApps, target_org_id)
+        .platform_reaches(caller, oxy_authz::Cap::ManageApps, target_org_id)
         .await
     {
         return PublishActor::Staff;
@@ -174,7 +174,7 @@ pub async fn resolve_actor(
     // "no partner manages it, or the caller resolves no scope there": an outsider.
     if let Some(reach) = caller
         .authz()
-        .partner_reach(db, caller, target_org_id, oxy_authz::Cap::ManageApps)
+        .partner_reach(caller, target_org_id, oxy_authz::Cap::ManageApps)
         .await
     {
         return PublishActor::Partner {

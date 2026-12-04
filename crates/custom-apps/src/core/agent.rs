@@ -107,7 +107,7 @@ async fn agent_app_role(
             .in_environment(facet);
     let admin = match caller
         .authz()
-        .load_principal_facts_scoped(db, caller, false)
+        .load_principal_facts_scoped(caller, false)
         .await
     {
         Some(facts) => oxy_authz::allows(&facts, oxy_authz::Action::AppAdmin, &resource),

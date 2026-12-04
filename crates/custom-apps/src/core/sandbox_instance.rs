@@ -61,7 +61,10 @@ pub async fn own_since(
     match environment {
         AppEnvironment::Production => return Ok(None),
         AppEnvironment::Staging => {
-            return tokens.staging_since(db, token, app_id).await;
+            return tokens
+                .staging_since(token, app_id)
+                .await
+                .map_err(|e| DbErr::Custom(e.to_string()));
         }
         AppEnvironment::Dev { .. } => {}
     }

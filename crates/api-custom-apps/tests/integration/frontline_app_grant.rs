@@ -24,7 +24,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use crate::common::{Schema, fresh_db};
+use crate::common::{Schema, fresh_db, test_db_with};
 use oxy_api_custom_apps::org_directory::org_directory;
 use oxy_custom_apps::gate::frontline_worker_with_app_grant;
 
@@ -345,7 +345,10 @@ async fn the_model_and_both_gates_agree_about_a_worker() {
     use oxy_custom_apps::auth::user_can_access_app;
     use oxy_server_authz::loader;
 
-    let (db, _url) = fresh_db(Schema::Central).await;
+    // The process pointed at this database too: `user_can_access_app` asks the
+    // authz port, whose enforcer opens the platform database itself (domain
+    // T0-c1) rather than reading over `db`.
+    let db = test_db_with(Schema::Central).await;
     let fx = seed(&db).await;
 
     let granted = user(&db, "Maria S.", None).await;
