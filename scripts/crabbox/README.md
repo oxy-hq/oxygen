@@ -10,7 +10,7 @@ build, a full run of the app, or a failed CI run. Not for a quick `cargo check`.
 brew install openclaw/tap/crabbox rsync awscli
 aws sso login --profile oxy-playground && export AWS_PROFILE=oxy-playground
 tailscale login --login-server https://headscale.ops.oxy.tech     # Linux: tailscale up --login-server ...
-scripts/crabbox/coordinator-login.sh                              # optional
+scripts/crabbox/coordinator-login.sh                              # GitHub sign-in; up.sh refuses without it
 ```
 
 - **AWS.** The profile is account `618867225814`, role `AdministratorAccess`, region `us-west-2`, start URL
@@ -18,9 +18,11 @@ scripts/crabbox/coordinator-login.sh                              # optional
 - **Private network (Tailscale).** Boxes are reached only there. Install the
   [Tailscale app](https://tailscale.com/download), 1.104.4 or newer, and sign in with your `oxy.tech`
   Google account.
-- **Coordinator.** Optional. After signing in with GitHub (an `oxy-hq` member), your boxes appear at
-  <https://crabbox.ops.oxy.tech> with their load, memory and disk. It only records: boxes work the same
-  without it. `coordinator-login.sh --undo` signs out. Never run `crabbox login` or `crabbox init` here.
+- **Coordinator.** Sign in with GitHub (an `oxy-hq` member). It records each box you lease under that
+  account, which is how `up.sh` holds everyone to four boxes each, and shows your boxes at
+  <https://crabbox.ops.oxy.tech> with their load, memory and disk. It only records: the laptop still
+  creates and deletes each box. `coordinator-login.sh --undo` signs out. Never run `crabbox login` or
+  `crabbox init` here.
 
 ## With Claude (recommended)
 
@@ -70,8 +72,8 @@ Use the default (`standard`) unless you need something else. One build alone is 
 Pick one with `up.sh --size <name>` or `CRABBOX_SIZE=<name>`; `up.sh --sizes` prints this table with when to use
 each. `CRABBOX_SERVER_TYPES="<type> ..."` names exact instance types and wins over both. Each size lists
 a second and third type that `up.sh` falls back to when AWS has no capacity. Prices are Singapore on-demand
-per hour, plus about $0.03 for the root volume. At most 4 boxes run at once, and a forgotten one removes
-itself within 4 hours.
+per hour, plus about $0.03 for the root volume. At most 4 boxes per person (the box `rjust`
+shares counts) and 16 in the account, and a forgotten one removes itself within 4 hours.
 
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
 `.env` stay on the laptop.
@@ -95,9 +97,12 @@ box only to its last recorded event. Cost is the on-demand instance price only.
 | ---- | ---- |
 | An expired token | `aws sso login --profile oxy-playground` |
 | `This laptop is not on the company's private network` | Reconnect the Tailscale app, or join as above |
-| `The limit is 4` | Stop your own box, or ask the owner of an old one (`crabbox list --provider aws`) |
+| `The limit is 16` | The account is full. Stop a box of your own, or ask the owner of an old one (`crabbox list --provider aws`) |
+| `AWS refused the box: the account's on-demand vCPU quota` | Fewer boxes fit than the scripts allow until AWS grants the larger quota. Stop one of yours, or wait |
+| `The limit is 4 per person` | You already run four boxes; the message lists them. Use one, or `down.sh <slug>` first |
+| `not signed in to the Crabbox coordinator` | `scripts/crabbox/coordinator-login.sh` |
 | `Network is unreachable` mid-command | The laptop slept. `down.sh <slug>`, then `up.sh` again |
 | The box seems stale | `down.sh <slug>`, then `up.sh` again. Never `crabbox run --full-resync` |
 | `NOTE: this laptop reaches crabbox-<slug> through a Tailscale relay` | Syncs will be slow (about 1 MiB/s). Try another network, or turn on UPnP or NAT-PMP on your router |
 | `waiting for the stopped box crabbox-<slug> to leave the private network` | Headscale keeps a stopped box's name for about 6 minutes. Wait, or use another slug (`CRABBOX_STALE_NAME_WAIT=<seconds>` sets the limit) |
-| A warning about the coordinator | Not a failure. The command carries on |
+| A warning or a `NOTE` about the coordinator | Not a failure. The command carries on |

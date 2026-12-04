@@ -12,8 +12,7 @@ Crabbox leases an EC2 Linux arm64 box in `oxy-playground` (Singapore, `ap-southe
 ## When to use it
 
 - A cold `cargo build -p oxy-server` or a full run of the app would tie up the laptop.
-- Several agents work in parallel and each needs its own build machine.
-- Several worktrees of one developer build and test at once: `rjust` ("One box for all your worktrees").
+- Several agents or worktrees of one developer build and test at once: `rjust` shares one box between them ("One box for all your worktrees"). A person may run 4 boxes, so prefer sharing to a box each.
 - A CI run failed and has to be reproduced ("A failed CI run").
 
 Not for a quick `cargo check` or a small test run (every `crabbox run` costs about 20 s, plus 20 to 27 s when it syncs), and not for anything that needs a macOS binary.
@@ -28,7 +27,8 @@ The user does these once (`scripts/crabbox/README.md`, "Set up once"). Check the
 2. `aws sso login --profile oxy-playground` has been run. Every command needs `AWS_PROFILE=oxy-playground`.
 3. `crabbox doctor` prints no `failed` line. It fails when the user config (`crabbox config path`) is not mode 0600.
 4. The laptop is on the private network: in `tailscale status` this device's name ends in `.tailnet.oxy.tech`. The `oxy-private-network` skill covers the network.
-5. Only when `up.sh` asks for it: `cargo fetch` on the laptop. The box cannot fetch the private `oxy-hq` git dependencies, so they are copied from the laptop.
+5. The laptop is signed in to the coordinator: `crabbox whoami` prints `user=github:<id> org=oxy-hq`. If not, the user runs `scripts/crabbox/coordinator-login.sh` ("The coordinator").
+6. Only when `up.sh` asks for it: `cargo fetch` on the laptop. The box cannot fetch the private `oxy-hq` git dependencies, so they are copied from the laptop.
 
 Settings are in `.crabbox.yaml`. Read its comments before changing it.
 
@@ -46,7 +46,9 @@ scripts/crabbox/up.sh --size large <slug>   # small | standard (default) | large
 - One slug per agent or worktree, for example `<user>-<branch>`. Never share a slug, and never pass a new one to get around an error.
 - It prints the seconds each step took, the two ways to open the app, and the stop command.
 - A `NOTE` about the build cache means the box is slower, never wrong ("The build cache").
-- It exits 1 without leasing when 4 boxes already run (`CRABBOX_MAX_BOXES`), and prints their slugs. Do not raise the limit: stop a box of your own or tell the user.
+- It exits 1 without leasing when 16 boxes already run in the account (`CRABBOX_MAX_BOXES`), and prints their slugs. Do not raise the limit: stop a box of your own or tell the user.
+- It exits 1 without leasing when the person signed in on this laptop already runs 4 boxes (`CRABBOX_MAX_BOXES_PER_PERSON`), and prints their slugs. Use one of them (`rjust` when it is `<user>-shared`) or stop one with `down.sh <slug>` if it is yours to stop; otherwise tell the user. Do not raise the limit, and do not sign out to get past it.
+- "not signed in to the Crabbox coordinator" also leases nothing. The user runs `scripts/crabbox/coordinator-login.sh`; it needs their browser. A `NOTE` that the coordinator could not be asked is not a failure: the box is leased without the per-person check.
 - `NOTE: this laptop reaches crabbox-<slug> through a Tailscale relay` means every sync and command will be several times slower (about 1 MiB/s). The cause is the laptop's network, not the box: tell the user, and do not stop the box and lease another to get past it.
 - "does not answer on the private network" means the slug's box exists and cannot be reached. It leases nothing. Check `tailscale status`.
 - `CRABBOX_CACHE=none` builds everything on the box (about 15 minutes).
@@ -134,7 +136,8 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 ## Limits and cost
 
 - Sizes (Singapore, on-demand, plus about $0.03 an hour for the root volume), each falling back to the next type when AWS has no capacity: `small` m9gd.xlarge (4 vCPU, 16 GiB, $0.31; peak memory 6.3 GiB in a build from nothing with the app running, about 1.4x slower per edit than standard); `standard`, the default, m9gd.2xlarge then m8gd.2xlarge (8 vCPU, 32 GiB, $0.63); `large` c9gd.4xlarge, m9gd.4xlarge, then m9gd.2xlarge (16 vCPU, 32 GiB, $1.00). One build is no faster on 16 vCPUs than on 8, so `large` is only for several builds at once.
-- At most 4 boxes run in the account. That is a check in `up.sh`, not an AWS rule; AWS itself stops at 64 vCPUs, which is four 16 vCPU boxes.
+- At most 16 boxes run in the account: four each for four engineers. That is a check in `up.sh`, not an AWS rule. AWS itself stops at the vCPU quota: 64 on 2026-12-04, which is eight `standard` boxes or four `large` ones, with 256 requested that day. Until it is granted, the box that does not fit is refused with "AWS refused the box: the account's on-demand vCPU quota"; stop one of your own or tell the user.
+- At most 4 boxes per person, the box `rjust` shares included. Also a check in `up.sh`: it asks the coordinator which live boxes were leased under the GitHub account signed in on the laptop, and counts those that still run in AWS. Not counted: a box leased before the laptop signed in, and one that is still starting (Crabbox records a box once it answers, 1 to 4 minutes after launch).
 - A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 4 hours whatever happens (5 at the most; 12 for the box `rjust` shares, below).
 - The account's budget is $350 a month, which leaves about 90 box-hours at the m9gd.2xlarge rate and about 60 at the c9gd.4xlarge rate. It emails; it stops nothing.
 - `up.sh` tags each box it leases with `crabbox:owner` (the leaser's AWS identity, `tay@oxy.tech`) and `crabbox:slug`, from the laptop. Crabbox cannot add EC2 tags itself, and the box gets no credential to do it. A box leased before 2026-12-04, or by a bare `crabbox warmup`, has no owner tag; its `RunInstances` event in CloudTrail still names the leaser.
@@ -210,11 +213,11 @@ crabbox run --id <slug> --no-hydrate --no-sync --download '/home/crabbox/shot.pn
 
 ## The coordinator
 
-Optional, and nothing in this skill depends on it. An engineer who ran `scripts/crabbox/coordinator-login.sh` has each box they lease listed at `https://crabbox.ops.oxy.tech` with its load, memory and disk.
+Required to lease a box: `up.sh` counts each person's boxes by its records ("Limits and cost") and refuses a laptop that is not signed in. An engineer signs in once with `scripts/crabbox/coordinator-login.sh` (GitHub, an `oxy-hq` member); each box they lease is then recorded under that GitHub account and listed at `https://crabbox.ops.oxy.tech` with its load, memory and disk.
 
 - It only records. The laptop still creates and deletes each box, and the coordinator holds no history of commands or their output.
 - Do not sign a laptop in or out yourself. If the engineer asks, run `coordinator-login.sh` (or `coordinator-login.sh --undo`), never `crabbox login` or `crabbox config set-broker`.
-- A warning about the coordinator is not a failure. The command carries on.
+- A warning or a `NOTE` about the coordinator is not a failure. The command carries on: an outage of the coordinator stops nobody.
 
 ## Known limits
 

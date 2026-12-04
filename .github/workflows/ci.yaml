@@ -1190,6 +1190,9 @@ jobs:
       - name: Crabbox box sizes
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/box-sizes.test.sh
+      - name: Crabbox limit per person
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: bash scripts/crabbox/person-limit.test.sh
       - name: Crabbox shared-box tests
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: |

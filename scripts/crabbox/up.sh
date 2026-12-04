@@ -15,6 +15,7 @@
 #
 #   CRABBOX_CACHE=none     do not restore the cache (refresh-cache.sh does this)
 #   CRABBOX_MAX_BOXES=<n>  how many boxes may run in the account before a new one is refused (default in lib.sh)
+#   CRABBOX_MAX_BOXES_PER_PERSON=<n>  how many of them one person may run (default in lib.sh); 0: not checked
 set -euo pipefail
 no_app=0
 while [ "$#" -gt 0 ]; do
@@ -106,6 +107,8 @@ else
     } >&2
     exit 1
   fi
+  # And when the person signed in on this laptop already runs CRABBOX_MAX_BOXES_PER_PERSON (lib.sh).
+  require_room_for_person "$boxes"
   wait_for_stale_name "$slug"
   leased=1
   announce_size

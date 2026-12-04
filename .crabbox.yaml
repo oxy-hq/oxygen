@@ -9,8 +9,9 @@ browser: true
 # The box size is picked by scripts/crabbox/up.sh (--size, CRABBOX_SIZE; lib.sh, "Box sizes"): standard
 # (m9gd.2xlarge, 8 vCPU) by default, large (c9gd.4xlarge, 16 vCPU) for several builds at once, as on the box
 # rjust shares. serverType below is only what a bare `crabbox warmup` uses, so it is the standard size's
-# first type. The oxy-playground on-demand quota (L-1216C47A) is 64 vCPUs. Crabbox's own default class is
-# 192 vCPU, and its classes have no local disk, so the type is pinned.
+# first type. The oxy-playground on-demand quota (L-1216C47A) in Singapore was 64 vCPUs on 2026-12-04; 256
+# was requested that day, for the sixteen boxes up.sh allows (lib.sh, CRABBOX_MAX_BOXES). Crabbox's own
+# default class is 192 vCPU, and its classes have no local disk, so the type is pinned.
 # Graviton5, the generation CI's Rust and web jobs run on (infrastructure repo, terraform-runs-on/runs-on.tf).
 # The "d" matters: m9gd.2xlarge has a 474 GB local NVMe disk (c9gd.4xlarge 950 GB), and
 # scripts/crabbox/prepare-workdir.sh puts the build directory on it. The root volume is gp3 at 125 MB/s,
