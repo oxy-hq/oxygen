@@ -42,7 +42,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use lru::LruCache;
-use oxy_shared::errors::OxyError;
+use oxy_config::ConfigError;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -454,7 +454,7 @@ fn empty_scan() -> ScanDir {
 }
 
 fn io_err(e: std::io::Error) -> ArtifactError {
-    ArtifactError::Config(OxyError::IOError(e.to_string()))
+    ArtifactError::Config(ConfigError::Io(e.to_string()))
 }
 
 /// The scan the manager reads, together with ONE requested view or topic of it,
@@ -907,8 +907,11 @@ pub async fn materialise_monitor_config<S: DiskSlot>(
     let Some(definition) = config_manager.monitor_config().await? else {
         return Ok(None);
     };
-    let yaml = serde_yaml::to_string(&definition)
-        .map_err(|e| OxyError::SerializerError(format!("re-serialise monitor config: {e}")))?;
+    let yaml = serde_yaml::to_string(&definition).map_err(|e| {
+        ArtifactError::Config(ConfigError::Serializer(format!(
+            "re-serialise monitor config: {e}"
+        )))
+    })?;
     let dir = TempDir::new().map_err(io_err)?;
     let config_path = dir.path().join(".monitor.yml");
     tokio::fs::write(&config_path, yaml).await.map_err(io_err)?;

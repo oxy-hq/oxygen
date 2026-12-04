@@ -11,6 +11,7 @@ use airform_executor::{
 use airform_loader::LoadState;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 
+use oxy_config::ConfigError;
 use oxy_config::model::{
     BigQuery, BigQueryKey, ClickHouse, Database, DatabaseType, MotherDuck, Mysql, Postgres,
     Redshift, Snowflake,
@@ -19,6 +20,13 @@ use oxy_config::secret_resolver::SecretResolver;
 use oxy_config::workspace_source::WorkspaceConfig;
 
 use crate::config::OxyProjectConfig;
+
+/// A config-language error as the `OxyError` it was before the model answered
+/// in `ConfigError`, so the message a failed resolve gives is unchanged: a
+/// missing secret reads `Some("NAME")`, as it always did (domain V3-d3).
+fn oxy_error(e: ConfigError) -> oxy_shared::errors::OxyError {
+    oxy_shared::errors::OxyError::from_kind(e.kind(), e.to_string())
+}
 use crate::error::AirformIntegrationError;
 
 /// Build an airform `WarehouseAdapter` from a resolved Oxy `Database`.
@@ -131,7 +139,7 @@ async fn snowflake_to_dbt_target(
     let password = sf
         .get_password(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Snowflake password: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Snowflake password: {}", oxy_error(e)))?;
 
     let mut extra: HashMap<String, serde_yaml::Value> = HashMap::new();
     extra.insert(
@@ -168,7 +176,7 @@ async fn bigquery_to_dbt_target(
     let key = bq
         .get_key(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve BigQuery key: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve BigQuery key: {}", oxy_error(e)))?;
     let (key_json, source) = match key {
         // The key's contents, from the secret store (`key_json_var`).
         BigQueryKey::Json(json) => (json, "the key_json_var secret".to_string()),
@@ -275,23 +283,23 @@ pub(crate) async fn postgres_to_dbt_target(
     let host = pg
         .get_host(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres host: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres host: {}", oxy_error(e)))?;
     let port = pg
         .get_port(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres port: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres port: {}", oxy_error(e)))?;
     let user = pg
         .get_user(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres user: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres user: {}", oxy_error(e)))?;
     let password = pg
         .get_password(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres password: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres password: {}", oxy_error(e)))?;
     let database = pg
         .get_database(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres database: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Postgres database: {}", oxy_error(e)))?;
 
     let mut extra: HashMap<String, serde_yaml::Value> = HashMap::new();
     extra.insert("host".into(), serde_yaml::Value::String(host));
@@ -316,23 +324,23 @@ pub(crate) async fn redshift_to_dbt_target(
     let host = rs
         .get_host(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift host: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift host: {}", oxy_error(e)))?;
     let port = rs
         .get_port(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift port: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift port: {}", oxy_error(e)))?;
     let user = rs
         .get_user(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift user: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift user: {}", oxy_error(e)))?;
     let password = rs
         .get_password(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift password: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift password: {}", oxy_error(e)))?;
     let database = rs
         .get_database(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift database: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve Redshift database: {}", oxy_error(e)))?;
 
     let mut extra: HashMap<String, serde_yaml::Value> = HashMap::new();
     extra.insert("host".into(), serde_yaml::Value::String(host));
@@ -357,23 +365,23 @@ pub(crate) async fn mysql_to_dbt_target(
     let host = my
         .get_host(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL host: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL host: {}", oxy_error(e)))?;
     let port = my
         .get_port(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL port: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL port: {}", oxy_error(e)))?;
     let user = my
         .get_user(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL user: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL user: {}", oxy_error(e)))?;
     let password = my
         .get_password(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL password: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL password: {}", oxy_error(e)))?;
     let database = my
         .get_database(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL database: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve MySQL database: {}", oxy_error(e)))?;
 
     let mut extra: HashMap<String, serde_yaml::Value> = HashMap::new();
     extra.insert("host".into(), serde_yaml::Value::String(host));
@@ -398,19 +406,19 @@ pub(crate) async fn clickhouse_to_dbt_target(
     let host = ch
         .get_host(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse host: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse host: {}", oxy_error(e)))?;
     let user = ch
         .get_user(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse user: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse user: {}", oxy_error(e)))?;
     let password = ch
         .get_password(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse password: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse password: {}", oxy_error(e)))?;
     let database = ch
         .get_database(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse database: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve ClickHouse database: {}", oxy_error(e)))?;
 
     let mut extra: HashMap<String, serde_yaml::Value> = HashMap::new();
     extra.insert("host".into(), serde_yaml::Value::String(host));
@@ -434,7 +442,7 @@ pub(crate) async fn motherduck_to_dbt_target(
     let token = md
         .get_token(secrets_manager)
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to resolve MotherDuck token: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("Failed to resolve MotherDuck token: {}", oxy_error(e)))?;
     let database = md.database.as_deref().unwrap_or("my_db");
     let path = format!("md:{database}?motherduck_token={token}");
 

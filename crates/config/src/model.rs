@@ -12,11 +12,12 @@ use utoipa::ToSchema;
 
 pub use variables::{Variable, Variables};
 
+use crate::ConfigError;
 pub use crate::llm::{
     AnthropicModelConfig, GeminiModelConfig, HeaderValue, Model, OPENAI_API_URL, OllamaModelConfig,
     OpenAIModelConfig, default_openai_api_url,
 };
-use crate::secret_resolver::{InOxyError, SecretResolver as Secrets};
+use crate::secret_resolver::SecretResolver as Secrets;
 use crate::validate::validate_file_path;
 use crate::validate::validate_task;
 use crate::validate::{
@@ -29,7 +30,6 @@ pub use duckdb::{
     CatalogConfig, DuckDBOptions, DuckDbS3Mirror, DuckDbS3Table, DuckLakeAttach, DuckLakeConfig,
     S3StorageSecret, StorageConfig, build_s3_mirror_sql, redact_secret_values,
 };
-use oxy_shared::errors::OxyError;
 
 mod automation;
 mod duckdb;
@@ -503,9 +503,9 @@ pub struct Postgres {
 }
 
 impl Postgres {
-    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.password.as_deref(),
                 self.password_var.as_deref(),
                 "password",
@@ -514,9 +514,9 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.host.as_deref(),
                 self.host_var.as_deref(),
                 "host",
@@ -525,9 +525,9 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.port.as_deref(),
                 self.port_var.as_deref(),
                 "port",
@@ -536,9 +536,9 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.user.as_deref(),
                 self.user_var.as_deref(),
                 "user",
@@ -547,9 +547,9 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.database.as_deref(),
                 self.database_var.as_deref(),
                 "database",
@@ -622,9 +622,9 @@ pub struct AirhouseManaged {}
 pub struct PostgresManaged {}
 
 impl Airhouse {
-    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.password.as_deref(),
                 self.password_var.as_deref(),
                 "password",
@@ -633,9 +633,9 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.host.as_deref(),
                 self.host_var.as_deref(),
                 "host",
@@ -644,9 +644,9 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.port.as_deref(),
                 self.port_var.as_deref(),
                 "port",
@@ -655,9 +655,9 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.user.as_deref(),
                 self.user_var.as_deref(),
                 "user",
@@ -666,9 +666,9 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.database.as_deref(),
                 self.database_var.as_deref(),
                 "database",
@@ -715,9 +715,9 @@ pub struct Redshift {
 }
 
 impl Redshift {
-    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.password.as_deref(),
                 self.password_var.as_deref(),
                 "password",
@@ -726,9 +726,9 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.host.as_deref(),
                 self.host_var.as_deref(),
                 "host",
@@ -737,9 +737,9 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.port.as_deref(),
                 self.port_var.as_deref(),
                 "port",
@@ -748,9 +748,9 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.user.as_deref(),
                 self.user_var.as_deref(),
                 "user",
@@ -759,9 +759,9 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.database.as_deref(),
                 self.database_var.as_deref(),
                 "database",
@@ -808,9 +808,9 @@ pub struct Mysql {
 }
 
 impl Mysql {
-    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.password.as_deref(),
                 self.password_var.as_deref(),
                 "password",
@@ -819,9 +819,9 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.host.as_deref(),
                 self.host_var.as_deref(),
                 "host",
@@ -830,9 +830,9 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.port.as_deref(),
                 self.port_var.as_deref(),
                 "port",
@@ -841,9 +841,9 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.user.as_deref(),
                 self.user_var.as_deref(),
                 "user",
@@ -852,9 +852,9 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.database.as_deref(),
                 self.database_var.as_deref(),
                 "database",
@@ -907,9 +907,9 @@ pub struct ClickHouse {
 }
 
 impl ClickHouse {
-    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.password.as_deref(),
                 self.password_var.as_deref(),
                 "password",
@@ -918,9 +918,9 @@ impl ClickHouse {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.host.as_deref(),
                 self.host_var.as_deref(),
                 "ClickHouse host",
@@ -929,9 +929,9 @@ impl ClickHouse {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.user.as_deref(),
                 self.user_var.as_deref(),
                 "ClickHouse user",
@@ -940,9 +940,9 @@ impl ClickHouse {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.database.as_deref(),
                 self.database_var.as_deref(),
                 "ClickHouse database",
@@ -977,9 +977,9 @@ pub struct MotherDuck {
 }
 
 impl MotherDuck {
-    pub async fn get_token(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_token(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(None, Some(&self.token_var), "MotherDuck token", None)
+            .resolve_config_value(None, Some(&self.token_var), "MotherDuck token", None)
             .await
     }
 }
@@ -1098,11 +1098,11 @@ impl BigQuery {
     /// The key, resolved in the order the hosted platform needs: the key's
     /// contents from the secret store (`key_json_var`) first, then a key file
     /// (`key_path`, then the deprecated `key_path_var`).
-    pub async fn get_key(&self, secret_manager: &dyn Secrets) -> Result<BigQueryKey, OxyError> {
+    pub async fn get_key(&self, secret_manager: &dyn Secrets) -> Result<BigQueryKey, ConfigError> {
         if let Some(key_json_var) = &self.key_json_var {
-            return match secret_manager.resolve_secret_oxy(key_json_var).await? {
+            return match secret_manager.resolve_secret(key_json_var).await? {
                 Some(json) if !json.trim().is_empty() => Ok(BigQueryKey::Json(json)),
-                _ => Err(OxyError::SecretNotFound(Some(key_json_var.clone()))),
+                _ => Err(ConfigError::SecretNotFound(key_json_var.clone())),
             };
         }
         self.get_key_path(secret_manager)
@@ -1112,18 +1112,18 @@ impl BigQuery {
 
     /// The key file path. A key held in `key_json_var` has no path: use
     /// [`BigQuery::get_key`].
-    pub async fn get_key_path(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_key_path(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         if let Some(key_path) = &self.key_path {
             return Ok(key_path.to_string_lossy().to_string());
         }
         if let Some(key_path_var) = &self.key_path_var {
-            let value = secret_manager.resolve_secret_oxy(key_path_var).await?;
+            let value = secret_manager.resolve_secret(key_path_var).await?;
             match value {
                 Some(res) => Ok(res),
-                None => Err(OxyError::SecretNotFound(Some(key_path_var.clone()))),
+                None => Err(ConfigError::SecretNotFound(key_path_var.clone())),
             }
         } else {
-            Err(OxyError::ConfigurationError(
+            Err(ConfigError::Configuration(
                 "BigQuery key_json_var, key_path or key_path_var must be specified".to_string(),
             ))
         }
@@ -1232,19 +1232,19 @@ impl Snowflake {
     pub async fn get_private_key_from_secret(
         &self,
         secret_manager: &dyn Secrets,
-    ) -> Result<Option<String>, OxyError> {
+    ) -> Result<Option<String>, ConfigError> {
         let SnowflakeAuthType::PrivateKeyVar { private_key_var } = &self.auth_type else {
             return Ok(None);
         };
-        match secret_manager.resolve_secret_oxy(private_key_var).await? {
+        match secret_manager.resolve_secret(private_key_var).await? {
             Some(pem) if !pem.trim().is_empty() => Ok(Some(pem)),
-            _ => Err(OxyError::SecretNotFound(Some(private_key_var.clone()))),
+            _ => Err(ConfigError::SecretNotFound(private_key_var.clone())),
         }
     }
 
-    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, ConfigError> {
         secret_manager
-            .resolve_config_value_oxy(
+            .resolve_config_value(
                 self.auth_type.get_password().map(|x| x.as_str()),
                 self.auth_type.get_password_var().map(|x| x.as_str()),
                 "Snowflake password",
@@ -1531,10 +1531,10 @@ pub enum ConnectionOverride {
 }
 
 impl TryFrom<ConnectionOverride> for ClickHouseConnectionOverride {
-    type Error = oxy_shared::errors::OxyError;
+    type Error = ConfigError;
     fn try_from(ovr: ConnectionOverride) -> Result<Self, Self::Error> {
         let ConnectionOverride::ClickHouse(ch) = ovr else {
-            return Err(oxy_shared::errors::OxyError::ConfigurationError(
+            return Err(ConfigError::Configuration(
                 "Invalid override type for ClickHouse".into(),
             ));
         };
@@ -1543,10 +1543,10 @@ impl TryFrom<ConnectionOverride> for ClickHouseConnectionOverride {
 }
 
 impl TryFrom<ConnectionOverride> for SnowflakeConnectionOverride {
-    type Error = oxy_shared::errors::OxyError;
+    type Error = ConfigError;
     fn try_from(ovr: ConnectionOverride) -> Result<Self, Self::Error> {
         let ConnectionOverride::Snowflake(sf) = ovr else {
-            return Err(oxy_shared::errors::OxyError::ConfigurationError(
+            return Err(ConfigError::Configuration(
                 "Invalid override type for Snowflake".into(),
             ));
         };

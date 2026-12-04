@@ -17,6 +17,7 @@ use agentic_connector::{
     SnowflakeAuth, SnowflakeConfig,
 };
 use contracts_authz::WorkspaceRole;
+use oxy_config::ConfigError;
 use oxy_config::model::{BigQueryKey, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
@@ -168,6 +169,13 @@ pub fn env_fallback(
 
 // ── Connector translation ───────────────────────────────────────────────────
 
+/// A config-language error as the `OxyError` it was before the model answered
+/// in `ConfigError`: the same variant, status, Sentry level and `Display`
+/// (domain V3-d3, through the kind-code seam).
+fn oxy_error(e: ConfigError) -> OxyError {
+    OxyError::from_kind(e.kind(), e.to_string())
+}
+
 /// Take a resolved connection field, falling back to `unset_default` only when
 /// the author set neither the field nor its `*_var`.
 ///
@@ -193,13 +201,13 @@ pub fn env_fallback(
 fn connection_field(
     db: &oxy_config::model::Database,
     field: &str,
-    resolved: Result<String, OxyError>,
+    resolved: Result<String, ConfigError>,
     unset_default: &str,
 ) -> Result<String, OxyError> {
     match resolved {
         Ok(v) => Ok(v),
-        Err(OxyError::ConfigurationError(_)) => Ok(unset_default.to_string()),
-        Err(OxyError::SecretNotFound(var)) => Err(unresolved_var_error(db, field, var.as_deref())),
+        Err(ConfigError::Configuration(_)) => Ok(unset_default.to_string()),
+        Err(ConfigError::SecretNotFound(var)) => Err(unresolved_var_error(db, field, Some(&var))),
         Err(e) => Err(OxyError::ConfigurationError(format!(
             "database '{}' ({}): could not resolve `{field}`: {e}",
             db.name,
@@ -231,11 +239,11 @@ fn unresolved_var_error(
 fn required_field<T>(
     db: &oxy_config::model::Database,
     field: &str,
-    resolved: Result<T, OxyError>,
+    resolved: Result<T, ConfigError>,
 ) -> Result<T, OxyError> {
     match resolved {
         Ok(v) => Ok(v),
-        Err(OxyError::SecretNotFound(var)) => Err(unresolved_var_error(db, field, var.as_deref())),
+        Err(ConfigError::SecretNotFound(var)) => Err(unresolved_var_error(db, field, Some(&var))),
         Err(e) => Err(OxyError::ConfigurationError(format!(
             "database '{}' ({}): could not resolve `{field}`: {e}",
             db.name,
@@ -248,7 +256,7 @@ fn required_field<T>(
 /// `port_var` holding `abc` used to become the default port without a word.
 fn connection_port(
     db: &oxy_config::model::Database,
-    resolved: Result<String, OxyError>,
+    resolved: Result<String, ConfigError>,
     unset_default: u16,
 ) -> Result<u16, OxyError> {
     let raw = connection_field(db, "port", resolved, &unset_default.to_string())?;
@@ -450,6 +458,7 @@ pub async fn try_database_to_connector_config(
                     // Its secrets (`ManagedSecret` S3 / catalog values) did not
                     // resolve: the reason, not a `None` the caller has to guess at.
                     Err(e) => {
+                        let e = oxy_error(e);
                         return Err(OxyError::ConfigurationError(format!(
                             "database '{}' (duckdb, ducklake): cannot build the attach: {e}",
                             db.name
@@ -572,6 +581,7 @@ pub async fn try_database_to_connector_config(
                 }
                 SnowflakeAuthType::PrivateKeyVar { .. } => {
                     let pem = sf.get_private_key_from_secret(sm).await.map_err(|e| {
+                        let e = oxy_error(e);
                         OxyError::ConfigurationError(format!(
                             "database '{}' (snowflake): cannot resolve `private_key_var`: {e}",
                             db.name

@@ -18,47 +18,6 @@
 use async_trait::async_trait;
 
 use crate::error::ConfigError;
-use oxy_shared::errors::OxyError;
-
-/// This port in `OxyError`, through the kind-code seam. Interim, for this
-/// crate's getters that still answer in `OxyError` (the model's connection
-/// fields, managed secrets, headers): domain V3-d3 turns them to
-/// `ConfigError` and deletes this.
-#[async_trait]
-pub(crate) trait InOxyError {
-    async fn resolve_secret_oxy(&self, name: &str) -> Result<Option<String>, OxyError>;
-
-    async fn resolve_config_value_oxy(
-        &self,
-        direct_value: Option<&str>,
-        var_name: Option<&str>,
-        field_name: &str,
-        default: Option<&str>,
-    ) -> Result<String, OxyError>;
-}
-
-#[async_trait]
-impl<T: SecretResolver + ?Sized> InOxyError for T {
-    async fn resolve_secret_oxy(&self, name: &str) -> Result<Option<String>, OxyError> {
-        self.resolve_secret(name).await.map_err(to_oxy)
-    }
-
-    async fn resolve_config_value_oxy(
-        &self,
-        direct_value: Option<&str>,
-        var_name: Option<&str>,
-        field_name: &str,
-        default: Option<&str>,
-    ) -> Result<String, OxyError> {
-        self.resolve_config_value(direct_value, var_name, field_name, default)
-            .await
-            .map_err(to_oxy)
-    }
-}
-
-fn to_oxy(e: ConfigError) -> OxyError {
-    OxyError::from_kind(e.kind(), e.to_string())
-}
 
 /// Resolves a secret by name.
 #[async_trait]

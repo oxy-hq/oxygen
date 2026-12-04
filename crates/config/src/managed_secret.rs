@@ -8,8 +8,8 @@
 use secrecy::{ExposeSecret, SecretString};
 use std::fmt;
 
-use crate::secret_resolver::{InOxyError, SecretResolver};
-use oxy_shared::errors::OxyError;
+use crate::ConfigError;
+use crate::secret_resolver::SecretResolver;
 
 /// A managed secret that holds a reference to a secret key variable.
 ///
@@ -45,12 +45,14 @@ impl ManagedSecret {
     pub async fn expose(
         &self,
         secret_manager: &dyn SecretResolver,
-    ) -> Result<SecretString, OxyError> {
+    ) -> Result<SecretString, ConfigError> {
         secret_manager
-            .resolve_secret_oxy(&self.key_var)
+            .resolve_secret(&self.key_var)
             .await?
             .map(SecretString::from)
-            .ok_or_else(|| OxyError::SecretManager(format!("Secret '{}' not found", self.key_var)))
+            .ok_or_else(|| {
+                ConfigError::SecretManager(format!("Secret '{}' not found", self.key_var))
+            })
     }
 
     /// Expose the secret value as a plain string using SecretManagerService.
@@ -60,7 +62,7 @@ impl ManagedSecret {
     pub async fn expose_str(
         &self,
         secret_manager: &dyn SecretResolver,
-    ) -> Result<String, OxyError> {
+    ) -> Result<String, ConfigError> {
         let secret = self.expose(secret_manager).await?;
         Ok(secret.expose_secret().to_string())
     }
@@ -72,23 +74,27 @@ impl ManagedSecret {
     pub async fn expose_with_adapter(
         &self,
         secrets_manager: &dyn SecretResolver,
-    ) -> Result<SecretString, OxyError> {
+    ) -> Result<SecretString, ConfigError> {
         secrets_manager
-            .resolve_secret_oxy(&self.key_var)
+            .resolve_secret(&self.key_var)
             .await?
             .map(SecretString::from)
-            .ok_or_else(|| OxyError::SecretManager(format!("Secret '{}' not found", self.key_var)))
+            .ok_or_else(|| {
+                ConfigError::SecretManager(format!("Secret '{}' not found", self.key_var))
+            })
     }
 
     /// Expose the secret value as a plain string using the SecretsManager adapter.
     pub async fn expose_str_with_adapter(
         &self,
         secrets_manager: &dyn SecretResolver,
-    ) -> Result<String, OxyError> {
+    ) -> Result<String, ConfigError> {
         secrets_manager
-            .resolve_secret_oxy(&self.key_var)
+            .resolve_secret(&self.key_var)
             .await?
-            .ok_or_else(|| OxyError::SecretManager(format!("Secret '{}' not found", self.key_var)))
+            .ok_or_else(|| {
+                ConfigError::SecretManager(format!("Secret '{}' not found", self.key_var))
+            })
     }
 }
 

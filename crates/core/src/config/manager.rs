@@ -11,8 +11,8 @@ use oxy_shared::errors::OxyError;
 
 use super::{
     artifacts::{
-        AgentEntry, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments, EvalTest,
-        EvalTests, PipelineEntry, SimulationEntry, VerifiedQueryEntry,
+        AgentEntry, Artifact as _, ArtifactError, AutomationEntry, CompiledArtifact,
+        ContextDocuments, EvalTest, EvalTests, PipelineEntry, SimulationEntry, VerifiedQueryEntry,
     },
     model::{Automation, AutomationWithRawVariables, Config, Database, Model},
     storage::{ConfigStorage, FsStorage},
@@ -461,7 +461,7 @@ impl<S: DiskSlot> ConfigManager<S> {
         // not the bytes. Going through it rather than joining onto the root is
         // what keeps `../` out; `nothing_new_takes_a_raw_workspace_path` exists
         // because that shortcut was taken once.
-        let resolved = self.disk()?.fs_link(file_path).await?;
+        let resolved = self.disk()?.fs_link(file_path).await.lift()?;
         let content = match tokio::fs::read_to_string(&resolved).await {
             Ok(content) => content,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -480,7 +480,7 @@ impl<S: DiskSlot> ConfigManager<S> {
         };
         Ok(Some(
             serde_yaml::from_str::<serde_json::Value>(&content)
-                .map_err(|e| OxyError::ConfigurationError(format!("{file_path}: {e}")))?,
+                .map_err(|e| super::artifacts::config_fault(format!("{file_path}: {e}")))?,
         ))
     }
 
@@ -589,7 +589,7 @@ impl<S: DiskSlot> ConfigManager<S> {
         if let Origin::Compiled { revision_id, .. } = self.origin {
             return super::agent_ref::compiled(revision_id, agent_ref).await;
         }
-        let agents = self.disk()?.list_analytics_agents().await?;
+        let agents = self.disk()?.list_analytics_agents().await.lift()?;
         let Some(entry) = super::agent_ref::pick(&agents, agent_ref)? else {
             return self.agent_off_listing(agent_ref).await;
         };
@@ -623,7 +623,7 @@ impl<S: DiskSlot> ConfigManager<S> {
             {
                 continue;
             }
-            let resolved = self.disk()?.fs_link(&path).await?;
+            let resolved = self.disk()?.fs_link(&path).await.lift()?;
             if !std::path::Path::new(&resolved).is_file() {
                 continue;
             }
@@ -712,9 +712,7 @@ impl<S: DiskSlot> ConfigManager<S> {
         let path = self.disk()?.project_path().join(file_name);
         match tokio::fs::read_to_string(&path).await {
             Ok(yaml) => Ok(Some(serde_yaml::from_str(&yaml).map_err(|e| {
-                ArtifactError::Config(OxyError::ConfigurationError(format!(
-                    "`{file_name}` did not parse: {e}"
-                )))
+                super::artifacts::config_fault(format!("`{file_name}` did not parse: {e}"))
             })?)),
             // Only a genuinely absent file is `None`. A permission error, an
             // EIO, a truncated mount all used to arrive here as "the workspace
@@ -749,7 +747,7 @@ impl<S: DiskSlot> ConfigManager<S> {
             Origin::Compiled { revision_id, .. } => {
                 super::compiled::list_automations_at(revision_id).await
             }
-            Origin::Disk => Ok(self.disk()?.list_workflows().await?),
+            Origin::Disk => Ok(self.disk()?.list_workflows().await.lift()?),
         }
     }
 
@@ -772,13 +770,13 @@ impl<S: DiskSlot> ConfigManager<S> {
                                 error = %e,
                                 "compile boundary failed; falling back to the working copy"
                             );
-                            Ok(self.disk()?.list_analytics_agents().await?)
+                            Ok(self.disk()?.list_analytics_agents().await.lift()?)
                         }
                         None => Err(e),
                     },
                 }
             }
-            Origin::Disk => Ok(self.disk()?.list_analytics_agents().await?),
+            Origin::Disk => Ok(self.disk()?.list_analytics_agents().await.lift()?),
         }
     }
 
@@ -791,7 +789,7 @@ impl<S: DiskSlot> ConfigManager<S> {
             Origin::Compiled { revision_id, .. } => {
                 super::compiled::list_pipelines_at(revision_id).await
             }
-            Origin::Disk => Ok(self.disk()?.list_pipelines().await?),
+            Origin::Disk => Ok(self.disk()?.list_pipelines().await.lift()?),
         }
     }
 
@@ -824,13 +822,13 @@ impl<S: DiskSlot> ConfigManager<S> {
                                 error = %e,
                                 "compile boundary failed; falling back to the working copy"
                             );
-                            Ok(self.disk()?.list_simulations().await?)
+                            Ok(self.disk()?.list_simulations().await.lift()?)
                         }
                         None => Err(e),
                     },
                 }
             }
-            Origin::Disk => Ok(self.disk()?.list_simulations().await?),
+            Origin::Disk => Ok(self.disk()?.list_simulations().await.lift()?),
         }
     }
 
@@ -846,7 +844,7 @@ impl<S: DiskSlot> ConfigManager<S> {
                 match super::compiled::list_eval_tests_at(revision_id).await {
                     Ok(Some(tests)) => Ok(EvalTests::Read(tests)),
                     Ok(None) => match self.disk() {
-                        Ok(disk) => Ok(EvalTests::Read(disk.list_eval_tests().await?)),
+                        Ok(disk) => Ok(EvalTests::Read(disk.list_eval_tests().await.lift()?)),
                         Err(_) => Ok(EvalTests::NotCompiled),
                     },
                     Err(e) => match self.working_copy() {
@@ -855,13 +853,17 @@ impl<S: DiskSlot> ConfigManager<S> {
                                 error = %e,
                                 "compile boundary failed; falling back to the working copy"
                             );
-                            Ok(EvalTests::Read(self.disk()?.list_eval_tests().await?))
+                            Ok(EvalTests::Read(
+                                self.disk()?.list_eval_tests().await.lift()?,
+                            ))
                         }
                         None => Err(e),
                     },
                 }
             }
-            Origin::Disk => Ok(EvalTests::Read(self.disk()?.list_eval_tests().await?)),
+            Origin::Disk => Ok(EvalTests::Read(
+                self.disk()?.list_eval_tests().await.lift()?,
+            )),
         }
     }
 
@@ -908,7 +910,8 @@ impl<S: DiskSlot> ConfigManager<S> {
         Ok(self
             .disk()?
             .list_simulations()
-            .await?
+            .await
+            .lift()?
             .into_iter()
             .find(|s| s.name == name)
             .map(|s| s.definition))

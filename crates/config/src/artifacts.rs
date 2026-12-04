@@ -1,4 +1,4 @@
-use oxy_shared::errors::OxyError;
+use crate::ConfigError;
 
 /// An Airway pipeline as a listing row. `name` follows the same rule as every
 /// other compiled entity: the YAML `name:`, else derived from the path.
@@ -216,20 +216,7 @@ pub enum ArtifactError {
     #[error("compile boundary unavailable: {0}")]
     Backend(String),
     #[error(transparent)]
-    Config(#[from] OxyError),
-}
-
-/// So a caller still on `OxyError` can use `?` without restating the mapping.
-/// The wrapped variant passes through unchanged; the three that describe a
-/// source being unavailable become a runtime error, because that is what they
-/// are to code that cannot act on the distinction.
-impl From<ArtifactError> for OxyError {
-    fn from(e: ArtifactError) -> Self {
-        match e {
-            ArtifactError::Config(inner) => inner,
-            other => OxyError::RuntimeError(other.to_string()),
-        }
-    }
+    Config(#[from] ConfigError),
 }
 
 impl ArtifactError {
@@ -248,7 +235,7 @@ mod tests {
         assert!(ArtifactError::WorkspaceUnavailable("x".into()).retryable());
         assert!(ArtifactError::Backend("db down".into()).retryable());
         assert!(
-            !ArtifactError::Config(OxyError::ConfigurationError("bad yaml".into())).retryable(),
+            !ArtifactError::Config(ConfigError::Configuration("bad yaml".into())).retryable(),
             "a broken file is the caller's fault and will not fix itself on retry"
         );
     }

@@ -1,3 +1,4 @@
+use crate::ConfigError;
 use crate::connection_string::{
     ConnectionStringFormatter, ConnectionStringParser, PostgresConnectionString,
 };
@@ -5,7 +6,6 @@ use crate::managed_secret::ManagedSecret;
 use crate::secret_resolver::SecretResolver as Secrets;
 use crate::validate::ValidationContext;
 use garde::Validate;
-use oxy_shared::errors::OxyError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -50,7 +50,7 @@ impl S3StorageSecret {
     pub async fn to_duckdb_secret_stmt(
         &self,
         secrets_manager: &dyn Secrets,
-    ) -> Result<(String, Option<String>), OxyError> {
+    ) -> Result<(String, Option<String>), ConfigError> {
         match self {
             S3StorageSecret::Config {
                 key_id,
@@ -132,7 +132,7 @@ impl CatalogConfig {
     async fn to_duckdb_attach_path(
         &self,
         secrets_manager: &dyn Secrets,
-    ) -> Result<(String, Option<String>), OxyError> {
+    ) -> Result<(String, Option<String>), ConfigError> {
         let connection_string = self
             .catalog_path
             .expose_str_with_adapter(secrets_manager)
@@ -141,7 +141,7 @@ impl CatalogConfig {
         // Parse the postgres URL and format it for DuckDB. The parse error
         // never repeats the URL, which holds the password.
         let parsed = PostgresConnectionString::parse(&connection_string).map_err(|e| {
-            OxyError::ConfigurationError(format!("Invalid catalog_path connection string: {}", e))
+            ConfigError::Configuration(format!("Invalid catalog_path connection string: {}", e))
         })?;
 
         Ok((parsed.to_duckdb_format(), parsed.password))
@@ -196,7 +196,7 @@ impl DuckLakeConfig {
     pub async fn to_duckdb_attach_stmt(
         &self,
         secrets_manager: &dyn Secrets,
-    ) -> Result<DuckLakeAttach, OxyError> {
+    ) -> Result<DuckLakeAttach, ConfigError> {
         // Retrieve and format the catalog path (postgres connection string)
         let (catalog_path, catalog_password) =
             self.catalog.to_duckdb_attach_path(secrets_manager).await?;

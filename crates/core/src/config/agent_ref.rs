@@ -30,7 +30,7 @@
 use uuid::Uuid;
 
 use oxy_compile::agent_ref_spellings;
-use oxy_shared::errors::OxyError;
+use oxy_config::ConfigError;
 
 use super::artifacts::{AgentEntry, AgentRef, ArtifactError};
 
@@ -87,13 +87,11 @@ pub(super) fn by_stem<'a>(
     if rest.is_empty() {
         return Ok(Some(first));
     }
-    Err(ArtifactError::Config(OxyError::ConfigurationError(
-        format!(
-            "agent `{stem}` is ambiguous: it names {} and {}; use the path",
-            first.file_path,
-            rest.join(", ")
-        ),
-    )))
+    Err(ArtifactError::Config(ConfigError::Configuration(format!(
+        "agent `{stem}` is ambiguous: it names {} and {}; use the path",
+        first.file_path,
+        rest.join(", ")
+    ))))
 }
 
 /// The listing entry `agent_ref` names, by the same order the compiled read

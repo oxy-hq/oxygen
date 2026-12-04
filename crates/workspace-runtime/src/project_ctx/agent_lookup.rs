@@ -58,7 +58,6 @@ fn answer(
 
 #[cfg(test)]
 mod tests {
-    use oxy_shared::errors::OxyError;
     use serde_json::json;
 
     use super::*;
@@ -97,7 +96,8 @@ mod tests {
 
     #[test]
     fn a_broken_file_is_invalid() {
-        let error = ArtifactError::Config(OxyError::ConfigurationError("bad yaml".into()));
+        let error =
+            ArtifactError::Config(oxy_config::ConfigError::Configuration("bad yaml".into()));
         let read = answer("agents/x", Err(error)).expect_err("invalid");
         assert!(read.is_invalid(), "{read:?}");
     }

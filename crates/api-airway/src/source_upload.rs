@@ -332,7 +332,7 @@ fn validate_pipeline_ref(pipeline_ref: &str) -> Result<(), String> {
 /// 422.
 fn pipeline_read_error(pipeline_ref: &str, err: ArtifactError) -> (StatusCode, String) {
     // `retryable()` tests the WRAPPER, and `ArtifactError::Config` is
-    // `#[from] OxyError` — so it carries more than a parse failure.
+    // `#[from] ConfigError` — so it carries more than a parse failure.
     // `definition_from_disk` reaches `fs_link` → `validate_path_within_project`,
     // which answers `OxyError::IOError("Failed to canonicalize project path")`
     // on an EACCES, or on the root vanishing between `disk()`'s check and the
@@ -341,7 +341,7 @@ fn pipeline_read_error(pipeline_ref: &str, err: ArtifactError) -> (StatusCode, S
     // ran. Match the INNER error instead: only a configuration error is theirs.
     let their_yaml = matches!(
         &err,
-        ArtifactError::Config(oxy_shared::errors::OxyError::ConfigurationError(_))
+        ArtifactError::Config(oxy_config::ConfigError::Configuration(_))
     );
     if !their_yaml {
         // A root this node does not hold, an unreadable file, a boundary that
@@ -1477,7 +1477,6 @@ mod tests {
 #[cfg(test)]
 mod pipeline_read_error_tests {
     use super::*;
-    use oxy_shared::errors::OxyError;
 
     /// A customer's malformed `.airway.yml` is not a server fault, and the
     /// parse error is the only thing that tells them which line.
@@ -1492,7 +1491,7 @@ mod pipeline_read_error_tests {
     fn a_malformed_pipeline_is_the_customers_four_hundred() {
         let (status, body) = pipeline_read_error(
             "p.airway.yml",
-            ArtifactError::Config(OxyError::ConfigurationError(
+            ArtifactError::Config(oxy_config::ConfigError::Configuration(
                 "p.airway.yml: did not find expected key at line 4".to_string(),
             )),
         );
@@ -1525,7 +1524,7 @@ mod pipeline_read_error_tests {
         }
     }
 
-    /// `ArtifactError::Config` is `#[from] OxyError`, so it carries an IO
+    /// `ArtifactError::Config` is `#[from] ConfigError`, so it carries an IO
     /// failure as readily as a parse one — `definition_from_disk` reaches
     /// `fs_link` → `validate_path_within_project`, which answers
     /// `OxyError::IOError("Failed to canonicalize project path")` on an EACCES
@@ -1539,7 +1538,7 @@ mod pipeline_read_error_tests {
     fn an_io_failure_wearing_config_is_still_ours_to_retry() {
         let (status, body) = pipeline_read_error(
             "p.airway.yml",
-            ArtifactError::Config(OxyError::IOError(
+            ArtifactError::Config(oxy_config::ConfigError::Io(
                 "Failed to canonicalize project path: Permission denied".to_string(),
             )),
         );
@@ -1559,7 +1558,7 @@ mod pipeline_read_error_tests {
     fn the_two_kinds_do_not_share_a_response() {
         let bad_yaml = pipeline_read_error(
             "p.airway.yml",
-            ArtifactError::Config(OxyError::ConfigurationError("boom".to_string())),
+            ArtifactError::Config(oxy_config::ConfigError::Configuration("boom".to_string())),
         );
         let unreadable = pipeline_read_error(
             "p.airway.yml",

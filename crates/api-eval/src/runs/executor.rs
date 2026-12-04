@@ -17,7 +17,7 @@ use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use futures::FutureExt;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_config::artifacts::EvalTest;
+use oxy_config::artifacts::{ArtifactError, EvalTest};
 use oxy_config::test_config::TestFileConfig;
 use oxy_exec_types::exec_runtime::writer::EventHandler;
 use oxy_exec_types::exec_types::Event;
@@ -147,13 +147,23 @@ async fn project_for(
         .await
 }
 
+/// What `?` did before `ArtifactError::Config` carried a `ConfigError`
+/// (domain V3-d3): a config-layer fault is the `OxyError` it was, through the
+/// kind-code seam, and an unavailable source is a runtime error.
+fn artifact_error(e: ArtifactError) -> OxyError {
+    match e {
+        ArtifactError::Config(c) => OxyError::from_kind(c.kind(), c.to_string()),
+        other => OxyError::RuntimeError(other.to_string()),
+    }
+}
+
 async fn run_one_file(
     exec: &EvalRunExecutor,
     ctx: &Arc<dyn EvalContext>,
     payload: &EvalRunPayload,
     file: &str,
 ) -> Result<Vec<EvalResult>, OxyError> {
-    let entry = match ctx.source().eval_test(file).await? {
+    let entry = match ctx.source().eval_test(file).await.map_err(artifact_error)? {
         EvalTest::Found(entry) => entry,
         EvalTest::Missing => {
             return Err(OxyError::ConfigurationError(format!(

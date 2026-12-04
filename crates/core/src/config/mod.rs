@@ -7,7 +7,40 @@ pub use oxy_config::{model, test_config};
 /// Moved to `oxy_config::artifacts` in depth G4a; kept as a private path so
 /// this crate's modules name it unchanged.
 mod artifacts {
+    use oxy_config::ConfigError;
     pub use oxy_config::artifacts::*;
+    use oxy_shared::errors::OxyError;
+
+    /// An `OxyError` from the workspace storage, as the `ArtifactError` it
+    /// stood for before `ArtifactError::Config` carried a `ConfigError` (domain
+    /// V3-d3), through the kind-code seam. The storage raises only
+    /// `ConfigurationError` and `IOError`, both in the seam, so the variant,
+    /// status and `Display` a caller sees after `into_oxy_error` are unchanged;
+    /// anything outside it would surface as a `RuntimeError` with its message.
+    fn artifact_error(e: OxyError) -> ArtifactError {
+        let (kind, message) = e.kind_parts().unwrap_or(("runtime", e.to_string()));
+        ArtifactError::Config(
+            ConfigError::from_kind(kind, message)
+                .unwrap_or_else(|| ConfigError::Runtime(e.to_string())),
+        )
+    }
+
+    /// A malformed file, as the configuration fault it is.
+    pub(super) fn config_fault(message: String) -> ArtifactError {
+        ArtifactError::Config(ConfigError::Configuration(message))
+    }
+
+    /// `.lift()` on a storage result: [`artifact_error`], short enough
+    /// that a `?` call site stays on one line.
+    pub(in crate::config) trait Artifact<T> {
+        fn lift(self) -> Result<T, ArtifactError>;
+    }
+
+    impl<T> Artifact<T> for Result<T, OxyError> {
+        fn lift(self) -> Result<T, ArtifactError> {
+            self.map_err(artifact_error)
+        }
+    }
 }
 mod agent_ref;
 mod builder;
