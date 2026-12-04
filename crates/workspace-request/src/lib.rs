@@ -25,6 +25,7 @@ pub mod metric_executors;
 pub mod refusal;
 pub mod semantic_caches;
 pub mod workspace_manager;
+pub mod workspace_role;
 pub mod workspace_sql;
 
 pub use metric_executors::{
@@ -32,6 +33,7 @@ pub use metric_executors::{
     QueryExecutorFactory, WorkspaceMetricExecutors,
 };
 pub use semantic_caches::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
+pub use workspace_role::WorkspaceRoleExtractor;
 pub use workspace_sql::{
     ResultFormat, SQLParams, SemanticQueryResponse, SqlCaller, SqlErrorResponse, SqlExecuteError,
     SqlFailure, WorkspaceSql,

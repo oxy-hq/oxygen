@@ -29,11 +29,11 @@ use crate::metric_exec::{
     MetricTreeError, WithExecutors, baseline_scope_core, instance_scope_filters, load_layer_at,
     resolve_scan, runner, serve_stale,
 };
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_request::MetricRunnerOptions;
 use oxy_workspace_request::SemanticEngineCacheCtx;
 use oxy_workspace_request::WithState;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// Build the metric tree from an already-resolved scan.
@@ -133,7 +133,7 @@ pub async fn post_explain(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     preagg_ctx: PreaggCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Json(req): Json<ExplainRequest>,
@@ -211,7 +211,7 @@ pub async fn post_opportunity(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<OpportunityRequest>,
 ) -> Result<Json<OpportunityResponse>, MetricTreeError> {
@@ -414,7 +414,7 @@ pub async fn post_baseline(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<BaselineRequest>,
 ) -> Result<Json<BaselineResponse>, MetricTreeError> {
@@ -499,7 +499,7 @@ pub async fn post_opportunity_drill(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<DrillRequest>,
 ) -> Result<Json<DrillResponse>, MetricTreeError> {
@@ -609,7 +609,7 @@ pub async fn post_distribution(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     preagg_ctx: PreaggCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Json(req): Json<DistributionRequest>,

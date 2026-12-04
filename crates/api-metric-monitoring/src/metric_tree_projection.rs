@@ -10,13 +10,13 @@
 use axum::extract::Json;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::monitor_timezone::monitor_timezone_of;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionRun, monitor_settings_lossy,
 };
 use oxy_workspace_request::WithState;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 use crate::metric_exec::{
@@ -56,7 +56,7 @@ pub async fn post_projection(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<ProjectionRequest>,
 ) -> Result<Json<ProjectionResponse>, MetricTreeError> {

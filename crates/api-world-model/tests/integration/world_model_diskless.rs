@@ -24,7 +24,6 @@ use std::path::Path as FsPath;
 use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
 use contracts_authz::WorkspaceRole;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use entity::workspaces;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
@@ -38,6 +37,7 @@ use oxy_auth::types::AuthenticatedUser;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_shared::request_path::WorkspacePath;
 use oxy_shared::workspace_fs_probe::leaks;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::refusal::ErrorResponse;
 use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 use oxy_world_model::graph::{
@@ -167,7 +167,7 @@ impl Request {
                 crate::sql(),
             ),
             self.user(),
-            EffectiveWorkspaceRole(WorkspaceRole::Admin),
+            WorkspaceRoleExtractor(WorkspaceRole::Admin),
             self.layer_cache(),
             self.engine_cache(),
             Path(WorkspacePath {
@@ -191,7 +191,7 @@ impl Request {
                 crate::sql(),
             ),
             self.user(),
-            EffectiveWorkspaceRole(WorkspaceRole::Admin),
+            WorkspaceRoleExtractor(WorkspaceRole::Admin),
             self.layer_cache(),
             self.engine_cache(),
             Path(WorkspacePath {
@@ -221,7 +221,7 @@ impl Request {
                 crate::sql(),
             ),
             self.user(),
-            EffectiveWorkspaceRole(WorkspaceRole::Admin),
+            WorkspaceRoleExtractor(WorkspaceRole::Admin),
             self.layer_cache(),
             self.engine_cache(),
             Path(WorkspacePath {
@@ -249,7 +249,7 @@ impl Request {
                 crate::sql(),
             ),
             self.user(),
-            EffectiveWorkspaceRole(WorkspaceRole::Admin),
+            WorkspaceRoleExtractor(WorkspaceRole::Admin),
             self.layer_cache(),
             self.engine_cache(),
             Path(WorkspacePath {

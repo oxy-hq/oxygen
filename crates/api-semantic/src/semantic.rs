@@ -31,11 +31,11 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::{ResultFormat, SQLParams, SemanticQueryResponse, WithPorts, WithState};
 use crate::{SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::scan_dir::{ScanDir, SemanticEntity, SemanticTarget};
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_workspace_request::SqlErrorResponse;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::refusal::{ErrorResponse, semantic_err};
 
 #[derive(Deserialize)]
@@ -563,7 +563,7 @@ pub struct SemanticQueryExecuteRequest {
 pub async fn execute_semantic_query(
     WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     PreaggCacheCtx {
         cache: preagg_cache,
         renewal_threshold_secs,

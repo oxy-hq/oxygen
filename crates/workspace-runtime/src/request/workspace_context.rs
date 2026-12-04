@@ -95,12 +95,10 @@ impl IntoResponse for WorkspaceAccessError {
 // `oxy_shared::workspace_request_facts`, whose key is private, and attaches the
 // membership row; it names neither extractor.
 
-// `EffectiveWorkspaceRole` and its extension-reading extractors live in the
-// authorization port (`contracts_authz::workspace_role`, since C3a). The
-// workspace middleware below still resolves and inserts it; re-exported here so
-// the original `middlewares::workspace_context::EffectiveWorkspaceRole` path
-// keeps resolving.
-pub use contracts_authz::EffectiveWorkspaceRole;
+// `EffectiveWorkspaceRole` is a plain extension key in the authorization port
+// (`contracts_authz`); the workspace middleware below resolves and inserts it, and
+// a handler takes it through `oxy_workspace_request::WorkspaceRoleExtractor`.
+use contracts_authz::EffectiveWorkspaceRole;
 
 // The semantic caches a handler takes (`SemanticLayerCacheCtx`,
 // `SemanticEngineCacheCtx`) are `oxy-workspace-request`'s extractors since

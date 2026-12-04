@@ -17,7 +17,6 @@ edition.workspace = true
 # the `{ message }` refusal envelope. It never names `oxy-workspace-runtime`.
 oxy-workspace-request = { workspace = true }
 # No oxy-app: everything comes from the crates below it (R1, 2026-11-23).
-contracts-authz = { workspace = true }    # EffectiveWorkspaceRole
 oxy-app-core = { workspace = true }       # preagg_cache_ctx, BootConfig
 oxy-shared = { workspace = true }         # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor

@@ -22,7 +22,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
 use serde_json::{Value, json};
@@ -66,7 +66,7 @@ pub(super) fn routes() -> Router {
 async fn sql_execute(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     oxy_auth::extractor::AuthenticatedUserExtractor(user): oxy_auth::extractor::AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     axum::extract::Path(WorkspacePath { .. }): axum::extract::Path<WorkspacePath>,
     Json(payload): Json<oxy_workspace_runtime::sql_exec::SQLParams>,
 ) -> Result<

@@ -80,8 +80,8 @@ oxy-tenancy = { workspace = true }
 # The previews e2e fixtures build workspace managers (`WorkspaceBuilder`); the
 # crate itself no longer names `oxy`.
 oxy = { workspace = true }
-# The workspace-manager extractor the e2e stand-in handlers take (oxy's twin
-# was deleted in domain S7-5).
+# The workspace-manager and workspace-role extractors the e2e stand-in handlers take
+# (oxy's twin was deleted in domain S7-5).
 oxy-workspace-request = { workspace = true }
 oxy-config = { workspace = true }
 contracts-authz = { workspace = true }

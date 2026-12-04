@@ -18,7 +18,7 @@ use crate::runtime_pool::{
     WorkspacePath, build_connector, run_with_connector,
 };
 use crate::sse::create_sse_stream;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::refusal::ErrorResponse;
 
 use super::source::*;
@@ -61,7 +61,7 @@ pub async fn get_world_model(
 pub async fn get_world_model_instances(
     WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
@@ -107,7 +107,7 @@ pub async fn get_world_model_instances(
 pub async fn get_world_model_filter_instances(
     WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     axum::extract::Query(q): axum::extract::Query<WmFilterInstancesQuery>,
@@ -249,7 +249,7 @@ pub async fn get_world_model_filter_instances(
 pub async fn post_world_model_filter_counts(
     WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
@@ -1223,7 +1223,7 @@ pub async fn post_world_model_filter_counts(
 pub async fn get_world_model_instance_detail(
     WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
@@ -2063,7 +2063,7 @@ pub async fn get_world_model_instance_detail(
 pub async fn get_world_model_measure_breakdown(
     WithState(ScanInputs(workspace_manager, runtime), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,

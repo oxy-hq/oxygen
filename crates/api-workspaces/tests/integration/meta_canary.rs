@@ -67,9 +67,7 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
             status: entity::users::UserStatus::Active,
             credential: None,
         }),
-        contracts_authz::workspace_role::EffectiveWorkspaceRole(
-            contracts_authz::WorkspaceRole::Admin,
-        ),
+        oxy_workspace_request::WorkspaceRoleExtractor(contracts_authz::WorkspaceRole::Admin),
         axum::extract::Extension(row),
         axum::extract::Path(workspace_id),
         // The stub passes `true`: this test is about the working copy, not Factory access.

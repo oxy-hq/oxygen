@@ -19,8 +19,8 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_host_dispatch::org_host_dispatch;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 
 #[derive(Serialize)]
 pub struct OrgSubdomainStatus {
@@ -64,7 +64,7 @@ fn db_err<E: std::fmt::Display>(e: E) -> StatusCode {
 }
 
 pub async fn get_org_subdomain(
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
 ) -> Result<Json<OrgSubdomainStatus>, StatusCode> {
     require_owner(role)?;

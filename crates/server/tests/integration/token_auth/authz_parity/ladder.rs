@@ -12,9 +12,9 @@
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Router, middleware};
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_authz::RoleCeiling;
 use oxy_server_authz::role_guards::{WorkspaceAdmin, WorkspaceEditor};
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_runtime::request::workspace_context::workspace_access_middleware;
 
 use super::super::stack::{Reach, mint, workspace_grant};
@@ -38,7 +38,7 @@ fn tree() -> Router {
             // The workspace role and the org row the middleware leaves for the
             // handler, both after the credential's ceiling.
             get(
-                |role: EffectiveWorkspaceRole,
+                |role: WorkspaceRoleExtractor,
                  axum::Extension(org): axum::Extension<entity::org_members::Model>| async move {
                     format!("{} org={:?}", role.0.as_str(), org.role)
                 },

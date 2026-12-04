@@ -7,7 +7,6 @@ use uuid::Uuid;
 
 use crate::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use crate::authz;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_app_core::sub_states::ServeProfile;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::WorkspaceOpener;
@@ -15,6 +14,7 @@ use oxy_git::GitClient;
 use oxy_git::cli::CliGitClient;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use oxy_server_authz::role_guards::{OrgAdmin, ensure_org_admin_or_workspace_creator};
+use oxy_workspace_request::WorkspaceRoleExtractor;
 
 use super::detached::active_head;
 use super::dto::*;
@@ -60,7 +60,7 @@ pub fn workspace_repository_facts(
 pub async fn get_workspace_meta(
     state: State<crate::WorkspaceDetailsState>,
     user: AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     project: Extension<entity::workspaces::Model>,
     path: Path<Uuid>,
     oxy_workspace_request::FactoryAccess(factory_access): oxy_workspace_request::FactoryAccess,
@@ -71,7 +71,7 @@ pub async fn get_workspace_meta(
     // its comments.
     if state.profile.mode.is_local() {
         let ResponseJson(d) =
-            get_workspace(state, user, EffectiveWorkspaceRole(role), project, path).await?;
+            get_workspace(state, user, WorkspaceRoleExtractor(role), project, path).await?;
         return Ok(ResponseJson(WorkspaceMetaResponse {
             id: d.id,
             name: d.name,
@@ -183,7 +183,7 @@ fn strip_url_userinfo(url: &str) -> String {
 pub async fn get_workspace(
     State(state): State<crate::WorkspaceDetailsState>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     Extension(project): Extension<entity::workspaces::Model>,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<ResponseJson<WorkspaceDetailsResponse>, Response> {

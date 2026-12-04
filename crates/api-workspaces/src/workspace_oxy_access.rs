@@ -27,9 +27,9 @@ use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilt
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_custom_apps::auth::invalidate_access_cache;
 use oxy_workspace_request::WorkspaceGlobalOverride;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 
 /// Status payload. `locked` is always present; the audit fields are only
 /// meaningful when `locked` is true. `can_manage` tells the UI whether THIS
@@ -94,7 +94,7 @@ fn can_manage(role: WorkspaceRole, ovr: WorkspaceGlobalOverride) -> bool {
 }
 
 pub async fn get_oxy_access(
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     ovr: WorkspaceGlobalOverride,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
 ) -> Result<Json<OxyLockdownStatus>, StatusCode> {
@@ -155,7 +155,7 @@ async fn enforce_oxy_access(
 }
 
 pub async fn lock_oxy_access(
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     ovr: WorkspaceGlobalOverride,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
     actor: oxy_app_core::audit::RequestActor,
@@ -205,7 +205,7 @@ pub async fn lock_oxy_access(
 
 /// `DELETE` — remove the lockdown (restore the default: staff may access).
 pub async fn unlock_oxy_access(
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     ovr: WorkspaceGlobalOverride,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
     actor: oxy_app_core::audit::RequestActor,

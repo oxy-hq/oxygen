@@ -376,12 +376,6 @@ why = "It is the single door to airlayer (backend-architecture.md, `airlayer` ->
 # and the LLM error conversions left in K1, taking async-openai, schemars and
 # secrecy.
 oxy-airlayer-compat = ["sea-orm"]
-# contracts-authz's two ports (domain T0; DOMAIN-DESIGN §17.3 rows 15 and 16,
-# PRs T0-c1/c2). Opened once, by user decision A (2026-12-02), like the `# V3`
-# tier edges. `sea-orm` went in T0-c1 (the enforcer opens its own database and
-# fails closed on a failed open); `EffectiveWorkspaceRole`'s axum extractors
-# move to a newtype in the driving adapter.
-contracts-authz = ["axum"]
 
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and

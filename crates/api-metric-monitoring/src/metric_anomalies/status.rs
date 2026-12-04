@@ -20,7 +20,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::error::AnomalyError;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 #[derive(Debug, Deserialize)]
@@ -161,7 +161,7 @@ pub(super) const MAX_BULK_ROWS: u64 = 20_000;
 /// writing across tenants.
 pub async fn update_status_bulk(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
-    _role: EffectiveWorkspaceRole,
+    _role: WorkspaceRoleExtractor,
     Extension(state): Extension<Arc<AgenticState>>,
     Path(_workspace_id): Path<Uuid>,
     Json(req): Json<BulkUpdateStatusRequest>,
@@ -402,7 +402,7 @@ pub struct StatusWriteCounts {
 /// with body `{"status": "acknowledged" | "dismissed" | "new"}`.
 pub async fn update_status(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
-    _role: EffectiveWorkspaceRole,
+    _role: WorkspaceRoleExtractor,
     Extension(state): Extension<Arc<AgenticState>>,
     Path((_workspace_id, anomaly_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateStatusRequest>,

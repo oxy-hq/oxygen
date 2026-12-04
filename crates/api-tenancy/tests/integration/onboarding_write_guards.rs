@@ -22,7 +22,6 @@ use axum::extract::Extension;
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
 use axum::{Router, middleware};
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use entity::org_members::OrgRole;
 use entity::workspace_members::WorkspaceRole;
 use entity::workspaces::WorkspaceStatus;
@@ -33,6 +32,7 @@ use oxy_api_tenancy::onboarding::workspace_routes;
 use oxy_auth::token::{CredentialContext, StoredKind};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::{RoleCeiling, TokenGrant};
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_runtime::request::workspace_context::workspace_middleware;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::Value;
@@ -183,7 +183,7 @@ async fn viewer(fx: &Fx) -> Who {
 
 /// The role `workspace_middleware` resolved for this request — what every
 /// workspace guard reads.
-async fn role_probe(EffectiveWorkspaceRole(role): EffectiveWorkspaceRole) -> String {
+async fn role_probe(WorkspaceRoleExtractor(role): WorkspaceRoleExtractor) -> String {
     role.as_str().to_string()
 }
 

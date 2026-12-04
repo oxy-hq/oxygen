@@ -5,11 +5,11 @@
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_compile::CompileHost;
 use oxy_config::artifacts::{ArtifactError, EvalTest, EvalTests};
 use oxy_config::test_config::TestFileConfig;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
 use serde::Serialize;
@@ -36,7 +36,7 @@ pub(crate) async fn create_run(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(_workspace_id): Path<Uuid>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    role: Option<EffectiveWorkspaceRole>,
+    role: Option<WorkspaceRoleExtractor>,
     Json(req): Json<CreateRunRequest>,
 ) -> Result<(StatusCode, Json<CreatedRun>), ApiError> {
     // bca: suppress(nargs) -- an axum handler: each extractor is a parameter

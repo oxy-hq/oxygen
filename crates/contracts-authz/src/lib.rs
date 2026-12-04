@@ -1,6 +1,6 @@
 //! `contracts-authz`: the **authorization enforcement driver port** (T0, a
 //! kernel contract since domain T0; it names `oxy-authz` and `entity` through
-//! the `# V3` tier edges, and its `sea-orm` and `axum` are kernel backlog).
+//! the `# V3` tier edges, and names no web framework).
 //!
 //! Three crates hold authorization, one tier each (`internal-docs/crate-tiers.md`,
 //! "Where authn and authz live"):
@@ -34,14 +34,14 @@
 //!   takes it, so a domain holding a caller can enforce without `AppState`, and
 //!   a missing wire is a compile error (C3a).
 //! * [`EffectiveWorkspaceRole`]: the resolved workspace role, carried as a
-//!   request extension, with its extractors (moved from `oxy_server_authz` in C3a).
+//!   request extension. A plain key: the extractor a handler takes it through is
+//!   `oxy_workspace_request::workspace_role::WorkspaceRoleExtractor`.
 //!
 //! It depends on `oxy-authz`, `entity` (the org and workspace roles it answers and
 //! caps), `sea-orm` (the caller's database handle), `chrono` (a token's expiry and
 //! a synthesized membership's timestamps), `uuid`, `async-trait` and `thiserror`;
-//! on `http` for the request extensions two trait methods read; and on
-//! `axum` for [`EffectiveWorkspaceRole`]'s extractors (C3a reversed C2's "no web
-//! framework", for that type alone).
+//! and on `http` for the request extensions two trait methods read. It never
+//! names `axum`.
 
 mod assume;
 pub mod authn;

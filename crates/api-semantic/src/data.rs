@@ -1,5 +1,5 @@
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_shared::request_path::WorkspacePath;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{SQLParams, SemanticQueryResponse, SqlErrorResponse, WithState};
 /// The workspace beside the surface's ports (domain S3-3).
@@ -14,7 +14,7 @@ pub async fn execute_sql(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     Path(WorkspacePath {
         workspace_id: _workspace_id,
     }): Path<WorkspacePath>,
@@ -59,7 +59,7 @@ pub async fn execute_sql(
 pub async fn execute_sql_query(
     workspace: WithPorts<WorkspaceManagerReadOnly>,
     user: AuthenticatedUserExtractor,
-    role: EffectiveWorkspaceRole,
+    role: WorkspaceRoleExtractor,
     path: Path<WorkspacePath>,
     payload: extract::Json<SQLParams>,
 ) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {

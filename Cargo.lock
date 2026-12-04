@@ -3448,7 +3448,6 @@ name = "contracts-authz"
 version = "0.5.163"
 dependencies = [
  "async-trait",
- "axum",
  "chrono",
  "entity",
  "http 1.5.0",
@@ -9903,7 +9902,6 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "chrono",
- "contracts-authz",
  "oxy-airlayer-compat",
  "oxy-app-core",
  "oxy-auth",

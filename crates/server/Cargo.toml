@@ -256,7 +256,8 @@ sentry = { workspace = true, features = ["test"] }
 # every migrator `Schema::All` can apply — the same list as oxy-api-tenancy.
 oxy-authz = { workspace = true }
 # `token_auth` and `operating_graph_surfaces` name the port crate's
-# `EffectiveWorkspaceRole` and `Caller` at their owner.
+# `EffectiveWorkspaceRole` and `Caller` at their owner (the key a test inserts;
+# handlers read it through `oxy-workspace-request`).
 contracts-authz = { workspace = true }
 # (`migration` and `serde_yaml`, the harness's migrators and the drivers'
 # monitor-config parse, are normal dependencies since decompose CLI.)

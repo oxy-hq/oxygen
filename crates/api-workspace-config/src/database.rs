@@ -7,7 +7,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, sse::Sse},
 };
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 use crate::semantic_cache::SemanticCache;
@@ -92,7 +92,7 @@ pub async fn get_database_schema(
         database_name,
     }): Path<DatabaseSchemaPath>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
 ) -> Result<Json<DatabaseSchemaResponse>, StatusCode> {
     // The workspace SQL port (domain S3-1) connects every database type:
     // the config + `agentic-connector` path AND the host-built path (where

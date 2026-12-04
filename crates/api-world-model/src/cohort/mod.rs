@@ -67,10 +67,10 @@ use oxy_config::workspace_source::WorkspaceSource;
 use uuid::Uuid;
 
 use crate::runtime_pool::{Executors, ScanInputs};
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_request::WorkspaceMetricExecutors;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_world_model::graph::query::database_configs;
 
 /// `POST /api/{workspace_id}/semantic/cohort` — peer-cohort comparison for the
@@ -81,7 +81,7 @@ use oxy_world_model::graph::query::database_configs;
 pub async fn post_cohort(
     ScanInputs(workspace_manager, runtime): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<CohortRequest>,
 ) -> Result<Json<CohortResponse>, CohortError> {

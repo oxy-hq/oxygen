@@ -21,8 +21,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::error::AnomalyError;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{MetricRunnerOptions, WithState};
 
@@ -39,7 +39,7 @@ pub async fn preview_monitor(
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
+    WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     Extension(state): Extension<Arc<AgenticState>>,
     preagg_ctx: PreaggCacheCtx,
     Json(selector): Json<MonitorSelector>,

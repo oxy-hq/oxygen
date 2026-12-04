@@ -20,7 +20,7 @@ oxy-workspace-request = { workspace = true }
 # from the crates that hold it, and oxy-app never depends on this crate.
 oxy-app-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam
 oxy-notifications = { workspace = true }  # the anomaly platform notice (domain S2)
-oxy-server-authz = { workspace = true }        # EffectiveWorkspaceRole
+oxy-server-authz = { workspace = true }
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half
 oxy-airlayer-compat = { workspace = true }
 oxy-auth = { workspace = true }
@@ -47,7 +47,7 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
-contracts-authz = { workspace = true } # EffectiveWorkspaceRole
+contracts-authz = { workspace = true } # WorkspaceRole
 oxy-config = { workspace = true } # ScanDir
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
