@@ -2,8 +2,9 @@
 //! S7-3a-2).
 //!
 //! The trait is the route-classification type gate: the working-copy
-//! extractors (`WorkspaceManagerWorkingCopy`, in `oxy::adapters::workspace::
-//! extract` and `oxy_workspace_request::workspace_manager`) resolve only for a
+//! extractor (`WorkspaceManagerWorkingCopy`, in
+//! `oxy_workspace_request::workspace_manager`; oxy's twin was deleted in domain
+//! S7-5) resolves only for a
 //! router state that implements it, so a handler that asks for the files
 //! cannot be mounted on a fleet route. That holds only while the one
 //! production implementation is oxy-server's IDE pod state. Any surface could
@@ -30,11 +31,6 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "workspace-runtime/src/request/workspace_context_tests.rs",
         "IdeOnlyRoute",
         "a test-only state for the extractor resolution tests",
-    ),
-    (
-        "core/src/adapters/workspace/source.rs",
-        "IdeOnlyRoute",
-        "a test-only state, declared inside a #[cfg(test)] test function",
     ),
 ];
 

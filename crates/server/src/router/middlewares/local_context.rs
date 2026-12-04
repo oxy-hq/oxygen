@@ -228,10 +228,10 @@ async fn attach_workspace_manager(
     // through to the working copy — which in local mode is the only source
     // there is.
     //
-    // Through `publish_manager`, the opener's own publisher, so both extractor
-    // families (oxy's concrete managers and, since domain S7-3a,
-    // `oxy_workspace_request`'s port values) resolve here exactly as they do
-    // behind `workspace_middleware`. `true`: local mode owns its files.
+    // Through `publish_manager`, the opener's own publisher, so the
+    // extractors (`oxy_workspace_request`'s, over the port values) resolve
+    // here exactly as they do behind `workspace_middleware`. `true`: local
+    // mode owns its files.
     oxy::adapters::workspace::publish_manager(request.extensions_mut(), workspace_manager, true);
     request.extensions_mut().insert(platform);
     request.extensions_mut().insert(project_ctx);

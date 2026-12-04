@@ -8,7 +8,9 @@
 //!   caller, pins the revision the request reads, and builds the
 //!   `OxyProjectContext` the handler is handed. The workspace-manager
 //!   extractors it feeds (`WorkspaceManagerReadOnly`/`WorkingCopy`/`Missing`)
-//!   moved to `oxy::adapters::workspace::extract` in depth G4b.
+//!   moved to `oxy::adapters::workspace::extract` in depth G4b, and are
+//!   `oxy_workspace_request::workspace_manager`'s since domain S7-3a (oxy's
+//!   were deleted in S7-5).
 //! * The workspace row it leaves behind, as a handler takes it, and the other
 //!   extractors over what it leaves: `oxy-workspace-request`'s since domain S3
 //!   (decision B), which this crate does not name.

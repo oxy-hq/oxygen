@@ -8,7 +8,7 @@
 //! know about a route it does not mention.
 //!
 //! This derives the answer from the handler instead. A handler taking
-//! `WorkspaceManagerWorkingCopy` has asked for `WorkspaceManager<WorkingCopy>`;
+//! `WorkspaceManagerWorkingCopy` has asked for the working copy;
 //! if its route is not IdeOnly, either the route is wrong or the handler should
 //! be taking `WorkspaceManagerReadOnly`. Both are worth a build failure.
 //!

@@ -568,25 +568,20 @@ mod tests {
 
     /// The publish gate, driven through the real `install` (depth G5b moved it
     /// here from the workspace middleware): a process that owns no workspace
-    /// files publishes the read-only manager and NO working copy, so a
+    /// files publishes the read-only source and NO working copy, so a
     /// misclassified fleet route is refused at the extractor; a process that
     /// owns them publishes both. `oxy-workspace-runtime`'s
     /// `a_diskless_process_publishes_no_working_copy_extension` asserts the
-    /// same shape over hand-built inserts; this is the one that runs the code.
+    /// same shape through the extractors; this is the one that runs `install`.
+    /// Read through the kernel readers the extractors use, since domain S7-5
+    /// deleted oxy's own extractors (and `oxy` does not name
+    /// `oxy-workspace-request`).
     #[tokio::test]
     #[serial_test::serial]
     async fn install_publishes_the_working_copy_only_on_a_process_that_owns_files() {
-        use super::super::extract::{WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy};
-        use axum::extract::FromRequestParts;
-
-        /// The state of a route declared `IdeOnly`, as the working-copy
-        /// extractor requires.
-        struct IdeOnlyRoute;
-        impl oxy_shared::fleet_role::IdeRouterState for IdeOnlyRoute {}
+        use oxy_config::workspace_request_values::{read_only, secret_writes, working_copy};
 
         let dir = tempfile::tempdir().expect("tempdir");
-        // What `install` leaves, read back the only way the key allows since
-        // domain S7-3a: through the extractors.
         let installed = |owns: bool| {
             let dir = dir.path().to_path_buf();
             async move {
@@ -601,46 +596,32 @@ mod tests {
             }
         };
 
-        let mut replica = installed(false).await;
+        let replica = installed(false).await;
         assert!(
-            WorkspaceManagerReadOnly::from_request_parts(&mut replica, &())
-                .await
-                .is_ok(),
+            read_only(&replica.extensions).is_some(),
             "a diskless replica still serves read-only handlers"
         );
         assert!(
-            WorkspaceManagerWorkingCopy::from_request_parts(&mut replica, &IdeOnlyRoute)
-                .await
-                .is_err(),
+            secret_writes(&replica.extensions).is_some(),
+            "a diskless replica still publishes the secret write port"
+        );
+        assert!(
+            working_copy(&replica.extensions).is_none(),
             "a diskless replica must not hand out a working copy"
         );
-        // The port values (domain S7-3a) follow the same gate.
-        assert!(
-            oxy_config::workspace_request_values::read_only(&replica.extensions).is_some(),
-            "a diskless replica publishes the read-only port value"
-        );
-        assert!(
-            oxy_config::workspace_request_values::working_copy(&replica.extensions).is_none(),
-            "a diskless replica must not publish a working-copy port value"
-        );
 
-        let mut ide = installed(true).await;
+        let ide = installed(true).await;
         assert!(
-            WorkspaceManagerReadOnly::from_request_parts(&mut ide, &())
-                .await
-                .is_ok(),
-            "a process that owns its files publishes the read-only manager too"
+            read_only(&ide.extensions).is_some(),
+            "a process that owns its files publishes the read-only source too"
         );
         assert!(
-            WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
-                .await
-                .is_ok(),
+            secret_writes(&ide.extensions).is_some(),
+            "a process that owns its files publishes the secret write port"
+        );
+        assert!(
+            working_copy(&ide.extensions).is_some(),
             "a process that owns its files publishes the working copy"
-        );
-        assert!(
-            oxy_config::workspace_request_values::read_only(&ide.extensions).is_some()
-                && oxy_config::workspace_request_values::working_copy(&ide.extensions).is_some(),
-            "a process that owns its files publishes both port values"
         );
     }
 

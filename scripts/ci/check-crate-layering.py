@@ -342,6 +342,8 @@ _LAYERS = {
     "agentic_transport": frozenset({"agentic-http"}),
     "airlayer_owner": frozenset({"oxy-airlayer-compat"}),
     "workspace_runtime": frozenset({"oxy-workspace-runtime"}),
+    "config_adapter": frozenset({"oxy"}),
+    "domain_cores": frozenset({"oxy-tenancy", "oxy-app-core", "agentic-analytics"}),
 }
 
 
@@ -422,37 +424,59 @@ def _self_test_rules() -> int:
          "workspace-runtime-names-no-oxy")
     case("the workspace runtime naming the config ports",
          _edge("oxy-workspace-runtime", "oxy-config"), None)
+    case("the config adapter naming a domain core", _edge("oxy", "oxy-tenancy"),
+         "config-adapter-names-no-domain")
+    case("the config adapter naming its ports", _edge("oxy", "oxy-config"), None)
+    case("the config adapter naming infrastructure", _edge("oxy", "oxy-compile"), None)
+    case("the binary naming a domain core", _edge("oxy-server", "oxy-tenancy"), None)
     return passed
 
 
 def _self_test_shipped_tiers() -> int:
-    """The shipped tier map refuses `oxy` to the inner tiers.
+    """The shipped tier map refuses `oxy` to every crate but oxy-server.
 
     These were the cases of the retired "one-upward-dependency" name rule. The
     tiers hold the same line now, so the cases run against the real map: moving
-    `oxy` down a tier, or an agentic crate up one, fails here.
+    `oxy` down a tier, or an agentic crate up one, fails here. Since domain
+    S7-5 `oxy` is T3, so the composition, the transport and the surfaces sit
+    beside it and are refused it too (sideways); only the binary may take it.
     """
     with open(RULES_PATH, "rb") as f:
-        config = crate_tiers.load_tiers(tomllib.load(f))
+        raw = tomllib.load(f)
+    config = crate_tiers.load_tiers(raw)
     passed = 0
     refused = [
         ("agentic-core", "oxy"),  # core importing oxy
         ("agentic-runtime", "oxy"),  # runtime importing oxy (was oxy-project, deleted in S7-1)
-        ("agentic-analytics", "oxy"),  # a domain importing oxy, sideways
-        ("agentic-automation", "oxy"),  # a domain importing oxy, sideways (was oxy-project)
+        ("agentic-analytics", "oxy"),  # a domain importing oxy, up a tier
+        ("agentic-automation", "oxy"),  # a domain importing oxy (was oxy-project)
         ("agentic-llm", "oxy"),  # infrastructure importing oxy
         ("oxy-config", "oxy"),  # the port importing its adapter
+        ("agentic-pipeline", "oxy"),  # the composition, sideways since S7-5
+        ("agentic-http", "oxy"),  # the transport, sideways since S7-5
+        ("oxy-api-tenancy", "oxy"),  # a surface, sideways since S7-5
+        ("oxy-workspace-runtime", "oxy"),  # the workspace runtime, sideways
+        ("oxy", "oxy-api-tenancy"),  # the adapter naming a surface, sideways
     ]
     for source, target in refused:
         found = crate_tiers.tier_violations(config, _edge(source, target))
         assert found == [(source, target)], f"{source} -> {target}: {found}"
         assert (source, target) not in config.allowed, (source, target)
         passed += 1
-    # The composition and the transport sit above `oxy`, so they may take it.
-    for source in ("agentic-pipeline", "agentic-http", "oxy-server"):
-        found = crate_tiers.tier_violations(config, _edge(source, "oxy"))
-        assert found == [], f"{source} -> oxy: {found}"
-        passed += 1
+    # The binary sits above `oxy`, so it may take it.
+    found = crate_tiers.tier_violations(config, _edge("oxy-server", "oxy"))
+    assert found == [], f"oxy-server -> oxy: {found}"
+    passed += 1
+    # `config-adapter-names-no-domain` forbids a hand-listed layer, so it must
+    # list exactly the `t2` tier: a new domain missing from it would be a T2
+    # crate `oxy` (T3) could name with no check refusing it.
+    t2 = set(raw["tiers"]["t2"])
+    cores = set(raw["layers"]["domain_cores"])
+    assert cores == t2, (
+        "[layers] domain_cores in crate-layers.toml must list exactly the t2 tier: "
+        f"missing {sorted(t2 - cores)}, not T2 {sorted(cores - t2)}"
+    )
+    passed += 1
     return passed
 
 

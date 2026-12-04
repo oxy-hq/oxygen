@@ -2,10 +2,13 @@ use super::*;
 use axum::extract::FromRequestParts;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-// The extractors moved to `oxy` in depth G4b; their resolution tests stay here,
-// beside the middleware that publishes the extensions they read.
+// The extractors are `oxy_workspace_request`'s (over the ports) since domain
+// S7-3a, and the only ones since S7-5; their resolution tests stay here,
+// beside the middleware that publishes the values they read.
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::extract::{WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy};
+use oxy_workspace_request::workspace_manager::{
+    WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy, WorkspaceSecretWriter,
+};
 
 /// A stale label is a conflict with the workspace's state; a value that is not
 /// a label at all is still a bad request. (Moved from
@@ -31,7 +34,7 @@ fn only_a_well_formed_label_is_a_conflict() {
 }
 
 /// EVERY middleware that publishes a workspace manager must publish BOTH
-/// extensions. `WorkspaceManagerReadOnly` reads its own — deliberately, so
+/// capabilities. `WorkspaceManagerReadOnly` reads its own — deliberately, so
 /// a pod can stop publishing the disk one — which means a middleware that
 /// inserts only `WorkingCopy` leaves every read-only handler with nothing
 /// to find, and its extractor answers a missing extension with 503.
@@ -57,8 +60,8 @@ fn every_context_middleware_publishes_both_managers() {
     // `oxy::adapters::workspace::publish_manager`: the opener's `install`
     // calls it with the process's file ownership, `local_context` with `true`
     // (local mode owns its files). What it publishes is driven at runtime by
-    // `publish_manager_resolves_both_extractor_families`; this keeps both
-    // callers on it, and its body publishing both capabilities both ways.
+    // `publish_manager_resolves_every_port_extractor`; this keeps both
+    // callers on it, and its body publishing each port value.
     let source = include_str!("../../../core/src/adapters/workspace/source.rs");
     let source = &source[..source.find("#[cfg(test)]").unwrap_or(source.len())];
     let install = &source[source.find("fn install(").expect("the opener's install")..];
@@ -73,8 +76,10 @@ fn every_context_middleware_publishes_both_managers() {
         local.contains("publish_manager(request.extensions_mut(), workspace_manager, true)"),
         "local_context.rs must publish through `publish_manager`, owning its files"
     );
-    // `publish_manager` sits in `extract.rs` beside the private key it
-    // inserts (`PublishedManager`), which is what confines publishing to it.
+    // `publish_manager` sits in `extract.rs`. Since domain S7-5 it publishes
+    // the port values only (oxy's concrete twins and their private key are
+    // gone); the keys are private to `oxy_config::workspace_request_values`,
+    // so its three `publish_*` functions are the only way to publish one.
     let extract = include_str!("../../../core/src/adapters/workspace/extract.rs");
     let extract = &extract[..extract.find("#[cfg(test)]").unwrap_or(extract.len())];
     let publish = &extract[extract
@@ -82,35 +87,31 @@ fn every_context_middleware_publishes_both_managers() {
         .expect("oxy's publish_manager")..];
     let publish = &publish[..publish.find("\n}\n").unwrap_or(publish.len())];
     for needle in [
-        ".insert(PublishedManager(manager))",
         "into_read_only()",
-        ".insert(PublishedManager(read_only))",
         "publish_read_only(",
         "publish_working_copy(",
         "publish_secret_writes(",
+        "if owns_files {",
     ] {
         assert!(
             publish.contains(needle),
             "`publish_manager` no longer contains `{needle}`. It must publish \
-             the read-only manager and the working copy, each as oxy's \
-             concrete manager and as the port value: the read-only extractor \
-             reads its OWN extension rather than downgrading the disk one, so \
-             a capability published one way and not the other 503s every \
-             handler on the other extractor family, from the first request."
+             the read-only source and the secret write port always, and the \
+             working copy when the process owns its files, each as its port \
+             value: the read-only extractor reads its OWN value rather than \
+             downgrading the disk one, so a capability left unpublished 503s \
+             every handler that takes it, from the first request."
         );
     }
 }
 
 /// Both publishers' one function, run: every extractor a handler can take
-/// resolves from what it publishes, in both extractor families (oxy's
-/// concrete one and, since domain S7-3a, `oxy_workspace_request`'s over the
-/// ports), and neither working-copy extractor resolves on a process that does
+/// resolves from what it publishes (`oxy_workspace_request`'s, over the
+/// ports; oxy's concrete family resolved here too until domain S7-5 deleted
+/// it), and the working-copy extractor does not resolve on a process that does
 /// not own its files.
 #[tokio::test]
-async fn publish_manager_resolves_both_extractor_families() {
-    use oxy_config::workspace_source::WorkspaceIdentity as _;
-    use oxy_workspace_request::workspace_manager as port;
-
+async fn publish_manager_resolves_every_port_extractor() {
     let dir = tempfile::tempdir().expect("tempdir");
     tokio::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
         .await
@@ -138,31 +139,20 @@ async fn publish_manager_resolves_both_extractor_families() {
     };
 
     let mut ide = parts(true);
-    assert!(
-        WorkspaceManagerReadOnly::from_request_parts(&mut ide, &())
-            .await
-            .is_ok()
-    );
-    assert!(
-        WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
-            .await
-            .is_ok()
-    );
-    assert!(
-        port::WorkspaceManagerReadOnly::from_request_parts(&mut ide, &())
-            .await
-            .is_ok()
-    );
-    let working_copy =
-        port::WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
-            .await
-            .ok()
-            .expect("a process that owns its files publishes the working-copy port value");
+    let read_only = WorkspaceManagerReadOnly::from_request_parts(&mut ide, &())
+        .await
+        .ok()
+        .expect("every process publishes the read-only port value");
+    assert_eq!(read_only.0.workspace_id(), workspace_id);
+    let working_copy = WorkspaceManagerWorkingCopy::from_request_parts(&mut ide, &IdeOnlyRoute)
+        .await
+        .ok()
+        .expect("a process that owns its files publishes the working-copy port value");
     assert_eq!(working_copy.0.workspace_id(), workspace_id);
 
     // The secret write port (domain S7-3b(v)) goes out on both pods: writing a
     // secret needs no files.
-    let writer = port::WorkspaceSecretWriter::from_request_parts(&mut ide, &())
+    let writer = WorkspaceSecretWriter::from_request_parts(&mut ide, &())
         .await
         .ok()
         .expect("the secret write port is published with the read-only source");
@@ -170,7 +160,7 @@ async fn publish_manager_resolves_both_extractor_families() {
 
     let mut replica = parts(false);
     assert!(
-        port::WorkspaceSecretWriter::from_request_parts(&mut replica, &())
+        WorkspaceSecretWriter::from_request_parts(&mut replica, &())
             .await
             .is_ok(),
         "a diskless replica still publishes the secret write port"
@@ -181,58 +171,11 @@ async fn publish_manager_resolves_both_extractor_families() {
             .is_ok()
     );
     assert!(
-        port::WorkspaceManagerReadOnly::from_request_parts(&mut replica, &())
-            .await
-            .is_ok()
-    );
-    assert!(
         WorkspaceManagerWorkingCopy::from_request_parts(&mut replica, &IdeOnlyRoute)
             .await
-            .is_err()
-    );
-    assert!(
-        port::WorkspaceManagerWorkingCopy::from_request_parts(&mut replica, &IdeOnlyRoute)
-            .await
             .is_err(),
-        "a diskless process must not hand out a working copy through the port either"
+        "a diskless process must not hand out a working copy"
     );
-}
-
-/// The 503 contract exists twice until S7-5 (`oxy`'s extractor rejection and
-/// `oxy_workspace_request`'s), and the frontend branches on it: the status,
-/// the body and all three headers must match, for both flavours.
-#[tokio::test]
-async fn both_missing_rejections_answer_the_same_503() {
-    async fn parts(
-        response: axum::response::Response,
-    ) -> (StatusCode, Vec<(String, String)>, Vec<u8>) {
-        let (head, body) = response.into_parts();
-        let mut headers: Vec<(String, String)> = head
-            .headers
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or_default().to_string()))
-            .collect();
-        headers.sort();
-        let body = axum::body::to_bytes(body, usize::MAX)
-            .await
-            .expect("body")
-            .to_vec();
-        (head.status, headers, body)
-    }
-    for needs_recompile in [Some(Uuid::new_v4()), None] {
-        let old = parts(
-            oxy::adapters::workspace::extract::WorkspaceManagerMissing { needs_recompile }
-                .into_response(),
-        )
-        .await;
-        let new = parts(
-            oxy_workspace_request::workspace_manager::WorkspaceManagerMissing { needs_recompile }
-                .into_response(),
-        )
-        .await;
-        assert_eq!(old, new, "needs_recompile = {needs_recompile:?}");
-        assert_eq!(old.0, StatusCode::SERVICE_UNAVAILABLE);
-    }
 }
 
 /// The publish gate: `publish_manager` publishes the `WorkingCopy` manager
@@ -241,8 +184,8 @@ async fn both_missing_rejections_answer_the_same_503() {
 /// `install_publishes_the_working_copy_only_on_a_process_that_owns_files`
 /// drives that through the real `install`).
 ///
-/// Read through the old extractors, because since domain S7-3a their key is
-/// private to oxy: the extractor is the only way to ask what was published.
+/// Read through the extractors, as a handler asks: the keys are private to
+/// `oxy_config::workspace_request_values`.
 #[tokio::test]
 async fn a_diskless_process_publishes_no_working_copy_extension() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -294,52 +237,8 @@ async fn a_diskless_process_publishes_no_working_copy_extension() {
     );
 }
 
-/// The seal (domain S7-3a): a bare `WorkspaceManager` in a request's
-/// extensions satisfies neither old extractor. Their key is private to oxy
-/// and only `publish_manager` inserts it, so a publisher that hand-writes
-/// `.insert(manager)` (as `local_context` once did) gets the 503 on every
-/// request in a test, instead of serving one extractor family and not the
-/// other in production.
-#[tokio::test]
-async fn a_bare_manager_insert_satisfies_no_extractor() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    tokio::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .await
-        .expect("write config");
-    let manager = WorkspaceBuilder::new(Uuid::new_v4())
-        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
-        .await
-        .expect("builder")
-        .build()
-        .await
-        .expect("manager");
-    let mut parts = axum::http::Request::builder()
-        .body(())
-        .expect("request")
-        .into_parts()
-        .0;
-    parts.extensions.insert(manager.clone().into_read_only());
-    parts.extensions.insert(manager);
-
-    for rejection in [
-        WorkspaceManagerReadOnly::from_request_parts(&mut parts, &())
-            .await
-            .err()
-            .expect("a bare ReadOnly manager is not a published one"),
-        WorkspaceManagerWorkingCopy::from_request_parts(&mut parts, &IdeOnlyRoute)
-            .await
-            .err()
-            .expect("a bare WorkingCopy manager is not a published one"),
-    ] {
-        assert_eq!(
-            rejection.into_response().status(),
-            StatusCode::SERVICE_UNAVAILABLE
-        );
-    }
-}
-
-/// The two extractors read two extensions, so a pod can publish the
-/// capability-free manager without publishing the disk one. Until that
+/// The two extractors read two values, so a pod can publish the
+/// capability-free source without publishing the disk one. Until that
 /// split existed, `WorkspaceManagerReadOnly` downgraded from `WorkingCopy` and would
 /// have died with it — taking every handler that never needed a disk.
 #[tokio::test]

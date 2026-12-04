@@ -37,8 +37,9 @@ crates/
                             #   request state, authz plumbing, audit, seams. Scoped (S9)
   tenancy/                  # (oxy-tenancy) Tenancy domain logic shared across contexts: org teams +
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
-  core/                     # (oxy) Config adapter: implements the oxy-config ports (the loader),
-                            #   plus the workspace extractors. T2; published as "oxy"
+  core/                     # (oxy) Config adapter: implements the oxy-config ports (the loader)
+                            #   and publishes the workspace to requests. T3, named by oxy-server
+                            #   only; published as "oxy"
   config/                   # (oxy-config) The config language: config.yml model, parsing,
                             #   validation, LLM config schema, and the workspace ports
                             #   (workspace_source, which oxy implements). T1 over the kernel only

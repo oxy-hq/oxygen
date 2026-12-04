@@ -137,8 +137,9 @@ impl FromRef<AppState> for PlatformDatabase {
     }
 }
 
-/// The compile ports for an extractor that takes them from router state
-/// (`oxy::adapters::workspace::extract::ScanInputs`).
+/// The compile ports for an extractor or a surface state that takes them
+/// from router state (`CompileHost: FromRef<S>`; oxy's `ScanInputs`, its first
+/// taker, was deleted in domain S7-5).
 impl FromRef<AppState> for oxy_compile::CompileHost {
     fn from_ref(state: &AppState) -> Self {
         state.compile_host.clone()

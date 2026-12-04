@@ -19,8 +19,8 @@ use axum::routing::{get, post};
 use axum::{Router, middleware};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, workspaces};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -274,7 +274,6 @@ async fn database_names(
 ) -> axum::Json<Vec<Value>> {
     axum::Json(
         workspace
-            .config_manager
             .list_databases()
             .iter()
             .map(|db| json!({ "name": db.name }))

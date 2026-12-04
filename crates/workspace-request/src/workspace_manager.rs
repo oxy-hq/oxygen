@@ -1,14 +1,14 @@
-//! The workspace-manager extractors over the ports (domain S7-3a): the same
-//! three names `oxy::adapters::workspace::extract` defines, typed over
-//! `oxy_config::workspace_source` instead of `oxy`'s `WorkspaceManager<S>`, so
-//! a surface takes them without naming `oxy`.
+//! The workspace-manager extractors over the ports (domain S7-3a), typed over
+//! `oxy_config::workspace_source` rather than `oxy`'s `WorkspaceManager<S>`,
+//! so a surface takes them without naming `oxy`. Since domain S7-5 they are
+//! the only ones: oxy's concrete twins of the same names
+//! (`oxy::adapters::workspace::extract`) were deleted once every surface had
+//! moved here (S7-3b).
 //!
 //! Each reads the value its publisher left through
 //! `oxy_config::workspace_request_values` (oxy's `publish_manager`, behind
 //! both `workspace_middleware` and `local_context`); the publishers cannot
-//! name this crate, so the key lives in the kernel. Until S7-5 the publishers
-//! also leave oxy's concrete managers, so the old and new extractors both
-//! resolve while the surfaces move (S7-3b).
+//! name this crate, so the key lives in the kernel.
 //!
 //! The route-classification type gate is the `S: IdeRouterState` bound on
 //! [`WorkspaceManagerWorkingCopy`]'s impl, kept verbatim: a handler that asks
@@ -108,11 +108,10 @@ where
     }
 }
 
-/// Why no workspace was attached to this request. The same 503 contract as
-/// `oxy::adapters::workspace::extract::WorkspaceManagerMissing`, which the
-/// frontend branches on; the two copies are pinned equal by
-/// `oxy-workspace-runtime`'s `workspace_context_tests` until S7-5 deletes the
-/// old one.
+/// Why no workspace was attached to this request: a 503 the frontend branches
+/// on, so its status, body and headers are a contract, pinned by
+/// `workspace_manager_tests` (since domain S7-5 the only copy; oxy's twin
+/// was deleted with its extractors).
 ///
 /// - `needs_recompile: None`: the workspace path or `config.yml` is
 ///   unreachable, a setup or a filesystem problem.
@@ -179,3 +178,7 @@ impl IntoResponse for WorkspaceManagerMissing {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "workspace_manager_tests.rs"]
+mod tests;

@@ -1,7 +1,8 @@
-//! The rejection's two flavours (moved from
-//! `oxy_workspace_runtime::request::workspace_context`'s tests with the type,
-//! depth G4b). The extractors' resolution tests stay beside the middleware,
-//! which publishes the extensions they read.
+//! The 503 contract of [`WorkspaceManagerMissing`], both flavours. Moved from
+//! `oxy`'s `extract_tests.rs` in domain S7-5, when oxy's twin of this type was
+//! deleted; `contract_is_unchanged` pins the bytes that
+//! `oxy-workspace-runtime`'s `both_missing_rejections_answer_the_same_503`
+//! compared between the two copies until then.
 
 use super::*;
 
@@ -78,4 +79,68 @@ fn rejection_needs_recompile_carries_workspace_header() {
         .get("x-oxy-needs-recompile")
         .expect("NeedsRecompile rejection must set the header");
     assert_eq!(header.to_str().unwrap(), workspace_id.to_string());
+}
+
+/// The whole response, both flavours, as literals: status, every header and
+/// the JSON body. Until domain S7-5 the contract existed twice and a test
+/// compared the copies; with one copy left, the frontend's side of it is
+/// written out here, so an edit to the body or a header fails a test.
+#[tokio::test]
+async fn contract_is_unchanged() {
+    async fn parts(response: Response) -> (StatusCode, Vec<(String, String)>, serde_json::Value) {
+        let (head, body) = response.into_parts();
+        let mut headers: Vec<(String, String)> = head
+            .headers
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or_default().to_string()))
+            .collect();
+        headers.sort();
+        let body = axum::body::to_bytes(body, usize::MAX).await.expect("body");
+        let body = serde_json::from_slice(&body).expect("a JSON body");
+        (head.status, headers, body)
+    }
+    let header = |k: &str, v: &str| (k.to_string(), v.to_string());
+
+    let workspace_id = Uuid::new_v4();
+    let (status, headers, body) = parts(
+        WorkspaceManagerMissing {
+            needs_recompile: Some(workspace_id),
+        }
+        .into_response(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        headers,
+        vec![
+            header("content-type", "application/json"),
+            header("retry-after", "5"),
+            header("x-oxy-needs-recompile", &workspace_id.to_string()),
+            header("x-oxy-unavailable", "workspace-materializing"),
+        ]
+    );
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "error": "Workspace has no current compiled revision on this replica. A compile has been enqueued; please retry shortly.",
+            "workspace_id": workspace_id,
+            "needs_recompile": true,
+        })
+    );
+
+    let (status, headers, body) = parts(
+        WorkspaceManagerMissing {
+            needs_recompile: None,
+        }
+        .into_response(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(headers, vec![header("content-type", "application/json")]);
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "error": "Workspace configuration is not available. Check that the workspace path is accessible and config.yml is valid."
+        })
+    );
 }

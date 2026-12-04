@@ -120,16 +120,13 @@ t1 = [
 # T2 domains: never depend on another domain; a domain calls another through
 # its driver port (contracts-*, T0 since domain T0) or a queued task (no event bus). A domain's
 # own driven ports live in its `ports` module.
-# oxy sits here since depth G6: it is the config adapter (the loader behind the
-# `oxy-config` ports, plus the workspace extractors), so inner tiers take the
-# ports from oxy-config and only oxy-server or a surface names `oxy`.
 # oxy-feature-flags sits here since domain K7 (2026-12-01): it is the flag
 # store's adapter behind the kernel's `FeatureFlags` port
 # (`oxy_shared::feature_flags`), so a domain reads flags through the port and
 # only oxy-server (which wires it) and a surface name the crate.
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation",
-  "oxy", "oxy-app-core", "oxy-cameras",
+  "oxy-app-core", "oxy-cameras",
   "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
   "oxy-previews", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",
@@ -167,6 +164,14 @@ t3 = [
   # through its own port, whose one adapter is oxy-server's
   # (`crates/server/src/surface_contexts/`).
   "oxy-workspace-runtime",
+  # oxy sits here since domain S7-5 (2026-12-04; T2 from depth G6): it is the
+  # config adapter, the loader behind the `oxy-config` ports, and no domain.
+  # S7-3 moved every surface onto the ports (the workspace-manager extractors
+  # are oxy-workspace-request's), so only oxy-server names it, and the move
+  # deleted its last three `# S7` `[domain_edges]` lines. At T3 the tiers no
+  # longer refuse it a T2 domain core; rule `config-adapter-names-no-domain`
+  # does.
+  "oxy",
   "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
   "oxy-api-admin", "oxy-api-airway", "oxy-api-automations", "oxy-commands",
   # oxy-api-custom-apps-agent sits here since domain CA3 (2026-12-02): the
@@ -244,13 +249,12 @@ allowed = [
 # (2026-12-02) deleted 18 by re-tiering the contracts to T0 (the `# T0` lines,
 # and three each of S2, S3 and S7's), 52 -> 34. Domain S3-7 (2026-12-04)
 # deleted the last seven S3 lines by re-tiering oxy-workspace-runtime to T3,
-# 12 -> 5, and domain D the `oxy-previews -> airhouse` line, 5 -> 4.
+# 12 -> 5, and domain D the `oxy-previews -> airhouse` line, 5 -> 4. Domain
+# S7-5 (2026-12-04) deleted the last three S7 lines by re-tiering `oxy` to T3,
+# 4 -> 1.
 from = "t2"
 to = "t1"
 allowed = [
-  "oxy -> oxy-compile",                         # S7
-  "oxy -> oxy-git",                             # S7
-  "oxy -> oxy-platform",                        # S7
   "oxy-app-core -> oxy-auth",                   # S2
 ]
 
@@ -384,12 +388,14 @@ contracts-authz = ["axum"]
 # everything may depend on it.
 platform = ["oxy", "oxy-config", "oxy-shared"]
 
-# There is no name rule for `oxy` any more (the old
+# There is no name rule for who may name `oxy` any more (the old
 # "one-upward-dependency" rule, retired in depth G6, user decision 2026-12-01).
-# It sits at T2, so the tiers already refuse it to agentic core (T0), runtime
-# and infrastructure (T1), and the sibling domains (T2, sideways). (`oxy-project`,
-# which sat beside it, was deleted in domain S7-1.) The one exception is the
-# workspace runtime, T3 since domain S3-7: `workspace-runtime-names-no-oxy`.
+# It sits at T3 since domain S7-5, so the tiers refuse it to every crate but
+# oxy-server: the kernel, infrastructure and the domains point up to it, and the
+# other T3 crates (the surfaces, the composition, the transport, the workspace
+# runtime) sideways. (`oxy-project`, which sat beside it, was deleted in domain
+# S7-1.) The rule that goes the other way, `config-adapter-names-no-domain`,
+# holds what `oxy` itself may name.
 
 # The pure FSM framework. Zero agentic dependencies, by design.
 agentic_core = ["agentic-core"]
@@ -420,9 +426,27 @@ agentic_transport = ["agentic-http"]
 airlayer_owner = ["oxy-airlayer-compat"]
 
 # The workspace runtime, alone (rule workspace-runtime-names-no-oxy). From
-# depth G6 the tiers refused it `oxy` (both T2); since domain S3-7 it is T3,
-# where `oxy` (T2) is legal, so this rule holds that line instead.
+# depth G6 the tiers refused it `oxy` (both T2); from domain S3-7 it was T3,
+# where `oxy` (T2) was legal, so this rule held that line. Since domain S7-5
+# both are T3 and the tiers refuse it again (sideways); the rule stays as the
+# named reason.
 workspace_runtime = ["oxy-workspace-runtime"]
+
+# The config adapter, alone (rule config-adapter-names-no-domain).
+config_adapter = ["oxy"]
+
+# Every T2 crate, the domain cores. The checker's self-test asserts this equals
+# the `t2` tier above, so a crate added to one and not the other fails it: the
+# rule below cannot fail open on a new domain.
+domain_cores = [
+  "agentic-airway", "agentic-analytics", "agentic-automation",
+  "oxy-app-core", "oxy-cameras",
+  "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
+  "oxy-previews", "oxy-route-catalog", "oxy-server-authz",
+  "oxy-slack", "oxy-tenancy", "oxy-usage-report",
+  "oxy-workspace-health",
+  "oxy-world-model",
+]
 
 [[rules]]
 name = "platform-never-agentic"
@@ -472,3 +496,9 @@ name = "workspace-runtime-names-no-oxy"
 from = "workspace_runtime"
 forbid_crates = ["oxy"]
 why = "The workspace runtime reads a workspace through the oxy_config::workspace_source ports and opens one through the host's WorkspaceOpener (depth G5b); oxy, the adapter behind those ports, is a dev-dependency for its tests only (crates/workspace-runtime/CLAUDE.md)."
+
+[[rules]]
+name = "config-adapter-names-no-domain"
+from = "config_adapter"
+forbid = ["domain_cores"]
+why = "oxy is the config adapter: it implements the oxy-config ports over its loader, on the kernel and infrastructure only. A T3 adapter may name its own domain's core and no other (backend-architecture.md, 'Where a crate lives'); the config domain's core is oxy-config (T0), so oxy names no T2 crate. From depth G6 the tiers held this (oxy and the domains were both T2); since domain S7-5 oxy is T3, where a T2 crate is legal, so this rule holds it."

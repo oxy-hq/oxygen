@@ -114,9 +114,11 @@ They never see `oxy::*` types.
 - **Production adapters live here.** This is the only crate that implements
   the agentic port traits over a served workspace (read through the
   `oxy_config::workspace_source` ports; never add `oxy` back as a normal
-  dependency. From depth G6 the tier check refused it (both were T2); since
-  S3-7 a T3 crate may name `oxy`, so the `workspace-runtime-names-no-oxy`
-  rule in `scripts/ci/crate-layers.toml` holds the line instead)
+  dependency. From depth G6 the tier check refused it (both were T2); from
+  S3-7 a T3 crate could name `oxy` (T2), so the `workspace-runtime-names-no-oxy`
+  rule in `scripts/ci/crate-layers.toml` held the line; since S7-5 `oxy` is T3
+  too and the tiers refuse it again (sideways), with the rule kept as the
+  named reason)
   (`ProjectContext`, `WorkspaceContext`, `ThreadOwnerLookup`,
   `MetricTreeRunner`). Do not add adapters in other crates. The one exception
   is the compile worker's: `OxyCompileDispatcher`, its factory and

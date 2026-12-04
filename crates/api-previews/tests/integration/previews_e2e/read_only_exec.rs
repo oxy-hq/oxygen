@@ -23,7 +23,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -77,7 +77,7 @@ async fn sql_execute(
     ),
 > {
     oxy_workspace_runtime::sql_http::execute_sql_response(
-        &workspace_manager,
+        workspace_manager.as_ref(),
         user.id,
         role,
         &payload,

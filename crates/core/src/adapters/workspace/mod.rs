@@ -3,7 +3,8 @@ pub mod background;
 pub mod builder;
 /// `CompiledDefinitions` for the bare `ConfigManager` (domain S7-3b(ii)).
 mod config_definitions;
-/// The workspace-manager extractors and their rejection (depth G4b).
+/// The workspace-manager publisher (the extractors are
+/// `oxy_workspace_request::workspace_manager`'s since domain S7-5).
 pub mod extract;
 pub mod manager;
 /// The workspace ports' implementations (depth G4a).

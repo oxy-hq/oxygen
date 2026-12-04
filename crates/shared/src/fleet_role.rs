@@ -29,8 +29,8 @@ use std::sync::OnceLock;
 ///
 /// `oxy_server::router::IdeState` implements it and `FleetState` does not, so an
 /// extractor that reaches for the working copy (`WorkspaceManagerWorkingCopy`,
-/// in `oxy::adapters::workspace::extract` and, since domain S7-3a, its port
-/// twin in `oxy_workspace_request::workspace_manager`) is implemented for `S: IdeRouterState` and a
+/// in `oxy_workspace_request::workspace_manager` since domain S7-3a, and the
+/// only one since S7-5 deleted oxy's twin) is implemented for `S: IdeRouterState` and a
 /// handler that asks for one cannot be mounted on a fleet route: the router does
 /// not compile. A marker trait rather than a generic `IdeState<S>` wrapper,
 /// because the wrapper would make `oxy-server`'s `FromRef` impls for its
@@ -46,12 +46,12 @@ pub trait IdeRouterState {}
 
 /// Marker inserted by the workspace middleware when a serve replica
 /// refuses to fall through to FS. The workspace-manager extractors
-/// (`oxy::adapters::workspace::extract`, and
-/// `oxy_workspace_request::workspace_manager`) promote it to a structured rejection
+/// (`oxy_workspace_request::workspace_manager`; `oxy`'s, until domain S7-5)
+/// promote it to a structured rejection
 /// so handlers don't have to know about role-aware short-circuiting.
 ///
 /// Kernel vocabulary since depth G4b (wave G): `oxy-workspace-runtime`'s
-/// middleware inserts it and `oxy`'s extractors read it, so it lives below
+/// middleware inserts it and the extractors read it, so it lives below
 /// both. It was a private type of the middleware's module before.
 #[derive(Clone)]
 pub struct NeedsRecompileMarker {
