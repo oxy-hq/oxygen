@@ -182,7 +182,8 @@ impl ProjectionExec {
             ports,
         } = self;
         let handle = tokio::runtime::Handle::current();
-        let connect = crate::connector::ConnectPolicy::new(crate::write_hold::active(), ports);
+        let connect =
+            crate::connector::ConnectPolicy::new(agentic_connector::write_hold::active(), ports);
         let preagg = RunnerPreagg {
             cache: preagg_cache,
             renewal_threshold_secs: preagg_renewal_threshold_secs,

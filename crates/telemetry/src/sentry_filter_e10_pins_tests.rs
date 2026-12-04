@@ -9,6 +9,11 @@
 //! kept, and not the data plane. The holding connector forwards SQL, but no
 //! data-plane prefix names its module at either path, so the move changes
 //! nothing in either direction.
+//!
+//! Domain S3-7 (CA-b) moved the write hold and the classifier on, into
+//! `agentic_connector`, where they are the data plane:
+//! `sentry_filter_s3_cab_pins_tests` pins the new paths. The pins below keep
+//! the E10 paths as they classified.
 
 use tracing::Level;
 

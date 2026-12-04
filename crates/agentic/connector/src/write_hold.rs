@@ -46,8 +46,8 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use agentic_connector::{DatabaseConnector, SqlDialect};
-use agentic_runtime::step_review::HttpReview;
+use crate::{DatabaseConnector, SqlDialect};
+use agentic_core::step_review::HttpReview;
 use async_trait::async_trait;
 use futures::future::Either;
 use oxy_shared::custom_app_environment::AppEnvironment;
@@ -227,7 +227,7 @@ pub fn current() -> Option<HoldScope> {
 /// connector still refuses, but with no sink, so a statement it holds there is
 /// not listed — capture the hold and use [`hold_in`] to keep the sink.
 /// `session` is what the database's configured type calls for
-/// ([`Session::of`]).
+/// (the workspace runtime's `hold_session::session_of`).
 pub fn hold_if(
     held: bool,
     conn: Arc<dyn DatabaseConnector>,

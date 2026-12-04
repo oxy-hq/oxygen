@@ -472,7 +472,7 @@ async fn run_baseline_query(
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
     let connect = oxy_workspace_runtime::connector::ConnectPolicy::new(
-        oxy_workspace_runtime::write_hold::active(),
+        agentic_connector::write_hold::active(),
         boundary.proj_ctx.runtime_host().connect_ports(),
     );
     // This surface pins the layer to the compile-boundary tempdir and carries

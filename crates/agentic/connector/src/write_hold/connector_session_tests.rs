@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
+use crate::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
 use agentic_core::result::TypedRowStream;
 use async_trait::async_trait;
 use uuid::Uuid;
@@ -226,15 +226,11 @@ async fn a_stacked_set_that_fails_is_noted_once() {
     assert_eq!(*notes.0.lock().unwrap(), vec!["READ_ONLY_SESSION"]);
 }
 
-/// Redshift reports the Postgres dialect; told apart by its configured type,
+/// Redshift reports the Postgres dialect; told apart by its configured type
+/// (the workspace runtime's `hold_session::session_for_type`, pinned there),
 /// it gets no `SET` and the connector's own paths, as before.
 #[tokio::test]
 async fn redshift_gets_no_session_set() {
-    let redshift: oxy::config::model::DatabaseType =
-        serde_yaml::from_str("type: redshift\nhost: h\nuser: u\ndatabase: d\n")
-            .expect("a redshift database type");
-    assert_eq!(Session::for_type(&redshift), Session::ClassifierOnly);
-
     let inner = Pg::new(SetAnswer::Accepted);
     let conn = HoldingConnector::new(inner.clone(), "rs").with_session(Session::ClassifierOnly);
     conn.execute_query("SELECT 1", 10).await.expect("a read");

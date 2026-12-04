@@ -32,8 +32,7 @@ use uuid::Uuid;
 use crate::connector::ConnectPolicy;
 // A blocking thread is off the request's task, so the hold rides in `connect`.
 use crate::preagg_context::RollupFreshness;
-use crate::write_hold::connector::Session;
-use crate::write_hold::hold_if;
+use agentic_connector::write_hold::hold_if;
 use oxy_airlayer_compat::metric_tree_runner::OPPORTUNITY_MIN_SUPPORT;
 use oxy_airlayer_compat::metric_tree_series::{build_time_series_query_request, trim_to_window};
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
@@ -101,7 +100,7 @@ impl OxyMetricTreeRunner {
             default_timezone: tokio::sync::OnceCell::new(),
             scan_root: ScanRoot::WorkingCopy,
             engine_cache: None,
-            connect: ConnectPolicy::new(crate::write_hold::active(), ports),
+            connect: ConnectPolicy::new(agentic_connector::write_hold::active(), ports),
         }
     }
 
@@ -907,7 +906,7 @@ pub fn build_query_executor(
                     Some(role.clone()),
                 ))
                 .map(|conn| {
-                    let session = Session::of(&*workspace_manager, &database);
+                    let session = crate::hold_session::session_of(&*workspace_manager, &database);
                     hold_if(connect.holds_writes, conn, &database, session)
                 })
                 .map_err(|e| EngineError::QueryError(e.to_string()))?;
@@ -928,7 +927,9 @@ pub fn build_query_executor(
         let exec_ms = exec_start.elapsed().as_millis() as u64;
         let decode_start = std::time::Instant::now();
         let rows = handle
-            .block_on(crate::typed_stream::typed_stream_to_json_array(stream))
+            .block_on(agentic_connector::typed_rows::typed_stream_to_json_array(
+                stream,
+            ))
             .map_err(|e| EngineError::QueryError(format!("{e:?}")))?;
         let decode_ms = decode_start.elapsed().as_millis() as u64;
         let row_count = rows.len();
@@ -1115,7 +1116,7 @@ pub fn build_drill_query_executor(
                     Some(role.clone()),
                 ))
                 .map(|conn| {
-                    let session = Session::of(&*workspace_manager, &database);
+                    let session = crate::hold_session::session_of(&*workspace_manager, &database);
                     hold_if(connect.holds_writes, conn, &database, session)
                 })
                 .map_err(|e| EngineError::QueryError(e.to_string()))?;
@@ -1136,7 +1137,9 @@ pub fn build_drill_query_executor(
         let exec_ms = exec_start.elapsed().as_millis() as u64;
         let decode_start = std::time::Instant::now();
         let rows = handle
-            .block_on(crate::typed_stream::typed_stream_to_json_array(stream))
+            .block_on(agentic_connector::typed_rows::typed_stream_to_json_array(
+                stream,
+            ))
             .map_err(|e| EngineError::QueryError(format!("{e:?}")))?;
         let decode_ms = decode_start.elapsed().as_millis() as u64;
         let row_count = rows.len();

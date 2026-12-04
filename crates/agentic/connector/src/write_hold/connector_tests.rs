@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{
+use crate::{
     ArrowCapable, ArrowQueryStream, AsArrowConnector, ConnectorError, DatabaseConnector,
     ExecutionResult, SqlDialect, SqlTransaction,
 };
@@ -267,7 +267,7 @@ async fn introspect_schema_passes_the_inner_error_through() {
         async fn execute_query_full(&self, _: &str) -> Result<TypedRowStream, ConnectorError> {
             Err(recorded())
         }
-        fn introspect_schema(&self) -> Result<agentic_connector::SchemaInfo, ConnectorError> {
+        fn introspect_schema(&self) -> Result<crate::SchemaInfo, ConnectorError> {
             Err(ConnectorError::ConnectionError(
                 "schema not prepared".into(),
             ))
@@ -318,7 +318,7 @@ fn arrow_escape_hatch_is_closed() {
 fn every_sql_accepting_method_is_guarded() {
     let trait_src = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../agentic/core/src/connector.rs"
+        "/../core/src/connector.rs"
     ))
     .expect("agentic-core source is readable from the workspace");
     let trait_body = block_after(&trait_src, "pub trait DatabaseConnector");

@@ -17,9 +17,9 @@ use oxy_config::model::DatabaseType;
 
 use super::airhouse_writes::{PreviewAirhouse, Step};
 use super::{PreviewPlatformContext, airhouse, names};
-use crate::sql_kind::{StatementKind, classify, first_non_read, is_all_read};
 use crate::string_literal::string_literal_of;
-use crate::write_hold::connector::{HoldingConnector, Session};
+use agentic_connector::sql_kind::{StatementKind, classify, first_non_read, is_all_read};
+use agentic_connector::write_hold::connector::HoldingConnector;
 
 impl PreviewPlatformContext {
     /// The connector for `name` (scoped to this run or unscoped), built once
@@ -40,7 +40,7 @@ impl PreviewPlatformContext {
                 return Ok(airhouse.connector());
             }
             let inner = self.pinned(self.raw_connector(&name)).await?;
-            let session = Session::for_type(&self.database_type(&name)?);
+            let session = crate::hold_session::session_for_type(&self.database_type(&name)?);
             Ok(
                 Arc::new(HoldingConnector::new(inner, name.clone()).with_session(session))
                     as Arc<dyn DatabaseConnector>,

@@ -21,7 +21,19 @@ pub mod connector;
 pub mod join_keys;
 /// The local-directory DuckDB pool port (depth G5b).
 pub mod local_duckdb;
+/// The read/write statement classifier the write hold and the custom-app
+/// destination policies share (domain S3-7: out of the workspace runtime).
+#[cfg(feature = "write-hold")]
+pub mod sql_kind;
 pub mod telemetry;
+/// A typed row stream collected into JSON rows (domain S3-7: out of the
+/// workspace runtime's `typed_stream`).
+#[cfg(feature = "json-rows")]
+pub mod typed_rows;
+/// The request-scoped write hold of a workspace preview and a staging agent
+/// ask, and its holding connector (domain S3-7: out of the workspace runtime).
+#[cfg(feature = "write-hold")]
+pub mod write_hold;
 /// In the kernel since domain wave R3 (`config` and `project` since R5);
 /// re-exported at their old paths.
 pub use agentic_core::connector::{config, project, provider, string_literal, transaction};

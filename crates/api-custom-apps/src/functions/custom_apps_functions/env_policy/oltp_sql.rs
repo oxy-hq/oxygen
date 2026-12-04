@@ -6,7 +6,7 @@
 //! lift it (`SET TRANSACTION READ WRITE` as the first statement, before a
 //! snapshot exists) — both reproduced against Postgres in the Phase 3 review.
 //! So every statement is classified first, with the previews classifier
-//! (`oxy_workspace_runtime::sql_kind::classify`, Postgres dialect), and only a single
+//! (`agentic_connector::sql_kind::classify`, Postgres dialect), and only a single
 //! `Read` is sent. Transaction control, session statements, `DO`, `CALL`,
 //! `COPY`, `LOCK`, `LISTEN`/`NOTIFY`, several statements in one string, and
 //! SQL that does not parse are all held.
@@ -33,7 +33,7 @@ use agentic_connector::SqlDialect;
 use sqlparser::dialect::{Dialect, PostgreSqlDialect};
 use sqlparser::tokenizer::{Token, Tokenizer};
 
-use oxy_workspace_runtime::sql_kind::{StatementKind, classify};
+use agentic_connector::sql_kind::{StatementKind, classify};
 
 /// A statement held rather than sent. `verb` and `table` go in the held row
 /// (identifiers only); `why` finishes the error the function sees.

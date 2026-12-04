@@ -40,9 +40,9 @@
 
 use std::ops::ControlFlow;
 
-use agentic_connector::SqlDialect;
-use airhouse::sql_parse::with_parsed;
-use airhouse::sql_rules::is_read_only;
+use crate::SqlDialect;
+use oxy_sql_rules::sql_parse::with_parsed;
+use oxy_sql_rules::sql_rules::is_read_only;
 use sqlparser::ast::{
     CopySource, Delete, Expr, FromTable, ObjectName, Query, SetExpr, Statement, TableFactor,
     TableObject, Visit, Visitor,

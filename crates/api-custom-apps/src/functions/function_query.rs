@@ -14,10 +14,10 @@
 
 use std::sync::Arc;
 
+use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use agentic_connector::{ConnectorError, DatabaseConnector};
 use oxy_app_core::function_seam::{FunctionProjectContext, FunctionQueryExecutor};
 use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
-use oxy_workspace_runtime::typed_stream::typed_stream_to_json_objects;
 use serde_json::Value as JsonValue;
 use uuid::Uuid;
 

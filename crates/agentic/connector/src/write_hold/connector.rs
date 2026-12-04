@@ -34,13 +34,12 @@
 
 use std::sync::Arc;
 
-use agentic_connector::{
+use crate::{
     ArrowCapable, AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult,
     QueryFailedDetails, SchemaInfo, SqlDialect, SqlTransaction, StringLiteral,
 };
 use agentic_core::result::{TypedRowStream, TypedValue};
 use async_trait::async_trait;
-use oxy_config::model::DatabaseType;
 use tokio::sync::{Mutex, MutexGuard};
 
 use super::{HeldSink, HeldStatement, HoldScope};
@@ -56,25 +55,6 @@ pub enum Session {
     /// Postgres dialect through the same connector but is not known to accept
     /// the `SET` — refusing it would hold every read.
     ClassifierOnly,
-}
-
-impl Session {
-    /// The session for a database of `database_type`.
-    pub fn for_type(database_type: &DatabaseType) -> Self {
-        match database_type {
-            DatabaseType::Redshift(_) => Self::ClassifierOnly,
-            _ => Self::ReadOnly,
-        }
-    }
-
-    /// The session for `database` in `config`; [`Session::ReadOnly`] when it
-    /// does not resolve (a non-Postgres connector ignores it).
-    pub fn of(config: &dyn oxy_config::workspace_source::WorkspaceConfig, database: &str) -> Self {
-        config
-            .resolve_database(database)
-            .map(|db| Self::for_type(&db.database_type))
-            .unwrap_or_default()
-    }
 }
 
 /// Held by an admitted call from its session `SET` until its forwarded call
@@ -353,10 +333,7 @@ impl DatabaseConnector for HoldingConnector {
     async fn execute_statement_tagged(&self, sql: &str, tag: &str) -> Result<(), ConnectorError> {
         let _turn = self.admit(sql).await?;
         if self.is_postgres() {
-            let tagged = agentic_connector::with_trailing_comment(
-                agentic_connector::normalize_sql(sql),
-                tag,
-            );
+            let tagged = crate::with_trailing_comment(crate::normalize_sql(sql), tag);
             return self.inner.execute_query_full(&tagged).await.map(|_| ());
         }
         self.inner.execute_statement_tagged(sql, tag).await

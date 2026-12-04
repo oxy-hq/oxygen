@@ -31,7 +31,7 @@
 //!
 //! **Known limits.** Redshift is built on the same connector and reports the
 //! Postgres dialect, so it is told apart by its configured database type
-//! (`connector::Session::for_type`) and gets no `SET` and no rerouted sample: there
+//! (the workspace runtime's `hold_session::session_for_type`) and gets no `SET` and no rerouted sample: there
 //! the classifier is the whole guard, as before, and `SELECT my_proc()` can
 //! still write through a function. The guarantee also covers only statements
 //! sent through the holding connector; anything holding the inner connector
@@ -47,9 +47,7 @@
 
 use std::collections::HashSet;
 
-use agentic_connector::{
-    ColumnStats, ConnectorError, DatabaseConnector, ExecutionResult, ResultSummary,
-};
+use crate::{ColumnStats, ConnectorError, DatabaseConnector, ExecutionResult, ResultSummary};
 use agentic_core::result::{
     CellValue, QueryResult, QueryRow, TypedDataType, TypedValue, truncation_flag_set,
 };
@@ -359,8 +357,8 @@ mod tests {
 
     #[async_trait::async_trait]
     impl DatabaseConnector for Full {
-        fn dialect(&self) -> agentic_connector::SqlDialect {
-            agentic_connector::SqlDialect::Postgres
+        fn dialect(&self) -> crate::SqlDialect {
+            crate::SqlDialect::Postgres
         }
         async fn execute_query(&self, _: &str, _: u64) -> Result<ExecutionResult, ConnectorError> {
             panic!("the sampler must not use the temp-table path")

@@ -10,6 +10,7 @@
 use std::path::Path as FsPath;
 use std::sync::Arc;
 
+use agentic_connector::write_hold::{HoldScope, scope_if};
 use axum::http::{HeaderMap, HeaderValue};
 use entity::users::UserStatus;
 use entity::{apps, audit_events};
@@ -17,7 +18,6 @@ use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_workspace_runtime::custom_apps_gates::build_project_context;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::write_hold::{HoldScope, scope_if};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::Value;
 use uuid::Uuid;

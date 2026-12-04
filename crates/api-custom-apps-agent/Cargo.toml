@@ -44,7 +44,7 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
-agentic-connector = { workspace = true }
+agentic-connector = { workspace = true, features = ["write-hold", "json-rows"] } # the write hold, its classifier, the JSON row sinks
 agentic-core = { workspace = true }
 agentic-automation = { workspace = true }
 # The agentic driver ports (depth agentic-4 B3, in `agentic-runtime` since

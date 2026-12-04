@@ -124,9 +124,12 @@
 //! only this crate and the `api-*` surfaces above it use, so that E11 can cut
 //! this crate's `oxy-app-core` dependency:
 //!
-//! - [`write_hold`]: the request-scoped write hold of a workspace preview and a
+//! - `write_hold`: the request-scoped write hold of a workspace preview and a
 //!   staging custom app, and the connector backstop that enforces it.
-//! - [`sql_kind`]: the read/write classifier both halves of the hold share.
+//! - `sql_kind`: the read/write classifier both halves of the hold share.
+//!
+//! (Both went on to `agentic_connector` in domain S3-7, CA-b; what stays here
+//! is [`hold_session`], the session a configured database's type calls for.)
 //! - [`preagg_context`]: the rollup short-circuit a semantic compile takes.
 
 pub mod airhouse_pool;
@@ -134,6 +137,7 @@ pub mod app_airhouse;
 pub mod connector;
 pub mod custom_apps_gates;
 pub mod driver_ctx;
+pub mod hold_session;
 pub mod metric_sink;
 pub mod metric_tree_exec;
 pub mod metric_tree_runner;
@@ -154,7 +158,6 @@ pub mod scan_source;
 pub mod semantic_boundary;
 pub mod sql_exec;
 pub mod sql_http;
-pub mod sql_kind;
 pub mod string_literal;
 #[cfg(test)]
 mod test_airhouse;
@@ -163,7 +166,6 @@ mod test_support;
 pub mod thread_owner;
 pub mod typed_stream;
 pub mod workspace_cache;
-pub mod write_hold;
 
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]

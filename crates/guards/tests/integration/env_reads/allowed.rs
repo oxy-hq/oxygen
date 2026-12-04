@@ -845,7 +845,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_PREVIEW_SQL_CORPUS",
-        "crates/workspace-runtime/src/sql_kind_corpus.rs",
+        "crates/agentic/connector/src/sql_kind_corpus.rs",
         "test-only module (`#[cfg(test)] #[path]` in sql_kind.rs): a hand-run corpus",
     ),
     (

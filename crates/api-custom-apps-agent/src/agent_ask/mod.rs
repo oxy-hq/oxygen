@@ -45,9 +45,9 @@ use uuid::Uuid;
 use crate::CustomAppsAgentState;
 use crate::agent_ask_staging::{ask_scope, thread_source};
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
+use agentic_connector::write_hold::scope_if;
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
-use oxy_workspace_runtime::write_hold::scope_if;
 
 /// Who an ask runs as when its request is not the one driving it, and the
 /// resolver recovery drives every root through. Up from the workspace runtime

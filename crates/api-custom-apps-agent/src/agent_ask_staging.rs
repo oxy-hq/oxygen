@@ -53,9 +53,9 @@ use oxy_custom_apps::thread_source::{
 };
 use oxy_custom_apps::write_record::{WriteRecord, plane_for_dialect};
 
+use agentic_connector::sql_kind::StatementKind;
+use agentic_connector::write_hold::{HeldSink, HeldStatement, HoldScope};
 use oxy_host_dispatch::custom_app_env_request::{environment_refused, planes_unreadable};
-use oxy_workspace_runtime::sql_kind::StatementKind;
-use oxy_workspace_runtime::write_hold::{HeldSink, HeldStatement, HoldScope};
 /// `oxy_custom_apps::workspace_actions::non_production_app`, asked of
 /// `user`'s caller: the user with their credential, built here as the domain
 /// built it before it took a caller (`Caller::from_user`).

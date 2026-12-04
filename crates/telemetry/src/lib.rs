@@ -169,6 +169,10 @@ mod sentry_filter_r5_no_log_guard_tests;
 // the data plane. Kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]
 mod sentry_filter_v3b_pins_tests;
+// Domain S3-7 CA-b: the write hold, the statement classifier and the JSON row
+// sinks, into `agentic_connector`, where their Sentry Logs are shaped.
+#[cfg(test)]
+mod sentry_filter_s3_cab_pins_tests;
 
 // Sentry pins for depth agentic-4 A1's move (the platform handle out of
 // `agentic_pipeline::platform` into `agentic_ports::platform`, since dissolved

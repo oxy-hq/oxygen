@@ -53,7 +53,7 @@ impl WorkspaceMetricExecutorsAdapter {
     /// This request's connect policy: its preview write hold, read on the
     /// request's task, and the ports.
     fn connect_now(&self) -> ConnectPolicy {
-        ConnectPolicy::new(oxy_workspace_runtime::write_hold::active(), self.ports)
+        ConnectPolicy::new(agentic_connector::write_hold::active(), self.ports)
     }
 }
 

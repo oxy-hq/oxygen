@@ -82,6 +82,8 @@ agentic-connector = { workspace = true, features = [
     "bigquery",
     "mysql",
     "domo",
+    "write-hold",
+    "json-rows",
 ] }
 # `tenant`: the platform's own Airhouse clients (event log copy, table
 # tracker, change relay), straight from `airhouse::tenant` (they were reached

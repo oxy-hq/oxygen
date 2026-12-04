@@ -31,9 +31,8 @@ use uuid::Uuid;
 
 use crate::connector::ConnectPorts;
 
-use crate::typed_stream::{
-    EMPTY_RESULT_SENTINEL, typed_stream_to_json_array, typed_stream_to_parquet,
-};
+use crate::typed_stream::{EMPTY_RESULT_SENTINEL, typed_stream_to_parquet};
+use agentic_connector::typed_rows::typed_stream_to_json_array;
 
 #[derive(Serialize, Deserialize, Clone, Debug, ToSchema, Default)]
 #[serde(rename_all = "lowercase")]

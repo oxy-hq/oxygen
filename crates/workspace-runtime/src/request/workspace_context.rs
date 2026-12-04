@@ -252,11 +252,11 @@ pub async fn workspace_middleware(
         // rules hold for everything the handler calls (no rollups, partitioned
         // result caches) — the same scope a custom-app draft build reads in.
         // Inside it, the preview-request scope: whatever the handler runs holds
-        // its writes (`crate::write_hold`), whatever route it came in on.
+        // its writes (`agentic_connector::write_hold`), whatever route it came in on.
         Some(revision_id) => {
             oxy_shared::pin_scope::with_staging_pin(
                 Some(revision_id),
-                crate::write_hold::scope(serve),
+                agentic_connector::write_hold::scope(serve),
             )
             .await
         }

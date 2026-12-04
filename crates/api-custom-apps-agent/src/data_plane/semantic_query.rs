@@ -42,10 +42,10 @@ use uuid::Uuid;
 use super::query::{QueryResponse, json_objects_to_table};
 use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
+use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use oxy_shared::pin_scope::scope_for;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
 use oxy_workspace_runtime::result_cache;
-use oxy_workspace_runtime::typed_stream::typed_stream_to_json_objects;
 
 const MAX_ROWS: usize = 10_000;
 

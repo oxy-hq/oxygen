@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-use crate::write_hold::connector::HELD_CODE;
+use agentic_connector::write_hold::connector::HELD_CODE;
 use agentic_pipeline::platform::ProjectContext;
 use agentic_runtime::preview_names::scoped;
 use agentic_runtime::step_review::SqlReview;

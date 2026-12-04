@@ -12,7 +12,7 @@
 //! closes as interrupted, never one that starts again from the top.
 //!
 //! **A staging ask is driven here** ([`drive_here`]). Its platform holds every
-//! write inside the request's process (`oxy_workspace_runtime::write_hold`), and recovery
+//! write inside the request's process (`agentic_connector::write_hold`), and recovery
 //! retires a run carrying the preview stamp at its stamp check, before any
 //! executor. Moving it would mean rebuilding the hold on the driver.
 //!
@@ -42,8 +42,8 @@ use tracing::{error, warn};
 use uuid::Uuid;
 
 use super::{AskRequest, boxed, caller, err, err_with_hint, pipeline, task};
+use agentic_connector::write_hold::{HoldScope, scope_if};
 use oxy_custom_apps::gate::CustomAppContext;
-use oxy_workspace_runtime::write_hold::{HoldScope, scope_if};
 
 /// Queue a live ask: check its agent can start, then seed the run and its
 /// entry, through `analytics`. Returns the run id. Registers nothing in this

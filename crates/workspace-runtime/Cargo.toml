@@ -19,7 +19,9 @@ edition.workspace = true
 # `duckdb`: `agentic_connector::rollup`, the pre-aggregation reads the
 # metric-tree runner serves a rollup through (`preagg_context::rollup_source`;
 # out of agentic-semantic in domain R6).
-agentic-connector = { workspace = true, features = ["airhouse", "duckdb"] }
+# `write-hold` and `json-rows` (domain S3-7): the write hold, its classifier
+# and the JSON row sinks, down in agentic-connector.
+agentic-connector = { workspace = true, features = ["airhouse", "duckdb", "write-hold", "json-rows"] }
 # Also `project_ctx`'s `ResolvedModelInfo`, `LlmVendor` and `ModelResolver`
 # (`agentic_core::llm`, the LLM contract since domain R4): the project model it
 # resolves for the agents. It takes no `agentic-llm`, the providers.
@@ -36,10 +38,6 @@ agentic-runtime = { workspace = true }
 # (`preview_airhouse`). `preview-registry`: the shadow map a preview run
 # loads and records each step in (`preview_ctx::airhouse_writes`).
 airhouse = { workspace = true, features = ["admin", "preview-sql", "preview-registry"] }
-# `sql_kind` (depth E10, from `oxy-app-core`): the workspace-preview statement
-# classifier. The same sqlparser version as airhouse's `sql-rules` (in through
-# `preview-sql`), so both read one AST; `visitor` walks it.
-sqlparser = { workspace = true, features = ["visitor"] }
 # `metric_tree_runner`: the refresh-key cache the preagg short-circuit reads.
 # `SemanticWorkspace`, the semantic piece of `WorkspaceContext`.
 # `metric_sink`: the `AnalyticsMetricSink` port it fills (depth E6).

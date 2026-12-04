@@ -129,12 +129,12 @@ pub struct OxyProjectContext {
     /// someone is editing in the IDE right now and an uncommitted edit must
     /// never page the on-call about a promoted revision that is fine.
     semantic_scan_required: bool,
-    /// Built for a held request (`crate::write_hold`) — a workspace
+    /// Built for a held request (`agentic_connector::write_hold`) — a workspace
     /// preview, or a custom app's staging ask: every write it would make is
     /// held. Captured at construction, with the hold's app and sink, so a run
     /// driven on a spawned task keeps the answer the request had. See
     /// [`preview_hold`].
-    hold: Option<crate::write_hold::HoldScope>,
+    hold: Option<agentic_connector::write_hold::HoldScope>,
     /// Build each DuckDB directory connector's own database instead of
     /// cloning the process's cached one. See [`Self::with_own_directory_databases`].
     own_directory_databases: bool,
@@ -187,7 +187,7 @@ impl OxyProjectContext {
             db: None,
             semantic_scan: None,
             semantic_scan_required: false,
-            hold: crate::write_hold::current(),
+            hold: agentic_connector::write_hold::current(),
             own_directory_databases: false,
             revision_rebuilder: None,
             org_id: None,

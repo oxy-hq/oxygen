@@ -41,7 +41,7 @@ pub(crate) use pre_built::resolve_pre_built_airhouse;
 /// the fix. Every other database — remote warehouses, DuckDB with an S3 mirror,
 /// airhouse — never touches a file and works anywhere.
 ///
-/// Inside a workspace-preview request (`crate::write_hold`) the connector
+/// Inside a workspace-preview request (`agentic_connector::write_hold`) the connector
 /// is held: reads are sent, writes refused. A caller off the request's task
 /// that must hold too (the metric-tree runner's blocking threads) wraps with
 /// `write_hold::hold_if` itself.
@@ -57,9 +57,11 @@ pub async fn build_connector_for_db(
     ports: ConnectPorts,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let conn = build_unheld_connector(workspace_manager, db_name, subject, role, ports).await?;
-    let held = crate::write_hold::active();
-    let session = crate::write_hold::connector::Session::of(workspace_manager, db_name);
-    Ok(crate::write_hold::hold_if(held, conn, db_name, session))
+    let held = agentic_connector::write_hold::active();
+    let session = crate::hold_session::session_of(workspace_manager, db_name);
+    Ok(agentic_connector::write_hold::hold_if(
+        held, conn, db_name, session,
+    ))
 }
 
 /// Internal: bypasses the preview write hold; only `OxyProjectContext` may call.
