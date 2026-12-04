@@ -39,6 +39,7 @@ where
     // `admin::router()` supplies the `/admin` prefix at the mount.
     Router::new()
         .route("/airhouse", get(list_fleet))
+        .route("/airhouse/stats", get(stats))
         .route(
             "/workspaces/{workspace_id}/airhouse/provision",
             post(provision),
@@ -87,6 +88,16 @@ pub async fn list_fleet(
     let db = conn().await?;
     let scope = oxy_server_authz::staff::org_filter::scope_org_filter(&db, &user).await;
     inner::list_fleet(&user, scope.as_deref()).await
+}
+
+/// Filtered like [`list_fleet`]: a bounded operator gets their own orgs'
+/// tenants, and totals over those. Read-only, so nothing is audited.
+pub async fn stats(
+    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+) -> Result<Json<inner::AirhouseStats>, StatusCode> {
+    let db = conn().await?;
+    let scope = oxy_server_authz::staff::org_filter::scope_org_filter(&db, &user).await;
+    inner::stats(&user, scope.as_deref()).await
 }
 
 /// Audited, like every other staff mutation on this console.

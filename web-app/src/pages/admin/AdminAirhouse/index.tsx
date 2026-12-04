@@ -1,8 +1,10 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef } from "react";
+import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useAirhouseFleet } from "@/hooks/api/airhouse/useAdminAirhouse";
+import ROUTES from "@/libs/utils/routes";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminPageBar } from "../components/AdminPageBar";
 import { fleetSummary } from "./airhouseBrowserModel";
@@ -80,6 +82,13 @@ const AdminAirhouse = () => {
         }
         data-testid='admin-airhouse-bar'
       >
+        <Link
+          to={ROUTES.ADMIN.AIRHOUSE_STATS}
+          className='shrink-0 text-muted-foreground text-xs underline-offset-2 hover:text-foreground hover:underline'
+          data-testid='admin-airhouse-to-stats'
+        >
+          Storage and compaction stats
+        </Link>
         <div className='relative w-64 shrink-0'>
           <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
           <Input

@@ -139,6 +139,7 @@ const AdminCompiles = React.lazy(() => import("./pages/admin/AdminCompiles"));
 const AdminExplorer = React.lazy(() => import("./pages/admin/AdminExplorer"));
 const AdminAudit = React.lazy(() => import("./pages/admin/AdminAudit"));
 const AdminAirhouse = React.lazy(() => import("./pages/admin/AdminAirhouse"));
+const AdminAirhouseStats = React.lazy(() => import("./pages/admin/AdminAirhouseStats"));
 // Customer-apps admin surface (new-auth): per-org app admins + the
 // customer-apps registry (Add / Link / Sync / Publish). Lazy-loaded
 // alongside the rest of admin since most users never visit it.
@@ -673,6 +674,8 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
             <Route path='admin/explorer' element={<AdminExplorer />} />
             <Route path='admin/audit' element={<AdminAudit />} />
             <Route path='admin/airhouse' element={<AdminAirhouse />} />
+            {/* ROUTES.ADMIN.AIRHOUSE_STATS */}
+            <Route path='admin/airhouse/stats' element={<AdminAirhouseStats />} />
             {/* ROUTES.ADMIN.EXPLORER */}
             <Route path='admin/app-admins' element={<AdminAppAdmins />} />
             {/* ROUTES.ADMIN.TOKENS — every credential staff can mint or revoke, one

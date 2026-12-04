@@ -40,6 +40,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }   # oneshot, in the mount tests
+wiremock = { workspace = true }                     # a stand-in Airhouse for the stats read
 
 # One grouped integration binary, per the workspace rule: a new top-level
 # tests/*.rs adds a whole link to every full test run.

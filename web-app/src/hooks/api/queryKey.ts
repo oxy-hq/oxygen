@@ -444,7 +444,8 @@ const airhouseKeys = {
     [...airhouseKeys.all, "catalog-indexes", workspaceId] as const,
   // The admin console's fleet read. Separate root from the member-facing keys
   // above because it is a different resource — every workspace, not mine.
-  adminFleet: () => ["admin", "airhouse", "fleet"] as const
+  adminFleet: () => ["admin", "airhouse", "fleet"] as const,
+  adminStats: () => ["admin", "airhouse", "stats"] as const
 };
 
 const oltpKeys = {

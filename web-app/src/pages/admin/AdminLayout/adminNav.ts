@@ -10,6 +10,7 @@ import {
   AppWindowIcon,
   BinocularsIcon,
   BuildingsIcon,
+  ChartLineIcon,
   DatabaseIcon,
   FileTextIcon,
   FlagIcon,
@@ -121,6 +122,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: ROUTES.ADMIN.AIRWAY,
     label: "Airway",
     icon: GraphIcon,
+    capability: "operate_platform",
+    group: "health"
+  },
+  // What Airhouse reports about itself. Same capability as the warehouses list
+  // under Tenants: the server mounts both under `Action::PlatformAirhouse`.
+  {
+    to: ROUTES.ADMIN.AIRHOUSE_STATS,
+    label: "Airhouse stats",
+    icon: ChartLineIcon,
     capability: "operate_platform",
     group: "health"
   },

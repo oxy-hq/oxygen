@@ -222,6 +222,10 @@ describe("adminPageGroup", () => {
   it("places a page in the group its rail entry sits in", () => {
     expect(adminPageGroup(ROUTES.ADMIN.COMPILES)).toBe("health");
     expect(adminPageGroup(ROUTES.ADMIN.AIRHOUSE)).toBe("tenants");
+    // Under the warehouses list's path, and its own entry all the same.
+    expect(adminPageGroup(ROUTES.ADMIN.AIRHOUSE_STATS)).toBe("health");
+    expect(adminPageTitle(ROUTES.ADMIN.AIRHOUSE_STATS)).toBe("Airhouse stats");
+    expect(adminPageTitle(ROUTES.ADMIN.AIRHOUSE)).toBe("Airhouse warehouses");
     expect(adminPageGroup(ROUTES.ADMIN.OBSERVABILITY)).toBe("cost");
     expect(adminPageGroup(ROUTES.ADMIN.AUDIT)).toBe("access");
   });

@@ -10,6 +10,7 @@
 //! delegates. Their routes, as the
 //! console serves them:
 //!   - GET    /admin/airhouse
+//!   - GET    /admin/airhouse/stats
 //!   - POST   /admin/workspaces/{workspace_id}/airhouse/provision
 //!   - POST   /admin/workspaces/{workspace_id}/airhouse/rotate-sa
 //!   - GET    /admin/oltp

@@ -17,13 +17,19 @@ import { Footer } from "./components/Footer";
  * Whether a rail entry is the page you are on.
  *
  * Tenant entries carry a `?type=` query and share one pathname, so they match on the
- * active type; everything else matches by path prefix.
+ * active type; everything else matches by path prefix, and the longest match wins.
  */
 function isItemActive(to: string, pathname: string, tenantType: string): boolean {
   const [itemPath, itemQuery] = to.split("?");
   const itemType = itemQuery ? new URLSearchParams(itemQuery).get("type") : null;
   if (itemType) return pathname === ROUTES.ADMIN.TENANTS && tenantType === itemType;
-  return pathname.startsWith(itemPath);
+  if (!pathname.startsWith(itemPath)) return false;
+  // A page under another entry's path (`/admin/airhouse/stats`) is its own entry,
+  // not its parent's as well.
+  return !ADMIN_NAV.some((other) => {
+    const otherPath = other.to.split("?")[0];
+    return otherPath.length > itemPath.length && pathname.startsWith(otherPath);
+  });
 }
 
 const GROUP_KEYS = Object.keys(ADMIN_NAV_GROUPS) as (keyof typeof ADMIN_NAV_GROUPS)[];

@@ -36,6 +36,11 @@ use ::airhouse::entity::tenants::Entity as AirhouseTenants;
 mod rotate_sa;
 pub use rotate_sa::{RotatedSa, rotate_service_account};
 
+/// `GET /admin/airhouse/stats`: what Airhouse reports about itself (storage,
+/// file health, compaction, the data-plane pods), joined to workspaces.
+mod stats;
+pub use stats::{AirhouseStats, stats};
+
 /// Ceiling on one fleet read. Large enough that no real deployment notices,
 /// small enough that a runaway one cannot page the whole workspaces table into
 /// a JSON response.

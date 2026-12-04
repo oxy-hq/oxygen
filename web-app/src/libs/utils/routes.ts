@@ -145,6 +145,8 @@ const ROUTES = {
     /** Built-in apps: the catalog apps Oxy installs into every org. */
     CATALOG: "/admin/catalog",
     AIRHOUSE: "/admin/airhouse",
+    /** What Airhouse reports about itself: storage, compaction, writers, the pods. */
+    AIRHOUSE_STATS: "/admin/airhouse/stats",
     APP_ADMINS: "/admin/app-admins",
     /**
      * Every long-lived credential staff can mint or revoke — app publish tokens,

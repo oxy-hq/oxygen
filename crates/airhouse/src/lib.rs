@@ -80,6 +80,11 @@ pub mod provisioner;
 #[cfg(feature = "admin")]
 pub mod post_provision;
 
+/// Read-only client for the numbers Airhouse reports about itself: storage,
+/// file health and maintenance runs per tenant, and each process's counters.
+#[cfg(feature = "admin")]
+pub mod stats;
+
 /// The kernel `PlatformDb` port the broker and provisioner take, and the
 /// process-wide install their factories forward to.
 #[cfg(feature = "admin")]
