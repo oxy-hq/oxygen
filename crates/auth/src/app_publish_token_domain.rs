@@ -136,7 +136,7 @@ pub async fn resolve_app_publish_token(
             };
             touch_last_used(db, token.id).await;
             Ok(Some(ResolvedAppPublishToken {
-                user: AuthenticatedUser::from(user),
+                user: crate::user::authenticated_user_from_row(user),
                 token_id: token.id,
                 app_id: token.app_id,
                 machine_identity: None,

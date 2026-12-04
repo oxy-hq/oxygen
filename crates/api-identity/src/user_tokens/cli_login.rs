@@ -405,7 +405,10 @@ async fn redeemer(
         .await?
         .filter(|u| u.status == UserStatus::Active)
         .ok_or(TokenError::InvalidCode)?;
-    Ok(RequestActor::for_user(user.into(), headers))
+    Ok(RequestActor::for_user(
+        oxy_auth::authenticated_user_from_row(user),
+        headers,
+    ))
 }
 
 /// Retire the earlier login from this host and mint its successor, in one

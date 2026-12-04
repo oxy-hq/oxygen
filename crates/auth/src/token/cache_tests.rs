@@ -13,7 +13,7 @@ fn identity() -> Identity {
 }
 
 fn credential(token_id: Uuid) -> CredentialContext {
-    CredentialContext {
+    CredentialContext::from(crate::token::CredentialFields {
         token_id,
         kind: StoredKind::Personal,
         principal_user_id: Uuid::new_v4(),
@@ -29,7 +29,7 @@ fn credential(token_id: Uuid) -> CredentialContext {
         app_publish: Vec::new(),
         app_sandbox: Vec::new(),
         app_access: None,
-    }
+    })
 }
 
 #[test]

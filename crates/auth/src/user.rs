@@ -30,6 +30,21 @@ fn user_query_err(e: DbErr) -> OxyError {
     }
 }
 
+/// The user a `users` row is, as authentication hands it on: no credential,
+/// which reads as a session. The one conversion from a row. It lives here, not
+/// as a `From` impl beside [`AuthenticatedUser`], so that type names no entity
+/// model and can move to the kernel (Q1 P5).
+pub fn authenticated_user_from_row(user: users::Model) -> AuthenticatedUser {
+    AuthenticatedUser {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        picture: user.picture,
+        status: user.status,
+        credential: None,
+    }
+}
+
 pub struct UserService;
 
 impl UserService {
@@ -52,14 +67,14 @@ impl UserService {
                 .one(&connection)
                 .await
                 .map_err(user_query_err)?;
-            return Ok(user.map(|u| u.into()));
+            return Ok(user.map(authenticated_user_from_row));
         }
         let user = Users::find()
             .filter_by_email(&identity.email)
             .one(&connection)
             .await
             .map_err(user_query_err)?;
-        Ok(user.map(|u| u.into()))
+        Ok(user.map(authenticated_user_from_row))
     }
 
     pub async fn get_or_create_user(
@@ -78,7 +93,7 @@ impl UserService {
                 .one(&connection)
                 .await
                 .map_err(|e| OxyError::DBError(format!("Failed to query user: {e}")))?
-                .map(|u| u.into())
+                .map(authenticated_user_from_row)
                 .ok_or_else(|| {
                     OxyError::AuthenticationError(format!(
                         "token names user {user_id}, which does not exist"
@@ -93,7 +108,7 @@ impl UserService {
             .await
             .map_err(|e| OxyError::DBError(format!("Failed to query user: {e}")))?
         {
-            return Ok(existing_user.into());
+            return Ok(authenticated_user_from_row(existing_user));
         }
 
         // User not found, create new user.
@@ -120,7 +135,7 @@ impl UserService {
         match new_user.insert(&connection).await {
             Ok(user) => {
                 tracing::info!("Created new user: {:?} ({})", user.email, user.id);
-                Ok(user.into())
+                Ok(authenticated_user_from_row(user))
             }
             Err(e) if is_unique_violation(&e) => {
                 // Race condition: another request created the user concurrently.
@@ -130,7 +145,7 @@ impl UserService {
                     .one(&connection)
                     .await
                     .map_err(|e| OxyError::DBError(format!("Failed to query user: {e}")))?
-                    .map(|u| u.into())
+                    .map(authenticated_user_from_row)
                     .ok_or_else(|| {
                         OxyError::DBError(format!(
                             "User '{}' not found after unique constraint violation",
@@ -171,7 +186,7 @@ impl UserService {
             .await
             .map_err(|e| OxyError::DBError(format!("Failed to update user: {e}")))?;
 
-        Ok(updated_user.into())
+        Ok(authenticated_user_from_row(updated_user))
     }
 
     pub async fn list_all_users(db: impl AuthDb) -> Result<Vec<AuthenticatedUser>, OxyError> {
@@ -182,7 +197,7 @@ impl UserService {
             .await
             .map_err(|e| OxyError::DBError(format!("Failed to query users: {e}")))?;
 
-        Ok(users.into_iter().map(|user| user.into()).collect())
+        Ok(users.into_iter().map(authenticated_user_from_row).collect())
     }
 
     pub async fn delete_user(db: impl AuthDb, user_id: Uuid) -> Result<(), OxyError> {

@@ -18,7 +18,7 @@ fn user() -> AuthenticatedUser {
 }
 
 fn credential(user_id: Uuid) -> CredentialContext {
-    CredentialContext {
+    CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id: Uuid::new_v4(),
         kind: StoredKind::Personal,
         principal_user_id: user_id,
@@ -34,7 +34,7 @@ fn credential(user_id: Uuid) -> CredentialContext {
         app_publish: Vec::new(),
         app_sandbox: Vec::new(),
         app_access: None,
-    }
+    })
 }
 
 fn keyed() -> RequestActor {
@@ -58,14 +58,15 @@ fn service_account() -> RequestActor {
         status: UserStatus::Active,
         credential: None,
     };
-    let credential = CredentialContext {
-        kind: StoredKind::ServiceAccount,
-        all_access: false,
-        platform: false,
-        partner: false,
-        name: "release".into(),
-        display_prefix: "oxy_sat_Ab3x".into(),
-        ..credential(user.id)
+    let credential = {
+        let mut credential = credential(user.id);
+        credential.kind = StoredKind::ServiceAccount;
+        credential.all_access = false;
+        credential.platform = false;
+        credential.partner = false;
+        credential.name = "release".into();
+        credential.display_prefix = "oxy_sat_Ab3x".into();
+        credential
     };
     RequestActor {
         user,

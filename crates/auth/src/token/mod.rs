@@ -109,7 +109,8 @@ pub mod trust_policy_mint;
 pub mod usage;
 
 pub use credential::{
-    AccountStanding, AppPublishGrant, AppSandboxGrant, CredentialContext, StoredKind,
+    AccountStanding, AppPublishGrant, AppSandboxGrant, CredentialContext, CredentialFields,
+    StoredKind,
 };
 pub use dispatch::{
     AuthSurface, Authenticated, SandboxAgent, authenticate_browser_session, authenticate_request,

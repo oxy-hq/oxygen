@@ -41,7 +41,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::credential::{CredentialContext, StoredKind};
+use super::credential::{CredentialContext, CredentialFields, StoredKind};
 
 /// What every service token starts with.
 pub const PREFIX: &str = "oxysvc_";
@@ -140,7 +140,7 @@ impl ServiceToken {
     /// The request marker for this service: all-access, carrying platform
     /// standing and no partner standing, never expiring.
     pub fn credential(&self) -> CredentialContext {
-        CredentialContext {
+        CredentialContext::from(CredentialFields {
             token_id: self.token_id(),
             kind: StoredKind::Service,
             principal_user_id: self.user_id(),
@@ -156,7 +156,8 @@ impl ServiceToken {
             service_account: None,
             expires_at: None,
             app_access: None,
-        }
+        })
+        .with_service_standing(self.standing())
     }
 }
 

@@ -8,7 +8,6 @@
 
 use entity::users;
 use oxy_api_documents::visibility::{ReadStanding, Reader, resolve_standing};
-use oxy_auth::types::AuthenticatedUser;
 use sea_orm::EntityTrait;
 
 use super::seed::{ORG, OTHER_ORG, PERSONAS, STORE_A, STORE_B};
@@ -23,7 +22,7 @@ pub(super) async fn cells(world: &World, snap: &mut Snapshot) {
             .await
             .expect("read persona")
             .expect("persona seeded");
-        let user = AuthenticatedUser::from(user);
+        let user = oxy_auth::authenticated_user_from_row(user);
         for (action, org) in [
             ("read standing", ORG),
             ("read standing other org", OTHER_ORG),

@@ -23,7 +23,6 @@ use oxy_auth::authenticator::Authenticator;
 use oxy_auth::built_in::BuiltInAuthenticator;
 use oxy_auth::token::credential::source;
 use oxy_auth::token::personal::{self, GrantSpec, NewToken};
-use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::{PlatformRole, RoleCeiling};
 use oxy_server_authz::Caller;
 use oxy_server_authz::role_guards::{WorkspaceAdmin, WorkspaceEditor};
@@ -371,7 +370,7 @@ pub(crate) async fn custom_app_caller(fx: &Fixture, secret: &str) -> Caller {
     .await
     .expect("the custom-app path authenticates the credential");
     assert_eq!(identity.user_id, Some(fx.user.id));
-    let user = AuthenticatedUser::from(fx.user.clone()).with_credential(credential);
+    let user = oxy_auth::authenticated_user_from_row(fx.user.clone()).with_credential(credential);
     Caller::from_user(&user)
 }
 

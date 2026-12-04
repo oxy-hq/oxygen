@@ -387,11 +387,12 @@ fn a_service_account_row_claiming_more_than_an_account_holds_is_refused() {
         Err(Refusal::LegacyKeyRemoved)
     );
     // And were one ever admitted, its reach would still claim nothing.
-    let cred = CredentialContext {
-        all_access: true,
-        platform: true,
-        partner: true,
-        ..admit_account(&account_row(), &[], active(true)).unwrap()
+    let cred = {
+        let mut credential = admit_account(&account_row(), &[], active(true)).unwrap();
+        credential.all_access = true;
+        credential.platform = true;
+        credential.partner = true;
+        credential
     };
     let reach = cred.reach().unwrap();
     assert!(!reach.all_access && !reach.platform && !reach.partner);

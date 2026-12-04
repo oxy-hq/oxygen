@@ -145,7 +145,10 @@ pub async fn refresh(headers: HeaderMap) -> Result<Json<RefreshResponse>, Mobile
     let jwt = presented(&headers).ok_or(MobileAuthError::InvalidSession)?;
     let db = establish_connection().await?;
     let (user, claims) = signed_in_user(&db, jwt).await?;
-    let actor = RequestActor::for_user(user.clone().into(), &headers);
+    let actor = RequestActor::for_user(
+        oxy_auth::authenticated_user_from_row(user.clone()),
+        &headers,
+    );
     if frontline::frontline_only(&db, &actor).await? {
         tracing::info!(user_id = %user.id, "a crew member's session was not renewed");
         return Err(MobileAuthError::InvalidSession);

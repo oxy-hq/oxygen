@@ -48,7 +48,7 @@ pub(crate) async fn app_model(db: &DatabaseConnection, id: Uuid) -> apps::Model 
 /// The credential admission builds for token `token_id`, minted by the guest
 /// and granted `app`.
 pub(crate) fn credential(t: &Tenant, token_id: Uuid, app: &apps::Model) -> CredentialContext {
-    CredentialContext {
+    CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id,
         kind: StoredKind::SandboxAgent,
         principal_user_id: t.guest_id,
@@ -72,7 +72,7 @@ pub(crate) fn credential(t: &Tenant, token_id: Uuid, app: &apps::Model) -> Crede
         service_account: None,
         expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(8)),
         app_access: None,
-    }
+    })
 }
 
 /// The guest, on a sandbox agent token granted `app`, as a request's actor.

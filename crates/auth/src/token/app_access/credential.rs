@@ -106,7 +106,7 @@ pub fn credential_of(
             ceiling: RoleCeiling::Admin,
         }]
     };
-    CredentialContext {
+    CredentialContext::from(crate::token::CredentialFields {
         token_id: token.id,
         kind: StoredKind::App,
         principal_user_id: account.user_id,
@@ -128,5 +128,5 @@ pub fn credential_of(
             app_id: app.id,
             grants: approved,
         }),
-    }
+    })
 }

@@ -43,7 +43,7 @@ fn workspace(org_id: Option<Uuid>) -> entity::workspaces::Model {
 /// The org's member service account, through a token of `kind` holding `viewer`
 /// on `WS` — what a trust policy for the CI gate grants its run.
 fn account_credential(kind: StoredKind) -> CredentialContext {
-    CredentialContext {
+    CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id: Uuid::from_u128(0x9),
         kind,
         principal_user_id: ACCOUNT,
@@ -66,7 +66,7 @@ fn account_credential(kind: StoredKind) -> CredentialContext {
         app_publish: Vec::new(),
         app_sandbox: Vec::new(),
         app_access: None,
-    }
+    })
 }
 
 /// A request as the workspace middleware leaves it for the account: its role

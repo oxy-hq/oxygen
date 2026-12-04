@@ -85,7 +85,7 @@ async fn guest(db: &sea_orm::DatabaseConnection) -> oxy_auth::types::Authenticat
         .await
         .unwrap()
         .expect("the guest");
-    oxy_auth::types::AuthenticatedUser::from(model)
+    oxy_auth::authenticated_user_from_row(model)
 }
 
 async fn audited(

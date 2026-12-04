@@ -78,7 +78,7 @@ fn only_if<T>(on: bool, item: T) -> Vec<T> {
 /// blocked org and the account standing.
 fn credential(i: usize, kind: StoredKind, bits: u8) -> CredentialContext {
     let on = |bit: u8| bits & (1 << bit) != 0;
-    CredentialContext {
+    CredentialContext::from(crate::token::CredentialFields {
         token_id: Uuid::from_u128(0x7000 + (i as u128) * 64 + u128::from(bits)),
         kind,
         principal_user_id: Uuid::from_u128(0x99),
@@ -117,7 +117,7 @@ fn credential(i: usize, kind: StoredKind, bits: u8) -> CredentialContext {
         }),
         expires_at: on(2).then(|| Utc.timestamp_opt(1_900_000_000, 123_456_789).unwrap()),
         app_access: None,
-    }
+    })
 }
 
 fn user(email: Option<&str>, credential: Option<CredentialContext>) -> AuthenticatedUser {

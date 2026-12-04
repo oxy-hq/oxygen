@@ -10,7 +10,6 @@ use chrono::{DateTime, Duration, Utc};
 use entity::org_members::OrgRole;
 use entity::{api_token_grants, api_tokens, app_admin_scope_orgs, app_admins, apps, users};
 use oxy_auth::token::{CredentialContext, StoredKind, TokenFormat, store};
-use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::PlatformRole;
 use oxy_server_authz::Caller;
 use sea_orm::{
@@ -112,7 +111,8 @@ pub(super) async fn admitted(fx: &Fixture, secret: &str) -> Result<CredentialCon
 /// The caller a request on the token would be.
 pub(super) async fn token_caller(fx: &Fixture, secret: &str) -> Caller {
     let credential = admitted(fx, secret).await.expect("the token is admitted");
-    let user = AuthenticatedUser::from(fx.user.clone()).with_credential(Some(credential));
+    let user =
+        oxy_auth::authenticated_user_from_row(fx.user.clone()).with_credential(Some(credential));
     Caller::from_user(&user)
 }
 

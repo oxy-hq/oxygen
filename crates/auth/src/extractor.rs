@@ -162,23 +162,25 @@ mod session_only_tests {
     fn parts(kind: Option<StoredKind>) -> Parts {
         let (mut parts, _) = HttpRequest::new(()).into_parts();
         if let Some(kind) = kind {
-            parts.extensions.insert(CredentialContext {
-                token_id: uuid::Uuid::new_v4(),
-                kind,
-                principal_user_id: uuid::Uuid::new_v4(),
-                all_access: true,
-                platform: true,
-                partner: true,
-                name: "k".into(),
-                display_prefix: "oxy_".into(),
-                blocked_orgs: Vec::new(),
-                expires_at: None,
-                service_account: None,
-                grants: Vec::new(),
-                app_publish: Vec::new(),
-                app_sandbox: Vec::new(),
-                app_access: None,
-            });
+            parts
+                .extensions
+                .insert(CredentialContext::from(crate::token::CredentialFields {
+                    token_id: uuid::Uuid::new_v4(),
+                    kind,
+                    principal_user_id: uuid::Uuid::new_v4(),
+                    all_access: true,
+                    platform: true,
+                    partner: true,
+                    name: "k".into(),
+                    display_prefix: "oxy_".into(),
+                    blocked_orgs: Vec::new(),
+                    expires_at: None,
+                    service_account: None,
+                    grants: Vec::new(),
+                    app_publish: Vec::new(),
+                    app_sandbox: Vec::new(),
+                    app_access: None,
+                }));
         }
         parts
     }

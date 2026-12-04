@@ -148,7 +148,7 @@ async fn stand_up(
     if user.status != users::UserStatus::Active {
         return Err(refused("the person who sent it is no longer active"));
     }
-    let user = oxy_auth::types::AuthenticatedUser::from(user);
+    let user = oxy_auth::authenticated_user_from_row(user);
     let caller = match invoker {
         Invoker::Session => session_caller(&user),
         Invoker::Token(token_id) => token_caller(db, &user, token_id).await?,

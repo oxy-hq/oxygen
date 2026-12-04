@@ -118,7 +118,7 @@ async fn user(db: &DatabaseConnection, org: Uuid, label: &str) -> AuthenticatedU
     .insert(db)
     .await
     .expect("seed membership");
-    AuthenticatedUser::from(model)
+    oxy_auth::authenticated_user_from_row(model)
 }
 
 /// A store the bound system calls `key`.

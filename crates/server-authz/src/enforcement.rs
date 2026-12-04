@@ -410,23 +410,24 @@ mod tests {
             status: entity::users::UserStatus::Active,
             credential: None,
         };
-        let credential = oxy_auth::token::CredentialContext {
-            token_id: Uuid::from_u128(9),
-            kind: oxy_auth::token::StoredKind::Personal,
-            principal_user_id: Uuid::from_u128(1),
-            all_access: true,
-            platform: true,
-            partner: true,
-            name: "t".into(),
-            display_prefix: "oxy_pat_Ab3x".into(),
-            blocked_orgs: Vec::new(),
-            expires_at: Some(at),
-            service_account: None,
-            grants: Vec::new(),
-            app_publish: Vec::new(),
-            app_sandbox: Vec::new(),
-            app_access: None,
-        };
+        let credential =
+            oxy_auth::token::CredentialContext::from(oxy_auth::token::CredentialFields {
+                token_id: Uuid::from_u128(9),
+                kind: oxy_auth::token::StoredKind::Personal,
+                principal_user_id: Uuid::from_u128(1),
+                all_access: true,
+                platform: true,
+                partner: true,
+                name: "t".into(),
+                display_prefix: "oxy_pat_Ab3x".into(),
+                blocked_orgs: Vec::new(),
+                expires_at: Some(at),
+                service_account: None,
+                grants: Vec::new(),
+                app_publish: Vec::new(),
+                app_sandbox: Vec::new(),
+                app_access: None,
+            });
         let caller = Caller::of(&user, Some(&credential));
         assert_eq!(caller.token_expires_at(), Some(at));
         assert_eq!(wrap(caller.as_contract()).token_expires_at(), Some(at));

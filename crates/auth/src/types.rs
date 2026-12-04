@@ -1,4 +1,4 @@
-use entity::users::{self, UserStatus};
+use entity::users::UserStatus;
 
 /// Moved to `oxy-authz` (kernel vocabulary). One-release re-export: import
 /// it from `oxy_authz` instead; this path goes once the next release ships.
@@ -25,7 +25,7 @@ pub struct AuthenticatedUser {
     /// own request extension, from the same value.
     ///
     /// Never copy this onto a user row loaded for someone else. A user built
-    /// from the database (`From<users::Model>`) carries none — which reads as
+    /// from the database ([`crate::user::authenticated_user_from_row`]) carries none — which reads as
     /// a session, so re-loading the *requester* that way inside a request
     /// would drop their token's narrowing. Take the request's own user.
     pub credential: Option<crate::token::CredentialContext>,
@@ -51,13 +51,13 @@ impl AuthenticatedUser {
     /// person behind it to hold one, so such a surface refuses it by default
     /// (design §3.3) until a consumer needs otherwise. `Err` is the status to
     /// answer; a person passes.
-    pub fn refuse_service_account(&self) -> Result<(), axum::http::StatusCode> {
+    pub fn refuse_service_account(&self) -> Result<(), http::StatusCode> {
         if self.is_service_account() {
             tracing::warn!(
                 account = %self.id,
                 "service account refused on a surface that acts as the caller"
             );
-            return Err(axum::http::StatusCode::FORBIDDEN);
+            return Err(http::StatusCode::FORBIDDEN);
         }
         Ok(())
     }
@@ -81,7 +81,7 @@ impl AuthenticatedUser {
     /// The refusal of anything in an org the credential does not reach
     /// ([`Self::reaches_org`]): **404**, the answer everything outside a
     /// token's reach gets, so the token cannot tell it from a missing row.
-    pub fn require_org_reach(&self, org_id: uuid::Uuid) -> Result<(), axum::http::StatusCode> {
+    pub fn require_org_reach(&self, org_id: uuid::Uuid) -> Result<(), http::StatusCode> {
         if self.reaches_org(org_id) {
             return Ok(());
         }
@@ -90,7 +90,7 @@ impl AuthenticatedUser {
             org = %org_id,
             "token asked for an org outside its reach — 404"
         );
-        Err(axum::http::StatusCode::NOT_FOUND)
+        Err(http::StatusCode::NOT_FOUND)
     }
 
     /// The orgs that ended this credential's reach into them, for an answer
@@ -135,19 +135,6 @@ impl AuthenticatedUser {
             name: "Oxy Publish (machine)".to_string(),
             picture: None,
             status: UserStatus::Active,
-            credential: None,
-        }
-    }
-}
-
-impl From<users::Model> for AuthenticatedUser {
-    fn from(user: users::Model) -> Self {
-        Self {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            picture: user.picture,
-            status: user.status,
             credential: None,
         }
     }

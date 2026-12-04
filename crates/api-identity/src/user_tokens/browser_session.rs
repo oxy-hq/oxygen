@@ -39,7 +39,6 @@ use oxy_auth::token::browser_session::{self, SESSION_TTL_SECS, Session};
 use oxy_auth::token::{
     CredentialContext, StoredKind, authenticate_browser_session, presents_api_token,
 };
-use oxy_auth::types::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, EntityTrait};
@@ -199,7 +198,8 @@ async fn record_opened(
     session: &Session,
     headers: &HeaderMap,
 ) -> Result<(), TokenError> {
-    let mut actor = RequestActor::for_user(AuthenticatedUser::from(user.clone()), headers);
+    let mut actor =
+        RequestActor::for_user(oxy_auth::authenticated_user_from_row(user.clone()), headers);
     actor.user = actor.user.with_credential(Some(credential.clone()));
     actor.credential = Some(credential.clone());
     Event {
@@ -218,10 +218,11 @@ async fn record_opened(
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
+    use oxy_auth::types::AuthenticatedUser;
     use uuid::Uuid;
 
     fn credential(kind: StoredKind) -> CredentialContext {
-        CredentialContext {
+        CredentialContext::from(oxy_auth::token::CredentialFields {
             token_id: Uuid::from_u128(9),
             kind,
             principal_user_id: Uuid::from_u128(1),
@@ -237,7 +238,7 @@ mod tests {
             app_sandbox: Vec::new(),
             service_account: None,
             app_access: None,
-        }
+        })
     }
 
     fn actor(credential: Option<CredentialContext>) -> RequestActor {

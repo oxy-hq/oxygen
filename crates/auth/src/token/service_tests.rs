@@ -119,6 +119,22 @@ fn the_credential_carries_the_principal_and_platform_standing() {
     assert!(reach.all_access && reach.platform && !reach.partner);
 }
 
+/// The standing rides on the credential (Q1 P4a) instead of being looked up in
+/// the registry when the caller is projected: the two must agree, so the
+/// projection decides exactly as the registry read did.
+#[test]
+fn the_credential_carries_the_standing_the_registry_holds() {
+    let token = installed();
+    let credential = token.credential();
+    let registered = standing_of(token.token_id());
+    assert!(registered.is_some());
+    assert_eq!(credential.service_standing(), registered);
+    assert_eq!(
+        crate::caller_parts::credential_parts(&credential).service,
+        registered
+    );
+}
+
 #[test]
 fn ids_are_stable_and_distinct_per_name() {
     let a = ServiceToken::new("ferret", "global_admin", &sha256_hex("x")).unwrap();

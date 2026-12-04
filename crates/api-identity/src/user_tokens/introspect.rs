@@ -96,7 +96,7 @@ mod tests {
     use uuid::Uuid;
 
     fn credential(kind: StoredKind) -> CredentialContext {
-        CredentialContext {
+        CredentialContext::from(oxy_auth::token::CredentialFields {
             token_id: Uuid::from_u128(9),
             kind,
             principal_user_id: Uuid::from_u128(1),
@@ -112,7 +112,7 @@ mod tests {
             app_publish: Vec::new(),
             app_sandbox: Vec::new(),
             app_access: None,
-        }
+        })
     }
 
     fn actor(credential: Option<CredentialContext>) -> RequestActor {

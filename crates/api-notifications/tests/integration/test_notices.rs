@@ -20,7 +20,6 @@ use oxy_api_notifications::platform::self_test::{TestSent, send_test};
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
 use oxy_api_notifications::test_notice::org_for;
-use oxy_auth::types::AuthenticatedUser;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -349,7 +348,7 @@ async fn test_notices_file_under_the_callers_own_org() {
     let member = seed_user(&db).await;
     join(&db, newer, member.id, 1).await;
     join(&db, older, member.id, 30).await;
-    let user = AuthenticatedUser::from(member);
+    let user = oxy_auth::authenticated_user_from_row(member);
     assert_eq!(org_for(&db, &user, None).await.unwrap(), Some(older));
     assert_eq!(org_for(&db, &user, Some(newer)).await.unwrap(), Some(newer));
     assert_eq!(org_for(&db, &user, Some(foreign)).await.unwrap(), None);
@@ -364,9 +363,9 @@ async fn test_notices_file_under_the_callers_own_org() {
     .insert(&db)
     .await
     .expect("enrol crew");
-    let crew = AuthenticatedUser::from(crew);
+    let crew = oxy_auth::authenticated_user_from_row(crew);
     assert_eq!(org_for(&db, &crew, None).await.unwrap(), Some(foreign));
 
-    let nobody = AuthenticatedUser::from(seed_user(&db).await);
+    let nobody = oxy_auth::authenticated_user_from_row(seed_user(&db).await);
     assert_eq!(org_for(&db, &nobody, None).await.unwrap(), None);
 }

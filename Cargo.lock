@@ -10350,6 +10350,7 @@ dependencies = [
  "chrono",
  "entity",
  "hex",
+ "http 1.5.0",
  "jsonwebtoken 11.1.0",
  "log",
  "oxy-authz",

@@ -599,7 +599,7 @@ mod tests {
             status: entity::users::UserStatus::Active,
             credential: None,
         };
-        let credential = CredentialContext {
+        let credential = CredentialContext::from(oxy_auth::token::CredentialFields {
             token_id: uuid::Uuid::from_u128(2),
             kind: StoredKind::Personal,
             principal_user_id: user.id,
@@ -619,7 +619,7 @@ mod tests {
             app_publish: Vec::new(),
             app_sandbox: Vec::new(),
             app_access: None,
-        };
+        });
         Caller::of(&user, Some(&credential))
     }
 

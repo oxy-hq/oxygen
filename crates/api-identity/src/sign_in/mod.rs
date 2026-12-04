@@ -39,7 +39,7 @@ pub(crate) fn token_session_caller(
     credential: &oxy_auth::token::CredentialContext,
 ) -> oxy_authz::Caller {
     oxy_server_authz::Caller::of(
-        &oxy_auth::types::AuthenticatedUser::from(user.clone()),
+        &oxy_auth::authenticated_user_from_row(user.clone()),
         Some(credential),
     )
     .into()

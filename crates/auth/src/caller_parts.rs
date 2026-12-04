@@ -24,7 +24,7 @@ use crate::types::AuthenticatedUser;
 /// same value, set together by the auth entry points.
 ///
 /// The token's expiry becomes a [`UnixTime`], and a configured service's
-/// standing is read from its entry here, once.
+/// standing is the one its credential was given when it authenticated.
 pub fn caller_parts(
     user: &AuthenticatedUser,
     credential: Option<&CredentialContext>,
@@ -57,7 +57,7 @@ pub fn credential_parts(credential: &CredentialContext) -> CallerParts {
         standing: credential.service_account,
     });
     let service = (credential.kind == StoredKind::Service)
-        .then(|| crate::token::service::standing_of(credential.token_id))
+        .then(|| credential.service_standing())
         .flatten();
     CallerParts {
         user_id: uuid::Uuid::nil(),

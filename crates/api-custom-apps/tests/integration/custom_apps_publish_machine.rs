@@ -97,7 +97,7 @@ pub(crate) async fn seed_tenant(db: &DatabaseConnection) -> Tenant {
 
     Tenant {
         org_id,
-        admin: AuthenticatedUser::from(admin),
+        admin: oxy_auth::authenticated_user_from_row(admin),
         workspace,
     }
 }
@@ -347,7 +347,7 @@ async fn ci_publisher(
         .await
         .expect("query users")
         .expect("the account's users row");
-    let user = AuthenticatedUser::from(row).with_credential(credential);
+    let user = oxy_auth::authenticated_user_from_row(row).with_credential(credential);
     (Publisher::from_request(&user, None), account.user_id)
 }
 

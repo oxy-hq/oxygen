@@ -11,7 +11,7 @@ use entity::users::{self, UserStatus};
 use entity::{org_invitations, service_accounts};
 use oxy_auth::authenticator::Authenticator;
 use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::types::{AuthenticatedUser, Identity};
+use oxy_auth::types::Identity;
 use oxy_auth::user::UserService;
 use oxy_notifications::audience::app_audience;
 use oxy_server_authz::Caller;
@@ -749,7 +749,8 @@ async fn caller_of(fx: &Fixture, secret: &str, sa_id: Uuid) -> Caller {
         identity.email, "",
         "an account's identity carries no address"
     );
-    let user = AuthenticatedUser::from(user_row(&fx.db, sa_id).await).with_credential(credential);
+    let user = oxy_auth::authenticated_user_from_row(user_row(&fx.db, sa_id).await)
+        .with_credential(credential);
     Caller::from_user(&user)
 }
 

@@ -14,6 +14,9 @@ async-trait = { workspace = true }
 
 # Web framework
 axum = { workspace = true, features = ["macros"] }
+# `StatusCode` in `AuthenticatedUser`'s refusals: the type axum re-exports,
+# named without the framework so the type can move to the kernel.
+http = { workspace = true }
 
 # Database
 sea-orm = { workspace = true }

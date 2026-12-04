@@ -335,7 +335,7 @@ pub fn admit(
         | StoredKind::Service
         | StoredKind::App => None,
     };
-    Ok(CredentialContext {
+    Ok(CredentialContext::from(crate::token::CredentialFields {
         token_id: row.id,
         kind,
         principal_user_id: row.principal_user_id,
@@ -351,7 +351,7 @@ pub fn admit(
         service_account,
         expires_at: row.expires_at.map(DateTime::<Utc>::from),
         app_access: None,
-    })
+    }))
 }
 
 #[cfg(test)]

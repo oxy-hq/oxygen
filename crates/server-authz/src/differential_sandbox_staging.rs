@@ -67,7 +67,7 @@ fn credential(staging: bool) -> CredentialContext {
         app_id,
         staging,
     };
-    CredentialContext {
+    CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id: TOKEN,
         kind: StoredKind::SandboxAgent,
         principal_user_id: user(),
@@ -87,7 +87,7 @@ fn credential(staging: bool) -> CredentialContext {
         service_account: None,
         expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(8)),
         app_access: None,
-    }
+    })
 }
 
 fn token_caller(staging: bool) -> Caller {

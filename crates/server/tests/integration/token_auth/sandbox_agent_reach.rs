@@ -17,7 +17,6 @@ use oxy_app_core::audit::RequestActor;
 use oxy_auth::authenticator::Authenticator;
 use oxy_auth::built_in::BuiltInAuthenticator;
 use oxy_auth::token::{StoredKind, leak};
-use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::{Action, EnvFacet, Resource, RoleCeiling, SandboxApp, Scope, TokenGrant, allows};
 use oxy_server_authz::loader;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
@@ -312,7 +311,8 @@ async fn the_token_is_told_its_minter_and_its_apps() {
 
     // `GET /api/auth/token` as the request the token will make once it may
     // authenticate there: the handler, given that request's actor.
-    let user = AuthenticatedUser::from(fx.user.clone()).with_credential(Some(credential.clone()));
+    let user = oxy_auth::authenticated_user_from_row(fx.user.clone())
+        .with_credential(Some(credential.clone()));
     let mut actor = RequestActor::session(user);
     actor.credential = Some(credential);
     let described = oxy_api_identity::user_tokens::introspect::get_calling_token(actor)

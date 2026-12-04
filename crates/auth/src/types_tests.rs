@@ -18,7 +18,7 @@ fn authenticated_user_from_model_preserves_fields() {
         last_login_at: now,
     };
 
-    let auth_user = AuthenticatedUser::from(model.clone());
+    let auth_user = crate::user::authenticated_user_from_row(model.clone());
 
     assert_eq!(auth_user.id, model.id);
     assert_eq!(auth_user.email.as_deref(), Some("test@example.com"));
@@ -49,7 +49,7 @@ fn a_user_with_no_email_labels_as_their_name() {
     };
     assert_eq!(model.label(), "Maria S.");
 
-    let auth_user = AuthenticatedUser::from(model);
+    let auth_user = crate::user::authenticated_user_from_row(model);
     assert_eq!(
         auth_user.email, None,
         "no address must stay None, never \"\""
@@ -69,7 +69,7 @@ fn user_with(credential: Option<crate::token::CredentialContext>) -> Authenticat
 }
 
 fn credential_of(kind: crate::token::StoredKind) -> crate::token::CredentialContext {
-    crate::token::CredentialContext {
+    crate::token::CredentialContext::from(crate::token::CredentialFields {
         token_id: Uuid::new_v4(),
         kind,
         principal_user_id: Uuid::new_v4(),
@@ -85,7 +85,7 @@ fn credential_of(kind: crate::token::StoredKind) -> crate::token::CredentialCont
         app_publish: Vec::new(),
         app_sandbox: Vec::new(),
         app_access: None,
-    }
+    })
 }
 
 #[test]
@@ -116,9 +116,10 @@ fn an_orgs_block_takes_that_org_away_from_a_token_and_nothing_else() {
     use axum::http::StatusCode;
 
     let (blocking, other) = (Uuid::new_v4(), Uuid::new_v4());
-    let blocked = |kind: StoredKind| crate::token::CredentialContext {
-        blocked_orgs: vec![blocking],
-        ..credential_of(kind)
+    let blocked = |kind: StoredKind| {
+        let mut credential = credential_of(kind);
+        credential.blocked_orgs = vec![blocking];
+        credential
     };
 
     // An all-access token an org blocked: that org is gone, every other stays.
@@ -158,9 +159,10 @@ fn a_block_is_read_off_every_credential() {
         StoredKind::ServiceAccount,
         StoredKind::Ci,
     ] {
-        let blocked = crate::token::CredentialContext {
-            blocked_orgs: vec![org],
-            ..credential_of(kind)
+        let blocked = {
+            let mut credential = credential_of(kind);
+            credential.blocked_orgs = vec![org];
+            credential
         };
         let caller = user_with(Some(blocked));
         assert!(!caller.reaches_org(org), "{kind:?}");
@@ -175,14 +177,15 @@ fn a_grant_bound_token_reaches_only_the_orgs_its_grants_name() {
     use oxy_authz::{RoleCeiling, TokenGrant};
 
     let (granted, other) = (Uuid::new_v4(), Uuid::new_v4());
-    let token = user_with(Some(crate::token::CredentialContext {
-        all_access: false,
-        grants: vec![TokenGrant {
+    let token = user_with(Some({
+        let mut credential = credential_of(StoredKind::Personal);
+        credential.all_access = false;
+        credential.grants = vec![TokenGrant {
             org_id: granted,
             workspace_id: Some(Uuid::new_v4()),
             ceiling: RoleCeiling::Viewer,
-        }],
-        ..credential_of(StoredKind::Personal)
+        }];
+        credential
     }));
     assert!(token.reaches_org(granted));
     assert!(!token.reaches_org(other));

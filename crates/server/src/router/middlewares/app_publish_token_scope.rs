@@ -668,7 +668,7 @@ mod tests {
     use oxy_auth::token::{AppPublishGrant, StoredKind};
 
     fn granted(kind: StoredKind, apps: &[&str]) -> CredentialContext {
-        CredentialContext {
+        CredentialContext::from(oxy_auth::token::CredentialFields {
             token_id: uuid::Uuid::from_u128(9),
             kind,
             principal_user_id: uuid::Uuid::from_u128(1),
@@ -690,7 +690,7 @@ mod tests {
             service_account: None,
             app_sandbox: Vec::new(),
             app_access: None,
-        }
+        })
     }
 
     #[test]

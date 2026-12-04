@@ -18,7 +18,7 @@ fn user() -> AuthenticatedUser {
 }
 
 fn credential(kind: StoredKind) -> CredentialContext {
-    CredentialContext {
+    CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id: Uuid::from_u128(9),
         kind,
         principal_user_id: Uuid::from_u128(1),
@@ -38,7 +38,7 @@ fn credential(kind: StoredKind) -> CredentialContext {
         app_publish: Vec::new(),
         app_sandbox: Vec::new(),
         app_access: None,
-    }
+    })
 }
 
 /// A session carries no credential, so it narrows nothing and keeps the

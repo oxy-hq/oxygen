@@ -5,7 +5,6 @@
 
 use axum::http::StatusCode;
 use entity::org_members::OrgRole;
-use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::RoleCeiling;
 use oxy_custom_apps::auth::user_can_access_app;
 use oxy_server_authz::Caller;
@@ -107,7 +106,7 @@ async fn a_token_reaches_only_the_custom_apps_of_its_granted_workspace() {
     );
 
     // The owner's session reaches both — again, the refusal is the grant.
-    let session = Caller::from_user(&AuthenticatedUser::from(fx.user.clone()));
+    let session = Caller::from_user(&oxy_auth::authenticated_user_from_row(fx.user.clone()));
     assert!(user_can_access_app(&fx.db, &session, &app_b).await.unwrap());
 }
 

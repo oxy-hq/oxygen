@@ -28,7 +28,7 @@ fn minter(email: &str) -> AuthenticatedUser {
 
 /// The minter on a sandbox agent token granted one app of [`ORG`].
 fn agent(email: &str) -> Caller {
-    let credential = CredentialContext {
+    let credential = CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id: Uuid::from_u128(2),
         kind: StoredKind::SandboxAgent,
         principal_user_id: Uuid::from_u128(1),
@@ -52,7 +52,7 @@ fn agent(email: &str) -> Caller {
             staging: false,
         }],
         app_access: None,
-    };
+    });
     Caller::of(&minter(email), Some(&credential))
 }
 

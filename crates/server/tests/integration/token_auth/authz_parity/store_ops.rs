@@ -16,7 +16,6 @@
 
 use entity::{apps, users};
 use oxy_app_core::operating_graph::reach::Reach;
-use oxy_auth::types::AuthenticatedUser;
 use oxy_workspace_runtime::request::workspace_context::{
     WorkspaceAccessError, resolve_effective_role,
 };
@@ -41,7 +40,8 @@ pub(super) async fn cells(world: &World, snap: &mut Snapshot) {
             .await
             .expect("read persona")
             .expect("persona seeded");
-        let caller = oxy_server_authz::Caller::from_user(&AuthenticatedUser::from(user));
+        let caller =
+            oxy_server_authz::Caller::from_user(&oxy_auth::authenticated_user_from_row(user));
         let caller = caller.as_contract();
         for shape in APPS {
             let app = app(world, shape).await;

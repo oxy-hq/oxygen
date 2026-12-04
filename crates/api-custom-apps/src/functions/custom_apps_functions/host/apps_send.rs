@@ -167,7 +167,7 @@ mod tests {
     }
 
     fn credential(kind: StoredKind) -> CredentialContext {
-        CredentialContext {
+        CredentialContext::from(oxy_auth::token::CredentialFields {
             token_id: TOKEN,
             kind,
             principal_user_id: Uuid::from_u128(1),
@@ -183,7 +183,7 @@ mod tests {
             service_account: None,
             app_access: None,
             expires_at: None,
-        }
+        })
     }
 
     fn person(credential: Option<CredentialContext>) -> Person {

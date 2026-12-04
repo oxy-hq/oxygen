@@ -128,7 +128,10 @@ pub async fn exchange(
         .filter(|u| u.status == UserStatus::Active)
         .ok_or(MobileAuthError::InvalidCode)?;
     // A code a crew session approved before `authorize` refused them.
-    let redeemer = RequestActor::for_user(user.clone().into(), &headers);
+    let redeemer = RequestActor::for_user(
+        oxy_auth::authenticated_user_from_row(user.clone()),
+        &headers,
+    );
     if frontline::frontline_only(&db, &redeemer).await? {
         tracing::info!(user_id = %user.id, "a crew member's mobile code was not honoured");
         return Err(MobileAuthError::InvalidCode);

@@ -37,7 +37,7 @@ pub(super) async fn actor_of(
         .one(db)
         .await?
         .filter(|u| u.status == UserStatus::Active);
-    Ok(user.map(|u| RequestActor::for_user(u.into(), headers)))
+    Ok(user.map(|u| RequestActor::for_user(oxy_auth::authenticated_user_from_row(u), headers)))
 }
 
 fn exchange_detail(candidate: &Candidate, claims: &Value, expires_at: Option<String>) -> Value {

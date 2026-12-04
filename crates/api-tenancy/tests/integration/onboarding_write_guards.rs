@@ -154,7 +154,7 @@ async fn person(fx: &Fx, role: OrgRole) -> Who {
 /// workspace override can only raise the org-derived role.
 async fn viewer(fx: &Fx) -> Who {
     let who = person(fx, OrgRole::Member).await;
-    let credential = CredentialContext {
+    let credential = CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id: Uuid::new_v4(),
         kind: StoredKind::Personal,
         principal_user_id: who.user.id,
@@ -174,7 +174,7 @@ async fn viewer(fx: &Fx) -> Who {
         app_publish: Vec::new(),
         app_sandbox: Vec::new(),
         app_access: None,
-    };
+    });
     Who {
         user: who.user.with_credential(Some(credential.clone())),
         credential: Some(credential),

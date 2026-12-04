@@ -14,7 +14,7 @@ pub fn credential(
     app_id: Uuid,
     workspace_id: Uuid,
 ) -> CredentialContext {
-    CredentialContext {
+    CredentialContext::from(oxy_auth::token::CredentialFields {
         token_id,
         kind: StoredKind::SandboxAgent,
         principal_user_id: Uuid::from_u128(0x5B00),
@@ -38,7 +38,7 @@ pub fn credential(
         service_account: None,
         expires_at: Some(chrono::Utc::now() + chrono::Duration::hours(8)),
         app_access: None,
-    }
+    })
 }
 
 /// The minter, carrying `credential` as the auth entry points set it.

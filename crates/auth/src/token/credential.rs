@@ -6,7 +6,9 @@
 
 use chrono::{DateTime, Utc};
 use entity::{api_tokens, service_accounts};
-use oxy_authz::{AppReach, SandboxAgentReach, SandboxApp, TokenGrant, TokenReach};
+use oxy_authz::{
+    AppReach, PlatformStanding, SandboxAgentReach, SandboxApp, TokenGrant, TokenReach,
+};
 
 /// Moved to `oxy-authz` (kernel vocabulary). One-release re-exports: import
 /// them from `oxy_authz` instead; these paths go once the next release ships.
@@ -151,9 +153,121 @@ pub struct CredentialContext {
     /// actions an org admin approved for it, read from their live rows for the
     /// one host op it is built for. `None` for every other kind.
     pub app_access: Option<AppReach>,
+    /// Set for a configured **service** ([`StoredKind::Service`], `oxysvc_`):
+    /// the platform standing its entry holds, copied from the process's
+    /// service registry once, when the request authenticated
+    /// ([`super::service::ServiceToken::credential`]). `None` for every other
+    /// kind. It rides here so the caller projection (`caller_parts`) reads no
+    /// process global.
+    ///
+    /// **Private, and so is the only way to set it**: a `CredentialContext`
+    /// can't be written as a struct literal outside this module. Everything
+    /// else builds one from [`CredentialFields`], which has no standing to
+    /// give; only [`Self::with_service_standing`] (crate-visible, called by the
+    /// service-token path) attaches one. Read it with
+    /// [`Self::service_standing`].
+    service_standing: Option<PlatformStanding>,
+}
+
+/// Every field of a [`CredentialContext`] but the service standing: how one
+/// is built. `CredentialContext::from(CredentialFields { .. })` carries no
+/// standing, whoever builds it; the fields mean what they mean there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CredentialFields {
+    /// `api_tokens.id`. For a legacy key this equals its `api_keys.id`.
+    pub token_id: Uuid,
+    pub kind: StoredKind,
+    pub principal_user_id: Uuid,
+    pub all_access: bool,
+    pub platform: bool,
+    pub partner: bool,
+    /// For audit metadata (design §3.7): the name and the non-secret prefix.
+    pub name: String,
+    pub display_prefix: String,
+    /// The live workspace grants of a token with `all_access = false`. Empty
+    /// for an all-access token.
+    pub grants: Vec<TokenGrant>,
+    /// The live `app_publish` grants of a token with `all_access = false`.
+    /// Empty for an all-access token.
+    pub app_publish: Vec<AppPublishGrant>,
+    /// The apps a **sandbox agent token** is granted: its live `app_sandbox`
+    /// grants whose app still exists in the org the grant names. Empty for
+    /// every other kind. For this kind [`Self::grants`] holds one workspace
+    /// grant per app here, on the workspace the app is published from now
+    /// (`place_sandbox_apps`).
+    pub app_sandbox: Vec<AppSandboxGrant>,
+    /// Orgs this token reaches nothing in: ones that ended its reach (a
+    /// revoked org-wide grant), and — added by the store after admission —
+    /// ones whose token policy it violates (`super::policy`).
+    pub blocked_orgs: Vec<Uuid>,
+    /// Set for a token that acts as a service account (`service_account` or
+    /// `ci`): the account's standing, read from its row when the request
+    /// authenticated — never from the cache.
+    pub service_account: Option<AccountStanding>,
+    /// When the credential expires; `None` for never. What the
+    /// `X-Oxy-Token-Expiration` response header reports.
+    pub expires_at: Option<DateTime<Utc>>,
+    /// Set for an **app's** credential ([`StoredKind::App`]): the app and the
+    /// actions an org admin approved for it, read from their live rows for the
+    /// one host op it is built for. `None` for every other kind.
+    pub app_access: Option<AppReach>,
+}
+
+impl From<CredentialFields> for CredentialContext {
+    fn from(fields: CredentialFields) -> Self {
+        let CredentialFields {
+            token_id,
+            kind,
+            principal_user_id,
+            all_access,
+            platform,
+            partner,
+            name,
+            display_prefix,
+            grants,
+            app_publish,
+            app_sandbox,
+            blocked_orgs,
+            service_account,
+            expires_at,
+            app_access,
+        } = fields;
+        Self {
+            token_id,
+            kind,
+            principal_user_id,
+            all_access,
+            platform,
+            partner,
+            name,
+            display_prefix,
+            grants,
+            app_publish,
+            app_sandbox,
+            blocked_orgs,
+            service_account,
+            expires_at,
+            app_access,
+            service_standing: None,
+        }
+    }
 }
 
 impl CredentialContext {
+    /// A configured service's platform standing: `Some` only on the
+    /// credential [`super::service::ServiceToken::credential`] built.
+    pub fn service_standing(&self) -> Option<PlatformStanding> {
+        self.service_standing.clone()
+    }
+
+    /// This credential, carrying `standing`. Crate-visible on purpose: the
+    /// service-token path is the one caller, so no other crate can attach a
+    /// standing to a credential it built.
+    pub(crate) fn with_service_standing(mut self, standing: PlatformStanding) -> Self {
+        self.service_standing = Some(standing);
+        self
+    }
+
     /// What this credential narrows its bearer to.
     ///
     /// Always `Some`. It used to be `None` for a legacy key, the one credential
