@@ -28,7 +28,7 @@
 //!   (`*_var` resolution, DuckDB's local and S3-mirror arms, the Airhouse wire
 //!   endpoint and credential mint).
 //! - [`sql_exec`]: the Dev Portal's SQL execute over that connector.
-//! - [`sql_http`]: its HTTP answer (`SqlErrorResponse`, `execute_sql_response`).
+//! - [`sql_http`]: its HTTP answer (`execute_sql_response`, `agentic_error_response`; the body type is `oxy_workspace_request::SqlErrorResponse`).
 //! - [`preagg_workspace`]: the workspace manager the preagg cycle builds (now
 //!   `oxy`'s; only its DB test is left here).
 //!

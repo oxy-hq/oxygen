@@ -9,8 +9,9 @@
 //! prelude's `world_model_exec` until decompose R1, directly since). It lived in `api::data` until
 //! 2026-11-16 and moved down so those handlers can leave `oxy-app` without
 //! taking a sibling surface's executor with them. The HTTP shaping of a failure
-//! (`SqlErrorResponse`, `agentic_error_response`) stayed with the handlers until
-//! they left too (Wave D2); it is [`super::sql_http`] now.
+//! (`agentic_error_response`) stayed with the handlers until they left too
+//! (Wave D2); it is [`super::sql_http`] now. The wire types (`SQLParams`,
+//! `SqlErrorResponse`, ...) are `oxy-workspace-request`'s.
 //!
 //! Not a domain crate: it builds on [`crate::connector::build_connector_for_db`]
 //! and writes results through [`crate::typed_stream`] (the S3 result mirror).
@@ -19,100 +20,17 @@
 
 use std::sync::Arc;
 
-use agentic_connector::{ConnectorError, DatabaseConnector, is_wrappable_select};
+use agentic_connector::{DatabaseConnector, is_wrappable_select};
 use oxy_authz::WorkspaceRole;
-use oxy_config::model::ConnectionOverrides;
-use oxy_config::session_filters::SessionFilters;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
-use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
+use oxy_workspace_request::{ResultFormat, SQLParams, SemanticQueryResponse, SqlExecuteError};
 use uuid::Uuid;
 
 use crate::connector::ConnectPorts;
 
 use crate::typed_stream::{EMPTY_RESULT_SENTINEL, typed_stream_to_parquet};
 use agentic_connector::typed_rows::typed_stream_to_json_array;
-
-#[derive(Serialize, Deserialize, Clone, Debug, ToSchema, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum ResultFormat {
-    Parquet,
-    #[default]
-    Json,
-}
-
-/// NAMED EXPLICITLY, because `oxy-api-custom-apps`' `data_plane::semantic_query` defines a DIFFERENT
-/// type with the same Rust ident. utoipa derives a component name from the
-/// ident alone, so without `as = ...` the two collapse into one
-/// `SemanticQueryResponse` schema and whichever registers last wins — handing
-/// a caller of `oxyc schema` the wrong body shape for the other endpoint, with
-/// nothing anywhere saying so.
-#[derive(Serialize, ToSchema)]
-#[schema(as = SqlQueryResponse)]
-#[serde(untagged)]
-pub enum SemanticQueryResponse {
-    Json(Vec<Vec<String>>),
-    Parquet {
-        file_name: String,
-        is_preagg: bool,
-        execution_time_ms: u64,
-        /// `true` when the result hit the ad-hoc row cap (`IDE_MAX_ROWS`) and
-        /// more rows exist in the warehouse. The IDE surfaces this so users
-        /// know they're seeing a capped view, not the full result.
-        #[serde(default)]
-        truncated: bool,
-    },
-}
-
-#[derive(Serialize, Deserialize, Clone, ToSchema)]
-pub struct SQLParams {
-    pub sql: String,
-    pub database: String,
-
-    #[serde(default)]
-    pub filters: Option<SessionFilters>,
-
-    #[serde(default)]
-    #[schema(value_type = Object)]
-    pub connections: Option<ConnectionOverrides>,
-
-    #[serde(default)]
-    pub result_format: Option<ResultFormat>,
-
-    /// Skip airhouse's per-query `DESCRIBE` round-trip and return every column
-    /// as text (the connector's `execute_query_full_untyped` path). The
-    /// world-model dashboard sets this — its tiles already `::VARCHAR`-cast
-    /// every column, so the DESCRIBE is pure overhead. Defaults to false (typed
-    /// path). Mirrors the `untyped` flag on the public `/query` route
-    /// (`oxy-api-custom-apps`' `data_plane::query::run_sql_query`).
-    #[serde(default)]
-    pub untyped: bool,
-}
-
-/// Internal error type that preserves connector-level structure on the way
-/// from `run_via_agentic_connector` to `sql_http::agentic_error_response`.
-/// Public so the `semantic` handlers can compose compile → execute without
-/// re-implementing the connector error mapping.
-pub enum SqlExecuteError {
-    Connector(ConnectorError),
-    Other(OxyError),
-}
-
-impl From<OxyError> for SqlExecuteError {
-    fn from(e: OxyError) -> Self {
-        Self::Other(e)
-    }
-}
-
-impl SqlExecuteError {
-    pub fn debug_string(&self) -> String {
-        match self {
-            Self::Connector(e) => format!("{e:?}"),
-            Self::Other(e) => format!("{e:?}"),
-        }
-    }
-}
 
 /// Row cap applied to ad-hoc IDE Database/SQL-tab queries. Matches the
 /// custom-app `/query` proxy `MAX_ROWS` so the two ad-hoc surfaces stay

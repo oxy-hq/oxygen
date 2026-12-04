@@ -111,7 +111,9 @@ t1 = [
   # oxy-workspace-request sits here since domain S3 (user decision B,
   # 2026-12-02): the shared axum extractors over what the workspace middleware
   # leaves on a request. It names the kernel only, and the middleware writes
-  # kernel values it reads, so oxy-workspace-runtime never names it.
+  # kernel values it reads. oxy-workspace-runtime (T3) names it for the SQL
+  # wire types (`SQLParams`, `SqlExecuteError`, ...) since B17, a legal T3 -> T1
+  # edge; the middleware itself still reads only kernel values.
   "oxy-workspace-request",
   # oxy-exec-types sits here since domain S7 (user decision G, 2026-12-02): the
   # run-output vocabulary (run events and outputs, chat content blocks, the

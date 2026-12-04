@@ -15,16 +15,14 @@
 use axum::extract;
 use axum::http::StatusCode;
 use oxy_config::workspace_source::WorkspaceSource;
-use serde::Serialize;
-use utoipa::ToSchema;
 use uuid::Uuid;
 
 use agentic_connector::{ConnectorError, QueryFailedDetails};
 use oxy_authz::WorkspaceRole;
 
-use super::sql_exec::{
-    SQLParams, SemanticQueryResponse, SqlExecuteError, run_via_agentic_connector,
-};
+use oxy_workspace_request::{SQLParams, SemanticQueryResponse, SqlErrorResponse, SqlExecuteError};
+
+use super::sql_exec::run_via_agentic_connector;
 
 /// Run `payload` the way `POST /{workspace_id}/sql/{pathb64}` and `POST
 /// /{workspace_id}/sql/query` do, and answer as they answer: the rows, or the
@@ -41,31 +39,6 @@ pub async fn execute_sql_response(
         .await
         .map(extract::Json)
         .map_err(|e| agentic_error_response(payload, e))
-}
-
-/// Structured error body returned by the SQL execute endpoints.
-///
-/// `message` is always populated. The remaining fields are surfaced when the
-/// underlying connector returned a `ConnectorError::QueryFailed` whose driver
-/// exposes vendor metadata (Postgres SQLSTATE / DETAIL / HINT / POSITION). The
-/// IDE renders these as a structured block; older clients can keep displaying
-/// `message` alone.
-#[derive(Serialize, ToSchema)]
-pub struct SqlErrorResponse {
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub detail: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hint: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub position: Option<u32>,
-    /// The SQL the connector reported as failing. May differ from the input
-    /// (e.g. agentic temp-table wrapping); kept here so the IDE can highlight
-    /// the right span when `position` is set.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sql: Option<String>,
 }
 
 /// Shape an `SqlExecuteError` into a (status, body) pair. Structured fields

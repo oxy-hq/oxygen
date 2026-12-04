@@ -70,6 +70,9 @@ oxy-airlayer-compat = { workspace = true }
 # translates to (`connector`).
 oxy-oltp = { workspace = true }
 oxy-shared = { workspace = true }
+# `sql_exec`/`sql_http`: the SQL wire types (`SQLParams`, `SqlExecuteError`, ...)
+# are `oxy-workspace-request`'s, a T3 -> T1 edge; the runtime keeps no copy.
+oxy-workspace-request = { workspace = true }
 
 arrow = { workspace = true }
 async-trait = { workspace = true }
@@ -115,9 +118,6 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 oxy-http = { workspace = true }
 oxy-telemetry = { workspace = true }
 reqwest = { workspace = true, features = ["stream"] }
-# Tests only (domain S3, decision B): `factory_access` drives the Factory-access
-# extractor, which lives in `oxy-workspace-request`; `src/` does not name it.
-oxy-workspace-request = { workspace = true }
 # Tests only (domain S3 B1): `metric_sink` hands a run's metric usage to the
 # host's kernel `MetricUsage` port; the `#[path]`-included workspace ports wire
 # `oxy_observability::metric_usage::port()`, as oxy-server does.

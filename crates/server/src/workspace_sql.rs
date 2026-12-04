@@ -3,16 +3,12 @@
 //! runtime's connector builder and Dev Portal SQL execute, with the ports a
 //! connect draws on captured here so a surface never carries them.
 //!
-//! The execute's wire types exist twice until the runtime is re-tiered
-//! (S3-7): the port's, and the runtime's that `sql_exec` and `sql_http` take
-//! and return. `execute` translates field for field between them; the
-//! runtime's status mapping and its logging stay where they are.
+//! The execute's wire types are `oxy-workspace-request`'s: `sql_exec` and
+//! `sql_http` take and return them directly, so the adapter translates
+//! nothing; the runtime's status mapping and its logging stay where they are.
 //!
-//! It lives in `oxy-server` because the workspace runtime is still a domain
-//! crate (`t2`) and may not name `oxy-workspace-request`; when it moves to
-//! `t3` (S3-7) this adapter may move beside the builder. Test crates
-//! `#[path]`-include this file, so a test state carries the same port
-//! production does.
+//! Test crates `#[path]`-include this file, so a test state carries the same
+//! port production does.
 
 use std::sync::Arc;
 
@@ -22,8 +18,7 @@ use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 use oxy_workspace_request::{
-    ResultFormat, SQLParams, SemanticQueryResponse, SqlCaller, SqlErrorResponse, SqlExecuteError,
-    SqlFailure, WorkspaceSql,
+    SQLParams, SemanticQueryResponse, SqlCaller, SqlExecuteError, SqlFailure, WorkspaceSql,
 };
 use oxy_workspace_runtime::connector::ConnectPorts;
 use oxy_workspace_runtime::{sql_exec, sql_http};
@@ -76,11 +71,9 @@ impl WorkspaceSql for WorkspaceSqlAdapter {
         role: WorkspaceRole,
         params: &SQLParams,
     ) -> Result<SemanticQueryResponse, SqlFailure> {
-        let params = runtime_params(params);
-        sql_http::execute_sql_response(source, user_id, role, &params, self.ports)
+        sql_http::execute_sql_response(source, user_id, role, params, self.ports)
             .await
-            .map(|extract::Json(response)| port_response(response))
-            .map_err(|(status, extract::Json(body))| (status, extract::Json(port_error(body))))
+            .map(|extract::Json(response)| response)
     }
 
     async fn run(
@@ -90,78 +83,10 @@ impl WorkspaceSql for WorkspaceSqlAdapter {
         role: WorkspaceRole,
         params: &SQLParams,
     ) -> Result<SemanticQueryResponse, SqlExecuteError> {
-        let params = runtime_params(params);
-        sql_exec::run_via_agentic_connector(source, user_id, role, &params, self.ports)
-            .await
-            .map(port_response)
-            .map_err(|e| match e {
-                sql_exec::SqlExecuteError::Connector(e) => SqlExecuteError::Connector(e),
-                sql_exec::SqlExecuteError::Other(e) => SqlExecuteError::Other(e),
-            })
+        sql_exec::run_via_agentic_connector(source, user_id, role, params, self.ports).await
     }
 
     async fn rows(&self, connector: &Arc<dyn DatabaseConnector>, sql: &str) -> Vec<Vec<String>> {
         sql_exec::run_with_connector(connector, sql).await
-    }
-}
-
-/// The port's request as the runtime's `sql_exec` takes it.
-fn runtime_params(params: &SQLParams) -> sql_exec::SQLParams {
-    let SQLParams {
-        sql,
-        database,
-        filters,
-        connections,
-        result_format,
-        untyped,
-    } = params.clone();
-    sql_exec::SQLParams {
-        sql,
-        database,
-        filters,
-        connections,
-        result_format: result_format.map(|format| match format {
-            ResultFormat::Parquet => sql_exec::ResultFormat::Parquet,
-            ResultFormat::Json => sql_exec::ResultFormat::Json,
-        }),
-        untyped,
-    }
-}
-
-/// The runtime's response as the port answers it.
-fn port_response(response: sql_exec::SemanticQueryResponse) -> SemanticQueryResponse {
-    match response {
-        sql_exec::SemanticQueryResponse::Json(rows) => SemanticQueryResponse::Json(rows),
-        sql_exec::SemanticQueryResponse::Parquet {
-            file_name,
-            is_preagg,
-            execution_time_ms,
-            truncated,
-        } => SemanticQueryResponse::Parquet {
-            file_name,
-            is_preagg,
-            execution_time_ms,
-            truncated,
-        },
-    }
-}
-
-/// The runtime's error body as the port answers it.
-fn port_error(body: sql_http::SqlErrorResponse) -> SqlErrorResponse {
-    let sql_http::SqlErrorResponse {
-        message,
-        code,
-        detail,
-        hint,
-        position,
-        sql,
-    } = body;
-    SqlErrorResponse {
-        message,
-        code,
-        detail,
-        hint,
-        position,
-        sql,
     }
 }

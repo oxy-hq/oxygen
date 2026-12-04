@@ -14,11 +14,9 @@
 //! surface takes it as a required field of its state.
 //!
 //! The execute's HTTP types ([`SQLParams`], [`ResultFormat`],
-//! [`SemanticQueryResponse`], [`SqlErrorResponse`]) are the wire shapes of
-//! `POST /{workspace_id}/sql/query`, field for field and doc for doc the
-//! workspace runtime's (domain S3-3d). Both exist until the runtime is
-//! re-tiered (S3-7): while it is a domain crate it may not name this one, so
-//! the adapter translates between the two and the runtime's copies go then.
+//! [`SemanticQueryResponse`], [`SqlErrorResponse`], [`SqlExecuteError`]) are the
+//! wire shapes of `POST /{workspace_id}/sql/query`, and the only copy: the
+//! workspace runtime's `sql_exec` and `sql_http` take and return them directly.
 
 use std::sync::Arc;
 
@@ -134,12 +132,18 @@ pub struct SqlErrorResponse {
     pub sql: Option<String>,
 }
 
-/// Why [`WorkspaceSql::run`] failed, with the connector's structure kept: the
-/// workspace runtime's `sql_exec::SqlExecuteError`, variant for variant.
+/// Why [`WorkspaceSql::run`] failed, with the connector's structure kept. The
+/// workspace runtime's `sql_exec` runs on this type.
 #[derive(Debug)]
 pub enum SqlExecuteError {
     Connector(ConnectorError),
     Other(OxyError),
+}
+
+impl From<OxyError> for SqlExecuteError {
+    fn from(e: OxyError) -> Self {
+        Self::Other(e)
+    }
 }
 
 impl SqlExecuteError {

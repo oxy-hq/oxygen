@@ -68,13 +68,10 @@ async fn sql_execute(
     oxy_auth::extractor::AuthenticatedUserExtractor(user): oxy_auth::extractor::AuthenticatedUserExtractor,
     WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     axum::extract::Path(WorkspacePath { .. }): axum::extract::Path<WorkspacePath>,
-    Json(payload): Json<oxy_workspace_runtime::sql_exec::SQLParams>,
+    Json(payload): Json<oxy_workspace_request::SQLParams>,
 ) -> Result<
-    Json<oxy_workspace_runtime::sql_exec::SemanticQueryResponse>,
-    (
-        StatusCode,
-        Json<oxy_workspace_runtime::sql_http::SqlErrorResponse>,
-    ),
+    Json<oxy_workspace_request::SemanticQueryResponse>,
+    (StatusCode, Json<oxy_workspace_request::SqlErrorResponse>),
 > {
     oxy_workspace_runtime::sql_http::execute_sql_response(
         workspace_manager.as_ref(),
