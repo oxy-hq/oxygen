@@ -146,9 +146,11 @@ decided once, there:
   orders by a **total** order (`…, id`), or OFFSET repeats one row and skips another.
 - **A new or migrated list page (not a column) pages through `useAdminList`**
   (`hooks/api/adminList/`) with `AdminLoadMore` under its rows and its filters in the URL
-  (`useAdminListParams`); `/admin/workspaces` is the first. Explorer, compiles history and
-  dead-letter still page their own way and move one at a time. The next page is always
-  the server's `Link: rel="next"`, read only in `services/api/adminList.ts`.
+  (`useAdminListParams`); `/admin/workspaces` and the Explorer (with the org Activity
+  tab) do. Every paged admin list is on the contract now; a polled view (compile history)
+  reads its newest page through `fetchAdminPage` and states `next` as "+", never a
+  page-size guess. The next page is always the server's `Link: rel="next"`, read only
+  in `services/api/adminList.ts`.
   `adminListGuard.test.ts` fails a second `Link` parser anywhere in `src`, and an index
   page that names no kit frame (`AdminPage`, `AdminPageBar`, `AdminDetailHeader` or a
   column browser) or draws its states without `AdminAsync` / `useAdminList`, apart from

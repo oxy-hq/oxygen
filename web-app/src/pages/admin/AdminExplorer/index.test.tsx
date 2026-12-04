@@ -6,23 +6,44 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type {
-  ExplorerPage,
-  ExplorerQueryParams,
-  ExplorerRun,
-  ExplorerThread
-} from "@/services/api/adminExplorer";
+import type { ExplorerRun, ExplorerThread } from "@/services/api/adminExplorer";
+import type { AdminListPage, AdminListRequest } from "@/services/api/adminList";
 import AdminExplorer from "./index";
 
-const threadsFn = vi.fn<(params: ExplorerQueryParams) => Promise<ExplorerPage<ExplorerThread>>>();
-const runsFn = vi.fn<(params: ExplorerQueryParams) => Promise<ExplorerPage<ExplorerRun>>>();
+// The one page fetcher every admin list goes through: a first page is
+// `{ path, params }`, a later one the server's `rel="next"` URL.
+const fetchPage = vi.fn<(request: AdminListRequest | string) => Promise<AdminListPage<unknown>>>();
 
-vi.mock("@/services/api/adminExplorer", () => ({
-  AdminExplorerService: {
-    threads: (params: ExplorerQueryParams) => threadsFn(params),
-    runs: (params: ExplorerQueryParams) => runsFn(params)
-  }
+vi.mock("@/services/api/adminList", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/api/adminList")>()),
+  fetchAdminPage: (request: AdminListRequest | string) => fetchPage(request)
 }));
+
+/** Answer first pages by path; a `Link` follow by its URL. */
+function serve(routes: {
+  threads?: AdminListPage<ExplorerThread>;
+  runs?: AdminListPage<ExplorerRun>;
+  next?: Record<string, AdminListPage<unknown>>;
+}) {
+  fetchPage.mockImplementation(async (request) => {
+    if (typeof request === "string") {
+      const page = routes.next?.[request];
+      if (!page) throw new Error(`unexpected link ${request}`);
+      return page;
+    }
+    const page = request.path.endsWith("/threads") ? routes.threads : routes.runs;
+    if (!page) throw new Error(`unexpected path ${request.path}`);
+    return page;
+  });
+}
+
+/** The params the last first-page request for `resource` carried. */
+function lastParams(resource: "threads" | "runs"): Record<string, unknown> | undefined {
+  const firsts = fetchPage.mock.calls
+    .map(([request]) => request)
+    .filter((r): r is AdminListRequest => typeof r !== "string" && r.path.endsWith(resource));
+  return firsts.at(-1)?.params as Record<string, unknown> | undefined;
+}
 
 const THREAD: ExplorerThread = {
   id: "thread-1",
@@ -64,8 +85,8 @@ const DONE_RUN: ExplorerRun = {
   question_snippet: "How many active users last week?"
 };
 
-function page<T>(items: T[], total = items.length): ExplorerPage<T> {
-  return { items, total, page: 1, page_size: 25 };
+function page<T>(items: T[], total: number | null = items.length, next: string | null = null) {
+  return { items, total, next } satisfies AdminListPage<T>;
 }
 
 function manyThreads(count: number, idOffset = 0): ExplorerThread[] {
@@ -95,7 +116,7 @@ afterEach(() => {
 
 describe("AdminExplorer", () => {
   it("renders the threads table by default", async () => {
-    threadsFn.mockResolvedValue(page([THREAD]));
+    serve({ threads: page([THREAD]) });
     render(wrap(<AdminExplorer />));
 
     expect(await screen.findByText(/Why is the revenue dashboard/)).toBeInTheDocument();
@@ -106,8 +127,7 @@ describe("AdminExplorer", () => {
   });
 
   it("switches to the runs tab and expands a failed row to show its error", async () => {
-    threadsFn.mockResolvedValue(page([THREAD]));
-    runsFn.mockResolvedValue(page([FAILED_RUN, DONE_RUN]));
+    serve({ threads: page([THREAD]), runs: page([FAILED_RUN, DONE_RUN]) });
     render(wrap(<AdminExplorer />));
 
     await screen.findByText(/Why is the revenue dashboard/);
@@ -126,69 +146,50 @@ describe("AdminExplorer", () => {
     expect(screen.getByRole("link", { name: /Open thread/ })).toBeInTheDocument();
   });
 
-  it("debounces the search box into the query params", async () => {
-    threadsFn.mockResolvedValue(page([THREAD]));
+  it("debounces the search box into the first page's params", async () => {
+    serve({ threads: page([THREAD]) });
     render(wrap(<AdminExplorer />));
     await screen.findByText(/Why is the revenue dashboard/);
-    threadsFn.mockClear();
 
     await userEvent.type(screen.getByLabelText("Search"), "EMEA");
 
     await waitFor(() => {
-      expect(threadsFn).toHaveBeenCalledWith(expect.objectContaining({ search: "EMEA" }));
+      expect(lastParams("threads")).toEqual(expect.objectContaining({ search: "EMEA" }));
     });
   });
 
-  it("applies the status filter as a query param and resets to page 1", async () => {
-    threadsFn.mockResolvedValue(page([THREAD]));
+  it("sends the status filter as a new first page", async () => {
+    serve({ threads: page([THREAD]) });
     render(wrap(<AdminExplorer />));
     await screen.findByText(/Why is the revenue dashboard/);
-    threadsFn.mockClear();
 
     await userEvent.click(screen.getByLabelText("Status filter"));
     await userEvent.click(await screen.findByRole("option", { name: "Live" }));
 
     await waitFor(() => {
-      expect(threadsFn).toHaveBeenCalledWith(expect.objectContaining({ status: "live", page: 1 }));
+      expect(lastParams("threads")).toEqual(expect.objectContaining({ status: "live" }));
     });
+    expect(lastParams("threads")).not.toHaveProperty("page");
   });
 
-  it("renders pagination and requests the next page", async () => {
-    threadsFn.mockResolvedValue(page(manyThreads(25), 60));
+  it("states the server's count and loads the next page from its link", async () => {
+    const next = "/api/admin/explorer/threads?page=2&page_size=25";
+    serve({
+      threads: page(manyThreads(25), 30, next),
+      next: { [next]: page(manyThreads(5, 25), 30) }
+    });
     render(wrap(<AdminExplorer />));
-    await screen.findByText("60 results");
+    await screen.findByText("30 results");
+    expect(screen.getByTestId("admin-load-more-count")).toHaveTextContent("Showing 25 of 30");
 
-    threadsFn.mockResolvedValue(page(manyThreads(25, 25), 60));
-    await userEvent.click(screen.getByRole("link", { name: "2" }));
+    await userEvent.click(screen.getByTestId("admin-load-more-button"));
 
     await waitFor(() => {
-      expect(threadsFn).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
+      expect(fetchPage).toHaveBeenCalledWith(next);
     });
-  });
-
-  it("clamps back into range when the current page falls out of bounds", async () => {
-    // Page 1 has rows (total 60); any deeper page comes back empty with
-    // total 0, simulating the match set shrinking under a deep page.
-    threadsFn.mockImplementation((params: ExplorerQueryParams) =>
-      Promise.resolve(
-        (params.page ?? 1) >= 2 ? page<ExplorerThread>([], 0) : page(manyThreads(25), 60)
-      )
-    );
-    render(wrap(<AdminExplorer />));
-    await screen.findByText("60 results");
-
-    await userEvent.click(screen.getByRole("link", { name: "2" }));
-
-    // The out-of-range page-2 fetch returns total 0, so the clamp bounces
-    // back to a valid page rather than stranding the user on an empty one —
-    // page 1 becomes active again and the real count is restored. (Page 1 is
-    // served from cache on the bounce-back, so the mock isn't re-invoked.)
+    // Every row is loaded: the foot goes away rather than offering nothing.
     await waitFor(() => {
-      expect(threadsFn).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
+      expect(screen.queryByTestId("admin-load-more")).not.toBeInTheDocument();
     });
-    await waitFor(() => {
-      expect(screen.getByRole("link", { name: "1" })).toHaveAttribute("aria-current", "page");
-    });
-    expect(screen.getByText("60 results")).toBeInTheDocument();
   });
 });

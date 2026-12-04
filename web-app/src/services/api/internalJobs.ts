@@ -39,11 +39,6 @@ export interface QueueRow {
   originating_user_email: string | null;
 }
 
-export interface DeadLetterResponse {
-  rows: QueueRow[];
-  total: number;
-}
-
 export interface WorkerDto {
   worker_id: string;
   last_claim_at: string | null;
@@ -110,13 +105,6 @@ export const InternalJobsService = {
   async recentFailures(limit: number = 50): Promise<QueueRow[]> {
     const response = await apiClient.get<QueueRow[]>(`${BASE}/recent-failures`, {
       params: { limit }
-    });
-    return response.data;
-  },
-
-  async deadLetter(limit: number = 50, offset: number = 0): Promise<DeadLetterResponse> {
-    const response = await apiClient.get<DeadLetterResponse>(`${BASE}/dead-letter`, {
-      params: { limit, offset }
     });
     return response.data;
   },

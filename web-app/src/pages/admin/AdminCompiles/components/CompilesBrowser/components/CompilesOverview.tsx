@@ -22,6 +22,18 @@ import { WorkspaceTable } from "../../WorkspaceTable";
  * "which of them need a recompile?". The flat "All revisions" timeline stays here too:
  * it is the fleet's compiles in time order, which no single workspace's column holds.
  */
+/** The flat list counts nothing: it states the newest page, and "+" when older
+ *  revisions exist past it (the server's `rel="next"`). */
+function revisionsLabel(data: ListCompilesResponse | undefined): string {
+  if (!data) return "";
+  return `${data.items.length}${data.next ? "+" : ""} recent`;
+}
+
+function workspacesLabel(data: ListWorkspaceCompilesResponse | undefined): string {
+  if (!data) return "";
+  return `${workspaceCount(compilesSummary(data.rows))} workspaces`;
+}
+
 export const CompilesOverview = ({
   selection,
   workspaces,
@@ -35,12 +47,9 @@ export const CompilesOverview = ({
     useMemo(() => (workspaces.data?.rows ?? []).map((r) => r.workspace_id), [workspaces.data])
   );
   const revSelection = useRowSelection(
-    useMemo(() => (revisions.data?.rows ?? []).map((r) => r.revision_id), [revisions.data])
+    useMemo(() => (revisions.data?.items ?? []).map((r) => r.revision_id), [revisions.data])
   );
   const isFlat = selection.view === "revisions";
-  const total = isFlat
-    ? revisions.data?.total_returned
-    : workspaces.data && workspaceCount(compilesSummary(workspaces.data.rows));
 
   // Flip the view and drop both selections in the same gesture, so the bulk bar can't
   // carry stale ids across views.
@@ -58,17 +67,17 @@ export const CompilesOverview = ({
       <CompileViewToggle
         view={selection.view}
         onViewChange={onViewChange}
-        totalLabel={total === undefined ? "" : isFlat ? `${total} recent` : `${total} workspaces`}
+        totalLabel={isFlat ? revisionsLabel(revisions.data) : workspacesLabel(workspaces.data)}
       />
       {isFlat ? (
         <AdminAsync
           query={revisions}
           noun='compiles'
           skeleton={<Skeleton className='h-40 w-full' />}
-          isEmpty={(d) => d.rows.length === 0}
+          isEmpty={(d) => d.items.length === 0}
           empty={<AdminEmptyState icon={FileTextIcon} title='No revisions yet.' size='inline' />}
         >
-          {(d) => <RevisionTable rows={d.rows} selection={revSelection} />}
+          {(d) => <RevisionTable rows={d.items} selection={revSelection} />}
         </AdminAsync>
       ) : (
         <AdminAsync

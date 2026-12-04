@@ -98,7 +98,7 @@ const RevisionsFallback = ({
           title='Revisions'
           testId='admin-compiles-revisions-fallback'
           empty='No revisions for this workspace.'
-          items={data.rows.map((rev) => ({
+          items={data.items.map((rev) => ({
             id: rev.revision_id,
             href: compilesHref({ ...selection, revision: rev.revision_id }),
             label: <span className='font-mono text-2xs'>{revisionLabel(rev)}</span>,

@@ -53,6 +53,8 @@ pub struct Reply {
     pub status: StatusCode,
     /// The `Link` header — carries `rel="next"` when a paged listing has more.
     pub link: String,
+    /// `x-total-count`, where the list counts.
+    pub total: Option<u64>,
     pub body: Value,
 }
 
@@ -90,6 +92,11 @@ pub async fn reply(answer: impl IntoResponse) -> Reply {
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default()
         .to_string();
+    let total = response
+        .headers()
+        .get("x-total-count")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok());
     let bytes = to_bytes(response.into_body(), usize::MAX)
         .await
         .expect("read response body");
@@ -98,7 +105,12 @@ pub async fn reply(answer: impl IntoResponse) -> Reply {
     } else {
         serde_json::from_slice(&bytes).unwrap_or(Value::Null)
     };
-    Reply { status, link, body }
+    Reply {
+        status,
+        link,
+        total,
+        body,
+    }
 }
 
 pub fn as_actor(user: &AuthenticatedUser) -> AuthenticatedUserExtractor {

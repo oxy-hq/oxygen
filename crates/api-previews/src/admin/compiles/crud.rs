@@ -2,13 +2,15 @@
 //! single-revision promote (rollback), and the uncompiled backfill.
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{OriginalUri, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use chrono::{DateTime, Utc};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Select};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 
 use super::source::{self, CompileSource};
 use super::{PromoteError, connect, db_err, error_body, promote_one};
@@ -18,9 +20,13 @@ use oxy_server_authz::staff::admin_scope::AdminScope;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct ListQuery {
-    /// Cap on rows returned. Defaults to 50, clamped to 200.
+    /// Rows per page. Defaults to 50, clamped to 1..=200.
     #[serde(default)]
     pub limit: Option<u32>,
+    /// Rows to skip, newest first. A client follows `Link: rel="next"` rather than
+    /// building it.
+    #[serde(default)]
+    pub offset: Option<u64>,
     /// Filter to one workspace.
     #[serde(default)]
     pub workspace_id: Option<Uuid>,
@@ -53,30 +59,49 @@ pub struct CompileRow {
     pub is_current_for_workspace: bool,
 }
 
-#[derive(Serialize, Debug)]
-pub struct ListResponse {
-    pub rows: Vec<CompileRow>,
-    pub total_returned: usize,
-}
-
+/// `GET /admin/compiles`: revisions, newest first, on the console's one list
+/// contract (`oxy_app_core::pagination`): a bare array and `Link: rel="next"` at
+/// `offset + limit`. It over-fetches one row to know whether more exist, and
+/// counts nothing, so it answers no `x-total-count`.
 pub async fn list_compiles(
     scope: AdminScope,
+    OriginalUri(uri): OriginalUri,
     Query(query): Query<ListQuery>,
-) -> Result<Json<ListResponse>, Response> {
+) -> Result<Paged<CompileRow>, Response> {
     let db = connect().await?;
-    let limit = query.limit.unwrap_or(50).clamp(1, 200);
+    let limit = u64::from(query.limit.unwrap_or(50).clamp(1, 200));
+    let offset = query.offset.unwrap_or(0);
 
-    let mut find =
-        entity::revisions::Entity::find().order_by_desc(entity::revisions::Column::StartedAt);
+    let mut rows = history_query(&scope, &query)
+        .offset(offset)
+        .limit(limit + 1)
+        .all(&db)
+        .await
+        .map_err(db_err)?;
+    let more = trim_overfetch(&mut rows, limit);
+
+    let current_for = current_revisions(&db, &rows).await.map_err(db_err)?;
+    let out: Vec<CompileRow> = rows
+        .into_iter()
+        .map(|r| compile_row_from_model(r, &current_for))
+        .collect();
+    let next = offset.saturating_add(limit).to_string();
+    Ok(pagination::page(out, more, &uri, &[("offset", next)]))
+}
+
+/// The history the caller may see, filtered and in a total order, before paging.
+///
+/// The id breaks ties: offset pages over a non-unique order can repeat a row on
+/// two pages and skip another, and a batch compile starts revisions together.
+fn history_query(scope: &AdminScope, query: &ListQuery) -> Select<entity::revisions::Entity> {
+    let mut find = entity::revisions::Entity::find()
+        .order_by_desc(entity::revisions::Column::StartedAt)
+        .order_by_desc(entity::revisions::Column::RevisionId);
     if let Some(orgs) = scope.org_vec() {
         // The caller's grant scope, as the same subquery shape the `org_id`
         // filter below uses — in the query, so `limit` applies to what the
         // caller may see. A workspace with no org is in no bounded grant.
-        let reachable = entity::workspaces::Entity::find()
-            .select_only()
-            .column(entity::workspaces::Column::Id)
-            .filter(entity::workspaces::Column::OrgId.is_in(orgs))
-            .into_query();
+        let reachable = workspaces_where(entity::workspaces::Column::OrgId.is_in(orgs));
         find = find.filter(entity::revisions::Column::WorkspaceId.in_subquery(reachable));
     }
     if let Some(ws) = query.workspace_id {
@@ -85,51 +110,45 @@ pub async fn list_compiles(
     if let Some(org) = query.org_id {
         // Scope to revisions whose workspace belongs to this org. A subquery
         // keeps it one round trip and lets `limit` apply to the joined set.
-        let org_workspaces = entity::workspaces::Entity::find()
-            .select_only()
-            .column(entity::workspaces::Column::Id)
-            .filter(entity::workspaces::Column::OrgId.eq(org))
-            .into_query();
+        let org_workspaces = workspaces_where(entity::workspaces::Column::OrgId.eq(org));
         find = find.filter(entity::revisions::Column::WorkspaceId.in_subquery(org_workspaces));
     }
     if let Some(ref status) = query.status {
         find = find.filter(entity::revisions::Column::Status.eq(status.clone()));
     }
-    let rows = find.limit(limit as u64).all(&db).await.map_err(db_err)?;
+    find
+}
 
-    // For each revision_id seen, mark whether its workspace points at
-    // it as current. Lookup is bounded by `limit` so the IN list stays
-    // small.
-    let revision_ids: Vec<Uuid> = rows.iter().map(|r| r.revision_id).collect();
-    let workspace_ids: Vec<Uuid> = rows
-        .iter()
-        .map(|r| r.workspace_id)
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    let mut current_for: std::collections::HashSet<Uuid> = std::collections::HashSet::new();
-    if !revision_ids.is_empty() || !workspace_ids.is_empty() {
-        let workspaces = entity::workspaces::Entity::find()
-            .filter(entity::workspaces::Column::Id.is_in(workspace_ids))
-            .all(&db)
-            .await
-            .map_err(db_err)?;
-        for ws in workspaces {
-            if let Some(rid) = ws.current_revision_id {
-                current_for.insert(rid);
-            }
-        }
+/// The ids of the workspaces matching `condition`, as a subquery.
+fn workspaces_where(
+    condition: sea_orm::sea_query::SimpleExpr,
+) -> sea_orm::sea_query::SelectStatement {
+    entity::workspaces::Entity::find()
+        .select_only()
+        .column(entity::workspaces::Column::Id)
+        .filter(condition)
+        .into_query()
+}
+
+/// Which of these revisions their workspace serves as current. One read, bounded by
+/// the page, so the `IN` list stays small.
+async fn current_revisions(
+    db: &sea_orm::DatabaseConnection,
+    rows: &[entity::revisions::Model],
+) -> Result<std::collections::HashSet<Uuid>, sea_orm::DbErr> {
+    let workspace_ids: std::collections::BTreeSet<Uuid> =
+        rows.iter().map(|r| r.workspace_id).collect();
+    if workspace_ids.is_empty() {
+        return Ok(Default::default());
     }
-
-    let out: Vec<CompileRow> = rows
+    let workspaces = entity::workspaces::Entity::find()
+        .filter(entity::workspaces::Column::Id.is_in(workspace_ids))
+        .all(db)
+        .await?;
+    Ok(workspaces
         .into_iter()
-        .map(|r| compile_row_from_model(r, &current_for))
-        .collect();
-    let total_returned = out.len();
-    Ok(Json(ListResponse {
-        rows: out,
-        total_returned,
-    }))
+        .filter_map(|ws| ws.current_revision_id)
+        .collect())
 }
 
 fn compile_row_from_model(

@@ -1,5 +1,5 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { segmentOff, segmentOn, segmentRow } from "@/components/ui/reference/tokens";
 import { Input } from "@/components/ui/shadcn/input";
 import {
@@ -10,7 +10,6 @@ import {
   SelectValue
 } from "@/components/ui/shadcn/select";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
-import TablePagination from "@/components/ui/TablePagination";
 import { useExplorerRuns, useExplorerThreads } from "@/hooks/api/adminExplorer";
 import { cn } from "@/libs/shadcn/utils";
 // Reuse the Explorer's row tables + filter vocabulary — same shape, now scoped
@@ -28,6 +27,7 @@ import {
 } from "@/pages/admin/AdminExplorer/constants";
 import { useDebounced } from "@/pages/admin/AdminExplorer/useDebounced";
 import { AdminAsync } from "../../../components/AdminAsync";
+import { AdminLoadMore } from "../../../components/AdminLoadMore";
 
 const PAGE_SIZE = 15;
 type Resource = "runs" | "threads";
@@ -45,36 +45,24 @@ export const OrgActivityTab = ({ orgId }: { orgId: string }) => {
   const [raw, setRaw] = useState("");
   const [status, setStatus] = useState(ALL);
   const [sourceType, setSourceType] = useState(ALL);
-  const [page, setPage] = useState(1);
   const search = useDebounced(raw, 300);
 
-  // Any filter/tab change invalidates the current page — jump back to page 1.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional reset on filter change
-  useEffect(() => {
-    setPage(1);
-  }, [resource, search, status, sourceType]);
-
+  // A changed filter is a new list from its first page; the server's `Link` carries
+  // the filters, `orgId` included, into every later one.
   const params = {
     search,
     orgId,
     status: filterValue(status),
     sourceType: filterValue(sourceType),
-    page,
     pageSize: PAGE_SIZE
   };
   const threads = useExplorerThreads(params, { enabled: resource === "threads" });
   const runs = useExplorerRuns(params, { enabled: resource === "runs" });
   const active = resource === "threads" ? threads : runs;
-  const total = active.data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const total = active.total ?? active.items.length;
 
   const statusOptions = resource === "threads" ? THREAD_STATUSES : RUN_STATUSES;
   const sourceOptions = resource === "threads" ? THREAD_SOURCE_TYPES : RUN_SOURCE_TYPES;
-
-  // Clamp back into range if the match set shrank under us while paging deep.
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
 
   const switchResource = (r: Resource) => {
     setResource(r);
@@ -165,18 +153,16 @@ export const OrgActivityTab = ({ orgId }: { orgId: string }) => {
         {() => (
           <>
             {resource === "threads" ? (
-              <ThreadsTable rows={threads.data?.items ?? []} />
+              <>
+                <ThreadsTable rows={threads.items} />
+                <AdminLoadMore list={threads} noun='thread' />
+              </>
             ) : (
-              <RunsTable rows={runs.data?.items ?? []} />
+              <>
+                <RunsTable rows={runs.items} />
+                <AdminLoadMore list={runs} noun='run' />
+              </>
             )}
-            <TablePagination
-              currentPage={page}
-              totalPages={totalPages}
-              totalItems={total}
-              pageSize={PAGE_SIZE}
-              onPageChange={setPage}
-              itemLabel={resource}
-            />
           </>
         )}
       </AdminAsync>

@@ -50,7 +50,7 @@ export const CompilesBrowser = ({
     enabled: Boolean(selection.workspace),
     paused
   });
-  const rev = history.data?.rows.find((r) => r.revision_id === selection.revision) ?? null;
+  const rev = history.data?.items.find((r) => r.revision_id === selection.revision) ?? null;
 
   const depths = useMemo(() => (selection.workspace ? [0, 1] : [0]), [selection.workspace]);
   const { railRef, moveFocus } = useRailFocus(depths);

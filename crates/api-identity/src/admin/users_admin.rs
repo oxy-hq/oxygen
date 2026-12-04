@@ -185,10 +185,11 @@ pub struct ListUsersQuery {
 pub const NO_ORG_FILTER: &str = "no-org";
 
 /// The header carrying how many users match, before paging: what "1–50 of 1,240" needs.
-pub const TOTAL_COUNT_HEADER: &str = "x-total-count";
+/// The one name every counted admin list answers with (`Paged::with_total`).
+pub const TOTAL_COUNT_HEADER: &str = pagination::TOTAL_COUNT_HEADER;
 
 mod page_lookups;
-use page_lookups::{PageSummaries, lookup_partner_admins_in, service_accounts_in, with_total};
+use page_lookups::{PageSummaries, lookup_partner_admins_in, service_accounts_in};
 
 #[derive(Deserialize)]
 pub struct SetStatusBody {
@@ -272,15 +273,14 @@ pub async fn list_users(
             // paginated endpoint that answers with NO `Link` is
             // indistinguishable from one that never paged, and a client would
             // rightly warn that it cannot tell whether it saw everything.
-            return Ok(with_total(
-                pagination::page(
-                    Vec::<AdminUserRow>::new(),
-                    false,
-                    &uri,
-                    &[("page", page.saturating_add(1).to_string())],
-                ),
-                0,
-            ));
+            return Ok(pagination::page(
+                Vec::<AdminUserRow>::new(),
+                false,
+                &uri,
+                &[("page", page.saturating_add(1).to_string())],
+            )
+            .with_total(0)
+            .into_response());
         }
         // LOWER() on both sides: grant emails are normalised at write time, `users.email`
         // is not, so a mixed-case staff address matched nothing and vanished from the
@@ -348,17 +348,16 @@ pub async fn list_users(
     // `page` here is 0-indexed, which is exactly why the caller is handed a URL
     // rather than a number to increment: `admin/explorer.rs` counts from 1
     // under the same parameter name.
-    Ok(with_total(
-        pagination::page(
-            out,
-            has_more,
-            &uri,
-            // Saturating so `?page=<u64::MAX>` cannot panic a debug build; the
-            // offset below saturates for the same reason.
-            &[("page", page.saturating_add(1).to_string())],
-        ),
-        total,
-    ))
+    Ok(pagination::page(
+        out,
+        has_more,
+        &uri,
+        // Saturating so `?page=<u64::MAX>` cannot panic a debug build; the
+        // offset below saturates for the same reason.
+        &[("page", page.saturating_add(1).to_string())],
+    )
+    .with_total(total)
+    .into_response())
 }
 
 #[derive(FromQueryResult)]

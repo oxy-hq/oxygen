@@ -73,7 +73,7 @@ vi.mock("@/hooks/api/compiles", () => ({
   useWorkspaceRevisions: (id: string) =>
     historyFails.current
       ? { data: undefined, isPending: false, isError: true, error: new Error("boom") }
-      : ok({ rows: id ? history : [], total_returned: 2 })
+      : ok({ items: id ? history : [], next: null, total: null })
 }));
 vi.mock("./components/CompileRevisionDetail", () => ({
   CompileRevisionDetail: ({ revisionId }: { revisionId: string }) => (
@@ -97,7 +97,7 @@ const Harness = () => {
       <CompilesBrowser
         selection={selection}
         workspaces={ok({ rows, total_returned: rows.length })}
-        revisions={ok({ rows: [], total_returned: 0 })}
+        revisions={ok({ items: [], next: null, total: null })}
         paused
       />
       <output data-testid='search'>{search}</output>

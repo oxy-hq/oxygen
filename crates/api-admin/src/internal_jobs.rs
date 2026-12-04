@@ -40,8 +40,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 pub use super::internal_jobs_dead_letter::{
-    DeadLetterQuery, DeadLetterResponse, LimitQuery, delete_dead, list_dead_letter,
-    recent_failures, reenqueue_dead,
+    DeadLetterQuery, LimitQuery, delete_dead, list_dead_letter, recent_failures, reenqueue_dead,
 };
 use super::internal_jobs_failure_groups::failure_groups;
 pub use super::internal_jobs_failure_groups::{

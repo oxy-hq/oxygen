@@ -3,7 +3,7 @@
 //! enqueue a compile, or repoint which revision a tenant's workspace serves.
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{OriginalUri, Path, Query, State};
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{revisions, workspaces};
@@ -25,6 +25,11 @@ use uuid::Uuid;
 use super::fixture::{World, reply, scope_of, world};
 
 /// The compile host `oxy-server` wires into `AppState`, as a handler's state.
+/// The URI the history list builds its `Link` from, as the router hands it.
+fn compiles_uri() -> OriginalUri {
+    OriginalUri("/api/admin/compiles".parse().unwrap())
+}
+
 fn host() -> State<oxy_compile::CompileHost> {
     State(oxy_compile_runtime::reconcile::enqueue::compile_host())
 }
@@ -106,6 +111,7 @@ async fn a_bounded_grant_lists_and_reads_only_its_own_orgs_revisions() {
     let listed = reply(
         list_compiles(
             scope_of(&w.db, &w.bounded).await,
+            compiles_uri(),
             Query(ListQuery::default()),
         )
         .await,
@@ -113,7 +119,7 @@ async fn a_bounded_grant_lists_and_reads_only_its_own_orgs_revisions() {
     .await;
     assert_eq!(listed.status, StatusCode::OK);
     assert_eq!(
-        listed.column(Some("rows"), "revision_id"),
+        listed.column(None, "revision_id"),
         vec![rev.a.to_string()],
         "another tenant's compile history is listed"
     );
@@ -127,10 +133,17 @@ async fn a_bounded_grant_lists_and_reads_only_its_own_orgs_revisions() {
             ..ListQuery::default()
         },
     ] {
-        let asked =
-            reply(list_compiles(scope_of(&w.db, &w.bounded).await, Query(query)).await).await;
+        let asked = reply(
+            list_compiles(
+                scope_of(&w.db, &w.bounded).await,
+                compiles_uri(),
+                Query(query),
+            )
+            .await,
+        )
+        .await;
         assert!(
-            asked.column(Some("rows"), "revision_id").is_empty(),
+            asked.column(None, "revision_id").is_empty(),
             "a filter naming org B returned org B's revisions"
         );
     }
@@ -256,6 +269,68 @@ async fn a_bounded_grants_backfill_compiles_only_its_own_orgs_workspaces() {
     assert_eq!(compiles_enqueued(&w.db, w.ws_b).await, 1);
 }
 
+/// History pages on `Link`: the next page is `offset + limit` with the filter
+/// carried, revisions started at the same instant are neither repeated nor
+/// skipped, and the last page offers no next.
+#[tokio::test]
+async fn compile_history_pages_by_link_without_repeating_a_row() {
+    let w = world().await;
+    let mut seeded = Vec::new();
+    for _ in 0..3 {
+        seeded.push(revision(&w.db, w.ws_a).await.to_string());
+    }
+    let only_a = |offset: Option<u64>| ListQuery {
+        workspace_id: Some(w.ws_a),
+        limit: Some(2),
+        offset,
+        ..ListQuery::default()
+    };
+    let uri = format!("/api/admin/compiles?workspace_id={}&limit=2", w.ws_a);
+
+    let first = reply(
+        list_compiles(
+            scope_of(&w.db, &w.bounded).await,
+            OriginalUri(uri.parse().unwrap()),
+            Query(only_a(None)),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert!(
+        first.has_next(),
+        "three revisions at two a page: {}",
+        first.link
+    );
+    assert!(
+        first.link.contains("offset=2") && first.link.contains(&w.ws_a.to_string()),
+        "{}",
+        first.link
+    );
+    assert_eq!(first.total, None, "the history counts nothing");
+
+    let second = reply(
+        list_compiles(
+            scope_of(&w.db, &w.bounded).await,
+            OriginalUri(format!("{uri}&offset=2").parse().unwrap()),
+            Query(only_a(Some(2))),
+        )
+        .await,
+    )
+    .await;
+    assert!(!second.has_next(), "{}", second.link);
+
+    let mut listed = first.column(None, "revision_id");
+    listed.extend(second.column(None, "revision_id"));
+    let mut expected = seeded;
+    listed.sort();
+    expected.sort();
+    assert_eq!(
+        listed, expected,
+        "a row repeated or went missing across pages"
+    );
+}
+
 /// Control: unbounded staff list, read and repoint every tenant's revisions.
 #[tokio::test]
 async fn unbounded_staff_operate_every_tenants_compiles() {
@@ -263,10 +338,16 @@ async fn unbounded_staff_operate_every_tenants_compiles() {
     let rev = seed_revisions(&w).await;
 
     for (who, actor) in w.everything_readers() {
-        let listed =
-            reply(list_compiles(scope_of(&w.db, actor).await, Query(ListQuery::default())).await)
-                .await;
-        let ids = listed.column(Some("rows"), "revision_id");
+        let listed = reply(
+            list_compiles(
+                scope_of(&w.db, actor).await,
+                compiles_uri(),
+                Query(ListQuery::default()),
+            )
+            .await,
+        )
+        .await;
+        let ids = listed.column(None, "revision_id");
         for id in [rev.a, rev.b, rev.orphan] {
             assert!(ids.contains(&id.to_string()), "{who} lost revision {id}");
         }

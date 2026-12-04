@@ -100,6 +100,21 @@ pub fn trim_overfetch<T>(rows: &mut Vec<T>, limit: u64) -> bool {
 pub struct Paged<T> {
     items: Vec<T>,
     link: Option<HeaderValue>,
+    total: Option<u64>,
+}
+
+/// The header carrying how many rows match before paging, where the server counts:
+/// what "1–50 of 1,240" needs. Exposed cross-origin by the server's CORS layer.
+pub const TOTAL_COUNT_HEADER: &str = "x-total-count";
+
+impl<T> Paged<T> {
+    /// Answer `x-total-count` beside the links. Only for a list whose query already
+    /// knows the count (a `COUNT(*) OVER()` or a count it runs anyway); a list that
+    /// does not count leaves it out, and the client shows no total.
+    pub fn with_total(mut self, total: u64) -> Self {
+        self.total = Some(total);
+        self
+    }
 }
 
 /// One page, with `rel="first"` always and `rel="next"` when `more`.
@@ -125,6 +140,7 @@ pub fn page<T>(items: Vec<T>, more: bool, uri: &Uri, params: &[(&str, String)]) 
     Paged {
         items,
         link: HeaderValue::from_str(&links.join(", ")).ok(),
+        total: None,
     }
 }
 
@@ -186,6 +202,12 @@ impl<T: Serialize> IntoResponse for Paged<T> {
         let mut response = Json(self.items).into_response();
         if let Some(link) = self.link {
             response.headers_mut().insert(header::LINK, link);
+        }
+        if let Some(total) = self.total {
+            response.headers_mut().insert(
+                axum::http::HeaderName::from_static(TOTAL_COUNT_HEADER),
+                HeaderValue::from(total),
+            );
         }
         response
     }
@@ -310,5 +332,20 @@ mod tests {
         let uri = uri("/api/admin/users?search=a%20b%2Cc");
         let link = link_of(&page(vec![1], true, &uri, &[("page", "1".to_string())])).to_string();
         assert!(link.contains("search=a+b%2Cc"), "{link}");
+    }
+
+    /// The total rides as its own header, and only when the list counted: absent
+    /// means "not counted", never zero.
+    #[test]
+    fn a_total_is_a_header_and_only_when_given() {
+        let uri = uri("/api/admin/explorer/threads?page=1");
+        let counted = page(vec![1], true, &uri, &[("page", "2".to_string())])
+            .with_total(312)
+            .into_response();
+        assert_eq!(counted.headers()[TOTAL_COUNT_HEADER], "312");
+        assert!(counted.headers().contains_key(header::LINK));
+
+        let uncounted = page(vec![1], false, &uri, &[("page", "2".to_string())]).into_response();
+        assert!(!uncounted.headers().contains_key(TOTAL_COUNT_HEADER));
     }
 }

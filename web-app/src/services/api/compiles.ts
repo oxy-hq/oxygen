@@ -1,3 +1,4 @@
+import { type AdminListPage, fetchAdminPage } from "./adminList";
 import { apiClient } from "./axios";
 
 /**
@@ -50,10 +51,12 @@ export interface CompileDetail extends CompileRow {
   compiled_entities: CompiledEntity[];
 }
 
-export interface ListCompilesResponse {
-  rows: CompileRow[];
-  total_returned: number;
-}
+/**
+ * One page of compile history, newest first, on the console's one list contract
+ * (`services/api/adminList.ts`): `next` is the server's `rel="next"` when older
+ * revisions exist. The history counts nothing, so `total` is always `null`.
+ */
+export type ListCompilesResponse = AdminListPage<CompileRow>;
 
 /**
  * One aggregated row in the "By workspace" view. Mirrors the backend's
@@ -143,16 +146,14 @@ export interface PromoteResponse {
 const BASE = "/admin/compiles";
 
 export const CompilesService = {
-  async list(params: {
+  /** The newest page of history. A polled view reads only this one. */
+  list(params: {
     limit?: number;
     workspace_id?: string;
     org_id?: string;
     status?: string;
   }): Promise<ListCompilesResponse> {
-    const res = await apiClient.get<ListCompilesResponse>(BASE, {
-      params
-    });
-    return res.data;
+    return fetchAdminPage<CompileRow>({ path: BASE, params });
   },
 
   /** Aggregated "By workspace" rollup — one row per workspace. */

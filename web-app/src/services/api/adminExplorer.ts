@@ -1,5 +1,3 @@
-import { apiClient } from "./axios";
-
 export interface ExplorerThread {
   id: string;
   title: string;
@@ -31,14 +29,6 @@ export interface ExplorerRun {
   user_email: string | null;
 }
 
-/** A page of explorer rows, with enough metadata to render pagination. */
-export interface ExplorerPage<T> {
-  items: T[];
-  total: number;
-  page: number;
-  page_size: number;
-}
-
 export interface ExplorerQueryParams {
   search?: string;
   /** Resource-specific: run `task_status`, or "live"/"done" for threads. */
@@ -46,36 +36,23 @@ export interface ExplorerQueryParams {
   sourceType?: string;
   /** Scope results to one tenant's workspaces. Omit for the cross-tenant view. */
   orgId?: string;
-  /** 1-indexed. */
-  page?: number;
+  /** Rows per page; the server clamps it to 1–100. */
   pageSize?: number;
 }
 
-export const AdminExplorerService = {
-  async threads(params: ExplorerQueryParams = {}): Promise<ExplorerPage<ExplorerThread>> {
-    const res = await apiClient.get<ExplorerPage<ExplorerThread>>("/admin/explorer/threads", {
-      params: {
-        search: params.search,
-        status: params.status,
-        source_type: params.sourceType,
-        org_id: params.orgId,
-        page: params.page,
-        page_size: params.pageSize
-      }
-    });
-    return res.data;
-  },
-  async runs(params: ExplorerQueryParams = {}): Promise<ExplorerPage<ExplorerRun>> {
-    const res = await apiClient.get<ExplorerPage<ExplorerRun>>("/admin/explorer/runs", {
-      params: {
-        search: params.search,
-        status: params.status,
-        source_type: params.sourceType,
-        org_id: params.orgId,
-        page: params.page,
-        page_size: params.pageSize
-      }
-    });
-    return res.data;
-  }
-};
+/** The list paths, paged on the console's one contract (`services/api/adminList.ts`). */
+export const EXPLORER_PATHS = {
+  threads: "/admin/explorer/threads",
+  runs: "/admin/explorer/runs"
+} as const;
+
+/** The first page's query string. Later pages come from the server's `Link`. */
+export function explorerWireParams(params: ExplorerQueryParams) {
+  return {
+    search: params.search || undefined,
+    status: params.status,
+    source_type: params.sourceType,
+    org_id: params.orgId,
+    page_size: params.pageSize
+  };
+}

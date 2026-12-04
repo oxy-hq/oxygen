@@ -57,7 +57,7 @@ export const CompileRevisionsColumn = ({
         empty='No revisions for this workspace.'
         onSelect={onSelect}
         onLeaveColumn={onLeaveColumn}
-        rows={data.rows.map((rev) => ({
+        rows={data.items.map((rev) => ({
           id: rev.revision_id,
           label: revisionLabel(rev),
           href: compilesHref({ ...loc, revision: rev.revision_id }),

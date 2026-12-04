@@ -5,7 +5,7 @@
 //! (admin split, PR 1); the fixture is that suite's, included by path so the two
 //! cannot drift.
 
-use axum::extract::Query;
+use axum::extract::{OriginalUri, Query};
 use axum::http::StatusCode;
 use entity::threads;
 use oxy_api_threads::admin::explorer::{SearchQuery, search_runs, search_threads};
@@ -67,6 +67,11 @@ async fn seed_explorer(w: &World) -> Explorer {
     }
 }
 
+/// The URI the explorer builds its `Link` from, as the router hands it.
+fn explorer_uri() -> OriginalUri {
+    OriginalUri("/api/admin/explorer/threads".parse().unwrap())
+}
+
 fn search(org: Option<Uuid>, term: Option<&str>) -> Query<SearchQuery> {
     Query(SearchQuery {
         org_id: org.map(|o| o.to_string()),
@@ -82,28 +87,43 @@ async fn a_bounded_grant_searches_only_its_own_orgs_threads_and_runs() {
     let w = world().await;
     let x = seed_explorer(&w).await;
 
-    let threads =
-        reply(search_threads(scope_of(&w.db, &w.bounded).await, search(None, None)).await).await;
+    let threads = reply(
+        search_threads(
+            scope_of(&w.db, &w.bounded).await,
+            explorer_uri(),
+            search(None, None),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(threads.status, StatusCode::OK);
     assert_eq!(
-        threads.column(Some("items"), "id"),
+        threads.column(None, "id"),
         vec![x.thread_a.clone()],
         "org B's (or an org-less workspace's) thread leaked"
     );
     assert_eq!(
-        threads.body["total"], 1,
+        threads.total,
+        Some(1),
         "the total counted threads the caller cannot see"
     );
 
-    let runs =
-        reply(search_runs(scope_of(&w.db, &w.bounded).await, search(None, None)).await).await;
+    let runs = reply(
+        search_runs(
+            scope_of(&w.db, &w.bounded).await,
+            explorer_uri(),
+            search(None, None),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(runs.status, StatusCode::OK);
     assert_eq!(
-        runs.column(Some("items"), "id"),
+        runs.column(None, "id"),
         vec![x.run_a.clone()],
         "org B's (or an org-less workspace's) run leaked"
     );
-    assert_eq!(runs.body["total"], 1);
+    assert_eq!(runs.total, Some(1));
 }
 
 /// "Requests org B's row by id": the explorer's by-id read is its search box, which
@@ -115,23 +135,35 @@ async fn a_bounded_grant_cannot_reach_another_orgs_thread_or_run_by_id_or_org_fi
 
     for term in [&x.thread_b, &x.thread_orphan] {
         let found = reply(
-            search_threads(scope_of(&w.db, &w.bounded).await, search(None, Some(term))).await,
+            search_threads(
+                scope_of(&w.db, &w.bounded).await,
+                explorer_uri(),
+                search(None, Some(term)),
+            )
+            .await,
         )
         .await;
-        assert_eq!(found.body["total"], 0, "thread {term} found by id");
-        assert!(found.column(Some("items"), "id").is_empty());
+        assert_eq!(found.total, Some(0), "thread {term} found by id");
+        assert!(found.column(None, "id").is_empty());
     }
     for term in [&x.run_b, &x.run_orphan] {
-        let found =
-            reply(search_runs(scope_of(&w.db, &w.bounded).await, search(None, Some(term))).await)
-                .await;
-        assert_eq!(found.body["total"], 0, "run {term} found by id");
-        assert!(found.column(Some("items"), "id").is_empty());
+        let found = reply(
+            search_runs(
+                scope_of(&w.db, &w.bounded).await,
+                explorer_uri(),
+                search(None, Some(term)),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(found.total, Some(0), "run {term} found by id");
+        assert!(found.column(None, "id").is_empty());
     }
 
     let by_org = reply(
         search_runs(
             scope_of(&w.db, &w.bounded).await,
+            explorer_uri(),
             search(Some(w.org_b), None),
         )
         .await,
@@ -139,18 +171,20 @@ async fn a_bounded_grant_cannot_reach_another_orgs_thread_or_run_by_id_or_org_fi
     .await;
     assert_eq!(by_org.status, StatusCode::OK);
     assert_eq!(
-        by_org.body["total"], 0,
+        by_org.total,
+        Some(0),
         "`?org_id=<org B>` listed org B's runs to a grant bounded to org A"
     );
     let by_org = reply(
         search_threads(
             scope_of(&w.db, &w.bounded).await,
+            explorer_uri(),
             search(Some(w.org_b), None),
         )
         .await,
     )
     .await;
-    assert_eq!(by_org.body["total"], 0);
+    assert_eq!(by_org.total, Some(0));
 }
 
 /// Control: the cross-tenant explorer is unchanged for unbounded staff, org-less
@@ -161,28 +195,45 @@ async fn unbounded_staff_search_every_tenants_threads_and_runs() {
     let x = seed_explorer(&w).await;
 
     for (who, actor) in w.everything_readers() {
-        let threads =
-            reply(search_threads(scope_of(&w.db, actor).await, search(None, None)).await).await;
-        let ids = threads.column(Some("items"), "id");
+        let threads = reply(
+            search_threads(
+                scope_of(&w.db, actor).await,
+                explorer_uri(),
+                search(None, None),
+            )
+            .await,
+        )
+        .await;
+        let ids = threads.column(None, "id");
         for id in [&x.thread_a, &x.thread_b, &x.thread_orphan] {
             assert!(ids.contains(id), "{who} no longer finds thread {id}");
         }
-        assert_eq!(threads.body["total"], 3, "{who}");
+        assert_eq!(threads.total, Some(3), "{who}");
 
-        let runs = reply(search_runs(scope_of(&w.db, actor).await, search(None, None)).await).await;
-        let ids = runs.column(Some("items"), "id");
+        let runs = reply(
+            search_runs(
+                scope_of(&w.db, actor).await,
+                explorer_uri(),
+                search(None, None),
+            )
+            .await,
+        )
+        .await;
+        let ids = runs.column(None, "id");
         for id in [&x.run_a, &x.run_b, &x.run_orphan] {
             assert!(ids.contains(id), "{who} no longer finds run {id}");
         }
-        assert_eq!(runs.body["total"], 3, "{who}");
+        assert_eq!(runs.total, Some(3), "{who}");
 
-        let one =
-            reply(search_runs(scope_of(&w.db, actor).await, search(Some(w.org_b), None)).await)
-                .await;
-        assert_eq!(
-            one.column(Some("items"), "id"),
-            vec![x.run_b.clone()],
-            "{who}"
-        );
+        let one = reply(
+            search_runs(
+                scope_of(&w.db, actor).await,
+                explorer_uri(),
+                search(Some(w.org_b), None),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(one.column(None, "id"), vec![x.run_b.clone()], "{who}");
     }
 }

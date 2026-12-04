@@ -18,13 +18,16 @@
 //! org (or that has no workspace) is platform-level: unbounded grants and the Global
 //! Owner only. See `oxy_server_authz::staff::admin_scope::AdminScope`.
 //!
-//! Results are paginated (`page`, `page_size`, 1-indexed) and can be narrowed
-//! with `status` and `source_type` filters on top of the free-text `search`.
-//! An optional `org_id` scopes results to a single tenant — this is what powers
-//! the org-360 Activity tab (vs. the cross-tenant Explorer page, which omits
-//! it). Each response carries a `total` row count via a `COUNT(*) OVER()`
-//! window function so the frontend can render pagination controls without a
-//! second round trip.
+//! Both order by a total order (the id breaks a tie in `created_at`), so an
+//! OFFSET page neither repeats a row nor skips one. Results page on the console's
+//! one list contract (`oxy_app_core::pagination`):
+//! a bare array, `Link: rel="next"` carrying the filters forward, and
+//! `x-total-count` from a `COUNT(*) OVER()` window, so the count costs no second
+//! round trip. `page` (1-indexed) and `page_size` pick the page; a client follows
+//! the link rather than building them. `status` and `source_type` narrow the
+//! free-text `search`, and an optional `org_id` scopes results to a single tenant —
+//! this is what powers the org-360 Activity tab (vs. the cross-tenant Explorer
+//! page, which omits it).
 //!
 //! Perf note: the search uses leading-wildcard `ILIKE '%term%'`, which can't
 //! use a btree index and falls back to a sequential scan across every tenant's
@@ -34,10 +37,9 @@
 //! index on the searched columns — deferred for now to avoid the extension +
 //! migration surface.
 
-use axum::Json;
 use axum::Router;
-use axum::extract::Query;
-use axum::http::StatusCode;
+use axum::extract::{OriginalUri, Query};
+use axum::http::{StatusCode, Uri};
 use axum::routing::get;
 use chrono::{DateTime, FixedOffset};
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
@@ -46,6 +48,7 @@ use uuid::Uuid;
 
 use axum::response::{IntoResponse, Response};
 use oxy_app_core::admin_db::{connect, db_err};
+use oxy_app_core::pagination::{self, Paged};
 use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub(crate) fn router() -> Router {
@@ -84,27 +87,20 @@ fn normalize_org_id(raw: Option<String>) -> Result<Option<Uuid>, StatusCode> {
     }
 }
 
-/// A page of rows plus enough metadata to render pagination controls without
-/// a separate `COUNT(*)` round trip.
-#[derive(Serialize, Debug)]
-pub struct PagedResponse<T> {
-    pub items: Vec<T>,
-    pub total: i64,
-    pub page: u64,
-    pub page_size: u64,
-}
-
 struct Pagination {
     page: u64,
     limit: i64,
     offset: i64,
 }
 
-/// 1-indexed page, clamped to a sane row count per page.
+/// 1-indexed page, clamped to a sane row count per page. Clamped below too: a
+/// `page_size` of 0 would be a `rel="next"` that never advances (see
+/// `oxy_app_core::pagination`). The offset saturates so `?page=<u64::MAX>` cannot
+/// overflow.
 fn paginate(page: Option<u64>, page_size: Option<u64>) -> Pagination {
     let page = page.unwrap_or(1).max(1);
     let limit = page_size.unwrap_or(25).clamp(1, 100) as i64;
-    let offset = (page - 1) as i64 * limit;
+    let offset = (page - 1).saturating_mul(limit as u64).min(i64::MAX as u64) as i64;
     Pagination {
         page,
         limit,
@@ -134,8 +130,9 @@ pub struct ThreadRow {
 
 pub async fn search_threads(
     scope: AdminScope,
+    OriginalUri(uri): OriginalUri,
     Query(q): Query<SearchQuery>,
-) -> Result<Json<PagedResponse<ThreadRow>>, Response> {
+) -> Result<Paged<ThreadRow>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let org_id = normalize_org_id(q.org_id).map_err(IntoResponse::into_response)?;
     let pagination = paginate(q.page, q.page_size);
@@ -175,7 +172,7 @@ pub async fn search_threads(
                 OR ($4 = 'live' AND t.is_processing) \
                 OR ($4 = 'done' AND NOT t.is_processing)) \
            AND ($7 IS NULL OR w.org_id = $7){in_scope} \
-         ORDER BY t.created_at DESC \
+         ORDER BY t.created_at DESC, t.id DESC \
          LIMIT $5 OFFSET $6"
     );
     let rows = ThreadRow::find_by_statement(Statement::from_sql_and_values(
@@ -187,7 +184,7 @@ pub async fn search_threads(
     .await
     .map_err(db_err)?;
 
-    Ok(Json(into_page(rows, &pagination)))
+    Ok(into_page(rows, &pagination, &uri))
 }
 
 // Runs
@@ -213,8 +210,9 @@ pub struct RunRow {
 
 pub async fn search_runs(
     scope: AdminScope,
+    OriginalUri(uri): OriginalUri,
     Query(q): Query<SearchQuery>,
-) -> Result<Json<PagedResponse<RunRow>>, Response> {
+) -> Result<Paged<RunRow>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let org_id = normalize_org_id(q.org_id).map_err(IntoResponse::into_response)?;
     let pagination = paginate(q.page, q.page_size);
@@ -251,7 +249,7 @@ pub async fn search_runs(
            AND ($3 = '' OR ar.task_status = $3) \
            AND ($4 = '' OR ar.source_type = $4) \
            AND ($7 IS NULL OR w.org_id = $7){in_scope} \
-         ORDER BY ar.created_at DESC \
+         ORDER BY ar.created_at DESC, ar.id DESC \
          LIMIT $5 OFFSET $6"
     );
     let rows = RunRow::find_by_statement(Statement::from_sql_and_values(
@@ -263,31 +261,27 @@ pub async fn search_runs(
     .await
     .map_err(db_err)?;
 
-    Ok(Json(into_page(rows, &pagination)))
+    Ok(into_page(rows, &pagination, &uri))
 }
 
-/// Reads the window-function `total_count` off the first row and wraps the
-/// rows into a [`PagedResponse`].
+/// One page on the list contract: the rows, `rel="next"` when the window count
+/// says more match past this page, and that count as `x-total-count`.
 ///
-/// `COUNT(*) OVER()` rides along on each row, so an empty page carries no
-/// count and we report `total = 0`. This only happens when the requested
-/// `OFFSET` lands past the last matching row — i.e. an out-of-range page,
-/// reachable if the match set shrinks (concurrent deletion) while the client
-/// is paging deep. The client clamps back into range on `total = 0`, which
-/// re-fetches a valid page and restores the true count, so the transient
-/// zero never sticks. A separate `SELECT COUNT(*)` would keep the count
-/// accurate on the empty page too, but at the cost of duplicating both WHERE
-/// clauses — not worth it for a self-healing edge case.
-fn into_page<T>(rows: Vec<T>, pagination: &Pagination) -> PagedResponse<T>
-where
-    T: HasTotalCount,
-{
-    let total = rows.first().map(HasTotalCount::total_count).unwrap_or(0);
-    PagedResponse {
-        items: rows,
-        total,
-        page: pagination.page,
-        page_size: pagination.limit as u64,
+/// `COUNT(*) OVER()` rides along on each row, so an empty page carries no count.
+/// On the first page that means nothing matched (total 0). Past it, the offset
+/// landed beyond the last row (the match set shrank while the client paged), and
+/// the page answers no total rather than a false 0; it has no next link either,
+/// so the client stops there.
+fn into_page<T: HasTotalCount>(rows: Vec<T>, pagination: &Pagination, uri: &Uri) -> Paged<T> {
+    let total = rows.first().map(HasTotalCount::total_count);
+    let seen = pagination.offset.saturating_add(rows.len() as i64);
+    let more = total.is_some_and(|total| seen < total);
+    let next = pagination.page.saturating_add(1).to_string();
+    let page = pagination::page(rows, more, uri, &[("page", next)]);
+    match total {
+        Some(total) => page.with_total(total.max(0) as u64),
+        None if pagination.offset == 0 => page.with_total(0),
+        None => page,
     }
 }
 
@@ -310,6 +304,67 @@ impl HasTotalCount for RunRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::http::header;
+
+    #[derive(Serialize)]
+    struct Row(i64);
+    impl HasTotalCount for Row {
+        fn total_count(&self) -> i64 {
+            self.0
+        }
+    }
+
+    fn served(rows: Vec<Row>, page: u64, page_size: u64) -> Response {
+        let uri: Uri =
+            format!("/api/admin/explorer/threads?search=x&page={page}&page_size={page_size}")
+                .parse()
+                .unwrap();
+        into_page(rows, &paginate(Some(page), Some(page_size)), &uri).into_response()
+    }
+
+    fn header_of(response: &Response, name: &str) -> Option<String> {
+        response
+            .headers()
+            .get(name)
+            .map(|v| v.to_str().unwrap().to_string())
+    }
+
+    #[test]
+    fn a_page_short_of_the_count_links_the_next_one_with_the_filters() {
+        let response = served(vec![Row(5), Row(5)], 1, 2);
+        let link = header_of(&response, header::LINK.as_str()).unwrap();
+        assert!(
+            link.contains("page=2") && link.contains("search=x"),
+            "{link}"
+        );
+        assert!(link.contains("rel=\"next\""), "{link}");
+        assert_eq!(header_of(&response, "x-total-count").as_deref(), Some("5"));
+    }
+
+    #[test]
+    fn the_page_that_reaches_the_count_is_the_last() {
+        let response = served(vec![Row(5)], 3, 2);
+        let link = header_of(&response, header::LINK.as_str()).unwrap();
+        assert!(!link.contains("rel=\"next\""), "{link}");
+        assert_eq!(header_of(&response, "x-total-count").as_deref(), Some("5"));
+    }
+
+    #[test]
+    fn an_empty_first_page_counts_zero_and_a_page_past_the_end_counts_nothing() {
+        let first = served(vec![], 1, 25);
+        assert_eq!(header_of(&first, "x-total-count").as_deref(), Some("0"));
+        let past = served(vec![], 9, 25);
+        assert_eq!(header_of(&past, "x-total-count"), None);
+        let link = header_of(&past, header::LINK.as_str()).unwrap();
+        assert!(!link.contains("rel=\"next\""), "{link}");
+    }
+
+    #[test]
+    fn page_size_is_clamped_at_both_ends_and_a_huge_page_does_not_overflow() {
+        assert_eq!(paginate(None, Some(0)).limit, 1);
+        assert_eq!(paginate(None, Some(10_000)).limit, 100);
+        assert_eq!(paginate(Some(u64::MAX), Some(100)).offset, i64::MAX);
+    }
 
     #[test]
     fn normalize_org_id_treats_none_and_blank_as_all_tenants() {

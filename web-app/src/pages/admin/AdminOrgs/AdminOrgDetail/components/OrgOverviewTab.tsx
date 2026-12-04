@@ -62,12 +62,12 @@ export const OrgOverviewTab = ({
 }) => {
   const recentRuns = useExplorerRuns({ orgId: detail.id, pageSize: RECENT_LIMIT });
   const compiles = useCompiles({ org_id: detail.id, limit: 100 }, { paused: true });
-  const runs = recentRuns.data?.items ?? [];
+  const runs = recentRuns.items;
   const erroredRuns = runs.filter(
     (r) => r.task_status === "failed" || r.task_status === "dead"
   ).length;
   const failedWorkspaces = detail.workspaces.filter((w) => w.status === "failed").length;
-  const failedCompiles = (compiles.data?.rows ?? []).filter(
+  const failedCompiles = (compiles.data?.items ?? []).filter(
     (r) => r.status === "failed" && r.is_current_for_workspace
   ).length;
 
@@ -116,7 +116,7 @@ export const OrgOverviewTab = ({
             query={recentRuns}
             noun='recent activity'
             skeleton={<PreviewSkeleton />}
-            isEmpty={(d) => d.items.length === 0}
+            isEmpty={() => recentRuns.items.length === 0}
             empty={
               <AdminEmptyState
                 size='inline'
@@ -126,9 +126,9 @@ export const OrgOverviewTab = ({
               />
             }
           >
-            {(d) => (
+            {() => (
               <ul className='divide-y divide-border/60 overflow-hidden border border-border/60 bg-card'>
-                {d.items.map((r) => (
+                {recentRuns.items.map((r) => (
                   <RecentRunRow key={r.id} run={r} />
                 ))}
               </ul>

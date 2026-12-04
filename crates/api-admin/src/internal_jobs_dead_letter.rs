@@ -7,18 +7,19 @@
 //! `internal_jobs_reach`.
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use axum::response::Response;
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::internal_jobs::not_found_row;
 use super::internal_jobs_reach::{deny_out_of_scope_task, run_scope_clause};
 use super::internal_jobs_rows::{ENRICHED_SELECT, EnrichedQueueRowRaw, QueueRowDto, QueueRowRaw};
 use oxy_app_core::admin_db::{connect, db_err, error_body};
+use oxy_app_core::pagination::{self, Paged};
 use oxy_server_authz::staff::admin_scope::AdminScope;
 
 // Recent failures
@@ -61,24 +62,25 @@ pub struct DeadLetterQuery {
     pub offset: Option<u64>,
 }
 
-#[derive(Serialize, Debug)]
-pub struct DeadLetterResponse {
-    pub rows: Vec<QueueRowDto>,
-    pub total: i64,
-}
-
 #[derive(Debug, FromQueryResult)]
 struct CountRow {
     cnt: i64,
 }
 
+/// `GET /admin/internal-jobs/dead-letter`: the dead tasks, newest first, on the
+/// console's one list contract (`oxy_app_core::pagination`): a bare array,
+/// `Link: rel="next"` at `offset + limit` while the count says more remain, and
+/// that count as `x-total-count`. The task id breaks a tie in `updated_at`, so an
+/// OFFSET page neither repeats a task nor skips one.
 pub async fn list_dead_letter(
     scope: AdminScope,
+    OriginalUri(uri): OriginalUri,
     Query(q): Query<DeadLetterQuery>,
-) -> Result<Json<DeadLetterResponse>, Response> {
+) -> Result<Paged<QueueRowDto>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let limit = q.limit.unwrap_or(50).clamp(1, 500) as i64;
-    let offset = q.offset.unwrap_or(0) as i64;
+    // Postgres refuses a negative OFFSET; a `u64` past `i64::MAX` would wrap to one.
+    let offset = q.offset.unwrap_or(0).min(i64::MAX as u64) as i64;
 
     // The scope goes into BOTH statements: the page, ahead of LIMIT/OFFSET, and
     // the total, which would otherwise report every tenant's dead-letter depth.
@@ -87,7 +89,7 @@ pub async fn list_dead_letter(
     let sql = format!(
         "{ENRICHED_SELECT} \
          WHERE q.queue_status = 'dead'{in_scope} \
-         ORDER BY q.updated_at DESC \
+         ORDER BY q.updated_at DESC, q.task_id DESC \
          LIMIT $1 OFFSET $2"
     );
     let rows = EnrichedQueueRowRaw::find_by_statement(Statement::from_sql_and_values(
@@ -115,10 +117,13 @@ pub async fn list_dead_letter(
     .map(|r| r.cnt)
     .unwrap_or(0);
 
-    Ok(Json(DeadLetterResponse {
-        rows: rows.into_iter().map(Into::into).collect(),
-        total,
-    }))
+    let rows: Vec<QueueRowDto> = rows.into_iter().map(Into::into).collect();
+    let next = offset.saturating_add(limit);
+    let more = next < total;
+    Ok(
+        pagination::page(rows, more, &uri, &[("offset", next.to_string())])
+            .with_total(total.max(0) as u64),
+    )
 }
 
 #[derive(Debug, FromQueryResult)]

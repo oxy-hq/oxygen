@@ -7,20 +7,15 @@
 use std::collections::HashMap;
 
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
 use entity::users::UserStatus;
 use entity::{org_members, users};
-use oxy_app_core::pagination::Paged;
 use oxy_server_authz::staff::scope;
 use sea_orm::{
     ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult, QueryFilter, Select, Statement,
 };
 use uuid::Uuid;
 
-use super::{
-    AdminUserRow, NO_ORG_FILTER, PlatformGrantRef, TOTAL_COUNT_HEADER, UserPartnerRef,
-    sql_placeholders,
-};
+use super::{AdminUserRow, NO_ORG_FILTER, PlatformGrantRef, UserPartnerRef, sql_placeholders};
 
 /// `?filter=`: `no-org` keeps the active people who belong to no org (service accounts
 /// are in none by design, so they are left out). Absent or blank filters nothing; any
@@ -97,16 +92,6 @@ impl PageSummaries {
             top_org_role: self.role_map.get(&u.id).cloned(),
         }
     }
-}
-
-/// The page as `Paged` serializes it (a bare array, `Link`), plus [`TOTAL_COUNT_HEADER`].
-pub(super) fn with_total(paged: Paged<AdminUserRow>, total: u64) -> Response {
-    let mut response = paged.into_response();
-    response.headers_mut().insert(
-        axum::http::HeaderName::from_static(TOTAL_COUNT_HEADER),
-        axum::http::HeaderValue::from(total),
-    );
-    response
 }
 
 /// Which of these users are service accounts. One `IN (...)` read per page.

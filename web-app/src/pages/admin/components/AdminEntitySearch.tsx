@@ -126,8 +126,15 @@ export const AdminEntitySearch = () => {
   // Only search threads/runs once the operator has typed something — an
   // unfiltered cross-tenant scan on every palette-open isn't worth the round
   // trip.
-  const threadsQuery = useExplorerThreads({ search: query }, { enabled: open && query.length > 1 });
-  const runsQuery = useExplorerRuns({ search: query }, { enabled: open && query.length > 1 });
+  // The palette shows six of each, so it asks for six: the first page only.
+  const threadsQuery = useExplorerThreads(
+    { search: query, pageSize: 6 },
+    { enabled: open && query.length > 1 }
+  );
+  const runsQuery = useExplorerRuns(
+    { search: query, pageSize: 6 },
+    { enabled: open && query.length > 1 }
+  );
 
   const orgs = useMemo(() => orgsQuery.data?.slice(0, 6) ?? [], [orgsQuery.data]);
   const users = useMemo(() => usersQuery.data?.slice(0, 6) ?? [], [usersQuery.data]);
@@ -142,8 +149,8 @@ export const AdminEntitySearch = () => {
     const all = appsQuery.data?.pages.flatMap((p) => p.items) ?? [];
     return (query ? all.filter((a) => matchesQuery(a, query)) : all).slice(0, 6);
   }, [appsQuery.data, query]);
-  const threads = useMemo(() => threadsQuery.data?.items.slice(0, 6) ?? [], [threadsQuery.data]);
-  const runs = useMemo(() => runsQuery.data?.items.slice(0, 6) ?? [], [runsQuery.data]);
+  const threads = threadsQuery.items;
+  const runs = runsQuery.items;
 
   const go = (path: string) => {
     setOpen(false);

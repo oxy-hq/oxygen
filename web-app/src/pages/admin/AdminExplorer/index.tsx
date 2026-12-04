@@ -1,5 +1,5 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import {
   Select,
@@ -9,10 +9,10 @@ import {
   SelectValue
 } from "@/components/ui/shadcn/select";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
-import TablePagination from "@/components/ui/TablePagination";
 import { useExplorerRuns, useExplorerThreads } from "@/hooks/api/adminExplorer";
 import { cn } from "@/libs/utils/cn";
 import { AdminAsync } from "../components/AdminAsync";
+import { AdminLoadMore } from "../components/AdminLoadMore";
 import { AdminPage } from "../components/AdminPage";
 import { countOf } from "../utils";
 import { RunsTable } from "./components/RunsTable";
@@ -42,21 +42,14 @@ export default function AdminExplorer() {
   const [raw, setRaw] = useState("");
   const [status, setStatus] = useState(ALL);
   const [sourceType, setSourceType] = useState(ALL);
-  const [page, setPage] = useState(1);
   const search = useDebounced(raw, 300);
 
-  // Any change to the filters (or switching tabs) invalidates the current
-  // page — jump back to page 1 rather than showing an out-of-range page.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional reset on filter change
-  useEffect(() => {
-    setPage(1);
-  }, [resource, search, status, sourceType]);
-
+  // A changed filter is a new list from its first page; the server's `Link` carries
+  // the filters into every later one.
   const params = {
     search,
     status: filterValue(status),
     sourceType: filterValue(sourceType),
-    page,
     pageSize: PAGE_SIZE
   };
   const threads = useExplorerThreads(params, { enabled: resource === "threads" });
@@ -65,29 +58,7 @@ export default function AdminExplorer() {
 
   const statusOptions = resource === "threads" ? THREAD_STATUSES : RUN_STATUSES;
   const sourceOptions = resource === "threads" ? THREAD_SOURCE_TYPES : RUN_SOURCE_TYPES;
-  const total = active.data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  // If the match set shrank under us (e.g. a concurrent deletion while paging
-  // deep), the current page can fall out of range and the server returns an
-  // empty page. Clamp back into range — this re-fetches the last valid page
-  // instead of stranding the user on an empty one.
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  // Rendered inside whichever resource's gate resolved, so the page count and the
-  // rows it pages through always come from the same response.
-  const pagination = (
-    <TablePagination
-      currentPage={page}
-      totalPages={totalPages}
-      totalItems={total}
-      pageSize={PAGE_SIZE}
-      onPageChange={setPage}
-      itemLabel={resource}
-    />
-  );
+  const total = active.total ?? active.items.length;
 
   return (
     <AdminPage width='wide' data-testid='admin-explorer'>
@@ -165,19 +136,19 @@ export default function AdminExplorer() {
           to its own shape. */}
       {resource === "threads" ? (
         <AdminAsync query={threads} noun='threads' skeleton={<Skeleton className='h-64 w-full' />}>
-          {(data) => (
+          {() => (
             <>
-              <ThreadsTable rows={data.items} />
-              {pagination}
+              <ThreadsTable rows={threads.items} />
+              <AdminLoadMore list={threads} noun='thread' />
             </>
           )}
         </AdminAsync>
       ) : (
         <AdminAsync query={runs} noun='runs' skeleton={<Skeleton className='h-64 w-full' />}>
-          {(data) => (
+          {() => (
             <>
-              <RunsTable rows={data.items} />
-              {pagination}
+              <RunsTable rows={runs.items} />
+              <AdminLoadMore list={runs} noun='run' />
             </>
           )}
         </AdminAsync>

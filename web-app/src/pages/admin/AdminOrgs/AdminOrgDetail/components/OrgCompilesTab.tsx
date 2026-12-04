@@ -42,7 +42,7 @@ export const OrgCompilesTab = ({
       query={compiles}
       noun='compiles'
       skeleton={<Skeleton className='h-64 w-full' />}
-      isEmpty={(d) => d.rows.length === 0}
+      isEmpty={(d) => d.items.length === 0}
       empty={
         <AdminEmptyState
           size='inline'
@@ -52,7 +52,13 @@ export const OrgCompilesTab = ({
         />
       }
     >
-      {(data) => <CompilesTable rows={data.rows} workspaceNames={workspaceNames} />}
+      {(data) => (
+        <CompilesTable
+          rows={data.items}
+          more={data.next !== null}
+          workspaceNames={workspaceNames}
+        />
+      )}
     </AdminAsync>
   );
 };
@@ -60,9 +66,12 @@ export const OrgCompilesTab = ({
 /** The loaded table: rollup pills, then a row per revision, newest first. */
 const CompilesTable = ({
   rows,
+  more,
   workspaceNames
 }: {
   rows: CompileRow[];
+  /** The server's `rel="next"`: older revisions exist past this page. */
+  more: boolean;
   workspaceNames: Record<string, string>;
 }) => {
   const ready = rows.filter((r) => r.status === "ready").length;
@@ -77,8 +86,8 @@ const CompilesTable = ({
         {failed > 0 ? <AdminStatusPill tone='danger' label={`${failed} failed`} /> : null}
         <span className='ml-auto text-muted-foreground text-xs tabular-nums'>
           {rows.length}
-          {rows.length >= 100 ? "+" : ""} revision{rows.length === 1 ? "" : "s"}
-          {rows.length >= 100 ? " · latest 100" : ""}
+          {more ? "+" : ""} revision{rows.length === 1 ? "" : "s"}
+          {more ? ` · latest ${rows.length}` : ""}
         </span>
       </div>
 

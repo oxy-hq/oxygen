@@ -765,8 +765,6 @@ const internalJobsKeys = {
   recentFailures: (limit?: number) =>
     [...internalJobsKeys.all, "recent-failures", limit ?? 50] as const,
   failureGroups: (days: number) => [...internalJobsKeys.all, "failure-groups", days] as const,
-  deadLetter: (limit?: number, offset?: number) =>
-    [...internalJobsKeys.all, "dead-letter", limit ?? 50, offset ?? 0] as const,
   workers: () => [...internalJobsKeys.all, "workers"] as const,
   scheduled: () => [...internalJobsKeys.all, "scheduled"] as const
 };
@@ -840,20 +838,11 @@ const adminObservabilityKeys = {
     [...adminObservabilityKeys.all, "org", orgId, "resources", days] as const
 };
 
-interface ExplorerQueryKeyParams {
-  search?: string;
-  status?: string;
-  sourceType?: string;
-  orgId?: string;
-  page?: number;
-  pageSize?: number;
-}
-
 const adminExplorerKeys = {
   all: ["admin", "explorer"] as const,
-  threads: (params: ExplorerQueryKeyParams) =>
-    [...adminExplorerKeys.all, "threads", params] as const,
-  runs: (params: ExplorerQueryKeyParams) => [...adminExplorerKeys.all, "runs", params] as const
+  // `useAdminList` appends the filters, so a new filter is a new list.
+  threads: () => [...adminExplorerKeys.all, "threads"] as const,
+  runs: () => [...adminExplorerKeys.all, "runs"] as const
 };
 
 const adminUsersKeys = {

@@ -4,7 +4,7 @@
 
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::orchestrator::crud::queue::TaskScope;
-use axum::extract::{Path, Query};
+use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use oxy_api_admin::internal_jobs::{
     DeadLetterQuery, LimitQuery, delete_dead, list_dead_letter, list_workers, queue_stats,
@@ -14,6 +14,11 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, FromQueryRes
 use uuid::Uuid;
 
 use super::fixture::{World, reply, scope_of, world};
+
+/// The URI the dead-letter list builds its `Link` from, as the router hands it.
+fn dead_letter_uri() -> OriginalUri {
+    OriginalUri("/api/admin/internal-jobs/dead-letter".parse().unwrap())
+}
 
 /// A task on the queue in `status`, belonging (through its run) to `workspace`.
 async fn task(
@@ -130,24 +135,25 @@ async fn a_bounded_grant_lists_only_its_own_orgs_failed_and_dead_tasks() {
     let letters = reply(
         list_dead_letter(
             scope_of(&w.db, &w.bounded).await,
+            dead_letter_uri(),
             Query(DeadLetterQuery::default()),
         )
         .await,
     )
     .await;
+    assert_eq!(letters.column(None, "task_id"), vec![dead.a.clone()]);
     assert_eq!(
-        letters.column(Some("rows"), "task_id"),
-        vec![dead.a.clone()]
-    );
-    assert_eq!(
-        letters.body["total"], 1,
+        letters.total,
+        Some(1),
         "the dead-letter total counted other tenants' tasks"
     );
+    assert!(!letters.has_next(), "one dead task is one page");
 
     // In the query, ahead of LIMIT: org A's task is the oldest of the four.
     let first = reply(
         list_dead_letter(
             scope_of(&w.db, &w.bounded).await,
+            dead_letter_uri(),
             Query(DeadLetterQuery {
                 limit: Some(1),
                 offset: None,
@@ -157,7 +163,7 @@ async fn a_bounded_grant_lists_only_its_own_orgs_failed_and_dead_tasks() {
     )
     .await;
     assert_eq!(
-        first.column(Some("rows"), "task_id"),
+        first.column(None, "task_id"),
         vec![dead.a.clone()],
         "a page of one must be org A's task, not the newest task on the queue"
     );
@@ -304,13 +310,35 @@ async fn unbounded_staff_see_and_act_on_every_task_including_platform_level() {
         let letters = reply(
             list_dead_letter(
                 scope_of(&w.db, actor).await,
+                dead_letter_uri(),
                 Query(DeadLetterQuery::default()),
             )
             .await,
         )
         .await;
-        assert_eq!(letters.body["total"], 4, "{who}");
+        assert_eq!(letters.total, Some(4), "{who}");
+        assert_eq!(letters.column(None, "task_id").len(), 4, "{who}");
     }
+
+    // Three of the four: the link offers the fourth, at the next offset.
+    let page = reply(
+        list_dead_letter(
+            scope_of(&w.db, &w.unbounded).await,
+            dead_letter_uri(),
+            Query(DeadLetterQuery {
+                limit: Some(3),
+                offset: None,
+            }),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(page.column(None, "task_id").len(), 3);
+    assert!(
+        page.has_next() && page.link.contains("offset=3"),
+        "{}",
+        page.link
+    );
 
     let revived =
         reply(reenqueue_dead(scope_of(&w.db, &w.unbounded).await, Path(dead.b.clone())).await)
