@@ -12,15 +12,15 @@ use super::connect;
 use crate::experiment::interim::read::{
     InterimError, InterimResponse, read_interim, request_interim,
 };
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_server_authz::role_guards::ExperimentPricer;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 pub async fn get_interim(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path((_workspace_id, name)): Path<(Uuid, String)>,
 ) -> Result<Json<InterimResponse>, InterimError> {
     let db = connect().await.map_err(|(_, e)| InterimError::Db(e))?;
-    read_interim(&db, workspace_manager.workspace_id, &name, Utc::now())
+    read_interim(&db, workspace_manager.workspace_id(), &name, Utc::now())
         .await
         .map(Json)
 }
@@ -33,7 +33,7 @@ pub async fn post_interim(
     Path((_workspace_id, name)): Path<(Uuid, String)>,
 ) -> Result<(StatusCode, Json<InterimResponse>), InterimError> {
     let db = connect().await.map_err(|(_, e)| InterimError::Db(e))?;
-    request_interim(&db, workspace_manager.workspace_id, &name, Utc::now())
+    request_interim(&db, workspace_manager.workspace_id(), &name, Utc::now())
         .await
         .map(|r| (StatusCode::ACCEPTED, Json(r)))
 }

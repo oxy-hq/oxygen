@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::super::{ApiError, connect, internal};
 use super::limits::RunPage;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// `GET /simulations/runs?limit=&offset=` — this workspace's runs, newest
 /// first by enqueue time.
@@ -26,7 +26,7 @@ pub async fn list_runs(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Query(page): Query<RunPage>,
 ) -> Result<Json<Vec<simulation_runs::Model>>, ApiError> {
-    list_workspace_runs_page(workspace_manager.workspace_id, page)
+    list_workspace_runs_page(workspace_manager.workspace_id(), page)
         .await
         .map(Json)
 }
@@ -82,7 +82,7 @@ pub async fn get_run(
     // From the extractor, never from the path segment: the URL is caller-
     // supplied, and scoping a tenant read to a number the caller chose is not
     // scoping it at all.
-    read_run(workspace_manager.workspace_id, run_id)
+    read_run(workspace_manager.workspace_id(), run_id)
         .await
         .map(Json)
 }

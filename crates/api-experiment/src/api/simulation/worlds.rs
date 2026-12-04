@@ -15,12 +15,12 @@
 
 use axum::Json;
 use axum::http::StatusCode;
-use oxy::config::{ConfigManager, DiskSlot};
 use oxy_config::artifacts::ArtifactError;
+use oxy_config::workspace_source::CompiledDefinitions;
 use serde::Serialize;
 
 use super::{ApiError, internal};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// One declared world, as the workspace compiled it.
 #[derive(Debug, Serialize)]
@@ -34,16 +34,14 @@ pub struct SimulationSummary {
 pub async fn list_simulations(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
 ) -> Result<Json<Vec<SimulationSummary>>, ApiError> {
-    list_worlds(&workspace_manager.config_manager)
-        .await
-        .map(Json)
+    list_worlds(workspace_manager.as_ref()).await.map(Json)
 }
 
 /// Split from the handler so it is reachable from a test without standing up
 /// a `WorkspaceManager`, and so the transport layer stays what it should be:
 /// extract, call, serialize.
-pub async fn list_worlds<S: DiskSlot>(
-    config_manager: &ConfigManager<S>,
+pub async fn list_worlds(
+    config_manager: &dyn CompiledDefinitions,
 ) -> Result<Vec<SimulationSummary>, ApiError> {
     Ok(config_manager
         .list_simulations()
@@ -109,8 +107,8 @@ fn not_compiled_yet() -> ApiError {
 /// Shared with [`super::runs`] so the listing and the run agree about what
 /// exists: both go through the same manager, so a world listed off the working
 /// copy is one the run can resolve.
-pub(super) async fn resolve_world<S: DiskSlot>(
-    config_manager: &ConfigManager<S>,
+pub(super) async fn resolve_world(
+    config_manager: &dyn CompiledDefinitions,
     name: &str,
 ) -> Result<serde_json::Value, ApiError> {
     config_manager

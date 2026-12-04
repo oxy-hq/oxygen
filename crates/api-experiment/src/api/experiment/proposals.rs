@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use super::{ApiError, connect, internal};
 use crate::experiment::summary::{Proposal, list_proposal_views};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// `GET /experiments/{name}/proposals` — every candidate ever priced for this
 /// experiment, newest first, whatever its status: `pending` while the job runs,
@@ -17,7 +17,7 @@ pub async fn list_proposals(
     Path((_workspace_id, name)): Path<(Uuid, String)>,
 ) -> Result<Json<Vec<Proposal>>, ApiError> {
     let db = connect().await?;
-    list_proposal_views(&db, workspace_manager.workspace_id, &name)
+    list_proposal_views(&db, workspace_manager.workspace_id(), &name)
         .await
         .map(Json)
         .map_err(internal("list proposals"))

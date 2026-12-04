@@ -13,8 +13,8 @@ use uuid::Uuid;
 use super::designs::{RegisterBody, Registered, experiment_or_404, registered};
 use super::{ApiError, connect};
 use crate::experiment::retrospective::create;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_server_authz::role_guards::ExperimentRegisterGuard;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 pub async fn post_retrospective(
     _: ExperimentRegisterGuard,
@@ -24,7 +24,7 @@ pub async fn post_retrospective(
     Json(body): Json<RegisterBody>,
 ) -> Result<(StatusCode, Json<Registered>), ApiError> {
     let db = connect().await?;
-    let experiment = experiment_or_404(&db, wm.workspace_id, &name).await?;
+    let experiment = experiment_or_404(&db, wm.workspace_id(), &name).await?;
     let hash = body.content_hash.as_deref();
     registered(
         create(&db, &experiment, hash, user.id, Utc::now()).await,

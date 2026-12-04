@@ -6,12 +6,11 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy::config::{ConfigManager, DiskSlot};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_compile::CompileHost;
 use oxy_config::artifacts::{ArtifactError, EvalTest, EvalTests};
 use oxy_config::test_config::TestFileConfig;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
 use serde::Serialize;
 use uuid::Uuid;
@@ -44,13 +43,13 @@ pub(crate) async fn create_run(
     validate(&req).map_err(bad_request)?;
     let (test_files, case_index) = resolve_tests(
         &compile,
-        workspace_manager.workspace_id,
-        &workspace_manager.config_manager,
+        workspace_manager.workspace_id(),
+        workspace_manager.as_ref(),
         &req,
     )
     .await?;
     let payload = EvalRunPayload {
-        workspace_id: workspace_manager.workspace_id,
+        workspace_id: workspace_manager.workspace_id(),
         user_id: user.id,
         role: role.map(|r| r.0),
         test_files: test_files.clone(),
@@ -67,10 +66,10 @@ pub(crate) async fn create_run(
 
 /// The test files a request names, read from the served revision, and its
 /// case as an index.
-async fn resolve_tests<S: DiskSlot>(
+async fn resolve_tests(
     compile: &CompileHost,
     workspace_id: Uuid,
-    manager: &ConfigManager<S>,
+    manager: &dyn oxy_config::workspace_source::CompiledDefinitions,
     req: &CreateRunRequest,
 ) -> Result<(Vec<String>, Option<usize>), ApiError> {
     let Some(file) = req.test_file.as_deref() else {
@@ -186,7 +185,7 @@ pub(crate) async fn get_run(
         // Run ids are global: a row of another workspace, or another kind of
         // run, is not found here.
         .filter(|r| {
-            r.workspace_id == workspace_manager.workspace_id
+            r.workspace_id == workspace_manager.workspace_id()
                 && r.source_type.as_deref() == Some(EVAL_RUN_SOURCE)
         })
         .ok_or_else(|| not_found(format!("no eval run {run_id} in this workspace")))?;

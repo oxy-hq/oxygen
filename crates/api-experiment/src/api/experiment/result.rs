@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::connect;
 use crate::experiment::results_api::{ResultError, ResultResponse, read_result};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 pub async fn get_result(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
@@ -16,7 +16,7 @@ pub async fn get_result(
 ) -> Result<Json<ResultResponse>, ResultError> {
     // The workspace comes from the extractor, never the URL segment: the URL is caller-supplied.
     let db = connect().await.map_err(|(_, e)| ResultError::Db(e))?;
-    read_result(&db, workspace_manager.workspace_id, &name)
+    read_result(&db, workspace_manager.workspace_id(), &name)
         .await
         .map(Json)
 }

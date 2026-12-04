@@ -24,7 +24,7 @@ use super::worlds::resolve_world;
 use super::{ApiError, connect, internal};
 use crate::simulation::store::{self, NewRun};
 use crate::simulation::{SIMULATION_RUN_KIND, SimulationRunPayload};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 mod limits;
 mod queued;
@@ -112,8 +112,8 @@ pub async fn enqueue_run(
 ) -> Result<Json<QueuedRuns>, ApiError> {
     let policies = parse_policies(q.policies.as_deref())?;
     start_run(
-        workspace_manager.workspace_id,
-        &workspace_manager.config_manager,
+        workspace_manager.workspace_id(),
+        workspace_manager.as_ref(),
         RunRequest {
             name: &name,
             policies,
@@ -161,9 +161,9 @@ pub fn parse_policies(raw: Option<&str>) -> Result<Vec<PolicyKind>, ApiError> {
 ///
 /// `workspace_id` is still its own argument: it keys the run rows, which is a
 /// different question from where the world was read.
-pub async fn start_run<S: oxy::config::DiskSlot>(
+pub async fn start_run(
     workspace_id: Uuid,
-    config_manager: &oxy::config::ConfigManager<S>,
+    config_manager: &dyn oxy_config::workspace_source::CompiledDefinitions,
     req: RunRequest<'_>,
 ) -> Result<QueuedRuns, ApiError> {
     let db = connect().await?;

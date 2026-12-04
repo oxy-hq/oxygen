@@ -9406,6 +9406,7 @@ dependencies = [
  "oxy-shared",
  "oxy-telemetry",
  "oxy-tenancy",
+ "oxy-workspace-request",
  "oxy-workspace-runtime",
  "sea-orm",
  "serde",

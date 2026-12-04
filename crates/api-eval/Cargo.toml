@@ -8,6 +8,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+oxy-workspace-request = { workspace = true } # the port workspace-manager extractor (domain S7-3b(ii))
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server registers this crate.
 # No oxy-workspace-runtime (domain S3-3): an eval builds its context through

@@ -14,15 +14,15 @@ use super::{ApiError, connect, internal};
 use crate::experiment::status::{
     AbortOutcome, OwnerAbort, RunStatusBody, request_abort, run_status,
 };
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_server_authz::role_guards::ExperimentAbortGuard;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 pub async fn get_run(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path((_workspace_id, name)): Path<(Uuid, String)>,
 ) -> Result<Json<RunStatusBody>, ApiError> {
     let db = connect().await?;
-    run_status(&db, workspace_manager.workspace_id, &name, Utc::now())
+    run_status(&db, workspace_manager.workspace_id(), &name, Utc::now())
         .await
         .map_err(internal("read experiment run"))?
         .map(Json)
@@ -55,7 +55,11 @@ pub async fn abort_run(
             "an abort needs a reason: it is what the owner is told".into(),
         ));
     }
-    let (db, ws, now) = (connect().await?, workspace_manager.workspace_id, Utc::now());
+    let (db, ws, now) = (
+        connect().await?,
+        workspace_manager.workspace_id(),
+        Utc::now(),
+    );
     let req = OwnerAbort {
         reason,
         levers: body.levers,

@@ -1,6 +1,8 @@
 /// Background workspace managers (depth G4a).
 pub mod background;
 pub mod builder;
+/// `CompiledDefinitions` for the bare `ConfigManager` (domain S7-3b(ii)).
+mod config_definitions;
 /// The workspace-manager extractors and their rejection (depth G4b).
 pub mod extract;
 pub mod manager;

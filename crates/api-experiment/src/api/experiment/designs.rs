@@ -18,8 +18,8 @@ use super::{ApiError, connect, internal};
 use crate::experiment::adopt::{AdoptError, adopt_proposal};
 use crate::experiment::design_store::{self, Design, DesignError, Edit};
 use crate::experiment::register::{RegisterError, register};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_server_authz::role_guards::{ExperimentAuthorGuard, ExperimentRegisterGuard};
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// The experiment's design, as every route here returns it.
 #[derive(Debug, Serialize)]
@@ -111,7 +111,7 @@ pub async fn create_experiment(
     Json(body): Json<CreateBody>,
 ) -> Result<(StatusCode, Json<DesignBody>), ApiError> {
     let db = connect().await?;
-    let (_, design) = design_store::create_experiment(&db, wm.workspace_id, body.config, user.id)
+    let (_, design) = design_store::create_experiment(&db, wm.workspace_id(), body.config, user.id)
         .await
         .map_err(design_error)?;
     Ok((StatusCode::CREATED, Json(design.into())))
@@ -123,7 +123,7 @@ pub async fn get_design(
     Path((_workspace_id, name)): Path<(Uuid, String)>,
 ) -> Result<Json<DesignBody>, ApiError> {
     let db = connect().await?;
-    let experiment = experiment_or_404(&db, wm.workspace_id, &name).await?;
+    let experiment = experiment_or_404(&db, wm.workspace_id(), &name).await?;
     let mut body: DesignBody = design_store::design_of(&db, experiment.id)
         .await
         .map_err(internal("read the design"))?
@@ -163,7 +163,7 @@ pub async fn put_design(
         updated_by: user.id,
         may_reopen: register.is_ok(),
     };
-    let design = design_store::update_draft(&db, wm.workspace_id, &name, edit)
+    let design = design_store::update_draft(&db, wm.workspace_id(), &name, edit)
         .await
         .map_err(design_error)?;
     Ok(Json(design.into()))
@@ -184,7 +184,7 @@ pub async fn duplicate_experiment(
     Json(body): Json<DuplicateBody>,
 ) -> Result<(StatusCode, Json<DesignBody>), ApiError> {
     let db = connect().await?;
-    let (_, design) = design_store::duplicate(&db, wm.workspace_id, &name, &body.name, user.id)
+    let (_, design) = design_store::duplicate(&db, wm.workspace_id(), &name, &body.name, user.id)
         .await
         .map_err(design_error)?;
     Ok((StatusCode::CREATED, Json(design.into())))
@@ -199,7 +199,7 @@ pub async fn use_proposal(
     Path((_workspace_id, name, proposal_id)): Path<(Uuid, String, Uuid)>,
 ) -> Result<Json<DesignBody>, ApiError> {
     let db = connect().await?;
-    match adopt_proposal(&db, wm.workspace_id, &name, proposal_id, user.id).await {
+    match adopt_proposal(&db, wm.workspace_id(), &name, proposal_id, user.id).await {
         Ok(design) => Ok(Json(design.into())),
         Err(AdoptError::Design(e)) => Err(design_error(e)),
         Err(e @ AdoptError::NoSuchProposal { .. }) => Err((StatusCode::NOT_FOUND, e.to_string())),
@@ -260,7 +260,7 @@ pub async fn post_register(
     Json(body): Json<RegisterBody>,
 ) -> Result<(StatusCode, Json<Registered>), ApiError> {
     let db = connect().await?;
-    let experiment = experiment_or_404(&db, wm.workspace_id, &name).await?;
+    let experiment = experiment_or_404(&db, wm.workspace_id(), &name).await?;
     let hash = body.content_hash.as_deref();
     registered(
         register(&db, &experiment, hash, user.id, Utc::now()).await,

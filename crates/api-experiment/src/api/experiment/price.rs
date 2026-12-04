@@ -8,8 +8,8 @@ use uuid::Uuid;
 use super::{ApiError, connect, internal};
 use crate::experiment::enqueue::{StartError, StartInput, start_price};
 use crate::experiment::request::PriceBody;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_server_authz::role_guards::ExperimentPricer;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// Index C5's `PriceResponse`.
 #[derive(Debug, Serialize)]
@@ -35,7 +35,7 @@ pub async fn post_price(
         .map_err(|reason| (StatusCode::BAD_REQUEST, reason))?;
     let db = connect().await?;
     let input = StartInput {
-        workspace_id: workspace_manager.workspace_id,
+        workspace_id: workspace_manager.workspace_id(),
         name,
         requested_by: user.id,
         candidates: body.candidates,

@@ -140,7 +140,7 @@ use uuid::Uuid;
 use oxy_simulation::PolicyKind;
 
 use super::super::{ApiError, connect, internal};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// `?baseline=&horizon=` on `GET /simulations/{name}/race`.
 #[derive(Debug, Deserialize, Default)]
@@ -208,7 +208,7 @@ pub async fn get_profit_race(
     let options = query.parse()?;
     // From the extractor, never from the path segment — scoping a tenant read
     // to a number the caller chose is not scoping it at all.
-    profit_race_report(workspace_manager.workspace_id, &name, options)
+    profit_race_report(workspace_manager.workspace_id(), &name, options)
         .await
         .map(Json)
 }
