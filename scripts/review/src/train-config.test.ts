@@ -121,13 +121,12 @@ test("every ci.yaml job is either required or ignored, so a new job is a decisio
     );
 });
 
-test("ci.yaml runs on a push to the candidate branch, and never on the train's scratch branch", () => {
+test("ci.yaml runs on a push to the candidate branch", () => {
   const ci = readFileSync(join(ROOT, ".github/workflows/ci.yaml"), "utf8");
   const on = ci.slice(0, ci.indexOf("\njobs:"));
   const push = on.slice(on.indexOf("\n  push:"), on.indexOf("\n  workflow_dispatch:"));
   const branches = [...push.matchAll(/^ {6}- (\S+)$/gm)].map((m) => m[1]);
   assert.ok(branches.includes(cfg.candidateBranch), `${cfg.candidateBranch} is not a push branch`);
-  assert.ok(!branches.includes(`${cfg.candidateBranch}-build`), "the scratch branch runs CI");
   // The steps that diff name the branch to find their base; a renamed branch must move them.
   const named = [...ci.matchAll(/refs\/heads\/(merge-train\/[a-z0-9-]+)/g)].map((m) => m[1]);
   assert.ok(named.length >= 3, "the diff steps name the candidate branch");
@@ -223,8 +222,10 @@ test("candidate_workflows lists only workflows a push to the candidate branch ne
     const text = readFileSync(join(ROOT, path), "utf8");
     assert.ok(!trust.includes(path), `${path} decides what merges; it never rides`);
     assert.ok(!called.includes(path), `${path} is called by ci.yaml, so the candidate runs it`);
-    for (const branch of [cfg.candidateBranch, `${cfg.candidateBranch}-build`])
-      assert.ok(!runsOnPushTo(text, branch), `${path} runs on a push to ${branch}`);
+    assert.ok(
+      !runsOnPushTo(text, cfg.candidateBranch),
+      `${path} runs on a push to ${cfg.candidateBranch}`
+    );
   }
 });
 

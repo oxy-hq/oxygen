@@ -1,143 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { CheckRun, FileChange, GitCommit, MainDelta } from "./train.ts";
 import { memberMessage, testedTrailer } from "./train.ts";
 import {
   behind,
   candidateRun,
   cfg,
   greenRuns,
-  greenStatuses,
-  labeled,
   minutesLater,
   outageRuns,
-  T0,
   upToDate
 } from "./train-fixtures.ts";
-import type { PrDetails, TrainReader, TrainWriter } from "./train-tick.ts";
+import type { TrainReader, TrainWriter } from "./train-tick.ts";
 import { isDryRun, tick, WriteError, writerFor } from "./train-tick.ts";
+import type { Call, World } from "./train-tick-fixtures.ts";
+import {
+  approvedReader,
+  BASE,
+  commit,
+  details,
+  fakeReader,
+  greenCandidate,
+  landing,
+  names,
+  recordingWriter,
+  staleQueue,
+  throwingWriter,
+  WORKFLOW_CHANGE,
+  withCandidate
+} from "./train-tick-fixtures.ts";
 
 // --- The tick ---------------------------------------------------------------------------
-
-interface World {
-  prs: Map<
-    number,
-    { details: PrDetails; runs: CheckRun[]; delta: MainDelta; files?: FileChange[] }
-  >;
-  mainShas: string[];
-  merged: Set<number>;
-  departed?: Date;
-  departureSince?: Date;
-  /** Branch tips, and the commits and check runs the reader can see. */
-  branches?: Map<string, string>;
-  commits?: Map<string, GitCommit>;
-  runsOn?: Map<string, CheckRun[]>;
-}
-
-function fakeReader(w: World): TrainReader {
-  const get = (n: number) => {
-    const p = w.prs.get(n);
-    if (!p) throw new Error(`no PR ${n}`);
-    return p;
-  };
-  return {
-    labeledPrs: async () => [...w.prs.keys()],
-    labelEvents: async (n) => [labeled("alice", "User", minutesLater(n).toISOString())],
-    pr: async (n) => get(n).details,
-    prFiles: async (n) => get(n).files ?? [{ filename: "crates/core/src/lib.rs" }],
-    prCommits: async (n) => [
-      {
-        message: `feat: PR ${n}\n\nWhy it changes.`,
-        authorName: "Alice",
-        authorEmail: "alice@example.com",
-        login: "alice"
-      },
-      { message: "fix: review", authorName: "Bob", authorEmail: "bob@example.com", login: "bob" }
-    ],
-    mainSha: async () =>
-      w.mainShas.length > 1 ? (w.mainShas.shift() ?? "m") : (w.mainShas[0] ?? "m"),
-    compare: async (sha) =>
-      [...w.prs.values()].find((p) => p.details.headSha === sha)?.delta ?? upToDate,
-    checkRuns: async (sha) =>
-      [...w.prs.values()].find((p) => p.details.headSha === sha)?.runs ?? w.runsOn?.get(sha) ?? [],
-    statuses: async () => greenStatuses,
-    isMerged: async (n) => w.merged.has(n),
-    lastDeparture: async (_label, since) => {
-      w.departureSince = since;
-      return w.departed ?? null;
-    },
-    reviews: async () => [],
-    codeowners: async () => "",
-    branchSha: async (b) => w.branches?.get(b) ?? null,
-    commit: async (sha) => {
-      const c = w.commits?.get(sha);
-      if (!c) throw new Error(`no commit ${sha}`);
-      return c;
-    }
-  };
-}
-
-const details = (n: number, o: Partial<PrDetails> = {}): PrDetails => ({
-  number: n,
-  title: `PR ${n}`,
-  author: "alice",
-  draft: false,
-  fromFork: false,
-  baseRef: "main",
-  defaultBranch: "main",
-  headSha: `${n}`.repeat(40).slice(0, 40),
-  mergeableState: "clean",
-  changedFiles: 1,
-  headCommittedAt: T0,
-  ...o
-});
-
-type Call = [string, ...unknown[]];
-
-function recordingWriter(
-  calls: Call[],
-  fail: Partial<Record<keyof TrainWriter, WriteError>> = {}
-): TrainWriter {
-  const rec =
-    (name: keyof TrainWriter) =>
-    async (...a: unknown[]) => {
-      calls.push([name, ...a]);
-      const f = fail[name];
-      if (f) throw f;
-    };
-  return {
-    updateBranch: rec("updateBranch"),
-    merge: rec("merge"),
-    removeLabel: rec("removeLabel"),
-    comment: rec("comment"),
-    setBranch: rec("setBranch"),
-    mergeInto: async (...a: unknown[]) => {
-      await rec("mergeInto")(...a);
-      return `c${calls.length}`.padEnd(40, "0");
-    }
-  };
-}
-
-const throwingWriter: TrainWriter = {
-  updateBranch: async () => assert.fail("dry run wrote: updateBranch"),
-  merge: async () => assert.fail("dry run wrote: merge"),
-  removeLabel: async () => assert.fail("dry run wrote: removeLabel"),
-  comment: async () => assert.fail("dry run wrote: comment"),
-  setBranch: async () => assert.fail("dry run wrote: setBranch"),
-  mergeInto: async () => assert.fail("dry run wrote: mergeInto")
-};
-
-const WORKFLOW_CHANGE: FileChange[] = [{ filename: ".github/workflows/ci.yaml" }];
-/** A reader on which an owner approved every head: a workflow change may then merge. */
-const approvedReader = (w: World): TrainReader => ({
-  ...fakeReader(w),
-  codeowners: async () => ".github/ @carol\n",
-  reviews: async (n) => [
-    { state: "APPROVED", user: { login: "carol" }, commit_id: details(n).headSha }
-  ]
-});
-const BUILD = `${cfg.candidateBranch}-build`;
-const names = (calls: Call[]) => calls.map((c) => c[0]);
 
 const world = (): World => ({
   prs: new Map([
@@ -159,11 +51,10 @@ test("a tick merges the head, puts the stale next one on a candidate, and stops 
   const sha2 = details(2).headSha;
   assert.deepEqual(calls.slice(0, 3), [
     ["merge", 1, details(1).headSha, "squash"],
-    ["setBranch", BUILD, "m1"],
-    ["mergeInto", BUILD, sha2, memberMessage(2, sha2)]
+    ["setBranch", cfg.candidateBranch, "m1"],
+    ["mergeInto", cfg.candidateBranch, sha2, memberMessage(2, sha2)]
   ]);
-  assert.deepEqual(calls[3]?.slice(0, 2), ["setBranch", cfg.candidateBranch]);
-  assert.equal(calls.length, 4, "the PR's own branch is never updated");
+  assert.equal(calls.length, 3, "the PR's own branch is never updated");
   assert.match(lines.join("\n"), /Queue: #1, #2, #3/);
 });
 
@@ -185,7 +76,7 @@ test("a dry run makes no write call at all, whatever the queue holds", async () 
   }
   assert.equal(isDryRun(true, {}), false, "only --live without the override writes");
   assert.match(lines.join("\n"), /would merge #1 by squash/);
-  assert.match(lines.join("\n"), /would merge 2{40} into merge-train\/candidate-build/);
+  assert.match(lines.join("\n"), /would merge 2{40} into merge-train\/candidate$/m);
 });
 
 test("main moving under the merge (405 base branch was modified) re-ticks, never ejects", async () => {
@@ -263,7 +154,7 @@ test("a lost merge answer is checked against the PR before anything else", async
   );
   assert.deepEqual(
     names(calls),
-    ["merge", "setBranch", "mergeInto", "setBranch"],
+    ["merge", "setBranch", "mergeInto"],
     "PR 1 counted merged, PR 2 next"
   );
 });
@@ -347,67 +238,11 @@ test("the clocks start when a PR reached the front, not at its label", async () 
 
 // --- The candidate ----------------------------------------------------------------------
 
-const BASE = "b".repeat(40);
-const commit = (sha: string, parents: string[], message: string, tree = `t-${sha}`): GitCommit => ({
-  sha,
-  tree,
-  parents,
-  message,
-  date: T0.toISOString()
-});
-
-/** PRs 1, 2 and 3 queued, all green on their own heads and all stale against main. */
-function staleQueue(): World {
-  const stale = behind(["crates/core/x.rs"]);
-  return {
-    prs: new Map(
-      [1, 2, 3].map((n) => [n, { details: details(n), runs: greenRuns(), delta: stale }])
-    ),
-    mainShas: [BASE],
-    merged: new Set(),
-    branches: new Map(),
-    commits: new Map([[BASE, commit(BASE, ["p".repeat(40)], "feat: something on main", "t-main")]]),
-    runsOn: new Map()
-  };
-}
-
-/** Put a candidate of these PRs on `w`, built on `base`, with these runs on its tip. */
-function withCandidate(w: World, prs: number[], runs: CheckRun[], base = BASE): string {
-  let parent = base;
-  for (const n of prs) {
-    const head = details(n).headSha;
-    const sha = `m${n}`.padEnd(40, "0");
-    w.commits?.set(sha, commit(sha, [parent, head], memberMessage(n, head), `t-after-${n}`));
-    parent = sha;
-  }
-  w.branches?.set(cfg.candidateBranch, parent);
-  w.runsOn?.set(parent, runs);
-  return parent;
-}
-
-const greenCandidate = () => greenRuns().map((r) => candidateRun(r));
-
-/** Main moves only when the writer merges: each squash of #n makes main `M<n>`. */
-function landing(w: World, calls: Call[]): { reader: TrainReader; writer: TrainWriter } {
-  let main = BASE;
-  return {
-    reader: { ...fakeReader(w), mainSha: async () => main },
-    writer: {
-      ...recordingWriter(calls),
-      merge: async (n, sha, method, body) => {
-        calls.push(body ? ["merge", n, sha, method, body] : ["merge", n, sha, method]);
-        main = `M${n}`;
-        w.merged.add(n);
-      }
-    }
-  };
-}
-
 test("stale green PRs ride one candidate together, up to batch_max", async () => {
   const w = staleQueue();
   const calls: Call[] = [];
   await tick(fakeReader(w), recordingWriter(calls), cfg, { now: minutesLater(5), log: () => {} });
-  assert.deepEqual(names(calls), ["setBranch", "mergeInto", "mergeInto", "mergeInto", "setBranch"]);
+  assert.deepEqual(names(calls), ["setBranch", "mergeInto", "mergeInto", "mergeInto"]);
   assert.deepEqual(
     calls.filter((c) => c[0] === "mergeInto").map((c) => c[2]),
     [1, 2, 3].map((n) => details(n).headSha),
@@ -424,7 +259,7 @@ test("a PR still running its own CI is not put on a candidate, and stops the bat
   if (p2) p2.runs = pending;
   const calls: Call[] = [];
   await tick(fakeReader(w), recordingWriter(calls), cfg, { now: minutesLater(5), log: () => {} });
-  assert.deepEqual(names(calls), ["setBranch", "mergeInto", "setBranch"], "#1 alone");
+  assert.deepEqual(names(calls), ["setBranch", "mergeInto"], "#1 alone");
   const head = staleQueue();
   const p1 = head.prs.get(1);
   if (p1) p1.runs = pending;
@@ -494,7 +329,7 @@ test("a candidate with no CI run past the stall time is built again, and nobody 
   withCandidate(w, [1, 2], []);
   const calls: Call[] = [];
   await tick(fakeReader(w), recordingWriter(calls), cfg, { now: minutesLater(45), log: () => {} });
-  assert.deepEqual(names(calls), ["setBranch", "mergeInto", "mergeInto", "setBranch"]);
+  assert.deepEqual(names(calls), ["setBranch", "mergeInto", "mergeInto"]);
   assert.deepEqual(
     calls.filter((c) => c[0] === "mergeInto").map((c) => c[2]),
     [details(1).headSha, details(2).headSha],
@@ -540,7 +375,7 @@ test("a red candidate of several is halved; a red candidate of one ejects that P
   withCandidate(w, [1, 2, 3], red);
   const calls: Call[] = [];
   await tick(fakeReader(w), recordingWriter(calls), cfg, { now: minutesLater(20), log: () => {} });
-  assert.deepEqual(names(calls), ["setBranch", "mergeInto", "mergeInto", "setBranch"]);
+  assert.deepEqual(names(calls), ["setBranch", "mergeInto", "mergeInto"]);
   assert.deepEqual(
     calls.filter((c) => c[0] === "mergeInto").map((c) => c[2]),
     [details(1).headSha, details(2).headSha],
@@ -602,7 +437,73 @@ test("a conflict between a PR and main on the candidate ejects it; one with a PR
     }
   };
   await tick(fakeReader(w2), conflictOnSecond, cfg, { now: minutesLater(5), log: () => {} });
-  assert.deepEqual(names(calls2), ["setBranch", "mergeInto", "mergeInto", "setBranch"]);
+  assert.deepEqual(names(calls2), ["setBranch", "mergeInto", "mergeInto"]);
+});
+
+test("the candidate is built in place: reset to main, then each PR merged onto it", async () => {
+  // ci.yaml's push trigger has paths-ignore, so a ref moved to a commit already pushed
+  // (the old build on a scratch branch) starts no run; each merge here is a new commit.
+  const w = staleQueue();
+  const calls: Call[] = [];
+  await tick(fakeReader(w), recordingWriter(calls), cfg, { now: minutesLater(5), log: () => {} });
+  assert.deepEqual(calls[0], ["setBranch", cfg.candidateBranch, BASE], "reset to main first");
+  for (const c of calls) assert.equal(c[1], cfg.candidateBranch, `${c[0]} names another branch`);
+  assert.equal(names(calls).lastIndexOf("setBranch"), 0, "never moved after the merges");
+});
+
+test("only the candidate tip's CI counts: a green run on an earlier member's commit lands nothing", async () => {
+  const w = staleQueue();
+  const tip = withCandidate(w, [1, 2], []);
+  const first = "m1".padEnd(40, "0");
+  assert.notEqual(tip, first);
+  w.runsOn?.set(first, greenCandidate());
+  const calls: Call[] = [];
+  const lines: string[] = [];
+  await tick(fakeReader(w), recordingWriter(calls), cfg, {
+    now: minutesLater(20),
+    log: (l) => lines.push(l)
+  });
+  assert.deepEqual(calls, [], "waits for the tip's own run");
+  assert.match(lines.join("\n"), /has not reported yet/);
+
+  // A red tip is red, whatever the earlier commit's run said: halved, not landed.
+  w.runsOn?.set(
+    tip,
+    greenRuns().map((r) =>
+      candidateRun(r.name === "Build oxy" ? { ...r, conclusion: "failure" } : r)
+    )
+  );
+  const calls2: Call[] = [];
+  await tick(fakeReader(w), recordingWriter(calls2), cfg, { now: minutesLater(20), log: () => {} });
+  assert.deepEqual(names(calls2), ["setBranch", "mergeInto"], "#1 alone, the first half");
+});
+
+test("a build that stops early is a shorter candidate, and lands only the PRs it holds", async () => {
+  // #2 conflicted with #1 while building: the candidate is main + #1, its tip a new commit.
+  const w = staleQueue();
+  withCandidate(w, [1], greenCandidate());
+  w.commits?.set("M1", commit("M1", [BASE], "#1", "t-after-1"));
+  const calls: Call[] = [];
+  const { reader, writer } = landing(w, calls);
+  await tick(reader, writer, cfg, { now: minutesLater(20), log: () => {} });
+  assert.deepEqual(
+    calls.filter((c) => c[0] === "merge").map((c) => c[1]),
+    [1],
+    "#2 was never on the candidate, so it does not land from it"
+  );
+});
+
+test("a cancelled run on the candidate tip is red: a batch is halved, never landed", async () => {
+  // Each member's merge is a push, and ci.yaml cancels the branch's older run; GitHub does
+  // not order a concurrency group, so the tip's own run can lose. Halving is bounded.
+  const cancelled = greenRuns().map((r) =>
+    candidateRun(r.name === "Build oxy" ? { ...r, conclusion: "cancelled" } : r)
+  );
+  const w = staleQueue();
+  withCandidate(w, [1, 2], cancelled);
+  const calls: Call[] = [];
+  await tick(fakeReader(w), recordingWriter(calls), cfg, { now: minutesLater(20), log: () => {} });
+  assert.deepEqual(names(calls), ["setBranch", "mergeInto"], "#1 alone, the first half");
 });
 
 test("GitHub refusing the App the candidate branch falls back to update-branch on the PR", async () => {

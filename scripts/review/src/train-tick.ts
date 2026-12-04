@@ -89,7 +89,10 @@ export interface TrainWriter {
   merge(n: number, sha: string, method: TrainConfig["mergeMethod"], body?: string): Promise<void>;
   removeLabel(n: number, label: string): Promise<void>;
   comment(n: number, body: string): Promise<void>;
-  /** Point a branch the train owns at `sha`: delete it and create it again, never a push onto it. */
+  /**
+   * Point a branch the train owns at `sha`: delete it and create it again. The candidate
+   * is reset to main this way; its members then arrive as new commits (`mergeInto`).
+   */
   setBranch(branch: string, sha: string): Promise<void>;
   /** The merges API: merge `headSha` into `branch`. The new commit, or null when the branch has it already. */
   mergeInto(branch: string, headSha: string, message: string): Promise<string | null>;
@@ -377,24 +380,18 @@ async function actOnPlan(
   }
 }
 
-/** One member merged onto the scratch branch: its merge commit, or why the build stops there. */
+/** One member merged onto the candidate: its merge commit, or why the build stops there. */
 type Merged = { sha: string } | { leftOut: true } | { outcome: Outcome };
 
 /**
- * Merge one member onto the scratch branch. `first`: nothing is on it yet, so a member
- * that cannot be merged decides the whole build rather than being left out.
+ * Merge one member onto the candidate. `first`: nothing is on it yet, so a member that
+ * cannot be merged decides the whole build rather than being left out.
  */
-async function mergeMember(
-  t: Train,
-  scratch: string,
-  head: Gathered,
-  g: Gathered,
-  first: boolean
-): Promise<Merged> {
+async function mergeMember(t: Train, head: Gathered, g: Gathered, first: boolean): Promise<Merged> {
   const n = g.details.number;
   try {
     const sha = await t.writer.mergeInto(
-      scratch,
+      t.cfg.candidateBranch,
       g.details.headSha,
       memberMessage(n, g.details.headSha)
     );
@@ -415,27 +412,34 @@ async function mergeMember(
 }
 
 /**
- * Build the candidate on a scratch branch, then point the candidate branch at the result
- * in one move: CI runs once, on the finished candidate, never on a half-built one.
+ * Build the candidate in place: point the candidate branch at main, then merge each
+ * member onto it with the merges API. Each merge is a new commit pushed to the branch,
+ * which is what starts ci.yaml there: its `push` trigger has `paths-ignore`, and GitHub
+ * runs a path-filtered workflow for no push that brings no new commit, so a branch
+ * created at a commit that already exists (the old build on a scratch branch, then the
+ * candidate created at its tip) never got CI at all.
+ *
+ * Every merge is a push, so the commits before the last one start runs too; ci.yaml's
+ * concurrency group for the branch cancels them, and the train reads CI on the tip's sha
+ * only, so they never count (`planCandidate`). A build that stops early (a later member
+ * conflicts, the tick dies) leaves a shorter candidate: main plus the members merged so
+ * far, whose own push CI tests what it holds, and only those members can land from it.
+ * Each build starts again from main, never from the candidate's last tip.
  */
 async function build(t: Train, head: Gathered, members: readonly Gathered[]): Promise<Outcome> {
-  const scratch = `${t.cfg.candidateBranch}-build`;
   try {
-    await t.writer.setBranch(scratch, head.mainSha);
+    await t.writer.setBranch(t.cfg.candidateBranch, head.mainSha);
   } catch (e) {
     return cannotBuild(t, head, e);
   }
   const added: Gathered[] = [];
-  let tip: string | null = null;
   for (const g of members) {
-    const merged = await mergeMember(t, scratch, head, g, added.length === 0);
+    const merged = await mergeMember(t, head, g, added.length === 0);
     if ("outcome" in merged) return merged.outcome;
     if (!("sha" in merged)) break;
     added.push(g);
-    tip = merged.sha;
   }
-  if (!tip) return "stop";
-  await t.writer.setBranch(t.cfg.candidateBranch, tip);
+  if (added.length === 0) return "stop";
   const list = added.map((g) => `#${g.details.number}`).join(", ");
   t.opts.log(`  -> wait for CI on ${t.cfg.candidateBranch} (${list})`);
   return "stop";

@@ -18,9 +18,11 @@ on:
       - main
       - trigger-ci-workflow
       # The merge train's candidate: main plus the PRs it is testing together
-      # (.github/merge-train.yml, `candidate_branch`). The train deletes and
-      # recreates it, so `github.event.before` is always zeros there; the steps
-      # that diff take their base from the merge base with main instead.
+      # (.github/merge-train.yml, `candidate_branch`). The train resets it to
+      # main, then merges each PR onto it, one push per merge, so
+      # `github.event.before` is the previous member, not main; the steps that
+      # diff take their base from the merge base with main instead. Only the
+      # tip's run counts; the concurrency group below cancels the earlier ones.
       - merge-train/candidate
     paths-ignore:
       - "docs/**"

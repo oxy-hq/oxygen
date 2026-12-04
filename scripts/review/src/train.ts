@@ -481,8 +481,9 @@ export function decide(input: TickInput, cfg: TrainConfig): Decision {
 // A red candidate of several is halved and the first half tested again, as bors-ng
 // bisects a batch, until one PR alone is red; that PR is ejected and the rest land.
 //
-// CI runs on the candidate's tip only. The states main passes through between the first
-// and the last PR of a batch are never tested on their own, and main's push CI skips
+// CI is judged on the candidate's tip only (each member's merge is a push, and the runs
+// the earlier ones start are cancelled and never read). The states main passes through
+// between the first and the last PR of a batch are never tested on their own, and main's push CI skips
 // them too (`TESTED_TRAILER`): bors-ng and mergeloop make the same trade.
 
 /** The workflow files: a PR that changes one rides only when `candidate_workflows` lists it. */
@@ -706,6 +707,10 @@ export function planCandidate(input: CandidateInput, cfg: TrainConfig): Candidat
     const half = riders.slice(0, Math.ceil(c.members.length / 2));
     return build(failed, half);
   };
+  // A cancelled run is red like a failed one. Every merge onto the candidate is a push and
+  // ci.yaml cancels the older run of the branch, so a batch whose tip run lost that race
+  // is halved, which is bounded; a candidate of one is a single push, so no PR is ejected
+  // by the race alone. A job past its `timeout-minutes` can end cancelled too.
   if (report.red.length > 0)
     return narrow(
       `CI failed on candidate ${at} (${numbers(c.members)}): ${listed(report.red)}`,

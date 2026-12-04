@@ -283,8 +283,10 @@ const liveWriter: TrainWriter = {
   async comment(n, body) {
     await write(`repos/${repo}/issues/${n}/comments`, "POST", { body });
   },
-  // Delete, then create, never a push onto the old tip: the branch holds only what the
-  // train last built, and ci.yaml finds its diff base from main, not from `before`.
+  // Delete, then create: the train resets the candidate to main this way, then merges its
+  // members onto it (`mergeInto`). The reset brings no new commit, so it starts no CI run
+  // (ci.yaml's push trigger has `paths-ignore`); each merge does. ci.yaml finds its diff
+  // base from main, not from `before`.
   async setBranch(branch, sha) {
     if (!branch.startsWith("merge-train/")) throw new Error(`refusing to move ${branch}`);
     try {
