@@ -21,6 +21,8 @@ use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use futures::FutureExt;
 use oxy_custom_apps::promotion::ProductionDiffs;
+
+use crate::ports::BuildChecksWorkspaces;
 use sea_orm::DatabaseConnection;
 use sentry::SentryFutureExt;
 use serde_json::json;
@@ -33,8 +35,9 @@ use super::task::{BUILD_CHECKS_AI_KIND, BuildChecksAiTask};
 
 pub struct BuildChecksAiExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the workspace context is built with (depth E3).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// Opens the app's own workspace for its model, wired by `oxy-server`
+    /// (domain S3-7).
+    pub workspaces: Arc<dyn BuildChecksWorkspaces>,
     /// What the build changes against production, the summary's input: the
     /// promote saga's reader (`custom_apps_promote::production_diff`), handed
     /// in by `oxy-server` (domain CA3).
@@ -48,7 +51,7 @@ impl TaskExecutor for BuildChecksAiExecutor {
         let (event_tx, event_rx) = mpsc::channel(1);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let db = self.db.clone();
-        let host = self.host.clone();
+        let workspaces = self.workspaces.clone();
         let diffs = self.diffs.clone();
         // The task reads what an app's pages show. A worker has no request
         // hub, so the custom-app tag is bound here: nothing captured while it
@@ -57,7 +60,10 @@ impl TaskExecutor for BuildChecksAiExecutor {
         tokio::spawn(
             async move {
                 let _ = outcome_tx
-                    .send(run_with_workspace_model((&db, diffs.as_ref()), &task, &host).await)
+                    .send(
+                        run_with_workspace_model((&db, diffs.as_ref()), &task, workspaces.as_ref())
+                            .await,
+                    )
                     .await;
                 drop(event_tx);
             }
@@ -76,9 +82,9 @@ impl TaskExecutor for BuildChecksAiExecutor {
 async fn run_with_workspace_model(
     (db, diffs): (&DatabaseConnection, &dyn ProductionDiffs),
     task: &BuildChecksAiTask,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    workspaces: &dyn BuildChecksWorkspaces,
 ) -> TaskOutcome {
-    match model::of_workspace(db, task.workspace_id, host).await {
+    match model::of_workspace(db, task.workspace_id, workspaces).await {
         Ok(model) => run_guarded((db, diffs), task, Ok(&model)).await,
         Err(why) => run_guarded((db, diffs), task, Err(why)).await,
     }

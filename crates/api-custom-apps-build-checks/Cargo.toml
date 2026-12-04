@@ -25,7 +25,6 @@ oxy-app-core = { workspace = true }          # the sandbox-agent refusal, the au
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
 oxy-auth = { workspace = true }              # the request's user, the publish token marker, the checker's token
 oxy-server-authz = { workspace = true }      # Caller, as the runner's admission asks oxy-authz
-oxy-workspace-runtime = { workspace = true } # the workspace's own model, for the advisory notes
 oxy-notifications = { workspace = true }     # the failed production check's notice
 oxy-feature-flags = { workspace = true }     # the promote checks gate, per org
 oxy-platform = { workspace = true }

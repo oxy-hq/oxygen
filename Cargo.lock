@@ -9228,7 +9228,6 @@ dependencies = [
  "oxy-server-authz",
  "oxy-shared",
  "oxy-telemetry",
- "oxy-workspace-runtime",
  "reqwest 0.13.5",
  "sea-orm",
  "sentry",

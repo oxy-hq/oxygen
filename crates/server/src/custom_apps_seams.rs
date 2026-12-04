@@ -146,7 +146,9 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                 Arc::new(
                     oxy_api_custom_apps_build_checks::ai::executor::BuildChecksAiExecutor {
                         db: deps.db.clone(),
-                        host: crate::runtime_host::runtime_host(),
+                        workspaces: crate::surface_contexts::build_checks::BuildChecksWorkspacesAdapter::port(
+                            crate::runtime_host::runtime_host(),
+                        ),
                         diffs: Arc::new(oxy_api_custom_apps::custom_apps_promote::production_diff::PromoteProductionDiffs),
                     },
                 )

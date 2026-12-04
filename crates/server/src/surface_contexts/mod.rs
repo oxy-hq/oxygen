@@ -7,6 +7,7 @@
 //! workspace runtime's types, and the runtime may never name a surface, so
 //! only the composition root can implement one over the other.
 
+pub mod build_checks;
 pub mod documents;
 pub mod eval;
 pub mod experiment;

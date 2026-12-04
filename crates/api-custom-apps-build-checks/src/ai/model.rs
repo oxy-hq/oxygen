@@ -124,15 +124,17 @@ impl NoteModel for WorkspaceModel {
 pub async fn of_workspace(
     db: &DatabaseConnection,
     workspace_id: Uuid,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    workspaces: &dyn crate::ports::BuildChecksWorkspaces,
 ) -> Result<WorkspaceModel, String> {
-    let ctx = oxy_workspace_runtime::driver_ctx::build_workspace_ctx(workspace_id, db, host)
+    let opened = workspaces
+        .open(db, workspace_id)
         .await
         .ok_or_else(|| "the app's workspace could not be loaded to read its model".to_string())?;
-    let workspace_id = agentic_runtime::platform::ProjectContext::workspace_id(&*ctx);
-    let completer = agentic_llm::one_shot::prepare_one_shot(&*ctx, workspace_id, None, AGENT_NAME)
-        .await
-        .map_err(|_| "the app's workspace has no default model configured".to_string())?;
+    let (models, workspace_id) = (opened.models, opened.workspace_id);
+    let completer =
+        agentic_llm::one_shot::prepare_one_shot(&*models, workspace_id, None, AGENT_NAME)
+            .await
+            .map_err(|_| "the app's workspace has no default model configured".to_string())?;
     Ok(WorkspaceModel(completer))
 }
 
