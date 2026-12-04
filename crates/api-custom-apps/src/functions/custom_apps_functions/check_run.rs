@@ -256,14 +256,15 @@ pub(crate) async fn trigger(
     // "never started" to a booting server's cleanup, which fails it.
     let enqueue_err = |e: sea_orm::DbErr| TriggerError::Enqueue(format!("{e:?}"));
     let txn = db.begin().await.map_err(enqueue_err)?;
-    let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(
-        &txn,
-        app.project_id,
+    let seed = agentic_runtime::app_function_queue::AppFunctionSeed {
+        workspace_id: app.project_id,
         policy,
         task,
-    )
-    .await
-    .map_err(|e| TriggerError::Enqueue(format!("{e:?}")))?;
+    };
+    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+    let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(&txn, queue, seed)
+        .await
+        .map_err(|e| TriggerError::Enqueue(format!("{e:?}")))?;
     txn.commit().await.map_err(enqueue_err)?;
     Ok(run_id)
 }

@@ -16,6 +16,8 @@ use std::sync::Arc;
 
 use agentic_pipeline::platform::ThreadOwnerLookup;
 use agentic_pipeline::scheduler::enqueue_app_function_job_in;
+use agentic_runtime::app_function_queue::AppFunctionJob;
+use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
@@ -135,19 +137,18 @@ async fn a_run_is_streamed_and_cancelled_only_through_its_own_project() {
     // Another workspace's run, and a check run staff queued here in staging.
     let theirs = analytics_run(&t, Uuid::new_v4()).await;
     let app = Uuid::new_v4().to_string();
-    let check = enqueue_app_function_job_in(
-        &t.db,
-        &app,
-        "smoke",
-        project,
-        None,
-        "manual",
-        None,
-        None,
-        Some("staging"),
-    )
-    .await
-    .expect("queue a staging check");
+    let job = AppFunctionJob {
+        app_id: &app,
+        function_name: "smoke",
+        workspace_id: project,
+        policy: None,
+        trigger: "manual",
+        input: None,
+        traceparent: None,
+    };
+    let check = enqueue_app_function_job_in(&t.db, &DurableTaskQueue, job, Some("staging"))
+        .await
+        .expect("queue a staging check");
     let unknown = Uuid::new_v4().to_string();
 
     for (what, run_id) in [

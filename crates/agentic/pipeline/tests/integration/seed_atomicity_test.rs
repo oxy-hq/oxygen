@@ -24,7 +24,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 
 use crate::automation_recovery_test::test_db;
-use crate::scheduler_test::{FakeWorkspace, enqueue_health_eval, enqueue_preagg_cycle};
+use crate::scheduler_test::{FakeWorkspace, enqueue_health_eval, enqueue_preagg_cycle, smoke_job};
 
 /// Refuses every `agentic_task_queue` insert for a run of `workspace_id`.
 struct RefuseEnqueue {
@@ -177,9 +177,9 @@ async fn app_function_job_seed_commits_run_and_queue_together() {
     let ws = Uuid::new_v4();
     let app = Uuid::new_v4().to_string();
     let refuse = RefuseEnqueue::arm(&db, ws).await;
-    let refused =
-        enqueue_app_function_job_in(&db, &app, "refresh", ws, None, "manual", None, None, None)
-            .await;
+    let job = smoke_job(&app, ws);
+    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+    let refused = enqueue_app_function_job_in(&db, queue, job, None).await;
     let left = runs_in(&db, ws).await;
     refuse.disarm(&db).await;
     assert!(refused.is_err(), "the seed must fail, got {refused:?}");

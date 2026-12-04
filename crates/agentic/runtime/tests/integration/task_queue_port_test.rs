@@ -105,6 +105,118 @@ async fn an_enqueue_writes_the_same_row_either_way_and_reads_back_through_the_po
     );
 }
 
+/// The columns an enqueue writes that a policy or a delay can change, without
+/// the ids and clocks: the [`queued`] columns, the policy, how many claims it
+/// gets, its deferral streak, and the delay — `None` when the row is
+/// claimable from its creation, the instant otherwise.
+async fn queued_with_policy(
+    db: &DatabaseConnection,
+    task_id: &str,
+) -> (
+    (String, serde_json::Value, bool),
+    Option<serde_json::Value>,
+    i32,
+    i32,
+    bool,
+    Option<sea_orm::prelude::DateTimeWithTimeZone>,
+) {
+    let row = crud::get_queue_entry(db, task_id)
+        .await
+        .unwrap()
+        .expect("queue row");
+    let delay = (row.available_at != row.created_at).then_some(row.available_at);
+    (
+        (row.queue_status, row.spec, row.scope_owned),
+        row.policy,
+        row.max_claims,
+        row.retry_attempt,
+        row.first_deferred_at.is_some(),
+        delay,
+    )
+}
+
+fn retry_policy() -> agentic_core::delegation::TaskPolicy {
+    agentic_core::delegation::TaskPolicy {
+        retry: Some(agentic_core::delegation::RetryPolicy {
+            max_retries: 2,
+            backoff: agentic_core::delegation::BackoffStrategy::Fixed { delay_ms: 500 },
+            retry_on: vec![],
+        }),
+        fallback_targets: vec![],
+    }
+}
+
+/// A custom-app function's task, queued through the port
+/// (`app_function_queue`, domain AC1e 0c-2 D), leaves the row the direct
+/// enqueue left for the same task, both claimable now and delayed (an event's
+/// `delaySeconds`), on the caller's transaction.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_function_task_queues_the_same_row_now_and_delayed() {
+    use agentic_runtime::app_function_queue::{
+        AppFunctionSeed, enqueue_app_function_task, enqueue_app_function_task_at,
+    };
+    use agentic_runtime::app_function_task::{APP_FUNCTION_KIND, AppFunctionTask};
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let mut task = AppFunctionTask::new(uuid::Uuid::new_v4().to_string(), "on-order");
+    task.trigger = Some("event".into());
+    task.input = Some(serde_json::json!({ "id": 7 }));
+    let spec = TaskSpec::Custom {
+        kind: APP_FUNCTION_KIND.into(),
+        payload: task.to_payload(),
+    };
+    let policy = retry_policy();
+    let at = (chrono::Utc::now() + chrono::Duration::seconds(90)).fixed_offset();
+
+    for delayed in [None, Some(at)] {
+        let direct = run(&db).await;
+        let scope = TaskScope::Global;
+        match delayed {
+            None => crud::enqueue_task(&db, &direct, &direct, None, &spec, Some(&policy), scope)
+                .await
+                .unwrap(),
+            Some(at) => crud::queue::enqueue_task_at(
+                &db,
+                &direct,
+                &direct,
+                None,
+                &spec,
+                Some(&policy),
+                scope,
+                at,
+            )
+            .await
+            .unwrap(),
+        }
+
+        let seed = AppFunctionSeed {
+            workspace_id: uuid::Uuid::new_v4(),
+            policy: Some(policy.clone()),
+            task: task.clone(),
+        };
+        let tx = db.begin().await.unwrap();
+        let port = match delayed {
+            None => enqueue_app_function_task(&tx, &DurableTaskQueue, seed).await,
+            Some(at) => enqueue_app_function_task_at(&tx, &DurableTaskQueue, seed, at).await,
+        }
+        .expect("queue through the port");
+        assert!(
+            crud::get_queue_entry(&db, &port).await.unwrap().is_none(),
+            "nothing is visible before the transaction commits"
+        );
+        tx.commit().await.unwrap();
+
+        let (port_row, direct_row) = (
+            queued_with_policy(&db, &port).await,
+            queued_with_policy(&db, &direct).await,
+        );
+        assert_eq!(port_row, direct_row, "delayed: {delayed:?}");
+        assert_eq!(port_row.5.is_some(), delayed.is_some(), "the delay is kept");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancel_and_an_unowned_terminal_write_answer_the_same_either_way() {
     let Some(db) = test_db().await else {

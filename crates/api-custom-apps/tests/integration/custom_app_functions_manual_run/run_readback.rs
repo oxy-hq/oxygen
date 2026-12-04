@@ -12,6 +12,8 @@
 //! for the reason `callers` gives.
 
 use agentic_pipeline::scheduler::{enqueue_app_function_job, enqueue_app_function_job_in};
+use agentic_runtime::app_function_queue::AppFunctionJob;
+use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use axum::Extension;
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -33,24 +35,19 @@ use crate::custom_app_functions_fixture::{Tenant, seeded_tenant};
 /// read-back of a queued run is what is under test.
 async fn queued_run(t: &Tenant, app_id: Uuid, environment: Option<&str>) -> String {
     let (app, ws) = (app_id.to_string(), demo_workspace_id());
+    let job = AppFunctionJob {
+        app_id: &app,
+        function_name: "smoke",
+        workspace_id: ws,
+        policy: None,
+        trigger: "manual",
+        input: None,
+        traceparent: None,
+    };
+    let queue = &DurableTaskQueue;
     let queued = match environment {
-        None => {
-            enqueue_app_function_job(&t.db, &app, "smoke", ws, None, "manual", None, None).await
-        }
-        Some(name) => {
-            enqueue_app_function_job_in(
-                &t.db,
-                &app,
-                "smoke",
-                ws,
-                None,
-                "manual",
-                None,
-                None,
-                Some(name),
-            )
-            .await
-        }
+        None => enqueue_app_function_job(&t.db, queue, job).await,
+        Some(name) => enqueue_app_function_job_in(&t.db, queue, job, Some(name)).await,
     };
     queued.expect("queue the run")
 }

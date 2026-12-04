@@ -12,9 +12,8 @@
 use std::collections::HashMap;
 
 use agentic_core::delegation::TaskPolicy;
-use agentic_runtime::app_function_queue::enqueue_app_function_task_at;
+use agentic_runtime::app_function_queue::AppFunctionSeed;
 use agentic_runtime::app_function_task::AppFunctionTask;
-use agentic_runtime::schedules::ScheduleError;
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_event_deliveries as deliveries, app_functions, apps};
 use oxy_app_core::custom_app_environment::AppEnvironment;
@@ -26,7 +25,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::app_events::envelope::Records;
-use crate::app_events::relay::listener_task_policy;
+use crate::app_events::relay::{listener_task_policy, queue_delivery_run};
 use crate::app_events::subscriptions::listeners;
 
 /// Tasks a second a call queues for one listener.
@@ -126,19 +125,14 @@ impl<'a> Queuer<'a> {
             (delivery.environment != "production").then(|| delivery.environment.clone());
         task.event_delivery_id = Some(delivery.id.to_string());
         let available_at = self.spread.next(delivery.app_id, &delivery.function_name);
-        enqueue_app_function_task_at(
-            txn,
+        let seed = AppFunctionSeed {
             workspace_id,
-            Some(policy),
+            policy: Some(policy),
             task,
-            available_at.fixed_offset(),
-        )
-        .await
-        .map(Some)
-        .map_err(|e| match e {
-            ScheduleError::Db(e) => e,
-            other => DbErr::Custom(other.to_string()),
-        })
+        };
+        queue_delivery_run(txn, seed, available_at.fixed_offset())
+            .await
+            .map(Some)
     }
 
     /// A directed send's retry policy, from the callee function's manifest in

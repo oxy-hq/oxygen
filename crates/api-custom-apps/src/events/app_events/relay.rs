@@ -118,7 +118,7 @@ use std::time::Duration;
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy, TaskSpec,
 };
-use agentic_runtime::app_function_queue::enqueue_app_function_task_at;
+use agentic_runtime::app_function_queue::{AppFunctionSeed, enqueue_app_function_task_at};
 use agentic_runtime::app_function_task::AppFunctionTask;
 use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
@@ -748,6 +748,22 @@ async fn store(txn: &DatabaseTransaction, event: &RelayedEvent) -> Result<Stored
     Ok(Stored::Already { writer_role })
 }
 
+/// Seed a delivery's run and queue its task in `txn`, not claimable before
+/// `available_at`; its run id. Shared with the queue API's re-queue.
+pub(crate) async fn queue_delivery_run(
+    txn: &DatabaseTransaction,
+    seed: AppFunctionSeed,
+    available_at: chrono::DateTime<chrono::FixedOffset>,
+) -> Result<String, DbErr> {
+    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+    enqueue_app_function_task_at(txn, queue, seed, available_at)
+        .await
+        .map_err(|e| match e {
+            agentic_runtime::schedules::ScheduleError::Db(e) => e,
+            other => DbErr::Custom(other.to_string()),
+        })
+}
+
 /// `listener`'s delivery of `event`: `held`, or `pending` with its run queued
 /// (not before the event's `delaySeconds`) and named on the row.
 async fn deliver(
@@ -778,20 +794,12 @@ async fn deliver(
         // The publish caps it; the row is app-written, so it is capped again.
         let delay = i64::from(event.delay_seconds).clamp(0, MAX_DELAY_SECS as i64);
         let available_at = Utc::now() + chrono::Duration::seconds(delay);
-        let policy = listener_task_policy(&listener.function_manifest);
-        let run_id = enqueue_app_function_task_at(
-            txn,
+        let seed = AppFunctionSeed {
             workspace_id,
-            Some(policy),
+            policy: Some(listener_task_policy(&listener.function_manifest)),
             task,
-            available_at.fixed_offset(),
-        )
-        .await
-        .map_err(|e| match e {
-            agentic_runtime::schedules::ScheduleError::Db(e) => e,
-            other => DbErr::Custom(other.to_string()),
-        })?;
-        Some(run_id)
+        };
+        Some(queue_delivery_run(txn, seed, available_at.fixed_offset()).await?)
     };
     let now = Utc::now().fixed_offset();
     app_event_deliveries::ActiveModel {

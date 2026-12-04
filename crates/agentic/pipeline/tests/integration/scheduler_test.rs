@@ -20,6 +20,7 @@ use agentic_pipeline::scheduler::{
     reconcile_preagg_schedule, run_schedule_now, tick_health_schedules, tick_monitor_schedules,
     tick_preagg_schedules, tick_schedules, update_schedule,
 };
+use agentic_runtime::app_function_queue::AppFunctionJob;
 use agentic_runtime::migration::RuntimeMigrator;
 use async_trait::async_trait;
 use sea_orm::{
@@ -64,6 +65,20 @@ async fn enqueue_preagg_cycle_for_promote(
     ws: uuid::Uuid,
 ) -> Result<Option<String>, String> {
     agentic_pipeline::scheduler::enqueue_preagg_cycle_for_promote(db, QUEUE, ws).await
+}
+
+/// A manual run of `app_id`'s `smoke` function in `ws`: no policy, no input,
+/// no traceparent.
+pub(crate) fn smoke_job(app_id: &str, ws: uuid::Uuid) -> AppFunctionJob<'_> {
+    AppFunctionJob {
+        app_id,
+        function_name: "smoke",
+        workspace_id: ws,
+        policy: None,
+        trigger: "manual",
+        input: None,
+        traceparent: None,
+    }
 }
 
 async fn test_db() -> Option<DatabaseConnection> {
@@ -1603,18 +1618,18 @@ async fn app_function_job_seeds_manual_run_with_policy() {
         fallback_targets: vec![],
     };
 
-    let run_id = enqueue_app_function_job(
-        &db,
-        &app_id,
-        "refresh-token",
-        ws,
-        Some(policy),
-        "manual",
-        Some(serde_json::json!({ "store": 7 })),
-        Some("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01".to_string()),
-    )
-    .await
-    .expect("enqueue succeeds");
+    let job = AppFunctionJob {
+        app_id: &app_id,
+        function_name: "refresh-token",
+        workspace_id: ws,
+        policy: Some(policy),
+        trigger: "manual",
+        input: Some(serde_json::json!({ "store": 7 })),
+        traceparent: Some("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01".to_string()),
+    };
+    let run_id = enqueue_app_function_job(&db, QUEUE, job)
+        .await
+        .expect("enqueue succeeds");
 
     // Run row: app_function source, manual trigger, no schedule_id (ad-hoc), and
     // scoped to the caller's workspace.
@@ -1701,20 +1716,10 @@ async fn app_function_job_in_an_environment_carries_it_on_the_task_and_the_run()
     let ws = uuid::Uuid::new_v4();
     let app_id = uuid::Uuid::new_v4().to_string();
 
-    let staging = enqueue_app_function_job_in(
-        &db,
-        &app_id,
-        "smoke",
-        ws,
-        None,
-        "manual",
-        None,
-        None,
-        Some("staging"),
-    )
-    .await
-    .expect("enqueue in staging succeeds");
-    let plain = enqueue_app_function_job(&db, &app_id, "smoke", ws, None, "manual", None, None)
+    let staging = enqueue_app_function_job_in(&db, QUEUE, smoke_job(&app_id, ws), Some("staging"))
+        .await
+        .expect("enqueue in staging succeeds");
+    let plain = enqueue_app_function_job(&db, QUEUE, smoke_job(&app_id, ws))
         .await
         .expect("enqueue succeeds");
 
@@ -1785,22 +1790,13 @@ async fn app_function_job_outside_production_is_not_the_workspaces_to_read() {
 
     let mut checks = Vec::new();
     for environment in ["staging", "dev-a1"] {
-        let run_id = enqueue_app_function_job_in(
-            &db,
-            &app_id,
-            "smoke",
-            ws,
-            None,
-            "manual",
-            None,
-            None,
-            Some(environment),
-        )
-        .await
-        .expect("enqueue in an environment succeeds");
+        let job = smoke_job(&app_id, ws);
+        let run_id = enqueue_app_function_job_in(&db, QUEUE, job, Some(environment))
+            .await
+            .expect("enqueue in an environment succeeds");
         checks.push(run_id);
     }
-    let plain = enqueue_app_function_job(&db, &app_id, "smoke", ws, None, "manual", None, None)
+    let plain = enqueue_app_function_job(&db, QUEUE, smoke_job(&app_id, ws))
         .await
         .expect("enqueue succeeds");
     // Retry looks at failed runs only, so fail all three.

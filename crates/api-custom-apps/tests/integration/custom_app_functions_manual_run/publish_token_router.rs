@@ -9,6 +9,8 @@
 //! requests on the minter's own login are answered.
 
 use agentic_pipeline::scheduler::enqueue_app_function_job_in;
+use agentic_runtime::app_function_queue::AppFunctionJob;
+use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use axum::http::StatusCode;
 use entity::app_publish_tokens;
 use oxy_auth::app_publish_token_domain::generate_token;
@@ -54,19 +56,19 @@ async fn a_real_publish_token_is_refused_every_non_production_read_through_the_r
     let staged = ran(&t, APP, "whoami", &staging_host(&t, APP))
         .await
         .to_string();
-    let run = enqueue_app_function_job_in(
-        &t.db,
-        &app_id.to_string(),
-        "whoami",
-        demo_workspace_id(),
-        None,
-        "manual",
-        None,
-        None,
-        Some("staging"),
-    )
-    .await
-    .expect("queue a staging run");
+    let app = app_id.to_string();
+    let job = AppFunctionJob {
+        app_id: &app,
+        function_name: "whoami",
+        workspace_id: demo_workspace_id(),
+        policy: None,
+        trigger: "manual",
+        input: None,
+        traceparent: None,
+    };
+    let run = enqueue_app_function_job_in(&t.db, &DurableTaskQueue, job, Some("staging"))
+        .await
+        .expect("queue a staging run");
     let token = minted_token(&t).await;
     let token = Some(token.as_str());
 

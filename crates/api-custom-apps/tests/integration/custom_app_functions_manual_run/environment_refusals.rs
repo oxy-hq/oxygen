@@ -28,6 +28,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use agentic_pipeline::scheduler::enqueue_app_function_job;
+use agentic_runtime::app_function_queue::AppFunctionJob;
+use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 
 use super::callers::{environment, outsider, publish_token, staff, user};
 use super::environment_checks::two_builds;
@@ -297,18 +299,19 @@ async fn staff_scoped_to_another_org_get_not_found_on_the_environment_routes() {
     let out_of_scope = operator_scoped_to(&t, elsewhere.org_id).await;
     let in_scope = operator_scoped_to(&t, t.org_id).await;
 
-    let run = enqueue_app_function_job(
-        &t.db,
-        &app_id.to_string(),
-        "smoke",
-        demo_workspace_id(),
-        None,
-        "manual",
-        None,
-        None,
-    )
-    .await
-    .expect("queue a production run");
+    let app = app_id.to_string();
+    let job = AppFunctionJob {
+        app_id: &app,
+        function_name: "smoke",
+        workspace_id: demo_workspace_id(),
+        policy: None,
+        trigger: "manual",
+        input: None,
+        traceparent: None,
+    };
+    let run = enqueue_app_function_job(&t.db, &DurableTaskQueue, job)
+        .await
+        .expect("queue a production run");
     let run_detail = format!("/customer-apps/{app_id}/function-runs/{run}");
     let listing = format!("/customer-apps/{app_id}/invocations");
     let held = format!(
