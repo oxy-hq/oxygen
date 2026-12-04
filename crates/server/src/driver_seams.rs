@@ -91,7 +91,6 @@ pub fn custom_apps_agent_state(
     state: &AppState,
 ) -> oxy_api_custom_apps_agent::CustomAppsAgentState {
     oxy_api_custom_apps_agent::CustomAppsAgentState {
-        runtime: crate::surface_contexts::host_of(state),
         workspaces: crate::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
             crate::surface_contexts::host_of(state),
         ),

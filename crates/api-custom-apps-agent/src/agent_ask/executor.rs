@@ -47,16 +47,17 @@ use tracing::Instrument;
 use super::caller::CallerContextError;
 use super::pipeline::ask_pipeline;
 use super::task::{self, QueuedAsk};
+use crate::ports::{AgentContext, AgentWorkspaces};
 use agentic_runtime::drivers::{AnalyticsRuns, RecordedRuntime};
 use agentic_runtime::queued_run::{self as queued_analytics, Settled, admission, heartbeat};
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 pub use agentic_runtime::queued_run::INTERRUPTED_MESSAGE;
 
 pub struct AgentAskExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the caller's context is built with (depth E3).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// The port the caller's context is built through (domain S3-7 CA-d3;
+    /// the runtime host before, depth E3).
+    pub workspaces: Arc<dyn AgentWorkspaces>,
     /// The analytics driver port the ask is started on, and whose execution
     /// stamp the attempt takes the run with (depth agentic-4, B3).
     pub analytics: Arc<dyn AnalyticsRuns>,
@@ -90,7 +91,7 @@ impl AgentAskExecutor {
             self.analytics.execution_stamp(),
             run_id,
             |run| async move {
-                prepare(&self.db, &run, &self.host)
+                prepare(&self.db, &run, &*self.workspaces)
                     .await
                     .map_err(|e| unprepared(run_id, e))
             },
@@ -104,7 +105,7 @@ impl AgentAskExecutor {
     async fn start(&self, prepared: PreparedAsk, beating: heartbeat::Beating) -> ExecutingTask {
         let PreparedAsk { ask, context } = prepared;
         let mut start = ask_pipeline(
-            Arc::new(context),
+            context.platform(),
             ask.workspace_id,
             &ask.question,
             ask.thread_id,
@@ -130,7 +131,7 @@ impl AgentAskExecutor {
 pub struct PreparedAsk {
     pub ask: QueuedAsk,
     /// Built for the caller: their id as subject, no role, at their pin.
-    pub context: OxyProjectContext,
+    pub context: Box<dyn AgentContext>,
 }
 
 /// Why a claimed ask could not be prepared.
@@ -172,10 +173,10 @@ impl PrepareError {
 pub async fn prepare(
     db: &DatabaseConnection,
     run: &run::Model,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    workspaces: &dyn AgentWorkspaces,
 ) -> Result<PreparedAsk, PrepareError> {
     let ask = QueuedAsk::from_run(run).map_err(PrepareError::NotAnAsk)?;
-    let context = ask.caller.context(db, ask.workspace_id, host).await?;
+    let context = ask.caller.context(db, ask.workspace_id, workspaces).await?;
     Ok(PreparedAsk { ask, context })
 }
 

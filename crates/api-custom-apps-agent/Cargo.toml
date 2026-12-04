@@ -11,10 +11,12 @@ publish.workspace = true
 edition.workspace = true
 
 # Cut out of oxy-api-custom-apps (domain CA3, 2026-12-02). A surface: it names
-# the custom-app cores (oxy-custom-apps) and the tier-2 crates the gate and the
-# runtime host compose, never oxy-api-custom-apps itself (a sibling). What it
-# needs from there arrives through a port oxy-server wires: the
-# `app.staging.held` writer (`oxy_custom_apps::staging_held::HeldLog`).
+# the custom-app cores (oxy-custom-apps) and the tier-2 crates the gate
+# composes, never oxy-api-custom-apps itself (a sibling). What it needs from
+# there arrives through a port oxy-server wires: the `app.staging.held` writer
+# (`oxy_custom_apps::staging_held::HeldLog`). The workspace runtime it reads
+# through its own port (`ports::AgentWorkspaces`, domain S3-7 CA-d), so it
+# names no `oxy-workspace-runtime` at all.
 [dependencies]
 # The shared request extractors (domain S3, decision B).
 oxy-workspace-request = { workspace = true }
@@ -22,7 +24,6 @@ oxy-workspace-request = { workspace = true }
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 utoipa-axum = { workspace = true }
 indexmap = { workspace = true }  # `data_plane::query`: column order in a result row
-oxy-workspace-runtime = { workspace = true } # the semantic boundary, gates, metric-tree executor, queued runs
 oxy-previews = { workspace = true }          # the preview run queue and namespace (a preview automation run)
 oxy-app-core = { workspace = true }          # the sub-states (`CustomAppsAgentState`'s pieces), the gate's response envelope, the environment request
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
@@ -63,17 +64,10 @@ tokio-util = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# The real `CompileHost` an executor test's runtime host takes.
-oxy-compile-runtime = { workspace = true }
 # Detached driver ports for the executor tests (`PipelineDrivers::detached`).
 agentic-pipeline = { workspace = true }
-# The automation run's tests build a workspace manager over a temp dir, and the
-# `#[path]`-included workspace ports (`crates/server/src/workspace_ports.rs`)
-# name the loader, the flag store and the membership port.
+# The automation run's tests build a workspace manager over a temp dir.
 oxy = { workspace = true }
-oxy-feature-flags = { workspace = true }
-oxy-observability = { workspace = true }  # the metric-usage port (domain S3 B1)
-oxy-tenancy = { workspace = true }
 tempfile = { workspace = true }
 # The in-source DB tests' harness (`oxy_test_utils::db`).
 oxy-test-utils = { workspace = true }

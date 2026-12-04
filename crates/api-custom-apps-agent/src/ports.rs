@@ -7,7 +7,10 @@
 //!   metric-tree twins enter by (the shape of `oxy-api-world-model`'s
 //!   `CustomAppBoundaries`), the gated caller's project context `/query` and
 //!   `/semantic-query` run on, the rollup short-circuit, the project-scoped
-//!   result cache and the SQL string literal of a database type.
+//!   result cache and the SQL string literal of a database type; and, for the
+//!   ask and the automation run, the context they are driven on as their
+//!   caller (the handler's, the driver's rebuild of it, and a workspace
+//!   request's recorded requester for recovery).
 //!
 //! One production implementation each, in `oxy-server`
 //! (`crates/server/src/workspace_metric_executors.rs` and
@@ -16,8 +19,10 @@
 use std::sync::Arc;
 
 use agentic_connector::{DatabaseConnector, StringLiteral};
+use agentic_runtime::platform::PlatformContext;
 use async_trait::async_trait;
 use axum::response::Response;
+use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::query::compile::PreaggContext;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
@@ -26,6 +31,7 @@ use oxy_config::model::DatabaseType;
 use oxy_config::scan_dir::ScanDir;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
+use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 /// The gate's admitted caller, at the workspace row (`app.gated()`).
@@ -58,8 +64,9 @@ pub trait AgentBoundary: Send + Sync {
     fn cache_store(&self, ns: &'static str, key: &str, body: Vec<u8>) -> Response;
 }
 
-/// The gated caller's project context, as `/query` and `/semantic-query` use
-/// it: the workspace it reads and its warehouse connectors.
+/// A caller's project context: the workspace it reads and its warehouse
+/// connectors (`/query`, `/semantic-query`), and the platform an ask or an
+/// automation run is driven on as that caller.
 #[async_trait]
 pub trait AgentContext: Send + Sync {
     /// The workspace the context reads, read-only.
@@ -71,6 +78,13 @@ pub trait AgentContext: Send + Sync {
     /// A warehouse connector for `database`, under the caller's role (and
     /// the request's write hold).
     async fn connector(&self, database: &str) -> Result<Arc<dyn DatabaseConnector>, OxyError>;
+    /// The context as the agentic platform a run is driven on.
+    fn platform(&self) -> Arc<dyn PlatformContext>;
+    /// The identity the context acts as.
+    fn subject(&self) -> Option<Uuid>;
+    /// The workspace role it reads at; `None` for a caller's context, which
+    /// carries no role.
+    fn role(&self) -> Option<WorkspaceRole>;
 }
 
 /// Opens the workspace a custom-app request the gate admitted reads.
@@ -90,6 +104,26 @@ pub trait AgentWorkspaces: Send + Sync {
 
     /// The project context for `caller`; the refusal is the response.
     async fn context(&self, caller: GatedCaller<'_>) -> Result<Box<dyn AgentContext>, Response>;
+
+    /// The context a driver rebuilds for a recorded caller: `user_id` as
+    /// subject, no role, at `staging_pin`, over `workspace` (re-read by the
+    /// driver, so it names the promoted revision *now*); the refusal is the
+    /// response the handler would have answered with.
+    async fn caller_context(
+        &self,
+        workspace: &entity::workspaces::Model,
+        user_id: Uuid,
+        staging_pin: Option<Uuid>,
+    ) -> Result<Box<dyn AgentContext>, Response>;
+
+    /// The context a run a workspace request started is recovered on: its
+    /// recorded requester, at the role the request resolved. `Ok(None)` when
+    /// the run records none.
+    async fn requester_context(
+        &self,
+        db: &DatabaseConnection,
+        root: &agentic_runtime::entity::run::Model,
+    ) -> Result<Option<Box<dyn AgentContext>>, String>;
 
     /// The rollup short-circuit for `workspace_id`: `None` with no `cache`,
     /// and under a staging pin.

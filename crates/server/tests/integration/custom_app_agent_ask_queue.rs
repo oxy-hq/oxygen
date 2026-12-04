@@ -106,20 +106,22 @@ fn caller() -> RunCaller {
 fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
     AgentAskExecutor {
         db: db.clone(),
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-            },
+        workspaces: oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: crate::no_compiles::factory(),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_compile_runtime::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
+                },
+            ),
         ),
         // Production's port over `db`, as `oxy-server` builds it over its
         // `AgenticState` (depth agentic-4 B3): the attempt starts the real
@@ -186,20 +188,22 @@ async fn a_queued_ask_is_prepared_as_the_caller_who_asked() {
     let prepared = prepare(
         &f.t.db,
         &run,
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-            },
+        &*oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: crate::no_compiles::factory(),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_compile_runtime::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
+                },
+            ),
         ),
     )
     .await
@@ -503,6 +507,6 @@ fn caller_resolver(db: &DatabaseConnection) -> Arc<CallerRunResolver> {
     Arc::new(CallerRunResolver::new(
         db.clone(),
         Arc::new(IdentityResolver),
-        &host,
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host.clone()),
     ))
 }

@@ -77,6 +77,6 @@ pub(crate) fn run_resolver(
             crate::surface_contexts::previews::PreviewContextsAdapter::port(host.clone()),
             crate::runtime_host::run_observers(),
         ),
-        &host,
+        crate::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host),
     )
 }

@@ -6,6 +6,70 @@ use agentic_core::delegation::{TaskOutcome, TaskSpec};
 
 use super::*;
 
+/// A port no test here reaches: the refusal comes before any context is built.
+struct NoWorkspaces;
+
+#[async_trait::async_trait]
+impl crate::ports::AgentWorkspaces for NoWorkspaces {
+    async fn open_boundary(
+        &self,
+        _: crate::ports::GatedCaller<'_>,
+    ) -> Result<Box<dyn crate::ports::AgentBoundary>, axum::response::Response> {
+        unreachable!("no boundary is opened")
+    }
+    async fn load_layer(
+        &self,
+        _: oxy_config::scan_dir::ScanDir,
+    ) -> Result<oxy_airlayer_compat::SemanticLayer, axum::response::Response> {
+        unreachable!("no layer is loaded")
+    }
+    async fn context(
+        &self,
+        _: crate::ports::GatedCaller<'_>,
+    ) -> Result<Box<dyn AgentContext>, axum::response::Response> {
+        unreachable!("no context is built")
+    }
+    async fn caller_context(
+        &self,
+        _: &entity::workspaces::Model,
+        _: uuid::Uuid,
+        _: Option<uuid::Uuid>,
+    ) -> Result<Box<dyn AgentContext>, axum::response::Response> {
+        unreachable!("no context is built")
+    }
+    async fn requester_context(
+        &self,
+        _: &DatabaseConnection,
+        _: &run::Model,
+    ) -> Result<Option<Box<dyn AgentContext>>, String> {
+        unreachable!("no context is built")
+    }
+    fn preagg_context(
+        &self,
+        _: uuid::Uuid,
+        _: Option<crate::ports::RefreshKeys>,
+        _: Option<u64>,
+        _: oxy_airlayer_compat::query::rollup_freshness::RollupFreshness,
+    ) -> Option<oxy_airlayer_compat::query::compile::PreaggContext> {
+        unreachable!("no query is compiled")
+    }
+    fn cached(&self, _: uuid::Uuid, _: &'static str, _: &str, _: &str) -> Option<Arc<Vec<u8>>> {
+        unreachable!("no cache is read")
+    }
+    fn cache(&self, _: uuid::Uuid, _: &'static str, _: &str, _: &str, _: Arc<Vec<u8>>) {
+        unreachable!("no cache is written")
+    }
+    fn string_literal(
+        &self,
+        _: &oxy_config::model::DatabaseType,
+    ) -> agentic_connector::StringLiteral {
+        unreachable!("no value is quoted")
+    }
+    async fn request_lazy_compile(&self, _: &DatabaseConnection, _: uuid::Uuid) {
+        unreachable!("no compile is asked for")
+    }
+}
+
 /// Refused before anything is read: the executor never treats another kind's
 /// payload as an ask.
 #[tokio::test]
@@ -13,21 +77,8 @@ async fn a_spec_of_another_kind_is_refused_before_any_read() {
     let executor = AgentAskExecutor {
         // Disconnected: a read would fail the test with a different error.
         db: DatabaseConnection::default(),
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-            },
-        ),
+        // Unreachable: a context build would fail the test with a panic.
+        workspaces: Arc::new(NoWorkspaces),
         // Detached: a start would fail the test with a different error.
         analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
     };

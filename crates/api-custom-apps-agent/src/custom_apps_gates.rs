@@ -12,16 +12,15 @@
 //! `gate_refusal` (`a_gate_error_becomes_the_response_it_always_was`, here
 //! and in both siblings), `reach_of_viewer` is pinned against both siblings'
 //! (`operating_graph_surfaces::both_surfaces_compose_the_same_reach` in
-//! `oxy-server`), and the runtime host is the one `oxy-server` builds at the
-//! mount (`CustomAppsAgentState::runtime`; `oxy_app_core::sub_states::RuntimePorts`
-//! until domain S2-h2).
+//! `oxy-server`), and the workspace runtime is reached through the one port
+//! `oxy-server` builds at the mount (`CustomAppsAgentState::workspaces`; the
+//! runtime host itself until domain S3-7 CA-d3).
 //!
-//! It is also where a gated request meets the workspace runtime. The runtime
-//! takes the gate's answer as plain fields (`GatedCaller`), so it does not
-//! depend on `oxy-custom-apps`; the gate's context builds them in one place
-//! (`CustomAppContext::gated`), [`CustomAppContextExt`] builds the project
-//! context from them, and [`enter_semantic_boundary`] runs the gate and
-//! then the runtime's semantic boundary.
+//! It is also where a gated request meets that port. The port takes the
+//! gate's answer as plain fields (`GatedCaller`), which the gate's context
+//! builds in one place (`CustomAppContext::gated`); a handler hands it to
+//! `AgentWorkspaces::context`, and [`enter_semantic_boundary`] runs the gate
+//! and then the port's semantic boundary.
 //!
 //! Auth still runs BEFORE body parse: every handler takes its body as raw
 //! bytes and parses it only after the gate passes, so an unauthenticated 422
@@ -32,9 +31,6 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use oxy_app_core::operating_graph::reach::Reach;
 use oxy_custom_apps::gate::GateError;
-use oxy_workspace_runtime::custom_apps_gates::GatedCallerExt;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::runtime_host::RuntimeHost;
 use uuid::Uuid;
 
 use crate::ports::{AgentBoundary, AgentWorkspaces};
@@ -84,29 +80,6 @@ pub async fn check_custom_app_read_gates(
     oxy_custom_apps::gate::check_custom_app_read_gates(headers, project_id, gate_auth())
         .await
         .map_err(|e| gate_error_response(&e))
-}
-
-/// What [`CustomAppContext`] needs from the workspace runtime: the project
-/// context built from the gate's answer (`CustomAppContext::gated`, the one
-/// place that answer is built). It is a trait because the type lives below
-/// `OxyProjectContext`; import it to call `ctx.build_project_context()`.
-pub trait CustomAppContextExt {
-    /// Build the per-request `OxyProjectContext` derived from the
-    /// resolved workspace (`GatedCallerExt::build_project_context`).
-    /// The context carries the ports `host` holds.
-    fn build_project_context(
-        &self,
-        host: &RuntimeHost,
-    ) -> impl std::future::Future<Output = Result<OxyProjectContext, Response>> + Send;
-}
-
-impl CustomAppContextExt for CustomAppContext {
-    async fn build_project_context(
-        &self,
-        host: &RuntimeHost,
-    ) -> Result<OxyProjectContext, Response> {
-        self.gated().build_project_context(host).await
-    }
 }
 
 /// Run the customer-app gate chain, then the workspace runtime's semantic

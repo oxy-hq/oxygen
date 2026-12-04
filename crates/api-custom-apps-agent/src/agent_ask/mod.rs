@@ -44,7 +44,7 @@ use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
 use crate::agent_ask_staging::{ask_scope, thread_source};
-use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
+use crate::custom_apps_gates::check_custom_app_gates;
 use agentic_connector::write_hold::scope_if;
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
@@ -319,18 +319,12 @@ pub async fn start_ask(
     // 4. Platform context (project-scoped). Pipeline needs an
     //    Arc<dyn PlatformContext>. Built inside a staging ask's hold, so it
     //    captures it and keeps holding on the task the run is driven on.
-    let proj_ctx = match boxed(|| {
-        scope_if(
-            hold.clone(),
-            gates_ctx.build_project_context(&state.runtime),
-        )
-    })
-    .await
-    {
-        Ok(c) => c,
-        Err(resp) => return resp,
-    };
-    let platform: Arc<dyn PlatformContext> = Arc::new(proj_ctx);
+    let proj_ctx =
+        match boxed(|| scope_if(hold.clone(), state.workspaces.context(gates_ctx.gated()))).await {
+            Ok(c) => c,
+            Err(resp) => return resp,
+        };
+    let platform: Arc<dyn PlatformContext> = proj_ctx.platform();
 
     // 5. Resolve the thread. Reuse the client's thread on a follow-up;
     //    otherwise provision one OWNED BY THE VIEWER (`user_id`) so it

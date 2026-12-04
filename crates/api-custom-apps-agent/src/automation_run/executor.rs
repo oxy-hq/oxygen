@@ -55,8 +55,8 @@ use uuid::Uuid;
 
 use super::settle::{self, Guard};
 use super::task::ProcedureRunTask;
+use crate::ports::{AgentContext, AgentWorkspaces};
 use admission::{admit, begin};
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 mod admission;
 mod heartbeat;
@@ -68,8 +68,9 @@ pub const STARTED_EVENT: &str = "procedure_run_started";
 
 pub struct ProcedureRunExecutor {
     pub db: DatabaseConnection,
-    /// The host ports the caller's context is built with (depth E3).
-    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// The port the caller's context is built through (domain S3-7 CA-d3;
+    /// the runtime host before, depth E3).
+    pub workspaces: Arc<dyn AgentWorkspaces>,
     /// The automation driver port the run's steps execute on (depth
     /// agentic-4, B4).
     pub automation: Arc<dyn AutomationRuns>,
@@ -91,7 +92,7 @@ impl TaskExecutor for ProcedureRunExecutor {
         let cancel = CancellationToken::new();
         let job = Job {
             db: self.db.clone(),
-            host: self.host.clone(),
+            workspaces: self.workspaces.clone(),
             automation: self.automation.clone(),
             task,
             // The worker trips the token it gets back on `ExecutingTask`; this
@@ -122,7 +123,7 @@ impl TaskExecutor for ProcedureRunExecutor {
 
 struct Job {
     db: DatabaseConnection,
-    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    workspaces: Arc<dyn AgentWorkspaces>,
     automation: Arc<dyn AutomationRuns>,
     task: ProcedureRunTask,
     cancel: CancellationToken,
@@ -132,7 +133,7 @@ struct Job {
 /// Everything a run needs once its identity has been re-established.
 pub struct PreparedRun {
     /// Built for the caller: their id as subject, no role, at their pin.
-    pub context: OxyProjectContext,
+    pub context: Box<dyn AgentContext>,
     pub automation: agentic_automation::AutomationConfig,
     pub render_context: Option<JsonValue>,
 }
@@ -144,7 +145,7 @@ pub struct PreparedRun {
 pub async fn prepare(
     db: &DatabaseConnection,
     task: &ProcedureRunTask,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    workspaces: &dyn AgentWorkspaces,
 ) -> Result<PreparedRun, String> {
     let automation = task.automation_config()?;
     let workspace = Workspaces::find_by_id(task.workspace_id)
@@ -152,20 +153,15 @@ pub async fn prepare(
         .await
         .map_err(|e| format!("workspace lookup failed: {e}"))?
         .ok_or_else(|| "the run's workspace no longer exists".to_string())?;
-    let context = oxy_workspace_runtime::custom_apps_gates::build_caller_context(
-        &workspace,
-        task.user_id,
-        task.workspace_id,
-        task.staging_pin,
-        host,
-    )
-    .await
-    .map_err(|response| {
-        format!(
-            "could not build the workspace context (status {})",
-            response.status()
-        )
-    })?;
+    let context = workspaces
+        .caller_context(&workspace, task.user_id, task.staging_pin)
+        .await
+        .map_err(|response| {
+            format!(
+                "could not build the workspace context (status {})",
+                response.status()
+            )
+        })?;
     Ok(PreparedRun {
         context,
         automation,
@@ -176,7 +172,7 @@ pub async fn prepare(
 async fn run_job(job: Job) -> TaskOutcome {
     let Job {
         db,
-        host,
+        workspaces,
         automation,
         task,
         cancel,
@@ -188,7 +184,7 @@ async fn run_job(job: Job) -> TaskOutcome {
         return outcome;
     }
 
-    let prepared = match prepare(&db, &task, &host).await {
+    let prepared = match prepare(&db, &task, &*workspaces).await {
         Ok(prepared) => prepared,
         Err(message) => {
             let e = AutomationRunError::Inline(message);
@@ -200,13 +196,15 @@ async fn run_job(job: Job) -> TaskOutcome {
     if let Err(outcome) = begin(&db, run_id).await {
         return outcome;
     }
-    let _ = event_tx.send(started_event(&task, &prepared.context)).await;
+    let _ = event_tx
+        .send(started_event(&task, &*prepared.context))
+        .await;
 
     // The queued config itself, which `prepare` has already read back
     // (`automation_config`): the port reads the same value, so it runs the
     // config `prepare` checked, and a config that does not read back never
     // gets here.
-    let platform: Arc<dyn PlatformContext> = Arc::new(prepared.context);
+    let platform: Arc<dyn PlatformContext> = prepared.context.platform();
     let steps = automation.run_inline(InlineAutomation {
         platform,
         automation: task.automation.clone(),
@@ -250,7 +248,7 @@ async fn execute_begun(
 }
 
 /// [`STARTED_EVENT`], from the context the run is about to execute with.
-fn started_event(task: &ProcedureRunTask, context: &OxyProjectContext) -> (String, JsonValue) {
+fn started_event(task: &ProcedureRunTask, context: &dyn AgentContext) -> (String, JsonValue) {
     (
         STARTED_EVENT.to_string(),
         serde_json::json!({

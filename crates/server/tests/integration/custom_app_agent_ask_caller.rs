@@ -29,7 +29,6 @@ use agentic_pipeline::platform::{IdentityResolver, PlatformContext, RunPlatformR
 use async_trait::async_trait;
 use entity::{revisions, workspace_compiled_configs};
 use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
-use oxy_api_custom_apps_agent::custom_apps_gates::CustomAppContextExt;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
 use uuid::Uuid;
@@ -125,19 +124,24 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
     let f = workspace_with_an_agent().await;
     let pin = seed_staging_revision(&f.t.db, f.workspace_id).await;
 
-    let live = gate(f.workspace_id)
-        .await
-        .build_project_context(&oxy_server::surface_contexts::host_of(&bare_state()))
-        .await
-        .unwrap_or_else(|_| panic!("the live context builds"));
+    let live_gate = gate(f.workspace_id).await;
+    let live = oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+        oxy_server::surface_contexts::host_of(&bare_state()),
+    )
+    .context(live_gate.gated())
+    .await
+    .unwrap_or_else(|_| panic!("the live context builds"));
     let staging_gate = gate(f.workspace_id).await.with_staging_pin(Some(pin));
-    let handler_context = staging_gate
-        .build_project_context(&oxy_server::surface_contexts::host_of(&bare_state()))
+    let handler_context =
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+            oxy_server::surface_contexts::host_of(&bare_state()),
+        )
+        .context(staging_gate.gated())
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
-    assert_eq!(handler_context.compiled_revision(), Some(pin));
+    assert_eq!(handler_context.platform().compiled_revision(), Some(pin));
     assert_ne!(
-        live.compiled_revision(),
+        live.platform().compiled_revision(),
         Some(pin),
         "the control: without the pin the same caller reads another revision"
     );
@@ -151,14 +155,18 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
     )
     .await;
 
-    let driven = CallerRunResolver::new(f.t.db.clone(), Arc::new(IdentityResolver), &host())
-        .caller_platform(&root)
-        .await
-        .expect("the recorded caller's context builds")
-        .expect("recorded");
+    let driven = CallerRunResolver::new(
+        f.t.db.clone(),
+        Arc::new(IdentityResolver),
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host()),
+    )
+    .caller_platform(&root)
+    .await
+    .expect("the recorded caller's context builds")
+    .expect("recorded");
     assert_eq!(
-        driven.compiled_revision(),
-        handler_context.compiled_revision()
+        driven.platform().compiled_revision(),
+        handler_context.platform().compiled_revision()
     );
     assert_eq!(driven.subject(), handler_context.subject());
     assert_eq!(driven.role(), handler_context.role());
@@ -201,7 +209,7 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
     let resolved = CallerRunResolver::new(
         f.t.db.clone(),
         Arc::new(Substitute(preview.clone())),
-        &host(),
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host()),
     )
     .platform_for(&root, tick)
     .await

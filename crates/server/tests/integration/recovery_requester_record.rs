@@ -38,7 +38,11 @@ use crate::queued_chat_recovery::fixture::{GREET, HOST, fixture, queued_chat, re
 #[tokio::test(flavor = "multi_thread")]
 async fn recovery_drives_a_run_that_records_its_requester_as_them() {
     let f = fixture().await;
-    let resolver = CallerRunResolver::new(f.db.clone(), Arc::new(IdentityResolver), &HOST);
+    let resolver = CallerRunResolver::new(
+        f.db.clone(),
+        Arc::new(IdentityResolver),
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(HOST.clone()),
+    );
     let base: Arc<dyn PlatformContext> = Arc::new(
         oxy_workspace_runtime::queued_analytics::requester::requester_context(
             &f.db,
@@ -178,7 +182,9 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
             Arc::new(CallerRunResolver::new(
                 db.clone(),
                 Arc::new(IdentityResolver),
-                &HOST,
+                oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+                    HOST.clone(),
+                ),
             )),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),

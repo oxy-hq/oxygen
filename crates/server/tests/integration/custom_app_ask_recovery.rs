@@ -21,10 +21,8 @@ use std::sync::Arc;
 
 use agentic_pipeline::platform::preview_stamp::{INTERRUPTED, RUN_STAMP, stamp};
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext, RunPlatformResolver};
-use agentic_runtime::workspace_host::WorkspaceHost;
 use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
 use oxy_api_custom_apps_agent::agent_ask_staging::ask_scope;
-use oxy_api_custom_apps_agent::custom_apps_gates::CustomAppContextExt;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;
@@ -67,7 +65,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
             oxy_server::surface_contexts::previews::PreviewContextsAdapter::port(host.clone()),
             agentic_runtime::state::RunObservers::none(),
         ),
-        &host,
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host.clone()),
     )
 }
 
@@ -94,8 +92,11 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
     let root = started_run(&f).await;
 
     let gate = gate(f.workspace_id).await;
-    let handler_context = gate
-        .build_project_context(&oxy_server::surface_contexts::host_of(&handler_state()))
+    let handler_context =
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+            oxy_server::surface_contexts::host_of(&handler_state()),
+        )
+        .context(gate.gated())
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
     assert_eq!(handler_context.subject(), Some(f.t.guest_id));
@@ -120,20 +121,22 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
     let resolver = CallerRunResolver::new(
         f.t.db.clone(),
         Arc::new(IdentityResolver),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                metric_usage: crate::workspace_ports::metric_usage(),
-            },
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: crate::no_compiles::factory(),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_compile_runtime::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
+                    metric_usage: crate::workspace_ports::metric_usage(),
+                },
+            ),
         ),
     );
     let driven = resolver
@@ -144,8 +147,8 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
     assert_eq!(driven.subject(), handler_context.subject(), "subject");
     assert_eq!(driven.role(), handler_context.role(), "role");
     assert_eq!(
-        driven.compiled_revision(),
-        handler_context.compiled_revision(),
+        driven.platform().compiled_revision(),
+        handler_context.platform().compiled_revision(),
         "the revision it reads"
     );
 
@@ -281,7 +284,9 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
                 oxy_server::surface_contexts::previews::PreviewContextsAdapter::port(HOST.clone()),
                 agentic_runtime::state::RunObservers::none(),
             ),
-            &HOST,
+            oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+                HOST.clone(),
+            ),
         ),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(run_ws),

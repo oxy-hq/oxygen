@@ -4,8 +4,10 @@
 //! (`semantic_boundary`), the gated caller's project context `/query` and
 //! `/semantic-query` run on (`GatedCallerExt::build_project_context`), the
 //! rollup short-circuit (`preagg_context`), the project-scoped result cache
-//! (`result_cache`), the string-literal rule (`string_literal`) and the lazy
-//! compile (`RuntimeHost::compile`).
+//! (`result_cache`), the string-literal rule (`string_literal`), the lazy
+//! compile (`RuntimeHost::compile`), and the ask's and the automation run's
+//! caller and requester contexts (`build_caller_context`,
+//! `queued_analytics::requester::requester_platform`).
 //!
 //! The caller it opens for is the gate's answer (`app.gated()`): a
 //! `GatedCaller` has one constructor, the gate's.
@@ -16,7 +18,9 @@
 use std::sync::Arc;
 
 use agentic_connector::{DatabaseConnector, StringLiteral};
+use agentic_runtime::platform::PlatformContext;
 use axum::response::Response;
+use entity::workspace_members::WorkspaceRole;
 use oxy_airlayer_compat::query::compile::PreaggContext;
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 use oxy_api_custom_apps_agent::ports::{
@@ -78,8 +82,14 @@ impl AgentBoundary for Boundary {
     }
 }
 
-/// One gated caller's project context.
-struct Context(OxyProjectContext);
+/// One caller's project context.
+struct Context(Arc<OxyProjectContext>);
+
+impl Context {
+    fn boxed(context: OxyProjectContext) -> Box<dyn AgentContext> {
+        Box::new(Self(Arc::new(context)))
+    }
+}
 
 #[async_trait::async_trait]
 impl AgentContext for Context {
@@ -93,6 +103,18 @@ impl AgentContext for Context {
 
     async fn connector(&self, database: &str) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
         self.0.build_connector_for(database).await
+    }
+
+    fn platform(&self) -> Arc<dyn PlatformContext> {
+        self.0.clone()
+    }
+
+    fn subject(&self) -> Option<Uuid> {
+        self.0.subject()
+    }
+
+    fn role(&self) -> Option<WorkspaceRole> {
+        self.0.role()
     }
 }
 
@@ -115,7 +137,35 @@ impl AgentWorkspaces for AgentWorkspacesAdapter {
 
     async fn context(&self, caller: GatedCaller<'_>) -> Result<Box<dyn AgentContext>, Response> {
         let context = caller.build_project_context(&self.host).await?;
-        Ok(Box::new(Context(context)))
+        Ok(Context::boxed(context))
+    }
+
+    async fn caller_context(
+        &self,
+        workspace: &entity::workspaces::Model,
+        user_id: Uuid,
+        staging_pin: Option<Uuid>,
+    ) -> Result<Box<dyn AgentContext>, Response> {
+        let context = oxy_workspace_runtime::custom_apps_gates::build_caller_context(
+            workspace,
+            user_id,
+            workspace.id,
+            staging_pin,
+            &self.host,
+        )
+        .await?;
+        Ok(Context::boxed(context))
+    }
+
+    async fn requester_context(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        root: &agentic_runtime::entity::run::Model,
+    ) -> Result<Option<Box<dyn AgentContext>>, String> {
+        oxy_workspace_runtime::queued_analytics::requester::requester_platform(db, root, &self.host)
+            .await
+            .map(|context| context.map(Context::boxed))
+            .map_err(|e| e.to_string())
     }
 
     fn preagg_context(

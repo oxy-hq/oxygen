@@ -73,7 +73,7 @@ use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
-use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
+use crate::custom_apps_gates::check_custom_app_gates;
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
 
@@ -247,7 +247,7 @@ pub async fn start_automation_run(
     };
     let db = agentic_state.db.clone();
 
-    let proj_ctx = match gates_ctx.build_project_context(&state.runtime).await {
+    let proj_ctx = match state.workspaces.context(gates_ctx.gated()).await {
         Ok(c) => c,
         Err(resp) => return resp,
     };
@@ -264,9 +264,9 @@ pub async fn start_automation_run(
     // A manager with no pinned revision means nothing is compiled yet, and
     // `compiled_automation` is not asked: on `Origin::Disk` it would read the
     // directory itself.
-    let manager = proj_ctx.workspace_manager();
+    let manager = proj_ctx.source();
     let lookup = if manager.revision_id().is_some() {
-        compiled_automation(manager, &automation_id).await
+        compiled_automation(&*manager, &automation_id).await
     } else {
         Lookup::NothingCompiled
     };
@@ -305,8 +305,7 @@ pub async fn start_automation_run(
         // a moment) is the fix.
         Lookup::NothingCompiled | Lookup::Failed => {
             if let Ok(db) = oxy_platform::db::establish_connection().await {
-                let host = state.runtime.compile();
-                host.request_lazy_compile(&db, project_id).await;
+                state.workspaces.request_lazy_compile(&db, project_id).await;
             }
             return err_with_code(
                 StatusCode::SERVICE_UNAVAILABLE,

@@ -103,7 +103,7 @@ pub(super) fn register(
         Arc::new(
             oxy_api_custom_apps_agent::automation_run::executor::ProcedureRunExecutor {
                 db: deps.db.clone(),
-                host: host(),
+                workspaces: agent_workspaces(),
                 automation: drivers.automation.clone(),
             },
         ),
@@ -163,6 +163,13 @@ pub(super) fn register(
 /// The previews' context port over this binary's runtime host (domain S3-7).
 fn preview_contexts() -> Arc<dyn oxy_api_previews::ports::PreviewContexts> {
     crate::surface_contexts::previews::PreviewContextsAdapter::port(host())
+}
+
+/// `oxy-api-custom-apps-agent`'s port, which the ask's and the automation
+/// run's executors build their caller's context through, over this binary's
+/// runtime host.
+fn agent_workspaces() -> Arc<dyn oxy_api_custom_apps_agent::ports::AgentWorkspaces> {
+    crate::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host())
 }
 
 /// The executors that run analytics agents: the health eval and the eval run
@@ -226,7 +233,7 @@ fn register_agent_runs(
         Arc::new(
             oxy_api_custom_apps_agent::agent_ask::executor::AgentAskExecutor {
                 db: deps.db.clone(),
-                host: host(),
+                workspaces: agent_workspaces(),
                 analytics: drivers.analytics.clone(),
             },
         ),

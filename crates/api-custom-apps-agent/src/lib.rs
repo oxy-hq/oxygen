@@ -77,15 +77,12 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// and no router here names the composition root's state.
 #[derive(Clone)]
 pub struct CustomAppsAgentState {
-    /// The workspace runtime's host, which the gate's project context and the
-    /// semantic boundary are built over, and whose compile ports a missed
-    /// revision is queued through (`RuntimeHost::compile`). `oxy-server`
-    /// builds it at the mount (domain S2-h2; app-core's `RuntimePorts` before).
-    pub runtime: oxy_workspace_runtime::runtime_host::RuntimeHost,
-    /// What the data plane reads the workspace runtime through (domain
-    /// S3-7): the semantic boundary, the gated caller's project context, the
-    /// rollup short-circuit and the result cache (`oxy-server`'s
-    /// `surface_contexts::custom_apps_agent`).
+    /// What this surface reads the workspace runtime through (domain S3-7):
+    /// the semantic boundary, the gated caller's project context (which an
+    /// ask and an automation run are started on), the rollup short-circuit,
+    /// the result cache and the lazy compile a missed revision is queued
+    /// through (`oxy-server`'s `surface_contexts::custom_apps_agent`; the
+    /// runtime host itself until CA-d3).
     pub workspaces: Arc<dyn ports::AgentWorkspaces>,
     /// The metric-tree twins' runner and executors: the shared metric-executor
     /// port the IDE twins in `oxy-api-metric-monitoring` read through.
@@ -310,15 +307,3 @@ mod test_support {
         oxy_test_utils::db::test_db::<agentic_runtime::migration::RuntimeMigrator>().await
     }
 }
-
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
-#[cfg(test)]
-#[path = "../../server/src/workspace_ports.rs"]
-// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
-#[allow(dead_code)]
-mod workspace_ports;

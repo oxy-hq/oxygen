@@ -27,7 +27,8 @@
 //! Up from `oxy-workspace-runtime::queued_analytics` in depth E6 (5/5): the
 //! resolver names the facade's `PlatformContext`, which the workspace runtime
 //! no longer does. The contexts it drives on (`build_caller_context`,
-//! `requester_platform`) stay there. Nothing here logs: the `custom_apps`
+//! `requester_platform`) stay there, reached through this surface's port
+//! ([`crate::ports::AgentWorkspaces`], domain S3-7 CA-d3). Nothing here logs: the `custom_apps`
 //! marker would drop its lines from Sentry (`writes_no_log_lines`).
 
 use std::sync::Arc;
@@ -40,10 +41,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use oxy_workspace_runtime::custom_apps_gates::{GatedCaller, build_caller_context};
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::queued_analytics::requester::requester_platform;
-use oxy_workspace_runtime::runtime_host::RuntimeHost;
+use crate::ports::{AgentContext, AgentWorkspaces, GatedCaller};
 
 /// The key the record sits under in `agentic_runs.metadata`.
 pub const RUN_CALLER_KEY: &str = "custom_app_caller";
@@ -112,22 +110,17 @@ impl RunCaller {
         &self,
         db: &DatabaseConnection,
         workspace_id: Uuid,
-        host: &RuntimeHost,
-    ) -> Result<OxyProjectContext, CallerContextError> {
+        workspaces: &dyn AgentWorkspaces,
+    ) -> Result<Box<dyn AgentContext>, CallerContextError> {
         let workspace = Workspaces::find_by_id(workspace_id)
             .one(db)
             .await
             .map_err(|e| CallerContextError::Lookup(e.to_string()))?
             .ok_or(CallerContextError::WorkspaceGone)?;
-        build_caller_context(
-            &workspace,
-            self.user_id,
-            workspace_id,
-            self.staging_pin,
-            host,
-        )
-        .await
-        .map_err(|response| CallerContextError::Build(response.status().as_u16()))
+        workspaces
+            .caller_context(&workspace, self.user_id, self.staging_pin)
+            .await
+            .map_err(|response| CallerContextError::Build(response.status().as_u16()))
     }
 }
 
@@ -140,18 +133,21 @@ impl RunCaller {
 pub struct CallerRunResolver {
     db: DatabaseConnection,
     inner: Arc<dyn RunPlatformResolver>,
-    /// The host ports a caller's or requester's context is built with.
-    host: RuntimeHost,
+    /// The port a caller's or requester's context is built through.
+    workspaces: Arc<dyn AgentWorkspaces>,
 }
 
 impl CallerRunResolver {
     pub fn new(
         db: DatabaseConnection,
         inner: Arc<dyn RunPlatformResolver>,
-        host: &RuntimeHost,
+        workspaces: Arc<dyn AgentWorkspaces>,
     ) -> Self {
-        let host = host.clone();
-        Self { db, inner, host }
+        Self {
+            db,
+            inner,
+            workspaces,
+        }
     }
 
     /// The resolver every recovery entry point is handed
@@ -166,9 +162,9 @@ impl CallerRunResolver {
     pub fn shared(
         db: &DatabaseConnection,
         preview: Arc<dyn RunPlatformResolver>,
-        host: &RuntimeHost,
+        workspaces: Arc<dyn AgentWorkspaces>,
     ) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(db.clone(), preview, host))
+        Arc::new(Self::new(db.clone(), preview, workspaces))
     }
 
     /// The context `root` is driven on when it records its caller; `None`
@@ -177,12 +173,12 @@ impl CallerRunResolver {
     pub async fn caller_platform(
         &self,
         root: &agentic_runtime::entity::run::Model,
-    ) -> Result<Option<OxyProjectContext>, CallerContextError> {
+    ) -> Result<Option<Box<dyn AgentContext>>, CallerContextError> {
         let Some(caller) = RunCaller::recorded(root.metadata.as_ref())? else {
             return Ok(None);
         };
         caller
-            .context(&self.db, root.workspace_id, &self.host)
+            .context(&self.db, root.workspace_id, &*self.workspaces)
             .await
             .map(Some)
     }
@@ -207,7 +203,7 @@ impl RunPlatformResolver for CallerRunResolver {
             return Ok(platform);
         }
         match self.caller_platform(root).await {
-            Ok(Some(context)) => return Ok(Arc::new(context)),
+            Ok(Some(context)) => return Ok(context.platform()),
             Ok(None) => {}
             // Not driven this tick — and never on `platform` instead.
             Err(e) => return Err(e.to_string()),
@@ -215,10 +211,10 @@ impl RunPlatformResolver for CallerRunResolver {
         // A run a workspace request started records its requester: driven as
         // them, at the role the request resolved
         // (`oxy_workspace_runtime::queued_analytics::requester`).
-        match requester_platform(&self.db, root, &self.host).await {
-            Ok(Some(context)) => Ok(Arc::new(context)),
+        match self.workspaces.requester_context(&self.db, root).await {
+            Ok(Some(context)) => Ok(context.platform()),
             Ok(None) => Ok(platform),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(e),
         }
     }
 }

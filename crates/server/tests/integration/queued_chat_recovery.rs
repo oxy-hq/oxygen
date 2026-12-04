@@ -31,6 +31,16 @@ pub(crate) mod fixture;
 use chat_fixture::executor;
 use fixture::{AGENT, HOST, began, fixture, queued_chat, requester};
 
+/// The caller resolver recovery is handed, over the identity resolver and the
+/// fixture's host, through the agent surface's port.
+fn caller_resolver(db: &sea_orm::DatabaseConnection) -> Arc<CallerRunResolver> {
+    Arc::new(CallerRunResolver::new(
+        db.clone(),
+        Arc::new(IdentityResolver),
+        oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(HOST.clone()),
+    ))
+}
+
 /// Through the queue: a latency-worker pass finds the chat, the executor takes
 /// the stamp and starts its pipeline once, and the pipeline's failure reaches
 /// the run's row and, as a terminal `error`, its log.
@@ -62,11 +72,7 @@ async fn a_latency_pass_drives_a_queued_chat_to_a_terminal_event() {
             db.clone(),
             state.clone(),
             base.clone(),
-            Arc::new(CallerRunResolver::new(
-                db.clone(),
-                Arc::new(IdentityResolver),
-                &HOST,
-            )),
+            caller_resolver(db),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
             registry.clone(),
@@ -156,11 +162,7 @@ async fn a_queued_chat_start_is_driven_by_whichever_driver_claims_it() {
             db.clone(),
             Arc::new(RuntimeState::telling_nobody()),
             platform.clone(),
-            Arc::new(CallerRunResolver::new(
-                db.clone(),
-                Arc::new(IdentityResolver),
-                &HOST,
-            )),
+            caller_resolver(db),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
             registry.clone(),
