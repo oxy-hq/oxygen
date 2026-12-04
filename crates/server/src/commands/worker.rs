@@ -479,15 +479,9 @@ pub async fn run_worker(args: WorkerArgs, mut seams: WorkerSeams) -> Result<(), 
             let metrics_state = crate::worker_metrics::MetricsState {
                 worker_id: std::sync::Arc::new(worker_id.clone()),
                 version,
-                db: std::sync::Arc::new(
-                    oxy::database::client::establish_connection()
-                        .await
-                        .map_err(|e| {
-                            OxyError::RuntimeError(format!(
-                                "worker metrics: DB connect failed: {e}"
-                            ))
-                        })?,
-                ),
+                db: std::sync::Arc::new(oxy_platform::db::establish_connection().await.map_err(
+                    |e| OxyError::RuntimeError(format!("worker metrics: DB connect failed: {e}")),
+                )?),
                 capacity: crate::worker_metrics::ConcurrencyCaps::from_env(),
             };
             Some(

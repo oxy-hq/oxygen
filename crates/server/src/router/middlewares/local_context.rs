@@ -26,12 +26,12 @@ use axum::{
 use chrono::Utc;
 use entity::workspace_members::WorkspaceRole;
 use entity::workspaces::{Model as WorkspaceModel, WorkspaceStatus};
-use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::config::resolve_local_workspace_path;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use oxy_workspace_runtime::request::workspace_context::EffectiveWorkspaceRole;
 use uuid::Uuid;

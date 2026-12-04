@@ -14,8 +14,8 @@
 //! Best-effort throughout: a failed flush is logged and its rows stay in the
 //! accumulator for the next tick.
 
-use oxy::database::client::establish_connection;
 use oxy_auth::token::usage;
+use oxy_platform::db::establish_connection;
 use tokio_util::sync::CancellationToken;
 
 /// Spawn the flusher. The returned handle finishes after the final flush, so

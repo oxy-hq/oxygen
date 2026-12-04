@@ -36,16 +36,14 @@ oxy-server, api-*, airform  ── may import →  oxy (T2)  ── imports → 
 | ------ | ---- |
 | `config` (~6.4k) | `ConfigManager` (`resolve_*`, `default_model`, path resolution), scanning and the served revision. The config schema (`model.rs`) is `oxy-config`'s since wave G. |
 | `connector` (~6.1k) | Warehouse backends (DuckDB, Snowflake, BigQuery via connectorx, Postgres/MySQL, ClickHouse). Empty-result + result-cap short-circuits live here (see product-context gotchas). |
-| `service` (~0.2k) | `secret_manager.rs`, sync. (The task manager, which nothing wrote to, was deleted in domain S7-2; the dead block formatters and `message`, in domain S7.) |
-| `adapters` (~1.6k) | The `oxy-config` port implementations (`workspace::source`), the workspace manager and its extractors (`workspace::extract`), secrets and vector-store adapters. |
+| `adapters` (~1.6k) | The `oxy-config` port implementations (`workspace::source`), the workspace manager and its extractors (`workspace::extract`) and the vector-store adapters. |
 | `semantic` (~2.5k) | Semantic-model file discovery + `loader.rs` (skips hidden/build dirs — stray copies cause "duplicate view" errors). Compilation itself is `oxy-semantic`/airlayer. |
-| `github` (~0.1k) | GitHub API helpers. |
-| `database` | DB helpers (`database::client`, a re-export of `oxy_platform::db`). Since domain S7-2 the metric usage types are `oxy_api_observability::metrics::types`, `oxy start`'s containers `oxy_commands::docker`, `is_unique_violation` `oxy_platform::db`, and `workspace_root_path` `oxy_shared::state_dir` (re-exported here). State-dir resolution is `oxy_shared::state_dir` (the `oxy::state_dir` re-export is gone). `theme` (`StyledText`) is `oxy-shared`'s since 2026-11-21, re-exported here; `execution_analytics` (the exec-analytics response types and storage) is `oxy-observability`'s since 2026-11-27; import it from there (the re-export is gone). |
+| (gone) | `github`, `database` and `service` were deleted in domain S7-6: the platform pool is `oxy_platform::db::establish_connection`, the secret store `oxy_platform::secrets::{store::SecretsManager, secret_manager}` and the envelope/key-check/master-key helpers `oxy_platform::secrets::*`; a workspace's GitHub token is `oxy_git::github::workspace_token`. Since domain S7-2 the metric usage types are `oxy_api_observability::metrics::types`, `oxy start`'s containers `oxy_commands::docker`, `is_unique_violation` `oxy_platform::db`, and state-dir resolution `oxy_shared::state_dir`. `theme` (`StyledText`) is `oxy-shared`'s, re-exported here; `execution_analytics` is `oxy-observability`'s. |
 
 ## Key entry points
 
 - `oxy::config::ConfigManager` — resolve project files/paths, read `default_model`, mode detection.
-- `oxy::service::secret_manager` — project-scoped secret lookups (must filter by project — tenant isolation invariant).
+- `oxy_platform::secrets::secret_manager` (not in `oxy` since domain S7-6) — project-scoped secret lookups (must filter by project — tenant isolation invariant).
 - The run-output vocabulary (`exec_types`, `exec_runtime`, `types`, `render_stream` / `ClientRenderer`) is `oxy_exec_types`'s (`crates/exec-types`, T1) since domain S7; `oxy` does not name it. Its dead core-observability events (`oxy::observability`) were deleted then.
 
 ## Conventions

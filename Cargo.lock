@@ -8800,6 +8800,7 @@ dependencies = [
  "oxy",
  "oxy-config",
  "oxy-http",
+ "oxy-platform",
  "oxy-shared",
  "reqwest 0.13.5",
  "serde",

@@ -249,7 +249,7 @@ async fn no_extractor_admin_handlers_refuse_callers_without_their_guard() {
 
     // A run that panicked mid-way leaves a grant behind, which would make the
     // guest staff below; this module is serial (`serial-db`).
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     entity::app_admins::Entity::delete_many()

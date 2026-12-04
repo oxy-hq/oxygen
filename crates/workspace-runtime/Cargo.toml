@@ -50,7 +50,7 @@ entity = { workspace = true }
 # dev-dependency only (below).
 oxy-config = { workspace = true }
 # The platform DB pool (`oxy_platform::db`), named at its home since depth G0a
-# rather than through `oxy::database::client`'s re-export. The tests also hand
+# (the `oxy::database::client` re-export is gone since domain S7-6). The tests also hand
 # the broker and provisioner the production platform port
 # (`oxy_platform::ProcessPlatformDb`), as oxy-server does.
 oxy-platform = { workspace = true }

@@ -947,7 +947,7 @@ mod tests {
             std::env::set_var("S9_FALLBACK_WITHHELD", "secret");
             std::env::set_var("S9_FALLBACK_ORDINARY", "fine");
         }
-        let sm = oxy::adapters::secrets::SecretsManager::from_environment()
+        let sm = oxy_platform::secrets::store::SecretsManager::from_environment()
             .unwrap()
             .withholding(["S9_FALLBACK_WITHHELD".to_string()].into());
         assert_eq!(env_fallback(&sm, "S9_FALLBACK_WITHHELD"), None);

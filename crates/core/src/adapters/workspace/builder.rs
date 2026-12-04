@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use crate::{
-    adapters::{secrets::SecretsManager, workspace::manager::WorkspaceManager},
+    adapters::workspace::manager::WorkspaceManager,
     config::{ConfigBuilder, ConfigManager, OnMissing, Origin, ReadOnly, WorkingCopy},
 };
+use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::errors::OxyError;
 
 pub struct WorkspaceBuilder<S> {

@@ -155,7 +155,7 @@ fn is_custom_app_namespace(name: &str) -> bool {
 /// Verified against the code rather than guessed from crate names:
 /// `oxy_semantic` and `oxy_airlayer_compat` parse and build the model and
 /// execute nothing, so they are not listed, except compat's `query` module
-/// (the folded agentic-semantic compile); `oxy::database` is Oxy's own
+/// (the folded agentic-semantic compile); `oxy_platform::db` is Oxy's own
 /// Postgres, not a tenant warehouse. Prefixes, matched a path segment at a time
 /// by [`is_data_plane_module`].
 const DATA_PLANE_MODULE_PREFIXES: [&str; 13] = [

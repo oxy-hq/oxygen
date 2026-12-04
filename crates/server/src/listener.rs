@@ -1,7 +1,7 @@
 //! Wires the platform's database settings into the agentic task router's
 //! LISTEN connection.
 //!
-//! `oxy-platform` (re-exported as `oxy::database::client`) owns the credentials (password URL or IAM token mint) and
+//! `oxy-platform` (`oxy_platform::db`) owns the credentials (password URL or IAM token mint) and
 //! the `OXY_DATABASE_SSL_MODE` contract, but may not name an `agentic-runtime`
 //! type (`internal-docs/domain-boundaries.md` L2). This crate sits above both,
 //! so the mapping between them lives here.

@@ -5,8 +5,8 @@
 //! Moved here from `oxy::github` in depth G0d (wave G, G-DESIGN F7), beside the
 //! git CLI client, so the crates below `oxy` that talk to GitHub can name it.
 //! Resolving a workspace's token ([`workspace_token`], over a connection the
-//! caller passes) followed in depth G3a. `oxy::github` re-exports this
-//! module's items at their old paths for one release.
+//! caller passes) followed in depth G3a. `oxy::github`, which re-exported
+//! them for one release, is gone since domain S7-6.
 
 pub mod app_auth;
 pub mod branch_head;
@@ -24,8 +24,7 @@ pub use tarball::{TarballError, transport_error};
 pub use types::*;
 
 /// The GitHub API base URL from `GITHUB_API_URL`, defaulting to
-/// `https://api.github.com`. `oxy::github::GitHubEnv::github_api_url` reads it
-/// through here.
+/// `https://api.github.com`.
 pub fn github_api_url() -> String {
     std::env::var("GITHUB_API_URL").unwrap_or_else(|_| "https://api.github.com".to_string())
 }

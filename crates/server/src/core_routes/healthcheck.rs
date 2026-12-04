@@ -115,7 +115,7 @@ pub async fn health_check()
 }
 
 async fn check_database_connection() -> DatabaseStatus {
-    match oxy::database::client::establish_connection().await {
+    match oxy_platform::db::establish_connection().await {
         Ok(db) => {
             // Try a simple query to verify the connection is actually working
             match sea_orm::DatabaseConnection::ping(&db).await {

@@ -1,8 +1,8 @@
 use agentic_pipeline::{AirwayMigrator, AnalyticsMigrator, AutomationMigrator};
 use agentic_runtime::migration::RuntimeMigrator;
 use migration::{Migrator, MigratorTrait};
-use oxy::database::client::establish_connection;
 use oxy_cameras::CamerasMigrator;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use std::time::{Duration, Instant};
 
@@ -32,7 +32,7 @@ pub async fn migrate() -> Result<(), OxyError> {
     // row; that stays with `oxy serve` / `oxy worker`, which compare it. A
     // fresh database has no `server_keys` yet, and nothing to seal either.
     if std::env::var(oxy_platform::secrets::ENCRYPTION_KEY_VAR).is_err() {
-        oxy::adapters::secrets::master_key::open_master_key()
+        oxy_platform::secrets::master_key::open_master_key()
             .await
             .map_err(OxyError::RuntimeError)?;
     }

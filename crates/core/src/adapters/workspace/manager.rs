@@ -2,10 +2,8 @@ use std::collections::HashSet;
 
 use uuid::Uuid;
 
-use crate::{
-    adapters::secrets::SecretsManager,
-    config::{ConfigManager, ReadOnly, WorkingCopy},
-};
+use crate::config::{ConfigManager, ReadOnly, WorkingCopy};
+use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::errors::OxyError;
 
 /// `S` is the filesystem capability of the process holding this manager —

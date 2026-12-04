@@ -6,7 +6,7 @@
 
 use agentic_pipeline::platform::ProjectContext;
 use agentic_runtime::workspace_host::WorkspaceHost;
-use oxy::service::secret_manager::CreateSecretParams;
+use oxy_platform::secrets::secret_manager::CreateSecretParams;
 use sea_orm::{ActiveModelTrait, ConnectionTrait, DatabaseBackend, Set, Statement};
 use serde_json::json;
 use uuid::Uuid;
@@ -16,7 +16,7 @@ use super::sample::{DSN, airhouse, sample_row_of};
 use super::*;
 use crate::preview_airhouse::PipelineWriter;
 use crate::test_support::{SKIP_MSG, test_db};
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 
 const APP_TOKEN: &str = "apps/5b7e0c55-1f2a-4f7e-9d1c-7a0b1c2d3e4f/QB_REFRESH_TOKEN_EASTBAY";
 

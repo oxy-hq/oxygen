@@ -37,9 +37,9 @@ use uuid::Uuid;
 
 use super::builder::WorkspaceBuilder;
 use super::manager::WorkspaceManager;
-use crate::adapters::secrets::SecretsManager;
 use crate::config::{DiskSlot, ReadOnly, WorkingCopy, scan};
-use crate::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_platform::secrets::store::SecretsManager;
 
 impl<S: Send + Sync> WorkspaceIdentity for WorkspaceManager<S> {
     fn workspace_id(&self) -> Uuid {

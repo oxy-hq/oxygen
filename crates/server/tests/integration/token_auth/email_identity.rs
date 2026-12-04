@@ -107,7 +107,7 @@ async fn a_new_account_is_stored_lowercase_and_made_once() {
     };
 
     let first = UserService::get_or_create_user(
-        oxy::database::client::establish_connection,
+        oxy_platform::db::establish_connection,
         &identity(format!("New.Person-{tag}@Example.com")),
     )
     .await
@@ -119,7 +119,7 @@ async fn a_new_account_is_stored_lowercase_and_made_once() {
 
     // The same mailbox in other capitals is the same account, not a second one.
     let again = UserService::get_or_create_user(
-        oxy::database::client::establish_connection,
+        oxy_platform::db::establish_connection,
         &identity(format!("NEW.PERSON-{tag}@example.COM")),
     )
     .await
@@ -187,11 +187,11 @@ async fn an_account_made_from_a_non_ascii_address_is_found_again() {
     // looking up with another made the second sign-in miss the row the first
     // one wrote — and then collide with it on insert.
     let first =
-        UserService::get_or_create_user(oxy::database::client::establish_connection, &identity())
+        UserService::get_or_create_user(oxy_platform::db::establish_connection, &identity())
             .await
             .expect("create");
     let again =
-        UserService::get_or_create_user(oxy::database::client::establish_connection, &identity())
+        UserService::get_or_create_user(oxy_platform::db::establish_connection, &identity())
             .await
             .expect("find the account just made");
     assert_eq!(again.id, first.id);

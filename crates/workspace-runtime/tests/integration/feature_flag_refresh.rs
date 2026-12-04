@@ -37,7 +37,7 @@ async fn a_db_change_propagates_to_the_cache_via_the_refresh() {
     // Fallible now: a failed load is fatal for serve, so the test asserts it
     // succeeded rather than silently proceeding on an unloaded cache (which
     // would make the pre-condition below pass for the wrong reason).
-    cache::init(oxy::database::client::establish_connection)
+    cache::init(oxy_platform::db::establish_connection)
         .await
         .expect("feature flag cache init");
     assert!(
@@ -81,7 +81,7 @@ async fn a_row_for_a_removed_flag_does_not_break_the_load() {
             .expect("upsert the leftover row");
     }
 
-    cache::init(oxy::database::client::establish_connection)
+    cache::init(oxy_platform::db::establish_connection)
         .await
         .expect("a leftover row must not fail the load");
     assert!(
@@ -112,7 +112,7 @@ async fn a_failed_load_is_reported_so_serve_can_fail_fast() {
         std::env::set_var("OXY_DATABASE_URL", "not-a-postgres-url");
     }
     assert!(
-        cache::init(oxy::database::client::establish_connection)
+        cache::init(oxy_platform::db::establish_connection)
             .await
             .is_err(),
         "a failed flag load must surface as Err — serve `?`s it rather than accept \
@@ -164,7 +164,7 @@ async fn a_targeted_flag_reads_as_its_default_to_a_binary_without_targeting() {
     );
     assert!(row.targeting.is_some());
 
-    cache::init(oxy::database::client::establish_connection)
+    cache::init(oxy_platform::db::establish_connection)
         .await
         .expect("feature flag cache init");
     assert!(is_enabled(FLAG), "everyone else gets on");

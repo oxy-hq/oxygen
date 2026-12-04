@@ -436,7 +436,7 @@ retries = 2
 # querying those tables mid-DDL.
 #
 # Two routes in:
-#   * two call `oxy::database::client::establish_connection()` directly (now
+#   * two call `oxy_platform::db::establish_connection()` directly (now
 #     `oxy-workspace-runtime`'s, which were oxy-app's `authz` binary's; and
 #     the six that were the `slack` binary's, now `oxy-api-slack`'s,
 #     `admin_membership_audit`, now `oxy-api-identity`'s, and

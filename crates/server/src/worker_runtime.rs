@@ -23,7 +23,7 @@ use agentic_runtime::background;
 use agentic_runtime::router::{
     DEFAULT_LISTENER_KEEPALIVE_INTERVAL, PostgresTaskRouter, PostgresTaskRouterOptions, TaskRouter,
 };
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;
 use tokio_util::sync::CancellationToken;

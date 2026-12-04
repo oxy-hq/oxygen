@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
 use agentic_core::result::{ColumnSpec, TypedDataType, TypedRowStream, TypedValue};
-use oxy::adapters::secrets::SecretsManager;
 use oxy_config::model::{Database, DatabaseType};
+use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::errors::OxyError;
 
 use super::rows::{DDLRecord, SchemaRecord, ddl_records, partition_flag, schema_records};

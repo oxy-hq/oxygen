@@ -49,7 +49,7 @@ async fn with_the_variables_unset_a_flag_row_turns_the_gate_on() {
         "unloaded: registry default, off"
     );
 
-    cache::init(oxy::database::client::establish_connection)
+    cache::init(oxy_platform::db::establish_connection)
         .await
         .expect("feature flag cache init, as the worker does");
 

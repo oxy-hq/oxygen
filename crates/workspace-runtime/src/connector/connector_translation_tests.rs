@@ -22,7 +22,9 @@ async fn env_manager(
         .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Fail)
         .await
         .expect("config builder")
-        .with_secrets_manager(oxy::adapters::secrets::SecretsManager::from_environment().unwrap())
+        .with_secrets_manager(
+            oxy_platform::secrets::store::SecretsManager::from_environment().unwrap(),
+        )
         .build()
         .await
         .expect("workspace manager");

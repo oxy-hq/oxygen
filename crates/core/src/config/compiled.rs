@@ -18,7 +18,7 @@ use super::artifacts::{
 };
 
 pub(super) async fn conn() -> Result<DatabaseConnection, ArtifactError> {
-    crate::database::client::establish_connection()
+    oxy_platform::db::establish_connection()
         .await
         .map_err(|e| ArtifactError::Backend(e.to_string()))
 }

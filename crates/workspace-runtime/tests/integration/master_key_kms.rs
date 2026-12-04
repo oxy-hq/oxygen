@@ -11,9 +11,9 @@
 //! Database-backed through [`crate::common::fresh_db`], so `db-per-test`.
 
 use entity::organizations;
-use oxy::adapters::secrets::envelope;
-use oxy::adapters::secrets::key_check::CHECK_ROW;
-use oxy::adapters::secrets::master_key::{
+use oxy_platform::secrets::envelope;
+use oxy_platform::secrets::key_check::CHECK_ROW;
+use oxy_platform::secrets::master_key::{
     KeyLookup, Kms, MASTER_KEY_ROW, PostgresStore, Resolved, StoredMasterKey, resolve,
 };
 use sea_orm::{

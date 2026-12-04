@@ -43,8 +43,8 @@ where
 /// opens its connection through, and the master-key text `session_key` mixes
 /// into the signing root. Both come from one kernel port,
 /// [`entity::platform_db::PlatformDb`] (`oxy_platform::ProcessPlatformDb` in
-/// production). Built once by the host (`oxy::database::client::
-/// auth_platform`) and handed to `AuthState`, `BuiltInAuthenticator` and the
+/// production). Built once by the host (`oxy_server::auth_platform`, and the
+/// surfaces' own `auth_platform`) and handed to `AuthState`, `BuiltInAuthenticator` and the
 /// entry points outside them. Cloning shares the port.
 #[derive(Clone)]
 pub struct AuthPlatform {

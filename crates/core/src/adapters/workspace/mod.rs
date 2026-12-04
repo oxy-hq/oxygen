@@ -15,7 +15,7 @@ use sea_orm::EntityTrait;
 use uuid::Uuid;
 
 use crate::config::resolve_local_workspace_path;
-use crate::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 
 // The working copy `(workspace, branch)` resolves to: `oxy_git::workspace_path`'s

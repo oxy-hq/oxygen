@@ -26,8 +26,8 @@ use entity::{
     organizations, partner_capabilities, partner_grants, partner_orgs, partner_role_bindings,
     users, workspace_members, workspaces,
 };
-use oxy::database::client::establish_connection;
 use oxy_authz::{Action, PlatformRole, Resource, allows};
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 

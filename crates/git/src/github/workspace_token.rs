@@ -3,7 +3,7 @@
 //! the workspace's org. Moved here from `oxy::github` in depth G3a (wave G,
 //! fork F7, option A): it reads `git_namespaces` through the connection the
 //! caller passes, so the crates below `oxy` resolve tokens without a port.
-//! `oxy::github` keeps the no-connection forms as wrappers for one release.
+//! The no-connection wrappers `oxy::github` kept went in domain S7-6.
 
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;
@@ -115,7 +115,7 @@ pub async fn github_token_for_workspace_as_user(
 /// Whether resolving `workspace`'s token for `user_id` reads the database at
 /// all: only for a linked namespace, or for a user's own PAT in the
 /// workspace's org. A caller that opens a connection only when it is needed
-/// (`oxy::github`'s wrappers) asks this first, so the unattended sweep, which
+/// (`oxy_compile_runtime`'s `workspace_token`) asks this first, so the unattended sweep, which
 /// reaches every unlinked workspace on every tick, still needs no connection.
 pub fn token_lookup_needs_database(
     workspace: &entity::workspaces::Model,
@@ -226,7 +226,7 @@ mod tests {
     /// The lookup reads the database for a linked namespace, or for a user's
     /// own PAT in the workspace's org, and for nothing else: what the
     /// resolution order consults, so a caller that connects lazily (the
-    /// unattended sweep, through `oxy::github`) still connects for none other.
+    /// unattended sweep) still connects for none other.
     #[test]
     fn the_database_is_read_only_for_a_link_or_a_users_own_pat() {
         let user = Some(uuid::Uuid::new_v4());

@@ -11,7 +11,7 @@
 //! Database-backed through [`crate::common::fresh_db`], so `db-per-test`.
 
 use entity::organizations;
-use oxy::adapters::secrets::{envelope, key_check};
+use oxy_platform::secrets::{envelope, key_check};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
 };

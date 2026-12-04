@@ -571,7 +571,7 @@ async fn new_agentic_state(
     shutdown_token: CancellationToken,
     run_cleanup: bool,
 ) -> Result<AgenticSurface, OxyError> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("db connect failed: {e}")))?;
     if run_cleanup && let Err(e) = cleanup_stale_runs(&db).await {

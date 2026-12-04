@@ -1,9 +1,10 @@
 //! Platform glue: database connection pooling + encrypted org secret store.
 //!
 //! Extracted from `oxy` core so leaf crates (`airhouse`, future integrations)
-//! can use these primitives without depending on the full `oxy` crate. The
-//! `oxy` crate re-exports these symbols at their original paths for source
-//! compatibility — see `oxy::database::client` and `oxy::adapters::secrets`.
+//! can use these primitives without depending on the full `oxy` crate.
+//! Callers name them here: `oxy`'s re-export shims (`oxy::database::client`,
+//! `oxy::adapters::secrets`, `oxy::service::secret_manager`) went in domain
+//! S7-6.
 
 pub mod db;
 /// The `users` query filters, now `entity::filters`; re-exported at their old

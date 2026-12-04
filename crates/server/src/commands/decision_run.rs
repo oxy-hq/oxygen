@@ -25,7 +25,7 @@ pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Re
     super::serve::init_feature_flags().await?;
     crate::observability_boot::finalize().await;
     oxy_app_core::seams::install_decision_runs(seams.decision_runs);
-    let db = oxy::database::client::establish_connection().await?;
+    let db = oxy_platform::db::establish_connection().await?;
     // The run's module reads through the data-plane query executor, whose driver ports
     // need a runtime and a router; a child claims nothing, so it gets its own runtime
     // state and a router that routes nowhere.

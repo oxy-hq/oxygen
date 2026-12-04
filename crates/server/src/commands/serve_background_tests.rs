@@ -36,7 +36,7 @@ async fn the_served_router_starts_the_chat_delivery_listener() {
     .expect("router built");
     let channel = uuid::Uuid::new_v4();
     let mut rx = oxy_api_threads::chat::delivery::subscribe(channel);
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);

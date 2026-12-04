@@ -455,11 +455,11 @@ pub(crate) async fn motherduck_to_dbt_target(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy::adapters::secrets::SecretsManager;
     use oxy::config::model::{
         BigQuery, ClickHouse, Database, DatabaseType, DuckDB, DuckDBOptions, MotherDuck, Mysql,
         Postgres, Redshift, Snowflake, SnowflakeAuthType,
     };
+    use oxy_platform::secrets::store::SecretsManager;
 
     #[tokio::test]
     async fn test_snowflake_to_dbt_target_populates_fields() {

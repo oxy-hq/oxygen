@@ -2066,7 +2066,7 @@ async fn the_served_cloud_router_lists_an_orgs_workspaces() {
     }
     use sea_orm::{ActiveModelTrait, ActiveValue};
     let router = served(ServeMode::Cloud).await;
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let (status, me) = get_json(&router, "/user").await;
@@ -2425,7 +2425,7 @@ async fn the_admin_seam_mounts_the_first_split_sections_behind_the_staff_layers(
     );
 
     // Acting as a tenant closes the console, these sections included.
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let (got, me) = get_json(&router, "/user").await;
@@ -2646,7 +2646,7 @@ async fn the_admin_seam_mounts_the_second_split_sections_behind_the_staff_layers
         assert_eq!(got.as_u16(), *expected, "owner {method} {path}: got {got}");
     }
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let (got, me) = get_json(&router, "/user").await;
@@ -2936,7 +2936,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
         }
     }
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let (got, me) = get_json(&router, "/user").await;
@@ -3330,7 +3330,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
         assert_eq!(got.as_u16(), *expected, "owner {method} {path}: got {got}");
     }
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let (got, me) = get_json(&router, "/user").await;
@@ -3922,7 +3922,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
     let owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
     admin_nest_sweep(&router, 1, (&x, &y, &z)).await;
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let (got, me) = get_json(&router, "/user").await;
@@ -4295,7 +4295,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
     // A run that panicked mid-way (a retry, say) leaves its bounded grant
     // behind, which would make the guest staff below; these tests are serial
     // (`serial-db`), so clear the guest's grants before the non-staff pass.
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     entity::app_admins::Entity::delete_many()
@@ -4675,7 +4675,7 @@ async fn the_admin_seam_mounts_the_app_admins_section_behind_the_staff_layers() 
 
     // A run that panicked mid-way leaves its grant behind, which would make
     // the guest staff below; these tests are serial (`serial-db`).
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let guest = oxy_auth::user::LOCAL_GUEST_EMAIL;
@@ -4983,7 +4983,7 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
 
     // A run that panicked mid-way leaves its grant behind, which would make
     // the guest staff below; these tests are serial (`serial-db`).
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     entity::app_admins::Entity::delete_many()
@@ -5245,7 +5245,7 @@ async fn the_api_seam_mounts_assume_role_outside_the_staff_console() {
     }
 
     let router = served(ServeMode::Cloud).await;
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
     let guest = oxy_auth::user::LOCAL_GUEST_EMAIL;

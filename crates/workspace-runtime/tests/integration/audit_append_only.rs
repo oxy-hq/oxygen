@@ -4,8 +4,8 @@
 //! against the live trigger rather than the migration source, because the
 //! thing worth pinning is what Postgres *does* to a hand-edit.
 
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit::{self, AuditEntry};
+use oxy_platform::db::establish_connection;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement, TransactionTrait};
 use uuid::Uuid;
 

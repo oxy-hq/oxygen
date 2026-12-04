@@ -191,16 +191,6 @@ allowed = [
   "agentic-pipeline::scheduler <- agentic_runtime::schedules::stamp_trigger_metadata",
   "agentic-pipeline::scheduler <- agentic_runtime::schedules::update_schedule",
   "agentic-pipeline::state <- agentic_runtime::agentic_state::AgenticState",
-  # oxy -> oxy-platform (7): T2 over T1: the legacy `oxy::adapters::secrets` and
-  # `oxy::database::client` shims over oxy-platform (S7). Remove: callers import from
-  # oxy-platform.
-  "oxy::adapters::secrets <- oxy_platform::secrets::envelope",
-  "oxy::adapters::secrets <- oxy_platform::secrets::key_check",
-  "oxy::adapters::secrets <- oxy_platform::secrets::master_key",
-  "oxy::adapters::secrets <- oxy_platform::secrets::store::SecretsManager",
-  "oxy::database::client <- oxy_platform::db::establish_connection",
-  "oxy::service::secret_manager <- oxy_platform::secrets::secret_manager::CreateSecretParams",
-  "oxy::service::secret_manager <- oxy_platform::secrets::secret_manager::SecretManagerService",
   # oxy-api-admin -> oxy-server-authz (2): the assume-role shim over oxy-server-authz.
   # Remove: import from oxy-server-authz.
   "oxy-api-admin::assume::authz <- oxy_server_authz::*",

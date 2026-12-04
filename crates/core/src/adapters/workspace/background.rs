@@ -14,9 +14,9 @@ use uuid::Uuid;
 
 use super::builder::WorkspaceBuilder;
 use super::manager::WorkspaceManager;
-use crate::adapters::secrets::SecretsManager;
 use crate::config::WorkingCopy;
-use crate::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_platform::secrets::store::SecretsManager;
 
 /// Build a [`WorkspaceManager`] for `workspace_id` from nothing but a
 /// database handle.

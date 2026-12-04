@@ -3,12 +3,12 @@
 //! `oltp_env_branches`: the cut that really makes them is a later task, and
 //! what is asserted here is only what the resolver does with a row.
 
-use oxy::adapters::secrets::envelope;
 use oxy_oltp::branches::CutScope;
 use oxy_oltp::entity::env_branch_roles;
 use oxy_oltp::entity::env_branches::{self, EnvBranchMode, EnvBranchStatus};
 use oxy_oltp::resolver::{EnvBranchAccept, ResolveError, resolve_env_branch_writer_for_org};
 use oxy_oltp::{GrantLevel, schema};
+use oxy_platform::secrets::envelope;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
 

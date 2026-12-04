@@ -14,7 +14,7 @@ use base64::{Engine as _, engine::general_purpose};
 use chrono::Utc;
 use entity::organizations;
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy::adapters::secrets::envelope;
+use oxy_platform::secrets::envelope;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::{Value, json};
 use std::sync::Mutex;

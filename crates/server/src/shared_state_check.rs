@@ -64,7 +64,7 @@ fn requirements() -> [Requirement; 3] {
 /// the check is testable without touching the process's.
 ///
 /// `in_kubernetes`: the master key may be in `server_keys`, sealed by KMS
-/// (`oxy::adapters::secrets::master_key`), which only the database can say. A
+/// (`oxy_platform::secrets::master_key`), which only the database can say. A
 /// missing key variable is then left to [`check_encryption_key`], after the
 /// row is read; an unusable one is still refused here.
 pub fn check(
@@ -139,7 +139,7 @@ pub fn check_process_env(role: Role) -> Result<(), String> {
     check(
         role,
         |name| std::env::var(name).ok(),
-        oxy::adapters::secrets::master_key::pod_namespace().is_some(),
+        oxy_platform::secrets::master_key::pod_namespace().is_some(),
     )
 }
 
@@ -147,13 +147,13 @@ pub fn check_process_env(role: Role) -> Result<(), String> {
 /// value) and again after them (a fresh database has no `server_keys` before):
 /// in Kubernetes, load the master key from `server_keys` row `master_key`, or
 /// seal `OXY_ENCRYPTION_KEY` into it when the namespace's KMS alias exists
-/// (`oxy::adapters::secrets::master_key`). Nothing outside Kubernetes.
+/// (`oxy_platform::secrets::master_key`). Nothing outside Kubernetes.
 pub async fn load_master_key() -> Result<(), String> {
-    if oxy::adapters::secrets::master_key::pod_namespace().is_none() {
+    if oxy_platform::secrets::master_key::pod_namespace().is_none() {
         return Ok(());
     }
     let db = master_key_db().await?;
-    oxy::adapters::secrets::master_key::load_at_boot(&db).await
+    oxy_platform::secrets::master_key::load_at_boot(&db).await
 }
 
 // `oxy migrate`'s counterpart, `open_master_key`, went down to
@@ -161,7 +161,7 @@ pub async fn load_master_key() -> Result<(), String> {
 // command is still `oxy-app`'s, and this module is the binary's.
 
 async fn master_key_db() -> Result<sea_orm::DatabaseConnection, String> {
-    oxy::database::client::establish_connection()
+    oxy_platform::db::establish_connection()
         .await
         .map_err(|e| format!("Could not load the master key from the database: {e}"))
 }
@@ -177,10 +177,10 @@ pub async fn check_encryption_key() -> Result<(), String> {
         std::env::var(oxy_platform::secrets::ENCRYPTION_KEY_VAR)
             .is_ok_and(|v| !v.trim().is_empty()),
     )?;
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| format!("Could not check the encryption key against the database: {e}"))?;
-    oxy::adapters::secrets::key_check::check_at_boot(&db).await
+    oxy_platform::secrets::key_check::check_at_boot(&db).await
 }
 
 #[cfg(test)]
