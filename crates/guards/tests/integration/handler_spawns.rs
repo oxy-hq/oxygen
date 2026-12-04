@@ -542,18 +542,9 @@ fn scan_roots() -> Vec<PathBuf> {
         crates.join("world-model/src/graph"),
         crates.join("world-model/src/cohort"),
     ];
-    let Ok(entries) = fs::read_dir(crates) else {
-        return roots;
-    };
-    let mut surfaces: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.is_dir()
-                && p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().starts_with("api-"))
-        })
-        .map(|p| p.join("src"))
+    let mut surfaces: Vec<PathBuf> = crate::surface_crates()
+        .into_iter()
+        .map(|s| s.dir.join("src"))
         .filter(|p| p.is_dir())
         .collect();
     surfaces.sort();
@@ -742,8 +733,14 @@ fn handlers_do_not_spawn_outside_the_allowlist() {
             .any(|f| rel_of(f).starts_with("server/src/router/middlewares/")),
         "walk did not cover oxy-server's router-only middlewares"
     );
+    let surface_srcs: Vec<PathBuf> = crate::surface_crates()
+        .into_iter()
+        .map(|s| s.dir.join("src"))
+        .collect();
     assert!(
-        files.iter().any(|f| rel_of(f).starts_with("api-")),
+        files
+            .iter()
+            .any(|f| surface_srcs.iter().any(|src| f.starts_with(src))),
         "walk did not cover any api-* surface crate"
     );
     assert!(

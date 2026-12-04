@@ -28,20 +28,13 @@ use std::path::PathBuf;
 /// oxy-app's `src/server/api` and mounted under the same `/api` nest) — that builds a paginated response. The document library's handlers,
 /// where this bug first shipped, now live in `crates/api-documents`.
 fn adopters() -> Vec<(PathBuf, String)> {
-    let manifest = crate::guards_root();
     // oxy-app's `src/server/api` was walked first until decompose DEL deleted
     // the crate (2026-11-25); no handler was left in it.
-    let mut stack = vec![];
-    for entry in fs::read_dir(manifest.join("..")).expect("read the crates directory") {
-        let path = entry.expect("a directory entry").path();
-        let is_surface = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.starts_with("api-"));
-        if is_surface && path.join("src").is_dir() {
-            stack.push(path.join("src"));
-        }
-    }
+    let mut stack: Vec<PathBuf> = crate::surface_crates()
+        .into_iter()
+        .map(|s| s.dir.join("src"))
+        .filter(|src| src.is_dir())
+        .collect();
     let mut found = vec![];
     while let Some(dir) = stack.pop() {
         for entry in fs::read_dir(&dir).expect("read the api directory") {
@@ -73,10 +66,14 @@ fn a_paginated_handler_takes_original_uri() {
     );
     // The floor alone would still pass if the scan matched seven handlers in one
     // crate and none elsewhere. Pin the crate where this bug shipped.
+    let documents_src = crate::surface_crates()
+        .into_iter()
+        .find(|s| s.package == "oxy-api-documents")
+        .expect("oxy-api-documents is a surface crate")
+        .dir
+        .join("src");
     assert!(
-        adopters
-            .iter()
-            .any(|(p, _)| p.to_string_lossy().contains("api-documents")),
+        adopters.iter().any(|(p, _)| p.starts_with(&documents_src)),
         "the crates/api-* scan found no paginated handler in oxy-api-documents"
     );
 

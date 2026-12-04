@@ -196,6 +196,47 @@ impl PreviewAirhousePorts for DuckDbAirhouse {
 
 #[cfg(test)]
 mod tests {
+    /// Every directory under `dir` (not `src`, `tests`, `target`, `node_modules`, or
+    /// hidden) whose `Cargo.toml` names an `oxy-api-*` package. Keyed on the package
+    /// name and walked recursively, so a surface moved under `crates/<domain>/` is
+    /// still found: keyed on a directory named `api-*` it would find fewer and pass.
+    fn surface_dirs(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !path.is_dir()
+                || name.starts_with('.')
+                || matches!(name.as_str(), "src" | "tests" | "target" | "node_modules")
+            {
+                continue;
+            }
+            let manifest = std::fs::read_to_string(path.join("Cargo.toml")).unwrap_or_default();
+            let mut in_package = false;
+            let is_surface = manifest.lines().any(|line| {
+                let code = line.split('#').next().unwrap_or_default().trim();
+                if code.starts_with('[') {
+                    in_package = code == "[package]";
+                    return false;
+                }
+                in_package
+                    && code.split_once('=').is_some_and(|(key, value)| {
+                        key.trim() == "name"
+                            && value.trim().trim_matches('"').starts_with("oxy-api-")
+                    })
+            });
+            if is_surface {
+                out.push(path.clone());
+            }
+            surface_dirs(&path, out);
+        }
+    }
+
+    /// How many `oxy-api-*` surface crates exist today. A floor, not a target.
+    const SURFACE_CRATE_FLOOR: usize = 29;
+
     /// No server code names the stand-in: only this module and test files do,
     /// in the crates that build or serve requests: `oxy-workspace-runtime`,
     /// `oxy-server` and every `api-*` surface (this crate among them). It left
@@ -211,23 +252,19 @@ mod tests {
             crates.join("workspace-runtime/src"),
             crates.join("server/src"),
         ];
-        let mut surfaces: Vec<_> = std::fs::read_dir(&crates)
-            .expect("crates/ is readable")
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().starts_with("api-"))
-                    && p.join("src").is_dir()
-            })
-            .map(|p| p.join("src"))
+        let mut dirs = Vec::new();
+        surface_dirs(&crates, &mut dirs);
+        let mut surfaces: Vec<_> = dirs
+            .into_iter()
+            .map(|d| d.join("src"))
+            .filter(|p| p.is_dir())
             .collect();
         surfaces.sort();
-        // A floor, not a target (24 surface crates today): a walk that stops
+        // A floor, not a target (29 surface crates today): a walk that stops
         // finding them passes by scanning nothing.
         assert!(
-            surfaces.len() >= 15,
-            "found only {} api-* surface crates beside {}",
+            surfaces.len() >= SURFACE_CRATE_FLOOR,
+            "found only {} oxy-api-* surface crates beside {}",
             surfaces.len(),
             manifest.display()
         );

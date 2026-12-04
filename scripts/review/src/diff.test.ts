@@ -95,6 +95,9 @@ test("config globs", () => {
   assert.ok(!globToRegExp("crates/*.rs").test("crates/a/b.rs"));
   assert.ok(globToRegExp("**/*.{png,svg}").test("web-app/public/logo.svg"));
   assert.ok(globToRegExp("crates/api-*/**").test("crates/api-tenancy/src/lib.rs"));
+  assert.ok(globToRegExp("crates/*/api*/**").test("crates/tenancy/api/src/lib.rs"));
+  assert.ok(globToRegExp("crates/*/api*/**").test("crates/tenancy/api-admin/src/lib.rs"));
+  assert.ok(!globToRegExp("crates/*/api*/**").test("crates/tenancy/core/src/lib.rs"));
   assert.ok(matchesAny(".github/workflows/ci.yaml", [".github/**"]));
   assert.ok(!matchesAny("src/github.rs", [".github/**"]));
 });

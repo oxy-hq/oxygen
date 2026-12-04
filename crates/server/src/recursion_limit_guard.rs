@@ -89,17 +89,59 @@ fn workspace() -> PathBuf {
         .expect("the workspace root is two levels above crates/server")
 }
 
-/// Every crate root that must declare it: each `crates/api-*` library, this
+/// Every directory under `dir` (not `src`, `tests`, `target`, `node_modules`, or
+/// hidden) whose `Cargo.toml` names an `oxy-api-*` package. Keyed on the package
+/// name and walked recursively, so a surface moved under `crates/<domain>/` is
+/// still found: keyed on a directory named `api-*` it would find fewer and pass.
+fn surface_dirs(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !path.is_dir()
+            || name.starts_with('.')
+            || matches!(name.as_str(), "src" | "tests" | "target" | "node_modules")
+        {
+            continue;
+        }
+        let manifest = std::fs::read_to_string(path.join("Cargo.toml")).unwrap_or_default();
+        let mut in_package = false;
+        let is_surface = manifest.lines().any(|line| {
+            let code = line.split('#').next().unwrap_or_default().trim();
+            if code.starts_with('[') {
+                in_package = code == "[package]";
+                return false;
+            }
+            in_package
+                && code.split_once('=').is_some_and(|(key, value)| {
+                    key.trim() == "name" && value.trim().trim_matches('"').starts_with("oxy-api-")
+                })
+        });
+        if is_surface {
+            out.push(path.clone());
+        }
+        surface_dirs(&path, out);
+    }
+}
+
+/// How many `oxy-api-*` surface crates exist today. A floor, not a target.
+const SURFACE_CRATE_FLOOR: usize = 29;
+
+/// Every crate root that must declare it: each `oxy-api-*` surface library, this
 /// crate's library, which composes them all, and the `oxy` binary, which is its
 /// own crate root and lays out the library's futures.
 fn surface_roots(workspace: &Path) -> Vec<PathBuf> {
-    let mut roots: Vec<PathBuf> = std::fs::read_dir(workspace.join("crates"))
-        .expect("crates/ is readable")
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_name().to_string_lossy().starts_with("api-"))
-        .filter(|entry| entry.path().is_dir())
-        .map(|entry| entry.path().join("src/lib.rs"))
-        .collect();
+    let mut dirs = Vec::new();
+    surface_dirs(&workspace.join("crates"), &mut dirs);
+    assert!(
+        dirs.len() >= SURFACE_CRATE_FLOOR,
+        "found {} oxy-api-* surface crates under crates/, expected at least \
+         {SURFACE_CRATE_FLOOR}; this guard is matching too little",
+        dirs.len()
+    );
+    let mut roots: Vec<PathBuf> = dirs.into_iter().map(|dir| dir.join("src/lib.rs")).collect();
     roots.push(workspace.join("crates/server/src/lib.rs"));
     roots.push(workspace.join("crates/server/src/main.rs"));
     roots.sort();

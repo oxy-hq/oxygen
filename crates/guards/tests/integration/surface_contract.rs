@@ -13,10 +13,6 @@
 
 use std::path::{Path, PathBuf};
 
-fn crates_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
-}
-
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -32,16 +28,12 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn surface_crates() -> Vec<(String, PathBuf)> {
-    let mut out: Vec<_> = std::fs::read_dir(crates_dir())
-        .expect("crates/ is readable")
-        .flatten()
-        .filter_map(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            name.starts_with("api-").then(|| (name, e.path()))
-        })
-        .collect();
-    out.sort();
-    out
+    // By `[package] name`, so a surface that moves under `crates/<domain>/` is
+    // still found; the floor lives in `crate::surface_crates`.
+    crate::surface_crates()
+        .into_iter()
+        .map(|s| (s.package, s.dir))
+        .collect()
 }
 
 #[test]
@@ -148,7 +140,7 @@ fn no_surface_crate_depends_on_another_surface_crate() {
                 continue;
             };
             let dep = dep.trim();
-            if dep.starts_with("oxy-api-") && dep != format!("oxy-{name}") {
+            if dep.starts_with("oxy-api-") && dep != name {
                 offenders.push(format!("{name}: Cargo.toml:{} depends on {dep}", i + 1));
             }
         }

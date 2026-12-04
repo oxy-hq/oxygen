@@ -62,3 +62,79 @@ fn guards_root() -> PathBuf {
     );
     root
 }
+
+/// How many HTTP surface crates (`oxy-api-*`) the workspace holds today. A floor,
+/// not a target: it only moves down when a surface is deleted on purpose.
+const SURFACE_CRATE_FLOOR: usize = 29;
+
+/// A surface crate: its `[package] name` and the directory holding its `Cargo.toml`.
+struct Surface {
+    package: String,
+    dir: PathBuf,
+}
+
+/// The `[package] name` of a `Cargo.toml`'s text, by a line scan.
+fn package_name(manifest: &str) -> Option<String> {
+    let mut in_package = false;
+    for line in manifest.lines() {
+        let code = line.split('#').next().unwrap_or_default().trim();
+        if code.starts_with('[') {
+            in_package = code == "[package]";
+        } else if in_package
+            && let Some((key, value)) = code.split_once('=')
+            && key.trim() == "name"
+        {
+            return Some(value.trim().trim_matches('"').to_string());
+        }
+    }
+    None
+}
+
+fn collect_surfaces(dir: &std::path::Path, out: &mut Vec<Surface>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !path.is_dir() || name.starts_with('.') {
+            continue;
+        }
+        if matches!(name.as_str(), "src" | "tests" | "target" | "node_modules") {
+            continue;
+        }
+        if let Ok(manifest) = std::fs::read_to_string(path.join("Cargo.toml"))
+            && let Some(package) = package_name(&manifest)
+            && package.starts_with("oxy-api-")
+        {
+            out.push(Surface {
+                package,
+                dir: path.clone(),
+            });
+        }
+        collect_surfaces(&path, out);
+    }
+}
+
+/// Every surface crate, found by `[package] name` (`oxy-api-*`) wherever it sits
+/// under `crates/`, so a move into `crates/<domain>/api` does not hide it. Keyed
+/// on the directory name it would find fewer crates and still pass. Fails when it
+/// finds fewer than [`SURFACE_CRATE_FLOOR`].
+fn surface_crates() -> Vec<Surface> {
+    let mut out = Vec::new();
+    // `crates/`, as `guards_root().parent()`, so the paths are prefixed the same way
+    // as the scanners that walk from `CARGO_MANIFEST_DIR`'s parent.
+    let crates = guards_root()
+        .parent()
+        .expect("crates/guards has a parent")
+        .to_path_buf();
+    collect_surfaces(&crates, &mut out);
+    out.sort_by(|a, b| a.package.cmp(&b.package));
+    assert!(
+        out.len() >= SURFACE_CRATE_FLOOR,
+        "found {} oxy-api-* surface crates under crates/, expected at least {SURFACE_CRATE_FLOOR}: \
+         the scan is broken, and a guard that scans fewer crates passes by checking less",
+        out.len()
+    );
+    out
+}
