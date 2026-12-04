@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use super::cap::cap_buckets_per_event;
 use super::error::AnomalyError;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct ListQuery {
@@ -142,7 +142,7 @@ pub async fn list_monitors(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Extension(state): Extension<Arc<AgenticState>>,
 ) -> Result<Json<ListMonitorsResponse>, (StatusCode, String)> {
-    let workspace_id = workspace_manager.workspace_id;
+    let workspace_id = workspace_manager.workspace_id();
     let coverage = load_coverage(&state.db, workspace_id).await;
 
     // `monitor_config()` IS both arms. It reads the compiled row, and on a miss
@@ -150,7 +150,7 @@ pub async fn list_monitors(
     // the same path `monitoring::config::default_config_path` returns. The
     // filesystem fallback that used to live here read the file the manager had
     // just read, and needed a working copy in the signature to do it.
-    let definition = match workspace_manager.config_manager.monitor_config().await {
+    let definition = match workspace_manager.monitor_config().await {
         Ok(Some(definition)) => definition,
         // No monitor file, from either source. The documented answer.
         Ok(None) => {
@@ -210,7 +210,7 @@ pub async fn list_anomalies(
     Extension(state): Extension<Arc<AgenticState>>,
     Query(q): Query<ListQuery>,
 ) -> Result<Json<ListResponse>, AnomalyError> {
-    let workspace_id = workspace_manager.workspace_id;
+    let workspace_id = workspace_manager.workspace_id();
     // A caller that named neither `limit` nor `offset` is not paging — it wants
     // "the latest N" or "the worst N" — so it gets no count query. The Monitors
     // tab is exactly this caller, and it discards `total`; counting for it

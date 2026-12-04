@@ -24,8 +24,8 @@ use uuid::Uuid;
 
 use super::error::AnomalyError;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{MetricRunnerOptions, WithState};
 
 use crate::metric_exec::{WithExecutors, require_fresh, resolve_scan, runner};
@@ -45,7 +45,9 @@ pub struct ExplainAnomalyQuery {
 /// survives page refreshes without re-running the 20-30s recursive search.
 /// `?refresh=true` busts the cache for the rescan affordance in the UI.
 pub async fn explain_anomaly(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
@@ -54,7 +56,7 @@ pub async fn explain_anomaly(
     Query(q): Query<ExplainAnomalyQuery>,
 ) -> Result<Json<serde_json::Value>, AnomalyError> {
     let row = AnomaliesEntity::find_by_id(anomaly_id)
-        .filter(metric_anomalies::Column::WorkspaceId.eq(workspace_manager.workspace_id))
+        .filter(metric_anomalies::Column::WorkspaceId.eq(workspace_manager.workspace_id()))
         .one(&state.db)
         .await?
         .ok_or(AnomalyError::NotFound)?;
@@ -94,10 +96,9 @@ pub async fn explain_anomaly(
     // Fresh rollups only, for the same reason the scan requires them: this
     // explains an anomaly the scan already persisted, and a stale rollup would
     // attribute the drop it invented to whichever driver lags with it.
-    let renewal_threshold_secs =
-        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager);
+    let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(&*workspace_manager);
     // `source` owns the materialised semantic model; it has to outlive the run.
-    let source = resolve_scan(&*executors, &workspace_manager)
+    let source = resolve_scan(&*executors, &*workspace_manager)
         .await
         .map_err(|_| AnomalyError::Unavailable("the semantic model is not readable yet".into()))?;
     let runner = runner(

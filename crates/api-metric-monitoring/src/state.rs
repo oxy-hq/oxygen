@@ -12,8 +12,10 @@ use oxy_workspace_request::WorkspaceMetricExecutors;
 /// What the metric tree and the anomaly inbox take from router state.
 #[derive(Clone)]
 pub struct MetricMonitoringState {
-    /// The compile ports `ScanInputs` resolves the scan root through
-    /// (`AppState::compile_host`).
+    /// The compile ports (`AppState::compile_host`). No handler reads them
+    /// since domain S7-3b(iv): the handlers take the port
+    /// `WorkspaceManagerReadOnly`, not oxy's `ScanInputs`, which carried them.
+    /// A follow-up drops the field with its `oxy-server` mount.
     pub compile_host: CompileHost,
     /// The metric-executor port the metric tree and the anomaly handlers
     /// resolve their scan and build their runner and executors through

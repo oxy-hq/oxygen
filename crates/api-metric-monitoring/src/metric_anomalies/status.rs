@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use super::error::AnomalyError;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateStatusRequest {
@@ -200,7 +200,7 @@ pub async fn update_status_bulk(
     let (ids, event_ids) = normalize_bulk_ids(req.ids, req.event_ids)?;
     let written = apply_status_bulk(
         &state.db,
-        workspace_manager.workspace_id,
+        workspace_manager.workspace_id(),
         &ids,
         &event_ids,
         &only_statuses,
@@ -410,7 +410,7 @@ pub async fn update_status(
     if !matches!(req.status.as_str(), "new" | "acknowledged" | "dismissed") {
         return Err(AnomalyError::BadStatus(req.status));
     }
-    let workspace_id = workspace_manager.workspace_id;
+    let workspace_id = workspace_manager.workspace_id();
     let existing = AnomaliesEntity::find_by_id(anomaly_id)
         .filter(metric_anomalies::Column::WorkspaceId.eq(workspace_id))
         .one(&state.db)

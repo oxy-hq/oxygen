@@ -115,12 +115,12 @@ pub fn load_layer_at(scan: &ScanDir) -> Result<SemanticLayer, MetricTreeError> {
 /// A metric-tree runner over `source` for the caller.
 pub fn runner(
     executors: &dyn WorkspaceMetricExecutors,
-    source: impl WorkspaceSource + 'static,
+    source: Arc<dyn WorkspaceSource>,
     user_id: Uuid,
     role: WorkspaceRole,
     options: MetricRunnerOptions,
 ) -> Arc<dyn MetricTreeRunner> {
-    executors.runner(Arc::new(source), user_id, role, options)
+    executors.runner(source, user_id, role, options)
 }
 
 /// The rollup short-circuit for a read surface: a rollup a cycle behind is a

@@ -11,13 +11,13 @@ use axum::extract::Json;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::monitor_timezone::monitor_timezone_of;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionRun, monitor_settings_lossy,
 };
 use oxy_workspace_request::WithState;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 use crate::metric_exec::{
     WithExecutors, baseline_scope_core, load_layer_at, projection_executor_factory, resolve_scan,
@@ -52,7 +52,9 @@ fn projection_error(err: ProjectionError) -> MetricTreeError {
 /// `POST .../semantic/metric-tree/projection` — history and forward curve for
 /// the levers and everything downstream of them.
 pub async fn post_projection(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -60,7 +62,7 @@ pub async fn post_projection(
 ) -> Result<Json<ProjectionResponse>, MetricTreeError> {
     // The scan source owns a materialised tempdir; hold it until the
     // projection has finished every read of `scan_path`.
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     // One read of `.monitor.yml`, compiled row first, for BOTH things the
     // projection takes from it: the file-level `timezone` the query buckets in
@@ -68,18 +70,18 @@ pub async fn post_projection(
     // timezone is needed even when the request pins its own periods — and
     // because this route is FleetOk, so the answer must not depend on which
     // replica holds a working copy.
-    let compiled = workspace_manager.config_manager.monitor_config().await;
+    let compiled = workspace_manager.monitor_config().await;
     // The runner's lenient timezone reader, so the projection buckets in the
     // zone explain and scan do (depth E9b).
     let timezone = monitor_timezone_of(&compiled);
-    let settings = monitor_settings_lossy(workspace_manager.workspace_id, compiled, timezone);
+    let settings = monitor_settings_lossy(workspace_manager.workspace_id(), compiled, timezone);
     let preagg = serve_stale(
         preagg_ctx.cache.clone(),
-        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+        preagg_ctx.renewal_threshold_secs_or(&*workspace_manager),
     );
     let executor_factory = projection_executor_factory(
         &*executors,
-        std::sync::Arc::new(workspace_manager),
+        workspace_manager,
         (user.id, role),
         source.databases.clone(),
         preagg,

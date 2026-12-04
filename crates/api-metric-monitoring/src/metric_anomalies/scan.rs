@@ -15,8 +15,8 @@ use uuid::Uuid;
 
 use super::error::AnomalyError;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{MetricRunnerOptions, WithState};
 
 use crate::metric_exec::{WithExecutors, require_fresh, runner};
@@ -104,7 +104,7 @@ pub async fn run_scan(
     Query(q): Query<ScanQuery>,
 ) -> Result<Json<ScanResponse>, AnomalyError> {
     // bca: suppress(nargs) -- an axum handler: each extractor is a parameter
-    let workspace_id = workspace_manager.workspace_id;
+    let workspace_id = workspace_manager.workspace_id();
 
     // Everything that can refuse comes before the debounce claims the slot: a
     // refused scan that had claimed it would answer its own retry with a false
@@ -114,21 +114,18 @@ pub async fn run_scan(
     // scheduled scan on a worker makes, so any replica answers this. Only a
     // process that holds the workspace files (single-process mode, the CLI)
     // falls back to the working copy's own file.
-    let materialised_monitor =
-        oxy::config::scan::materialise_monitor_config(&workspace_manager.config_manager)
-            .await
-            .map_err(|e| {
-                AnomalyError::Unavailable(format!(
-                    "could not read the compiled `.monitor.yml`: {e:?}"
-                ))
-            })?;
+    let materialised_monitor = workspace_manager
+        .materialise_monitor_config()
+        .await
+        .map_err(|e| {
+            AnomalyError::Unavailable(format!("could not read the compiled `.monitor.yml`: {e:?}"))
+        })?;
     let config_path = match &materialised_monitor {
         Some(m) => m.config_path.clone(),
-        None if workspace_manager.config_manager.can_read_disk() => {
+        None if workspace_manager.can_read_disk() => {
             let root = workspace_manager
-                .config_manager
-                .working_copy()
-                .map(|wc| wc.root().to_path_buf())
+                .working_copy_root()
+                .map(|root| root.to_path_buf())
                 .unwrap_or_default();
             monitoring::default_config_path(&root)
         }
@@ -177,7 +174,7 @@ pub async fn run_scan(
             engine_cache: None,
             preagg: require_fresh(
                 preagg_ctx.cache.clone(),
-                preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+                preagg_ctx.renewal_threshold_secs_or(&*workspace_manager),
             ),
         },
     );

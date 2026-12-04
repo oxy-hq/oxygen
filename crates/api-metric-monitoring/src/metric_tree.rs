@@ -13,11 +13,13 @@
 //! compiles each `QueryRequest` to SQL, and `run_via_agentic_connector`
 //! executes it.
 
+use std::sync::Arc;
+
 use axum::extract::{Json, Path, Query};
+use oxy_config::workspace_source::WorkspaceSource;
 use uuid::Uuid;
 
 use contracts_authz::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_airlayer_compat::engine::metric_tree::MetricTree;
 use oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients;
 use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainConfig, ExplainResult};
@@ -28,11 +30,11 @@ use crate::metric_exec::{
     resolve_scan, runner, serve_stale,
 };
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_request::MetricRunnerOptions;
 use oxy_workspace_request::SemanticEngineCacheCtx;
 use oxy_workspace_request::WithState;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// Build the metric tree from an already-resolved scan.
 fn load_tree_at(scan: &oxy_config::scan_dir::ScanDir) -> Result<MetricTree, MetricTreeError> {
@@ -46,10 +48,12 @@ pub use crate::metric_exec::TreeQuery;
 
 /// `GET .../semantic/metric-tree` — the full tree, or `?root=<id>` subtree.
 pub async fn get_metric_tree(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     Query(q): Query<TreeQuery>,
 ) -> Result<Json<MetricTree>, MetricTreeError> {
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let tree = load_tree_at(&source.scan)?;
     match q.root {
         Some(root) => oxy_airlayer_compat::metric_tree::subtree(&tree, &root)
@@ -61,11 +65,13 @@ pub async fn get_metric_tree(
 
 /// `GET .../semantic/metric-tree/{measure_id}/sensitivity` — ranked drivers.
 pub async fn get_sensitivity(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     Path((_workspace_id, measure_id)): Path<(Uuid, String)>,
 ) -> Result<Json<oxy_airlayer_compat::engine::metric_tree_ops::SensitivityResult>, MetricTreeError>
 {
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let tree = load_tree_at(&source.scan)?;
     oxy_airlayer_compat::metric_tree::sensitivity(&tree, &measure_id)
         .map(Json)
@@ -74,10 +80,12 @@ pub async fn get_sensitivity(
 
 /// `POST .../semantic/metric-tree/predict` — propagate hypothetical deltas.
 pub async fn post_predict(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     Json(req): Json<PredictRequest>,
 ) -> Result<Json<oxy_airlayer_compat::engine::metric_tree_ops::PredictResult>, MetricTreeError> {
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     let mut tree = oxy_airlayer_compat::metric_tree::build(&layer);
     // Before propagation: a fitted coefficient has to make the edge behave
@@ -121,7 +129,9 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 /// the agentic path apply the same dim-pruning policy (the runner strips
 /// high-cardinality numeric dims before passing the layer to airlayer).
 pub async fn post_explain(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -131,8 +141,8 @@ pub async fn post_explain(
     // `source` owns the materialised tempdir — it must outlive `runner`, which
     // re-parses the layer from `scan_path` once per run it performs (in the
     // async `snapshot_for_blocking`, not inside the blocking task).
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
-    let config_manager = workspace_manager.config_manager.clone();
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
+    let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(&*workspace_manager);
     // `source.source_revision` is what `source` actually READ, not the
     // request's pinned revision — those differ on a node that holds a working
     // copy and is pinned to a revision.
@@ -144,10 +154,7 @@ pub async fn post_explain(
         MetricRunnerOptions {
             scan: Some(source.scan.clone()),
             engine_cache: Some((engine_cache.cache.clone(), source.source_revision)),
-            preagg: serve_stale(
-                preagg_ctx.cache.clone(),
-                preagg_ctx.renewal_threshold_secs_or(&config_manager),
-            ),
+            preagg: serve_stale(preagg_ctx.cache.clone(), renewal_threshold_secs),
         },
     );
     let config = explain_config(req.config);
@@ -200,7 +207,9 @@ fn opportunity_scope(
 
 /// `POST .../semantic/metric-tree/opportunity` — segment opportunity sizing.
 pub async fn post_opportunity(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -209,7 +218,7 @@ pub async fn post_opportunity(
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Nothing inside the blocking task reads it — the executor derives
     // its own (different) pre-aggregation cache root from the workspace manager.
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let mut layer = load_layer_at(&source.scan)?;
     // Order is load-bearing. The tree is built from the clean layer: the
     // dispersion measure below is a pass-through, and pass-throughs read as
@@ -251,16 +260,11 @@ pub async fn post_opportunity(
     // rollup a cycle behind beats a warehouse scan.
     let preagg = serve_stale(
         preagg_ctx.cache.clone(),
-        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+        preagg_ctx.renewal_threshold_secs_or(&*workspace_manager),
     );
     // Made here: the executor builds its connectors on a blocking thread, and
     // the factory reads the preview hold and the runtime handle on this task.
-    let factory = executors.query_executor_factory(
-        std::sync::Arc::new(workspace_manager),
-        user.id,
-        role,
-        preagg,
-    );
+    let factory = executors.query_executor_factory(workspace_manager, user.id, role, preagg);
 
     let result = tokio::task::spawn_blocking(move || {
         let executor = factory(&layer, databases).map_err(MetricTreeError::Op)?;
@@ -350,7 +354,7 @@ struct BaselineInputs {
 /// the `MetricTreeRunner` trait — so the executor is built directly here.
 #[allow(clippy::too_many_arguments)]
 async fn run_baseline_query(
-    WithState(workspace_manager, executors): WithExecutors<WorkspaceManager<oxy::config::ReadOnly>>,
+    WithState(workspace_manager, executors): WithExecutors<Arc<dyn WorkspaceSource>>,
     user_id: Uuid,
     role: WorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -368,15 +372,10 @@ async fn run_baseline_query(
     // scan across every root in the batch.
     let preagg = serve_stale(
         preagg_ctx.cache.clone(),
-        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+        preagg_ctx.renewal_threshold_secs_or(&*workspace_manager),
     );
     // Made here: the executor builds its connectors on a blocking thread.
-    let factory = executors.query_executor_factory(
-        std::sync::Arc::new(workspace_manager),
-        user_id,
-        role,
-        preagg,
-    );
+    let factory = executors.query_executor_factory(workspace_manager, user_id, role, preagg);
     let roots = req.roots.clone();
     let period = req.period.clone();
     let time_dimension = req.time_dimension.clone();
@@ -411,13 +410,15 @@ async fn run_baseline_query(
 /// `POST .../semantic/metric-tree/baseline` — current values for the levers
 /// and everything downstream of them.
 pub async fn post_baseline(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<BaselineRequest>,
 ) -> Result<Json<BaselineResponse>, MetricTreeError> {
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     let tree = oxy_airlayer_compat::metric_tree::build(&layer);
 
@@ -494,7 +495,9 @@ fn opportunity_scope_from_drill(
 /// shared layer (so the drill's mid-recursion synthetic measures compile), and
 /// it calls `opportunity_drill` instead of `opportunity`.
 pub async fn post_opportunity_drill(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -503,7 +506,7 @@ pub async fn post_opportunity_drill(
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Nothing inside the blocking task reads it — the executor derives
     // its own (different) pre-aggregation cache root from the workspace manager.
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let mut clean_layer = load_layer_at(&source.scan)?;
     // Tree from the CLEAN layer (same reason as post_opportunity: augmentation
     // adds pass-through measures that would sprout graph nodes).
@@ -534,15 +537,10 @@ pub async fn post_opportunity_drill(
     // rollup a cycle behind beats a warehouse scan.
     let preagg = serve_stale(
         preagg_ctx.cache.clone(),
-        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+        preagg_ctx.renewal_threshold_secs_or(&*workspace_manager),
     );
     // Made here: the executor builds its connectors on a blocking thread.
-    let factory = executors.drill_executor_factory(
-        std::sync::Arc::new(workspace_manager),
-        user.id,
-        role,
-        preagg,
-    );
+    let factory = executors.drill_executor_factory(workspace_manager, user.id, role, preagg);
     let default_config = oxy_airlayer_compat::engine::metric_tree_ops::DrillConfig::default();
     let config = oxy_airlayer_compat::engine::metric_tree_ops::DrillConfig {
         max_depth: req.max_depth.unwrap_or(default_config.max_depth),
@@ -592,9 +590,11 @@ pub async fn post_opportunity_drill(
 /// dimensions per view. Lets clients (the metric-tree UI in particular)
 /// drop hardcoded curated maps and discover what's actually queryable.
 pub async fn get_time_dimensions(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
 ) -> Result<Json<TimeDimensionsResponse>, MetricTreeError> {
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     Ok(Json(time_dimensions_of(&layer)))
 }
@@ -605,7 +605,9 @@ pub async fn get_time_dimensions(
 /// window immediately before `period`. Callers only specify the period of
 /// interest; ignore the delta fields when rendering a pure distribution.
 pub async fn post_distribution(
-    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -616,8 +618,8 @@ pub async fn post_distribution(
         .ok_or_else(|| MetricTreeError::Op("invalid period dates (expected YYYY-MM-DD)".into()))?;
 
     // `source` owns the materialised tempdir; keep it alive for the whole run.
-    let source = resolve_scan(&*executors, &workspace_manager).await?;
-    let config_manager = workspace_manager.config_manager.clone();
+    let source = resolve_scan(&*executors, &*workspace_manager).await?;
+    let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(&*workspace_manager);
     // `source.source_revision` is what `source` actually READ, not the
     // request's pinned revision — those differ on a node that holds a working
     // copy and is pinned to a revision.
@@ -629,10 +631,7 @@ pub async fn post_distribution(
         MetricRunnerOptions {
             scan: Some(source.scan.clone()),
             engine_cache: Some((engine_cache.cache.clone(), source.source_revision)),
-            preagg: serve_stale(
-                preagg_ctx.cache.clone(),
-                preagg_ctx.renewal_threshold_secs_or(&config_manager),
-            ),
+            preagg: serve_stale(preagg_ctx.cache.clone(), renewal_threshold_secs),
         },
     );
     let config = ExplainConfig::default();
