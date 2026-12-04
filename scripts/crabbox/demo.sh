@@ -14,8 +14,10 @@
 # The box needs no desktop lease and gets no credential. This script stops at the files: the laptop,
 # where gh is signed in, is what puts them on the pull request.
 #
-# The first capture on a box installs the browser, its system packages and ffmpeg (about 90 s); later
-# ones take 25 s with --no-sync, 10 s of it the capture, and about 50 s with a sync.
+# The capture uses the Chromium the box was leased with (`browser: true` in .crabbox.yaml), so nothing
+# is downloaded for it. The first capture on a box still installs ffmpeg, for the GIF (about 30 s);
+# later ones take 25 s with --no-sync, 10 s of it the capture, and about 50 s with a sync. A box
+# leased without a browser downloads Playwright's Chromium and its system packages first (about 90 s).
 set -euo pipefail
 video=() persona=staff sync=()
 while [ $# -gt 0 ]; do

@@ -53,7 +53,7 @@ printf '#!/bin/sh\nexit 0\n' >"$work/bin/caffeinate"
 chmod +x "$work/bin/"*
 export PATH=$work/bin:$PATH STUB_CRABBOX_LOG=$work/crabbox.log AWS_PROFILE=stub-profile
 unset CRABBOX_MAX_BOXES_PER_PERSON CRABBOX_MAX_BOXES CRABBOX_COORDINATOR_MODE
-default_limit=$(bash -c '. scripts/crabbox/lib.sh && echo "$CRABBOX_MAX_BOXES_PER_PERSON"')
+default_limit=$(bash -c '. "$1" && echo "$CRABBOX_MAX_BOXES_PER_PERSON"' _ "$here/lib.sh")
 # Every case below is written against a limit of 1 per person and 4 in the account, whatever lib.sh's
 # defaults are.
 export CRABBOX_MAX_BOXES_PER_PERSON=1 CRABBOX_MAX_BOXES=4

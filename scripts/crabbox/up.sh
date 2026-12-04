@@ -94,6 +94,7 @@ if slug_has_box "$slug" <<<"$boxes"; then
   fi
   leased=1
   echo "lease $slug already exists, skipping warmup"
+  note_size_not_applied "$slug" "$boxes"
 else
   # A new box: refuse when the account already runs CRABBOX_MAX_BOXES of them (lib.sh).
   count=$(printf '%s' "$boxes" | grep -c . || true)

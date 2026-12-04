@@ -309,6 +309,21 @@ server_types() {
   fi
 }
 
+# note_size_not_applied <slug> <running_boxes output>: a NOTE when a size was asked for (--size or
+# CRABBOX_SIZE) and the slug already has a box with a different number of vCPUs. up.sh keeps using that
+# box, so without this line the person who asked for `large` would think they got it. Silent when the
+# box has the size's vCPUs (rjust asks for `large` on every run), and when CRABBOX_SERVER_TYPES names the
+# types, which overrides the size anyway.
+note_size_not_applied() {
+  local slug=$1 type want have
+  [ -n "${CRABBOX_SIZE:-}" ] && [ -z "${CRABBOX_SERVER_TYPES:-}" ] || return 0
+  type=$(awk -v slug="$slug" '$1 == slug { print $2; exit }' <<<"$2")
+  want=$(type_spec "$(size_types "$CRABBOX_SIZE" | cut -d' ' -f1)" | cut -d' ' -f1)
+  have=$(type_spec "$type" | cut -d' ' -f1)
+  [ "$want" != "$have" ] || return 0
+  echo "NOTE: $slug already has a box (${type:-type unknown}, ${have:-?} vCPU) and keeps it. The size '$CRABBOX_SIZE' ($want vCPU) applies only to a new lease: run down.sh $slug first to change it."
+}
+
 # announce_size: the line up.sh prints before it leases a box.
 announce_size() {
   local size=${CRABBOX_SIZE:-$CRABBOX_DEFAULT_SIZE}
@@ -381,7 +396,7 @@ wait_for_stale_name() {
   local slug=$1 limit=${CRABBOX_STALE_NAME_WAIT:-480} interval=${CRABBOX_STALE_NAME_INTERVAL:-10} waited=0
   [ "${CRABBOX_NETWORK:-tailscale}" != public ] || return 0
   stopped_box_listed "$slug" || return 0
-  echo "waiting for the stopped box crabbox-$slug to leave the private network (about 6 minutes at most) before leasing the same name again"
+  echo "waiting for the stopped box crabbox-$slug to leave the private network (up to ${limit}s; it usually takes about 6 minutes) before leasing the same name again"
   while stopped_box_listed "$slug"; do
     if [ "$waited" -ge "$limit" ]; then
       echo "crabbox-$slug is still listed as offline on the private network after ${limit}s. Pick a different slug, or try again later." >&2

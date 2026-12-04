@@ -13,6 +13,7 @@
 //   --headed           draw the browser on $DISPLAY (:99 on a box leased with --desktop), so that
 //                      `crabbox artifacts collect --video` records it
 //   --browser-path <p> use this browser binary instead of the Chromium Playwright downloaded
+//                      (default: $CRABBOX_DEMO_BROWSER, which capture-demo.sh sets on a box that has one)
 //   --pause <ms>       how long each page stays up before its screenshot (default 1500)
 //
 // Playwright comes from web-app's dependencies, so `pnpm install` must have run. The browser it
@@ -51,7 +52,7 @@ const base = opt["base-url"].replace(/\/+$/, "");
 
 const browser = await chromium.launch({
   headless: !opt.headed,
-  executablePath: opt["browser-path"] || undefined,
+  executablePath: opt["browser-path"] || process.env.CRABBOX_DEMO_BROWSER || undefined,
   args: opt.headed ? [`--window-size=${size.width},${size.height + 90}`, "--window-position=0,0"] : [],
 });
 const context = await browser.newContext({

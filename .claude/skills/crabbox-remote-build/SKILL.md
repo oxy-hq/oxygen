@@ -95,9 +95,9 @@ scripts/crabbox/demo.sh [--video] [--as <persona>] [--no-sync] <slug> <path>...
 ```
 
 - A headless Chromium on the box signs in through `/dev-login`, opens each path and writes one PNG per path, and with `--video` `flow.webm` and `flow.gif`. `crabbox run --artifact-glob` brings them back; they land in `.crabbox/demo/<slug>/` on the laptop.
-- The first capture on a box installs the browser, its system packages and ffmpeg (about 90 s). Later ones take about 25 s with `--no-sync`.
+- It uses the Chromium every box is leased with, so nothing is downloaded for it. The first capture on a box still installs ffmpeg, for the GIF (about 30 s). Later ones take about 25 s with `--no-sync`.
 - It stops at the files. Putting them in the pull request's Demo section is the laptop's job, where `gh` is signed in: `internal-docs/pr-demos.md`, "Embedding them".
-- A box needs no desktop lease for this. `crabbox artifacts collect` and `crabbox screenshot` need one (`CRABBOX_DESKTOP=1 CRABBOX_BROWSER=1` on `up.sh`, 2.5 minutes longer to lease) and record the whole desktop, not the page.
+- A box needs no desktop lease for this. `crabbox artifacts collect` and `crabbox screenshot` need one (`CRABBOX_DESKTOP=1` on `up.sh`, 2.5 minutes longer to lease) and record the whole desktop, not the page.
 
 ## A failed CI run
 
@@ -135,7 +135,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 
 ## Limits and cost
 
-- Sizes (Singapore, on-demand, plus about $0.03 an hour for the root volume), each falling back to the next type when AWS has no capacity: `small` m9gd.xlarge (4 vCPU, 16 GiB, $0.31; peak memory 6.3 GiB in a build from nothing with the app running, about 1.4x slower per edit than standard); `standard`, the default, m9gd.2xlarge then m8gd.2xlarge (8 vCPU, 32 GiB, $0.63); `large` c9gd.4xlarge, m9gd.4xlarge, then m9gd.2xlarge (16 vCPU, 32 GiB, $1.00). One build is no faster on 16 vCPUs than on 8, so `large` is only for several builds at once.
+- Sizes (Singapore, on-demand, plus about $0.03 an hour for the root volume), each falling back to the next type when AWS has no capacity: `small` m9gd.xlarge (4 vCPU, 16 GiB, $0.31; peak memory 6.3 GiB in a build from nothing with the app running, about 1.4x slower per edit than standard); `standard`, the default, m9gd.2xlarge then m8gd.2xlarge (8 vCPU, 32 GiB, $0.63); `large` c9gd.4xlarge, m9gd.4xlarge, then m9gd.2xlarge (16 vCPU, 32 GiB or 64 on m9gd.4xlarge, $1.00). A build from nothing is only about 1.5 minutes faster on 16 vCPUs than on 8, and a rebuild after an edit is no faster (4 s on both, 2026-12-04), so `large` is for several builds at once.
 - At most 16 boxes run in the account: four each for four engineers. That is a check in `up.sh`, not an AWS rule. AWS itself stops at the vCPU quota: 64 on 2026-12-04, which is eight `standard` boxes or four `large` ones, with 256 requested that day. Until it is granted, the box that does not fit is refused with "AWS refused the box: the account's on-demand vCPU quota"; stop one of your own or tell the user.
 - At most 4 boxes per person, the box `rjust` shares included. Also a check in `up.sh`: it asks the coordinator which live boxes were leased under the GitHub account signed in on the laptop, and counts those that still run in AWS. Not counted: a box leased before the laptop signed in, and one that is still starting (Crabbox records a box once it answers, 1 to 4 minutes after launch).
 - A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 4 hours whatever happens (5 at the most; 12 for the box `rjust` shares, below).
@@ -194,13 +194,16 @@ Crabbox's generic `crabbox` skill and `crabbox init` assume a coordinator that c
 | `--allow-env`, `--env-from-profile`, `--env-helper` with anything secret | No credential goes to the box |
 | `crabbox cache stats`, `cache warm`, `cache purge` | In 0.84.0 they connect to the box's public address, not the private network: on 2026-12-04 they waited 68 s and failed, even from the laptop that had just leased the box. With `--reclaim` they first move the lease's claim to the current checkout. Nothing on a box needs them ("Known limits") |
 | `--cache-volume`, `cache.volumes` | The AWS provider has no cache volumes: nothing but the S3 build cache outlives a box |
-| desktop, `vnc`, `screenshot`, `job run`, `--profile`, `--code` | Not set up here. The `browser` capability is on, and only that one |
+| desktop, `vnc`, `screenshot` | Off unless the box was leased with a desktop (`CRABBOX_DESKTOP=1` on `up.sh`). For a picture of the app use `demo.sh`, which needs none |
+| `job run`, `--profile`, `--code` | Not set up here |
 
 ## Browser on the box
 
+For screenshots or a recording of the app for a pull request, use `demo.sh` ("Screenshots and a recording for the pull request"). It drives the same Chromium as below, through Playwright. This section is for anything else that needs a browser on the box.
+
 `.crabbox.yaml` has `browser: true`, so every box gets Chromium (Crabbox's `browser` capability, which is chosen when the box is leased; a box leased without it cannot gain it). On Ubuntu 26.04 arm64, Google Chrome is not published, so Crabbox installs the Chromium snap (158.0.8127.88 on 2026-12-04): about 15 to 17 s more per lease (warmup 106 s and 108 s against 91 s: two leases with it, one without, on `m9gd.2xlarge`). It is headless only: there is no display.
 
-`/var/lib/crabbox/browser.env` sets `BROWSER` and `CHROME_BIN` to the wrapper `/usr/local/bin/crabbox-browser`. The snap cannot write to hidden directories, so give it a profile and an output file under `$HOME`, not under the workdir or `~/.cache`. A screenshot of the signed-in app, brought back to the laptop:
+`/var/lib/crabbox/browser.env` sets `BROWSER` and `CHROME_BIN` to the wrapper `/usr/local/bin/crabbox-browser`. The snap cannot write to hidden directories, so give it a profile and an output file under `$HOME`, not under the workdir or `~/.cache`. For example, one page saved as a PNG by hand and brought back to the laptop:
 
 ```bash
 crabbox run --id <slug> --no-hydrate --no-sync --download '/home/crabbox/shot.png=shot.png' --shell '

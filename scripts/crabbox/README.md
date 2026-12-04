@@ -50,7 +50,7 @@ scripts/crabbox/demo.sh --video <slug> /admin  # screenshots and a recording of 
 scripts/crabbox/down.sh <slug>                # stop it; everything on the box is lost
 ```
 
-Every box has headless Chromium (`$BROWSER`, about 15 to 17 s more per lease): the skill's "Browser on the box" shows how to screenshot the running app.
+Every box has headless Chromium (`$BROWSER`, about 15 to 17 s more per lease). For screenshots of the app use `demo.sh` above; the skill's "Browser on the box" covers other uses.
 
 Open the app at `http://crabbox-<slug>.tailnet.oxy.tech:3000/dev-login?as=staff`. Run cargo on the box
 only through `cargo.sh`; bare `cargo` rebuilds everything.
@@ -71,7 +71,7 @@ Use the default (`standard`) unless you need something else. One build alone is 
 
 Pick one with `up.sh --size <name>` or `CRABBOX_SIZE=<name>`; `up.sh --sizes` prints this table with when to use
 each. `CRABBOX_SERVER_TYPES="<type> ..."` names exact instance types and wins over both. Each size lists
-a second and third type that `up.sh` falls back to when AWS has no capacity. Prices are Singapore on-demand
+one or two more types that `up.sh` falls back to when AWS has no capacity. Prices are Singapore on-demand
 per hour, plus about $0.03 for the root volume. At most 4 boxes per person (the box `rjust`
 shares counts) and 16 in the account, and a forgotten one removes itself within 4 hours.
 

@@ -71,6 +71,14 @@ check "the standard line names type, vCPUs, memory and price" \
 contains "--sizes lists each size" "$(print_sizes)" "large: c9gd.4xlarge, 16 vCPU, 32 GiB"
 contains "--sizes marks the default" "$(print_sizes)" "about \$0.627 an hour (default)"
 
+# --- a size asked for on a slug that already has a box ------------------------------------------------
+running=$'s1\tm9gd.2xlarge\t2026-12-04T00:00:00+00:00'
+contains "a size with other vCPUs than the running box gets a NOTE" "$(CRABBOX_SIZE=large note_size_not_applied s1 "$running")" "NOTE: s1 already has a box (m9gd.2xlarge, 8 vCPU) and keeps it. The size 'large' (16 vCPU)"
+check "  no NOTE when the box already is that size" "" "$(CRABBOX_SIZE=standard note_size_not_applied s1 "$running")"
+check "  no NOTE on another type with the size's vCPUs" "" "$(CRABBOX_SIZE=large note_size_not_applied s1 $'s1\tm9gd.4xlarge\tx')"
+check "  no NOTE when no size was asked for" "" "$(unset CRABBOX_SIZE; note_size_not_applied s1 "$running")"
+check "  no NOTE when CRABBOX_SERVER_TYPES names the types" "" "$(CRABBOX_SIZE=large CRABBOX_SERVER_TYPES=m9gd.2xlarge note_size_not_applied s1 "$running")"
+
 # --- up.sh, the real one, against the stubs ----------------------------------------------------------
 cd "$here/../.."
 up() { # <up.sh arguments>: the exit code and the lines up.sh and the stubs wrote
