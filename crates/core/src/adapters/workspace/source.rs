@@ -22,6 +22,7 @@ use oxy_config::artifacts::{
     AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments,
     EvalTest, EvalTests, PipelineEntry, SimulationEntry,
 };
+use oxy_config::error::ConfigError;
 use oxy_config::model::Config;
 use oxy_config::revision_reads::{
     ContextGraphSources, RevisionFile, RevisionFileEntry, ServedRevision,
@@ -39,12 +40,12 @@ use oxy_config::workspace_source::{
     WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener, WorkspaceScan, WorkspaceSecretWrites,
     WorkspaceSecrets, WorkspaceSource,
 };
-use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
 use super::builder::WorkspaceBuilder;
 use super::manager::WorkspaceManager;
 use crate::config::{DiskSlot, WorkingCopy, scan};
+use oxy_platform::secrets::config_error;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_platform::secrets::store::SecretsManager;
 
@@ -235,8 +236,10 @@ impl<S: DiskSlot> DiskProbe for WorkspaceManager<S> {
         Some(Arc::new(self.clone().into_working_copy(escalated)))
     }
 
-    async fn try_resolve_file(&self, file_ref: &str) -> Result<String, OxyError> {
-        S::try_resolve_file_in(&self.config_manager, file_ref).await
+    async fn try_resolve_file(&self, file_ref: &str) -> Result<String, ConfigError> {
+        S::try_resolve_file_in(&self.config_manager, file_ref)
+            .await
+            .map_err(config_error)
     }
 }
 
@@ -258,32 +261,44 @@ impl WorkingCopySource for WorkspaceManager<WorkingCopy> {
         self.config_manager.workspace_path()
     }
 
-    async fn resolve_file(&self, file_ref: &str) -> Result<String, OxyError> {
-        self.config_manager.resolve_file(file_ref).await
+    async fn resolve_file(&self, file_ref: &str) -> Result<String, ConfigError> {
+        self.config_manager
+            .resolve_file(file_ref)
+            .await
+            .map_err(config_error)
     }
 
     fn semantics_scan_path(&self) -> PathBuf {
         self.config_manager.semantics_scan_path()
     }
 
-    async fn resolve_state_dir(&self) -> Result<PathBuf, OxyError> {
-        self.config_manager.resolve_state_dir().await
+    async fn resolve_state_dir(&self) -> Result<PathBuf, ConfigError> {
+        self.config_manager
+            .resolve_state_dir()
+            .await
+            .map_err(config_error)
     }
 
-    async fn resolve_test(&self, test_ref: &str) -> Result<TestFileConfig, OxyError> {
-        self.config_manager.resolve_test(test_ref).await
+    async fn resolve_test(&self, test_ref: &str) -> Result<TestFileConfig, ConfigError> {
+        self.config_manager
+            .resolve_test(test_ref)
+            .await
+            .map_err(config_error)
     }
 
-    async fn list_tests(&self) -> Result<Vec<PathBuf>, OxyError> {
-        self.config_manager.list_tests().await
+    async fn list_tests(&self) -> Result<Vec<PathBuf>, ConfigError> {
+        self.config_manager.list_tests().await.map_err(config_error)
     }
 
     fn into_read_only(&self) -> Arc<dyn WorkspaceSource> {
         Arc::new(self.clone().into_read_only())
     }
 
-    async fn get_results_dir(&self) -> Result<PathBuf, OxyError> {
-        self.config_manager.get_results_dir().await
+    async fn get_results_dir(&self) -> Result<PathBuf, ConfigError> {
+        self.config_manager
+            .get_results_dir()
+            .await
+            .map_err(config_error)
     }
 }
 
@@ -318,13 +333,13 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
                 revision_id,
             ),
         }
-        .map_err(OpenWorkspaceError::Config)?;
+        .map_err(|e| OpenWorkspaceError::Config(config_error(e)))?;
         let (secrets, secret_store_error) = open_secrets(request.workspace_id, request.secrets)?;
         let manager = builder
             .with_secrets_manager(secrets)
             .build()
             .await
-            .map_err(OpenWorkspaceError::Build)?;
+            .map_err(|e| OpenWorkspaceError::Build(config_error(e)))?;
         Ok(Box::new(OxyOpenedWorkspace {
             manager,
             secret_store_error,
@@ -346,7 +361,7 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
         } = request;
         let workspace_path = super::resolve_workspace_path(workspace_id)
             .await
-            .map_err(OpenWorkspaceByIdError::WorkingCopyPath)?;
+            .map_err(|e| OpenWorkspaceByIdError::WorkingCopyPath(config_error(e)))?;
         Ok(self
             .open_working_copy(OpenWorkspace {
                 workspace_id,
@@ -372,7 +387,7 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
                 names_detached_head: branch
                     .map(str::trim)
                     .is_some_and(oxy_git::is_detached_label),
-                error,
+                error: config_error(error),
             })
     }
 }
@@ -390,7 +405,7 @@ impl ReadOnlyWorkspaceOpener for OxyWorkspaceOpener {
                 request.on_missing,
             )
             .await
-            .map_err(OpenWorkspaceError::Config)?;
+            .map_err(|e| OpenWorkspaceError::Config(config_error(e)))?;
         let (secrets, store_error) = open_secrets(request.workspace_id, request.secrets)?;
         // The read-only source has no `secret_store_error` to carry it, so the
         // fallback is logged here, as every `open_working_copy` caller logs it:
@@ -407,7 +422,7 @@ impl ReadOnlyWorkspaceOpener for OxyWorkspaceOpener {
             .with_secrets_manager(secrets)
             .build()
             .await
-            .map_err(OpenWorkspaceError::Build)?;
+            .map_err(|e| OpenWorkspaceError::Build(config_error(e)))?;
         Ok(Arc::new(manager))
     }
 }
@@ -417,11 +432,11 @@ impl ReadOnlyWorkspaceOpener for OxyWorkspaceOpener {
 fn open_secrets(
     workspace_id: Uuid,
     secrets: OpenSecrets,
-) -> Result<(SecretsManager, Option<OxyError>), OpenWorkspaceError> {
+) -> Result<(SecretsManager, Option<ConfigError>), OpenWorkspaceError> {
     let (withheld, if_unavailable) = match secrets {
         OpenSecrets::Environment => {
-            let manager =
-                SecretsManager::from_environment().map_err(OpenWorkspaceError::Secrets)?;
+            let manager = SecretsManager::from_environment()
+                .map_err(|e| OpenWorkspaceError::Secrets(config_error(e)))?;
             return Ok((manager, None));
         }
         OpenSecrets::DatabaseWithEnvFallback {
@@ -434,10 +449,13 @@ fn open_secrets(
         if_unavailable,
     ) {
         (Ok(manager), _) => (manager, None),
-        (Err(e), IfStoreUnavailable::Fail) => return Err(OpenWorkspaceError::Secrets(e)),
+        (Err(e), IfStoreUnavailable::Fail) => {
+            return Err(OpenWorkspaceError::Secrets(config_error(e)));
+        }
         (Err(e), IfStoreUnavailable::UseEnvironment) => (
-            SecretsManager::from_environment().map_err(OpenWorkspaceError::Secrets)?,
-            Some(e),
+            SecretsManager::from_environment()
+                .map_err(|e| OpenWorkspaceError::Secrets(config_error(e)))?,
+            Some(config_error(e)),
         ),
     };
     let manager = if withheld.is_empty() {
@@ -451,7 +469,7 @@ fn open_secrets(
 /// A workspace [`OxyWorkspaceOpener`] built.
 struct OxyOpenedWorkspace {
     manager: WorkspaceManager<WorkingCopy>,
-    secret_store_error: Option<OxyError>,
+    secret_store_error: Option<ConfigError>,
 }
 
 impl OpenedWorkspace for OxyOpenedWorkspace {
@@ -463,7 +481,7 @@ impl OpenedWorkspace for OxyOpenedWorkspace {
         Arc::new(self.manager.clone())
     }
 
-    fn secret_store_error(&self) -> Option<&OxyError> {
+    fn secret_store_error(&self) -> Option<&ConfigError> {
         self.secret_store_error.as_ref()
     }
 

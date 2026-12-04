@@ -46,7 +46,9 @@ impl SemanticCache {
     ) -> Result<Option<DatabaseInfo>, OxyError> {
         // The same lookup the old `SemanticManager` made first: an unknown
         // database is an error, not "not synced".
-        self.source.resolve_database(database_ref)?;
+        self.source
+            .resolve_database(database_ref)
+            .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
         match self.load_datasets(database_ref).await {
             Ok(datasets) => Ok(Some(DatabaseInfo {
                 name: database_ref.to_string(),

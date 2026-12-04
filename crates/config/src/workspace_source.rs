@@ -37,13 +37,13 @@ use std::sync::Arc;
 
 use crate::secret_resolver::{SecretResolver, SecretWriter};
 use async_trait::async_trait;
-use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
 use crate::artifacts::{
     AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments,
     EvalTest, EvalTests, PipelineEntry, SimulationEntry,
 };
+use crate::error::ConfigError;
 use crate::model::{Config, Database, Model};
 use crate::revision_reads::{ContextGraphSources, RevisionFile, RevisionFileEntry, ServedRevision};
 use crate::scan_dir::{
@@ -75,14 +75,14 @@ pub trait WorkspaceConfig {
         &self.config().models
     }
 
-    fn resolve_model(&self, model_name: &str) -> Result<&Model, OxyError> {
+    fn resolve_model(&self, model_name: &str) -> Result<&Model, ConfigError> {
         let model = self
             .config()
             .models
             .iter()
             .find(|m| m.name() == model_name)
             .ok_or_else(|| {
-                OxyError::ConfigurationError(format!("Model '{model_name}' not found in config"))
+                ConfigError::Configuration(format!("Model '{model_name}' not found in config"))
             })?;
         Ok(model)
     }
@@ -99,14 +99,14 @@ pub trait WorkspaceConfig {
         self.config().databases.clone()
     }
 
-    fn resolve_database(&self, database_name: &str) -> Result<Database, OxyError> {
+    fn resolve_database(&self, database_name: &str) -> Result<Database, ConfigError> {
         self.config()
             .databases
             .iter()
             .find(|w| w.name == database_name)
             .cloned()
             .ok_or_else(|| {
-                OxyError::ConfigurationError(format!(
+                ConfigError::Configuration(format!(
                     "Database '{database_name}' not found in config"
                 ))
             })
@@ -294,7 +294,7 @@ pub trait DiskProbe: Send + Sync {
     fn working_copy(&self) -> Option<Arc<dyn WorkingCopySource>>;
     /// A workspace file's text, by its workspace-relative reference: refused
     /// with a configuration error on a node that holds no files.
-    async fn try_resolve_file(&self, file_ref: &str) -> Result<String, OxyError>;
+    async fn try_resolve_file(&self, file_ref: &str) -> Result<String, ConfigError>;
 }
 
 /// Secrets, read-only: what the config's `*_var` fields name.
@@ -336,20 +336,20 @@ impl<T> WorkspaceSource for T where
 pub trait WorkingCopySource: WorkspaceSource {
     fn workspace_path(&self) -> &Path;
     /// A workspace file's text, by its workspace-relative reference.
-    async fn resolve_file(&self, file_ref: &str) -> Result<String, OxyError>;
+    async fn resolve_file(&self, file_ref: &str) -> Result<String, ConfigError>;
     fn semantics_scan_path(&self) -> PathBuf;
-    async fn resolve_state_dir(&self) -> Result<PathBuf, OxyError>;
+    async fn resolve_state_dir(&self) -> Result<PathBuf, ConfigError>;
     /// A `.test.yml` file's config, read from the working copy (`oxy test`;
     /// depth G5b, for the eval harness).
-    async fn resolve_test(&self, test_ref: &str) -> Result<TestFileConfig, OxyError>;
+    async fn resolve_test(&self, test_ref: &str) -> Result<TestFileConfig, ConfigError>;
     /// The `.test.yml` files in the working copy (`oxy test`; domain S7-3a,
     /// for the eval harness's listing).
-    async fn list_tests(&self) -> Result<Vec<PathBuf>, OxyError>;
+    async fn list_tests(&self) -> Result<Vec<PathBuf>, ConfigError>;
     /// The same workspace with the requirement dropped (the files are kept).
     fn into_read_only(&self) -> Arc<dyn WorkspaceSource>;
     /// `results/` under the working copy's state dir, created if missing
     /// (domain S7-3b(iii), for the semantic query's Parquet result).
-    async fn get_results_dir(&self) -> Result<PathBuf, OxyError>;
+    async fn get_results_dir(&self) -> Result<PathBuf, ConfigError>;
 }
 
 /// The write side of a workspace's secrets, for the call sites that write
@@ -435,7 +435,7 @@ pub enum OpenWorkspaceByIdError {
     /// The workspace's root working copy could not be resolved (no such
     /// workspace row, or the database could not be reached).
     #[error("{0}")]
-    WorkingCopyPath(OxyError),
+    WorkingCopyPath(ConfigError),
     /// The open failed, as [`WorkspaceOpener::open_working_copy`] would.
     #[error(transparent)]
     Open(#[from] OpenWorkspaceError),
@@ -443,10 +443,10 @@ pub enum OpenWorkspaceByIdError {
 
 impl OpenWorkspaceByIdError {
     /// The error of the step that failed, unchanged.
-    pub fn into_oxy_error(self) -> OxyError {
+    pub fn into_config_error(self) -> ConfigError {
         match self {
             OpenWorkspaceByIdError::WorkingCopyPath(e) => e,
-            OpenWorkspaceByIdError::Open(e) => e.into_oxy_error(),
+            OpenWorkspaceByIdError::Open(e) => e.into_config_error(),
         }
     }
 }
@@ -470,20 +470,20 @@ pub struct OpenReadOnly<'a> {
 pub enum OpenWorkspaceError {
     /// The config could not be read or used.
     #[error("{0}")]
-    Config(OxyError),
+    Config(ConfigError),
     /// The database secret store could not be built, under
     /// [`IfStoreUnavailable::Fail`], or the environment store either.
     #[error("{0}")]
-    Secrets(OxyError),
+    Secrets(ConfigError),
     /// The manager could not be assembled.
     #[error("{0}")]
-    Build(OxyError),
+    Build(ConfigError),
 }
 
 impl OpenWorkspaceError {
     /// The error of the step that failed, unchanged, for a caller that
     /// answers every step the same way.
-    pub fn into_oxy_error(self) -> OxyError {
+    pub fn into_config_error(self) -> ConfigError {
         match self {
             OpenWorkspaceError::Config(e)
             | OpenWorkspaceError::Secrets(e)
@@ -500,7 +500,7 @@ pub trait OpenedWorkspace: Send + Sync {
     fn secret_writes(&self) -> Arc<dyn WorkspaceSecretWrites>;
     /// Why the database secret store was not used, when
     /// [`IfStoreUnavailable::UseEnvironment`] fell back to the environment.
-    fn secret_store_error(&self) -> Option<&OxyError>;
+    fn secret_store_error(&self) -> Option<&ConfigError>;
     /// Insert the opener's own manager types into a request's extensions,
     /// where the request extractors read them by type. This is the
     /// request-extension lookup-by-type pattern; replacing it is a follow-up
@@ -529,7 +529,7 @@ pub struct WorkingCopyPathError {
     /// refusal is a conflict with the working copy's state (it moved since the
     /// caller read it), not a malformed request.
     pub names_detached_head: bool,
-    pub error: OxyError,
+    pub error: ConfigError,
 }
 
 /// Opens a workspace read-only: the opener a fleet surface holds (domain

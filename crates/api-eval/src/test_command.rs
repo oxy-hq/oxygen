@@ -103,7 +103,7 @@ pub async fn handle_test_command(
         })
         .await
         .map_err(|e| match e {
-            OpenWorkspaceError::Config(e) => e,
+            OpenWorkspaceError::Config(e) => OxyError::from_kind(e.kind(), e.to_string()),
             OpenWorkspaceError::Secrets(e) | OpenWorkspaceError::Build(e) => {
                 OxyError::from(anyhow::anyhow!("Failed to create project: {e}"))
             }
@@ -186,7 +186,10 @@ async fn resolve_test_files(
     file: Option<&str>,
 ) -> Result<Vec<PathBuf>, OxyError> {
     let Some(file) = file else {
-        let test_files = workspace_manager.list_tests().await?;
+        let test_files = workspace_manager
+            .list_tests()
+            .await
+            .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
         if test_files.is_empty() {
             return Err(OxyError::ConfigurationError(
                 "No .test.yml files found in the project".to_string(),
@@ -216,7 +219,8 @@ async fn resolve_case_index(
 ) -> Result<Option<usize>, OxyError> {
     let test_config = workspace_manager
         .resolve_test(&file_path.to_string_lossy())
-        .await?;
+        .await
+        .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
 
     if let Ok(idx) = case_str.parse::<usize>() {
         if idx >= test_config.cases.len() {

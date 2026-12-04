@@ -21,7 +21,7 @@ use oxy_workspace_request::workspace_manager::{
 fn only_a_well_formed_label_is_a_conflict() {
     let refusal = |names_detached_head| WorkingCopyPathError {
         names_detached_head,
-        error: oxy_shared::errors::OxyError::RuntimeError("refused".into()),
+        error: oxy_config::error::ConfigError::Runtime("refused".into()),
     };
     assert_eq!(
         unresolved_branch_status(&refusal(true)),

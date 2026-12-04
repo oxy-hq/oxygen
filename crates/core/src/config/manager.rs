@@ -251,6 +251,7 @@ impl<S> ConfigManager<S> {
 
     pub fn resolve_model(&self, model_name: &str) -> Result<&Model, OxyError> {
         WorkspaceConfig::resolve_model(self, model_name)
+            .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))
     }
 
     pub fn default_model(&self) -> Option<&str> {
@@ -267,6 +268,7 @@ impl<S> ConfigManager<S> {
 
     pub fn resolve_database(&self, database_name: &str) -> Result<Database, OxyError> {
         WorkspaceConfig::resolve_database(self, database_name)
+            .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))
     }
 
     pub fn default_database_ref(&self) -> Option<&String> {

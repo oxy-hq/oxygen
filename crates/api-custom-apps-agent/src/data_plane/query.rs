@@ -188,7 +188,7 @@ pub async fn run_query(
             let config = proj_ctx.source();
             let literal = match config.resolve_database(db_name) {
                 Ok(database) => state.workspaces.string_literal(&database.database_type),
-                Err(OxyError::ConfigurationError(msg)) => {
+                Err(oxy_config::ConfigError::Configuration(msg)) => {
                     return err(StatusCode::BAD_REQUEST, msg);
                 }
                 Err(e) => {

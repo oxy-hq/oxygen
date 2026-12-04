@@ -129,7 +129,9 @@ pub fn select_databases(
     let (db_filter, schema_tables) = filter.into_filter();
     match db_filter {
         Some(name) => {
-            let database = config.resolve_database(&name)?;
+            let database = config
+                .resolve_database(&name)
+                .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?;
             if schema_tables.is_empty() {
                 Ok(vec![database])
             } else {

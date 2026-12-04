@@ -42,12 +42,11 @@ async fn resolve_eval_inputs(
 
     let test_config = match test {
         Some(test) => test,
-        None => {
-            execution_context
-                .workspace
-                .resolve_test(&target_ref)
-                .await?
-        }
+        None => execution_context
+            .workspace
+            .resolve_test(&target_ref)
+            .await
+            .map_err(|e| OxyError::from_kind(e.kind(), e.to_string()))?,
     };
     test_config
         .validate_grading()

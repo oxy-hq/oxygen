@@ -510,7 +510,7 @@ mod tests {
                 .expect("lock")
                 .push((request.revision_id, request.secrets));
             Err(OpenWorkspaceError::Secrets(
-                oxy_shared::errors::OxyError::RuntimeError("store down".into()),
+                oxy_config::error::ConfigError::Runtime("store down".into()),
             ))
         }
     }

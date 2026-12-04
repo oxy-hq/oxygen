@@ -68,5 +68,8 @@ pub async fn open_workspace(
             },
         })
         .await
-        .map_err(|e| e.into_oxy_error())
+        .map_err(|e| {
+            let e = e.into_config_error();
+            OxyError::from_kind(e.kind(), e.to_string())
+        })
 }
