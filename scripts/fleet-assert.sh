@@ -723,43 +723,19 @@ role_for_tpl() { # tpl -> prints the catalog role, or "unknown"
   printf 'unknown'
 }
 
-# The catalog role is what the route DECLARES. The role that actually applies to
-# a given request can be higher, and one rule raises it: a non-empty `branch`
-# query parameter promotes FleetOk to IdeOnly, because serving a named branch
-# means reading a working copy parked on it. See `escalate_for_branch` in
-# crates/server/src/role_middleware.rs — this mirrors it exactly, including
-# that an already-IdeOnly route is unaffected and that `branch=` with an empty
-# value does NOT escalate.
+# The role that governs a request is the one its catalog route DECLARES, and
+# nothing in the request raises it. A `?branch=` query parameter used to
+# promote FleetOk to IdeOnly here, mirroring `escalate_for_branch` in
+# crates/server/src/role_middleware.rs. The factory retirement (#4006) deleted
+# that function: `enforce_role` now classifies the method and path only, and a
+# `?branch=` request is served from the compiled revision on the pod it lands
+# on ("`?branch=` escalates nothing" in that file).
 #
-# Without this the harness read `/databases?branch=main` as FleetOk, expected it
-# to answer with the ide down, saw the 502 the product correctly returns, and
-# called it a failure. Reporting correct behaviour as a fault is the one thing a
-# harness must never do — it is worse than missing the bug, because it teaches
-# people that red means nothing.
+# The stale rule also hid cases. It printed `IdeOnly`, but the catalog spells
+# its roles `fleet-ok` / `ide-only`, so a promoted GET matched neither replay
+# loop in steps 12 and 13 and was never replayed with the ide down.
 effective_role() { # tpl concrete_path -> the role that governs THIS request
-  local role; role="$(role_for_tpl "$1")"
-  [ "$role" = "IdeOnly" ] && { printf 'IdeOnly'; return; }
-  # Where `branch` names what the request acts on — a preview, the branch to
-  # compile — it is not a working copy to read and raises nothing. Mirrors
-  # `branch_names_a_resource` in the same file as `escalate_for_branch`.
-  case "$1" in
-    "/api/{workspace_id}/previews"|"/api/{workspace_id}/previews/refresh"|\
-    "/api/{workspace_id}/previews/checks"|"/api/{workspace_id}/previews/runs"|\
-    "/api/{workspace_id}/compile/staging")
-      printf '%s' "$role"; return ;;
-  esac
-  case "$2" in
-    *\?*)
-      local q="${2#*\?}" pair
-      local IFS='&'
-      for pair in $q; do
-        case "$pair" in
-          branch=?*) printf 'IdeOnly'; return ;;
-        esac
-      done
-      ;;
-  esac
-  printf '%s' "$role"
+  role_for_tpl "$1"
 }
 # (role|concrete_url_path) for every GET case actually run — the kill-ide /
 # restart-ide phases replay THESE (real, parameter-filled paths), not the
@@ -1262,18 +1238,13 @@ addb Now "compile-post"      POST "/api/${WS}/compile"                 status '{
 add Now  "compile-staging-status" GET "/api/${WS}/compile/staging/status?git_sha=0000000000000000000000000000000000000000" body "/api/{workspace_id}/compile/staging/status"
 add Now  "databases-schema-local" GET "/api/${WS}/databases/local/schema" workspace_local "/api/{workspace_id}/databases/{database_name}/schema"
 
-# The SAME two routes with a branch, which is the shape the SQL IDE actually
-# sends. `escalate_for_branch` promotes them to IdeOnly, the replica self-proxies
-# to the ide, and they SUCCEED — real schema, real rows. Without these cases the
-# suite only ever saw the refusal and read like the SQL IDE is broken on a
-# replica, when in fact the surface a user drives works end to end and only the
-# branchless call (the launcher's shape) refuses. Two behaviours, one route;
-# asserting one and not the other is how this branch produced three findings it
-# later had to withdraw.
-#
-# `status` compare, not body: these travel a proxy hop and return live warehouse
-# data, so ide and replica agree on the outcome, not byte-for-byte on it.
-add Now  "databases-schema-local-branch" GET "/api/${WS}/databases/local/schema?branch=main" status "/api/{workspace_id}/databases/{database_name}/schema"
+# The SAME two routes with a branch, which is the shape the SQL client sends.
+# Since the factory retirement (#4006) a `?branch=` escalates nothing: the
+# replica does not relay it to the ide, it serves it here from the compiled
+# revision, so a workspace-local dataset refuses exactly as the branchless call
+# does. These twins assert that the branch changes nothing. They used to expect
+# a relayed 2xx, through the `escalate_for_branch` rule that #4006 deleted.
+add Now  "databases-schema-local-branch" GET "/api/${WS}/databases/local/schema?branch=main" workspace_local "/api/{workspace_id}/databases/{database_name}/schema"
 # ^ NOT a defect: "local" is DuckDB with `dataset: .db/` — a path INSIDE the
 # workspace working copy — and no `s3_mirror` is configured on this fixture,
 # so a stateless replica genuinely cannot serve it and must refuse. ide=200
@@ -1402,12 +1373,11 @@ fi
 # body (data.rs:198-206) — `workspace_local_named`.
 PROBE_SQL_B64=$(pathb64_std "probe.sql")
 addb Fixture "sql-query" POST "/api/${WS}/sql/query" workspace_local_named '{"sql":"SELECT 1 AS probe","database":"local"}' "/api/{workspace_id}/sql/query"
-# The branch-carrying twin — what the SQL IDE sends on every Run. Verified by
-# hand before adding: this returns the five real customer rows through the proxy
-# while the branchless call above refuses. It replaces a browser flow that spent
-# roughly $4 and 1.3M tokens per attempt driving four LLM-chosen UI steps to
-# assert the same fact less reliably.
-addb Fixture "sql-query-branch" POST "/api/${WS}/sql/query?branch=main" status '{"sql":"SELECT * FROM customer LIMIT 5","database":"local"}' "/api/{workspace_id}/sql/query"
+# The branch-carrying twin, what the SQL client sends on every Run. It refuses
+# on a replica like the branchless call above: a `?branch=` is not relayed to
+# the ide since #4006 (see `effective_role`). It used to expect the rows back
+# through the relay.
+addb Fixture "sql-query-branch" POST "/api/${WS}/sql/query?branch=main" workspace_local_named '{"sql":"SELECT * FROM customer LIMIT 5","database":"local"}' "/api/{workspace_id}/sql/query"
 addb Fixture "sql-file" POST "/api/${WS}/sql/${PROBE_SQL_B64}" workspace_local_named '{"sql":"SELECT 1 AS probe","database":"local"}' "/api/{workspace_id}/sql/{pathb64}"
 
 # ── Fixture bucket: database inspect family — workspace-local "local" dataset
