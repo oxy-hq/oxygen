@@ -7659,7 +7659,7 @@ metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/custom-apps/src/bundles/bundle_cache.rs"
+path = "crates/api-custom-apps/src/serve/bundle_cache.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 675.0

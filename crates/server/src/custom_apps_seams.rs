@@ -467,6 +467,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                     deps.shutdown.clone(),
                     Arc::new(oxy_platform::ProcessPlatformDb),
                     custom_apps_usage_sink(),
+                    oxy_telemetry::sentry_filter::custom_app_hub(),
                 ))
             },
         },

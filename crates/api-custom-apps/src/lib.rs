@@ -127,7 +127,6 @@ pub use oxy_app_core::agent_body as custom_apps_agent_body;
 pub use oxy_custom_apps::asset_manifest as custom_apps_asset_manifest;
 pub use oxy_custom_apps::build_state as custom_apps_build_state;
 pub use oxy_custom_apps::build_store as custom_apps_build_store;
-pub use oxy_custom_apps::bundle_cache as custom_apps_bundle_cache;
 pub use oxy_custom_apps::cache as custom_apps_cache;
 pub use oxy_custom_apps::call_trace as custom_apps_call_trace;
 pub use oxy_custom_apps::call_trace_store as custom_apps_call_trace_store;
@@ -144,6 +143,7 @@ pub use oxy_custom_apps::sync as custom_apps_sync;
 pub use oxy_custom_apps::tracking as custom_apps_tracking;
 pub use oxy_custom_apps::updates as custom_apps_updates;
 pub use oxy_custom_apps::usage_airhouse as custom_apps_usage_airhouse;
+pub use serve::bundle_cache as custom_apps_bundle_cache;
 /// The usage rows' bounded queue (`oxy_custom_apps::usage_queue`), with its
 /// test flush hook over this process's platform database.
 pub mod custom_apps_usage_queue {

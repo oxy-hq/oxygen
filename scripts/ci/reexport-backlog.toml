@@ -241,7 +241,6 @@ allowed = [
   "oxy-api-custom-apps <- oxy_custom_apps::asset_manifest as custom_apps_asset_manifest",
   "oxy-api-custom-apps <- oxy_custom_apps::build_state as custom_apps_build_state",
   "oxy-api-custom-apps <- oxy_custom_apps::build_store as custom_apps_build_store",
-  "oxy-api-custom-apps <- oxy_custom_apps::bundle_cache as custom_apps_bundle_cache",
   "oxy-api-custom-apps <- oxy_custom_apps::cache as custom_apps_cache",
   "oxy-api-custom-apps <- oxy_custom_apps::call_trace as custom_apps_call_trace",
   "oxy-api-custom-apps <- oxy_custom_apps::call_trace_store as custom_apps_call_trace_store",

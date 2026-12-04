@@ -248,7 +248,6 @@ allowed = [
   "oxy-app-core -> oxy-git",                    # S2
   "oxy-app-core -> oxy-observability",          # S2
   "oxy-app-core -> oxy-platform",               # S2
-  "oxy-custom-apps -> oxy-telemetry",           # CA
   "oxy-previews -> airhouse",                   # D
   "oxy-workspace-runtime -> agentic-connector", # S3
   "oxy-workspace-runtime -> agentic-runtime",   # S3

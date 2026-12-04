@@ -72,6 +72,7 @@ pub mod app_lifecycle;
 /// A person's light/dark mode, which Oxygen and every app follow.
 pub mod appearance;
 pub mod beacon;
+pub mod bundle_cache;
 pub mod client;
 pub mod custom_apps_activity;
 pub mod custom_apps_debug;

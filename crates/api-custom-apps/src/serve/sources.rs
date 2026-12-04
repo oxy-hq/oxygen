@@ -332,42 +332,36 @@ pub(crate) async fn serve_from_s3_build(
 
     // Try the requested object; on a miss, a navigation falls back to the
     // SPA shell (`index.html`).
-    let (rel_used, bytes) = match oxy_custom_apps::bundle_cache::get_or_fetch(
-        app_id,
-        &build.build_id,
-        &requested,
-    )
-    .await
-    {
-        Ok(Some(b)) => (requested.clone(), b),
-        // Only a navigation gets the SPA shell. An asset XHR for a
-        // missing file must get a real 404 rather than an opaque 200
-        // carrying HTML.
-        //
-        // There is no `<path>.html` / `<path>/index.html` ladder before
-        // the root shell, so a multi-page static export (Next.js
-        // `trailingSlash: false`, Astro) resolves `/about` to the shell,
-        // not `about.html`. Deliberate: this is the hot navigation path,
-        // and the extra rungs would add two store round-trips per cold
-        // client route.
-        Ok(None) if !wants_html(headers) => return no_store_404(),
-        Ok(None) => {
-            match oxy_custom_apps::bundle_cache::get_or_fetch(app_id, &build.build_id, "index.html")
-                .await
-            {
-                Ok(Some(b)) => ("index.html".to_string(), b),
-                Ok(None) => return no_store_404(),
-                Err(e) => {
-                    tracing::error!("app {app_id}: S3 read index.html failed: {e}");
-                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    let (rel_used, bytes) =
+        match super::bundle_cache::get_or_fetch(app_id, &build.build_id, &requested).await {
+            Ok(Some(b)) => (requested.clone(), b),
+            // Only a navigation gets the SPA shell. An asset XHR for a
+            // missing file must get a real 404 rather than an opaque 200
+            // carrying HTML.
+            //
+            // There is no `<path>.html` / `<path>/index.html` ladder before
+            // the root shell, so a multi-page static export (Next.js
+            // `trailingSlash: false`, Astro) resolves `/about` to the shell,
+            // not `about.html`. Deliberate: this is the hot navigation path,
+            // and the extra rungs would add two store round-trips per cold
+            // client route.
+            Ok(None) if !wants_html(headers) => return no_store_404(),
+            Ok(None) => {
+                match super::bundle_cache::get_or_fetch(app_id, &build.build_id, "index.html").await
+                {
+                    Ok(Some(b)) => ("index.html".to_string(), b),
+                    Ok(None) => return no_store_404(),
+                    Err(e) => {
+                        tracing::error!("app {app_id}: S3 read index.html failed: {e}");
+                        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                    }
                 }
             }
-        }
-        Err(e) => {
-            tracing::error!("app {app_id}: S3 read {requested} failed: {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
+            Err(e) => {
+                tracing::error!("app {app_id}: S3 read {requested} failed: {e}");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        };
 
     let resolved_path = StdPath::new(&rel_used);
     let mime = guess_content_type(resolved_path);
@@ -621,15 +615,12 @@ fn negotiated_body(rendered: &RenderedHtml, headers: &HeaderMap) -> (Bytes, Opti
 /// every caller degrades to "no preload hints, no precache list" rather than
 /// failing. That is the whole compatibility story for older builds.
 async fn load_asset_manifest(app_id: Uuid, build_id: &str) -> Option<AssetManifest> {
-    let bytes = oxy_custom_apps::bundle_cache::get_or_fetch(
-        app_id,
-        build_id,
-        asset_manifest::ASSET_MANIFEST_PATH,
-    )
-    .await
-    .inspect_err(|e| tracing::warn!("app {app_id}: asset manifest read failed: {e}"))
-    .ok()
-    .flatten()?;
+    let bytes =
+        super::bundle_cache::get_or_fetch(app_id, build_id, asset_manifest::ASSET_MANIFEST_PATH)
+            .await
+            .inspect_err(|e| tracing::warn!("app {app_id}: asset manifest read failed: {e}"))
+            .ok()
+            .flatten()?;
     serde_json::from_slice::<AssetManifest>(&bytes)
         .inspect_err(|e| tracing::warn!("app {app_id}: asset manifest is unreadable: {e}"))
         .ok()
@@ -659,7 +650,7 @@ async fn try_precompressed(
         return None;
     }
     let br_path = format!("{requested}{}", precompress::PRECOMPRESSED_SUFFIX);
-    match oxy_custom_apps::bundle_cache::get_or_fetch(app_id, build_id, &br_path).await {
+    match super::bundle_cache::get_or_fetch(app_id, build_id, &br_path).await {
         Ok(Some(br_bytes)) => {
             // A `.br` hit means the identity object exists, so no SPA
             // fallback is possible here: the resolved path IS the request.

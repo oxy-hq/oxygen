@@ -1,5 +1,9 @@
 //! In-memory LRU over custom-app bundle objects.
 //!
+//! In this surface since domain CA11 (it was `oxy_custom_apps::bundle_cache`):
+//! only the serve path and the publish read it, and it records its metrics,
+//! which the domain may not.
+//!
 //! The serve path resolves `(app_id, build_id, rel_path)` to bytes; this
 //! cache absorbs hot reads so S3 is hit only on a miss. Keyed by
 //! `"<app_id>/<build_id>/<rel_path>"` — because `build_id` is part of the
@@ -49,7 +53,7 @@ use lru::LruCache;
 use parking_lot::Mutex;
 use uuid::Uuid;
 
-use crate::build_store::{self, BuildStoreError};
+use oxy_custom_apps::build_store::{self, BuildStoreError};
 
 /// Entry cap for cached **bytes**. Retained alongside the byte budget below;
 /// whichever binds first wins.

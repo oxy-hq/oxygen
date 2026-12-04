@@ -140,8 +140,8 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_BUNDLE_CACHE_MAX_MB",
-        "crates/custom-apps/src/bundles/bundle_cache.rs",
-        "custom-apps domain setting; migrate into oxy-custom-apps' own config",
+        "crates/api-custom-apps/src/serve/bundle_cache.rs",
+        "the custom-app serve path's cache budget (in the surface since domain CA11); migrate into its config when next touched",
     ),
     (
         "OXY_CAMERAS_AIRHOUSE_CONNECT_TIMEOUT_SECS",

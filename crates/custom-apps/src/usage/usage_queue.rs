@@ -288,12 +288,15 @@ macro_rules! insert_all {
 /// stayed empty for a whole HTTP drain window after the shutdown signal (see
 /// the module docs), so it can be registered as a shutdown hook.
 ///
-/// Bound to a tagged custom-app hub: the rows carry viewer emails and
-/// tenant-authored payloads, and there is no request hub to inherit.
+/// Bound to `hub`, a tagged custom-app hub the host mints
+/// (`oxy_telemetry::sentry_filter::custom_app_hub`, domain CA11): the rows
+/// carry viewer emails and tenant-authored payloads, and there is no request
+/// hub to inherit.
 pub fn spawn_usage_drain(
     shutdown: CancellationToken,
     pdb: PlatformDatabase,
     sink: Arc<dyn UsageSink>,
+    hub: Arc<sentry::Hub>,
 ) -> JoinHandle<()> {
     tokio::spawn(
         async move {
@@ -330,7 +333,7 @@ pub fn spawn_usage_drain(
             }
             report.emit(true);
         }
-        .bind_hub(oxy_telemetry::sentry_filter::custom_app_hub()),
+        .bind_hub(hub),
     )
 }
 

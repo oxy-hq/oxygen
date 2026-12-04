@@ -30,9 +30,10 @@
 //!   call over it, and the admission rules for a sandbox agent token.
 //! - `storage`: the per-app S3 silo behind `ctx.storage` (quota, metering,
 //!   retention, the sweeper).
-//! - `build_store`, `bundle_cache`, `precompress`, `asset_manifest`: where a
-//!   published build's files live, the byte cache in front of them, their
-//!   build-time brotli copies and the manifest the service worker reads.
+//! - `build_store`, `precompress`, `asset_manifest`: where a published build's
+//!   files live, their build-time brotli copies and the manifest the service
+//!   worker reads. The byte cache in front of them is `oxy-api-custom-apps`'
+//!   (`serve::bundle_cache`) since domain CA11.
 //! - `manifest`, `source`, `sync`: `oxy-app.json`, where an app's source lives,
 //!   and the channel a request reads it from.
 //! - `sandbox_instance`: which instance of a sandbox a log line belongs to. The
@@ -80,8 +81,8 @@ pub mod planes;
 pub mod usage;
 
 pub use self::bundles::{
-    asset_manifest, build_provenance, build_store, bundle_cache, bundle_validation,
-    function_schema, precompress, publish_attempts, updates,
+    asset_manifest, build_provenance, build_store, bundle_validation, function_schema, precompress,
+    publish_attempts, updates,
 };
 pub use self::core::{
     agent, agent_built, app_check, app_migrations, app_names, app_templates, auth, authenticate,

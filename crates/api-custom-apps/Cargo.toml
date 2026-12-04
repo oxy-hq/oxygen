@@ -54,6 +54,8 @@ entity = { workspace = true }
 
 axum = { workspace = true }
 lru = { workspace = true }
+# `serve::bundle_cache`'s cached bytes (domain CA11, out of `oxy-custom-apps`).
+bytes = { workspace = true }
 parking_lot = { workspace = true }
 chrono = { workspace = true }
 sea-orm = { workspace = true }

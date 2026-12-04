@@ -30,7 +30,6 @@ oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing voc
 oxy-authz = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
-oxy-telemetry = { workspace = true }
 
 async-trait = { workspace = true }
 aws-config = { workspace = true, features = ["behavior-version-latest"] }
@@ -56,8 +55,6 @@ hmac = { workspace = true }
 http = { workspace = true }
 # The custom-domain TXT lookup's client (`custom_domains::dns`).
 reqwest = { workspace = true, features = ["json"] }
-lru = { workspace = true }
-parking_lot = { workspace = true }
 rayon = { workspace = true }
 sea-orm = { workspace = true }
 sentry = { workspace = true }
@@ -76,6 +73,9 @@ uuid = { workspace = true, features = ["v5"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `automation_run`'s Sentry class pin reads the filter (domain CA11: the crate
+# itself no longer records metrics or mints hubs; the surface and the host do).
+oxy-telemetry = { workspace = true }
 # Tests only (domain CA4): the change-capture settings' names the provenance
 # test pins against the store's (`oxy_oltp::platform`).
 oxy-oltp = { workspace = true }

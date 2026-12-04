@@ -17,7 +17,6 @@
 pub mod asset_manifest;
 pub mod build_provenance;
 pub mod build_store;
-pub mod bundle_cache;
 pub mod bundle_validation;
 pub mod function_schema;
 pub mod precompress;
