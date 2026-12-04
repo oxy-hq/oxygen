@@ -306,14 +306,13 @@ use oxy_metric_monitoring::metric_tree_baseline::BASELINE_TIMEOUT;
 
 // The domain half — request/response shapes, the baseline reads and notes,
 // the unvalued diff — lives in `oxy-metric-monitoring` (lowered with the
-// projection); re-exported so every `metric_tree::` path holds.
-pub use oxy_metric_monitoring::metric_tree_scenario::{
-    BaselineInstance, BaselineReads, BaselineRequest, BaselineResponse, DistributionRequest,
-    DrillRequest, DrillResponse, ExplainConfigOverride, ExplainRequest, OPPORTUNITY_MIN_SUPPORT,
-    OpportunityInstance, OpportunityRequest, OpportunityResponse, PredictChange, PredictRequest,
-    TimeDimensionsResponse, UnvaluedNode, UnvaluedReason, baseline_failure, baseline_note,
-    baseline_reads, classify_unvalued, count_measure_id, derive_baseline_period, explain_config,
-    predict_dialect, reject_lever_conflicts, target_supports_rate_basis, time_dimensions_of,
+// projection); imported here for this module's own use, not re-exported.
+use oxy_metric_monitoring::metric_tree_scenario::{
+    BaselineReads, BaselineRequest, BaselineResponse, DistributionRequest, DrillRequest,
+    DrillResponse, ExplainRequest, OPPORTUNITY_MIN_SUPPORT, OpportunityRequest,
+    OpportunityResponse, PredictRequest, TimeDimensionsResponse, baseline_note, baseline_reads,
+    classify_unvalued, count_measure_id, derive_baseline_period, explain_config, predict_dialect,
+    reject_lever_conflicts, target_supports_rate_basis, time_dimensions_of,
 };
 
 /// Resolve a [`BaselineRequest`]'s optional instance into the engine scope.

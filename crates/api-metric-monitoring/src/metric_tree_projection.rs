@@ -29,13 +29,10 @@ use crate::metric_exec::{
 // seasonality, the per-view read and the fit. The executor factory and the
 // instance-scope rule it is handed come from `crate::metric_exec`, over the
 // metric-executor port (domain S3-2).
-// All re-exported so every `metric_tree_projection::` path holds.
+// Imported here for this module's own use, not re-exported.
 pub use crate::metric_exec::MetricTreeError;
-pub use oxy_metric_monitoring::metric_tree_projection::{
-    ForecastPoint, HistoryPoint, MAX_PROJECTION_HORIZON, MeasureProjection, ProjectionRefusal,
-    ProjectionRequest, ProjectionResponse, parse_series,
-};
-pub use oxy_metric_monitoring::metric_tree_projection_run::{ProjectionOutcome, run_projection};
+use oxy_metric_monitoring::metric_tree_projection::{ProjectionRequest, ProjectionResponse};
+use oxy_metric_monitoring::metric_tree_projection_run::run_projection;
 
 /// The projection's error in this surface's currency, which answers it
 /// through `MetricTreeError`'s `IntoResponse`: an unknown lever or instance is
