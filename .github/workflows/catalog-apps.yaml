@@ -23,6 +23,9 @@ name: Catalog apps
 on:
   pull_request:
     paths: ["catalog-apps/**", ".github/workflows/catalog-apps.yaml"]
+    # `ready_for_review` because `check` skips a draft: without it, a pull
+    # request that leaves draft keeps the skipped check until its next push.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     paths: ["catalog-apps/**"]
