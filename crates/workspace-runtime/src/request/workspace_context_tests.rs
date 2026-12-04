@@ -87,6 +87,7 @@ fn every_context_middleware_publishes_both_managers() {
         ".insert(PublishedManager(read_only))",
         "publish_read_only(",
         "publish_working_copy(",
+        "publish_secret_writes(",
     ] {
         assert!(
             publish.contains(needle),
@@ -159,7 +160,21 @@ async fn publish_manager_resolves_both_extractor_families() {
             .expect("a process that owns its files publishes the working-copy port value");
     assert_eq!(working_copy.0.workspace_id(), workspace_id);
 
+    // The secret write port (domain S7-3b(v)) goes out on both pods: writing a
+    // secret needs no files.
+    let writer = port::WorkspaceSecretWriter::from_request_parts(&mut ide, &())
+        .await
+        .ok()
+        .expect("the secret write port is published with the read-only source");
+    assert_eq!(writer.workspace_id, workspace_id);
+
     let mut replica = parts(false);
+    assert!(
+        port::WorkspaceSecretWriter::from_request_parts(&mut replica, &())
+            .await
+            .is_ok(),
+        "a diskless replica still publishes the secret write port"
+    );
     assert!(
         WorkspaceManagerReadOnly::from_request_parts(&mut replica, &())
             .await

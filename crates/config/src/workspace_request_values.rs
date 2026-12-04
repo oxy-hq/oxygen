@@ -13,13 +13,16 @@
 
 use std::sync::Arc;
 
-use crate::workspace_source::{WorkingCopySource, WorkspaceSource};
+use crate::workspace_source::{WorkingCopySource, WorkspaceSecretWrites, WorkspaceSource};
 
 #[derive(Clone)]
 struct ReadOnlyKey(Arc<dyn WorkspaceSource>);
 
 #[derive(Clone)]
 struct WorkingCopyKey(Arc<dyn WorkingCopySource>);
+
+#[derive(Clone)]
+struct SecretWritesKey(Arc<dyn WorkspaceSecretWrites>);
 
 /// Publish the read-only source: every request a workspace middleware
 /// resolves gets one.
@@ -41,4 +44,19 @@ pub fn read_only(extensions: &http::Extensions) -> Option<Arc<dyn WorkspaceSourc
 /// The working copy a publisher left, if any.
 pub fn working_copy(extensions: &http::Extensions) -> Option<Arc<dyn WorkingCopySource>> {
     extensions.get::<WorkingCopyKey>().map(|key| key.0.clone())
+}
+
+/// Publish the workspace's secret write port (domain S7-3b(v)): beside the
+/// read-only source on every request, because writing a secret needs no
+/// files, and the source itself hands out only the read side.
+pub fn publish_secret_writes(
+    extensions: &mut http::Extensions,
+    writes: Arc<dyn WorkspaceSecretWrites>,
+) {
+    extensions.insert(SecretWritesKey(writes));
+}
+
+/// The secret write port a publisher left, if any.
+pub fn secret_writes(extensions: &http::Extensions) -> Option<Arc<dyn WorkspaceSecretWrites>> {
+    extensions.get::<SecretWritesKey>().map(|key| key.0.clone())
 }

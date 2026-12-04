@@ -21,7 +21,6 @@ contracts-authz = { workspace = true }       # EffectiveWorkspaceRole
 oxy-app-core = { workspace = true }      # AppState, RequestActor
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl, OxyError
-oxy = { workspace = true }               # SecretManagerService, the sync loader and render
 oxy-config = { workspace = true }        # the config model, and the inspector's quoting rules
 # The connector the workspace SQL port returns, and the rows it answers with
 # (the schema inspector, domain S7 F8).
@@ -59,6 +58,8 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only: `#[path]`-included oxy-server `workspace_ports.rs` names oxy's opener.
+oxy = { workspace = true }
 # The sync render test (`tests/integration/sync_render.rs`) renders BigQuery
 # in process, which needs a crypto provider installed.
 rustls = { workspace = true, features = ["aws_lc_rs"] }

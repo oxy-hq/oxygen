@@ -63,6 +63,10 @@ struct PublishedManager<C>(WorkspaceManager<C>);
 /// resolve on every request until the surfaces have moved (S7-3b) and S7-5
 /// drops the concrete half; one published without the other would 503 every
 /// handler still on the other family.
+///
+/// The secret write port (`publish_secret_writes`, domain S7-3b(v)) goes out
+/// beside the read-only source on every request, for the handlers that store a
+/// secret (`oxy_workspace_request::workspace_manager::WorkspaceSecretWriter`).
 pub fn publish_manager(
     extensions: &mut http::Extensions,
     manager: WorkspaceManager<WorkingCopy>,
@@ -70,6 +74,10 @@ pub fn publish_manager(
 ) {
     let read_only: WorkspaceManager<ReadOnly> = manager.clone().into_read_only();
     oxy_config::workspace_request_values::publish_read_only(
+        extensions,
+        Arc::new(read_only.clone()),
+    );
+    oxy_config::workspace_request_values::publish_secret_writes(
         extensions,
         Arc::new(read_only.clone()),
     );

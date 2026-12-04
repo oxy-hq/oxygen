@@ -29,7 +29,6 @@ oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
 # ring, the same crate the other surfaces ask.
 oxy-server-authz = { workspace = true }
 oxy-authz = { workspace = true }
-oxy = { workspace = true }
 # The run-output vocabulary (events, outputs, content blocks, the renderer), down
 # from `oxy` in domain S7.
 oxy-exec-types = { workspace = true }
@@ -45,10 +44,8 @@ agentic-core = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
 entity = { workspace = true }
-arrow = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }
-parquet = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -65,6 +62,8 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only: `#[path]`-included oxy-server `workspace_ports.rs` names oxy's opener.
+oxy = { workspace = true }
 # `crates/server/src/surface_contexts/threads.rs`, `#[path]`-included by the
 # integration group: the real requester-context adapter over the workspace
 # runtime (domain S3-3), and the runtime host its fixtures build.

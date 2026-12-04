@@ -54,6 +54,7 @@ pub mod integrations;
 pub mod loader;
 pub mod render;
 pub mod secrets;
+pub mod semantic_cache;
 mod sse;
 pub mod sync;
 pub mod sync_filter;

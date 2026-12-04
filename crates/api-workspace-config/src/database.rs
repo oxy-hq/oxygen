@@ -8,9 +8,9 @@ use axum::{
     response::{IntoResponse, sse::Sse},
 };
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy::config::ResolveWorkspaceFile;
-use oxy::semantic::SemanticManager;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
+
+use crate::semantic_cache::SemanticCache;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::model::SemanticModels;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
@@ -27,7 +27,7 @@ use utoipa::ToSchema;
 /// `airhouse_managed`, before it calls this).
 fn inspector_connect(
     sql: Arc<dyn WorkspaceSql>,
-    source: oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::ReadOnly>,
+    source: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceSource>,
     database: String,
 ) -> impl FnOnce() -> std::pin::Pin<
     Box<
@@ -39,7 +39,7 @@ fn inspector_connect(
             > + Send,
     >,
 > {
-    move || Box::pin(async move { sql.connect(&source, &database, SqlCaller::default()).await })
+    move || Box::pin(async move { sql.connect(&*source, &database, SqlCaller::default()).await })
 }
 
 #[derive(Serialize, ToSchema)]
@@ -102,7 +102,7 @@ pub async fn get_database_schema(
     // DuckDB file, a BigQuery key — still says so, through `try_resolve_file`.
     let connector = sql
         .connect(
-            &workspace_manager,
+            &*workspace_manager,
             &database_name,
             oxy_workspace_request::SqlCaller::user(user.id, role),
         )
@@ -162,20 +162,13 @@ pub async fn list_databases(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
 ) -> Result<Json<Vec<DatabaseInfo>>, StatusCode> {
-    let config_manager = &workspace_manager.config_manager;
-    // `Some` on a node that owns the workspace files, `None` on one that does
-    // not. Not an error either way — "could not look" is one of this
-    // endpoint's three answers.
-    let semantic_manager =
-        match config_manager.workspace_file_resolver() {
-            Some(with_files) => Some(SemanticManager::from_config(with_files).await.map_err(
-                |e| {
-                    tracing::error!("Failed to create semantic manager: {}", e);
-                    StatusCode::INTERNAL_SERVER_ERROR
-                },
-            )?),
-            None => None,
-        };
+    let config_manager = workspace_manager.as_ref();
+    // `Some` on a process that owns the workspace files and holds them here,
+    // `None` everywhere else (`DiskProbe::working_copy`, which since domain
+    // S7-3b(v) also requires the process to own its files, not only the
+    // directory to exist). Not an error either way — "could not look" is one
+    // of this endpoint's three answers.
+    let semantic_manager = config_manager.working_copy().map(SemanticCache::new);
 
     let mut databases = Vec::new();
 
@@ -307,7 +300,7 @@ pub async fn inspect_database_handler(
     Query(params): Query<InspectDatabaseQuery>,
 ) -> Result<impl IntoResponse, StatusCode> {
     let (tx, rx) = mpsc::channel::<InspectEvent>(100);
-    let config = workspace_manager.config_manager.clone();
+    let config = workspace_manager.clone();
 
     tokio::spawn(async move {
         let databases: Vec<oxy_config::model::Database> = match &params.database {
@@ -391,7 +384,7 @@ pub async fn inspect_schemas_handler(
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Query(params): Query<InspectDatabaseQuery>,
 ) -> Result<Json<SchemaListResult>, StatusCode> {
-    let config = workspace_manager.config_manager.clone();
+    let config = workspace_manager.clone();
 
     let database = match &params.database {
         Some(name) => config.resolve_database(name).map_err(|e| {
@@ -442,7 +435,7 @@ pub async fn inspect_schema_tables_handler(
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Query(params): Query<InspectSchemaTablesQuery>,
 ) -> Result<Json<SchemaTablesResult>, StatusCode> {
-    let config = workspace_manager.config_manager.clone();
+    let config = workspace_manager.clone();
 
     let database = match &params.database {
         Some(name) => config.resolve_database(name).map_err(|e| {

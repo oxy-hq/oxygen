@@ -34,7 +34,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{SqlCaller, WithState, WorkspaceSql};
 use std::sync::Arc;
 
@@ -96,7 +96,7 @@ pub async fn sync_database_handler(
     >,
     Json(request): Json<SyncDatabaseRequest>,
 ) -> Response {
-    let config = &workspace_manager.config_manager;
+    let config = workspace_manager.as_ref();
     let Some(name) = request.database.clone() else {
         return SyncError::new(
             StatusCode::BAD_REQUEST,
@@ -130,12 +130,12 @@ pub async fn sync_database_handler(
     let connect = |database: String| {
         let sql = sql.clone();
         let source = workspace_manager.clone();
-        async move { sql.connect(&source, &database, SqlCaller::default()).await }
+        async move { sql.connect(&*source, &database, SqlCaller::default()).await }
     };
     match render_databases(
-        &workspace_manager,
+        workspace_manager.as_ref(),
         connect,
-        &workspace_manager.secrets_manager,
+        workspace_manager.secrets(),
         filter,
     )
     .await

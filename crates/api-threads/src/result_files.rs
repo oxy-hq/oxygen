@@ -1,101 +1,12 @@
-use arrow::datatypes::SchemaRef;
-use arrow::record_batch::RecordBatch;
 use axum::body::Body;
 use axum::extract::Path;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_config::workspace_source::DiskProbe as _;
-use oxy_exec_types::utils::load_result;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
-use parquet::arrow::ArrowWriter;
-use parquet::basic::Compression;
-use parquet::file::properties::WriterProperties;
 use tokio::fs::File;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
-
-/// Convert Arrow result to Parquet and save to results directory
-///
-/// This utility function:
-/// 1. Loads the Arrow result from the temp file
-/// 2. Gets the results directory from the project manager
-/// 3. Generates a new UUID-based filename with .parquet extension
-/// 4. Converts and writes the data as Parquet format
-/// 5. Cleans up the temporary file
-/// 6. Returns the filename
-///
-/// # Arguments
-/// * `workspace_manager` - The project manager containing config
-/// * `temp_file_path` - Path to the temporary Arrow result file
-///
-/// # Returns
-/// * `Ok(String)` - The filename of the Parquet result file
-/// * `Err(String)` - Error message if any step fails
-pub async fn store_result_file(
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
-    temp_file_path: &str,
-) -> Result<String, String> {
-    let (batches, schema) =
-        load_result(temp_file_path).map_err(|e| format!("Failed to load Arrow result: {}", e))?;
-
-    // The capability-free accessor, paired with the writer in `typed_stream`.
-    // A result parquet is a runtime artifact, not a workspace file — it is
-    // mirrored to S3 and read back through that mirror — so the local copy has
-    // to be writable on a replica too.
-    let results_dir = workspace_manager.results_dir();
-
-    // Generate a new filename with .parquet extension
-    let file_name = format!("{}.parquet", uuid::Uuid::new_v4());
-    let dest_path = results_dir.join(&file_name);
-
-    write_parquet(&dest_path, &batches, schema)
-        .map_err(|e| format!("Failed to write Parquet file: {}", e))?;
-
-    // Mirror to S3 so a serve replica OTHER than this one can still serve the
-    // file via GET /{ws}/results/files/{id} (round-robin fleet). Best-effort;
-    // no-op when no bucket (dev/single-node). See oxy_compile::runtime_artifact.
-    if let Ok(bytes) = tokio::fs::read(&dest_path).await {
-        let key =
-            oxy_compile::runtime_artifact::result_key(workspace_manager.workspace_id, &file_name);
-        oxy_compile::runtime_artifact::mirror(&key, bytes, "application/vnd.apache.parquet").await;
-    }
-
-    let _ = tokio::fs::remove_file(temp_file_path).await;
-
-    Ok(file_name)
-}
-
-/// Write record batches to a Parquet file
-fn write_parquet(
-    file_path: &std::path::Path,
-    batches: &[RecordBatch],
-    schema: SchemaRef,
-) -> Result<(), String> {
-    let file =
-        std::fs::File::create(file_path).map_err(|e| format!("Failed to create file: {}", e))?;
-
-    let props = WriterProperties::builder()
-        .set_compression(Compression::SNAPPY)
-        .build();
-
-    let mut writer = ArrowWriter::try_new(file, schema, Some(props))
-        .map_err(|e| format!("Failed to create Parquet writer: {}", e))?;
-
-    for batch in batches {
-        writer
-            .write(batch)
-            .map_err(|e| format!("Failed to write batch: {}", e))?;
-    }
-
-    writer
-        .close()
-        .map_err(|e| format!("Failed to close writer: {}", e))?;
-
-    Ok(())
-}
 
 /// Serve Parquet result files for query results
 ///
@@ -213,8 +124,7 @@ pub async fn delete_result_file(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    // Every write path mirrors the parquet to S3 (`store_result_file`,
-    // `typed_stream`), and `get_result_file` reads through to that mirror on a
+    // Every write path mirrors the parquet to S3 (`typed_stream`), and `get_result_file` reads through to that mirror on a
     // local miss — which is what makes the GET fleet-safe. The delete never
     // removed it, so a 204 here was followed by a 200 from the same `file_id` on
     // any replica: the user is told the file is gone and it keeps being served.

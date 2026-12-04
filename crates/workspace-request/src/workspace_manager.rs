@@ -23,7 +23,7 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use oxy_config::workspace_request_values;
-use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
+use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites, WorkspaceSource};
 use oxy_shared::fleet_role::{IdeRouterState, NeedsRecompileMarker};
 use uuid::Uuid;
 
@@ -69,6 +69,41 @@ impl<S: IdeRouterState + Send + Sync> FromRequestParts<S> for WorkspaceManagerWo
         let result = workspace_request_values::working_copy(&parts.extensions)
             .map(WorkspaceManagerWorkingCopy)
             .ok_or_else(|| WorkspaceManagerMissing::from_parts(parts));
+        async move { result }
+    }
+}
+
+/// The workspace's secret write port, with the workspace it writes for
+/// (domain S7-3b(v)): what a handler that stores a secret takes (the OAuth
+/// authorize routes). Published beside the read-only source on every request,
+/// so it resolves on any pod, and rejects as [`WorkspaceManagerReadOnly`] does
+/// when nothing was published.
+#[derive(Clone)]
+pub struct WorkspaceSecretWriter {
+    pub workspace_id: Uuid,
+    pub writes: Arc<dyn WorkspaceSecretWrites>,
+}
+
+impl<S> FromRequestParts<S> for WorkspaceSecretWriter
+where
+    S: Send + Sync,
+{
+    type Rejection = WorkspaceManagerMissing;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        let result = match (
+            workspace_request_values::read_only(&parts.extensions),
+            workspace_request_values::secret_writes(&parts.extensions),
+        ) {
+            (Some(source), Some(writes)) => Ok(WorkspaceSecretWriter {
+                workspace_id: source.workspace_id(),
+                writes,
+            }),
+            _ => Err(WorkspaceManagerMissing::from_parts(parts)),
+        };
         async move { result }
     }
 }

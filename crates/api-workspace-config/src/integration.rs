@@ -8,10 +8,10 @@
 //!   (2026-11-21).
 
 use axum::{extract::Path, http::StatusCode, response::Json};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::model::IntegrationType;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use serde::Serialize;
 use tracing::{error, instrument};
 use uuid::Uuid;
@@ -41,7 +41,6 @@ pub async fn list_looker_integrations(
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
 ) -> Result<Json<Vec<LookerIntegrationInfo>>, StatusCode> {
     let integrations = workspace_manager
-        .config_manager
         .list_looker_integrations()
         .into_iter()
         .filter_map(|integration| {
@@ -84,7 +83,6 @@ pub async fn test_looker_integration(
     Path((_workspace_id, name)): Path<(Uuid, String)>,
 ) -> Result<Json<looker_test::LookerConnectionTest>, (StatusCode, String)> {
     let looker = workspace_manager
-        .config_manager
         .list_looker_integrations()
         .into_iter()
         .find(|integration| integration.name == name)
@@ -99,7 +97,7 @@ pub async fn test_looker_integration(
             )
         })?;
 
-    let secrets = &workspace_manager.secrets_manager;
+    let secrets = workspace_manager.secrets();
     let resolve = |var: String| async move {
         secrets.resolve_secret(&var).await.map_err(|e| {
             error!("looker test: resolve secret {var}: {e}");

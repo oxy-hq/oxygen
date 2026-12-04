@@ -8,9 +8,9 @@
 use crate::integrations::quickbooks::oauth::state::{CreateState, QuickbooksOauthStateService};
 use axum::Json;
 use axum::http::{HeaderMap, StatusCode, header};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
+use oxy_workspace_request::workspace_manager::WorkspaceSecretWriter;
 use serde::{Deserialize, Serialize};
 
 use crate::integrations::oauth_provider::{self, Provider};
@@ -47,7 +47,7 @@ pub struct AuthorizeResponse {
 pub async fn authorize(
     _: WorkspaceAdmin,
     user: AuthenticatedUserExtractor,
-    workspace: WorkspaceManagerReadOnly,
+    workspace: WorkspaceSecretWriter,
     headers: HeaderMap,
     req: Json<AuthorizeRequest>,
 ) -> Result<Json<AuthorizeResponse>, (StatusCode, String)> {
@@ -61,7 +61,7 @@ pub async fn authorize_by_slug(
     _: WorkspaceAdmin,
     axum::extract::Path((_workspace_id, slug)): axum::extract::Path<(uuid::Uuid, String)>,
     user: AuthenticatedUserExtractor,
-    workspace: WorkspaceManagerReadOnly,
+    workspace: WorkspaceSecretWriter,
     headers: HeaderMap,
     req: Json<AuthorizeRequest>,
 ) -> Result<Json<AuthorizeResponse>, (StatusCode, String)> {
@@ -89,7 +89,10 @@ pub async fn authorize_by_slug(
 async fn authorize_for(
     provider: Provider,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    WorkspaceSecretWriter {
+        workspace_id,
+        writes,
+    }: WorkspaceSecretWriter,
     headers: HeaderMap,
     Json(req): Json<AuthorizeRequest>,
 ) -> Result<Json<AuthorizeResponse>, (StatusCode, String)> {
@@ -126,8 +129,8 @@ async fn authorize_for(
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        workspace_manager
-            .secrets_manager
+        writes
+            .secret_writer()
             .upsert_secret(&req.client_secret_var, secret, user.id)
             .await
             .map_err(|e| {
@@ -140,7 +143,7 @@ async fn authorize_for(
 
     let nonce = QuickbooksOauthStateService::create(CreateState {
         provider: provider.slug.to_string(),
-        project_id: workspace_manager.workspace_id,
+        project_id: workspace_id,
         client_id: req.client_id.clone(),
         client_secret_var: req.client_secret_var,
         refresh_token_var: req.refresh_token_var,

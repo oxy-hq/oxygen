@@ -47,6 +47,16 @@ const ALLOWED: &[(&str, &str)] = &[
          compiled and materialised first; the working copy is the fallback \
          when no revision holds one, and it errors where there is none.",
     ),
+    (
+        // Domain S7-3b(v), F8 iii: the sync-cache reader, out of `oxy::semantic`
+        // (where `ConfigManager::database_semantic_path()` made the same escape
+        // unscanned).
+        "../api-workspace-config/src/semantic_cache.rs",
+        "the `.databases/` sync cache `oxyc sync` writes into the working copy, \
+         which no compiled artifact carries. Reached only through \
+         `DiskProbe::working_copy()`, so only on a process that owns its files; \
+         elsewhere the database listing answers \"could not look\".",
+    ),
 ];
 
 fn server_files() -> Vec<(String, String)> {
@@ -305,7 +315,9 @@ fn the_escape_hatch_does_not_widen() {
     // anomaly scan's fallback, the connection test); what is left is the agent
     // run's disk origin and the Builder bridges.
     // 5 -> 2: the Builder bridges were deleted with the builder crate (-3).
-    const CEILING: usize = 2;
+    // 3 since domain S7-3b(v): `semantic_cache.rs`'s use moved here from oxy,
+    // where `database_semantic_path()` made it without being counted.
+    const CEILING: usize = 3;
     let total: usize = server_files()
         .iter()
         .map(|(_, body)| body.matches(".workspace_path()").count())
