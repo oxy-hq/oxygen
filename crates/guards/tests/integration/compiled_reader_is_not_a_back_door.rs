@@ -79,11 +79,6 @@ const ALLOWED: &[(&str, &str)] = &[
          itself.",
     ),
     (
-        "../app-core/src/seams.rs",
-        "`TaskDeps` hands the port to the task executors, which build their \
-         `RuntimeHost` with it (depth E10). It reads nothing.",
-    ),
-    (
         "../compile-runtime/src/worker.rs",
         "Kind 2, through the compile runtime's own `CompiledConfigReader` port: \
          the health-schedule reconcile pins one revision for the pass and reads \

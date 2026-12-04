@@ -126,6 +126,12 @@ pub struct AdminNest {
 }
 
 /// What a task executor is built from on the node that drains the queue.
+///
+/// The workspace runtime's host ports (the compile ports, the dispatcher, the
+/// monitoring and revision ports, the opener, the DuckDB pool, the flags and
+/// usage ports) are not here since domain S2-h1: only `oxy-server`'s own
+/// executors read them, and it builds that host itself
+/// (`runtime_host::runtime_host`).
 pub struct TaskDeps<'a> {
     pub db: &'a DatabaseConnection,
     /// The node's Layer-1 preagg cache. Default (no cache) compiles to
@@ -137,24 +143,6 @@ pub struct TaskDeps<'a> {
     /// The workspace semantic-model and custom-app ports a decision run reads through
     /// (`oxy-server` implements both).
     pub decision_ports: &'a crate::decision_ports::DecisionPorts,
-    /// The compile ports an executor's contexts ask a lazy compile through
-    /// (depth E3); `oxy-server` passes the one it wires into `AppState`.
-    pub compile_host: &'a oxy_compile::CompileHost,
-    /// What runs a `TaskSpec::Compile` (`AppState::compile_dispatcher`).
-    pub compile_dispatcher:
-        &'a std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,
-    /// The metric-monitoring ports (`AppState::monitoring`, depth E9d).
-    pub monitoring: &'a std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
-    /// The compiled-revision resolver (`AppState::compiled_revisions`, depth E10).
-    pub compiled_revisions: &'a std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
-    /// What opens a workspace (`AppState::workspace_opener`, depth G5b).
-    pub workspace_opener: &'a std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
-    /// The local-directory DuckDB pool (`AppState::local_duckdb`, depth G5b).
-    pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
-    /// The feature-flags port (`AppState::feature_flags`, domain K7).
-    pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
-    /// The metric-usage port (`AppState::metric_usage`, domain S3 B1).
-    pub metric_usage: &'static dyn oxy_shared::metric_usage::MetricUsage,
     /// The kernel `RunQueue` (domain R2) an executor queues a run of its own
     /// through, e.g. insights delivery's inbox notices; oxy-server's one
     /// adapter (`runtime_host::run_queue`).

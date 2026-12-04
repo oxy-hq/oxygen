@@ -6,13 +6,13 @@
 use oxy_compile::CompileHost;
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
-/// The compile ports `AppState::compile_host` and `TaskDeps` carry.
+/// The compile ports `AppState::compile_host` carries.
 pub fn compile_host() -> CompileHost {
     oxy_compile_runtime::reconcile::enqueue::compile_host()
 }
 
-/// What runs a `TaskSpec::Compile`: `AppState::compile_dispatcher` and
-/// `TaskDeps` carry it, and every context's host holds it.
+/// What runs a `TaskSpec::Compile`: `AppState::compile_dispatcher` carries
+/// it, and every context's host holds it.
 pub fn compile_dispatcher()
 -> std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory> {
     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory)
@@ -60,8 +60,8 @@ pub fn preview_runs() -> oxy_previews::queue::PreviewRuns {
     }
 }
 
-/// The metric-monitoring ports (depth E9d): `AppState::monitoring` and
-/// `TaskDeps` carry them, and every context's host holds them. A scan queues
+/// The metric-monitoring ports (depth E9d): `AppState::monitoring` carries
+/// them, and every context's host holds them. A scan queues
 /// its Insights delivery through [`run_queue`].
 pub fn monitoring() -> std::sync::Arc<dyn oxy_workspace_runtime::runtime_host::MonitoringAdapters> {
     oxy_metric_monitoring::monitoring::adapters(run_queue())

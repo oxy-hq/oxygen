@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use oxy_api_experiment::ports::ExperimentPorts;
 use oxy_api_experiment::{experiment, simulation};
-use oxy_app_core::seams::{TaskDeps, TaskSeam};
+use oxy_app_core::seams::TaskSeam;
 
 /// The five experiment kinds, in the order the fleet knew them.
 pub fn tasks() -> Vec<TaskSeam> {
@@ -38,7 +38,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::ExperimentPriceExecutor {
                     db: deps.db.clone(),
-                    ports: ports(deps),
+                    ports: ports(),
                 })
             },
         },
@@ -49,7 +49,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::check::executor::ExperimentCheckExecutor {
                     db: deps.db.clone(),
-                    ports: ports(deps),
+                    ports: ports(),
                 })
             },
         },
@@ -60,7 +60,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::estimate::ExperimentEstimateExecutor::warehouse(
                     deps.db.clone(),
-                    ports(deps),
+                    ports(),
                 ))
             },
         },
@@ -71,7 +71,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::interim::ExperimentInterimExecutor::warehouse(
                     deps.db.clone(),
-                    ports(deps),
+                    ports(),
                 ))
             },
         },
@@ -79,16 +79,16 @@ pub fn tasks() -> Vec<TaskSeam> {
 }
 
 /// What an experiment job opens its workspace and queries its warehouse
-/// through: the ports the driver hands every executor (`TaskDeps`), and the
-/// process's Airhouse ceiling, as the runtime host each job built before.
-fn ports(deps: &TaskDeps<'_>) -> ExperimentPorts {
+/// through: this binary's runtime host, and the compile ports and DuckDB pool
+/// it is built from (`TaskDeps` carried them until domain S2-h1).
+fn ports() -> ExperimentPorts {
     ExperimentPorts {
         workspaces: crate::surface_contexts::experiment::ExperimentWorkspacesAdapter::port(
-            crate::drivers::driver_tasks::host(deps),
+            crate::drivers::driver_tasks::host(),
         ),
         executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
-            deps.compile_host.clone(),
-            deps.local_duckdb,
+            crate::runtime_host::compile_host(),
+            crate::workspace_ports::local_duckdb(),
         ),
     }
 }

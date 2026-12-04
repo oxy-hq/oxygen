@@ -74,22 +74,11 @@ pub fn require_custom_apps(seams: &SurfaceSeams) -> Result<(), String> {
     seams.require_custom_apps()
 }
 
-/// The host ports an executor's contexts are built with, from `deps`, as a
-/// seam's `build` makes them.
-pub(crate) fn host(deps: &TaskDeps<'_>) -> RuntimeHost {
-    RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-        compile: deps.compile_host.clone(),
-        dispatcher: deps.compile_dispatcher.clone(),
-        monitoring: deps.monitoring.clone(),
-        revisions: deps.compiled_revisions.clone(),
-        pool_ceiling: oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
-        workspace_opener: deps.workspace_opener.clone(),
-        local_duckdb: deps.local_duckdb,
-        feature_flags: deps.feature_flags,
-        metric_usage: deps.metric_usage,
-    })
+/// The host an executor's contexts are built with: this binary's runtime host
+/// (`crate::runtime_host::runtime_host`). `TaskDeps` carried its ports until
+/// domain S2-h1.
+pub(crate) fn host() -> RuntimeHost {
+    crate::runtime_host::runtime_host()
 }
 
 /// Register the executors that run agents through `drivers`: the analytics
@@ -110,7 +99,7 @@ pub(super) fn register(
         Arc::new(
             oxy_api_custom_apps_agent::automation_run::executor::ProcedureRunExecutor {
                 db: deps.db.clone(),
-                host: host(deps),
+                host: host(),
                 automation: drivers.automation.clone(),
             },
         ),
@@ -140,7 +129,7 @@ pub(super) fn register(
         Arc::new(
             oxy_api_previews::sample::PreviewAirwaySampleExecutor::airhouse(
                 deps.db.clone(),
-                host(deps),
+                host(),
                 drivers.airway.clone(),
             ),
         ),
@@ -159,7 +148,7 @@ fn register_agent_runs(
         oxy_api_workspace_health::executor::HEALTH_EVAL_KIND,
         Arc::new(oxy_api_workspace_health::executor::HealthEvalTaskExecutor {
             db: deps.db.clone(),
-            workspaces: crate::surface_contexts::health::HealthWorkspacesAdapter::port(host(deps)),
+            workspaces: crate::surface_contexts::health::HealthWorkspacesAdapter::port(host()),
             analytics: drivers.analytics.clone(),
             // The ops alert's adapter (the domain's `AlertPoster` port).
             alerts: Arc::new(oxy_api_workspace_health::slack_alerts::SlackAlertPoster::new()),
@@ -172,7 +161,7 @@ fn register_agent_runs(
         oxy_api_eval::runs::executor::EVAL_RUN_KIND,
         Arc::new(oxy_api_eval::runs::executor::EvalRunExecutor {
             db: deps.db.clone(),
-            contexts: crate::surface_contexts::eval::EvalContextsAdapter::port(host(deps)),
+            contexts: crate::surface_contexts::eval::EvalContextsAdapter::port(host()),
             // A served chat's rollups: an eval scores the answer a chat gives.
             preagg: deps.preagg.clone(),
             analytics: drivers.analytics.clone(),
@@ -186,9 +175,7 @@ fn register_agent_runs(
         agentic_runtime::queued_run::CHAT_RUN_KIND,
         Arc::new(oxy_api_threads::chat_run::ChatRunExecutor {
             db: deps.db.clone(),
-            requesters: crate::surface_contexts::threads::RequesterContextsAdapter::port(host(
-                deps,
-            )),
+            requesters: crate::surface_contexts::threads::RequesterContextsAdapter::port(host()),
             analytics: drivers.analytics.clone(),
         }),
     );
@@ -197,9 +184,7 @@ fn register_agent_runs(
         agentic_runtime::queued_run::memory_merge::MEMORY_MERGE_KIND,
         Arc::new(oxy_api_threads::memory_merge::MemoryMergeExecutor {
             db: deps.db.clone(),
-            requesters: crate::surface_contexts::threads::RequesterContextsAdapter::port(host(
-                deps,
-            )),
+            requesters: crate::surface_contexts::threads::RequesterContextsAdapter::port(host()),
             analytics: drivers.analytics.clone(),
         }),
     );
@@ -212,7 +197,7 @@ fn register_agent_runs(
         Arc::new(
             oxy_api_custom_apps_agent::agent_ask::executor::AgentAskExecutor {
                 db: deps.db.clone(),
-                host: host(deps),
+                host: host(),
                 analytics: drivers.analytics.clone(),
             },
         ),
