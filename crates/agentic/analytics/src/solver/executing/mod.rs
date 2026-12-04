@@ -483,7 +483,7 @@ impl AnalyticsSolver {
                 // above. On a blob source this is a network scan, so what keeps
                 // it from stalling a chat run against an unreachable endpoint
                 // is `SET http_timeout` / `SET http_retries` in
-                // `oxy_shared::duckdb_s3::s3_setup_sql` — the read is bounded
+                // `oxy_config::duckdb_s3::s3_setup_sql` — the read is bounded
                 // where it happens. Wrapping this in `tokio::time::timeout`
                 // would not help: it runs in `spawn_blocking`, where dropping
                 // the future detaches the task instead of cancelling it.

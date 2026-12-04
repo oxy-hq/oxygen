@@ -1,5 +1,5 @@
 //! `agentic_core::connector` scrubs every `ConnectorError` with its own copy of
-//! `oxy_shared::redact` (the kernel takes no workspace crate). This crate sees
+//! `oxy_config::redact` (the kernel takes no workspace crate). This crate sees
 //! both, so it holds them equal: a fix to the original that is not copied over
 //! fails here, not in a leaked credential.
 //!
@@ -10,7 +10,7 @@
 //! nothing else), which observes the copy without making it public.
 
 use agentic_core::connector::ConnectorError;
-use oxy_shared::redact::redact_credentials;
+use oxy_config::redact::redact_credentials;
 
 /// The original's code (its key list onward, without its tests) and the copy's
 /// (its key list onward), which must be the same text.
@@ -25,7 +25,7 @@ fn code_of(original: &'static str, copy: &'static str) -> (&'static str, &'stati
 #[test]
 fn the_kernel_copy_is_the_original_code() {
     let (original, copy) = code_of(
-        include_str!("../../../shared/src/redact.rs"),
+        include_str!("../../../config/src/redact.rs"),
         include_str!("../../core/src/connector/redact.rs"),
     );
     assert!(
@@ -34,7 +34,7 @@ fn the_kernel_copy_is_the_original_code() {
     );
     assert!(
         original == copy,
-        "agentic-core's connector/redact.rs is no longer a copy of oxy_shared::redact: \
+        "agentic-core's connector/redact.rs is no longer a copy of oxy_config::redact: \
          copy the original's code (from its key list to its tests) over it"
     );
 }

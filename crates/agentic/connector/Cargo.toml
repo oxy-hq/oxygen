@@ -86,10 +86,14 @@ domo = ["dep:reqwest", "dep:serde", "dep:serde_json"]
 [dependencies]
 agentic-core = { workspace = true }
 # `oxy_http::builder()` — the process's reqwest defaults. `oxy-shared`:
-# `OxyError`, and `redact`, the original of the credential scrubber
-# `agentic_core::connector` copies (`redact_copy_tests` holds them equal).
+# `OxyError`.
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
+# The `s3://` read recipe the rollup reader shares with the DuckDB mirror
+# (`oxy_config::duckdb_s3`), and `redact`, the original of the credential
+# scrubber `agentic_core::connector` copies (`redact_copy_tests` holds them
+# equal). Both oxy-shared's until domain V3-d1.
+oxy-config = { workspace = true }
 # `airhouse`: the app-schema naming rule its schema listing hides siblings by
 # (`oxy_sql_rules::app_schema`, the kernel SQL-rules contract's since domain A1).
 oxy-sql-rules = { workspace = true, optional = true }

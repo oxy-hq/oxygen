@@ -8,7 +8,7 @@ names (`ConnectorError`, `SchemaInfo`, `ExecutionResult`, `SqlDialect`, …), `S
 `agentic-core`; this crate re-exports the module at its old paths. Two pieces stay here because
 the kernel takes no Arrow and no workspace crate: the Arrow extension (`AsArrowConnector`, found
 through `ArrowCapable`, which every implementor states, not through the trait), and
-`oxy_shared::redact`, the original of the scrubber the kernel copies; `redact_copy_tests` fails
+`oxy_config::redact`, the original of the scrubber the kernel copies; `redact_copy_tests` fails
 when the two differ, so change the original and copy it.
 
 **`rollup`** (feature `duckdb`) is the pre-aggregation engine: reading a rollup's Parquet in the

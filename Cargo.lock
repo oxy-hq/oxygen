@@ -312,6 +312,7 @@ dependencies = [
  "futures",
  "gcp-bigquery-client",
  "oxy-airlayer-compat",
+ "oxy-config",
  "oxy-duckdb-limits",
  "oxy-http",
  "oxy-shared",

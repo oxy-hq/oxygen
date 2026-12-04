@@ -115,7 +115,7 @@ const PREAGG_S3_SECRET: &str = "oxy_preagg_s3";
 /// A local file needs nothing — the whole point of the fast path. A blob
 /// source needs `httpfs` and an S3 secret, using the recipe
 /// [`crate::duckdb`]'s S3 mirror already relies on
-/// (`oxy_shared::duckdb_s3`) so the two cannot drift.
+/// (`oxy_config::duckdb_s3`) so the two cannot drift.
 ///
 /// `INSTALL httpfs` reaches the network the first time a machine runs it. A
 /// failure here is an error rather than a silent skip, and every caller of a
@@ -150,7 +150,7 @@ fn prepare_connection(
     // settings and have to be re-applied on each connection. Getting that last
     // part wrong is what keeps an unreachable endpoint from running at DuckDB's
     // 30s-times-4 default per range request.
-    let (extensions, rest): (Vec<String>, Vec<String>) = oxy_shared::duckdb_s3::s3_setup_sql(
+    let (extensions, rest): (Vec<String>, Vec<String>) = oxy_config::duckdb_s3::s3_setup_sql(
         PREAGG_S3_SECRET,
         region,
         endpoint_url,
@@ -158,7 +158,7 @@ fn prepare_connection(
         // path errors, so a tripped bound costs a slower answer rather than a
         // failed one — which is what buys the tight ceiling. See
         // `S3ReadBounds`.
-        oxy_shared::duckdb_s3::S3ReadBounds::WITH_FALLBACK,
+        oxy_config::duckdb_s3::S3ReadBounds::WITH_FALLBACK,
     )
     .into_iter()
     .partition(|stmt| stmt.starts_with("INSTALL") || stmt.starts_with("LOAD"));
@@ -458,10 +458,10 @@ mod tests {
             return;
         }
         for bounds in [
-            oxy_shared::duckdb_s3::S3ReadBounds::WITH_FALLBACK,
-            oxy_shared::duckdb_s3::S3ReadBounds::NO_FALLBACK,
+            oxy_config::duckdb_s3::S3ReadBounds::WITH_FALLBACK,
+            oxy_config::duckdb_s3::S3ReadBounds::NO_FALLBACK,
         ] {
-            for stmt in oxy_shared::duckdb_s3::s3_setup_sql("preagg_probe_s3", None, None, bounds) {
+            for stmt in oxy_config::duckdb_s3::s3_setup_sql("preagg_probe_s3", None, None, bounds) {
                 // BOTH execution modes, because the recipe's two callers do not
                 // agree on one: this module runs `execute_batch`, and the S3
                 // mirror in `connector::duckdb` runs `conn.execute(stmt, [])`,

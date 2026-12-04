@@ -9,7 +9,7 @@
 //! thread with the caller's Sentry hub (`spawn_blocking_with_hub`), as the
 //! domains ran it before the port: on a blob source the read goes over the
 //! network, and DuckDB's own `http_timeout` / `http_retries` bound it
-//! (`oxy_shared::duckdb_s3::s3_setup_sql`).
+//! (`oxy_config::duckdb_s3::s3_setup_sql`).
 //!
 //! [`rollups`] is what every analytics run this crate starts is handed, and
 //! [`crate::bi_queries::step_ports`] carries [`DuckDbRollupReads`] to every

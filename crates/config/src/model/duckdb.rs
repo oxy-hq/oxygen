@@ -256,7 +256,7 @@ impl DuckLakeAttach {
     /// the backstop for a credential that reached a statement without being
     /// listed here, as a `?password=` in `catalog_path` once did.
     pub fn redact(&self, text: &str) -> String {
-        oxy_shared::redact::redact_credentials(&redact_secret_values(text, &self.secret_values))
+        crate::redact::redact_credentials(&redact_secret_values(text, &self.secret_values))
     }
 }
 
@@ -349,18 +349,18 @@ pub struct DuckDbS3Table {
 /// Pure, so it lives beside [`DuckDbS3Mirror`] (moved from
 /// `oxy::connector::duckdb` in depth G5b); `oxy` re-exports it there.
 pub fn build_s3_mirror_sql(mirror: &DuckDbS3Mirror) -> Vec<String> {
-    // `httpfs` + the secret come from `oxy_shared::duckdb_s3`, shared with the
+    // `httpfs` + the secret come from `crate::duckdb_s3`, shared with the
     // pre-aggregation read path. The endpoint handling in particular (DuckDB
     // prepends the scheme itself, so a stored `http://host:9000` must be
     // stripped to `host:9000` or every read fails with "Could not resolve
     // hostname") is the kind of thing that must exist once.
-    let mut stmts = oxy_shared::duckdb_s3::s3_setup_sql(
+    let mut stmts = crate::duckdb_s3::s3_setup_sql(
         "duckdb_mirror_s3",
         mirror.region.as_deref(),
         mirror.endpoint_url.as_deref(),
         // No fallback on this path: a tripped bound is a failed query, not a
         // slower one. See `S3ReadBounds`.
-        oxy_shared::duckdb_s3::S3ReadBounds::NO_FALLBACK,
+        crate::duckdb_s3::S3ReadBounds::NO_FALLBACK,
     );
 
     if let Some(key) = &mirror.attach_key {

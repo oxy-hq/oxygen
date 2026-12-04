@@ -424,7 +424,7 @@ mod tests {
     }
 
     /// `oxy_airlayer_compat::query::sql_escape` is a copy of
-    /// `oxy_shared::duckdb_s3::escape_string` (agentic-semantic takes no
+    /// `oxy_config::duckdb_s3::escape_string` (agentic-semantic takes no
     /// workspace crate since domain R6 part 2). This crate sees both, so it
     /// holds them equal: the function's text, byte for byte, and its answers.
     mod escape_copy_tests {
@@ -437,7 +437,7 @@ mod tests {
 
         #[test]
         fn the_semantic_copy_is_the_original_code() {
-            let original = function_of(include_str!("../../shared/src/duckdb_s3.rs"));
+            let original = function_of(include_str!("../../config/src/duckdb_s3.rs"));
             let copy = function_of(include_str!(
                 "../../infrastructure/semantic/src/query/sql_escape.rs"
             ));
@@ -445,7 +445,7 @@ mod tests {
             assert!(
                 original == copy,
                 "oxy-airlayer-compat's query/sql_escape.rs is no longer a copy of \
-                 oxy_shared::duckdb_s3::escape_string: copy the original over it"
+                 oxy_config::duckdb_s3::escape_string: copy the original over it"
             );
         }
 
@@ -465,7 +465,7 @@ mod tests {
             ] {
                 assert_eq!(
                     oxy_airlayer_compat::query::sql_escape::escape_string(text),
-                    oxy_shared::duckdb_s3::escape_string(text),
+                    oxy_config::duckdb_s3::escape_string(text),
                     "on {text:?}"
                 );
             }

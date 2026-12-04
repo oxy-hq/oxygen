@@ -43,7 +43,7 @@ pub mod write_hold;
 /// re-exported at their old paths.
 pub use agentic_core::connector::{config, project, provider, string_literal, transaction};
 
-/// `agentic_core::connector`'s copy of `oxy_shared::redact` against the original.
+/// `agentic_core::connector`'s copy of `oxy_config::redact` against the original.
 #[cfg(test)]
 mod redact_copy_tests;
 

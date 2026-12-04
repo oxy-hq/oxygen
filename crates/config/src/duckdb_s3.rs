@@ -9,7 +9,9 @@
 //! wrong fails every read with a hostname error rather than anything that
 //! points at S3 configuration.
 //!
-//! Lives in `oxy-shared` because neither reader may depend on `oxy`.
+//! Lives in `oxy-config` (with the DuckDB config model that builds the mirror's
+//! setup) because neither reader may depend on `oxy`. It was `oxy-shared`'s
+//! until domain V3-d1.
 
 /// Per-range-request bounds for an `s3://` read.
 ///

@@ -21,6 +21,9 @@ pub mod auth;
 mod config_impl;
 pub mod connection_string;
 pub mod constants;
+/// The one recipe for teaching DuckDB to read `s3://` URLs (oxy-shared's until
+/// domain V3-d1).
+pub mod duckdb_s3;
 pub mod header_value;
 pub mod health_check;
 pub mod llm;
@@ -30,6 +33,8 @@ pub mod model;
 pub mod monitor_timezone;
 pub mod oxy;
 pub mod preagg_check;
+/// The credential scrubber for connector errors (oxy-shared's until domain V3-d1).
+pub mod redact;
 pub mod revision_reads;
 pub mod scan_dir;
 pub mod schema_type_converter;

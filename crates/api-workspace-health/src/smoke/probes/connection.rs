@@ -32,5 +32,5 @@ pub(crate) async fn ping(
 /// (the core DuckLake attach) reports through `OxyError`, which is not
 /// scrubbed on its own. So it is scrubbed here as well.
 fn scrub(text: String) -> String {
-    oxy_shared::redact::redact_credentials(&text)
+    oxy_config::redact::redact_credentials(&text)
 }

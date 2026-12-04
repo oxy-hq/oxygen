@@ -1,7 +1,7 @@
-//! A copy of `oxy_shared::redact` — the credential scrubber every
+//! A copy of `oxy_config::redact` — the credential scrubber every
 //! [`ConnectorError`](super::ConnectorError) rendering goes through.
 //!
-//! **Change `oxy_shared::redact`, then copy it here.** This crate is the
+//! **Change `oxy_config::redact`, then copy it here.** This crate is the
 //! kernel leaf and takes no workspace crate (domain wave R3), and the scrub
 //! has to run when an error is *formatted* (`Display`, `Debug`): an error built
 //! by hand anywhere in the workspace is still scrubbed. A process-wide hook

@@ -1,4 +1,4 @@
-//! A copy of `oxy_shared::duckdb_s3::escape_string`, the single-quote escape
+//! A copy of `oxy_config::duckdb_s3::escape_string`, the single-quote escape
 //! the rollup `FROM` clause is written with.
 //!
 //! **Change the original, then copy it here.** It is pure and one line, and

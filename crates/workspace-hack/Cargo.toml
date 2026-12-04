@@ -359,7 +359,6 @@ once_cell = { version = "1" }
 rustix-d585fab2519d2d1 = { package = "rustix", version = "0.38", default-features = false, features = ["fs", "std", "stdio", "termios"] }
 rustix-dff4ba8e3ae991db = { package = "rustix", version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
 simdutf8 = { version = "0.1", default-features = false, features = ["aarch64_neon", "public_imp"] }
-spin = { version = "0.9" }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }
 tokio-util = { version = "0.7", default-features = false, features = ["io-util"] }
 tower-http-3b31131e45eafb45 = { package = "tower-http", version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
@@ -380,7 +379,6 @@ mio = { version = "1", features = ["net", "os-ext"] }
 once_cell = { version = "1" }
 rustix-d585fab2519d2d1 = { package = "rustix", version = "0.38", default-features = false, features = ["fs", "std", "stdio", "termios"] }
 rustix-dff4ba8e3ae991db = { package = "rustix", version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
-spin = { version = "0.9" }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-util = { version = "0.7", default-features = false, features = ["io-util"] }
 tower = { version = "0.5", default-features = false, features = ["balance", "buffer", "limit", "load-shed", "log", "retry", "timeout"] }

@@ -21,7 +21,7 @@
 //! (`agentic_connector::connector::*`). Two things stayed there, because this
 //! crate takes no Arrow and no workspace crate: the Arrow extension
 //! (`AsArrowConnector`, found through `ArrowCapable`, not through this trait),
-//! and the canonical credential scrubber `oxy_shared::redact`, of which
+//! and the canonical credential scrubber `oxy_config::redact`, of which
 //! `redact` is a copy held equal by a differential test in `agentic-connector`.
 
 use async_trait::async_trait;
