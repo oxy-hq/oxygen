@@ -33,9 +33,10 @@ use oxy_config::test_config::TestFileConfig;
 use oxy_config::workspace_origin::Origin;
 use oxy_config::workspace_source::{
     CompiledDefinitions, DiskProbe, IfStoreUnavailable, OpenConfig, OpenReadOnly, OpenSecrets,
-    OpenWorkspace, OpenWorkspaceError, OpenedWorkspace, ReadOnlyWorkspaceOpener, WorkingCopyPath,
-    WorkingCopyPathError, WorkingCopySource, WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener,
-    WorkspaceScan, WorkspaceSecretWrites, WorkspaceSecrets, WorkspaceSource,
+    OpenWorkspace, OpenWorkspaceById, OpenWorkspaceByIdError, OpenWorkspaceError, OpenedWorkspace,
+    ReadOnlyWorkspaceOpener, WorkingCopyPath, WorkingCopyPathError, WorkingCopySource,
+    WorkspaceConfig, WorkspaceIdentity, WorkspaceOpener, WorkspaceScan, WorkspaceSecretWrites,
+    WorkspaceSecrets, WorkspaceSource,
 };
 use oxy_shared::errors::OxyError;
 use oxy_shared::secret_resolver::{SecretResolver, SecretWriter};
@@ -328,6 +329,32 @@ impl WorkspaceOpener for OxyWorkspaceOpener {
             manager,
             secret_store_error,
         }))
+    }
+
+    /// The root through [`super::resolve_workspace_path`], the resolver Slack
+    /// called by hand before domain S7-3b(vi) (the nil workspace's local
+    /// directory, else the row's root, not stat-ed), then
+    /// [`Self::open_working_copy`] on it.
+    async fn open_working_copy_by_id(
+        &self,
+        request: OpenWorkspaceById,
+    ) -> Result<Box<dyn OpenedWorkspace>, OpenWorkspaceByIdError> {
+        let OpenWorkspaceById {
+            workspace_id,
+            config,
+            secrets,
+        } = request;
+        let workspace_path = super::resolve_workspace_path(workspace_id)
+            .await
+            .map_err(OpenWorkspaceByIdError::WorkingCopyPath)?;
+        Ok(self
+            .open_working_copy(OpenWorkspace {
+                workspace_id,
+                workspace_path: &workspace_path,
+                config,
+                secrets,
+            })
+            .await?)
     }
 
     async fn working_copy_path(

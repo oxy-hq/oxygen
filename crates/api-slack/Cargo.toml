@@ -19,7 +19,6 @@ oxy-server-authz = { workspace = true }       # the OrgAdmin role guard, OrgCont
 oxy-app-core = { workspace = true }  # the router sub-states (`sub_states`), PreaggCacheCtx
 oxy-slack = { workspace = true }     # config, installations, user links (shared with notifications)
 oxy-slack-client = { workspace = true }
-oxy = { workspace = true }
 # The run-output vocabulary (events, outputs, content blocks, the renderer), down
 # from `oxy` in domain S7.
 oxy-exec-types = { workspace = true }
@@ -57,6 +56,11 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only, since domain S7-3b(vi): the crate's own code holds the
+# `oxy_config` `WorkspaceOpener` port, which oxy-server wires. The unit tests'
+# renderer and translator and the `#[path]`-included `workspace_ports.rs`
+# name `oxy`'s opener.
+oxy = { workspace = true }
 # `crates/server/src/surface_contexts/slack.rs`, `#[path]`-included by the
 # integration group: the real context adapter over the workspace runtime
 # (domain S3-3), and the runtime host its run host is built with.

@@ -28,9 +28,8 @@ use oxy_exec_types::ClientRenderer;
 use oxy_exec_types::exec_types::Usage;
 use oxy_exec_types::exec_types::event::{ArtifactKind, Step};
 use oxy_exec_types::types::ArtifactValue;
-use uuid::Uuid;
 
-use crate::chart_render::{ensure_chart_png_cached, get_or_render_chart_png};
+use crate::chart_render::{ChartWorkspace, ensure_chart_png_cached, get_or_render_chart_png};
 use crate::client::SlackClient;
 use crate::events::artifact_filter::ArtifactFilter;
 
@@ -109,7 +108,8 @@ pub struct SlackRenderer<'a> {
     bot_token: &'a str,
     channel: &'a str,
     thread_ts: &'a str,
-    workspace_id: Uuid,
+    /// The workspace the charts are rendered from.
+    chart_workspace: ChartWorkspace,
     /// When `true`, queued PNG bytes are uploaded to Slack after the
     /// prose message lands. When `false`, PNGs render to disk only and
     /// the path is surfaced as a context-block breadcrumb — the dev
@@ -149,7 +149,7 @@ impl<'a> SlackRenderer<'a> {
         channel: &'a str,
         thread_ts: &'a str,
         thread_url: Option<String>,
-        workspace_id: Uuid,
+        chart_workspace: ChartWorkspace,
         upload_charts: bool,
     ) -> Self {
         let artifact_filter = match thread_url {
@@ -161,7 +161,7 @@ impl<'a> SlackRenderer<'a> {
             bot_token,
             channel,
             thread_ts,
-            workspace_id,
+            chart_workspace,
             upload_charts,
             body: String::new(),
             artifact_filter,
@@ -203,7 +203,7 @@ impl<'a> ClientRenderer for SlackRenderer<'a> {
             // Upload path: render to bytes and queue for upload after the
             // prose message lands. The bytes also sit on disk in the
             // cache dir — useful for debugging if a Slack upload fails.
-            match get_or_render_chart_png(self.workspace_id, chart_src).await {
+            match get_or_render_chart_png(&self.chart_workspace, chart_src).await {
                 Ok(bytes) => self.queued_charts.push(QueuedChart {
                     chart_src: chart_src.to_string(),
                     png_bytes: bytes,
@@ -221,7 +221,7 @@ impl<'a> ClientRenderer for SlackRenderer<'a> {
         // this never produces an inline preview — it's a breadcrumb, not
         // a real image block. Avoids loading the PNG bytes into memory
         // since we don't need them.
-        match ensure_chart_png_cached(self.workspace_id, chart_src).await {
+        match ensure_chart_png_cached(&self.chart_workspace, chart_src).await {
             Ok(path) => {
                 tracing::info!(
                     chart_src,

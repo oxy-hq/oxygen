@@ -75,6 +75,20 @@ pub struct SlackRunHost {
     /// The compile boundary's read port: which revision a Slack read or run
     /// is pinned to (domain S2-f2b; `oxy-server` wires it).
     pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
+    /// What a Slack read or run opens its workspace's root working copy
+    /// through, and a chart's charts dir is found with (domain S7-3b(vi);
+    /// `oxy-server` wires `oxy`'s opener).
+    pub opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
+}
+
+impl SlackRunHost {
+    /// The ports [`crate::workspace::open_workspace`] opens through.
+    pub fn open(&self) -> crate::workspace::SlackOpen<'_> {
+        crate::workspace::SlackOpen {
+            revisions: &*self.revisions,
+            opener: &*self.opener,
+        }
+    }
 }
 
 // Public API
@@ -239,9 +253,8 @@ async fn run_agentic_for_slack(
     bot_token: &str,
     preagg: SlackRunHost,
 ) -> Result<AgentExecOutput, OxyError> {
-    let workspace_manager =
-        crate::workspace::build_manager(&*preagg.revisions, workspace_id, "slack_agentic_run")
-            .await?;
+    let opened =
+        crate::workspace::open_workspace(preagg.open(), workspace_id, "slack_agentic_run").await?;
 
     // Without the node's cache the agent still answers correctly, it just
     // compiles every semantic query to warehouse SQL rather than reading a
@@ -250,11 +263,15 @@ async fn run_agentic_for_slack(
     // for it: this context has no database to look the org up in, and with
     // the flag on the run answers on react (no `ask_user`, no memory).
     let platform: Arc<dyn agentic_runtime::platform::PlatformContext> = preagg.contexts.context(
-        Arc::new(workspace_manager.clone()),
-        Arc::new(workspace_manager),
+        opened.source(),
+        opened.secret_writes(),
         &preagg.preagg,
         org_id,
     );
+    let charts = crate::chart_render::ChartWorkspace {
+        workspace_id,
+        opener: preagg.opener.clone(),
+    };
 
     // Renderer channel: bridge writes AnswerStream items; renderer drains
     // them into the SlackRenderResult (body markdown + queued charts + SQL).
@@ -266,7 +283,7 @@ async fn run_agentic_for_slack(
         channel_id,
         thread_ts,
         thread_url.clone(),
-        workspace_id,
+        charts.clone(),
         upload_charts,
     );
 
@@ -282,16 +299,10 @@ async fn run_agentic_for_slack(
     let target = agentic_bridge::BridgeTarget {
         platform: platform.clone(),
         analytics: preagg.analytics.clone(),
+        charts,
     };
     let bridge_handle = tokio::spawn(async move {
-        agentic_bridge::run_with_renderer(
-            target,
-            &agent_ref,
-            &question_owned,
-            workspace_id,
-            answer_tx,
-        )
-        .await
+        agentic_bridge::run_with_renderer(target, &agent_ref, &question_owned, answer_tx).await
     });
 
     let render_result = oxy_exec_types::render_stream(answer_rx, renderer).await;

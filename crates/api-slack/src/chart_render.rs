@@ -19,14 +19,14 @@
 //! not async-aware), so we wrap the call in `spawn_blocking`.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine;
 use headless_chrome::Browser;
 use headless_chrome::protocol::cdp::Page::CaptureScreenshotFormatOption;
-use oxy::adapters::workspace::resolve_workspace_path;
-use oxy::config::ConfigBuilder;
-use oxy::config::WorkingCopy;
+use oxy_config::workspace_origin::OnMissing;
+use oxy_config::workspace_source::{OpenConfig, OpenSecrets, OpenWorkspaceById, WorkspaceOpener};
 use oxy_shared::errors::OxyError;
 use tokio::sync::Mutex;
 use uuid::Uuid;
@@ -42,15 +42,23 @@ const RENDER_POLL_INTERVAL: Duration = Duration::from_millis(100);
 /// in parallel and we OOM" failure mode.
 static RENDER_LOCK: Mutex<()> = Mutex::const_new(());
 
+/// The workspace a chart is written to and rendered from, and the opener its
+/// charts dir is found through (domain S7-3b(vi), `oxy-server`'s opener on the
+/// run host).
+#[derive(Clone)]
+pub struct ChartWorkspace {
+    pub workspace_id: Uuid,
+    pub opener: Arc<dyn WorkspaceOpener>,
+}
+
 /// Resolve the on-disk PNG cache path for a given workspace + chart
 /// filename. The cache lives alongside the chart JSON in the workspace
 /// state dir under `slack-chart-images/`.
 pub async fn cached_chart_png_path(
-    workspace_id: Uuid,
+    ws: &ChartWorkspace,
     chart_json_filename: &str,
 ) -> Result<PathBuf, OxyError> {
-    let config_manager = build_config_manager(workspace_id).await?;
-    let state_dir = config_manager.charts_dir();
+    let state_dir = charts_dir(ws).await?;
     // `get_charts_dir` returns `<state>/charts`; jump one level up to
     // sit at `<state>/slack-chart-images` so we don't pollute the JSON
     // dir that the frontend `useChart` hook scans.
@@ -74,12 +82,11 @@ pub async fn cached_chart_png_path(
 /// disk write is skipped, so concurrent agent runs that emit the same
 /// chart hash don't race on the same file.
 pub async fn write_chart_json(
-    workspace_id: Uuid,
+    ws: &ChartWorkspace,
     filename: &str,
     json: &serde_json::Value,
 ) -> Result<PathBuf, OxyError> {
-    let config_manager = build_config_manager(workspace_id).await?;
-    let charts_dir = config_manager.charts_dir();
+    let charts_dir = charts_dir(ws).await?;
     tokio::fs::create_dir_all(&charts_dir).await.map_err(|e| {
         OxyError::RuntimeError(format!(
             "failed to create charts dir {}: {e}",
@@ -104,7 +111,7 @@ pub async fn write_chart_json(
     // replica the moment it exists, which is what lets that route serve from the
     // fleet. No-op when no blob bucket is configured.
     oxy_compile::runtime_artifact::mirror(
-        &oxy_compile::runtime_artifact::chart_key(workspace_id, filename),
+        &oxy_compile::runtime_artifact::chart_key(ws.workspace_id, filename),
         bytes,
         "application/json",
     )
@@ -117,11 +124,10 @@ pub async fn write_chart_json(
 /// `None` (not an error) when the file is missing — the caller maps that
 /// to a 404.
 pub async fn chart_json_path(
-    workspace_id: Uuid,
+    ws: &ChartWorkspace,
     chart_json_filename: &str,
 ) -> Result<Option<PathBuf>, OxyError> {
-    let config_manager = build_config_manager(workspace_id).await?;
-    let charts_dir = config_manager.charts_dir();
+    let charts_dir = charts_dir(ws).await?;
     let path = charts_dir.join(chart_json_filename);
     if tokio::fs::try_exists(&path).await.unwrap_or(false) {
         Ok(Some(path))
@@ -130,17 +136,26 @@ pub async fn chart_json_path(
     }
 }
 
-async fn build_config_manager(
-    workspace_id: Uuid,
-) -> Result<oxy::config::ConfigManager<WorkingCopy>, OxyError> {
-    let workspace_path = resolve_workspace_path(workspace_id).await?;
-    ConfigBuilder::new()
-        .with_workspace_path(workspace_path)?
-        .build_with_working_copy(
-            oxy_config::workspace_origin::Origin::Disk,
-            oxy_config::workspace_origin::OnMissing::Empty,
-        )
+/// The workspace's charts dir: `charts/` under the runtime state dir, which
+/// is the working copy's state dir where this node holds the files and the
+/// fallback state dir where it does not. Opened on the root working copy with
+/// its `config.yml` read from disk (`Origin::Disk`, an absent one read as
+/// empty) and environment secrets, which the charts dir never reads, as the
+/// bare `ConfigManager` built here before domain S7-3b(vi) did.
+async fn charts_dir(ws: &ChartWorkspace) -> Result<PathBuf, OxyError> {
+    let opened = ws
+        .opener
+        .open_working_copy_by_id(OpenWorkspaceById {
+            workspace_id: ws.workspace_id,
+            config: OpenConfig::Read {
+                revision_id: None,
+                on_missing: OnMissing::Empty,
+            },
+            secrets: OpenSecrets::Environment,
+        })
         .await
+        .map_err(|e| e.into_oxy_error())?;
+    Ok(opened.source().charts_dir())
 }
 
 /// Ensure the chart PNG exists on disk and return its path. Renders if
@@ -148,10 +163,10 @@ async fn build_config_manager(
 /// sees the freshly cached file on retry and skips rendering. Used by
 /// the dev path that only needs the path (no PNG bytes in memory).
 pub async fn ensure_chart_png_cached(
-    workspace_id: Uuid,
+    ws: &ChartWorkspace,
     chart_json_filename: &str,
 ) -> Result<PathBuf, OxyError> {
-    let cache_path = cached_chart_png_path(workspace_id, chart_json_filename).await?;
+    let cache_path = cached_chart_png_path(ws, chart_json_filename).await?;
     if tokio::fs::try_exists(&cache_path).await.unwrap_or(false) {
         return Ok(cache_path);
     }
@@ -163,11 +178,12 @@ pub async fn ensure_chart_png_cached(
         return Ok(cache_path);
     }
 
-    let json_path = chart_json_path(workspace_id, chart_json_filename)
+    let json_path = chart_json_path(ws, chart_json_filename)
         .await?
         .ok_or_else(|| {
             OxyError::RuntimeError(format!(
-                "chart file not found: {workspace_id}/{chart_json_filename}"
+                "chart file not found: {}/{chart_json_filename}",
+                ws.workspace_id
             ))
         })?;
     let raw = tokio::fs::read_to_string(&json_path)
@@ -206,10 +222,10 @@ pub async fn ensure_chart_png_cached(
 /// `files.uploadV2`. The dev path should call [`ensure_chart_png_cached`]
 /// instead — it only needs the on-disk path.
 pub async fn get_or_render_chart_png(
-    workspace_id: Uuid,
+    ws: &ChartWorkspace,
     chart_json_filename: &str,
 ) -> Result<Vec<u8>, OxyError> {
-    let cache_path = ensure_chart_png_cached(workspace_id, chart_json_filename).await?;
+    let cache_path = ensure_chart_png_cached(ws, chart_json_filename).await?;
     tokio::fs::read(&cache_path).await.map_err(|e| {
         OxyError::RuntimeError(format!(
             "failed to read cached chart PNG {}: {e}",

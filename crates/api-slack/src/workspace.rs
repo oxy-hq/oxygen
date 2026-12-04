@@ -1,4 +1,4 @@
-//! Building the workspace manager a Slack message runs against.
+//! Opening the workspace a Slack message runs against.
 //!
 //! One function, because resolution and execution were each constructing their
 //! own. `/slack/events` is `FleetOk`, so both run on stateless replicas with no
@@ -11,51 +11,62 @@
 //! A Slack message carries no branch context, so the hint is always `None`: the
 //! promoted default-branch revision.
 
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::adapters::workspace::resolve_workspace_path;
-use oxy::config::WorkingCopy;
-use oxy_platform::secrets::secret_manager::SecretManagerService;
-use oxy_platform::secrets::store::SecretsManager;
+use oxy_compile::CompiledRevisions;
+use oxy_config::workspace_origin::OnMissing;
+use oxy_config::workspace_source::{
+    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspaceById, OpenedWorkspace,
+    WorkspaceOpener,
+};
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
-use oxy_compile::CompiledRevisions;
+/// What a Slack read or run opens its workspace through: the compile
+/// boundary's read port (domain S2-f2b) and the workspace opener (domain
+/// S7-3b(vi)), both wired by `oxy-server`.
+#[derive(Clone, Copy)]
+pub struct SlackOpen<'a> {
+    pub revisions: &'a dyn CompiledRevisions,
+    pub opener: &'a dyn WorkspaceOpener,
+}
 
-/// The manager for a Slack-initiated read or run, with its `Origin` recorded so
-/// every boundary read downstream uses the revision resolved here rather than
-/// deriving its own.
+/// The workspace for a Slack-initiated read or run, with its `Origin` recorded
+/// so every boundary read downstream uses the revision resolved here rather
+/// than deriving its own.
 ///
-/// `revisions` is the compile boundary's read port, which `oxy-server` wires
-/// (domain S2-f2b). `caller` only labels the boundary-miss log.
-pub async fn build_manager(
-    revisions: &dyn CompiledRevisions,
+/// The root working copy is resolved inside the opener
+/// ([`WorkspaceOpener::open_working_copy_by_id`]), as `resolve_workspace_path`
+/// was here before; the config is read from the resolved revision, or from the
+/// working copy when there is none. `caller` only labels the debug log.
+pub async fn open_workspace(
+    open: SlackOpen<'_>,
     workspace_id: Uuid,
     caller: &'static str,
-) -> Result<WorkspaceManager<WorkingCopy>, OxyError> {
-    let path = resolve_workspace_path(workspace_id).await?;
-    let builder = WorkspaceBuilder::new(workspace_id);
-
+) -> Result<Box<dyn OpenedWorkspace>, OxyError> {
     // Resolve which revision this read is pinned to; the manager loads the
     // config from it, or from the working copy when there is none.
-    let revision_id = revisions.resolve_request_revision(workspace_id, None).await;
+    let revision_id = open
+        .revisions
+        .resolve_request_revision(workspace_id, None)
+        .await;
     tracing::debug!(%workspace_id, ?revision_id, caller, "slack workspace manager");
 
     // The workspace's secrets in oxydb first, then the environment — the same
-    // `SecretsManager` the request middleware and the queued-run builders hand
-    // their managers. Without it `WorkspaceBuilder::build` falls back to an
-    // environment-only manager, and on a replica a warehouse whose credentials
-    // are workspace secrets (a ClickHouse `host_var`) resolves to nothing.
-    let secrets_manager =
-        SecretsManager::from_database_with_env_fallback(SecretManagerService::new(workspace_id))?;
-    builder
-        .with_working_copy(
-            &path,
-            revision_id,
-            oxy_config::workspace_origin::OnMissing::Empty,
-        )
-        .await?
-        .with_secrets_manager(secrets_manager)
-        .build()
+    // store the request middleware and the queued-run builders hand their
+    // managers, and opening fails if it cannot be built. With an
+    // environment-only store, on a replica a warehouse whose credentials are
+    // workspace secrets (a ClickHouse `host_var`) resolves to nothing.
+    open.opener
+        .open_working_copy_by_id(OpenWorkspaceById {
+            workspace_id,
+            config: OpenConfig::Read {
+                revision_id,
+                on_missing: OnMissing::Empty,
+            },
+            secrets: OpenSecrets::DatabaseWithEnvFallback {
+                withheld: Default::default(),
+                if_unavailable: IfStoreUnavailable::Fail,
+            },
+        })
         .await
+        .map_err(|e| e.into_oxy_error())
 }

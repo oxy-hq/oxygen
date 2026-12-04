@@ -38,6 +38,7 @@ pub(crate) fn run_host() -> SlackRunHost {
         // No agent runs here: the webhook's verification and dispatch only.
         analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
         revisions: oxy_compile_runtime::compiled_revisions(),
+        opener: crate::workspace_ports::workspace_opener(),
     }
 }
 use sha2::Sha256;

@@ -118,6 +118,7 @@ fn slack_public_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Rout
                 crate::surface_contexts::host_of(state),
             ),
             revisions: state.compiled_revisions.clone(),
+            opener: crate::workspace_ports::workspace_opener(),
         },
     )
     .with_state(())

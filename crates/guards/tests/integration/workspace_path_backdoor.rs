@@ -53,10 +53,11 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     (
         "../api-slack/src/workspace.rs",
-        "the one place a Slack message resolves a workspace: boundary first, the \
+        "the one place a Slack message opens a workspace: boundary first, the \
          path only for the ide fallback. Resolution and execution both go through \
          it so the agent that is chosen and the run that executes it agree on a \
-         revision",
+         revision. Through the opener's `open_working_copy_by_id` since domain \
+         S7-3b(vi), which resolves the root inside `oxy`",
     ),
     (
         // `oxy-server`'s since depth E3 (2026-11-29); `oxy-workspace-runtime`'s
@@ -79,7 +80,8 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     (
         "../api-slack/src/chart_render.rs",
-        "renders a chart into the local state dir",
+        "renders a chart into the local state dir, found through the opener's \
+         `open_working_copy_by_id` since domain S7-3b(vi)",
     ),
 ];
 
@@ -119,8 +121,13 @@ fn resolves_a_workspace_path(src: &str) -> bool {
     // The same resolver behind the workspace opener's port (domain S3 B1):
     // `WorkspaceOpener::working_copy_path`, which `oxy` answers with
     // `effective_workspace_path`. A crate that holds only the port reaches the
-    // path through it, so it is the same door.
-    let opener_port = src.contains("working_copy_path(");
+    // path through it, so it is the same door. So is
+    // `WorkspaceOpener::open_working_copy_by_id` (domain S7-3b(vi)), which `oxy`
+    // answers with `resolve_workspace_path` and opens on: the caller never
+    // holds the path, but the working copy it reads is the unstat-ed row
+    // column all the same, so its callers stay listed.
+    let opener_port =
+        src.contains("working_copy_path(") || src.contains("open_working_copy_by_id(");
 
     // The state dir: a different door to the same class of node-local path.
     let state_dir = src.contains("state_dir::get_state_dir()");

@@ -25,7 +25,11 @@ fn make_renderer<'a>(client: &'a SlackClient, upload_charts: bool) -> SlackRende
         "C123",
         "12345.6789",
         None,
-        Uuid::nil(),
+        // No test here drives a chart, so the opener is never called.
+        ChartWorkspace {
+            workspace_id: uuid::Uuid::nil(),
+            opener: std::sync::Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener),
+        },
         upload_charts,
     )
 }

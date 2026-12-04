@@ -96,6 +96,7 @@ pub fn start_slack_background(
         contexts: crate::surface_contexts::slack::SlackContextsAdapter::port(runtime_host()),
         analytics,
         revisions: oxy_compile_runtime::compiled_revisions(),
+        opener: crate::workspace_ports::workspace_opener(),
     });
 }
 

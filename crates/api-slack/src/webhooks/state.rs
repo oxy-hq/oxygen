@@ -24,6 +24,9 @@ pub struct SlackWebhookState {
     /// The compile boundary's read port a run's workspace manager and the
     /// agent picker resolve their revision through (domain S2-f2b).
     pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
+    /// The opener a run's workspace and its charts dir are opened through
+    /// (domain S7-3b(vi)).
+    pub opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
 }
 
 impl SlackWebhookState {
@@ -41,6 +44,7 @@ impl SlackWebhookState {
             contexts: self.contexts.clone(),
             analytics,
             revisions: self.revisions.clone(),
+            opener: self.opener.clone(),
         }
     }
 }

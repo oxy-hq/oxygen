@@ -6,6 +6,7 @@ use entity::prelude::Workspaces;
 use entity::slack_installations::Model as InstallationRow;
 use entity::slack_user_links::Model as UserLinkRow;
 use entity::workspaces;
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
@@ -280,22 +281,18 @@ pub async fn read_workspace_agents(
     host: &SlackRunHost,
     workspace_id: Uuid,
 ) -> Result<WorkspaceAgents, OxyError> {
-    read_agents(
-        &crate::workspace::build_manager(&*host.revisions, workspace_id, "slack_agents").await?,
-    )
-    .await
+    let opened =
+        crate::workspace::open_workspace(host.open(), workspace_id, "slack_agents").await?;
+    read_agents(&*opened.source()).await
 }
 
 /// The inventory for a manager the caller already built, so the agent chosen
 /// here and the run that executes it read one revision rather than each
 /// resolving their own.
-pub async fn read_agents(
-    wm: &oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy>,
-) -> Result<WorkspaceAgents, OxyError> {
+pub async fn read_agents(wm: &dyn WorkspaceSource) -> Result<WorkspaceAgents, OxyError> {
     // `ConfigManager` picks the source; `file_path` is workspace-relative on
     // both arms, so there is no prefix to strip either way.
     let mut agents: Vec<String> = wm
-        .config_manager
         .list_analytics_agents()
         .await
         .unwrap_or_default()
@@ -306,7 +303,7 @@ pub async fn read_agents(
 
     if agents.is_empty() {
         tracing::warn!(
-            workspace = %wm.workspace_id,
+            workspace = %wm.workspace_id(),
             "slack: the workspace lists no agents. On a stateless serve replica \
              this means it has no promoted revision to read from — the Slack \
              reply will say the workspace has no agents."

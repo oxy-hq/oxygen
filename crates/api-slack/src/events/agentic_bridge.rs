@@ -61,6 +61,10 @@ use crate::chart_render;
 pub struct BridgeTarget {
     pub platform: Arc<dyn PlatformContext>,
     pub analytics: Arc<dyn AnalyticsRuns>,
+    /// What a chart event's echarts spec is written through (domain
+    /// S7-3b(vi)): the run's workspace and the opener its charts dir is
+    /// found with.
+    pub charts: chart_render::ChartWorkspace,
 }
 
 /// Run the agentic agent `agent_ref` names with `question`, translating
@@ -75,7 +79,6 @@ pub async fn run_with_renderer(
     target: BridgeTarget,
     agent_ref: &str,
     question: &str,
-    workspace_id: Uuid,
     answer_tx: mpsc::Sender<AnswerStream>,
 ) -> Result<String, OxyError> {
     // The port streams each event as its `(event_type, payload)` row; the
@@ -85,8 +88,9 @@ pub async fn run_with_renderer(
     // Translator: read agentic events, push AnswerStream items into the
     // renderer channel. Lives as long as the pipeline runs.
     let translator_tx = answer_tx.clone();
+    let charts = target.charts;
     let translator = tokio::spawn(async move {
-        let state = TranslatorState::new(workspace_id);
+        let state = TranslatorState::new(charts);
         let mut noticed = false;
         while let Some(row) = event_rx.recv().await {
             state.handle_row(row, &translator_tx, &mut noticed).await;
@@ -123,15 +127,15 @@ pub async fn run_with_renderer(
 // Translator state
 
 struct TranslatorState {
-    /// Workspace ID — needed so chart events can write the translated
+    /// The workspace — needed so chart events can write the translated
     /// echarts spec into the workspace's charts dir before emitting an
     /// `AnswerContent::Chart` event that points at the new file.
-    workspace_id: Uuid,
+    charts: chart_render::ChartWorkspace,
 }
 
 impl TranslatorState {
-    fn new(workspace_id: Uuid) -> Self {
-        Self { workspace_id }
+    fn new(charts: chart_render::ChartWorkspace) -> Self {
+        Self { charts }
     }
 
     /// Read one event row back and [`Self::handle`] it. A row that does not
@@ -366,7 +370,7 @@ impl TranslatorState {
             return;
         };
         let filename = chart_filename_from_spec(&echarts_spec);
-        match chart_render::write_chart_json(self.workspace_id, &filename, &echarts_spec).await {
+        match chart_render::write_chart_json(&self.charts, &filename, &echarts_spec).await {
             Ok(_) => {
                 let _ = tx
                     .send(make_stream(AnswerContent::Chart {
@@ -376,7 +380,7 @@ impl TranslatorState {
             }
             Err(e) => {
                 tracing::warn!(
-                    workspace_id = %self.workspace_id,
+                    workspace_id = %self.charts.workspace_id,
                     "agentic_bridge: chart write failed: {e}; falling back to breadcrumb"
                 );
                 send_breadcrumb(tx, &title_for_fallback).await;
@@ -557,6 +561,17 @@ fn make_stream(content: AnswerContent) -> AnswerStream {
 #[path = "agentic_bridge_chart_tests.rs"]
 mod chart_translator_tests;
 
+/// A test translator's chart workspace: a random workspace no row names, over
+/// `oxy`'s opener, so a chart write fails to resolve it and falls back to the
+/// breadcrumb, as it did before the opener was threaded through.
+#[cfg(test)]
+fn test_charts() -> chart_render::ChartWorkspace {
+    chart_render::ChartWorkspace {
+        workspace_id: Uuid::new_v4(),
+        opener: Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener),
+    }
+}
+
 #[cfg(test)]
 mod translator_tests {
     use super::*;
@@ -565,7 +580,7 @@ mod translator_tests {
     /// rows the run has, and the rows around it still translate.
     #[tokio::test]
     async fn an_undecodable_row_leaves_one_breadcrumb_and_the_answer_flows() {
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         let (tx, mut rx) = mpsc::channel(16);
         let mut noticed = false;
         let bad = || ("no_such_event".to_string(), serde_json::json!({ "x": 1 }));
@@ -612,7 +627,7 @@ mod translator_tests {
     #[tokio::test]
     async fn query_generated_emits_execute_sql_artifact() {
         let (tx, mut rx) = mpsc::channel::<AnswerStream>(8);
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         state
             .handle(
                 Event::Domain(AnalyticsEvent::QueryGenerated {
@@ -638,7 +653,7 @@ mod translator_tests {
     #[tokio::test]
     async fn query_executed_semantic_emits_semantic_artifact() {
         let (tx, mut rx) = mpsc::channel::<AnswerStream>(8);
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         state
             .handle(
                 Event::Domain(AnalyticsEvent::QueryExecuted {
@@ -672,7 +687,7 @@ mod translator_tests {
     #[tokio::test]
     async fn query_executed_verified_sql_marks_artifact_verified() {
         let (tx, mut rx) = mpsc::channel::<AnswerStream>(8);
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         state
             .handle(
                 Event::Domain(AnalyticsEvent::QueryExecuted {
@@ -708,7 +723,7 @@ mod translator_tests {
     #[tokio::test]
     async fn query_executed_failed_drops_event() {
         let (tx, mut rx) = mpsc::channel::<AnswerStream>(8);
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         state
             .handle(
                 Event::Domain(AnalyticsEvent::QueryExecuted {
@@ -734,7 +749,7 @@ mod translator_tests {
     #[tokio::test]
     async fn vendor_source_drops_event() {
         let (tx, mut rx) = mpsc::channel::<AnswerStream>(8);
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         state
             .handle(
                 Event::Domain(AnalyticsEvent::QueryExecuted {
@@ -760,7 +775,7 @@ mod translator_tests {
     #[tokio::test]
     async fn semantic_shortcut_emits_verified_semantic_artifact() {
         let (tx, mut rx) = mpsc::channel::<AnswerStream>(8);
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         state
             .handle(
                 Event::Domain(AnalyticsEvent::SemanticShortcutResolved {
@@ -784,7 +799,7 @@ mod translator_tests {
     #[tokio::test]
     async fn empty_sql_skips_artifact_emission() {
         let (tx, mut rx) = mpsc::channel::<AnswerStream>(8);
-        let state = TranslatorState::new(Uuid::new_v4());
+        let state = TranslatorState::new(test_charts());
         state
             .handle(
                 Event::Domain(AnalyticsEvent::QueryGenerated {

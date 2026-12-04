@@ -30,8 +30,8 @@ pub(super) async fn resolve_saved_agent(
     saved: &str,
 ) -> Result<Resolution, OxyError> {
     let found =
-        match crate::workspace::build_manager(&*host.revisions, ws.id, "slack_saved_agent").await {
-            Ok(wm) => wm.config_manager.agent_by_ref(saved).await,
+        match crate::workspace::open_workspace(host.open(), ws.id, "slack_saved_agent").await {
+            Ok(opened) => opened.source().agent_by_ref(saved).await,
             Err(e) => Err(ArtifactError::Backend(e.to_string())),
         };
     match decide(saved, found) {

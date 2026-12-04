@@ -414,6 +414,43 @@ pub struct OpenWorkspace<'a> {
     pub secrets: OpenSecrets,
 }
 
+/// What to open by id alone: the workspace's ROOT working copy, whose path
+/// the opener resolves itself from the workspace row (domain S7-3b(vi)), for a
+/// caller that runs outside the workspace middleware and so holds no path
+/// (Slack's runs and chart renders). The path is read from the database and
+/// not stat-ed, exactly as `oxy`'s `resolve_workspace_path` does, so on a pod
+/// that holds no working copy it names a directory that is not there; the
+/// config's [`OnMissing`] decides what that reads as.
+pub struct OpenWorkspaceById {
+    pub workspace_id: Uuid,
+    pub config: OpenConfig,
+    pub secrets: OpenSecrets,
+}
+
+/// Why [`WorkspaceOpener::open_working_copy_by_id`] opened nothing: the path
+/// could not be resolved, or the open itself failed. A separate error so
+/// [`OpenWorkspaceError`]'s exhaustive matches stay as they are.
+#[derive(Debug, thiserror::Error)]
+pub enum OpenWorkspaceByIdError {
+    /// The workspace's root working copy could not be resolved (no such
+    /// workspace row, or the database could not be reached).
+    #[error("{0}")]
+    WorkingCopyPath(OxyError),
+    /// The open failed, as [`WorkspaceOpener::open_working_copy`] would.
+    #[error(transparent)]
+    Open(#[from] OpenWorkspaceError),
+}
+
+impl OpenWorkspaceByIdError {
+    /// The error of the step that failed, unchanged.
+    pub fn into_oxy_error(self) -> OxyError {
+        match self {
+            OpenWorkspaceByIdError::WorkingCopyPath(e) => e,
+            OpenWorkspaceByIdError::Open(e) => e.into_oxy_error(),
+        }
+    }
+}
+
 /// What to open read-only: the workspace whose files, if this node holds
 /// them, are at `workspace_path`, with config read from `revision_id` when it
 /// is compiled. The source carries no working-copy requirement, so a handler
@@ -441,6 +478,18 @@ pub enum OpenWorkspaceError {
     /// The manager could not be assembled.
     #[error("{0}")]
     Build(OxyError),
+}
+
+impl OpenWorkspaceError {
+    /// The error of the step that failed, unchanged, for a caller that
+    /// answers every step the same way.
+    pub fn into_oxy_error(self) -> OxyError {
+        match self {
+            OpenWorkspaceError::Config(e)
+            | OpenWorkspaceError::Secrets(e)
+            | OpenWorkspaceError::Build(e) => e,
+        }
+    }
 }
 
 /// A workspace an opener built.
@@ -512,6 +561,16 @@ pub trait WorkspaceOpener: Send + Sync {
         &self,
         request: OpenWorkspace<'_>,
     ) -> Result<Box<dyn OpenedWorkspace>, OpenWorkspaceError>;
+
+    /// [`Self::open_working_copy`] on the workspace's root working copy,
+    /// whose path the opener resolves from the workspace row first (domain
+    /// S7-3b(vi)). The resolution stays inside the opener, so a caller never
+    /// holds the path it opened; the nil workspace is local mode and resolves
+    /// to the local workspace directory.
+    async fn open_working_copy_by_id(
+        &self,
+        request: OpenWorkspaceById,
+    ) -> Result<Box<dyn OpenedWorkspace>, OpenWorkspaceByIdError>;
 
     /// The working copy `request` names: the workspace's root, or the branch's
     /// worktree. The branch is validated before it reaches any shell-out; the
