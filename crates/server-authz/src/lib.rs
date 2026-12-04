@@ -53,7 +53,6 @@ pub use crate::caller::{Caller, cap_org_role, cap_workspace_role};
 pub use crate::enforcement::{ServerAuthz, enforcer};
 use crate::partner_authz::{PartnerCapability, PartnerScope};
 pub use crate::platform_db::PlatformDatabase;
-use contracts_authz::Enforce;
 use entity::platform_db::PlatformDb;
 use oxy_shared::errors::OxyError;
 

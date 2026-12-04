@@ -1,14 +1,14 @@
 //! The stored org rows as the authz contract's shapes (domain V3-e2): the
 //! one place the fact loader turns an `organizations` / `org_members` row and
-//! its role into `contracts_authz::{OrgRow, OrgMembership, OrgRole}`.
+//! its role into `oxy_authz::{OrgRow, OrgMembership, OrgRole}`.
 //!
 //! Exhaustive conversions, never `From` impls: the orphan rule allows one only
-//! in `entity` or contracts-authz, and neither may name the other without a
+//! in `entity` or `oxy-authz`, and neither may name the other without a
 //! new kernel edge. A role variant added to either side fails to compile here
 //! until it is mapped; a column added to a row is not copied until it is
 //! listed here.
 
-use contracts_authz::{OrgMembership, OrgRole, OrgRow};
+use oxy_authz::{OrgMembership, OrgRole, OrgRow};
 
 /// A stored `org_members.role` as the contract's role.
 pub fn org_role(role: entity::org_members::OrgRole) -> OrgRole {
@@ -84,22 +84,22 @@ pub fn stored_membership(m: OrgMembership) -> entity::org_members::Model {
 
 /// The role an assume-role authority acts with, as the stored role, for a
 /// surface that lists orgs by their stored rows.
-pub fn stored_acting_role(authority: contracts_authz::ActingAs) -> entity::org_members::OrgRole {
+pub fn stored_acting_role(authority: oxy_authz::ActingAs) -> entity::org_members::OrgRole {
     stored_org_role(authority.org_role())
 }
 
-/// [`contracts_authz::cap_org_role`] over a stored role.
+/// [`oxy_authz::cap_org_role`] over a stored role.
 pub fn cap_stored_org_role(
     role: entity::org_members::OrgRole,
     ceiling: oxy_authz::RoleCeiling,
 ) -> entity::org_members::OrgRole {
-    stored_org_role(contracts_authz::cap_org_role(org_role(role), ceiling))
+    stored_org_role(oxy_authz::cap_org_role(org_role(role), ceiling))
 }
 
 /// A service account's synthesized membership of `org_id`
-/// ([`contracts_authz::Caller::account_membership`]) as the stored row shape.
+/// ([`oxy_authz::Caller::account_membership`]) as the stored row shape.
 pub fn stored_account_membership(
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     org_id: uuid::Uuid,
 ) -> Option<entity::org_members::Model> {
     caller.account_membership(org_id).map(stored_membership)
@@ -139,6 +139,46 @@ mod tests {
     fn org_roles_round_trip() {
         for role in [OrgRole::Owner, OrgRole::Admin, OrgRole::Member] {
             assert_eq!(org_role(stored_org_role(role.clone())), role);
+        }
+    }
+
+    /// The authz roles' wire form matches the stored enums' serde form, so a
+    /// payload written before V3-e1 (an eval run's `role`) still reads. It
+    /// lived in `contracts-authz`'s `roles.rs` until V3-f folded that crate into
+    /// `oxy-authz`, which may not name `entity` even for a test.
+    #[test]
+    fn roles_serialize_as_the_stored_enum_does() {
+        use entity::workspace_members::WorkspaceRole as StoredWorkspaceRole;
+        use oxy_authz::{UserStatus, WorkspaceRole};
+        for (role, stored) in [
+            (WorkspaceRole::Owner, StoredWorkspaceRole::Owner),
+            (WorkspaceRole::Admin, StoredWorkspaceRole::Admin),
+            (WorkspaceRole::Member, StoredWorkspaceRole::Member),
+            (WorkspaceRole::Viewer, StoredWorkspaceRole::Viewer),
+        ] {
+            assert_eq!(
+                serde_json::to_string(&role).unwrap(),
+                serde_json::to_string(&stored).unwrap()
+            );
+        }
+        for (role, stored) in [
+            (OrgRole::Owner, entity::org_members::OrgRole::Owner),
+            (OrgRole::Admin, entity::org_members::OrgRole::Admin),
+            (OrgRole::Member, entity::org_members::OrgRole::Member),
+        ] {
+            assert_eq!(
+                serde_json::to_string(&role).unwrap(),
+                serde_json::to_string(&stored).unwrap()
+            );
+        }
+        for (status, stored) in [
+            (UserStatus::Active, entity::users::UserStatus::Active),
+            (UserStatus::Deleted, entity::users::UserStatus::Deleted),
+        ] {
+            assert_eq!(
+                serde_json::to_string(&status).unwrap(),
+                serde_json::to_string(&stored).unwrap()
+            );
         }
     }
 }

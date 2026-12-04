@@ -17,8 +17,8 @@
 //! it is exhaustively unit-tested here. The DB-backed resolver that builds those
 //! facts lives alongside it.
 
-use contracts_authz::OrgRole;
 use entity::prelude::{OrgMembers, PartnerPublishConsent};
+use oxy_authz::OrgRole;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -142,13 +142,13 @@ fn org_role(role: entity::org_members::OrgRole) -> OrgRole {
 /// member somewhere should still publish with staff authority, not be narrowed to
 /// their membership.
 ///
-/// Resolved for the [`Caller`](contracts_authz::Caller), so an API token
+/// Resolved for the [`Caller`](oxy_authz::Caller), so an API token
 /// publishes only where it reaches: outside its grants it is an outsider, its
 /// staff and partner standing are what it carries, and a member's role is
 /// capped by the token's ceiling in the org.
 pub async fn resolve_actor(
     db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     target_org_id: Uuid,
 ) -> PublishActor {
     let user_id = caller.user_id;
@@ -176,7 +176,7 @@ pub async fn resolve_actor(
         .one(db)
         .await
     {
-        return PublishActor::OrgMember(contracts_authz::cap_org_role(org_role(m.role), ceiling));
+        return PublishActor::OrgMember(oxy_authz::cap_org_role(org_role(m.role), ceiling));
     }
 
     // A partner of the target org: does a partner manage it, and does THIS user
@@ -202,7 +202,7 @@ pub async fn resolve_actor(
 /// the org/staff paths pay no extra query.
 pub async fn authorize_publish_for(
     db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     target_org_id: Uuid,
 ) -> Result<(), PublishDenied> {
     let actor = resolve_actor(db, caller, target_org_id).await;

@@ -1,4 +1,4 @@
-//! The kernel's authentication ports (`contracts_authz::{RequestAuthenticator,
+//! The kernel's authentication ports (`oxy_authz::{RequestAuthenticator,
 //! TokenFacts}`) over `oxy-auth`: the one implementation of each, which a
 //! surface hands a domain that authenticates a request itself (the custom-app
 //! gate, domain CA5). Here, not in `oxy-auth`, because every surface names this
@@ -14,11 +14,11 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use contracts_authz::{
+use entity::platform_db::InstalledPlatformDb;
+use oxy_authz::{
     AuthRefused, Authenticated, AuthzError, CredentialView, RequestAuthenticator, TokenFacts,
     UserLookup, UserLookupError, UserRow,
 };
-use entity::platform_db::InstalledPlatformDb;
 use oxy_authz::{Identity, SandboxAgent};
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
@@ -88,10 +88,10 @@ impl RequestAuthenticator for PlatformAuthenticator {
 /// API), with the reason `/api`'s `auth_middleware` logs for the same refusal.
 fn lookup_of(user: oxy_auth::types::AuthenticatedUser) -> UserLookup {
     let status = match user.status {
-        entity::users::UserStatus::Active => contracts_authz::UserStatus::Active,
-        entity::users::UserStatus::Deleted => contracts_authz::UserStatus::Deleted,
+        entity::users::UserStatus::Active => oxy_authz::UserStatus::Active,
+        entity::users::UserStatus::Deleted => oxy_authz::UserStatus::Deleted,
     };
-    if status != contracts_authz::UserStatus::Active {
+    if status != oxy_authz::UserStatus::Active {
         tracing::warn!(
             "Inactive user {} (status: {}) attempted to access protected route",
             user.label(),
@@ -179,14 +179,14 @@ mod tests {
         match lookup_of(user(entity::users::UserStatus::Active)) {
             UserLookup::Active(row) => {
                 assert_eq!(row.id, Uuid::from_u128(0xDE1));
-                assert_eq!(row.status, contracts_authz::UserStatus::Active);
+                assert_eq!(row.status, oxy_authz::UserStatus::Active);
             }
             other => panic!("an active user is admitted, got {other:?}"),
         }
         match lookup_of(user(entity::users::UserStatus::Deleted)) {
             UserLookup::NotActive { user_id, status } => {
                 assert_eq!(user_id, Uuid::from_u128(0xDE1));
-                assert_eq!(status, contracts_authz::UserStatus::Deleted);
+                assert_eq!(status, oxy_authz::UserStatus::Deleted);
             }
             other => panic!("a deleted user is refused, got {other:?}"),
         }

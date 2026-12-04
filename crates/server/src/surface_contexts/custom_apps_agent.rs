@@ -20,12 +20,12 @@ use std::sync::Arc;
 use agentic_connector::{DatabaseConnector, StringLiteral};
 use agentic_runtime::platform::PlatformContext;
 use axum::response::Response;
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::query::compile::PreaggContext;
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 use oxy_api_custom_apps_agent::ports::{
     AgentBoundary, AgentContext, AgentWorkspaces, GatedCaller, RefreshKeys,
 };
+use oxy_authz::WorkspaceRole;
 use oxy_config::model::DatabaseType;
 use oxy_config::scan_dir::ScanDir;
 use oxy_config::workspace_source::WorkspaceSource;

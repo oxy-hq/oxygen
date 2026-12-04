@@ -21,11 +21,10 @@ oxy-config = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
+# The model, and its enforcement port (`gate_authn`, `decision_ports`) and the
+# login payload's `Caller` (`session`), whose platform-standing flags it reads.
+# Not `oxy-server-authz` since depth D5: the host hands the enforcer in.
 oxy-authz = { workspace = true }
-# The enforcement port (`gate_authn`, `decision_ports`) and the login payload's `Caller`
-# (`session`), whose platform-standing flags it reads. Not `oxy-server-authz`
-# since depth D5: the host hands the enforcer in.
-contracts-authz = { workspace = true }
 entity = { workspace = true }
 
 # The sub-state field types (`AppState` itself is oxy-server's since domain S1-6c):

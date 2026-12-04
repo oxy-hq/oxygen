@@ -11,9 +11,9 @@ use axum::extract::FromRequestParts;
 use axum::http::{Request, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::routing::get;
-use contracts_authz::Enforce;
-use contracts_authz::org_context::OrgContext;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::Enforce;
+use oxy_authz::org_context::OrgContext;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -35,7 +35,7 @@ fn owner_context(user_id: Uuid) -> OrgContext {
     let now = chrono::Utc::now().fixed_offset();
     let org_id = Uuid::from_u128(7);
     OrgContext {
-        org: contracts_authz::OrgRow {
+        org: oxy_authz::OrgRow {
             id: org_id,
             name: "Org".into(),
             slug: "org".into(),
@@ -44,11 +44,11 @@ fn owner_context(user_id: Uuid) -> OrgContext {
             created_at: now,
             updated_at: now,
         },
-        membership: contracts_authz::OrgMembership {
+        membership: oxy_authz::OrgMembership {
             id: Uuid::from_u128(9),
             org_id,
             user_id,
-            role: contracts_authz::OrgRole::Owner,
+            role: oxy_authz::OrgRole::Owner,
             created_at: now,
             updated_at: now,
         },

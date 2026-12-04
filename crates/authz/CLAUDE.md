@@ -26,11 +26,43 @@ Authentication (who you are) is `oxy-auth`. This is authorization (what you may 
 
 The loader stays in `oxy-server-authz` (`oxy-app`'s `server::authz` until it was extracted)
 because it reaches app primitives — org membership, partner
-standings, the `app_admins` table. This crate depends on `uuid` + `tracing` and nothing
-else, which is what lets the whole model be tested without a database.
+standings, the `app_admins` table. This crate depends on `uuid`, `tracing`, `async-trait`,
+`thiserror`, `chrono`, `serde` and `http` (types only), and nothing else, which is what
+lets the whole model be tested without a database. `[kernel.only.oxy-authz]` in
+`scripts/ci/crate-layers.toml` fails CI on any other normal dependency (it reads the
+shipped graph, so a dev-dependency is not checked; see the next paragraph).
 
-**Don't add a DB, HTTP, or `entity` dependency here.** A rule that needs a query is a sign
-the fact is missing from `PrincipalFacts`, not that the crate needs a connection.
+**Don't add a DB, web-framework, or `entity` dependency here**, and as a review rule that
+no check enforces, not even a dev-dependency:
+no `sea-orm`, no `axum`, no internal crate. A rule that needs a query is a sign the fact is
+missing from `PrincipalFacts`, not that the crate needs a connection. (Until 2026-12-04 the
+set was `uuid` + `tracing` alone, and the enforcement port lived in its own crate,
+`contracts-authz`, to keep it so: "decision E". V3-f reversed that by user decision; see
+"The enforcement port" below.)
+
+## The enforcement port (`src/port/`, the crate `contracts-authz` until V3-f)
+
+`port` is what a **domain** enforces through, so it needs neither `oxy-server-authz` (a
+domain-to-domain edge the tiers forbid) nor `oxy-auth`: `Caller` (built from
+`CallerParts` by `Caller::from_parts`), the `AuthzEnforcer` trait `oxy-server-authz`
+implements, the authn port (`RequestAuthenticator`), the role and org-row shapes
+(`roles`, `org_context`), `EffectiveWorkspaceRole`, and `cap_org_role` /
+`cap_workspace_role`. Everything it exports is re-exported at the crate root, so callers
+write `oxy_authz::Caller`, `oxy_authz::roles::…`.
+
+- **Why it folded in (V3-f, 2026-12-04):** it was kernel (T0) since domain T0 and named
+  `oxy-authz`, a kernel → kernel edge listed as `# V3` backlog. Every one of its
+  dependencies was already in the kernel's base once its `sea-orm` and `axum` left
+  (T0-c1, and the extractor move to `oxy_workspace_request::WorkspaceRoleExtractor`), so
+  folding it cost the model four plain libraries and deleted the edge. The model's
+  decisions did not move: `port` reaches them only through `PrincipalFacts` and
+  `allows()`, as the separate crate did.
+- **It decides nothing.** `Caller`'s reads are what a credential *carries* (ceilings,
+  `carries_*`), and `role_cap` caps a role a membership row already gave. A decision is
+  still `allows()`, and enforcement still `existing_allow && allows(..)`.
+- **Its stored-enum pin lives elsewhere.** That `WorkspaceRole`, `OrgRole` and
+  `UserStatus` serialize as `entity`'s enums do is tested in `oxy-server-authz`
+  (`org_rows.rs`), which names `entity`; this crate may not.
 
 ## Vocabulary
 
@@ -59,9 +91,9 @@ the fact is missing from `PrincipalFacts`, not that the crate needs a connection
   `&impl Principal` and reads `RequestPrincipal`, so it never names `oxy-auth`; a request with
   no principal reads as unauthenticated. `stored_row_is_legacy` / `stored_legacy_key_id` are the
   legacy-token-row rule over the row's plain fields.
-- **Caller parts** (`src/caller_parts.rs`) — `CallerParts`, `CallerToken`, `CallerAccount`,
-  `UnixTime`: the plain values `contracts_authz::Caller` is built from. Data only; the
-  projection that fills them is `oxy_auth::caller_parts` (C3a).
+- **Caller parts** (`src/port/caller_parts.rs`) — `CallerParts`, `CallerToken`,
+  `CallerAccount`, `UnixTime`: the plain values `oxy_authz::Caller` is built from. Data
+  only; the projection that fills them is `oxy_auth::caller_parts` (C3a).
 - **`factory`** — `may_use_factory`, `may_check_compile`, `may_use_factory_in_org`: the
   Factory checks named for a workspace, pure over facts (moved from `oxy-server-authz` in
   C3a, re-exported there).

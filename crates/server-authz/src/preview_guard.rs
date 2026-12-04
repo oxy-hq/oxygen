@@ -9,8 +9,8 @@
 //! [`WorkspacePreviewer`]: crate::role_guards::WorkspacePreviewer
 
 use axum::http::Extensions;
-use contracts_authz::Enforce;
 use entity::platform_db::PlatformDb;
+use oxy_authz::Enforce;
 use oxy_shared::errors::OxyError;
 
 /// `existing_allow` is the shipped staff door — what the `/admin` console grants

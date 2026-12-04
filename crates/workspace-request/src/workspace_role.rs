@@ -1,6 +1,6 @@
 //! The caller's resolved workspace role, as a handler takes it.
 //!
-//! `EffectiveWorkspaceRole` (`contracts_authz`) is a plain request-extension key:
+//! `EffectiveWorkspaceRole` (`oxy_authz`) is a plain request-extension key:
 //! the workspace middleware and the local-mode context write it, the role guards
 //! read it. It names no web framework, so the authority crates stay free of
 //! `axum`. A handler that wants the role as a parameter takes this newtype, which
@@ -12,7 +12,7 @@ use std::future::Future;
 use axum::extract::{FromRequestParts, OptionalFromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
-use contracts_authz::{EffectiveWorkspaceRole, WorkspaceRole};
+use oxy_authz::{EffectiveWorkspaceRole, WorkspaceRole};
 
 /// The resolved workspace role for the current user, read from the
 /// [`EffectiveWorkspaceRole`] extension. A handler on a tree the workspace

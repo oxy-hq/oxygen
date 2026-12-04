@@ -11,11 +11,11 @@
 //! `cargo nextest run -p oxy-api-workspaces --test integration -E 'test(workspace_list)'`
 
 use axum::Json;
-use contracts_authz::org_context::OrgContext;
 use entity::org_members::{self, OrgRole};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, users, workspaces};
 use oxy_api_workspaces::workspaces::list_workspaces;
+use oxy_authz::org_context::OrgContext;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;

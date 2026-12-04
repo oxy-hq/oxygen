@@ -9375,13 +9375,13 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/contracts-authz/src/caller.rs"
+path = "crates/authz/src/port/caller.rs"
 qualified = "Caller"
 metric = "nom"
 value = 44.0
 
 [[entry]]
-path = "crates/contracts-authz/src/caller.rs"
+path = "crates/authz/src/port/caller.rs"
 qualified = "Caller"
 metric = "wmc"
 value = 62.0

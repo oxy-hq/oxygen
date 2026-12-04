@@ -26,10 +26,10 @@ use axum::http::{Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{patch, post};
-use contracts_authz::OrgRole;
-use contracts_authz::org_context::OrgContext;
 use oxy_api_frontline::frontline_devices::update_device;
 use oxy_api_frontline::frontline_kiosk_mode::leave_kiosk;
+use oxy_authz::OrgRole;
+use oxy_authz::org_context::OrgContext;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -38,7 +38,7 @@ const DEVICE: &str = "33333333-3333-3333-3333-333333333333";
 fn org_context(org_id: Uuid, role: OrgRole) -> OrgContext {
     let now = chrono::Utc::now().fixed_offset();
     OrgContext {
-        org: contracts_authz::OrgRow {
+        org: oxy_authz::OrgRow {
             id: org_id,
             name: "Poke House".into(),
             slug: "poke-house".into(),
@@ -47,7 +47,7 @@ fn org_context(org_id: Uuid, role: OrgRole) -> OrgContext {
             created_at: now,
             updated_at: now,
         },
-        membership: contracts_authz::OrgMembership {
+        membership: oxy_authz::OrgMembership {
             id: Uuid::new_v4(),
             org_id,
             user_id: Uuid::new_v4(),

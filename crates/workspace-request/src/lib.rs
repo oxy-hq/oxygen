@@ -46,8 +46,8 @@ use std::sync::Arc;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
-use contracts_authz::AuthzEnforcer;
 use entity::workspaces;
+use oxy_authz::AuthzEnforcer;
 use oxy_authz::factory::may_use_factory;
 
 /// The platform database port (`entity::platform_db::PlatformDb`) the

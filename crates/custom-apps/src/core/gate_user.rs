@@ -3,7 +3,7 @@
 //! [`RequestPrincipal`] authorization reads built from both (domain CA5).
 //!
 //! The gate authenticates through the kernel's
-//! [`RequestAuthenticator`](contracts_authz::RequestAuthenticator) port, so it
+//! [`RequestAuthenticator`](oxy_authz::RequestAuthenticator) port, so it
 //! never holds `oxy-auth`'s user: it reads the row, keeps it in the 60 s user
 //! cache **without** the credential, and attaches the credential the request
 //! arrived with afterwards ([`GateUser::new`]). The field names are the ones
@@ -12,8 +12,8 @@
 
 use std::sync::Arc;
 
-use contracts_authz::UserStatus;
-use contracts_authz::{AuthzEnforcer, CredentialView, RequestAuthenticator, UserRow};
+use oxy_authz::UserStatus;
+use oxy_authz::{AuthzEnforcer, CredentialView, RequestAuthenticator, UserRow};
 use oxy_authz::{CallerParts, Principal, RequestPrincipal};
 use uuid::Uuid;
 
@@ -78,8 +78,8 @@ impl GateUser {
     }
 
     /// The caller this user is, enforced through `authz`.
-    pub fn caller(&self, authz: Arc<dyn AuthzEnforcer>) -> contracts_authz::Caller {
-        contracts_authz::Caller::from_parts(self.caller_parts(None), authz)
+    pub fn caller(&self, authz: Arc<dyn AuthzEnforcer>) -> oxy_authz::Caller {
+        oxy_authz::Caller::from_parts(self.caller_parts(None), authz)
     }
 
     /// The token id, when the credential is a sandbox agent token.

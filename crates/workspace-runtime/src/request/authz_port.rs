@@ -1,5 +1,5 @@
 //! The workspace middleware's reads of the authorization port
-//! (`contracts-authz`): the request's caller, and whether that caller acts as
+//! (`oxy_authz::port`): the request's caller, and whether that caller acts as
 //! an org through a live assume-role session.
 //!
 //! The caller carries the host's enforcer (`AppState.authz`), and the
@@ -10,9 +10,9 @@
 use std::sync::Arc;
 
 use axum::http::Extensions;
-use contracts_authz::{ActingAs, AuthzEnforcer, Caller};
 use oxy_auth::token::CredentialContext;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::{ActingAs, AuthzEnforcer, Caller};
 use uuid::Uuid;
 
 /// The caller of a request: its authenticated user AND the credential the

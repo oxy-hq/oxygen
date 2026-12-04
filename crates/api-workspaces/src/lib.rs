@@ -134,7 +134,7 @@ pub fn workspace_routes(state: WorkspacesState) -> Router {
 #[derive(Clone)]
 pub struct WorkspacesState {
     pub profile: oxy_app_core::sub_states::ServeProfile,
-    pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     pub platform: oxy_server_authz::PlatformDatabase,
     /// What the workspace details open the working copy's `config.yml`
     /// through, for its protected branches (domain S7-3b(vi); `oxy-server`
@@ -148,7 +148,7 @@ impl FromRef<WorkspacesState> for oxy_app_core::sub_states::ServeProfile {
     }
 }
 
-impl FromRef<WorkspacesState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+impl FromRef<WorkspacesState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
     fn from_ref(state: &WorkspacesState) -> Self {
         state.authz.clone()
     }

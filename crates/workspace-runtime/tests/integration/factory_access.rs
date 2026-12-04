@@ -221,11 +221,11 @@ fn signed_in(router: Router, user: &AuthenticatedUser) -> Router {
 /// crate cannot name `AppState`).
 #[derive(Clone)]
 struct GateState {
-    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     platform: oxy_app_core::app_state::PlatformDatabase,
 }
 
-impl axum::extract::FromRef<GateState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+impl axum::extract::FromRef<GateState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
     fn from_ref(state: &GateState) -> Self {
         state.authz.clone()
     }

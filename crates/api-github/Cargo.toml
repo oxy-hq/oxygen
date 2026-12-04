@@ -38,7 +38,6 @@ sha2 = { workspace = true }
 hex = { workspace = true }
 constant_time_eq = { workspace = true }
 urlencoding = { workspace = true }
-contracts-authz = { workspace = true } # OrgContext
 oxy-authz = { workspace = true } # Action, Resource
 oxy-git = { workspace = true } # the GitHub client, app auth and token lookup
 oxy-platform = { workspace = true } # establish_connection

@@ -270,8 +270,8 @@ Every authorization decision goes through **`oxy-authz`** (`crates/authz`) — o
 - **Platform standing** (`is_owner` / `is_app_admin`) is read **only** by
   `oxy_server_authz::globals`: one door for a decision, one for a flag to display.
 - **The crate owns the model; the app owns fact-loading** (`oxy_server_authz::loader`) —
-  loading needs DB primitives, so it can't live in the crate. Keep `oxy-authz` on
-  `uuid` + `tracing`: that's what lets the model be tested without a database.
+  loading needs DB primitives, so it can't live in the crate. Keep `oxy-authz` on `uuid`,
+  `tracing`, `async-trait`, `thiserror`, `chrono`, `serde`, `http` (`[kernel.only]`): no DB, so the model tests without one.
 - **Decisions are `existing_allow && allows(..)`**, so the model can only ever *subtract*
   and a mis-modeled ring cannot open a hole. Pass the **real** shipped check as
   `existing_allow` — it's the oracle the differential tests use, not ceremony.

@@ -11,6 +11,10 @@ third-party dependencies to an allowlist (crate-layers.toml `[kernel]`):
   library as an exception, which lifts the limit for that crate alone.
 - `exceptions`, per crate, each with its reason: the libraries the crate's job
   needs (entity is the schema, so it takes sea-orm).
+- `only`, per crate, each with its reason: a narrower allowlist than `base`
+  for a crate whose dependency set is itself a decision (oxy-authz, the
+  authority model: domain V3-f, 2026-12-04). Its normal dependencies must be in
+  it, on top of the rules above.
 - `backlog`, per crate: everything else a kernel crate depends on today. It only
   shrinks. A dependency in none of the three fails the check, so a new one can't
   hide behind the backlog. A backlog entry the crate no longer uses prints a
@@ -34,6 +38,8 @@ class KernelConfig(NamedTuple):
     backlog: dict[str, frozenset[str]]
     # base library -> the features a kernel crate may declare on it
     limits: dict[str, frozenset[str]] = {}
+    # crate -> the only third-party libraries it may take (`[kernel.only]`)
+    only: dict[str, frozenset[str]] = {}
 
 
 # A dependency declared without `default-features = false` counts as declaring
@@ -73,6 +79,18 @@ def _backlog(raw: dict, kernel: frozenset[str]) -> dict[str, frozenset[str]]:
                 f"[kernel.backlog] names {crate!r}, which is not in [tiers] t0"
             )
         out[crate] = _names(names, f"[kernel.backlog] {crate}")
+    return out
+
+
+def _only(raw: dict, kernel: frozenset[str]) -> dict[str, frozenset[str]]:
+    out = {}
+    for crate, entry in raw.items():
+        where = f"[kernel.only.{crate}]"
+        if crate not in kernel:
+            raise KernelConfigError(f"{where} names a crate that is not in [tiers] t0")
+        if not isinstance(entry, dict) or not str(entry.get("why", "")).strip():
+            raise KernelConfigError(f"{where} needs a `why`: one line of reason")
+        out[crate] = _names(entry.get("crates"), f"{where} crates")
     return out
 
 
@@ -118,6 +136,7 @@ def load_kernel(raw: dict) -> KernelConfig:
         exceptions=_exceptions(section.get("exceptions", {}), kernel),
         backlog=_backlog(section.get("backlog", {}), kernel),
         limits=_limits(section.get("base_features", {}), base),
+        only=_only(section.get("only", {}), kernel),
     )
     problems = _overlaps(config)
     if problems:
@@ -168,6 +187,13 @@ def check_kernel(
                 f"{name!r} is not in [kernel] base or this crate's exceptions. Move "
                 "the code that needs it up a tier; never add it to the backlog."
             )
+        if crate in config.only:
+            for name in sorted(third_party - config.only[crate]):
+                failures.append(
+                    f"{crate} -> {name}: [kernel.only.{crate}] allows "
+                    f"{sorted(config.only[crate])} and nothing else. That set is a "
+                    "decision, not a default: change it with the person who made it."
+                )
         failures += _over_limit(config, crate, third_party, features)
         for name in sorted(backlog - third_party):
             notices.append(
@@ -231,7 +257,27 @@ def _self_test_check() -> int:
 
     # Internal (member) dependencies are the tier check's business, not this one's.
     assert check_kernel(config, {**graph, "k": frozenset({"upper"})}, {})[0] == []
-    return 5 + _self_test_limits()
+    return 5 + _self_test_limits() + _self_test_only()
+
+
+def _self_test_only() -> int:
+    """A crate narrowed below base: within its set, and a base library outside it."""
+    raw = _raw(only={"k": {"crates": ["uuid"], "why": "it is the model"}})
+    raw["kernel"]["base"] = ["serde", "uuid"]
+    config = load_kernel(raw)
+    graph = {"k": frozenset({"uuid"}), "schema": frozenset({"serde"})}
+    assert check_kernel(config, graph, {}) == ([], [])
+
+    # A base library is still refused to the narrowed crate, and to it alone.
+    failures, _ = check_kernel(config, {**graph, "k": frozenset({"uuid", "serde"})}, {})
+    assert len(failures) == 1 and "k -> serde" in failures[0], failures
+    assert "[kernel.only.k]" in failures[0], failures
+
+    # Narrowing never widens: a library in `only` but not in base still fails.
+    raw = _raw(only={"k": {"crates": ["reqwest"], "why": "y"}})
+    failures, _ = check_kernel(load_kernel(raw), {"k": frozenset({"reqwest"})}, {})
+    assert len(failures) == 1 and "not in [kernel] base" in failures[0], failures
+    return 3
 
 
 def _self_test_limits() -> int:
@@ -279,6 +325,8 @@ def _self_test_config() -> int:
     _expect_error(_raw(exceptions={"k": {"crates": ["serde"], "why": "y"}}),
                   "base and its exceptions")
     _expect_error(_raw(backlog={"k": ["x", "x"]}), "twice")
+    _expect_error(_raw(only={"gone": {"crates": ["x"], "why": "y"}}), "not in [tiers] t0")
+    _expect_error(_raw(only={"k": {"crates": ["serde"]}}), "needs a `why`")
     # A limit names a base library, and allows something.
     _expect_error(_raw(base_features={"tokio": ["rt"]}), "not in base")
     limited = _limited()
@@ -290,7 +338,7 @@ def _self_test_config() -> int:
     load_kernel(_limited(exceptions={"k": {"crates": ["tokio"], "why": "y"}}))
     _expect_error(_limited(exceptions={"k": {"crates": ["serde"], "why": "y"}}),
                   "base and its exceptions")
-    return 12
+    return 14
 
 
 def self_test() -> int:

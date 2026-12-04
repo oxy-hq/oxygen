@@ -29,9 +29,9 @@
 //! `crates/guards/tests/integration/caller_has_pinned_constructors.rs` pins
 //! the files that call it.
 
-use crate::org_context::OrgMembership;
-use crate::roles::OrgRole;
-use oxy_authz::{
+use super::org_context::OrgMembership;
+use super::roles::OrgRole;
+use crate::{
     AccountStanding, AppPublishGrant, CallerAccount, CallerParts, CallerToken, PlatformStanding,
     PrincipalFacts, RoleCeiling, SandboxAgentReach, TokenReach, UnixTime,
 };
@@ -39,9 +39,9 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
-use crate::enforcer::AuthzEnforcer;
-use crate::enforcer_handle::EnforcerHandle;
-use crate::grant_memo::GrantMemo;
+use super::enforcer::AuthzEnforcer;
+use super::enforcer_handle::EnforcerHandle;
+use super::grant_memo::GrantMemo;
 
 /// The principal behind a request, as its credential presents them, and the
 /// enforcer to ask about them ([`Self::authz`]).

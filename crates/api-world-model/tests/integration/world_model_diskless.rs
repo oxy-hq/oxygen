@@ -23,7 +23,6 @@ use std::path::Path as FsPath;
 
 use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
-use contracts_authz::WorkspaceRole;
 use entity::workspaces;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
@@ -34,6 +33,7 @@ use oxy_api_world_model::graph::{
 };
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_shared::request_path::WorkspacePath;
 use oxy_shared::workspace_fs_probe::leaks;

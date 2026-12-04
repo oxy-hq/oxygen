@@ -64,13 +64,13 @@ impl axum::extract::FromRef<FleetState> for &'static dyn agentic_connector::Loca
 
 /// The authority port on either role wrapper (depth E11), as for the compile
 /// ports above.
-impl axum::extract::FromRef<IdeState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+impl axum::extract::FromRef<IdeState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
     fn from_ref(state: &IdeState) -> Self {
         state.0.authz.clone()
     }
 }
 
-impl axum::extract::FromRef<FleetState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+impl axum::extract::FromRef<FleetState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
     fn from_ref(state: &FleetState) -> Self {
         state.0.authz.clone()
     }

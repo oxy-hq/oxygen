@@ -74,7 +74,7 @@ async fn record(
 async fn notify_owner(
     db: &DatabaseConnection,
     actor: &RequestActor,
-    org: &contracts_authz::OrgRow,
+    org: &oxy_authz::OrgRow,
     row: &api_tokens::Model,
 ) {
     let owner = match Users::find_by_id(row.principal_user_id).one(db).await {
@@ -104,7 +104,7 @@ async fn notify_owner(
 pub(super) async fn revoke(
     db: &DatabaseConnection,
     actor: &RequestActor,
-    org: &contracts_authz::OrgRow,
+    org: &oxy_authz::OrgRow,
     token_id: Uuid,
 ) -> Result<(), TokenError> {
     let row = inventory::find(db, org.id, token_id).await?;

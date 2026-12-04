@@ -32,11 +32,11 @@ impl ActorRole for OrgRole {
     }
 }
 
-impl ActorRole for contracts_authz::OrgRole {
+impl ActorRole for oxy_authz::OrgRole {
     fn is_owner(&self) -> bool {
         match self {
-            contracts_authz::OrgRole::Owner => true,
-            contracts_authz::OrgRole::Admin | contracts_authz::OrgRole::Member => false,
+            oxy_authz::OrgRole::Owner => true,
+            oxy_authz::OrgRole::Admin | oxy_authz::OrgRole::Member => false,
         }
     }
 }

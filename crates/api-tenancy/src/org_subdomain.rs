@@ -11,9 +11,9 @@
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
-use contracts_authz::WorkspaceRole;
 use entity::org_subdomains;
 use entity::prelude::{OrgSubdomains, Organizations, Workspaces};
+use oxy_authz::WorkspaceRole;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};

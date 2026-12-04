@@ -18,7 +18,7 @@ use oxy_workspace_runtime::request::workspace_context::WorkspaceRequestState;
 /// `workspace_middleware` from a crate that does not depend on this binary
 /// (domain S1-6c), so cannot name `AppState`.
 pub fn from_parts(
-    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     platform_db: oxy_app_core::app_state::PlatformDatabase,
 ) -> WorkspaceRequestState {
     WorkspaceRequestState {

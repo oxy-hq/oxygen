@@ -82,7 +82,7 @@ pub struct EvalRunPayload {
     /// The caller, so an `airhouse_managed` query runs as them.
     pub user_id: uuid::Uuid,
     #[serde(default)]
-    pub role: Option<contracts_authz::WorkspaceRole>,
+    pub role: Option<oxy_authz::WorkspaceRole>,
     /// Workspace-relative, in run order.
     pub test_files: Vec<String>,
     #[serde(default)]
@@ -165,7 +165,7 @@ mod tests {
         let payload = EvalRunPayload {
             workspace_id: uuid::Uuid::nil(),
             user_id: uuid::Uuid::nil(),
-            role: Some(contracts_authz::WorkspaceRole::Member),
+            role: Some(oxy_authz::WorkspaceRole::Member),
             test_files: vec!["tests/a.test.yml".into()],
             case_index: Some(0),
             tag: None,

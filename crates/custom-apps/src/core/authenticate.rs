@@ -78,7 +78,7 @@ pub struct AuthOutcome {
     /// The user with the credential the request arrived with — what every
     /// further authorization question about this request must be asked of, so
     /// an API token's grants and standing flags hold on the custom-app paths too.
-    pub caller: contracts_authz::Caller,
+    pub caller: oxy_authz::Caller,
 }
 
 /// Authenticate the request and confirm the caller has access to

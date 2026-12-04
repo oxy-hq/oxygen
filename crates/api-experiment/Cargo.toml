@@ -29,8 +29,8 @@ oxy-auth = { workspace = true }             # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }     # the Experiment* role guards
 oxy-shared = { workspace = true }           # OxyError + fleet_role::RouteRoleDecl
 entity = { workspace = true }
-# The panel's workspace role (`contracts_authz::WorkspaceRole`, domain V3-e1).
-contracts-authz = { workspace = true }
+# The panel's workspace role (`oxy_authz::WorkspaceRole`, domain V3-e1).
+oxy-authz = { workspace = true }
 agentic-core = { workspace = true }         # TaskSpec::Custom
 agentic-runtime = { workspace = true }      # TaskExecutor, the queue
 

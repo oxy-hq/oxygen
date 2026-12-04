@@ -8,7 +8,7 @@
 //! loader, [`crate::globals`], [`crate::enforce_for`], the partner scope and
 //! the assume-role liveness reads (API-tokens design §4.4).
 //!
-//! Since C2 the values live in [`contracts_authz::Caller`], the enforcement
+//! Since C2 the values live in [`oxy_authz::Caller`], the enforcement
 //! port's plain projection, and this type wraps it (see [`Caller`]).
 //!
 //! A browser session and a **legacy key** carry no token here — they decide
@@ -17,7 +17,7 @@
 //! A **service account** is the one caller that is not a person. Its standing
 //! is not in `org_members` or any email-keyed table but on its own row, which
 //! authentication reads on every request; the caller carries it
-//! ([`contracts_authz::Caller::account_role_in`]), and the facts loader and the
+//! ([`oxy_authz::Caller::account_role_in`]), and the facts loader and the
 //! two role resolutions take their service-account branch from it (§3.3).
 
 use std::future::Future;
@@ -33,16 +33,16 @@ use uuid::Uuid;
 ///
 /// The values and every read of them (ceilings, `carries_*`, the service account
 /// and sandbox agent branches, `account_membership`, `token_expires_at`) are
-/// [`contracts_authz::Caller`]'s, reached through `Deref`, so a domain that
+/// [`oxy_authz::Caller`]'s, reached through `Deref`, so a domain that
 /// enforces through the port reads the same answers from the same code. This
 /// wrapper keeps what needs axum or the request: building it from the
 /// authenticated request (over the [`Principal`] projection), the extractor, and the
 /// caller shared in the request's extensions.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Caller(contracts_authz::Caller);
+pub struct Caller(oxy_authz::Caller);
 
 impl Deref for Caller {
-    type Target = contracts_authz::Caller;
+    type Target = oxy_authz::Caller;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -51,14 +51,14 @@ impl Deref for Caller {
 
 /// The port's caller is this one's values: the memo `Arc` included, so a guard
 /// and a port read of one request share one uncached grant read.
-impl From<Caller> for contracts_authz::Caller {
+impl From<Caller> for oxy_authz::Caller {
     fn from(caller: Caller) -> Self {
         caller.0
     }
 }
 
-impl From<contracts_authz::Caller> for Caller {
-    fn from(caller: contracts_authz::Caller) -> Self {
+impl From<oxy_authz::Caller> for Caller {
+    fn from(caller: oxy_authz::Caller) -> Self {
         Self(caller)
     }
 }
@@ -75,12 +75,12 @@ impl Caller {
     /// **The projection is authentication's** (`oxy_auth::caller_parts`, behind
     /// [`Principal::caller_parts`]);
     /// this is that projection made into the port's plain
-    /// [`contracts_authz::Caller`], carrying this crate's enforcer
+    /// [`oxy_authz::Caller`], carrying this crate's enforcer
     /// ([`crate::ServerAuthz`]), and wrapped. Every constructor here comes
     /// through `of` or `without_credential`, so every caller this crate builds
     /// carries the one implementation.
     pub fn of<P: Principal>(user: &P, credential: Option<&P::Credential>) -> Self {
-        Self(contracts_authz::Caller::from_parts(
+        Self(oxy_authz::Caller::from_parts(
             user.caller_parts(credential),
             crate::enforcer(),
         ))
@@ -143,7 +143,7 @@ impl Caller {
     /// drops the token's narrowing. Take [`Caller`] as an extractor, or
     /// [`Caller::of`], instead.
     pub fn without_credential(user_id: Uuid, email: &str) -> Self {
-        Self(contracts_authz::Caller::without_credential(
+        Self(oxy_authz::Caller::without_credential(
             user_id,
             email,
             crate::enforcer(),
@@ -151,8 +151,8 @@ impl Caller {
     }
 
     /// The port's view of this caller: the same values, for a call through
-    /// [`contracts_authz::AuthzEnforcer`].
-    pub fn as_contract(&self) -> &contracts_authz::Caller {
+    /// [`oxy_authz::AuthzEnforcer`].
+    pub fn as_contract(&self) -> &oxy_authz::Caller {
         &self.0
     }
 }
@@ -172,7 +172,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Caller {
 /// The two role caps, moved to the port crate in C3a so a domain caps a role
 /// without this crate. Named here so `oxy_server_authz::cap_org_role` and
 /// `cap_workspace_role` keep resolving.
-pub use contracts_authz::{cap_org_role, cap_workspace_role};
+pub use oxy_authz::{cap_org_role, cap_workspace_role};
 
 #[cfg(test)]
 #[path = "caller_tests.rs"]

@@ -37,12 +37,12 @@
 //! answers `no_store_404` and records a 403 against the app for the SLI;
 //! `authenticate_and_authorize` maps the same refusals to bare statuses.
 
-use contracts_authz::{
-    AuthRefused, Caller, CredentialView, RequestAuthenticator, UserLookup, UserLookupError, UserRow,
-};
 use entity::prelude::{Apps, Organizations};
 use entity::{apps, organizations};
 use http::HeaderMap;
+use oxy_authz::{
+    AuthRefused, Caller, CredentialView, RequestAuthenticator, UserLookup, UserLookupError, UserRow,
+};
 use oxy_authz::{Identity, SandboxAgent};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use tracing::Instrument;
@@ -482,7 +482,7 @@ async fn authorize(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use contracts_authz::UserStatus;
+    use oxy_authz::UserStatus;
 
     /// Step 2's three outcomes, as the two branches (cached, and a sandbox
     /// agent token's fresh read) both answer them: only an active row is

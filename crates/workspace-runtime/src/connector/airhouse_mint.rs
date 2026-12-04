@@ -2,7 +2,7 @@
 //! ([`CredentialUse`]) and which broker call makes it. Moved out of
 //! `connector.rs`, which kept the callers.
 
-use contracts_authz::WorkspaceRole;
+use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceIdentity;
 use oxy_shared::errors::OxyError;
 

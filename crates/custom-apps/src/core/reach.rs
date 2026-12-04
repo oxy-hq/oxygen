@@ -51,7 +51,7 @@ pub struct ViewerStanding {
 pub async fn viewer_standing(
     reads: StandingReads<'_>,
     org_id: Uuid,
-    viewer: &contracts_authz::Caller,
+    viewer: &oxy_authz::Caller,
     project_id: Uuid,
     app_id: Option<Uuid>,
 ) -> ViewerStanding {

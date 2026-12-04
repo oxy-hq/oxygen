@@ -20,7 +20,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use agentic_connector::{ConnectorError, QueryFailedDetails};
-use contracts_authz::WorkspaceRole;
+use oxy_authz::WorkspaceRole;
 
 use super::sql_exec::{
     SQLParams, SemanticQueryResponse, SqlExecuteError, run_via_agentic_connector,

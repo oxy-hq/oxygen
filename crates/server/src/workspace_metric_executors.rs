@@ -11,9 +11,9 @@
 
 use std::sync::Arc;
 
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::MetricTreeRunner;
 use oxy_airlayer_compat::query::rollup_freshness::RunnerPreagg;
+use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_workspace_request::{
     DrillExecutorFactory, EngineExecutorFactory, MetricRunnerOptions, MetricScan,

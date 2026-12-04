@@ -82,14 +82,14 @@ pub(crate) fn guest(t: &Tenant) -> AuthenticatedUser {
 pub(crate) fn gate_guest(t: &Tenant) -> oxy_custom_apps::gate::GateUser {
     let user = guest(t);
     oxy_custom_apps::gate::GateUser::new(
-        contracts_authz::UserRow {
+        oxy_authz::UserRow {
             id: user.id,
             email: user.email,
             name: user.name,
             picture: user.picture,
             status: match user.status {
-                entity::users::UserStatus::Active => contracts_authz::UserStatus::Active,
-                entity::users::UserStatus::Deleted => contracts_authz::UserStatus::Deleted,
+                entity::users::UserStatus::Active => oxy_authz::UserStatus::Active,
+                entity::users::UserStatus::Deleted => oxy_authz::UserStatus::Deleted,
             },
         },
         None,

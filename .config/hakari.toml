@@ -17,6 +17,8 @@ platforms = [
 ]
 
 [traversal-excludes]
-# The authority model is meant to build and test on `uuid` + `tracing` alone
-# (crates/authz/CLAUDE.md). Keep it out so `-p oxy-authz` stays tiny.
+# The authority model is meant to build and test without a database: on
+# `uuid` + `tracing`, plus its enforcement port's chrono, serde, async-trait,
+# thiserror and http since V3-f (crates/authz/CLAUDE.md). Keep it out so
+# `-p oxy-authz` stays tiny.
 workspace-members = ["oxy-authz"]

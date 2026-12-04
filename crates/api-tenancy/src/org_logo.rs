@@ -265,8 +265,8 @@ mod tests {
     fn member_of_org_with(logo: Option<(&str, &[u8])>) -> OrgContextExtractor {
         let now = Utc::now().fixed_offset();
         let org_id = Uuid::new_v4();
-        OrgContextExtractor(contracts_authz::org_context::OrgContext {
-            org: contracts_authz::OrgRow {
+        OrgContextExtractor(oxy_authz::org_context::OrgContext {
+            org: oxy_authz::OrgRow {
                 id: org_id,
                 name: "Acme".to_string(),
                 slug: "acme".to_string(),
@@ -275,11 +275,11 @@ mod tests {
                 created_at: now,
                 updated_at: now,
             },
-            membership: contracts_authz::OrgMembership {
+            membership: oxy_authz::OrgMembership {
                 id: Uuid::new_v4(),
                 org_id,
                 user_id: Uuid::new_v4(),
-                role: contracts_authz::OrgRole::Member,
+                role: oxy_authz::OrgRole::Member,
                 created_at: now,
                 updated_at: now,
             },

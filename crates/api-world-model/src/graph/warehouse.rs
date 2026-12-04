@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use contracts_authz::WorkspaceRole;
+use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
 use oxy_world_model::graph::{GraphConnection, GraphWarehouse};
 use uuid::Uuid;

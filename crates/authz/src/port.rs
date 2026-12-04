@@ -1,16 +1,18 @@
-//! `contracts-authz`: the **authorization enforcement driver port** (T0, a
-//! kernel contract since domain T0; it names `oxy-authz` and `entity` through
-//! the `# V3` tier edges, and names no web framework).
+//! The **authorization enforcement driver port**: what a domain enforces
+//! through. It was the crate `contracts-authz` until domain V3-f (2026-12-04)
+//! folded it in here; every item it exported at its root is re-exported at
+//! `oxy_authz`'s, so `contracts_authz::X` became `oxy_authz::X`.
 //!
 //! Three crates hold authorization, one tier each (`internal-docs/crate-tiers.md`,
 //! "Where authn and authz live"):
 //!
-//! * `oxy-authz` (T0) is the model: the one exhaustive `allows()`.
+//! * `oxy-authz` (T0, this crate) is the model, the one exhaustive `allows()`,
+//!   and, in this module, the port a **domain** enforces through, so that it
+//!   needs neither `oxy-server-authz` (a domain-to-domain edge the tiers
+//!   forbid) nor `oxy-auth`.
 //! * `oxy-server-authz` (T2) is enforcement: it loads the facts, reads platform
-//!   and partner standing and assume-role sessions, and holds the guards.
-//! * this crate is the port a **domain** enforces through, so that it needs
-//!   neither `oxy-server-authz` (a domain-to-domain edge the tiers forbid) nor
-//!   `oxy-auth`.
+//!   and partner standing and assume-role sessions, holds the guards, and
+//!   implements [`AuthzEnforcer`].
 //!
 //! It holds:
 //!
@@ -36,16 +38,20 @@
 //! * [`EffectiveWorkspaceRole`]: the resolved workspace role, carried as a
 //!   request extension. A plain key: the extractor a handler takes it through is
 //!   `oxy_workspace_request::workspace_role::WorkspaceRoleExtractor`.
+//! * The authn port ([`authn`]): [`RequestAuthenticator`] and the plain values
+//!   it answers, and the role and org-row shapes it reads ([`roles`],
+//!   [`org_context`]), owned here since V3-e2 so nothing names `entity`.
 //!
-//! It depends on `oxy-authz`, `entity` (the org and workspace roles it answers and
-//! caps), `sea-orm` (the caller's database handle), `chrono` (a token's expiry and
-//! a synthesized membership's timestamps), `uuid`, `async-trait` and `thiserror`;
-//! and on `http` for the request extensions two trait methods read. It never
-//! names `axum`.
+//! What it needs beyond the model's `uuid` + `tracing`: `chrono` (a token's
+//! expiry and a synthesized membership's timestamps), `serde` (the roles
+//! serialize as the stored enums do), `async-trait` and `thiserror`, and
+//! `http` (types only) for the request extensions two trait methods read. It
+//! never names `axum`, `sea-orm` or `entity` (`crates/authz/CLAUDE.md`).
 
 mod assume;
 pub mod authn;
 mod caller;
+mod caller_parts;
 mod enforcer;
 mod enforcer_handle;
 mod error;
@@ -63,14 +69,11 @@ pub use authn::{
     UserLookupError, UserRow,
 };
 pub use caller::Caller;
+pub use caller_parts::{CallerAccount, CallerParts, CallerToken, UnixTime};
 pub use enforcer::{AuthzEnforcer, Enforce};
 pub use error::AuthzError;
 pub use grant_memo::GrantMemo;
 pub use org_context::{OrgContext, OrgMembership, OrgRow};
-/// The parts a [`Caller`] is made of. `oxy_authz`'s since C3a, so that the
-/// projection that fills them in can live in `oxy-auth`; named here at the
-/// paths C2 gave them.
-pub use oxy_authz::{CallerAccount, CallerParts, CallerToken, UnixTime};
 pub use partner::PartnerReach;
 pub use platform::{Checked, PlatformFlags};
 pub use role_cap::{cap_org_role, cap_workspace_role};

@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use agentic_connector::{ConnectorError, DatabaseConnector, is_wrappable_select};
-use contracts_authz::WorkspaceRole;
+use oxy_authz::WorkspaceRole;
 use oxy_config::model::ConnectionOverrides;
 use oxy_config::session_filters::SessionFilters;
 use oxy_config::workspace_source::WorkspaceSource;

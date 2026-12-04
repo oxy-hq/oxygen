@@ -84,7 +84,6 @@ oxy = { workspace = true }
 # (oxy's twin was deleted in domain S7-5).
 oxy-workspace-request = { workspace = true }
 oxy-config = { workspace = true }
-contracts-authz = { workspace = true }
 # The tests `#[path]`-include oxy-server's real workspace ports
 # (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
 # `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on

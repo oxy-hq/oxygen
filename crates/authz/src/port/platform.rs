@@ -2,7 +2,7 @@
 //! `oxy_server_authz::globals`, which re-exports both, so the port and the one
 //! reader of the platform sources name the same types.
 
-use oxy_authz::PlatformStanding as Grant;
+use crate::PlatformStanding as Grant;
 
 /// What Oxy's platform sources say about a person, **as flags to display**. Not a
 /// decision, and deliberately lossy: it says *that* someone is staff, never what they

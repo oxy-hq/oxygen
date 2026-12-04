@@ -12,7 +12,11 @@ Check:
 - A new `Action` without its `Ring`, or without a differential test case. A decision that
   is not `existing_allow && allows(..)`, or passes a constant instead of the real shipped
   check as `existing_allow`.
-- `oxy-authz` gaining a dependency beyond `uuid` and `tracing`.
+- `oxy-authz` gaining a dependency beyond `uuid`, `tracing`, `async-trait`, `thiserror`,
+  `chrono`, `serde` and `http` (the set decided when V3-f folded `contracts-authz` in,
+  2026-12-04; `[kernel.only.oxy-authz]` in `scripts/ci/crate-layers.toml` checks it for
+  normal dependencies only), or any internal crate, `axum`, `sea-orm` or `entity`, even as
+  a dev-dependency (not CI-checked: review is the only guard).
 - An org- or workspace-scoped read whose scoping key comes from the request (path, query,
   body) without being checked against the caller's membership: one missing filter that
   exposes another tenant's rows.

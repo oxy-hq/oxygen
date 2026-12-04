@@ -51,16 +51,16 @@
 //! not be read, and the `_checked` reads answer `Err`, exactly as the functions
 //! they delegate to; each caller still decides what unknown costs it.
 
+use crate::{Action, Cap, PrincipalFacts, Resource};
 use async_trait::async_trait;
 use http::Extensions;
-use oxy_authz::{Action, Cap, PrincipalFacts, Resource};
 use uuid::Uuid;
 
-use crate::assume::ActingAs;
-use crate::caller::Caller;
-use crate::error::AuthzError;
-use crate::partner::PartnerReach;
-use crate::platform::{Checked, PlatformFlags};
+use super::assume::ActingAs;
+use super::caller::Caller;
+use super::error::AuthzError;
+use super::partner::PartnerReach;
+use super::platform::{Checked, PlatformFlags};
 
 /// One ring to enforce: the arguments `oxy_server_authz::enforce_for` takes
 /// after the database and the caller, grouped.

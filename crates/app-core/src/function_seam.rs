@@ -78,7 +78,7 @@ pub trait FunctionQueryExecutor: Send + Sync {
         _workspace: &entity::workspaces::Model,
         _user_id: uuid::Uuid,
         _project_id: uuid::Uuid,
-        _role: Option<contracts_authz::WorkspaceRole>,
+        _role: Option<oxy_authz::WorkspaceRole>,
     ) -> Result<Arc<dyn FunctionProjectContext>, ()> {
         tracing::error!(
             "custom-app function invoked through a FunctionQueryExecutor that cannot build a project context"
@@ -98,8 +98,8 @@ pub trait FunctionQueryExecutor: Send + Sync {
         db: &sea_orm::DatabaseConnection,
         workspace_id: uuid::Uuid,
         org_id: uuid::Uuid,
-        caller: &contracts_authz::Caller,
-    ) -> Option<(contracts_authz::WorkspaceRole, bool)>;
+        caller: &oxy_authz::Caller,
+    ) -> Option<(oxy_authz::WorkspaceRole, bool)>;
 }
 
 /// Runs a `/fn/<name>` request through the function runtime.

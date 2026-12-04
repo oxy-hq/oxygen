@@ -86,7 +86,7 @@ pub fn invalidate_access_cache() {
 /// skips the org-membership query, and on the unpublished check so
 /// customers don't fan out to membership for draft apps.
 ///
-/// Takes the [`contracts_authz::Caller`]: an API token reaches an app only
+/// Takes the [`oxy_authz::Caller`]: an API token reaches an app only
 /// when a grant covers the workspace it was published from, staff standing is
 /// what the token carries, and the officer break-glass needs an admin ceiling.
 /// Outside the grant the answer is `false` — to a token the app does not exist.
@@ -107,7 +107,7 @@ pub fn invalidate_access_cache() {
 /// The verdict cache holds the combined decision, so a hit loads no facts.
 pub async fn user_can_access_app(
     db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &apps::Model,
 ) -> Result<bool, DbErr> {
     let user_id = caller.user_id;
@@ -135,11 +135,7 @@ pub async fn user_can_access_app(
 /// gate's model term does. Facts that cannot be read decide as
 /// `enforce_for` does: the shipped answer for a session, a refusal for a
 /// token that narrows its bearer.
-async fn model_app_access(
-    caller: &contracts_authz::Caller,
-    app: &apps::Model,
-    shipped: bool,
-) -> bool {
+async fn model_app_access(caller: &oxy_authz::Caller, app: &apps::Model, shipped: bool) -> bool {
     let resource = app_access_resource(app).published_from(app.project_id);
     match caller
         .authz()
@@ -161,7 +157,7 @@ async fn model_app_access(
 /// the caller is one whose verdict is cached (a session: a token that narrows
 /// its bearer neither reads nor writes it). `None` on a miss. The cached value
 /// is the combined decision, `shipped && allows(AppAccess)`.
-pub fn cached_app_access(caller: &contracts_authz::Caller, app: &apps::Model) -> Option<bool> {
+pub fn cached_app_access(caller: &oxy_authz::Caller, app: &apps::Model) -> Option<bool> {
     if caller.reach().is_some_and(oxy_authz::TokenReach::narrows) {
         return None;
     }
@@ -179,7 +175,7 @@ pub fn app_access_resource(app: &apps::Model) -> oxy_authz::Resource {
 /// caller's facts once; everything else asks [`user_can_access_app`].
 pub async fn shipped_app_access(
     db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &apps::Model,
 ) -> Result<bool, DbErr> {
     let user_id = caller.user_id;
@@ -343,7 +339,7 @@ pub async fn is_org_officer(
 /// surface on it is server-enforcing, not merely hiding a tab.
 pub async fn resolve_app_role(
     db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &apps::Model,
 ) -> Result<Option<&'static str>, DbErr> {
     let user_id = caller.user_id;
@@ -423,10 +419,7 @@ enum MemoEligibility {
 /// staff (assume-role sessions start from staff), and no org of theirs holds an
 /// active partner grant (an operator is a member of one). Runs once per remembered
 /// answer or per minute for an ineligible user, not per call.
-async fn memo_eligibility(
-    db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
-) -> MemoEligibility {
+async fn memo_eligibility(db: &DatabaseConnection, caller: &oxy_authz::Caller) -> MemoEligibility {
     let Some(standing) = caller.authz().platform_standing_checked(caller).await else {
         return MemoEligibility::Unknown;
     };
@@ -716,7 +709,7 @@ fn legacy_only_emails(legacy: Option<&str>, current: Option<&str>) -> Vec<String
 /// startup — see [`warn_on_removed_legacy_admins_env`].
 pub async fn bootstrap_app_admins_from_env(
     db: &DatabaseConnection,
-    authz: &dyn contracts_authz::AuthzEnforcer,
+    authz: &dyn oxy_authz::AuthzEnforcer,
 ) -> Result<(), DbErr> {
     warn_on_removed_legacy_admins_env();
     let Ok(raw) = std::env::var("OXY_GLOBAL_ADMINS") else {

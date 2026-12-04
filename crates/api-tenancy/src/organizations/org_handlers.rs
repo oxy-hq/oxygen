@@ -190,7 +190,7 @@ pub async fn list_orgs(
 async fn may_provision_workspace(
     db: &sea_orm::DatabaseConnection,
     user: &oxy_auth::types::AuthenticatedUser,
-    ctx: &contracts_authz::org_context::OrgContext,
+    ctx: &oxy_authz::org_context::OrgContext,
 ) -> bool {
     let caller = oxy_server_authz::Caller::from_user(user);
     oxy_server_authz::workspace_provision_orgs(

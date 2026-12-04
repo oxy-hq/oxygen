@@ -219,11 +219,11 @@ export const HIGH_RISK: readonly RiskArea[] = [
     id: "authz",
     reason: "who may see or do what",
     paths: [
+      // The model, and since V3-f (contracts-authz folded in) the enforcement
+      // port: the `Caller` every enforcement read takes is `crates/authz/src/port/`.
       "crates/authz/**",
       "crates/auth/**",
-      "crates/server-authz/**",
-      // The enforcement port: the `Caller` every enforcement read takes lives here.
-      "crates/contracts-authz/**"
+      "crates/server-authz/**"
     ]
   },
   {
@@ -271,13 +271,7 @@ export const LENSES: readonly Lens[] = [
   {
     id: "authz",
     prompt: "lens-authz.md",
-    paths: [
-      "crates/authz/**",
-      "crates/auth/**",
-      "crates/server-authz/**",
-      "crates/contracts-authz/**",
-      "**/role_guards*"
-    ],
+    paths: ["crates/authz/**", "crates/auth/**", "crates/server-authz/**", "**/role_guards*"],
     patch:
       /\b(enforce_guard|role_guards|is_owner|is_app_admin|app_admins|OXY_OWNER|existing_allow)\b|Ring::|matches!\([^)]*\b(Owner|Admin)\b/
   },

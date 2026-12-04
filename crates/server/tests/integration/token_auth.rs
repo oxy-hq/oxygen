@@ -75,14 +75,14 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Json, Router};
 use chrono::{DateTime, Utc};
-use contracts_authz::WorkspaceRole;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{api_keys, api_tokens, organizations, users, workspaces};
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_auth::token::CredentialContext;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::WorkspaceRole;
+use oxy_authz::workspace_role::EffectiveWorkspaceRole;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

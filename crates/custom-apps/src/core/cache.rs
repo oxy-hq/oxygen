@@ -24,7 +24,7 @@
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use contracts_authz::UserRow;
+use oxy_authz::UserRow;
 use uuid::Uuid;
 
 pub use oxy_shared::ttl_lru::TtlLru;

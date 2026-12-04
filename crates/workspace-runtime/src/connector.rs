@@ -16,7 +16,7 @@ use agentic_connector::{
     DuckDbLoadStrategy, DuckDbRawConfig, DuckDbUrlConfig, MysqlConfig, PostgresConfig,
     SnowflakeAuth, SnowflakeConfig,
 };
-use contracts_authz::WorkspaceRole;
+use oxy_authz::WorkspaceRole;
 use oxy_config::ConfigError;
 use oxy_config::model::{BigQueryKey, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 use oxy_config::workspace_source::WorkspaceSource;
@@ -973,7 +973,7 @@ mod tests {
     fn airhouse_pool_key_is_stable_per_identity() {
         let ws = uuid::Uuid::nil();
         let user = uuid::Uuid::from_u128(1);
-        let role = contracts_authz::WorkspaceRole::Admin;
+        let role = oxy_authz::WorkspaceRole::Admin;
 
         // Managed: keyed by (workspace, user|system, role) — NOT the minted
         // username, so it survives credential rotation.
@@ -1001,7 +1001,7 @@ mod tests {
             true,
             ws,
             Some(user),
-            Some(&contracts_authz::WorkspaceRole::Member),
+            Some(&oxy_authz::WorkspaceRole::Member),
             "wh",
         );
         let no_role = airhouse_pool_key(true, ws, Some(user), None, "wh");
@@ -1044,7 +1044,7 @@ mod tests {
     /// rather than one per person to find.
     #[test]
     fn a_role_change_moves_the_requester_to_another_key() {
-        use contracts_authz::WorkspaceRole;
+        use oxy_authz::WorkspaceRole;
         let ws = uuid::Uuid::nil();
         let user = uuid::Uuid::from_u128(7);
 
@@ -1075,7 +1075,7 @@ mod tests {
     /// bound so a future key change cannot quietly reintroduce it.
     #[test]
     fn airhouse_pool_identities_are_bounded_by_role_not_headcount() {
-        use contracts_authz::WorkspaceRole;
+        use oxy_authz::WorkspaceRole;
         let ws = uuid::Uuid::nil();
         let roles = [
             WorkspaceRole::Owner,

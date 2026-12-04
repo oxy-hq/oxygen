@@ -11,7 +11,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::enforcer::AuthzEnforcer;
+use super::enforcer::AuthzEnforcer;
 
 /// The handle. Not part of who a caller is: two callers built from the same
 /// parts are equal whichever enforcer each carries, as [`GrantMemo`](crate::GrantMemo)

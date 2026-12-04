@@ -181,7 +181,7 @@ pub struct Viewer {
     pub user_id: Uuid,
     /// `None` for a viewer with no address (a frontline worker).
     pub email: Option<String>,
-    pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
 }
 
 /// The viewer's app + org standing at view time, for the snapshot columns on
@@ -222,7 +222,7 @@ pub struct Viewer {
 pub async fn resolve_view_roles(
     db: &sea_orm::DatabaseConnection,
     app: &entity::apps::Model,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
 ) -> (Option<String>, Option<String>) {
     let user_id = caller.user_id;
     let app_role = crate::auth::resolve_app_role(db, caller, app)

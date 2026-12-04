@@ -78,13 +78,15 @@ exclude = ["workspace-hack"]
 # agentic-semantic (the semantic model and its query compile), and
 # contracts-authz (the authorization driver port). Every domain names them, so
 # at T1 each use was a domain -> infra line; here they are vocabulary the
-# domains share. Two still name a kernel crate, which T0 forbids: those
-# edges are `[tier_edges]`' `# V3` backlog until the V3 folds flatten
-# them (DOMAIN-DESIGN §17). oxy-semantic names none since V3-a moved its
+# domains share. One still names a kernel crate, which T0 forbids: that
+# edge is `[tier_edges]`' `# V3` backlog until the V3 folds flatten
+# it (DOMAIN-DESIGN §17). oxy-semantic names none since V3-a moved its
 # metric tree module into oxy-airlayer-compat, and agentic-semantic is gone:
 # V3-b folded it into oxy-airlayer-compat as its `query` module (2026-12-03).
+# contracts-authz is gone too: V3-f folded it into oxy-authz as its `port`
+# module (2026-12-04).
 t0 = [
-  "agentic-core", "contracts-authz", "entity", "oxy-airlayer-compat",
+  "agentic-core", "entity", "oxy-airlayer-compat",
   "oxy-authz", "oxy-cli-shim", "oxy-config", "oxy-semantic",
   "oxy-decision-wire", "oxy-duckdb-limits", "oxy-experiment", "oxy-forecast", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
   "oxy-simulation", "oxy-web",
@@ -220,15 +222,15 @@ t4 = ["oxy-server"]
 # 0 when the V3 folds land (DOMAIN-DESIGN §17.4, §22): oxy-semantic's line went
 # with V3-a (its metric tree moved into oxy-airlayer-compat), agentic-semantic's
 # with V3-b (folded into oxy-airlayer-compat), contracts-authz's `entity` line
-# with V3-e2 (it owns its role enums and org row shapes),
+# with V3-e2 (it owns its role enums and org row shapes) and its `oxy-authz`
+# line with V3-f (folded into oxy-authz as its `port` module, 2026-12-04),
 # oxy-config's `oxy-airlayer-compat` line with V3-c (`ScanDir` hands out plain
 # parts; compat's `LayerSource` loads them), and its `oxy-shared` line with V3-d1 to
-# d6 (`SecretResolver` moved in, `ConfigError` with a kind-code seam). oxy-config is
-# flat; the list reaches 0 when the authz fold lands. Depth stays 4/4 until then and
-# the tier map flips.
-allowed = [
-  "contracts-authz -> oxy-authz",            # V3
-]
+# d6 (`SecretResolver` moved in, `ConfigError` with a kind-code seam). The V3
+# backlog is cleared: oxy-config dropped oxy-shared in domain V3-d6 and
+# contracts-authz folded into oxy-authz in V3-f, so the list is empty. Depth stays
+# 4/4 until the tier map flips.
+allowed = []
 
 [domain_edges]
 # The domain phase's backlog (crate_domain.py; decision F12(a), 2026-12-01).
@@ -279,13 +281,20 @@ backlog = "reexport-backlog.toml"
 # crate's `exceptions`, or in its `backlog`. Dev-dependencies are exempt.
 # `http` joined in domain T0 (user decision C, 2026-12-02): types only
 # (Extensions, StatusCode, Request), which oxy-shared, oxy-config and
-# contracts-authz name for the request extensions and the error mapping.
+# oxy-authz (its enforcement port, contracts-authz until V3-f) name for the
+# request extensions and the error mapping.
 base = [
   "anyhow", "async-trait", "chrono", "chrono-tz", "futures", "futures-core",
   "http", "humantime", "indexmap", "itertools", "lru", "once_cell", "serde",
   "serde_json", "serde_yaml", "thiserror", "tokio", "tracing", "uuid",
   "workspace-hack",
 ]
+
+# A kernel crate whose dependency set is itself a decision: it may take these
+# and nothing else, on top of base (crate_kernel.py, `only`).
+[kernel.only.oxy-authz]
+crates = ["async-trait", "chrono", "http", "serde", "thiserror", "tracing", "uuid"]
+why = "It is the authority model and, since V3-f folded contracts-authz into it as `port`, its enforcement port (user decision, 2026-12-04): the model on uuid + tracing so it builds and tests without a database, and the port's chrono, serde, async-trait, thiserror and http (types only). Never axum, sea-orm or entity (crates/authz/CLAUDE.md)."
 
 # A base library a kernel crate may declare with these features only (domain
 # K4, F13): tokio's channels, task-locals and JoinError, not its I/O, timers or

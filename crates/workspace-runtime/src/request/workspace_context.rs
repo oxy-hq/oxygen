@@ -6,9 +6,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::{
     IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError,
     OpenedWorkspace, WorkingCopyPath, WorkingCopyPathError,
@@ -96,9 +96,9 @@ impl IntoResponse for WorkspaceAccessError {
 // membership row; it names neither extractor.
 
 // `EffectiveWorkspaceRole` is a plain extension key in the authorization port
-// (`contracts_authz`); the workspace middleware below resolves and inserts it, and
+// (`oxy_authz`); the workspace middleware below resolves and inserts it, and
 // a handler takes it through `oxy_workspace_request::WorkspaceRoleExtractor`.
-use contracts_authz::EffectiveWorkspaceRole;
+use oxy_authz::EffectiveWorkspaceRole;
 
 // The semantic caches a handler takes (`SemanticLayerCacheCtx`,
 // `SemanticEngineCacheCtx`) are `oxy-workspace-request`'s extractors since
@@ -291,7 +291,7 @@ async fn forward_with_original_uri(
 /// (the previews API) that decide who may act on a workspace but read neither
 /// its config nor its files.
 pub async fn workspace_access_middleware(
-    State(authz): State<std::sync::Arc<dyn contracts_authz::AuthzEnforcer>>,
+    State(authz): State<std::sync::Arc<dyn oxy_authz::AuthzEnforcer>>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     mut request: Request<axum::body::Body>,
@@ -315,7 +315,7 @@ pub async fn workspace_access_middleware(
 async fn authorize_workspace(
     workspace_id: Uuid,
     user: &oxy_auth::types::AuthenticatedUser,
-    authz: &std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    authz: &std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     request: &mut Request<axum::body::Body>,
 ) -> Result<Option<entity::workspaces::Model>, WorkspaceAccessError> {
     use entity::prelude::Workspaces;
@@ -404,7 +404,7 @@ pub async fn resolve_effective_role(
     db: &sea_orm::DatabaseConnection,
     workspace_id: Uuid,
     org_id: Uuid,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
 ) -> Result<(entity::org_members::Model, WorkspaceRole, bool), WorkspaceAccessError> {
     use entity::org_members::Column as OrgMemberCol;
     use entity::prelude::{OrgMembers, WorkspaceMembers};
@@ -576,7 +576,7 @@ pub async fn resolve_effective_role(
 
     // The token's ceiling, applied last so it caps whatever the role came from:
     // the org role, a workspace elevation, or an assumed one.
-    let effective_role = contracts_authz::cap_workspace_role(effective_role, ceiling);
+    let effective_role = oxy_authz::cap_workspace_role(effective_role, ceiling);
     let org_membership = entity::org_members::Model {
         role: cap_stored_org_role(org_membership.role, ceiling),
         ..org_membership
@@ -591,44 +591,41 @@ pub async fn resolve_effective_role(
 /// inserts stays the stored `org_members::Model` (workspace-request's
 /// `OrgMembershipExtractor` reads it by that type). Exhaustive matches: a
 /// variant added to either side fails to compile here until it is mapped.
-fn contract_org_role(role: entity::org_members::OrgRole) -> contracts_authz::OrgRole {
+fn contract_org_role(role: entity::org_members::OrgRole) -> oxy_authz::OrgRole {
     use entity::org_members::OrgRole as Stored;
     match role {
-        Stored::Owner => contracts_authz::OrgRole::Owner,
-        Stored::Admin => contracts_authz::OrgRole::Admin,
-        Stored::Member => contracts_authz::OrgRole::Member,
+        Stored::Owner => oxy_authz::OrgRole::Owner,
+        Stored::Admin => oxy_authz::OrgRole::Admin,
+        Stored::Member => oxy_authz::OrgRole::Member,
     }
 }
 
-fn stored_org_role(role: contracts_authz::OrgRole) -> entity::org_members::OrgRole {
+fn stored_org_role(role: oxy_authz::OrgRole) -> entity::org_members::OrgRole {
     use entity::org_members::OrgRole as Stored;
     match role {
-        contracts_authz::OrgRole::Owner => Stored::Owner,
-        contracts_authz::OrgRole::Admin => Stored::Admin,
-        contracts_authz::OrgRole::Member => Stored::Member,
+        oxy_authz::OrgRole::Owner => Stored::Owner,
+        oxy_authz::OrgRole::Admin => Stored::Admin,
+        oxy_authz::OrgRole::Member => Stored::Member,
     }
 }
 
-/// [`contracts_authz::cap_org_role`] over the stored role.
+/// [`oxy_authz::cap_org_role`] over the stored role.
 fn cap_stored_org_role(
     role: entity::org_members::OrgRole,
     ceiling: oxy_authz::RoleCeiling,
 ) -> entity::org_members::OrgRole {
-    stored_org_role(contracts_authz::cap_org_role(
-        contract_org_role(role),
-        ceiling,
-    ))
+    stored_org_role(oxy_authz::cap_org_role(contract_org_role(role), ceiling))
 }
 
 /// The role an assume-role authority acts with, as the stored role.
-fn stored_acting_role(authority: contracts_authz::ActingAs) -> entity::org_members::OrgRole {
+fn stored_acting_role(authority: oxy_authz::ActingAs) -> entity::org_members::OrgRole {
     stored_org_role(authority.org_role())
 }
 
 /// A service account's synthesized membership as the stored row shape the
 /// middleware inserts.
 fn stored_account_membership(
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     org_id: Uuid,
 ) -> Option<entity::org_members::Model> {
     let m = caller.account_membership(org_id)?;

@@ -120,7 +120,7 @@ pub struct ViewJob {
     pub viewed_at: DateTime<FixedOffset>,
     /// The enforcer the drain asks the viewer's role label of: the one the
     /// serve path's caller carried, filled at enqueue ([`crate::tracking::record_view`]).
-    pub authz: Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub authz: Arc<dyn oxy_authz::AuthzEnforcer>,
 }
 
 /// A platform-beacon event to record. Validated by the drain.
@@ -726,7 +726,7 @@ async fn resolve_roles(db: &DatabaseConnection, views: &[ViewJob]) -> HashMap<(U
 async fn resolve_one(db: &DatabaseConnection, v: &ViewJob) -> ((Uuid, Uuid), Roles) {
     // A label for the activity log, not a decision — see `resolve_view_roles`.
     let email = v.user_email.as_deref().unwrap_or("");
-    let viewer = contracts_authz::Caller::without_credential(v.user_id, email, v.authz.clone());
+    let viewer = oxy_authz::Caller::without_credential(v.user_id, email, v.authz.clone());
     (
         (v.app.id, v.user_id),
         resolve_view_roles(db, &v.app, &viewer).await,

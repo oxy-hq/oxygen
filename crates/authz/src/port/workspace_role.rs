@@ -9,7 +9,7 @@
 //! `oxy_workspace_request::workspace_role::WorkspaceRoleExtractor`, which reads
 //! this extension.
 
-use crate::roles::WorkspaceRole;
+use super::roles::WorkspaceRole;
 
 /// The resolved workspace role for the current user.
 #[derive(Clone, Debug)]

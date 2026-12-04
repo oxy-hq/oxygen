@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use axum::extract;
-use contracts_authz::WorkspaceRole;
+use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 use oxy_workspace_request::{

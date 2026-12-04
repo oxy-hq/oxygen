@@ -166,7 +166,7 @@ async fn org_widget_apps(
     load::with_widgets(db, rows).await.map_err(internal)
 }
 
-fn org_ref(org: &contracts_authz::OrgRow) -> OrgRef {
+fn org_ref(org: &oxy_authz::OrgRow) -> OrgRef {
     OrgRef {
         id: org.id,
         slug: org.slug.clone(),

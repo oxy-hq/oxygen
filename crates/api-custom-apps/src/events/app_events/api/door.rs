@@ -173,8 +173,8 @@ async fn authenticate(headers: &HeaderMap) -> Result<AuthenticatedUser, ApiError
         name: row.name,
         picture: row.picture,
         status: match row.status {
-            contracts_authz::UserStatus::Active => entity::users::UserStatus::Active,
-            contracts_authz::UserStatus::Deleted => entity::users::UserStatus::Deleted,
+            oxy_authz::UserStatus::Active => entity::users::UserStatus::Active,
+            oxy_authz::UserStatus::Deleted => entity::users::UserStatus::Deleted,
         },
         credential,
     })

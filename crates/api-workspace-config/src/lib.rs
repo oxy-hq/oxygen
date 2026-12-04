@@ -412,8 +412,8 @@ mod tests {
     async fn the_looker_check_refuses_a_non_admin_before_anything_else() {
         use axum::extract::Request;
         use axum::middleware::{self, Next};
-        use contracts_authz::WorkspaceRole;
-        use contracts_authz::workspace_role::EffectiveWorkspaceRole;
+        use oxy_authz::WorkspaceRole;
+        use oxy_authz::workspace_role::EffectiveWorkspaceRole;
 
         for role in [WorkspaceRole::Member, WorkspaceRole::Viewer] {
             let injected = role.clone();

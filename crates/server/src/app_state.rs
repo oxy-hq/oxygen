@@ -57,14 +57,14 @@ pub struct AppState {
     /// Compiled SemanticEngine cache (join graph + evaluator).
     /// Avoids rebuilding the engine on every compilation request.
     pub semantic_engine_cache: std::sync::Arc<SemanticEngineCache>,
-    /// The authorization enforcement driver port (`contracts_authz::AuthzEnforcer`),
+    /// The authorization enforcement driver port (`oxy_authz::AuthzEnforcer`),
     /// for a domain that enforces without depending on `oxy-server-authz`. The host
     /// builds it with `oxy_server_authz::enforcer()` and hands it in (a required
     /// argument of [`bare_app_state`], a required field otherwise); every
     /// implementation answers exactly what the `oxy-server-authz` functions of the
     /// same names answer. Named directly since depth D5, when this crate stopped
     /// depending on `oxy-server-authz`.
-    pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     /// The compile ports (`oxy_compile::CompileHost`): how a request that
     /// found nothing compiled asks for a lazy compile. The host builds it with
     /// `oxy_compile_runtime::reconcile::enqueue::compile_host()` and hands it in
@@ -157,7 +157,7 @@ impl FromRef<AppState> for &'static dyn agentic_connector::LocalDuckDb {
 
 /// The authority port for an extractor that takes it from router state
 /// (`oxy_workspace_request::FactoryAccess`, depth E11).
-impl FromRef<AppState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+impl FromRef<AppState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
     fn from_ref(state: &AppState) -> Self {
         state.authz.clone()
     }
@@ -223,7 +223,7 @@ pub fn workspace_request_state(
 /// because the ports outgrew the parameter limit; every field is required, so
 /// a site that leaves one out does not compile. There is no `Default`.
 pub struct BareAppStateParts {
-    pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     pub compile_host: oxy_compile::CompileHost,
     pub compile_dispatcher:
         std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,

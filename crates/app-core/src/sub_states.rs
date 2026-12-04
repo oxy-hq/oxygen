@@ -22,7 +22,7 @@
 //! so a handler reads exactly what it read through `State<AppState>`. The ports
 //! a single extractor takes on its own are sub-states already, through the
 //! `FromRef` impls beside `AppState` (oxy-server's `app_state.rs`): the authority port
-//! (`Arc<dyn contracts_authz::AuthzEnforcer>`), the tenancy membership port, the
+//! (`Arc<dyn oxy_authz::AuthzEnforcer>`), the tenancy membership port, the
 //! compile ports (`oxy_compile::CompileHost`) and the local DuckDB pool. The
 //! workspace runtime's host is no sub-state: `oxy-server` builds a
 //! `RuntimeHost` for the surfaces that take one (`surface_contexts::host_of`;

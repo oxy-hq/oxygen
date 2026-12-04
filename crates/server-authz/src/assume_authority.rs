@@ -14,7 +14,7 @@
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-pub use contracts_authz::ActingAs;
+pub use oxy_authz::ActingAs;
 
 use crate::caller::Caller;
 

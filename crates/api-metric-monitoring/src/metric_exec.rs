@@ -11,11 +11,11 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 use oxy_airlayer_compat::layer_source::LayerSource;
 use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use oxy_airlayer_compat::{LoadLayer, MetricTreeRunner, SemanticLayer};
+use oxy_authz::WorkspaceRole;
 use oxy_config::scan_dir::ScanDir;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_workspace_request::{MetricRunnerOptions, MetricScan, WithState, WorkspaceMetricExecutors};

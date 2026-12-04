@@ -1,4 +1,4 @@
-//! The authorization caller (`contracts_authz::Caller`) is built, and its
+//! The authorization caller (`oxy_authz::Caller`) is built, and its
 //! per-request grant memo written, only where this file says.
 //!
 //! A `Caller` is who every authorization read believes is asking. Its parts
@@ -21,7 +21,7 @@
 //! authenticate a request themselves.
 //!
 //! It reads text, so it pins what a reviewer would grep for: a call through a
-//! renamed import (`use contracts_authz::Caller as C; C::from_parts(..)`)
+//! renamed import (`use oxy_authz::Caller as C; C::from_parts(..)`)
 //! escapes it, and is the kind of thing review is for.
 
 use std::path::{Path, PathBuf};
@@ -43,7 +43,7 @@ const DOORS: &[Door] = &[
         allowed: &[
             // The custom-app gate's user (`GateUser::caller`): the data-plane
             // gate and the serve resolver authenticate the request themselves,
-            // through `contracts_authz::RequestAuthenticator`, so they build
+            // through `oxy_authz::RequestAuthenticator`, so they build
             // the request's caller from the user's `caller_parts` (the
             // credential's projection with the user row) and the surface's
             // enforcer (C3b-2, domain CA5).
@@ -70,20 +70,21 @@ const DOORS: &[Door] = &[
             // Its oracle test: the split projection against its previous body
             // (domain CA5).
             "../auth/src/caller_tests.rs",
-            // Their definition and its re-export.
-            "../authz/src/caller_parts.rs",
-            "../authz/src/lib.rs",
+            // The enforcement port's root, which re-exports them (it was the
+            // crate `contracts-authz` until V3-f folded it into `oxy-authz`).
+            "../authz/src/port.rs",
+            // The kernel authentication port, which carries a credential's
+            // projection (`oxy_auth::credential_parts`) to a domain that
+            // authenticates itself (domain CA5).
+            "../authz/src/port/authn.rs",
+            // `from_parts` and `without_credential`.
+            "../authz/src/port/caller.rs",
+            // Their definition.
+            "../authz/src/port/caller_parts.rs",
             // The kernel `Principal` trait, whose `caller_parts` returns them,
             // and `RequestPrincipal`, which holds the projection
             // authentication attached (domain S5).
             "../authz/src/principal/request_principal.rs",
-            // The kernel authentication port, which carries a credential's
-            // projection (`oxy_auth::credential_parts`) to a domain that
-            // authenticates itself (domain CA5).
-            "../contracts-authz/src/authn.rs",
-            // `from_parts` and `without_credential`, and the C2 re-export.
-            "../contracts-authz/src/caller.rs",
-            "../contracts-authz/src/lib.rs",
             // The custom-app gate's user: the port's projection with the row
             // read after the user cache (domain CA5).
             "../custom-apps/src/core/gate_user.rs",
@@ -119,9 +120,9 @@ const DOORS: &[Door] = &[
         needle: "GrantMemo",
         what: "names the grant memo type",
         allowed: &[
-            "../contracts-authz/src/caller.rs",
-            "../contracts-authz/src/grant_memo.rs",
-            "../contracts-authz/src/lib.rs",
+            "../authz/src/port.rs",
+            "../authz/src/port/caller.rs",
+            "../authz/src/port/grant_memo.rs",
         ],
     },
 ];
@@ -216,7 +217,7 @@ fn each_caller_door_has_exactly_its_pinned_files() {
         "\nThe files on a caller door changed:\n\n{}\n\n\
          A caller built from invented parts, or a grant memo written by hand, holds \
          whatever standing it claims. Build the request's caller with \
-         `contracts_authz::Caller::from_parts(oxy_auth::caller_parts(..), authz)` (or \
+         `oxy_authz::Caller::from_parts(oxy_auth::caller_parts(..), authz)` (or \
          `oxy_server_authz::Caller::of`), and leave the memo to `globals`. If the new \
          site is one of those, add it to DOORS in \
          crates/guards/tests/integration/caller_has_pinned_constructors.rs with the \
@@ -225,13 +226,14 @@ fn each_caller_door_has_exactly_its_pinned_files() {
     );
 }
 
-/// Outside the port crate, the parts `from_parts` takes are the projection's.
+/// Outside the port (`oxy_authz::port`, its files only: not the rest of
+/// `oxy-authz`), the parts `from_parts` takes are the projection's.
 #[test]
 fn from_parts_takes_the_projection() {
     let needle = DOORS[0].needle;
     let mut bare = Vec::new();
     for (rel, text) in scanned_files() {
-        if rel.starts_with("../contracts-authz/") {
+        if rel == "../authz/src/port.rs" || rel.starts_with("../authz/src/port/") {
             continue;
         }
         let lines: Vec<&str> = text.lines().collect();
@@ -251,7 +253,7 @@ fn from_parts_takes_the_projection() {
     }
     assert!(
         bare.is_empty(),
-        "\n`{needle}` outside contracts-authz must take `oxy_auth::caller_parts(..)`:\n\n{}\n",
+        "\n`{needle}` outside `oxy_authz::port` must take `oxy_auth::caller_parts(..)`:\n\n{}\n",
         bare.join("\n")
     );
 }

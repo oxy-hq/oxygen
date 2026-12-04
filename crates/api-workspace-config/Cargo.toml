@@ -17,7 +17,7 @@ oxy-workspace-request = { workspace = true }
 # No oxy-app here: everything comes from the crates below it (R1,
 # 2026-11-23). It stays a dev-dependency for the demo seed below.
 oxy-server-authz = { workspace = true }      # the `WorkspaceAdmin` guard
-contracts-authz = { workspace = true }       # WorkspaceRole, `EffectiveWorkspaceRole` (the test injects it)
+oxy-authz = { workspace = true }       # WorkspaceRole, `EffectiveWorkspaceRole` (the test injects it)
 oxy-app-core = { workspace = true }      # AppState, RequestActor
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl, OxyError

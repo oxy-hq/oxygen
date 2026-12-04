@@ -133,7 +133,7 @@ pub async fn viewer_reach(
 pub async fn reach_of_viewer(
     reads: oxy_custom_apps::reach::StandingReads<'_>,
     org_id: Uuid,
-    viewer: &contracts_authz::Caller,
+    viewer: &oxy_authz::Caller,
     project_id: Uuid,
     app_id: Option<Uuid>,
 ) -> Reach {

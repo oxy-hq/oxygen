@@ -64,7 +64,6 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 oxy-telemetry = { workspace = true }
 agentic-pipeline = { workspace = true }
 oxy-workspace-runtime = { workspace = true }
-contracts-authz = { workspace = true }
 oxy-tenancy = { workspace = true }       # the tenancy port the test hosts carry (`workspace_ports`)
 oxy-observability = { workspace = true }  # the metric-usage port the test hosts carry (`workspace_ports`)
 oxy-feature-flags = { workspace = true }  # the flags port the test hosts carry (`workspace_ports`)

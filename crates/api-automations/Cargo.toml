@@ -68,7 +68,7 @@ airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
 oxy-workspace-runtime = { workspace = true }  # the tests' `OxyProjectContext` and `RuntimeHost`
-contracts-authz = { workspace = true }
+oxy-authz = { workspace = true }
 entity = { workspace = true }
 async-trait = { workspace = true }
 url = { workspace = true }

@@ -9,7 +9,7 @@
 
 use super::preview_pin::{self, PreviewPin};
 use axum::http::request::Parts;
-use contracts_authz::AuthzEnforcer;
+use oxy_authz::AuthzEnforcer;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;

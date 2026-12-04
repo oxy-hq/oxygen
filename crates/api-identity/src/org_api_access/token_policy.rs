@@ -68,7 +68,7 @@ pub(super) async fn get(
 pub(super) async fn put(
     db: &DatabaseConnection,
     actor: &RequestActor,
-    org: &contracts_authz::OrgRow,
+    org: &oxy_authz::OrgRow,
     body: TokenPolicyDto,
 ) -> Result<TokenPolicyDto, TokenError> {
     let after = OrgPolicy::from(body);

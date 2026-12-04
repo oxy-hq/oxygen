@@ -4,10 +4,10 @@
 //! variant added to the stored enum is checked here without editing a list.
 
 use super::member_role;
-use contracts_authz::WorkspaceRole;
 use entity::org_members::OrgRole;
 use entity::workspace_members::WorkspaceRole as Stored;
 use oxy_authz::RoleCeiling;
+use oxy_authz::WorkspaceRole;
 use sea_orm::{ActiveEnum, Iterable};
 
 const CEILINGS: [RoleCeiling; 4] = [
@@ -72,7 +72,7 @@ fn cap_workspace_role_is_unchanged_for_every_role_and_ceiling() {
     for role in Stored::iter() {
         for ceiling in CEILINGS {
             assert_eq!(
-                contracts_authz::cap_workspace_role(member_role(role.clone()), ceiling).as_str(),
+                oxy_authz::cap_workspace_role(member_role(role.clone()), ceiling).as_str(),
                 old_cap(role.clone(), ceiling).as_str(),
                 "{role:?} under {ceiling:?}"
             );
@@ -93,7 +93,7 @@ fn the_override_then_the_cap_is_unchanged_for_every_input() {
             assert_eq!(new.as_str(), old.as_str(), "{org:?} + {row:?}");
             for ceiling in CEILINGS {
                 assert_eq!(
-                    contracts_authz::cap_workspace_role(new.clone(), ceiling).as_str(),
+                    oxy_authz::cap_workspace_role(new.clone(), ceiling).as_str(),
                     old_cap(old.clone(), ceiling).as_str()
                 );
                 cases += 1;
@@ -111,10 +111,10 @@ fn every_stored_user_status_converts_identically() {
         // The conversion `gate_authn` writes, restated: the contract's
         // variant of the same name.
         let converted = match status {
-            entity::users::UserStatus::Active => contracts_authz::UserStatus::Active,
-            entity::users::UserStatus::Deleted => contracts_authz::UserStatus::Deleted,
+            entity::users::UserStatus::Active => oxy_authz::UserStatus::Active,
+            entity::users::UserStatus::Deleted => oxy_authz::UserStatus::Deleted,
         };
-        let via_serde: contracts_authz::UserStatus =
+        let via_serde: oxy_authz::UserStatus =
             serde_json::from_str(&serde_json::to_string(&status).unwrap()).unwrap();
         assert_eq!(via_serde, converted);
         assert_eq!(converted.as_str(), status.as_str());

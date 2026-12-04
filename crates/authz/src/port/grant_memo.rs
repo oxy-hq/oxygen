@@ -22,7 +22,7 @@
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
-use oxy_authz::PlatformStanding as Grant;
+use crate::PlatformStanding as Grant;
 
 /// The slot. Empty until the first read; never emptied.
 #[derive(Clone, Default)]
@@ -62,7 +62,7 @@ impl fmt::Debug for GrantMemo {
 
 #[cfg(test)]
 mod tests {
-    use oxy_authz::{PlatformRole, Scope};
+    use crate::{PlatformRole, Scope};
 
     use super::*;
 

@@ -57,7 +57,7 @@ pub const APP_HEADER: &str = "x-oxy-app";
 pub async fn staging_pin_for_data_request(
     (db, hosts): (&DatabaseConnection, &HostsConfig),
     headers: &HeaderMap,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     project_id: Uuid,
 ) -> Result<Option<Uuid>, PinNotReady> {
     let Some(non_production) = oxy_shared::hosts::env_request::request_environment(headers)
@@ -115,7 +115,7 @@ pub fn staging_app_ref(headers: &HeaderMap, hosts: &HostsConfig) -> Option<AppRe
 pub async fn staging_app_for(
     (db, hosts): (&DatabaseConnection, &HostsConfig),
     headers: &HeaderMap,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     project_id: Uuid,
 ) -> Option<entity::apps::Model> {
     use crate::env_resolve::may_open_non_production;

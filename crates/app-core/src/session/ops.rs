@@ -320,7 +320,7 @@ pub async fn finalize_login(
     platform: &dyn PlatformDb<Error = OxyError>,
     user: users::Model,
     connection: &DatabaseConnection,
-    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
 ) -> Result<(String, UserInfo, Vec<OrgInfo>), StatusCode> {
     let token = create_auth_token(session, platform, user.clone())
         .await
@@ -329,11 +329,8 @@ pub async fn finalize_login(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     // A login is a browser session being born: no key or token is involved.
-    let caller = contracts_authz::Caller::without_credential(
-        user.id,
-        user.email.as_deref().unwrap_or(""),
-        authz,
-    );
+    let caller =
+        oxy_authz::Caller::without_credential(user.id, user.email.as_deref().unwrap_or(""), authz);
     let (user_info, orgs) = session_payload(&user, &caller, connection).await?;
     Ok((token, user_info, orgs))
 }
@@ -344,7 +341,7 @@ pub async fn finalize_login(
 /// the token touches, so the web app lands somewhere the session can actually read.
 pub async fn session_payload(
     user: &users::Model,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     connection: &DatabaseConnection,
 ) -> Result<(UserInfo, Vec<OrgInfo>), StatusCode> {
     // Reported on the payload, not decided here — the flag door, not a ring.

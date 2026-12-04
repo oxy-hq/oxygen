@@ -7,7 +7,7 @@
 use chrono::{DateTime, FixedOffset};
 use uuid::Uuid;
 
-use crate::roles::OrgRole;
+use super::roles::OrgRole;
 
 #[derive(Clone, Debug)]
 pub struct OrgContext {

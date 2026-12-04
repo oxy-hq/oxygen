@@ -6,10 +6,10 @@
 
 use std::sync::{Arc, LazyLock};
 
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
+use oxy_authz::WorkspaceRole;
 use oxy_shared::errors::OxyError;
 use oxy_workspace_request::EngineExecutorFactory;
 use sea_orm::DatabaseConnection;

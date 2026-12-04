@@ -19,11 +19,11 @@ use axum::extract::{Json, Path, Query};
 use oxy_config::workspace_source::WorkspaceSource;
 use uuid::Uuid;
 
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree::MetricTree;
 use oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients;
 use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainConfig, ExplainResult};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authz::WorkspaceRole;
 
 use crate::metric_exec::{
     MetricTreeError, WithExecutors, baseline_scope_core, instance_scope_filters, load_layer_at,

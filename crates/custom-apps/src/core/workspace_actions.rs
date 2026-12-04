@@ -62,7 +62,7 @@ pub async fn workspace_actions_mode(
 pub async fn non_production_app(
     (db, hosts): (&DatabaseConnection, &HostsConfig),
     headers: &HeaderMap,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     project_id: Uuid,
     environment: &AppEnvironment,
 ) -> Option<apps::Model> {

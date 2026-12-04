@@ -154,53 +154,9 @@ mod tests {
         assert!(WorkspaceRole::Member > WorkspaceRole::Viewer);
     }
 
-    /// The wire form matches the stored enum's serde form, so a payload written
-    /// before V3-e1 (an eval run's `role`) still reads.
-    #[test]
-    fn roles_serialize_as_the_stored_enum_does() {
-        for (role, stored) in [
-            (
-                WorkspaceRole::Owner,
-                entity::workspace_members::WorkspaceRole::Owner,
-            ),
-            (
-                WorkspaceRole::Admin,
-                entity::workspace_members::WorkspaceRole::Admin,
-            ),
-            (
-                WorkspaceRole::Member,
-                entity::workspace_members::WorkspaceRole::Member,
-            ),
-            (
-                WorkspaceRole::Viewer,
-                entity::workspace_members::WorkspaceRole::Viewer,
-            ),
-        ] {
-            assert_eq!(
-                serde_json::to_string(&role).unwrap(),
-                serde_json::to_string(&stored).unwrap()
-            );
-        }
-        for (role, stored) in [
-            (OrgRole::Owner, entity::org_members::OrgRole::Owner),
-            (OrgRole::Admin, entity::org_members::OrgRole::Admin),
-            (OrgRole::Member, entity::org_members::OrgRole::Member),
-        ] {
-            assert_eq!(
-                serde_json::to_string(&role).unwrap(),
-                serde_json::to_string(&stored).unwrap()
-            );
-        }
-        for (status, stored) in [
-            (UserStatus::Active, entity::users::UserStatus::Active),
-            (UserStatus::Deleted, entity::users::UserStatus::Deleted),
-        ] {
-            assert_eq!(
-                serde_json::to_string(&status).unwrap(),
-                serde_json::to_string(&stored).unwrap()
-            );
-        }
-    }
+    // That the wire form matches the stored enums' serde form is pinned in
+    // `oxy-server-authz` (`org_rows.rs`), which names `entity`; this crate may
+    // not, even for a test (`crates/authz/CLAUDE.md`).
 
     /// Every stored value parses back to the role that writes it.
     #[test]

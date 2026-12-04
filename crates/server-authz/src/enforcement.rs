@@ -1,8 +1,8 @@
 //! This crate's implementation of the enforcement driver port,
-//! [`contracts_authz::AuthzEnforcer`].
+//! [`oxy_authz::AuthzEnforcer`].
 //!
 //! Every method is one call to the function of the same name here, with the
-//! port's [`contracts_authz::Caller`] wrapped back into [`Caller`]. The wrap is a
+//! port's [`oxy_authz::Caller`] wrapped back into [`Caller`]. The wrap is a
 //! clone of the same values, the grant memo's `Arc` included, so a read through
 //! the port and a guard of the same request share one uncached grant read, and
 //! answer exactly what the direct call answers. Nothing is decided here.
@@ -14,10 +14,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::http::Extensions;
-use contracts_authz::{
+use entity::platform_db::InstalledPlatformDb;
+use oxy_authz::{
     ActingAs, AuthzEnforcer, AuthzError, Checked, Enforce, PartnerReach, PlatformFlags,
 };
-use entity::platform_db::InstalledPlatformDb;
 use oxy_authz::{Cap, PrincipalFacts, TokenReach};
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;
@@ -85,7 +85,7 @@ pub fn enforcer() -> Arc<dyn AuthzEnforcer> {
 }
 
 /// The wrapper the existing functions take, holding the port caller's values.
-fn wrap(caller: &contracts_authz::Caller) -> Caller {
+fn wrap(caller: &oxy_authz::Caller) -> Caller {
     Caller::from(caller.clone())
 }
 
@@ -95,13 +95,13 @@ fn unavailable(error: impl std::fmt::Display) -> AuthzError {
 
 /// What `crate::enforce_for` answers when the facts cannot be read: the shipped
 /// check for a session, a refusal for a token that narrows its bearer.
-fn enforce_unknown(caller: &contracts_authz::Caller, existing_allow: bool) -> bool {
+fn enforce_unknown(caller: &oxy_authz::Caller, existing_allow: bool) -> bool {
     existing_allow && !caller.reach().is_some_and(TokenReach::narrows)
 }
 
 #[async_trait]
 impl AuthzEnforcer for ServerAuthz {
-    async fn enforce_for(&self, caller: &contracts_authz::Caller, ask: Enforce<'_>) -> bool {
+    async fn enforce_for(&self, caller: &oxy_authz::Caller, ask: Enforce<'_>) -> bool {
         let Some(db) = self.open("enforce_for").await else {
             return enforce_unknown(caller, ask.existing_allow);
         };
@@ -116,17 +116,14 @@ impl AuthzEnforcer for ServerAuthz {
         .await
     }
 
-    async fn load_principal_facts(
-        &self,
-        caller: &contracts_authz::Caller,
-    ) -> Option<PrincipalFacts> {
+    async fn load_principal_facts(&self, caller: &oxy_authz::Caller) -> Option<PrincipalFacts> {
         let db = self.open("load_principal_facts").await?;
         crate::loader::load_principal_facts(&db, &wrap(caller)).await
     }
 
     async fn load_principal_facts_scoped(
         &self,
-        caller: &contracts_authz::Caller,
+        caller: &oxy_authz::Caller,
         include_workspace_facts: bool,
     ) -> Option<PrincipalFacts> {
         let db = self.open("load_principal_facts_scoped").await?;
@@ -134,12 +131,7 @@ impl AuthzEnforcer for ServerAuthz {
             .await
     }
 
-    async fn platform_reaches(
-        &self,
-        caller: &contracts_authz::Caller,
-        cap: Cap,
-        org_id: Uuid,
-    ) -> bool {
+    async fn platform_reaches(&self, caller: &oxy_authz::Caller, cap: Cap, org_id: Uuid) -> bool {
         let Some(db) = self.open("platform_reaches").await else {
             return crate::globals::is_global_owner(&wrap(caller));
         };
@@ -148,7 +140,7 @@ impl AuthzEnforcer for ServerAuthz {
 
     async fn platform_reaches_checked(
         &self,
-        caller: &contracts_authz::Caller,
+        caller: &oxy_authz::Caller,
         cap: Cap,
         org_id: Uuid,
     ) -> Result<bool, AuthzError> {
@@ -163,14 +155,14 @@ impl AuthzEnforcer for ServerAuthz {
             .map_err(unavailable)
     }
 
-    async fn platform_standing(&self, caller: &contracts_authz::Caller) -> PlatformFlags {
+    async fn platform_standing(&self, caller: &oxy_authz::Caller) -> PlatformFlags {
         let Some(db) = self.open("platform_standing").await else {
             return crate::globals::platform_standing_offline(&wrap(caller));
         };
         crate::globals::platform_standing(&db, &wrap(caller)).await
     }
 
-    async fn platform_standing_checked(&self, caller: &contracts_authz::Caller) -> Option<Checked> {
+    async fn platform_standing_checked(&self, caller: &oxy_authz::Caller) -> Option<Checked> {
         let db = self.open("platform_standing_checked").await?;
         crate::globals::platform_standing_checked(&db, &wrap(caller)).await
     }
@@ -179,11 +171,7 @@ impl AuthzEnforcer for ServerAuthz {
         crate::globals::invalidate_admin_cache();
     }
 
-    async fn partner_grants_app_access(
-        &self,
-        caller: &contracts_authz::Caller,
-        org_id: Uuid,
-    ) -> bool {
+    async fn partner_grants_app_access(&self, caller: &oxy_authz::Caller, org_id: Uuid) -> bool {
         let Some(db) = self.open("partner_grants_app_access").await else {
             return false;
         };
@@ -192,7 +180,7 @@ impl AuthzEnforcer for ServerAuthz {
 
     async fn partner_reach(
         &self,
-        caller: &contracts_authz::Caller,
+        caller: &oxy_authz::Caller,
         org_id: Uuid,
         cap: Cap,
     ) -> Option<PartnerReach> {
@@ -200,7 +188,7 @@ impl AuthzEnforcer for ServerAuthz {
         crate::partner_authz::partner_reach(&db, &wrap(caller), org_id, cap).await
     }
 
-    async fn may_act_as(&self, caller: &contracts_authz::Caller, org_id: Uuid) -> Option<ActingAs> {
+    async fn may_act_as(&self, caller: &oxy_authz::Caller, org_id: Uuid) -> Option<ActingAs> {
         let Some(db) = self.open("may_act_as").await else {
             // `platform_reaches` answers a Global Owner with no query; the
             // partner half needs the database.
@@ -209,14 +197,14 @@ impl AuthzEnforcer for ServerAuthz {
         crate::assume_authority::may_act_as(&db, &wrap(caller), org_id).await
     }
 
-    async fn is_session_live(&self, caller: &contracts_authz::Caller, org_id: Uuid) -> bool {
+    async fn is_session_live(&self, caller: &oxy_authz::Caller, org_id: Uuid) -> bool {
         let Some(db) = self.open("is_session_live").await else {
             return false;
         };
         crate::assume_liveness::is_session_live(&db, &wrap(caller), org_id).await
     }
 
-    async fn live_assumed_org_ids(&self, caller: &contracts_authz::Caller) -> Vec<Uuid> {
+    async fn live_assumed_org_ids(&self, caller: &oxy_authz::Caller) -> Vec<Uuid> {
         let Some(db) = self.open("live_assumed_org_ids").await else {
             return Vec::new();
         };
@@ -286,7 +274,7 @@ mod tests {
             let read = block_on(caller.authz().request_facts(&mut extensions));
             assert_eq!(read.map(|f| f.member_orgs), Some(vec![Uuid::from_u128(7)]));
             // The port's caller it converts to keeps the same enforcer.
-            let port: contracts_authz::Caller = caller.into();
+            let port: oxy_authz::Caller = caller.into();
             assert!(!block_on(port.authz().may_preview(&mut Extensions::new())));
         }
     }
@@ -295,7 +283,7 @@ mod tests {
     #[test]
     fn callers_equal_by_their_parts_compare_equal_whatever_their_handle() {
         let a = Caller::without_credential(Uuid::from_u128(1), "ada@example.com");
-        let b = Caller::from(contracts_authz::Caller::without_credential(
+        let b = Caller::from(oxy_authz::Caller::without_credential(
             Uuid::from_u128(1),
             "ada@example.com",
             Arc::new(ServerAuthz::default()),
@@ -315,7 +303,7 @@ mod tests {
     #[test]
     fn every_read_answers_as_a_failed_read_when_the_database_cannot_be_opened() {
         let authz = down();
-        let caller: contracts_authz::Caller =
+        let caller: oxy_authz::Caller =
             Caller::without_credential(Uuid::from_u128(1), "ada@example.com").into();
         let org = Uuid::from_u128(7);
         let ask = |existing_allow| Enforce {
@@ -398,7 +386,7 @@ mod tests {
         );
         caller.grant_memo().set(Some(grant.clone()));
 
-        let port: contracts_authz::Caller = caller.clone().into();
+        let port: oxy_authz::Caller = caller.clone().into();
         let back = wrap(&port);
 
         assert_eq!(back, caller);

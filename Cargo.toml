@@ -49,7 +49,6 @@ members = [
   "crates/host-dispatch",
   "crates/auth",
   "crates/authz",
-  "crates/contracts-authz",
   "crates/server-authz",
   "crates/commands",
   "crates/cameras",
@@ -149,7 +148,6 @@ oxy-previews = { path = "crates/previews" }
 oxy-feature-flags = { path = "crates/feature-flags" }
 oxy-custom-apps = { path = "crates/custom-apps" }
 oxy-authz = { path = "crates/authz" }
-contracts-authz = { path = "crates/contracts-authz" }
 oxy-server-authz = { path = "crates/server-authz" }
 oxy-cameras = { path = "crates/cameras" }
 oxy-duckdb-limits = { path = "crates/duckdb-limits" }

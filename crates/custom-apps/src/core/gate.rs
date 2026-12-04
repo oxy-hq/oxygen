@@ -52,10 +52,10 @@
 //!
 //! The staging pin is per request by design.
 
-use contracts_authz::{RequestAuthenticator, UserLookup, UserLookupError, UserRow};
 use entity::db_failure::DbFailure;
 use entity::prelude::Workspaces;
 use oxy_authz::Identity;
+use oxy_authz::{RequestAuthenticator, UserLookup, UserLookupError, UserRow};
 use oxy_shared::gated_caller::{GatedCaller, NotReady};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tracing::error;
@@ -341,7 +341,7 @@ pub async fn check_custom_app_read_gates(
 async fn checker_reads(
     (db, hosts): (&DatabaseConnection, &oxy_shared::hosts::HostsConfig),
     headers: &http::HeaderMap,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     project_id: Uuid,
 ) -> bool {
     let Ok(addressed) = oxy_shared::hosts::env_request::request_environment(headers) else {
@@ -387,7 +387,7 @@ async fn gates(
     //
     // With the credential: an API token's grants and standing flags decide the
     // access check below exactly as they do on `/api`.
-    let contracts_authz::Authenticated {
+    let oxy_authz::Authenticated {
         identity,
         credential,
     } = match auth
@@ -504,7 +504,7 @@ pub async fn gate_user(
 /// full: the term is a SESSION's, and the cache key does not carry the grant.
 pub async fn gate_verdict(
     db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     project_id: Uuid,
 ) -> Result<GateVerdict, GateError> {
     let workspace = load_workspace(db, project_id).await?;
@@ -604,7 +604,7 @@ async fn load_workspace(
 /// of a database blip.
 async fn shipped_workspace_access(
     db: &DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     org_id: Uuid,
     project_id: Uuid,
 ) -> Result<bool, GateError> {
@@ -660,7 +660,7 @@ async fn shipped_workspace_access(
 /// open a hole, and a blip must not 403 every legitimate app user — and that
 /// deferral is this request's alone: nothing is cached on that arm.
 async fn model_term(
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     org_id: Uuid,
     project_id: Uuid,
     shipped: bool,
@@ -873,7 +873,7 @@ mod tests {
                     email: Some("minter@oxy.tech".into()),
                     name: "Minter".into(),
                     picture: None,
-                    status: contracts_authz::UserStatus::Active,
+                    status: oxy_authz::UserStatus::Active,
                 },
                 None,
             ),

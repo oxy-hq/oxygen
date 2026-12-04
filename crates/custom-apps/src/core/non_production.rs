@@ -37,11 +37,11 @@ fn non_production_cache() -> &'static DecisionCache {
 /// (`Action::AppNonProduction`) with today's staff draft-preview gate as the
 /// `existing_allow`, so the model can only narrow it. Cached 60 s.
 ///
-/// Asked of the [`Caller`](contracts_authz::Caller): an API token opens a
+/// Asked of the [`Caller`](oxy_authz::Caller): an API token opens a
 /// non-production environment only with the staff standing it carries, inside
 /// the orgs it covers. The cache holds a session's verdict per (user, app), so
 /// a token that narrows its bearer neither reads it nor writes it.
-pub async fn may_open_non_production(caller: &contracts_authz::Caller, app: &apps::Model) -> bool {
+pub async fn may_open_non_production(caller: &oxy_authz::Caller, app: &apps::Model) -> bool {
     if caller.reach().is_some_and(oxy_authz::TokenReach::narrows) {
         return decide_non_production(caller, app).await;
     }
@@ -63,7 +63,7 @@ pub async fn may_open_non_production(caller: &contracts_authz::Caller, app: &app
 /// Never a sandbox agent token either: it reads one named sandbox of its own,
 /// not "every environment", and the decision asked here names none.
 pub async fn may_read_non_production(
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     by_publish_token: bool,
     app: &apps::Model,
 ) -> bool {
@@ -82,7 +82,7 @@ pub async fn may_read_non_production(
 /// are refused.
 pub async fn may_open_environment(
     db: &sea_orm::DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> bool {
@@ -114,7 +114,7 @@ pub async fn may_open_environment(
 /// (`app_function_executor::sender`).
 pub async fn may_open_environment_checked(
     db: &sea_orm::DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<bool, DbErr> {
@@ -134,7 +134,7 @@ pub async fn may_open_environment_checked(
 /// [`may_open_environment_checked`]'s decision, uncached.
 async fn decide_checked(
     db: &sea_orm::DatabaseConnection,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<bool, DbErr> {
@@ -174,7 +174,7 @@ fn resource_in(app: &apps::Model, facet: Option<oxy_authz::EnvFacet>) -> oxy_aut
 
 /// [`may_open_environment`] for the two routes that name no one sandbox yet:
 /// listing an app's environments, and creating one.
-pub async fn may_open_new_sandbox(caller: &contracts_authz::Caller, app: &apps::Model) -> bool {
+pub async fn may_open_new_sandbox(caller: &oxy_authz::Caller, app: &apps::Model) -> bool {
     if !caller.is_sandbox_agent() {
         return may_open_non_production(caller, app).await;
     }
@@ -213,14 +213,14 @@ async fn sandbox_creator<C: ConnectionTrait>(
         .and_then(|row| row.created_by_token_id))
 }
 
-async fn decide_non_production(caller: &contracts_authz::Caller, app: &apps::Model) -> bool {
+async fn decide_non_production(caller: &oxy_authz::Caller, app: &apps::Model) -> bool {
     decide_in(caller, app, None).await
 }
 
 /// The decision, for the environment `facet` names — or for none, which a
 /// sandbox agent token is refused.
 async fn decide_in(
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &apps::Model,
     facet: Option<oxy_authz::EnvFacet>,
 ) -> bool {
@@ -229,7 +229,7 @@ async fn decide_in(
         .authz()
         .platform_reaches(caller, oxy_authz::Cap::DevelopApps, app.org_id)
         .await;
-    let ask = contracts_authz::Enforce {
+    let ask = oxy_authz::Enforce {
         label: "custom_app_non_production",
         action: oxy_authz::Action::AppNonProduction,
         resource,
@@ -284,7 +284,7 @@ mod tests {
 
     /// The wrapper's caller, carrying `ServerAuthz` (server-authz is a
     /// dev-dependency here), as the contract type the doors take.
-    fn caller(id: Uuid) -> contracts_authz::Caller {
+    fn caller(id: Uuid) -> oxy_authz::Caller {
         oxy_server_authz::Caller::from_user(&oxy_auth::types::AuthenticatedUser {
             id,
             email: Some("ada@example.com".into()),

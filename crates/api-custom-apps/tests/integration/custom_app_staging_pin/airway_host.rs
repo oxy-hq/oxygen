@@ -41,8 +41,8 @@ impl FunctionQueryExecutor for NoQueries {
         _db: &sea_orm::DatabaseConnection,
         _workspace_id: uuid::Uuid,
         _org_id: uuid::Uuid,
-        _caller: &contracts_authz::Caller,
-    ) -> Option<(contracts_authz::WorkspaceRole, bool)> {
+        _caller: &oxy_authz::Caller,
+    ) -> Option<(oxy_authz::WorkspaceRole, bool)> {
         None
     }
 }

@@ -9,8 +9,8 @@
 //! term: it is deliberately not [`crate::partner_allows`], which adds the
 //! token's rules and would change who may publish.
 
-use contracts_authz::PartnerReach;
 use oxy_authz::Cap;
+use oxy_authz::PartnerReach;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

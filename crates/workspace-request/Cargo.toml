@@ -15,8 +15,7 @@ edition.workspace = true
 # `oxy_shared::workspace_request_facts`), which the extractors here read.
 [dependencies]
 # The authority port the Factory-access extractor reads the caller's facts
-# through, and the decision it asks (`oxy_authz::factory`).
-contracts-authz = { workspace = true }
+# through (`oxy_authz::port`), and the decision it asks (`oxy_authz::factory`).
 oxy-authz = { workspace = true }
 # The workspace and membership rows the middleware attaches, and the platform
 # database port (`entity::platform_db`).

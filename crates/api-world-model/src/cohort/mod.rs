@@ -58,11 +58,11 @@ use oxy_world_model::cohort::{
 use std::sync::Arc;
 
 use axum::Json;
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::BenchmarkStatistic;
 use oxy_airlayer_compat::{DatabaseConfig, SemanticEngine, SemanticLayer};
 use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceSource;
 use uuid::Uuid;
 

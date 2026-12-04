@@ -152,7 +152,7 @@ pub async fn get_debug(
 /// "not staging".
 async fn on_staging_host(
     headers: &HeaderMap,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     app: &entity::apps::Model,
 ) -> bool {
     use oxy_app_core::custom_app_environment::AppEnvironment;

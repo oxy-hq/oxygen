@@ -31,7 +31,7 @@ use oxy_app_core::session::{
 /// credential. The sign-in routes pass `oxy_server_authz::Caller::of(..)`
 /// projected onto the port (`.into()`): this crate does not depend on
 /// `oxy-server-authz`, and does not build a caller from parts itself.
-pub(crate) type CallerOf = fn(&users::Model, &CredentialContext) -> contracts_authz::Caller;
+pub(crate) type CallerOf = fn(&users::Model, &CredentialContext) -> oxy_authz::Caller;
 
 /// A token session's JWT and how its cookie is set: `cookie_max_age_secs`
 /// sets the `oxy_session` cookie to lapse with the JWT; `None` leaves the
@@ -46,7 +46,7 @@ pub(crate) struct SessionJwt {
 pub(crate) async fn token_session_response(
     request_headers: &HeaderMap,
     user: &users::Model,
-    caller: &contracts_authz::Caller,
+    caller: &oxy_authz::Caller,
     session: SessionJwt,
     connection: &DatabaseConnection,
 ) -> Result<(HeaderMap, Json<AuthResponse>), StatusCode> {

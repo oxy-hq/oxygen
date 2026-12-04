@@ -48,12 +48,9 @@ use uuid::Uuid;
 /// The staging grant is the token's own, read through [`TokenFacts`]
 /// (`oxy-auth`'s token store, domain CA5).
 ///
-/// [`TokenFacts`]: contracts_authz::TokenFacts
+/// [`TokenFacts`]: oxy_authz::TokenFacts
 pub async fn own_since(
-    (db, tokens): (
-        &sea_orm::DatabaseConnection,
-        &dyn contracts_authz::TokenFacts,
-    ),
+    (db, tokens): (&sea_orm::DatabaseConnection, &dyn oxy_authz::TokenFacts),
     app_id: Uuid,
     environment: &AppEnvironment,
     token: Uuid,

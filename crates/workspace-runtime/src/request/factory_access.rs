@@ -36,8 +36,8 @@ use axum::extract::OriginalUri;
 use axum::http::request::Parts;
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
-use contracts_authz::AuthzEnforcer;
 use entity::workspaces;
+use oxy_authz::AuthzEnforcer;
 use oxy_authz::factory::{may_check_compile, may_use_factory};
 
 pub use routes::{Resolution, Surface, resolve, surface_of};

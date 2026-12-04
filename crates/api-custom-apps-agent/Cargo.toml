@@ -33,7 +33,7 @@ oxy-config = { workspace = true }            # the workspace ports (`FunctionPro
 oxy-auth = { workspace = true }              # the token kinds
 oxy-platform = { workspace = true }
 oxy-server-authz = { workspace = true }      # Caller, the enforcer the gate is asked with
-contracts-authz = { workspace = true }       # Caller, as `reach_of_viewer` takes it
+oxy-authz = { workspace = true }       # Caller, as `reach_of_viewer` takes it
 oxy-shared = { workspace = true }
 oxy-telemetry = { workspace = true }         # the custom-app Sentry hub
 entity = { workspace = true }

@@ -42,9 +42,9 @@ pub type PlatformDatabase =
 /// not a default for a missing wire.
 #[derive(Clone)]
 pub struct WorkspaceRequestState {
-    /// The authority port (`contracts-authz`, T1): who the caller is in this
+    /// The authority port (`oxy_authz::port`, T0): who the caller is in this
     /// workspace, the Factory-access and preview-pin decisions.
-    pub authz: Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub authz: Arc<dyn oxy_authz::AuthzEnforcer>,
     /// The platform database port the Factory-access and preview-pin decisions
     /// read the caller's facts through (`AppState::platform_db`, domain wave D).
     pub platform_db: PlatformDatabase,

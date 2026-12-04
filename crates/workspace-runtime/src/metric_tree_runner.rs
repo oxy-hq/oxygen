@@ -15,7 +15,6 @@
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
-use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::EngineError;
 use oxy_airlayer_compat::engine::metric_tree::MetricTree;
@@ -26,6 +25,7 @@ use oxy_airlayer_compat::engine::query::{QueryFilter, QueryRequest};
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_airlayer_compat::{DatabaseConfig, layer_source::LayerSource};
 use oxy_airlayer_compat::{LoadLayer, MetricTreeRunner, MetricTreeRunnerError};
+use oxy_authz::WorkspaceRole;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 

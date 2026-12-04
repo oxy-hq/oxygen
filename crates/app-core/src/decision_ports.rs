@@ -8,7 +8,7 @@
 //!   decision, the build store.
 //!
 //! They live here rather than in a `contracts-*` crate because their signatures name T1
-//! types (`contracts_authz::Caller`, the request's `HeaderMap`) a kernel-typed contracts
+//! types (`oxy_authz::Caller`, the request's `HeaderMap`) a kernel-typed contracts
 //! crate cannot. `oxy-server` implements both and hands them to the decision routes, the
 //! decision executor, `ctx.math` and the isolated child as required values.
 
@@ -18,8 +18,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use axum::http::HeaderMap;
 use axum::response::Response;
-use contracts_authz::Caller;
 use oxy_airlayer_compat::MetricTreeRunner;
+use oxy_authz::Caller;
 use oxy_decision_wire::listing::Listing;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;

@@ -55,8 +55,7 @@ oxy-config = { workspace = true }
 oxy-platform = { workspace = true }
 # `request`: the authorization port the workspace middleware enforces through
 # (`AuthzEnforcer`, the caller it carries, the token-ceiling caps and
-# `EffectiveWorkspaceRole`), held on `AppState.authz` (C4b, 2026-11-28).
-contracts-authz = { workspace = true }
+# `EffectiveWorkspaceRole`), held on `AppState.authz` (C4b, 2026-11-28), and
 # `request::factory_access`: the Factory decision (`oxy_authz::factory`).
 oxy-authz = { workspace = true }
 # `request::workspace_context`: the authenticated caller the workspace
@@ -233,9 +232,9 @@ tar = { workspace = true }
 # against: a normal dependency since C4b.)
 #
 # Enforcement itself, for the tests only (C4b, 2026-11-28: `src/` enforces
-# through `contracts-authz`). `authz_loader_differential` drives `loader` and
-# the wrapper `Caller`, `admin_staff_scope` drives `staff::scope`, and
-# `factory_access`'s unit tests hand the gate the shipped enforcer.
+# through `oxy_authz::port`, the crate `contracts-authz` until V3-f).
+# `authz_loader_differential` drives `loader` and the wrapper `Caller`,
+# `admin_staff_scope` drives `staff::scope`, and `factory_access`'s unit tests hand the gate the shipped enforcer.
 oxy-server-authz = { workspace = true }
 # (`frontline_app_grant`, which drove the gate's frontline decision and needed
 # `oxy-custom-apps` and `oxy-tenancy`, moved to `oxy-api-custom-apps`' group

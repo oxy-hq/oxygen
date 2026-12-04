@@ -18,18 +18,18 @@
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
-use contracts_authz::OrgRole;
-use contracts_authz::WorkspaceRole;
 use entity::platform_db::PlatformDb;
+use oxy_authz::OrgRole;
+use oxy_authz::WorkspaceRole;
 use oxy_shared::errors::OxyError;
 use std::future::Future;
 use std::marker::PhantomData;
 
 use crate::PlatformDatabase;
 
-use contracts_authz::Enforce;
-use contracts_authz::org_context::OrgContext;
-use contracts_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_authz::Enforce;
+use oxy_authz::org_context::OrgContext;
+use oxy_authz::workspace_role::EffectiveWorkspaceRole;
 // The guards call `authz::enforce_guard(..)` / `authz::Action` / `authz::Resource`.
 // In `oxy-app` `authz` was `crate::server::authz`; here that surface IS this crate's
 // root (`enforce_guard` is defined in lib.rs; `Action`/`Resource` come from the

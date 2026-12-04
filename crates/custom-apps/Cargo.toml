@@ -22,11 +22,10 @@ agentic-core = { workspace = true }
 # The kernel SQL rules: an Airhouse migration file's DDL rules
 # (`app_migrations::airhouse_rules`) and the event-table read check (domain A1).
 oxy-sql-rules = { workspace = true }
-# The enforcement port: every authorization read this crate makes goes through
-# the caller's enforcer (`caller.authz()`), and the role caps (C3b).
-contracts-authz = { workspace = true }
 entity = { workspace = true }
 oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing vocabulary
+# The model and its enforcement port: every authorization read this crate makes
+# goes through the caller's enforcer (`caller.authz()`), and the role caps (C3b).
 oxy-authz = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
@@ -97,13 +96,13 @@ migration = { workspace = true }
 # normal dependency since depth D5.
 oxy-app-core = { workspace = true, features = ["test-fixtures"] }
 futures = { workspace = true }
-# Tests only: the crate names only the port (`contracts_authz`); its in-source
+# Tests only: the crate names only the port (`oxy_authz`); its in-source
 # tests build callers with the wrapper (`oxy_server_authz::Caller::from_user`),
 # which carry `ServerAuthz`.
 oxy-server-authz = { workspace = true }
 # Tests only: the credential fixtures (`CredentialContext`, `credential_parts`)
 # the in-source tests build callers from. No normal dependency since domain CA5:
-# the gate authenticates through `contracts_authz::RequestAuthenticator`.
+# the gate authenticates through `oxy_authz::RequestAuthenticator`.
 oxy-auth = { workspace = true }
 tokio = { workspace = true }
 
