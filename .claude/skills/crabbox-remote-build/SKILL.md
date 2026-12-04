@@ -83,6 +83,17 @@ crabbox logs run_<id> --source local --tail 100          # that run's stdout and
 
 Anyone on the private network can sign in to a box's app without a password, so no real customer data goes on a box. No LLM keys are on the box, so chat runs fail.
 
+## Screenshots and a recording for the pull request
+
+```bash
+scripts/crabbox/demo.sh [--video] [--as <persona>] [--no-sync] <slug> <path>...
+```
+
+- A headless Chromium on the box signs in through `/dev-login`, opens each path and writes one PNG per path, and with `--video` `flow.webm` and `flow.gif`. `crabbox run --artifact-glob` brings them back; they land in `.crabbox/demo/<slug>/` on the laptop.
+- The first capture on a box installs the browser, its system packages and ffmpeg (about 90 s). Later ones take about 25 s with `--no-sync`.
+- It stops at the files. Putting them in the pull request's Demo section is the laptop's job, where `gh` is signed in: `internal-docs/pr-demos.md`, "Embedding them".
+- A box needs no desktop lease for this. `crabbox artifacts collect` and `crabbox screenshot` need one (`CRABBOX_DESKTOP=1 CRABBOX_BROWSER=1` on `up.sh`, 2.5 minutes longer to lease) and record the whole desktop, not the page.
+
 ## A failed CI run
 
 Do not guess at a CI failure from the pull request page. Read it, then reproduce it:

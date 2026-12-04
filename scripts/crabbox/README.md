@@ -43,6 +43,7 @@ scripts/crabbox/up.sh <slug>                  # lease, build, start the app; 3 t
 crabbox run --id <slug> --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'            # after an edit
 crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- test -p <crate>
 scripts/crabbox/ci-replay.sh <run url>        # what failed in a CI run, and how to replay it on the box
+scripts/crabbox/demo.sh --video <slug> /admin  # screenshots and a recording of the app, into .crabbox/demo/<slug>/
 scripts/crabbox/down.sh <slug>                # stop it; everything on the box is lost
 ```
 
