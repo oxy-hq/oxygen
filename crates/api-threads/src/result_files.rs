@@ -4,11 +4,12 @@ use axum::body::Body;
 use axum::extract::Path;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::WorkingCopy;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_config::workspace_source::DiskProbe as _;
 use oxy_exec_types::utils::load_result;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use parquet::arrow::ArrowWriter;
 use parquet::basic::Compression;
 use parquet::file::properties::WriterProperties;
@@ -44,7 +45,7 @@ pub async fn store_result_file(
     // A result parquet is a runtime artifact, not a workspace file — it is
     // mirrored to S3 and read back through that mirror — so the local copy has
     // to be writable on a replica too.
-    let results_dir = workspace_manager.config_manager.results_dir();
+    let results_dir = workspace_manager.results_dir();
 
     // Generate a new filename with .parquet extension
     let file_name = format!("{}.parquet", uuid::Uuid::new_v4());
@@ -105,6 +106,8 @@ pub async fn get_result_file(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path((_workspace_id, file_name)): Path<(Uuid, String)>,
 ) -> Result<Response, StatusCode> {
+    // bca: suppress(abc) -- the port's `workspace_id()` call replaces a field
+    // read on oxy's concrete manager (domain S7-3b(i)); the logic is unchanged.
     if !file_name.ends_with(".parquet") {
         tracing::warn!("Invalid file format: {}", file_name);
         return Err(StatusCode::BAD_REQUEST);
@@ -122,7 +125,7 @@ pub async fn get_result_file(
 
     // Must match the writer's directory, or every cross-request read misses the
     // local fast path and falls all the way through to S3.
-    let results_dir = workspace_manager.config_manager.results_dir();
+    let results_dir = workspace_manager.results_dir();
 
     // Construct the full file path
     let file_path = results_dir.join(&file_name);
@@ -133,7 +136,7 @@ pub async fn get_result_file(
     // dev (no bucket) means this collapses to the old "404 on local miss".
     if !file_path.exists() {
         let key =
-            oxy_compile::runtime_artifact::result_key(workspace_manager.workspace_id, &file_name);
+            oxy_compile::runtime_artifact::result_key(workspace_manager.workspace_id(), &file_name);
         if let Some(bytes) = oxy_compile::runtime_artifact::fetch(&key).await {
             let len = bytes.len() as u64;
             return Response::builder()
@@ -227,10 +230,7 @@ pub async fn delete_result_file(
     // The local copy, on whichever node has one. An absent results dir is not a
     // failure here — a replica that never held the parquet has still satisfied
     // the request once the mirror is gone.
-    let file_path = workspace_manager
-        .config_manager
-        .results_dir()
-        .join(&file_id);
+    let file_path = workspace_manager.results_dir().join(&file_id);
     let local_removed = if file_path.exists() {
         tokio::fs::remove_file(&file_path).await.map_err(|e| {
             tracing::error!("Failed to delete result file: {}", e);

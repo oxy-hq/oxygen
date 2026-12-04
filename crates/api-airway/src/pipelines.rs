@@ -15,7 +15,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 #[derive(Debug, Deserialize)]
 pub struct ListPipelinesQuery {
@@ -92,22 +92,18 @@ pub async fn list_pipelines(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Query(_query): Query<ListPipelinesQuery>,
 ) -> Result<extract::Json<Vec<PipelineFile>>, StatusCode> {
-    let pipelines = workspace_manager
-        .config_manager
-        .list_pipelines()
-        .await
-        .map_err(|e| {
-            tracing::warn!(
-                workspace_id = %workspace_manager.workspace_id,
-                error = %e,
-                "list_pipelines failed"
-            );
-            if e.retryable() {
-                StatusCode::SERVICE_UNAVAILABLE
-            } else {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
-        })?;
+    let pipelines = workspace_manager.list_pipelines().await.map_err(|e| {
+        tracing::warn!(
+            workspace_id = %workspace_manager.workspace_id(),
+            error = %e,
+            "list_pipelines failed"
+        );
+        if e.retryable() {
+            StatusCode::SERVICE_UNAVAILABLE
+        } else {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    })?;
     Ok(extract::Json(
         pipelines
             .into_iter()

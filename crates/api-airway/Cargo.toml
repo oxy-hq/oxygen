@@ -11,15 +11,15 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+oxy-workspace-request = { workspace = true }
 # No oxy-app in the shipped graph (decompose R1, 2026-11-23): the guards come
 # from oxy-server-authz, the workspace extractor from oxy, and
 # the AdminSection seam and pod roles from oxy-app-core. Its route-role test
 # moved up to oxy-server (decompose TR), so not even a dev-dependency remains.
 oxy-app-core = { workspace = true }  # AppState (the router state type), seams::AdminSection, pods::role_manifest
 oxy-server-authz = { workspace = true }  # Action, role_guards, staff::{scope, org_filter}, workspace_role
-# adapters::workspace::extract::WorkspaceManagerReadOnly (it left
-# oxy-workspace-runtime in depth G4b, the crate's only use of that dependency).
-oxy = { workspace = true }
+# No `oxy`: the extractor is oxy-workspace-request's port twin since domain
+# S7-3b(i).
 oxy-shared = { workspace = true }
 # Report validation runs the real airway source over the bytes, and the upload
 # zone is derived by the same function the pipeline run uses.
@@ -49,6 +49,7 @@ oxy-platform = { workspace = true } # establish_connection
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+oxy = { workspace = true }               # tests #[path]-include oxy-server's workspace_ports (the real opener)
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).
@@ -74,8 +75,9 @@ oxy-platform = { workspace = true }
 migration = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
-# as `oxy-api-automations`' does, so it needs that harness's dependencies too.
-airhouse = { workspace = true }
+# as `oxy-api-automations`' does, so it needs that harness's dependencies too:
+# `credentials` for `airhouse::migration`, which `oxy` used to switch on for it.
+airhouse = { workspace = true, features = ["credentials"] }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
 url = { workspace = true }

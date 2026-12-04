@@ -11,6 +11,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+oxy-workspace-request = { workspace = true }
 agentic-runtime = { workspace = true }  # reconcile_health_schedule, cleanup_workspace_schedules (`schedules`)
 oxy-app-core = { workspace = true }     # AppState (router state), the admin seam (AdminSection) + the audit reader
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
@@ -22,7 +23,6 @@ oxy-server-authz = { workspace = true } # partner_authz, partner_allows, assume_
 contracts-authz = { workspace = true }  # EffectiveWorkspaceRole, OrgContext, cap_org_role
 oxy-compile = { workspace = true } # CompileHost: the import's first compile (GitHub import)
 oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access checks)
-oxy = { workspace = true }              # incl. adapters::workspace::extract::WorkspaceManagerReadOnly
 oxy-platform = { workspace = true }     # database client, the secret stores
 oxy-auth = { workspace = true }
 oxy-http = { workspace = true }
@@ -57,6 +57,7 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+oxy = { workspace = true }               # tests #[path]-include oxy-server's workspace_ports (the real opener)
 # `oxy-server`'s `ide_proxy`, `#[path]`-included beside `ide_forwarder`
 # (domain S2-j): the relay streams the body upstream (`reqwest`'s `stream`)
 # and records its metrics.

@@ -1,7 +1,7 @@
 use axum::extract::{self, Path};
 use axum::http::StatusCode;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_compile::runtime_artifact;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use uuid::Uuid;
 
 /// Serve a legacy visualize-task chart file (the `:chart{chart_src=NAME}`
@@ -33,10 +33,7 @@ pub async fn get_chart(
     // No mirror here — the writer mirrors (`oxy_api_slack::chart_render::write_chart_json`),
     // which is what makes the S3 fallback below reliable enough for this route to
     // leave the singleton.
-    let local = workspace_manager
-        .config_manager
-        .charts_dir()
-        .join(&file_path);
+    let local = workspace_manager.charts_dir().join(&file_path);
     if let Ok(content) = tokio::fs::read_to_string(&local).await {
         return Ok(extract::Json(content));
     }

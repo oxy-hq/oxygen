@@ -11,12 +11,13 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+oxy-config = { workspace = true }
+oxy-workspace-request = { workspace = true }
 # No oxy-app: everything comes from the crates below it (R1, 2026-11-23).
 oxy-server-authz = { workspace = true }  # the `WorkspaceAdmin` guard
 # The `WorkspaceManagerReadOnly` extractor (the automation listing reads the
-# compile boundary through it): `oxy`'s since depth G4b, so oxy-workspace-runtime
-# is a dev-dependency now (the tests' `OxyProjectContext`).
-oxy = { workspace = true }
+# compile boundary through it) is oxy-workspace-request's port twin since
+# domain S7-3b(i), so `oxy` is a dev-dependency only.
 oxy-app-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
@@ -39,6 +40,7 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+oxy = { workspace = true }               # the tests build a real workspace manager
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

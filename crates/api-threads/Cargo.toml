@@ -11,6 +11,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+oxy-config = { workspace = true }
 # The shared request extractors (domain S3, decision B).
 oxy-workspace-request = { workspace = true }
 # The runtime-artifact mirror (`oxy_compile::runtime_artifact`), named

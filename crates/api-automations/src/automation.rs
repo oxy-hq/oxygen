@@ -15,7 +15,7 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 #[derive(Debug, Deserialize)]
 pub struct ListAutomationsQuery {
@@ -49,22 +49,18 @@ pub async fn list_automations(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Query(_query): Query<ListAutomationsQuery>,
 ) -> Result<extract::Json<Vec<AutomationFileInfo>>, StatusCode> {
-    let automations = workspace_manager
-        .config_manager
-        .list_automations()
-        .await
-        .map_err(|e| {
-            tracing::warn!(
-                workspace_id = %workspace_manager.workspace_id,
-                error = %e,
-                "list_automations failed"
-            );
-            if e.retryable() {
-                StatusCode::SERVICE_UNAVAILABLE
-            } else {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
-        })?;
+    let automations = workspace_manager.list_automations().await.map_err(|e| {
+        tracing::warn!(
+            workspace_id = %workspace_manager.workspace_id(),
+            error = %e,
+            "list_automations failed"
+        );
+        if e.retryable() {
+            StatusCode::SERVICE_UNAVAILABLE
+        } else {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    })?;
 
     Ok(extract::Json(
         automations
@@ -100,7 +96,6 @@ pub async fn get_automation(
     // that has to be re-derived correctly in every handler that reads an
     // artifact, and was not.
     let definition = workspace_manager
-        .config_manager
         .automation_definition(&file_path)
         .await
         .map_err(|e| {

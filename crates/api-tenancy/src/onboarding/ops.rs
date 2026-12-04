@@ -1,7 +1,6 @@
 use crate::workspace_provisioning as provisioning;
 use axum::http::StatusCode;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
-use oxy_platform::secrets::store::SecretsManager;
 use uuid::Uuid;
 
 use super::dto::*;
@@ -95,7 +94,7 @@ async fn connect() -> Result<sea_orm::DatabaseConnection, (StatusCode, String)> 
 /// local. Shared by `onboarding_readiness` and `github_setup` so the two
 /// presence checks can't drift out of sync again.
 pub(super) async fn secret_is_set(
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn oxy_shared::secret_resolver::SecretResolver,
     db_secret_manager: &SecretManagerService,
     is_local: bool,
     var_name: &str,

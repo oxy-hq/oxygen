@@ -64,9 +64,9 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use uuid::Uuid;
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_config::artifacts::ArtifactError;
 use oxy_server_authz::role_guards::WorkspaceEditor;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// Body ceiling for an upload.
 ///
@@ -128,13 +128,13 @@ fn zone() -> Result<(String, String), (StatusCode, String)> {
 /// request's workspace (the route), or already read by whoever found the
 /// pipeline (a function's `ctx.oxygen.sourceUploads.report`, which looked it up
 /// among the org's compiled pipelines by name).
-pub(crate) enum DefinitionFrom<'a, S: oxy::config::DiskSlot> {
-    Workspace(&'a oxy::adapters::workspace::manager::WorkspaceManager<S>),
+pub(crate) enum DefinitionFrom<'a> {
+    Workspace(&'a dyn oxy_config::workspace_source::CompiledDefinitions),
     Read(serde_json::Value),
 }
 
-async fn zone_for_pipeline<S: oxy::config::DiskSlot>(
-    source: DefinitionFrom<'_, S>,
+async fn zone_for_pipeline(
+    source: DefinitionFrom<'_>,
     workspace_id: Uuid,
     pipeline_ref: &str,
     bucket: &str,
@@ -167,7 +167,6 @@ async fn zone_for_pipeline<S: oxy::config::DiskSlot>(
         DefinitionFrom::Workspace(workspace) => workspace,
     };
     let definition = match workspace
-        .config_manager
         .pipeline_definition(pipeline_ref)
         .await
         .map_err(|e| pipeline_read_error(pipeline_ref, e))?
@@ -689,7 +688,7 @@ pub async fn upload_report(
     }
 
     store_report(
-        &workspace,
+        workspace.as_ref(),
         workspace_id,
         ReportFields {
             bytes,
@@ -722,8 +721,8 @@ pub struct ReportFields {
 /// pipeline: everything the route does after reading the body. Who may is
 /// decided before this is called — the route's `WorkspaceEditor`, or the
 /// function runtime for an app's approved action.
-pub async fn store_report<S: oxy::config::DiskSlot>(
-    workspace: &oxy::adapters::workspace::manager::WorkspaceManager<S>,
+pub async fn store_report(
+    workspace: &dyn oxy_config::workspace_source::CompiledDefinitions,
     workspace_id: Uuid,
     fields: ReportFields,
 ) -> Result<UploadedReport, (StatusCode, String)> {
@@ -738,11 +737,11 @@ pub async fn store_report_from(
     workspace_id: Uuid,
     fields: ReportFields,
 ) -> Result<UploadedReport, (StatusCode, String)> {
-    store::<oxy::config::WorkingCopy>(DefinitionFrom::Read(definition), workspace_id, fields).await
+    store(DefinitionFrom::Read(definition), workspace_id, fields).await
 }
 
-async fn store<S: oxy::config::DiskSlot>(
-    source: DefinitionFrom<'_, S>,
+async fn store(
+    source: DefinitionFrom<'_>,
     workspace_id: Uuid,
     fields: ReportFields,
 ) -> Result<UploadedReport, (StatusCode, String)> {

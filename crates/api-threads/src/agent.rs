@@ -5,7 +5,7 @@
 //! panel's agent selector — remains here, serving the agentic-only world.
 
 use axum::{extract, http::StatusCode};
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -76,12 +76,11 @@ pub async fn get_agents(
     // the request is pinned to. `None` means the middleware chose the working
     // copy, which is the same fall-through as an empty listing.
     let agents = workspace_manager
-        .config_manager
         .list_analytics_agents()
         .await
         .map_err(|e| {
             tracing::warn!(
-                workspace_id = %workspace_manager.workspace_id,
+                workspace_id = %workspace_manager.workspace_id(),
                 error = %e,
                 "get_agents failed"
             );

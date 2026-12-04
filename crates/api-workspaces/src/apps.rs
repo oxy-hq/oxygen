@@ -16,7 +16,7 @@ use oxy_config::model::{Integration, IntegrationType};
 use serde::Serialize;
 use uuid::Uuid;
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// Subset of the integration entry returned to the settings UI. Never
 /// includes resolved secret values — only the `*_var` reference so the
@@ -53,7 +53,7 @@ pub async fn list_apps(
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<Vec<AppSummary>>, (StatusCode, String)> {
     let _ = workspace_id;
-    let config = workspace_manager.config_manager.get_config();
+    let config = workspace_manager.config();
     let summaries = config
         .integrations
         .iter()

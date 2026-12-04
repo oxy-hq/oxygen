@@ -3,16 +3,15 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use oxy::config::ResolveWorkspaceFile;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_git::github::{GitHubClient, workspace_token::github_token_for_namespace};
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use tracing::error;
 
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_app_core::sub_states::ServeProfile;
 use oxy_server_authz::role_guards::{OrgWorkspaceProvisioner, WorkspaceAdmin};
 use oxy_shared::request_path::WorkspacePath;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 use super::dto::*;
 use super::github_import::{ImportRequest, connect, place_import, resolve_import_head};
@@ -130,7 +129,7 @@ pub async fn onboarding_readiness(
     // workspace secret), DB + env fallback in local. Checking `std::env` alone
     // reported every cloud-stored key as missing; see `secret_is_set`, which
     // `github_setup` shares so the two checks can't drift.
-    let config_manager = &workspace_manager.config_manager;
+    let config_manager = workspace_manager.as_ref();
     let db_secret_manager = SecretManagerService::new(workspace_id);
     let is_local = profile.mode.is_local();
 
@@ -147,7 +146,7 @@ pub async fn onboarding_readiness(
             continue;
         }
         if secret_is_set(
-            &workspace_manager.secrets_manager,
+            workspace_manager.secrets(),
             &db_secret_manager,
             is_local,
             key,
@@ -212,7 +211,7 @@ pub async fn github_setup(
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
 ) -> Result<Json<GithubSetupResponse>, (StatusCode, String)> {
-    let config_manager = &workspace_manager.config_manager;
+    let config_manager = workspace_manager.as_ref();
     // Cloud mode uses a DB-only SecretManagerService so that env vars set on
     // the server don't silently suppress the "add key" prompt.
     let db_secret_manager = SecretManagerService::new(workspace_id);
@@ -232,7 +231,7 @@ pub async fn github_setup(
             continue;
         }
         let is_set = secret_is_set(
-            &workspace_manager.secrets_manager,
+            workspace_manager.secrets(),
             &db_secret_manager,
             is_local,
             key_var,
@@ -255,7 +254,7 @@ pub async fn github_setup(
         let mut missing_vars: Vec<GithubSetupMissingVar> = Vec::new();
         for var in vars {
             let is_set = secret_is_set(
-                &workspace_manager.secrets_manager,
+                workspace_manager.secrets(),
                 &db_secret_manager,
                 is_local,
                 &var.var_name,
@@ -332,8 +331,7 @@ pub async fn upload_warehouse_files(
     }
 
     let workspace_root = workspace_manager
-        .config_manager
-        .workspace_file_resolver()
+        .working_copy()
         .ok_or_else(|| {
             tracing::error!("warehouse upload refused: no working copy on this node");
             (

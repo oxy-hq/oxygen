@@ -6,11 +6,11 @@ use entity::logs;
 use entity::prelude::Logs;
 use entity::prelude::Threads;
 use entity::threads;
-use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_exec_types::exec_types::{ReferenceKind, event::SandboxInfo};
 use oxy_platform::db::establish_connection;
 use oxy_workspace_request::WorkspaceExtractor;
+use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use sea_orm::ExprTrait;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, Condition, EntityTrait, PaginatorTrait,
@@ -571,7 +571,7 @@ pub async fn delete_all_threads(
     // workspace-root fallback when the root is not a directory. It used to take
     // that fallback and CREATE it, so the sweep reached `dir.exists()` on a
     // directory it had just made — and left the workspace root behind.
-    let charts_dir = workspace_manager.config_manager.charts_dir();
+    let charts_dir = workspace_manager.charts_dir();
     // The dir-walk + per-file removals are blocking fs calls; run them on a
     // blocking thread so they don't stall a Tokio worker.
     let _ = tokio::task::spawn_blocking(move || remove_all_files_in_dir(charts_dir)).await;
