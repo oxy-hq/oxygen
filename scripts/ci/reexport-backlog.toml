@@ -480,17 +480,6 @@ allowed = [
   "oxy-compile-runtime::request <- oxy_compile::request::Refusal",
   "oxy-compile-runtime::request <- oxy_compile::request::Target",
   "oxy-compile-runtime::request::from_git <- oxy_compile::request::NotFromGit",
-  # oxy-previews -> airhouse (8): T2 over T1: the shadow map's old `oxy_previews`
-  # paths, kept when it moved to airhouse::preview_sql (D). Remove: import from
-  # airhouse, or put a port in the domain.
-  "oxy-previews::namespace <- airhouse::preview_sql::PreviewNamespace",
-  "oxy-previews::registry <- airhouse::preview_sql::registry::clear_shadow",
-  "oxy-previews::registry <- airhouse::preview_sql::registry::load_shadow",
-  "oxy-previews::registry <- airhouse::preview_sql::registry::parse_state",
-  "oxy-previews::registry <- airhouse::preview_sql::registry::record_step",
-  "oxy-previews::registry <- airhouse::preview_sql::registry::shadow_changes",
-  "oxy-previews::registry <- airhouse::preview_sql::registry::state_str",
-  "oxy-previews::registry <- airhouse::preview_sql::registry::upsert_shadow",
   # oxy-workspace-runtime -> agentic-connector (1): T3 over T1 (T2 until S3-7): a workspace port re-
   # stated so a surface builds a host through the runtime (depth G5b). Remove: the
   # surface names agentic-connector, or the runtime owns the port.

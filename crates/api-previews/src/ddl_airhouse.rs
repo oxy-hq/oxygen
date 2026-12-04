@@ -6,7 +6,7 @@
 //! schemas, and whether Airhouse lets a scoped Writer create or drop a schema
 //! is not settled (phase 2 plan, open question 2). Schema DDL therefore runs
 //! here, on a credential that could do more, which is why every statement is
-//! built from a name [`super::ddl::well_formed`] accepts and, for a drop, that a
+//! built from a name [`oxy_previews::ddl::well_formed`] accepts and, for a drop, that a
 //! registry row claimed by the drop run vouches for.
 //!
 //! TODO(previews S5): this is a tenant-wide Writer. Once S5 settles whether
@@ -22,7 +22,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::SimpleQueryMessage;
 use uuid::Uuid;
 
-use super::ddl::{
+use oxy_previews::ddl::{
     Ddl, OpenSchemaDropper, PreviewDdlError, Relation, RelationKind, SchemaCreator, SchemaDropper,
     create_failed, list_relations_sql, schema_exists_sql,
 };
@@ -241,5 +241,58 @@ mod tests {
         .await
         .unwrap_err();
         assert!(matches!(err, PreviewDdlError::Refused(_)), "{err:?}");
+    }
+    const KEY: &str = "feat_je_v2_92a1b7";
+
+    fn ns() -> PreviewNamespace {
+        PreviewNamespace::from_key(KEY).unwrap()
+    }
+
+    /// The preview schema standing in for `live`, and its quoted form.
+    fn p(live: &str) -> String {
+        format!("preview_{KEY}__{live}")
+    }
+
+    fn q(live: &str) -> String {
+        format!("\"{}\"", p(live))
+    }
+
+    /// Moved here from `oxy-workspace-runtime`'s preview connector tests with
+    /// the adapter (domain D): every name the system DDL is handed is checked
+    /// before a statement is built, and an owned one builds a fixed statement.
+    #[tokio::test]
+    async fn system_ddl_only_builds_fixed_statements_from_owned_names() {
+        let ws = Uuid::nil();
+        let other = PreviewNamespace::for_branch(ws, "someone-else");
+        let table = |name: &str| Relation {
+            name: name.into(),
+            kind: RelationKind::Table,
+        };
+        for schema in [
+            "toast_pos".to_string(),
+            "main".into(),
+            format!("{}toast_pos", other.prefix()),
+            format!("PREVIEW_{KEY}__toast_pos"),
+            format!("{}\"; DROP SCHEMA toast_pos; --", p("x")),
+            p("a__b"),
+        ] {
+            for ddl in [
+                Ddl::CreateSchema(schema.clone()),
+                Ddl::DropSchema(schema.clone()),
+                Ddl::DropRelation(schema.clone(), table("orders")),
+            ] {
+                let err = system_ddl(ws, &ns(), ddl.clone()).await.unwrap_err();
+                assert!(matches!(err, PreviewDdlError::Refused(_)), "{ddl:?}: {err}");
+            }
+        }
+        // An owned name gets past the statement builder to the connection, which
+        // fails here only because there is no Airhouse; the statement is fixed.
+        let owned = Ddl::DropRelation(p("toast_pos"), table("we\"ird"));
+        assert_eq!(
+            owned.statement(&ns()).unwrap(),
+            format!("DROP TABLE IF EXISTS {}.\"we\"\"ird\"", q("toast_pos"))
+        );
+        let err = system_ddl(ws, &ns(), owned).await.unwrap_err();
+        assert!(matches!(err, PreviewDdlError::Backend(_)), "{err}");
     }
 }

@@ -23,6 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use agentic_core::delegation::{TaskOutcome, TaskSpec};
 use airhouse::preview_sql::ShadowState;
+use airhouse::preview_sql::registry as shadow;
 use oxy_api_previews::drop::PREVIEW_SCHEMA_DROP_KIND;
 use oxy_api_previews::{analyze, service};
 use oxy_previews::ddl::OpenSchemaDropper;
@@ -59,7 +60,7 @@ async fn seed_expiring_preview(fx: &Fx) -> (Vec<String>, String, String) {
         (("toast_pos".into(), "recent".into()), ShadowState::Shadow),
         (("analytics".into(), "daily".into()), ShadowState::Partial),
     ];
-    registry::upsert_shadow(&fx.db, fx.ws, fx.key(), "run-1", &shadow)
+    shadow::upsert_shadow(&fx.db, fx.ws, fx.key(), "run-1", &shadow)
         .await
         .unwrap();
     let sample = format!("preview:{}:toast", fx.key());
@@ -97,9 +98,7 @@ async fn expired_key_is_dropped_and_rows_cleaned() {
     for schema in &schemas {
         assert!(fx.row(schema).await.dropped_at.is_some(), "{schema}");
     }
-    let shadow = registry::load_shadow(&fx.db, fx.ws, fx.key())
-        .await
-        .unwrap();
+    let shadow = shadow::load_shadow(&fx.db, fx.ws, fx.key()).await.unwrap();
     assert!(shadow.0.is_empty(), "{shadow:?}");
     for table in ["airway_workspace_pipeline_state", "airway_pipeline_leases"] {
         assert_eq!(fx.airway_rows(table, &[&sample]).await, 0, "{table}");

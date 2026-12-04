@@ -7,11 +7,11 @@
 //! row carries it, and the preview's Airhouse schemas are named after it
 //! (`preview_<key>__<live schema>`), which is why only `[a-z0-9_]` survives.
 //!
-//! One implementation: [`airhouse::preview_sql::PreviewNamespace`], which also
+//! One implementation: [`oxy_sql_rules::preview_sql::PreviewNamespace`] (the kernel SQL-rules contract's, which `airhouse` re-exports), which also
 //! owns the schema-name mapping the SQL rewrite, its verifier and the TTL drop
 //! enforce. This module only names it for the rest of `server::previews`.
 
-pub use airhouse::preview_sql::PreviewNamespace;
+pub use oxy_sql_rules::preview_sql::PreviewNamespace;
 use uuid::Uuid;
 
 /// The key every preview run of `branch` in `workspace_id` carries.
@@ -26,7 +26,7 @@ pub fn preview_key(workspace_id: Uuid, branch: &str) -> String {
 /// created or dropped under a key that fails validation.
 pub fn for_preview(
     run: &entity::workspace_preview_runs::Model,
-) -> Result<PreviewNamespace, airhouse::preview_sql::Refused> {
+) -> Result<PreviewNamespace, oxy_sql_rules::preview_sql::Refused> {
     PreviewNamespace::from_key(&run.preview_key)
 }
 

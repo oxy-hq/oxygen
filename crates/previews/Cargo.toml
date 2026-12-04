@@ -16,9 +16,11 @@ edition.workspace = true
 # (`SandboxSource`, `PREVIEW_AIRWAY_SAMPLE`). No `agentic-runtime`: the
 # adapters are `oxy-server`'s to hand in.
 agentic-core = { workspace = true }
-# `preview_sql` (the namespace, the refusal, the shadow-map registry) and the
-# token broker the schema DDL mints a Writer through.
-airhouse = { workspace = true, features = ["admin", "preview-registry"] }
+# The preview namespace and the refusal: the kernel SQL-rules contract's
+# `preview_sql`. No `airhouse` since domain D: the Airhouse DDL adapter is
+# `oxy-api-previews`' (`ddl_airhouse`), and the shadow map's callers name
+# `airhouse::preview_sql::registry` themselves.
+oxy-sql-rules = { workspace = true }
 entity = { workspace = true }
 
 async-trait = { workspace = true }
@@ -32,7 +34,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
-tokio-postgres = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

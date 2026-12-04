@@ -4,8 +4,8 @@
 //! whole schema rather than mistaking the preview's own table for someone
 //! else's.
 
+use airhouse::preview_sql::registry as shadow;
 use airhouse::preview_sql::{Prelude, RewriteOptions, ShadowMap, rewrite};
-use oxy_previews::registry;
 use serde_json::json;
 
 use super::done_metadata;
@@ -21,7 +21,7 @@ async fn step(fx: &Fx, before: ShadowMap, sql: &str, send: bool) -> ShadowMap {
             fx.ensure(live).await;
         }
     }
-    let after = registry::record_step(&fx.db, fx.ws, fx.key(), "run-1", &before, &rewritten, &[])
+    let after = shadow::record_step(&fx.db, fx.ws, fx.key(), "run-1", &before, &rewritten, &[])
         .await
         .unwrap();
     if send {

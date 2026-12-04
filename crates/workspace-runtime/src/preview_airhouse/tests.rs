@@ -14,8 +14,6 @@ use uuid::Uuid;
 use super::AirhouseBackend;
 use agentic_connector::preview_airhouse::{PreviewAirhouseConnector, Scope, Use};
 use fake::FakeAirhouse;
-use oxy_previews::ddl::{Ddl, PreviewDdlError, Relation, RelationKind};
-use oxy_previews::ddl_airhouse::system_ddl;
 
 const KEY: &str = "feat_je_v2_92a1b7";
 
@@ -329,42 +327,6 @@ fn writers_are_pooled_per_scope_and_transactions_apart() {
         backend.pool_key(&Scope::ReadOnly, Use::Shared),
         format!("preview:ro:{ws}:{KEY}")
     );
-}
-
-#[tokio::test]
-async fn system_ddl_only_builds_fixed_statements_from_owned_names() {
-    let ws = Uuid::nil();
-    let other = PreviewNamespace::for_branch(ws, "someone-else");
-    let table = |name: &str| Relation {
-        name: name.into(),
-        kind: RelationKind::Table,
-    };
-    for schema in [
-        "toast_pos".to_string(),
-        "main".into(),
-        format!("{}toast_pos", other.prefix()),
-        format!("PREVIEW_{KEY}__toast_pos"),
-        format!("{}\"; DROP SCHEMA toast_pos; --", p("x")),
-        p("a__b"),
-    ] {
-        for ddl in [
-            Ddl::CreateSchema(schema.clone()),
-            Ddl::DropSchema(schema.clone()),
-            Ddl::DropRelation(schema.clone(), table("orders")),
-        ] {
-            let err = system_ddl(ws, &ns(), ddl.clone()).await.unwrap_err();
-            assert!(matches!(err, PreviewDdlError::Refused(_)), "{ddl:?}: {err}");
-        }
-    }
-    // An owned name gets past the statement builder to the connection, which
-    // fails here only because there is no Airhouse; the statement is fixed.
-    let owned = Ddl::DropRelation(p("toast_pos"), table("we\"ird"));
-    assert_eq!(
-        owned.statement(&ns()).unwrap(),
-        format!("DROP TABLE IF EXISTS {}.\"we\"\"ird\"", q("toast_pos"))
-    );
-    let err = system_ddl(ws, &ns(), owned).await.unwrap_err();
-    assert!(matches!(err, PreviewDdlError::Backend(_)), "{err}");
 }
 
 /// A source scan: every method of `DatabaseConnector` is stated here, and

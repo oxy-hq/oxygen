@@ -21,7 +21,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::analyze::FindingView;
-use oxy_previews::registry;
+use airhouse::preview_sql::registry as shadow;
 
 /// A finished sample, as its run outcome reports it. Names and findings only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -62,7 +62,7 @@ pub async fn record_tables(
         .iter()
         .map(|t| ((dataset.to_string(), t.clone()), ShadowState::Sample))
         .collect();
-    registry::upsert_shadow(db, at.workspace_id, at.preview_key, at.run_id, &entries)
+    shadow::upsert_shadow(db, at.workspace_id, at.preview_key, at.run_id, &entries)
         .await
         .map_err(|e| format!("recording the sample's tables: {e}"))
 }
@@ -96,7 +96,7 @@ pub async fn record_sample(
             }
         }
         entries.sort_by(|a, b| a.0.cmp(&b.0));
-        registry::upsert_shadow(db, at.workspace_id, at.preview_key, at.run_id, &entries)
+        shadow::upsert_shadow(db, at.workspace_id, at.preview_key, at.run_id, &entries)
             .await
             .map_err(|e| format!("recording the sample's tables: {e}"))?;
     }

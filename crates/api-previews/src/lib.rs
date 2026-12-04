@@ -56,6 +56,7 @@ pub mod analyze;
 pub mod checks;
 pub mod compare;
 pub mod compile_staging;
+pub mod ddl_airhouse;
 pub mod drop;
 pub mod handlers;
 pub mod maintenance;

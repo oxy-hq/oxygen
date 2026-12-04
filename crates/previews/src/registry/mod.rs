@@ -18,16 +18,16 @@
 //! What a preview run does, in order (phase 2b S8/S9 wire these):
 //! 1. run start → [`touch_key`] (also releases a drop that was claimed but has
 //!    not run, so the run keeps its schemas);
-//! 2. per step, [`load_shadow`] once and keep the map; run
+//! 2. per step, `airhouse::preview_sql::registry::load_shadow` once and keep the map; run
 //!    `airhouse::preview_sql::rewrite` with it;
 //! 3. for each `Prelude::EnsureSchema { live, .. }` the rewrite returns →
-//!    [`ensure_schema`] with `live` (through `ddl_airhouse::AirhousePreviewDdl`).
+//!    [`ensure_schema`] with `live` (through `oxy_api_previews::ddl_airhouse::AirhousePreviewDdl`).
 //!    This **replaces** sending `Prelude::statement` for that prelude: a
 //!    preview schema created any other way has no row saying the preview made
 //!    it, and is never dropped;
 //! 4. probe the live tables each `Prelude::CopyOnWrite` names and build the
 //!    step's `copy_plan`s (reads only; nothing sent to the preview yet);
-//! 5. **record before sending**: [`record_step`]`(before, &rewrite, &copies)`
+//! 5. **record before sending**: `airhouse::preview_sql::registry::record_step(before, &rewrite, &copies)`
 //!    writes every shadow-map change the step will make, and returns the map
 //!    after it. Every relation the step creates must be recorded, and recorded
 //!    **before** its DDL is sent: the drop drops only recorded relations and
@@ -61,18 +61,16 @@
 
 use std::time::Duration;
 
-use airhouse::preview_sql::{PreviewNamespace, Refused};
+use oxy_sql_rules::preview_sql::{PreviewNamespace, Refused};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
     TransactionTrait,
 };
 use uuid::Uuid;
 
-// The shadow map moved to the `airhouse` crate so the custom-app surface can
-// use it too (`airhouse::preview_sql::registry`); these are its old paths.
-pub use airhouse::preview_sql::registry::{
-    clear_shadow, load_shadow, parse_state, record_step, shadow_changes, state_str, upsert_shadow,
-};
+// The shadow map (`load_shadow`, `upsert_shadow`, `record_step`, …) is
+// `airhouse::preview_sql::registry`'s, where the custom-app surface uses it
+// too; its callers name it there (the re-exports here went in domain D).
 
 use super::ddl::{PreviewDdlError, SchemaCreator, well_formed};
 

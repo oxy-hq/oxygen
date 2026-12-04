@@ -1239,6 +1239,9 @@ mod tests {
             // shaped: `the_automation_run_row_keeps_its_sentry_class_after_the_move`.)
             "oxy_previews::ddl",
             "oxy_previews::ddl_airhouse",
+            // The Airhouse DDL adapter, out of `oxy-previews` in domain D:
+            // classified as it was at the old path.
+            "oxy_api_previews::ddl_airhouse",
             "oxy_previews::ddl_duckdb",
             "oxy_previews::namespace",
             "oxy_previews::pin",
@@ -1806,6 +1809,9 @@ mod tests {
             // shaped: `the_automation_run_row_keeps_its_sentry_class_after_the_move`.)
             "oxy_previews::ddl",
             "oxy_previews::ddl_airhouse",
+            // The Airhouse DDL adapter, out of `oxy-previews` in domain D:
+            // classified as it was at the old path.
+            "oxy_api_previews::ddl_airhouse",
             "oxy_previews::ddl_duckdb",
             "oxy_previews::namespace",
             "oxy_previews::pin",

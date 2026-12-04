@@ -5,8 +5,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use airhouse::preview_sql::PreviewNamespace;
 use async_trait::async_trait;
+use oxy_sql_rules::preview_sql::PreviewNamespace;
 use uuid::Uuid;
 
 use super::ddl::{

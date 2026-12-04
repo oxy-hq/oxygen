@@ -9,14 +9,14 @@
 //! `previews::drop`); this module is the last fence, so a bug upstream still
 //! cannot turn into `DROP SCHEMA <customer schema>`.
 //!
-//! Two implementations: [`super::ddl_airhouse::AirhousePreviewDdl`] (a system
+//! Two implementations: `oxy_api_previews::ddl_airhouse::AirhousePreviewDdl` (a system
 //! Writer on the workspace's Airhouse) and [`super::ddl_duckdb::DuckDbPreviewDdl`]
 //! (in-process DuckDB, the stand-in tests drive).
 
 use std::sync::LazyLock;
 
-use airhouse::preview_sql::{PreviewNamespace, Refused};
 use async_trait::async_trait;
+use oxy_sql_rules::preview_sql::{PreviewNamespace, Refused};
 use regex::Regex;
 use serde::Serialize;
 use uuid::Uuid;
@@ -150,7 +150,9 @@ pub fn schema_exists_sql(ns: &PreviewNamespace, schema: &str) -> Result<String, 
 
 /// The error a failed `CREATE SCHEMA` becomes: `AlreadyExists` when the
 /// catalog now has the schema, else the backend's own error.
-pub(crate) fn create_failed(schema: &str, exists: bool, error: String) -> PreviewDdlError {
+/// Public since domain D: the Airhouse adapter (`oxy_api_previews::ddl_airhouse`)
+/// builds its create failure with it.
+pub fn create_failed(schema: &str, exists: bool, error: String) -> PreviewDdlError {
     if exists {
         PreviewDdlError::AlreadyExists(format!(
             "a schema named {schema:?} already exists and the preview did not create it"

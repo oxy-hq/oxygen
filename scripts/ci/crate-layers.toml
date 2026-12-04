@@ -244,7 +244,7 @@ allowed = [
 # (2026-12-02) deleted 18 by re-tiering the contracts to T0 (the `# T0` lines,
 # and three each of S2, S3 and S7's), 52 -> 34. Domain S3-7 (2026-12-04)
 # deleted the last seven S3 lines by re-tiering oxy-workspace-runtime to T3,
-# 12 -> 5.
+# 12 -> 5, and domain D the `oxy-previews -> airhouse` line, 5 -> 4.
 from = "t2"
 to = "t1"
 allowed = [
@@ -252,7 +252,6 @@ allowed = [
   "oxy -> oxy-git",                             # S7
   "oxy -> oxy-platform",                        # S7
   "oxy-app-core -> oxy-auth",                   # S2
-  "oxy-previews -> airhouse",                   # D
 ]
 
 [reexports]

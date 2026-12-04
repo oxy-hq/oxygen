@@ -10,9 +10,11 @@
 //!
 //! - [`store`]: `workspace_previews`, which branches staff preview, at which
 //!   commit, and who asked.
-//! - [`registry`], [`ddl`], [`ddl_airhouse`], [`ddl_duckdb`], [`namespace`]: a
-//!   preview's own Airhouse schemas, registered before they are created and
-//!   dropped only when the preview created them.
+//! - [`registry`], [`ddl`], [`ddl_duckdb`], [`namespace`]: a preview's own
+//!   Airhouse schemas, registered before they are created and dropped only when
+//!   the preview created them. The Airhouse implementation of the DDL ports is
+//!   `oxy_api_previews::ddl_airhouse` since domain D, so this crate names no
+//!   `airhouse`.
 //! - [`sources`]: the sandbox companies an Airway sample may run against.
 //! - [`queue`]: the preview run queue, its sweep and ceiling, the compares
 //!   and change checks it queues.
@@ -32,7 +34,6 @@
 //! `preview_runtime`): `internal-docs/domain-boundaries.md`, End state.
 
 pub mod ddl;
-pub mod ddl_airhouse;
 pub mod ddl_duckdb;
 pub mod namespace;
 pub mod queue;

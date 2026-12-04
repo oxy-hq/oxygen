@@ -255,6 +255,13 @@ const ALLOWED: &[(&str, &str)] = &[
          compare under a spawn and reports through the task's channels",
     ),
     (
+        "api-previews/src/ddl_airhouse.rs",
+        "drives the tokio-postgres connection of the preview schema DDL's system \
+         Writer; it ends when the client drops, which is when the DDL call (the \
+         schema registry's create, or the drop executor's task) returns. Moved here \
+         from `oxy-previews`, which this scan did not read, in domain D",
+    ),
+    (
         "api-previews/src/drop/mod.rs",
         "a queue executor's own task: `PreviewSchemaDropExecutor::execute` runs the \
          drop under a spawn and reports through the task's channels",

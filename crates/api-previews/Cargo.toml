@@ -25,9 +25,11 @@ oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
 entity = { workspace = true }
-# `admin`: the token broker the workspace's Airhouse port mints preview
-# Writers with (`airhouse_ports`); `preview-sql`: the preview namespace.
-airhouse = { workspace = true, features = ["admin", "preview-sql"] }
+# `admin`: the token broker the workspace's Airhouse port and the preview DDL
+# adapter (`ddl_airhouse`, out of `oxy-previews` in domain D) mint Writers
+# with; `preview-registry`: the preview namespace and the shadow map
+# (`sample::record`).
+airhouse = { workspace = true, features = ["admin", "preview-registry"] }
 agentic-airway = { workspace = true }
 agentic-automation = { workspace = true }
 agentic-connector = { workspace = true, features = ["preview-airhouse"] } # the preview connector, its ports and values (domain S3-7)

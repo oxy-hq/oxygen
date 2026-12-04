@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
+use airhouse::preview_sql::registry as shadow;
 use airhouse::preview_sql::{PreviewNamespace, ShadowState};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, users, workspaces};
@@ -290,7 +291,7 @@ impl Fx {
             .iter()
             .map(|t| ((live.to_string(), t.to_string()), ShadowState::Shadow))
             .collect();
-        registry::upsert_shadow(&self.db, self.ws, self.key(), "run-1", &updates)
+        shadow::upsert_shadow(&self.db, self.ws, self.key(), "run-1", &updates)
             .await
             .unwrap();
     }

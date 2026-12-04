@@ -11032,12 +11032,12 @@ name = "oxy-previews"
 version = "0.5.163"
 dependencies = [
  "agentic-core",
- "airhouse",
  "async-trait",
  "chrono",
  "duckdb",
  "entity",
  "http 1.5.0",
+ "oxy-sql-rules",
  "regex",
  "sea-orm",
  "serde",
@@ -11045,7 +11045,6 @@ dependencies = [
  "serial_test",
  "thiserror 2.0.21",
  "tokio",
- "tokio-postgres",
  "tracing",
  "uuid",
  "workspace-hack",

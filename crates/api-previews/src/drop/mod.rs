@@ -99,7 +99,7 @@ impl PreviewSchemaDropExecutor {
     pub fn airhouse(db: DatabaseConnection) -> Self {
         Self {
             db,
-            droppers: Arc::new(oxy_previews::ddl_airhouse::AirhouseDroppers),
+            droppers: Arc::new(crate::ddl_airhouse::AirhouseDroppers),
         }
     }
 }

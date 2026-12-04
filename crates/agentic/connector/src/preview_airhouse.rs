@@ -48,7 +48,7 @@
 //! refused here, even for the preview's own schemas: a schema is created only
 //! after its registry row ([`PreviewSchemas::ensure_schema`], over
 //! `previews::registry::ensure_schema`) and dropped only by the TTL sweep, and
-//! `previews::ddl_airhouse::system_ddl` builds those fixed statements from
+//! `oxy_api_previews::ddl_airhouse::system_ddl` builds those fixed statements from
 //! names the namespace owns and sends them on a system Writer. (Airhouse
 //! would let the scoped Writer create one of its schemas, never drop one.)
 //!
