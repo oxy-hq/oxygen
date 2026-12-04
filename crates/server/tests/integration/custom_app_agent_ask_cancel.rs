@@ -22,7 +22,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::routing::post;
 use oxy_api_custom_apps_agent::agent_ask;
-use oxy_app_core::app_state::bare_app_state;
+use oxy_server::app_state::bare_app_state;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::ConnectionTrait;
 use serde_json::json;
@@ -44,7 +44,7 @@ fn replica(t: &Tenant) -> (Router, Arc<AgenticState>) {
         Arc::new(OxyThreadOwnerLookup::new(t.db.clone())),
         agentic_runtime::state::RunObservers::none(),
     ));
-    let mut state = bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+    let mut state = bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),

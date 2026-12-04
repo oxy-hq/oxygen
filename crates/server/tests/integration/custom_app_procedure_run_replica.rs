@@ -23,7 +23,7 @@ use oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND;
 use oxy_api_custom_apps_agent::automation_run::{
     cancel_automation_run, poll_automation_run, start_automation_run_with,
 };
-use oxy_app_core::AppState;
+use oxy_server::app_state::AppState;
 use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;

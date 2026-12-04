@@ -23,9 +23,9 @@
 pub mod catalog;
 pub mod healthcheck;
 
+use crate::app_state::AppState;
 use axum::Router;
 use axum::routing::get;
-use oxy_app_core::AppState;
 use oxy_route_catalog::RouteCatalog;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 

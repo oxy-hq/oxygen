@@ -53,7 +53,5 @@ pub mod ttl_lru;
 pub mod workspace_cache;
 pub mod workspace_org;
 
-pub use app_state::AppState;
-
 #[cfg(test)]
 mod charter_tests;

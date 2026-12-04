@@ -99,6 +99,12 @@ const ALLOWED: &[(&str, &str)] = &[
          reads nothing itself; the resolution behind it is kind 1.",
     ),
     (
+        "../server/src/app_state.rs",
+        "`AppState` (`oxy-server`'s since domain S1-6c, `oxy-app-core`'s \
+         before) carries the port, and `RuntimePorts`' `FromRef` copies it \
+         out. It carries the port and resolves nothing.",
+    ),
+    (
         "../api-custom-apps/src/serve/mod.rs",
         "`ServeState` carries the `oxy_compile::CompiledRevisions` port the \
          function placement asks through (`servability`, domain S2-f). It \

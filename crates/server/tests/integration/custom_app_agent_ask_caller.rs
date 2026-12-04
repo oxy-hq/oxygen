@@ -82,8 +82,8 @@ async fn seed_staging_revision(db: &DatabaseConnection, workspace: Uuid) -> Uuid
 
 /// The state these cases build a context against: the real enforcer and
 /// workspace ports, no compiles, no monitoring.
-fn bare_state() -> oxy_app_core::AppState {
-    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+fn bare_state() -> oxy_server::app_state::AppState {
+    oxy_server::app_state::bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),

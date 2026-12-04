@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, Request, StatusCode};
 use axum::routing::post;
 use oxy_api_custom_apps::custom_apps_gates::{CustomAppContext, check_custom_app_gates};
 use oxy_api_custom_apps_agent::agent_ask::start_ask_with;
-use oxy_app_core::app_state::bare_app_state;
+use oxy_server::app_state::bare_app_state;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
@@ -28,7 +28,7 @@ pub(crate) const START_ROUTE: &str = "/projects/{project_id}/agents/{agent_id}/a
 
 /// One serve replica: the production start handler over state of its own.
 pub(crate) fn replica(db: &DatabaseConnection) -> Router {
-    let mut state = bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+    let mut state = bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),

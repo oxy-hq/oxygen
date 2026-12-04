@@ -24,6 +24,7 @@ mod admission;
 pub mod admin;
 pub mod agentic_surface;
 mod app_platform;
+pub mod app_state;
 pub mod auth_provider_check;
 mod boot_config;
 pub mod driver_seams;

@@ -23,7 +23,7 @@ use axum::http::{Request, StatusCode};
 use axum::routing::{get, post};
 use oxy_api_custom_apps_agent::agent_ask;
 use oxy_api_custom_apps_agent::agent_run_stream;
-use oxy_app_core::app_state::bare_app_state;
+use oxy_server::app_state::bare_app_state;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
@@ -46,7 +46,7 @@ impl ThreadOwnerLookup for NoThreads {
 }
 
 fn project_routes(t: &Tenant) -> Router {
-    let mut state = bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+    let mut state = bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),

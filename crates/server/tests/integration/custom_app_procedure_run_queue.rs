@@ -479,8 +479,8 @@ async fn a_permanent_miss_is_not_answered_with_a_retry_and_queues_no_compile() {
 
 /// The state the handler's own context is built over: the ports a replica's
 /// `AppState` carries.
-fn handler_state() -> oxy_app_core::AppState {
-    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+fn handler_state() -> oxy_server::app_state::AppState {
+    oxy_server::app_state::bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),

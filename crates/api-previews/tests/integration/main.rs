@@ -144,5 +144,4 @@ mod platform_publisher;
 /// E11: the runtime no longer names `AppState`). The tests build it with
 /// `from_parts`, since this crate cannot name `AppState` (domain S1-6c).
 #[path = "../../../server/src/workspace_request_state.rs"]
-#[allow(dead_code)]
 mod workspace_request_state;

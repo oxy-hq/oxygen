@@ -24,10 +24,10 @@ use flate2::write::GzEncoder;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 // The demo seed with the example apps (`dev::seed`, up from oxy-app in decompose SD).
 use oxy_api_notifications::actions;
-use oxy_app_core::AppState;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::{AuthenticatedUser, Identity};
 use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_server::app_state::AppState;
 use oxy_server::dev::seed::fixture as seed;
 use oxy_shared::serve_mode::ServeMode;
 use sea_orm::QueryFilter;

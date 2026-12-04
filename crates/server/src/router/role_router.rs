@@ -30,7 +30,7 @@ use axum::routing::MethodRouter;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 use super::{FleetState, IdeState};
-use oxy_app_core::AppState;
+use crate::app_state::AppState;
 
 /// `(method, path, role)`. `method` is `"*"` unless a path serves two verbs at
 /// different roles — `/app-integrations` lists on GET from Postgres but upserts

@@ -22,9 +22,9 @@ use entity::customer_app_procedure_runs as proc_run;
 use oxy_api_custom_apps_agent::automation_run::{
     cancel_automation_run, poll_automation_run, start_automation_run, sweep_terminal_runs,
 };
-use oxy_app_core::AppState;
 use oxy_compile::{CompileRequest, RevisionKind, compile_workspace, compiler_version};
 use oxy_compile_runtime::config_gate::runtime_config_gate;
+use oxy_server::app_state::AppState;
 use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};

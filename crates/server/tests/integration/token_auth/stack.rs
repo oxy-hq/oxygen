@@ -40,7 +40,7 @@ use super::{Fixture, call};
 /// through them (`oxy_server::driver_seams`, depth agentic-4 B2). Concrete
 /// over its own state (domain S1): built from a bare `AppState` as the mount
 /// builds it from the real one, then lifted into the tree.
-fn documents_routes() -> Router<oxy_app_core::AppState> {
+fn documents_routes() -> Router<oxy_server::app_state::AppState> {
     let state = oxy_server::router::bare_app_state();
     oxy_api_documents::routes(
         &oxy_server::agentic_surface::detached_drivers(),
@@ -58,7 +58,7 @@ fn documents_routes() -> Router<oxy_app_core::AppState> {
 /// (`oxy-api-custom-apps-agent`, domain CA3) over detached driver ports, as
 /// `oxy_server::driver_seams` builds it: its ask starts through them (depth
 /// agentic-4 B3), over its own state, lifted into the tree.
-fn custom_apps_public_routes() -> Router<oxy_app_core::AppState> {
+fn custom_apps_public_routes() -> Router<oxy_server::app_state::AppState> {
     oxy_api_custom_apps::public_routes(custom_apps_state())
         .with_state(())
         .merge(

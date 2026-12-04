@@ -85,7 +85,7 @@ pub(super) fn build_protected_routes(
         .map_router(|r| {
             r.layer(middleware::from_fn_with_state(
                 oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                    crate::workspace_request_state::from_app_state(&app_state),
+                    crate::app_state::workspace_request_state(&app_state),
                     crate::runtime_host::runtime_host(),
                     crate::platform_publisher::PipelinePlatformPublisher::shared(),
                     crate::ide_forwarder::IdeProxyForwarder::shared(),
@@ -304,7 +304,7 @@ pub(super) fn build_external_api_router(
     let with_context = match mode {
         ServeMode::Cloud => curated.layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                crate::workspace_request_state::from_app_state(&app_state),
+                crate::app_state::workspace_request_state(&app_state),
                 crate::runtime_host::runtime_host(),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 crate::ide_forwarder::IdeProxyForwarder::shared(),

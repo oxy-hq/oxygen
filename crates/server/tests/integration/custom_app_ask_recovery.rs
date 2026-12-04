@@ -72,8 +72,8 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
 }
 
 /// The state a handler builds its project context from: the real ports.
-fn handler_state() -> oxy_app_core::AppState {
-    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+fn handler_state() -> oxy_server::app_state::AppState {
+    oxy_server::app_state::bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),

@@ -35,7 +35,7 @@ pub type PlatformDatabase =
     Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>>;
 
 /// What the workspace middleware reads of the host's state (depth E11): the
-/// seven values it took from `oxy_app_core::AppState` before this crate stopped
+/// seven values it took from `AppState` (`oxy_server::app_state`) before this crate stopped
 /// naming that type. `oxy-server` builds it from its `AppState`
 /// (`crates/server/src/workspace_request_state.rs`); every field is required.
 /// The two `Option`s are the host's own optional state, copied as they are,

@@ -25,23 +25,22 @@ oxy-git = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
 oxy-authz = { workspace = true }
-# The enforcement port: `AppState.authz`, and the login payload's `Caller`
+# The enforcement port (`gate_authn`, `decision_ports`) and the login payload's `Caller`
 # (`session`), whose platform-standing flags it reads. Not `oxy-server-authz`
 # since depth D5: the host hands the enforcer in.
 contracts-authz = { workspace = true }
 entity = { workspace = true }
 
-# AppState field types (lifted here so the router + surface crates can hold it):
-oxy-observability = { workspace = true }
+# The sub-state field types (`AppState` itself is oxy-server's since domain S1-6c):
 oxy-airlayer-compat = { workspace = true }
 
-# `AppState::local_duckdb` and the sub-states that carry it
-# (`agentic_connector::LocalDuckDb`). `function_seam` names the connector
+# The sub-states and seams that carry the local DuckDB pool
+# (`agentic_connector::LocalDuckDb`; `AppState` is oxy-server's since domain S1-6c). `function_seam` names the connector
 # contract from agentic-core since domain S2-a.
 agentic-connector = { workspace = true }
 
-# `AppState::agentic_state` (`agentic_state::AgenticState`), the compile
-# dispatcher and `seams`' `TaskExecutor` (`listener` left for oxy-server in domain S2-e). (`function_seam`'s
+# The compile dispatcher (`RuntimePorts`, `seams::TaskDeps`) and `seams`'
+# `TaskExecutor` (`listener` left for oxy-server in domain S2-e). (`function_seam`'s
 # `StartAirwayRequest` is agentic-core's since domain S2-a.)
 agentic-runtime = { workspace = true }
 
@@ -85,30 +84,15 @@ urlencoding = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
-# names the tenancy membership adapter (domain K6).
-oxy-tenancy = { workspace = true }
-# The tests `#[path]`-include oxy-server's real workspace ports
-# (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
-# `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
-# from elsewhere in the graph.
-agentic-connector = { workspace = true, features = ["duckdb"] }
-# The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
-oxy-compile-runtime = { workspace = true }
-# `app_state`'s test builds an `AppState` with the real enforcer.
-oxy-server-authz = { workspace = true }
-# `app_state`'s test builds an `AppState` with the real workspace ports,
-# `#[path]`-including `oxy-server`'s `workspace_ports.rs` (depth G5b): `oxy`'s
-# opener and DuckDB pool. A dev-dependency only; `src/` names no `oxy`.
-oxy = { workspace = true }
-serde_yaml = { workspace = true }
-tempfile = { workspace = true }
+# (The test that built an `AppState` over oxy-server's real workspace ports, and
+# with it `oxy`, `oxy-server-authz`, `oxy-compile-runtime`, `oxy-tenancy`,
+# `oxy-feature-flags` and the connector's `duckdb` feature, left with `AppState`
+# for oxy-server in domain S1-6c.)
 tower = { workspace = true, features = ["util"] }
 # `emails::app_emailer` tests: capture the SES request without a network call or
 # an emulator, so the attachment wire format is asserted against the real SDK serializer.
 aws-smithy-http-client = { workspace = true, features = ["test-util"] }
 aws-credential-types = { workspace = true, features = ["test-util"] }
-oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

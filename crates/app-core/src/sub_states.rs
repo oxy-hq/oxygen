@@ -1,7 +1,7 @@
 //! Typed sub-states of the router state (domain S1, fork F4(a)).
 //!
 //! A surface states which pieces of the router state it needs as one of these
-//! (or a surface-local struct of several), never [`crate::AppState`] itself.
+//! (or a surface-local struct of several), never `AppState` itself.
 //! **Its router is concrete over that state and applies it inside the surface**
 //! (decided 2026-12-01), so the handlers' code is generated in the surface
 //! crate, not in `oxy-server`:
@@ -13,24 +13,22 @@
 //! ```
 //!
 //! `oxy-server` builds the value at the mount (`RuntimePorts::from_ref(&app_state)`)
-//! and merges the returned router. When no surface names `AppState`, it moves to
-//! `oxy-server`, the composition root, which then implements these `FromRef`s
-//! (the last S1 PR).
+//! and merges the returned router. `AppState` is `oxy-server`'s since domain
+//! S1-6c (2026-12-04), and so are these types' `FromRef<AppState>` impls,
+//! beside it (`crates/server/src/app_state.rs`).
 //!
 //! Each sub-state groups fields by the job a handler does with them. Each is a
 //! copy of `AppState`'s own fields, which are fixed once the router is built,
 //! so a handler reads exactly what it read through `State<AppState>`. The ports
 //! a single extractor takes on its own are sub-states already, through the
-//! `FromRef` impls beside `AppState` (`app_state.rs`): the authority port
+//! `FromRef` impls beside `AppState` (oxy-server's `app_state.rs`): the authority port
 //! (`Arc<dyn contracts_authz::AuthzEnforcer>`), the tenancy membership port, the
 //! compile ports (`oxy_compile::CompileHost`) and the local DuckDB pool.
 
 use std::sync::Arc;
 
-use axum::extract::FromRef;
 use oxy_shared::serve_mode::ServeMode;
 
-use crate::AppState;
 use crate::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
 
 /// The host ports a surface builds an
@@ -52,21 +50,6 @@ pub struct RuntimePorts {
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
     pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
     pub metric_usage: &'static dyn oxy_shared::metric_usage::MetricUsage,
-}
-
-impl FromRef<AppState> for RuntimePorts {
-    fn from_ref(state: &AppState) -> Self {
-        Self {
-            compile_host: state.compile_host.clone(),
-            compile_dispatcher: state.compile_dispatcher.clone(),
-            monitoring: state.monitoring.clone(),
-            compiled_revisions: state.compiled_revisions.clone(),
-            workspace_opener: state.workspace_opener.clone(),
-            local_duckdb: state.local_duckdb,
-            feature_flags: state.feature_flags,
-            metric_usage: state.metric_usage,
-        }
-    }
 }
 
 /// The node's semantic caches: the Layer-1 pre-aggregation refresh-key cache
@@ -97,17 +80,6 @@ impl SemanticCaches {
     }
 }
 
-impl FromRef<AppState> for SemanticCaches {
-    fn from_ref(state: &AppState) -> Self {
-        Self {
-            preagg_cache: state.preagg_cache.clone(),
-            preagg_renewal_threshold_secs: state.preagg_renewal_threshold_secs,
-            semantic_layer_cache: state.semantic_layer_cache.clone(),
-            semantic_engine_cache: state.semantic_engine_cache.clone(),
-        }
-    }
-}
-
 /// How this process was started: the serve mode, the enterprise and internal
 /// flags, and the working directory at startup (local setup only; empty in
 /// cloud). What a handler that answers differently per deployment reads.
@@ -129,17 +101,6 @@ impl ServeProfile {
             internal: false,
             mode: ServeMode::Cloud,
             startup_cwd: std::path::PathBuf::new(),
-        }
-    }
-}
-
-impl FromRef<AppState> for ServeProfile {
-    fn from_ref(state: &AppState) -> Self {
-        Self {
-            enterprise: state.enterprise,
-            internal: state.internal,
-            mode: state.mode,
-            startup_cwd: state.startup_cwd.clone(),
         }
     }
 }

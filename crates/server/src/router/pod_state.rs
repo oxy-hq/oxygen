@@ -3,7 +3,7 @@
 //! `oxy-app-core`'s `pods`: both wrap `AppState`, and only the composition
 //! root builds them.
 
-use oxy_app_core::AppState;
+use crate::app_state::AppState;
 
 /// The two halves of the split. A route's role is a permission — `IdeState`
 /// means "this pod has a working copy, so a handler here may reach for one" —

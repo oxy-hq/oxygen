@@ -52,17 +52,15 @@ pub use oxy_app_core::seams::{
 pub use crate::drivers::driver_tasks::{require_custom_apps, require_task_kinds};
 pub use protected::{api_auth_layers, external_auth_layers};
 
-// `AppState` moved to `oxy-app-core` so the router and future per-surface crates
-// can hold it without depending on `oxy-app`. Re-exported here so every existing
-// `crate::router::AppState` call site (~52 files) is unchanged.
-pub use oxy_app_core::AppState;
+// `AppState` is this crate's `app_state` since domain S1-6c (2026-12-04),
+// `oxy-app-core`'s before. Re-exported here, inside the crate, so every
+// `crate::router::AppState` call site is unchanged.
+pub use crate::app_state::AppState;
 
-/// `oxy-app-core`'s `app_state::bare_app_state` since decompose R0
-/// (2026-11-23), re-exported so `router::bare_app_state` keeps resolving.
-/// `oxy_app_core::app_state::bare_app_state` with the one enforcer this binary
-/// wires (`oxy_server_authz::enforcer()`).
-pub fn bare_app_state() -> oxy_app_core::app_state::AppState {
-    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+/// [`crate::app_state::bare_app_state`] with the ports this binary wires (the
+/// one enforcer, `oxy_server_authz::enforcer()`).
+pub fn bare_app_state() -> crate::app_state::AppState {
+    crate::app_state::bare_app_state(crate::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::runtime_host::compile_dispatcher(),

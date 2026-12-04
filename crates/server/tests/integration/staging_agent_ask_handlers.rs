@@ -28,7 +28,7 @@ use oxy_api_custom_apps_agent::agent_ask::caller::RUN_CALLER_KEY;
 use oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND;
 use oxy_api_custom_apps_agent::agent_ask::{cancel_ask, start_ask};
 use oxy_api_custom_apps_agent::custom_apps_threads::{get_thread_transcript, list_threads};
-use oxy_app_core::AppState;
+use oxy_server::app_state::AppState;
 use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Set};
