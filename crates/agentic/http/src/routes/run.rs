@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use agentic_runtime::crud;
 use agentic_runtime::hub_task::spawn_with_hub;
 use axum::{
     Json,
@@ -27,7 +28,7 @@ use agentic_runtime::requester::Requester;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::{
-    db, sse,
+    sse,
     state::{AgenticRoutes, AgenticState, RunStatus},
 };
 
@@ -49,8 +50,7 @@ fn driven_elsewhere(
 ) -> bool {
     let live = match (driver_id, heartbeat_at) {
         (Some(_), Some(at)) => {
-            now.signed_duration_since(at)
-                < chrono::Duration::seconds(agentic_runtime::crud::DRIVER_LEASE_TTL_SECS)
+            now.signed_duration_since(at) < chrono::Duration::seconds(crud::DRIVER_LEASE_TTL_SECS)
         }
         _ => false,
     };
@@ -379,7 +379,7 @@ enum Wake {
 /// premature close.
 async fn run_row_is_terminal(db: &sea_orm::DatabaseConnection, run_id: &str) -> bool {
     matches!(
-        db::get_run(db, run_id).await,
+        crud::get_run(db, run_id).await,
         Ok(Some(run)) if status_is_terminal(run.task_status.as_deref())
     )
 }
@@ -406,7 +406,7 @@ async fn synth_terminal_event(
     run_id: &str,
     seq: i64,
 ) -> Option<SseEvent> {
-    let run = db::get_run(db, run_id).await.ok().flatten()?;
+    let run = crud::get_run(db, run_id).await.ok().flatten()?;
     let (event_type, payload) = terminal_event_for_status(
         run.task_status.as_deref(),
         run.error_message.as_deref(),
@@ -443,7 +443,7 @@ pub async fn stream_events(
 
     let db = state.db.clone();
 
-    let source_type = db::get_run(&db, &run_id)
+    let source_type = crud::get_run(&db, &run_id)
         .await
         .ok()
         .flatten()
@@ -522,7 +522,7 @@ pub async fn stream_events(
         let mut remote_ring_pending = false;
 
         loop {
-            let rows = match db::get_events_after(&db, &run_id, last_sent_seq).await {
+            let rows = match crud::get_events_after(&db, &run_id, last_sent_seq).await {
                 Ok(r) => r,
                 Err(e) => {
                     tracing::error!(run_id, "SSE db error: {e}");
@@ -627,7 +627,7 @@ pub async fn stream_events(
                 // One final drain. The run row can reach a terminal status a
                 // moment before its last events land, so read once more rather
                 // than truncate the stream.
-                if let Ok(final_rows) = db::get_events_after(&db, &run_id, last_sent_seq).await {
+                if let Ok(final_rows) = crud::get_events_after(&db, &run_id, last_sent_seq).await {
                     for row in final_rows {
                         last_sent_seq = row.seq;
                         if row.event_type == "recovery_resumed" {
@@ -858,7 +858,7 @@ async fn answer_run_on(
     // write is in flight).
     let mut run = None;
     for attempt in 0..3 {
-        match db::get_run(&db, &run_id).await {
+        match crud::get_run(&db, &run_id).await {
             Ok(Some(r)) if r.task_status.as_deref() == Some("awaiting_input") => {
                 run = Some(r);
                 break;
@@ -909,7 +909,7 @@ async fn answer_run_on(
 
     let source_type = run.source_type.as_deref().unwrap_or("analytics");
 
-    let resume_data = match db::get_suspension(&db, &run_id).await {
+    let resume_data = match crud::get_suspension(&db, &run_id).await {
         Ok(Some(data)) => data,
         Ok(None) => {
             return (StatusCode::GONE, "no suspension data found for this run").into_response();
@@ -933,10 +933,10 @@ async fn answer_run_on(
     // corresponding awaiting_input event for frontend correlation.
     let answer_for_event = body.answer.clone();
     {
-        let max_seq = db::get_max_seq(&db, &run_id).await.unwrap_or(-1);
+        let max_seq = crud::get_max_seq(&db, &run_id).await.unwrap_or(-1);
         let payload =
             serde_json::json!({ "answer": answer_for_event, "trace_id": &resume_data.trace_id });
-        if let Err(e) = db::insert_event(
+        if let Err(e) = crud::insert_event(
             &db,
             &run_id,
             max_seq + 1,
@@ -1032,7 +1032,7 @@ async fn answer_through_the_queue(
     let run_id = run.id.as_str();
     let queued_kind = run.source_type.as_deref() == Some("analytics")
         && run.parent_run_id.is_none()
-        && !agentic_runtime::crud::is_preview_stamped(run.metadata.as_ref())
+        && !crud::is_preview_stamped(run.metadata.as_ref())
         && matches!(Requester::recorded(run.metadata.as_ref()), Ok(Some(_)));
     if !queued_kind {
         return None;
@@ -1095,9 +1095,7 @@ pub async fn cancel_run(
     // fast path: a recovered run has a registered cancel_tx (so
     // `state.cancel` returns true) but is driven out-of-process where
     // nothing observes the watch; its forwarder polls this flag.
-    agentic_runtime::crud::request_cancel(&state.db, &run_id)
-        .await
-        .ok();
+    crud::request_cancel(&state.db, &run_id).await.ok();
     if state.cancel(&run_id) {
         return Json(serde_json::json!({ "ok": true })).into_response();
     }

@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::db::TimedEventRow;
+use agentic_runtime::crud::TimedEventRow;
 
 #[derive(Serialize)]
 pub struct RunEventEntry {
@@ -27,7 +27,7 @@ pub(crate) fn event_entry(e: TimedEventRow) -> RunEventEntry {
 #[cfg(test)]
 mod tests {
     use super::event_entry;
-    use crate::db::TimedEventRow;
+    use agentic_runtime::crud::TimedEventRow;
 
     #[test]
     fn a_run_event_carries_the_time_it_was_written() {

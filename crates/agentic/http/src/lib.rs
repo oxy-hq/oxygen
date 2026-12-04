@@ -36,7 +36,6 @@
 //! | POST   | `/analytics/runs/:id/cancel`  | Cancel a running or suspended run    |
 
 pub mod coordinator;
-pub mod db;
 pub mod routes;
 mod run_event_entry;
 pub mod sse;
@@ -56,7 +55,7 @@ use sea_orm::DatabaseConnection;
 pub async fn cleanup_stale_runs(
     db: &DatabaseConnection,
 ) -> Result<u64, Box<dyn std::error::Error + Send + Sync>> {
-    let count = db::cleanup_stale_runs(db).await?;
+    let count = agentic_runtime::crud::cleanup_stale_runs(db).await?;
     if count > 0 {
         // Not all "failed": runs with progress are set to `needs_resume` and
         // re-driven by the recovery loop. This is reconciliation, not loss.

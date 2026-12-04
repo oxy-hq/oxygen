@@ -10,7 +10,8 @@ use uuid::Uuid;
 
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
-use crate::{db, sse, state::AgenticRoutes};
+use crate::{sse, state::AgenticRoutes};
+use agentic_runtime::crud;
 
 use super::{RunSummary, ThreadIdPath};
 
@@ -37,7 +38,7 @@ pub async fn list_runs_by_thread(
         }
     }
 
-    match db::get_runs_by_thread(&db, thread_uuid).await {
+    match crud::get_runs_by_thread(&db, thread_uuid).await {
         Ok(runs) => {
             let run_ids: Vec<String> = runs.iter().map(|r| r.id.clone()).collect();
             let extensions = drivers
@@ -52,13 +53,19 @@ pub async fn list_runs_by_thread(
 
             let mut summaries: Vec<RunSummary> = Vec::with_capacity(runs.len());
             for r in runs {
-                let (status, error_message) = db::get_effective_run_state(&db, &r)
-                    .await
-                    .unwrap_or_else(|e| {
-                        tracing::warn!(run_id = %r.id, error = %e, "get_effective_run_state failed");
-                        (db::user_facing_status(r.task_status.as_deref()).to_string(), r.error_message.clone())
-                    });
-                let raw_rows = db::get_all_events(&db, &r.id).await.unwrap_or_else(|e| {
+                let (status, error_message) = crud::get_effective_run_state(
+                    &db, &r,
+                )
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::warn!(run_id = %r.id, error = %e, "get_effective_run_state failed");
+                    (
+                        crud::user_facing_status(r.task_status.as_deref())
+                            .to_string(),
+                        r.error_message.clone(),
+                    )
+                });
+                let raw_rows = crud::get_all_events(&db, &r.id).await.unwrap_or_else(|e| {
                     tracing::warn!(run_id = %r.id, error = %e, "get_all_events failed");
                     vec![]
                 });
@@ -142,14 +149,14 @@ pub async fn get_run_by_thread(
         }
     }
 
-    match db::get_run_by_thread(&db, thread_uuid).await {
+    match crud::get_run_by_thread(&db, thread_uuid).await {
         Ok(Some(run)) => {
-            let (status, error_message) = db::get_effective_run_state(&db, &run)
+            let (status, error_message) = crud::get_effective_run_state(&db, &run)
                 .await
                 .unwrap_or_else(|e| {
                     tracing::warn!(run_id = %run.id, error = %e, "get_effective_run_state failed");
                     (
-                        db::user_facing_status(run.task_status.as_deref()).to_string(),
+                        crud::user_facing_status(run.task_status.as_deref()).to_string(),
                         run.error_message.clone(),
                     )
                 });

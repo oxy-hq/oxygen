@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use agentic_runtime::crud;
 use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::retry::RetryError;
 use agentic_runtime::usage::LlmUsageReport;
@@ -27,10 +28,7 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::run_event_entry::RunEventEntry;
 use crate::run_event_entry::event_entry;
-use crate::{
-    db,
-    state::{AgenticRoutes, AgenticState},
-};
+use crate::state::{AgenticRoutes, AgenticState};
 
 // ── Response types ──────────────────────────────────────────────────────────
 
@@ -272,7 +270,7 @@ const ANOMALY_RATIO_CRITICAL: f64 = 5.0;
 /// schedule, non-`done` runs, missing baselines, or thin baselines.
 fn compute_duration_anomaly(
     r: &agentic_runtime::entity::run::Model,
-    baselines: &HashMap<String, db::ScheduleDurationBaseline>,
+    baselines: &HashMap<String, crud::ScheduleDurationBaseline>,
 ) -> Option<AnomalyInfo> {
     let schedule_id = r.schedule_id.as_deref()?;
     if r.task_status.as_deref() != Some("done") {
@@ -346,7 +344,7 @@ pub async fn list_active_runs(
 ) -> Response {
     let db = state.db.clone();
 
-    let runs = match db::list_active_runs(&db, workspace_id, query.include_system).await {
+    let runs = match crud::list_active_runs(&db, workspace_id, query.include_system).await {
         Ok(r) => r,
         Err(e) => {
             return (StatusCode::INTERNAL_SERVER_ERROR, format!("db error: {e}")).into_response();
@@ -360,7 +358,7 @@ pub async fn list_active_runs(
             // transition writes Postgres before the map, and a replica that
             // only accepted a submit holds a map entry nobody updates. See
             // `router_roles`.
-            let live_status = db::user_facing_status(r.task_status.as_deref());
+            let live_status = crud::user_facing_status(r.task_status.as_deref());
 
             ActiveRunEntry {
                 run_id: r.id,
@@ -410,7 +408,7 @@ pub async fn list_runs(
         Some(status_refs.as_slice())
     };
 
-    let (runs, total_count) = match db::list_runs_filtered(
+    let (runs, total_count) = match crud::list_runs_filtered(
         &db,
         workspace_id,
         status_filter,
@@ -441,7 +439,7 @@ pub async fn list_runs(
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .collect();
-    let baselines = db::fetch_duration_baselines(&db, &schedule_ids)
+    let baselines = crud::fetch_duration_baselines(&db, &schedule_ids)
         .await
         .unwrap_or_default();
 
@@ -460,11 +458,11 @@ pub async fn list_runs(
     let mut entries = Vec::with_capacity(runs.len());
     for r in runs {
         let (status, error_message) =
-            db::get_effective_run_state(&db, &r)
+            crud::get_effective_run_state(&db, &r)
                 .await
                 .unwrap_or_else(|_| {
                     (
-                        db::user_facing_status(r.task_status.as_deref()).to_string(),
+                        crud::user_facing_status(r.task_status.as_deref()).to_string(),
                         r.error_message.clone(),
                     )
                 });
@@ -551,12 +549,12 @@ pub struct TaskTreeNode {
     /// Populated on the root node only — one row per
     /// `subrun_step_started` event, joined to its completion.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub dag_steps: Option<Vec<db::AutomationStepSummary>>,
+    pub dag_steps: Option<Vec<crud::AutomationStepSummary>>,
     /// Per-table row-count summary (airway / ELT runs only). Aggregated
     /// from the `extract_*` / `table_loaded` events the airway worker
     /// forwards.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub elt_tables: Option<Vec<db::AirwayTableSummary>>,
+    pub elt_tables: Option<Vec<crud::AirwayTableSummary>>,
     /// Source / destination lineage labels stamped on the run at
     /// start time (airway runs). Lets the UI label the lineage cards
     /// before the `pipeline_plan` event fires. `None` for non-airway
@@ -592,7 +590,7 @@ pub async fn get_run_tree(
 ) -> Response {
     let db = state.db.clone();
 
-    let runs = match db::load_task_tree_in_workspace(&db, workspace_id, &run_id).await {
+    let runs = match crud::load_task_tree_in_workspace(&db, workspace_id, &run_id).await {
         Ok(r) if r.is_empty() => {
             return (StatusCode::NOT_FOUND, "run not found").into_response();
         }
@@ -606,7 +604,7 @@ pub async fn get_run_tree(
     let parent_ids: Vec<String> = runs.iter().map(|r| r.id.clone()).collect();
     let mut outcome_map: HashMap<String, String> = HashMap::new();
     for pid in &parent_ids {
-        if let Ok(outcomes) = db::get_outcomes_for_parent(&db, pid).await {
+        if let Ok(outcomes) = crud::get_outcomes_for_parent(&db, pid).await {
             for o in outcomes {
                 outcome_map.insert(o.child_id, o.status);
             }
@@ -617,7 +615,7 @@ pub async fn get_run_tree(
         .into_iter()
         .map(|r| {
             // The row — see `list_active_runs`.
-            let live_status = db::user_facing_status(r.task_status.as_deref());
+            let live_status = crud::user_facing_status(r.task_status.as_deref());
 
             let trigger = extract_trigger(&r.metadata);
             let source_kind = extract_metadata_string(&r.metadata, "source_kind");
@@ -673,7 +671,7 @@ pub async fn get_run_tree(
         })
         .map(|n| n.run_id.clone())
         .collect();
-    let mut events_by_run = db::get_all_events_for_runs(&db, &enriched_run_ids)
+    let mut events_by_run = crud::get_all_events_for_runs(&db, &enriched_run_ids)
         .await
         .unwrap_or_default();
     for node in &mut nodes {
@@ -710,13 +708,13 @@ pub async fn get_run_tree(
             Err(e) => tracing::warn!(%run_id, error = %e, "usage_report_for_run failed"),
         }
         if root.source_type == "workflow"
-            && let Ok(steps) = db::automation_step_summary_for_run(&db, &run_id).await
+            && let Ok(steps) = crud::automation_step_summary_for_run(&db, &run_id).await
             && !steps.is_empty()
         {
             root.dag_steps = Some(steps);
         }
         if root.source_type == "airway"
-            && let Ok(tables) = db::airway_table_summary_for_run(&db, &run_id).await
+            && let Ok(tables) = crud::airway_table_summary_for_run(&db, &run_id).await
             && !tables.is_empty()
         {
             root.elt_tables = Some(tables);
@@ -829,7 +827,7 @@ pub async fn get_recovery_stats(
     let db = state.db.clone();
 
     let limit = query.limit.min(500);
-    let runs = match db::list_recent_runs(&db, workspace_id, limit).await {
+    let runs = match crud::list_recent_runs(&db, workspace_id, limit).await {
         Ok(r) => r,
         Err(e) => {
             return (StatusCode::INTERNAL_SERVER_ERROR, format!("db error: {e}")).into_response();
@@ -851,7 +849,7 @@ pub async fn get_recovery_stats(
 
     for r in &root_runs {
         let agent_id = extract_agent_id(&r.metadata);
-        let status = db::user_facing_status(r.task_status.as_deref());
+        let status = crud::user_facing_status(r.task_status.as_deref());
 
         match status {
             "done" => succeeded_count += 1,
@@ -939,7 +937,7 @@ pub struct QueueHealthResponse {
     pub dead_tasks_truncated: bool,
 }
 
-fn queue_row_to_entry(m: db::QueueTaskRow) -> QueueTaskEntry {
+fn queue_row_to_entry(m: crud::QueueTaskRow) -> QueueTaskEntry {
     QueueTaskEntry {
         task_id: m.task_id,
         run_id: m.run_id,
@@ -959,7 +957,7 @@ pub async fn get_queue_health(
 ) -> Response {
     let db = state.db.clone();
 
-    let stats = match db::get_queue_stats(&db, workspace_id).await {
+    let stats = match crud::get_queue_stats(&db, workspace_id).await {
         Ok(s) => s,
         Err(e) => {
             return (StatusCode::INTERNAL_SERVER_ERROR, format!("db error: {e}")).into_response();
@@ -1050,11 +1048,11 @@ async fn workspace_snapshot(
     state: &AgenticState,
     workspace_id: uuid::Uuid,
 ) -> Option<Vec<LiveStatusEntry>> {
-    match db::list_active_runs(&state.db, workspace_id, false).await {
+    match crud::list_active_runs(&state.db, workspace_id, false).await {
         Ok(runs) => Some(
             runs.into_iter()
                 .map(|r| LiveStatusEntry {
-                    status: db::user_facing_status(r.task_status.as_deref()).to_string(),
+                    status: crud::user_facing_status(r.task_status.as_deref()).to_string(),
                     run_id: r.id,
                 })
                 .collect(),
