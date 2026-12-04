@@ -15,7 +15,7 @@
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::DatabaseConfig;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::EngineError;

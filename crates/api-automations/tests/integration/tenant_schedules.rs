@@ -20,8 +20,8 @@ use agentic_pipeline::scheduler::{BackfillRequest, ScheduleInput, create_schedul
 use axum::Json;
 use axum::extract::{Extension, Path};
 use axum::http::StatusCode;
+use contracts_authz::WorkspaceRole;
 use entity::users::UserStatus;
-use entity::workspace_members::WorkspaceRole;
 use oxy_api_automations::schedules;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;

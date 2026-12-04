@@ -87,7 +87,10 @@ pub(crate) fn gate_guest(t: &Tenant) -> oxy_custom_apps::gate::GateUser {
             email: user.email,
             name: user.name,
             picture: user.picture,
-            status: user.status,
+            status: match user.status {
+                entity::users::UserStatus::Active => contracts_authz::UserStatus::Active,
+                entity::users::UserStatus::Deleted => contracts_authz::UserStatus::Deleted,
+            },
         },
         None,
     )

@@ -19,8 +19,8 @@
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
+use contracts_authz::WorkspaceRole;
 use entity::prelude::{WorkspaceOxyLockdown, Workspaces};
-use entity::workspace_members::WorkspaceRole;
 use entity::workspace_oxy_lockdown;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};

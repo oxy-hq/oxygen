@@ -20,8 +20,8 @@
 //! used to be resumed on the tick's subject-less platform.
 
 use agentic_runtime::requester::Requester;
+use contracts_authz::WorkspaceRole;
 use entity::prelude::Workspaces;
-use entity::workspace_members::WorkspaceRole;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use thiserror::Error;
 use uuid::Uuid;

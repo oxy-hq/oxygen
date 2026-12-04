@@ -12,7 +12,7 @@ use agentic_runtime::airway_request::ResolvedPipelineDestination;
 use agentic_runtime::project_host::ProjectHost;
 use agentic_runtime::requester::Requester;
 use async_trait::async_trait;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::query::{MetricWorkspace, SharedMetricSink};
 use oxy_config::model::DatabaseType;
 

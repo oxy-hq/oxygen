@@ -12,8 +12,8 @@
 
 use std::sync::Arc;
 
+use contracts_authz::UserStatus;
 use contracts_authz::{AuthzEnforcer, CredentialView, RequestAuthenticator, UserRow};
-use entity::users::UserStatus;
 use oxy_authz::{CallerParts, Principal, RequestPrincipal};
 use uuid::Uuid;
 

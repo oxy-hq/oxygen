@@ -191,7 +191,7 @@ async fn a_lease_table_the_port_cannot_read_is_a_db_failure_on_both_routes() {
         },
     )
     .airway;
-    let admin = || WorkspaceAdmin(entity::workspace_members::WorkspaceRole::Admin);
+    let admin = || WorkspaceAdmin(contracts_authz::WorkspaceRole::Admin);
     let workspace = Uuid::new_v4();
     let unavailable = |s: StatusCode, b: &Value| {
         assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{b}");

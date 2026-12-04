@@ -21,9 +21,9 @@
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use contracts_authz::WorkspaceRole;
 use entity::audit_events;
 use entity::users::UserStatus;
-use entity::workspace_members::WorkspaceRole;
 use oxy_api_workspace_config::secrets;
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::extractor::AuthenticatedUserExtractor;

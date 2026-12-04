@@ -11,7 +11,7 @@ use std::sync::{Arc, RwLock};
 
 use agentic_connector::{DatabaseConnector, ProjectConnectors};
 use agentic_core::llm::{LlmVendor, ResolvedModelInfo};
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 // Turns a `{ env_var: … }` header reference into a literal, the one rule every
 // connector header resolves through.
 use oxy_config::header_value::HeaderValueExt;

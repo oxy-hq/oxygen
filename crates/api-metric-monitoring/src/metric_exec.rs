@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use oxy_airlayer_compat::{LoadLayer, MetricTreeRunner, SemanticLayer};

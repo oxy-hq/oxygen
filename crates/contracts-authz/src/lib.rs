@@ -54,6 +54,7 @@ pub mod org_context;
 mod partner;
 mod platform;
 mod role_cap;
+pub mod roles;
 pub mod workspace_role;
 
 pub use assume::ActingAs;
@@ -72,4 +73,5 @@ pub use oxy_authz::{CallerAccount, CallerParts, CallerToken, UnixTime};
 pub use partner::PartnerReach;
 pub use platform::{Checked, PlatformFlags};
 pub use role_cap::{cap_org_role, cap_workspace_role};
+pub use roles::{UserStatus, WorkspaceRole};
 pub use workspace_role::EffectiveWorkspaceRole;

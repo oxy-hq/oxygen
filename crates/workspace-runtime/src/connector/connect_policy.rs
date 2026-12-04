@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use agentic_connector::{DatabaseConnector, LocalDuckDb};
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 

@@ -286,7 +286,7 @@ impl FunctionQueryExecutor for DataPlaneQueryExecutor {
         workspace: &entity::workspaces::Model,
         user_id: Uuid,
         project_id: Uuid,
-        role: Option<entity::workspace_members::WorkspaceRole>,
+        role: Option<contracts_authz::WorkspaceRole>,
     ) -> Result<Arc<dyn FunctionProjectContext>, ()> {
         // The row the caller already read stands in for the revision lookup.
         oxy_workspace_runtime::custom_apps_gates::build_project_context_with_fresh_workspace(
@@ -306,7 +306,7 @@ impl FunctionQueryExecutor for DataPlaneQueryExecutor {
         workspace_id: Uuid,
         org_id: Uuid,
         caller: &contracts_authz::Caller,
-    ) -> Option<(entity::workspace_members::WorkspaceRole, bool)> {
+    ) -> Option<(contracts_authz::WorkspaceRole, bool)> {
         oxy_workspace_runtime::request::workspace_context::resolve_effective_role(
             db,
             workspace_id,

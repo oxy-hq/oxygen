@@ -65,7 +65,7 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
             credential: None,
         }),
         contracts_authz::workspace_role::EffectiveWorkspaceRole(
-            entity::workspace_members::WorkspaceRole::Admin,
+            contracts_authz::WorkspaceRole::Admin,
         ),
         axum::extract::Extension(row),
         axum::extract::Path(workspace_id),

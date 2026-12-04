@@ -25,7 +25,7 @@
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use uuid::Uuid;
 
 use crate::CustomAppsAgentState;

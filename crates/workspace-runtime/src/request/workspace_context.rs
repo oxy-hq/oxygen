@@ -6,7 +6,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::{
@@ -576,7 +576,7 @@ pub async fn resolve_effective_role(
 
     // Workspace-member override can only elevate, never downgrade below org-derived role.
     let effective_role = match ws_override {
-        Some(ws_member) => std::cmp::max(org_derived_role, ws_member.role),
+        Some(ws_member) => std::cmp::max(org_derived_role, member_role(ws_member.role)),
         None => org_derived_role,
     };
 
@@ -589,6 +589,19 @@ pub async fn resolve_effective_role(
     };
 
     Ok((org_membership, effective_role, is_global_override))
+}
+
+/// A stored `workspace_members` role as the authz contract's role (domain
+/// V3-e1). An exhaustive match: a variant added to either side fails to
+/// compile here until it is mapped.
+fn member_role(role: entity::workspace_members::WorkspaceRole) -> WorkspaceRole {
+    use entity::workspace_members::WorkspaceRole as Stored;
+    match role {
+        Stored::Owner => WorkspaceRole::Owner,
+        Stored::Admin => WorkspaceRole::Admin,
+        Stored::Member => WorkspaceRole::Member,
+        Stored::Viewer => WorkspaceRole::Viewer,
+    }
 }
 
 /// The runtime's host ports at this boundary (depth E3; `host_state`).

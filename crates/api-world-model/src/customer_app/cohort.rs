@@ -309,7 +309,7 @@ pub async fn post_cohort(
     let inner = state.executors.engine_executor_factory(
         workspace_manager.into_read_only(),
         app.user.id,
-        entity::workspace_members::WorkspaceRole::Viewer,
+        contracts_authz::WorkspaceRole::Viewer,
         oxy_airlayer_compat::query::rollup_freshness::RunnerPreagg {
             cache: preagg_ctx.cache,
             renewal_threshold_secs,

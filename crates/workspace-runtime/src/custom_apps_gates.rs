@@ -278,7 +278,7 @@ pub(crate) async fn build_project_context_with_role(
     workspace: &entity::workspaces::Model,
     user_id: Uuid,
     project_id: Uuid,
-    role: Option<entity::workspace_members::WorkspaceRole>,
+    role: Option<contracts_authz::WorkspaceRole>,
     host: &RuntimeHost,
 ) -> Result<OxyProjectContext, Response> {
     let how = BuildHow {
@@ -300,7 +300,7 @@ pub async fn build_project_context_with_fresh_workspace(
     workspace: &entity::workspaces::Model,
     user_id: Uuid,
     project_id: Uuid,
-    role: Option<entity::workspace_members::WorkspaceRole>,
+    role: Option<contracts_authz::WorkspaceRole>,
     host: &RuntimeHost,
 ) -> Result<OxyProjectContext, Response> {
     let how = BuildHow {
@@ -314,7 +314,7 @@ pub async fn build_project_context_with_fresh_workspace(
 /// How [`build_project_context_inner`] builds: the caller's role, whether the
 /// workspace row was read during this request, and the host ports.
 struct BuildHow<'a> {
-    role: Option<entity::workspace_members::WorkspaceRole>,
+    role: Option<contracts_authz::WorkspaceRole>,
     workspace_is_fresh: bool,
     host: &'a RuntimeHost,
 }

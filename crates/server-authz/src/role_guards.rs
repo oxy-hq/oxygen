@@ -18,9 +18,9 @@
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
+use contracts_authz::WorkspaceRole;
 use entity::org_members::OrgRole;
 use entity::platform_db::PlatformDb;
-use entity::workspace_members::WorkspaceRole;
 use oxy_shared::errors::OxyError;
 use std::future::Future;
 use std::marker::PhantomData;

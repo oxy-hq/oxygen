@@ -2,7 +2,7 @@
 //! ([`CredentialUse`]) and which broker call makes it. Moved out of
 //! `connector.rs`, which kept the callers.
 
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceIdentity;
 use oxy_shared::errors::OxyError;
 
@@ -78,7 +78,7 @@ pub(super) async fn mint_airhouse_managed_creds(
             .map_err(OxyError::from)?,
         (_, Some(uid)) => {
             let airhouse_role = role
-                .map(airhouse::airhouse_role_for)
+                .map(|role| airhouse::airhouse_role_for(stored_role(role)))
                 // No effective role in scope (e.g. handler that didn't extract
                 // EffectiveWorkspaceRole). Default to reader — least-privilege.
                 .unwrap_or(airhouse::UserRole::Reader);
@@ -130,4 +130,18 @@ pub(super) async fn mint_airhouse_managed_creds(
         // rather than wrap.
         expires_at: Some(cred.expires_at.timestamp().max(0) as u64),
     })
+}
+
+/// The authz contract's role as the stored `workspace_members` role the
+/// broker's mapping takes (`airhouse` stays on the stored type: naming the
+/// contract would lengthen the dependency chain past the depth ratchet).
+/// An exhaustive match: a variant added to either side fails to compile here.
+fn stored_role(role: WorkspaceRole) -> entity::workspace_members::WorkspaceRole {
+    use entity::workspace_members::WorkspaceRole as Stored;
+    match role {
+        WorkspaceRole::Owner => Stored::Owner,
+        WorkspaceRole::Admin => Stored::Admin,
+        WorkspaceRole::Member => Stored::Member,
+        WorkspaceRole::Viewer => Stored::Viewer,
+    }
 }

@@ -42,7 +42,7 @@ impl FunctionQueryExecutor for NoQueries {
         _workspace_id: uuid::Uuid,
         _org_id: uuid::Uuid,
         _caller: &contracts_authz::Caller,
-    ) -> Option<(entity::workspace_members::WorkspaceRole, bool)> {
+    ) -> Option<(contracts_authz::WorkspaceRole, bool)> {
         None
     }
 }

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use agentic_connector::DatabaseConnector;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy::adapters::workspace::extract::{WorkspaceManagerMissing, WorkspaceManagerReadOnly};
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::ReadOnly;

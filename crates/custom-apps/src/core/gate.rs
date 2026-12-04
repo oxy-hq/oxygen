@@ -857,7 +857,7 @@ mod tests {
                     email: Some("minter@oxy.tech".into()),
                     name: "Minter".into(),
                     picture: None,
-                    status: entity::users::UserStatus::Active,
+                    status: contracts_authz::UserStatus::Active,
                 },
                 None,
             ),

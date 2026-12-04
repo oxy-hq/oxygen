@@ -12,7 +12,7 @@ use crate::publishing::secrets::{admin_set, workspace_set};
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_api_custom_apps::custom_apps_secrets::{ListQuery, SetSecretRequest, admin_list};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;

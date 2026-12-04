@@ -24,7 +24,7 @@ use axum::{
     response::Response,
 };
 use chrono::Utc;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use entity::workspaces::{Model as WorkspaceModel, WorkspaceStatus};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::config::resolve_local_workspace_path;

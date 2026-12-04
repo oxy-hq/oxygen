@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 use oxy_shared::errors::OxyError;

@@ -22,7 +22,7 @@ use agentic_connector::{DatabaseConnector, StringLiteral};
 use agentic_runtime::platform::PlatformContext;
 use async_trait::async_trait;
 use axum::response::Response;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_airlayer_compat::query::compile::PreaggContext;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;

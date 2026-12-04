@@ -26,7 +26,7 @@ use agentic_core::connector::{ConnectorError, DatabaseConnector};
 use async_trait::async_trait;
 use axum::extract;
 use axum::http::StatusCode;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_config::model::ConnectionOverrides;
 use oxy_config::session_filters::SessionFilters;
 use oxy_config::workspace_source::WorkspaceSource;

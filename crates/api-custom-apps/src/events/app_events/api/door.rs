@@ -168,7 +168,10 @@ async fn authenticate(headers: &HeaderMap) -> Result<AuthenticatedUser, ApiError
         email: row.email,
         name: row.name,
         picture: row.picture,
-        status: row.status,
+        status: match row.status {
+            contracts_authz::UserStatus::Active => entity::users::UserStatus::Active,
+            contracts_authz::UserStatus::Deleted => entity::users::UserStatus::Deleted,
+        },
         credential,
     })
 }

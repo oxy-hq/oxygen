@@ -10,9 +10,9 @@
 //! (`oxy_auth::with_user`). No role, flag or standing is decided here: the
 //! domain builds a [`crate::Caller`] from the parts, and `oxy-authz` answers.
 
+use crate::roles::UserStatus;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use entity::users::UserStatus;
 use oxy_authz::{CallerParts, Identity, SandboxAgent};
 use uuid::Uuid;
 

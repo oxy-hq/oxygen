@@ -9,10 +9,10 @@
 //! (2026-11-28); import it from here. It is
 //! the reason this crate depends on `axum`.
 
+use crate::roles::WorkspaceRole;
 use axum::extract::{FromRequestParts, OptionalFromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
-use entity::workspace_members::WorkspaceRole;
 use std::future::Future;
 
 /// The resolved workspace role for the current user.

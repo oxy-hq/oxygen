@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::DiskSlot;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};

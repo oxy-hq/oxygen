@@ -16,7 +16,7 @@
 use axum::extract::{Json, Path, Query};
 use uuid::Uuid;
 
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_airlayer_compat::engine::metric_tree::MetricTree;
 use oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients;

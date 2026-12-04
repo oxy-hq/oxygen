@@ -15,8 +15,8 @@
 
 use crate::publishing::secrets::{admin_delete, admin_set, workspace_set};
 use axum::extract::{Path, Query};
+use contracts_authz::WorkspaceRole;
 use entity::audit_events;
-use entity::workspace_members::WorkspaceRole;
 use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_server_authz::role_guards::WorkspaceAdmin;

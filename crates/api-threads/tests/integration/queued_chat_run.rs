@@ -31,7 +31,7 @@ use agentic_pipeline::platform::{PlatformContext, Requester};
 use agentic_pipeline::queued_run::INTERRUPTED_MESSAGE;
 use agentic_pipeline::run_execution::begin_execution;
 use agentic_runtime::crud;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy_api_threads::chat_run::prepare;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::{Value, json};

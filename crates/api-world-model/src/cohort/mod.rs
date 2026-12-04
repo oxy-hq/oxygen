@@ -58,7 +58,7 @@ use oxy_world_model::cohort::{
 use std::sync::Arc;
 
 use axum::Json;
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::ReadOnly;
 use oxy_airlayer_compat::engine::metric_tree_ops::BenchmarkStatistic;

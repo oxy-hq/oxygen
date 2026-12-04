@@ -17,7 +17,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::sse::{KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
-use entity::workspace_members::WorkspaceRole;
+use contracts_authz::WorkspaceRole;
 use uuid::Uuid;
 
 use super::cache_store;

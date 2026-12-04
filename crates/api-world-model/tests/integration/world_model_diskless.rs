@@ -23,8 +23,8 @@ use std::path::Path as FsPath;
 
 use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
+use contracts_authz::WorkspaceRole;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use entity::workspace_members::WorkspaceRole;
 use entity::workspaces;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
