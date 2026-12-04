@@ -41,11 +41,10 @@ use uuid::Uuid;
 
 use super::query::{QueryResponse, json_objects_to_table};
 use crate::CustomAppsAgentState;
-use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
+use crate::custom_apps_gates::check_custom_app_read_gates;
 use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use oxy_shared::pin_scope::scope_for;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
-use oxy_workspace_runtime::result_cache;
 
 const MAX_ROWS: usize = 10_000;
 
@@ -266,7 +265,10 @@ pub async fn run_semantic_query(
     let staging_pin = ctx.staging_pin();
     let cache_scope = scope_for(staging_pin);
     if !refresh
-        && let Some(cached) = result_cache::get(project_id, cache_ns, &cache_scope, &cache_sql)
+        && let Some(cached) =
+            state
+                .workspaces
+                .cached(project_id, cache_ns, &cache_scope, &cache_sql)
     {
         return (
             [(axum::http::header::CONTENT_TYPE, "application/json")],
@@ -277,7 +279,7 @@ pub async fn run_semantic_query(
 
     // 4. Build workspace context — needed for the semantic scan path
     //    and the database connector.
-    let proj_ctx = match ctx.build_project_context(&state.runtime).await {
+    let proj_ctx = match state.workspaces.context(ctx.gated()).await {
         Ok(ctx) => ctx,
         Err(resp) => return resp,
     };
@@ -291,7 +293,7 @@ pub async fn run_semantic_query(
     // are materialised into a tempdir once per revision per process and cached
     // (`oxy::config::scan`); this handle keeps that tempdir alive until the
     // request is done.
-    let materialised = match proj_ctx.workspace_manager().scan_dir().await {
+    let materialised = match proj_ctx.source().scan_dir().await {
         Ok(scan) => Some(scan),
         Err(e) => {
             tracing::warn!(
@@ -316,8 +318,8 @@ pub async fn run_semantic_query(
     // 503 retry is the right behavior there too.)
     // The predicate is the manager's, not `role == Serve`: a Worker is equally
     // diskless and fell straight through to a scan path that is not there.
-    if materialised.is_none() && !proj_ctx.workspace_manager().can_read_disk() {
-        enqueue_lazy_compile(&state.runtime, project_id).await;
+    if materialised.is_none() && !proj_ctx.source().can_read_disk() {
+        enqueue_lazy_compile(&*state.workspaces, project_id).await;
         let mut response = err_with_code(
             StatusCode::SERVICE_UNAVAILABLE,
             format!(
@@ -333,20 +335,18 @@ pub async fn run_semantic_query(
     }
     let scan = match materialised {
         Some(m) => m,
-        None => {
-            oxy_config::scan_dir::ScanDir::Real(proj_ctx.workspace_manager().semantics_scan_path())
-        }
+        None => proj_ctx.working_copy_scan(),
     };
     // The engine cache keys on the source that was actually read, so derive it
     // from the scan itself: `is_compiled()` distinguishes a compiled revision
     // from the working copy, which `revision_id()` cannot.
     let source_revision = if scan.is_compiled() {
-        proj_ctx.workspace_manager().revision_id()
+        proj_ctx.source().revision_id()
     } else {
         None
     };
     let databases: Vec<oxy_airlayer_compat::DatabaseConfig> = proj_ctx
-        .workspace_manager()
+        .source()
         .list_databases()
         .iter()
         // `dialect()`, not `database_type.to_string()`. The two agree for most
@@ -390,10 +390,10 @@ pub async fn run_semantic_query(
     let preagg = staging_pin
         .is_none()
         .then(|| {
-            oxy_workspace_runtime::preagg_context::preagg_context(
+            state.workspaces.preagg_context(
                 project_id,
                 preagg_ctx.cache.clone(),
-                Some(preagg_ctx.renewal_threshold_secs_or(proj_ctx.workspace_manager())),
+                Some(preagg_ctx.renewal_threshold_secs_or(&*proj_ctx.source())),
                 // A read surface: the route badges its answer **Pre-aggregated**, so a
                 // rollup a cycle behind is a labelled number, not a wrong one.
                 oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
@@ -539,7 +539,7 @@ pub async fn run_semantic_query(
                 sentry::Hub::run(hub, || {
                     agentic_connector::rollup::execute_preagg_sql(
                         &read_sql,
-                        oxy_workspace_runtime::preagg_context::rollup_source(&src),
+                        super::rollup_source::rollup_source(&src),
                     )
                 })
             })
@@ -576,7 +576,7 @@ pub async fn run_semantic_query(
             // default if the topic's first view declares `datasource:` — honor
             // that decision. Only reached on the warehouse path: a rollup read
             // never needs a warehouse connection.
-            let connector = match proj_ctx.build_connector_for(&database_name).await {
+            let connector = match proj_ctx.connector(&database_name).await {
                 Ok(c) => c,
                 Err(OxyError::ConfigurationError(msg)) => {
                     return err(StatusCode::BAD_REQUEST, msg);
@@ -647,7 +647,9 @@ pub async fn run_semantic_query(
         }
     };
     let arc = std::sync::Arc::new(bytes);
-    result_cache::put(project_id, cache_ns, &cache_scope, &cache_sql, arc.clone());
+    state
+        .workspaces
+        .cache(project_id, cache_ns, &cache_scope, &cache_sql, arc.clone());
     (
         [(axum::http::header::CONTENT_TYPE, "application/json")],
         (*arc).clone(),
@@ -883,14 +885,11 @@ async fn execute_compiled_sql(
 /// compile ports, for the stateless-fleet refusal above. A connect failure
 /// skips the enqueue: the 503 it answers with is the retry signal either way.
 async fn enqueue_lazy_compile(
-    runtime: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    workspaces: &dyn crate::ports::AgentWorkspaces,
     project_id: uuid::Uuid,
 ) {
     if let Ok(db) = oxy_platform::db::establish_connection().await {
-        runtime
-            .compile()
-            .request_lazy_compile(&db, project_id)
-            .await;
+        workspaces.request_lazy_compile(&db, project_id).await;
     }
 }
 

@@ -29,14 +29,15 @@
 //! query routes read sit below this gate too (`oxy-customer-apps-perf`).
 
 use axum::http::HeaderMap;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use oxy_app_core::operating_graph::reach::Reach;
 use oxy_custom_apps::gate::GateError;
 use oxy_workspace_runtime::custom_apps_gates::GatedCallerExt;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
-use oxy_workspace_runtime::semantic_boundary::{SemanticBoundary, open_semantic_boundary};
 use uuid::Uuid;
+
+use crate::ports::{AgentBoundary, AgentWorkspaces};
 
 pub use oxy_custom_apps::gate::{CustomAppContext, frontline_worker_with_app_grant};
 
@@ -109,19 +110,37 @@ impl CustomAppContextExt for CustomAppContext {
 }
 
 /// Run the customer-app gate chain, then the workspace runtime's semantic
-/// boundary (`open_semantic_boundary`: the project context and the scan) —
-/// the prelude the metric-tree twins enter by. The gate runs first, so a
-/// request that fails it never reaches the boundary or its body parse.
+/// boundary (through [`crate::ports::AgentWorkspaces::open_boundary`]: the
+/// project context and the scan) — the prelude the metric-tree twins enter
+/// by. The gate runs first, so a request that fails it never reaches the
+/// boundary or its body parse.
 pub async fn enter_semantic_boundary(
     headers: &HeaderMap,
     project_id: Uuid,
-    runtime: &RuntimeHost,
-) -> Result<SemanticBoundary, Response> {
+    workspaces: &dyn AgentWorkspaces,
+) -> Result<Box<dyn AgentBoundary>, Response> {
     // 1. Shared gates (auth → origin → workspace → org membership).
     let app = check_custom_app_gates(headers, project_id).await?;
     // 2. The project context and the scan, at the gate's caller and pin.
-    let host = runtime;
-    open_semantic_boundary(app.gated(), &host).await
+    workspaces.open_boundary(app.gated()).await
+}
+
+/// Serialize `value`, store it under `(ns, key)` in the boundary's partition
+/// and answer with it; a value that cannot be serialized is answered
+/// uncached, as the runtime's `cache_store` did.
+pub fn cache_store<T: serde::Serialize>(
+    boundary: &dyn AgentBoundary,
+    ns: &'static str,
+    key: &str,
+    value: &T,
+) -> Response {
+    match serde_json::to_vec(value) {
+        Ok(bytes) => boundary.cache_store(ns, key, bytes),
+        Err(e) => {
+            tracing::error!("semantic-analysis serialize failed: {e}");
+            axum::Json(value).into_response()
+        }
+    }
 }
 
 /// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the

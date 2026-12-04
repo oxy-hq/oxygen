@@ -12,8 +12,8 @@
 //!   instance-scope rule, `metric_tree_exec::baseline_scope_core`, which stays
 //!   beside `instance_scope_filters` in the runtime.
 //! - `make_executor` builds the warehouse executor from the layer, on the
-//!   blocking thread the query runs on. The runtime's `ProjectionExec`
-//!   builds it from Oxy's connector pool.
+//!   blocking thread the query runs on. `oxy-server`'s
+//!   `WorkspaceMetricExecutors` adapter builds it from Oxy's connector pool.
 //!
 //! The pure halves (wire shapes, validation, seasonality, the per-view read
 //! and the fit) are [`crate::metric_tree_projection`].

@@ -9,13 +9,13 @@
 //! - `/api/projects/{project_id}/semantic/metric-tree*` ([`metric_tree`],
 //!   [`metric_tree_projection`]) — the metric tree's analysis ops, the twins of
 //!   the IDE's workspace routes, entered through the semantic boundary
-//!   (`oxy_workspace_runtime::semantic_boundary`). Moved in on 2026-11-14.
+//!   (`AgentWorkspaces::open_boundary`, [`crate::ports`]). Moved in on 2026-11-14.
 //!
 //! Both sit behind the customer-app gate (`check_custom_app_gates`, inline: a
 //! session cookie or an API key), so they ride `SurfaceSeams::public` outside
 //! the auth stack, declared FleetOk. Their result cache is
-//! `oxy_workspace_runtime::result_cache`, keyed `project_id` first and read after the
-//! gate, shared with the semantic boundary the metric-tree twins
+//! the workspace runtime's `result_cache` (through [`crate::ports::AgentWorkspaces`]),
+//! keyed `project_id` first and read after the gate, shared with the semantic boundary the metric-tree twins
 //! and `oxy-api-world-model`'s customer-app twins go through. The same SQL
 //! path behind `ctx.warehouse` / `ctx.semantic` in a Function is
 //! `oxy-server`'s `surface_contexts::custom_apps::DataPlaneQueryExecutor`, which
@@ -34,4 +34,5 @@ pub mod metric_tree;
 pub mod metric_tree_projection;
 pub mod query;
 mod query_params;
+mod rollup_source;
 pub mod semantic_query;

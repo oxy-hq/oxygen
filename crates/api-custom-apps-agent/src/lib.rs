@@ -46,6 +46,7 @@ pub mod automation_run;
 pub mod custom_apps_gates;
 pub mod custom_apps_threads;
 pub mod data_plane;
+pub mod ports;
 
 use agentic_core::run_queue::RunQueue;
 use agentic_runtime::drivers::AgenticDrivers;
@@ -81,6 +82,14 @@ pub struct CustomAppsAgentState {
     /// revision is queued through (`RuntimeHost::compile`). `oxy-server`
     /// builds it at the mount (domain S2-h2; app-core's `RuntimePorts` before).
     pub runtime: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the data plane reads the workspace runtime through (domain
+    /// S3-7): the semantic boundary, the gated caller's project context, the
+    /// rollup short-circuit and the result cache (`oxy-server`'s
+    /// `surface_contexts::custom_apps_agent`).
+    pub workspaces: Arc<dyn ports::AgentWorkspaces>,
+    /// The metric-tree twins' runner and executors: the shared metric-executor
+    /// port the IDE twins in `oxy-api-metric-monitoring` read through.
+    pub executors: Arc<dyn oxy_workspace_request::WorkspaceMetricExecutors>,
     /// The pre-aggregation refresh-key cache and its renewal threshold, and
     /// the parsed-layer and compiled-engine caches `/semantic-query` and the
     /// metric tree's twins hand their executors.

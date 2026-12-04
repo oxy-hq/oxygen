@@ -11,7 +11,7 @@
 //! `run_projection` (`oxy_metric_monitoring::metric_tree_projection_run`),
 //! shared verbatim with the IDE handler, so a curve an SDK bundle draws is the
 //! curve the Metric Tree canvas draws. Its executor factory and instance-scope
-//! rule come from `oxy_workspace_runtime::metric_tree_exec`.
+//! rule come from the shared metric-executor port and `oxy_airlayer_compat`.
 //!
 //! **FleetOk**, like `baseline` and the rest of this data plane — pinned by
 //! `public_route_roles` in this crate. The
@@ -30,15 +30,15 @@ use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
 
-use crate::custom_apps_gates::enter_semantic_boundary;
+use crate::custom_apps_gates::{cache_store, enter_semantic_boundary};
+use oxy_airlayer_compat::query::instance_scope::baseline_scope_core;
+use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use oxy_config::monitor_timezone::monitor_timezone_of;
 use oxy_metric_monitoring::metric_tree_projection::ProjectionRequest;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionOutcome, ProjectionRun, monitor_settings_lossy, run_projection,
 };
 use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
-use oxy_workspace_runtime::metric_tree_exec::{ProjectionExec, baseline_scope_core};
-use oxy_workspace_runtime::semantic_boundary::{cache_lookup, cache_store, load_layer};
 
 /// Map the shared projection core's error onto this surface's coded envelope.
 ///
@@ -82,51 +82,60 @@ pub async fn post_projection(
     body: axum::body::Bytes,
 ) -> Response {
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &*state.workspaces).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
     let key = String::from_utf8_lossy(&body).into_owned();
-    if let Some(hit) = cache_lookup(&boundary, "mt-projection", &key, wants_refresh(uri.query())) {
+    if let Some(hit) = boundary.cache_lookup("mt-projection", &key, wants_refresh(uri.query())) {
         return hit;
     }
     let req: ProjectionRequest = match parse_versioned_body(&body) {
         Ok(r) => r,
         Err(resp) => return resp,
     };
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let layer = match state.workspaces.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
-    // The executor needs config + secrets, never the disk; downgrading here
-    // says so rather than handing over a working copy it must not use.
-    let workspace_manager = boundary.proj_ctx.workspace_manager().into_read_only();
+    // The executor needs config + secrets, never the disk: the port hands the
+    // workspace over read-only.
+    let workspace_manager = boundary.source();
     let compiled = workspace_manager.monitor_config().await;
     // The runner's lenient timezone reader, so the projection buckets in the
     // zone explain and scan do (depth E9b).
     let timezone = monitor_timezone_of(&compiled);
     let settings = monitor_settings_lossy(workspace_manager.workspace_id(), compiled, timezone);
-    let exec = ProjectionExec {
+    // No pre-aggregation cache on this surface: the refresh-key cache is
+    // attached by the workspace middleware, which bundles never pass through.
+    // Rollups are still consulted, just without the shared freshness memo. A
+    // read surface: a projection is a curve drawn from the data, so a rollup a
+    // cycle behind is a late point on a chart, never an assertion.
+    let preagg = RunnerPreagg {
+        cache: None,
+        renewal_threshold_secs: 120,
+        freshness: RollupFreshness::ServeStale,
+    };
+    // Built on the request's task: the runtime handle and the preview hold
+    // are read here, because the blocking thread the query runs on is off it.
+    let factory = state.executors.query_executor_factory(
         workspace_manager,
-        user_id: boundary.user_id,
+        boundary.user_id(),
         // Customer-app requests carry no workspace role of their own to read
         // through; Viewer matches `runner_for`'s read-only posture here.
-        role: WorkspaceRole::Viewer,
-        // No pre-aggregation cache on this surface: the refresh-key cache is
-        // attached by the workspace middleware, which bundles never pass
-        // through. Rollups are still consulted, just without the shared
-        // freshness memo.
-        preagg_cache: None,
-        preagg_renewal_threshold_secs: 120,
-        ports: boundary.proj_ctx.runtime_host().connect_ports(),
-    };
+        WorkspaceRole::Viewer,
+        preagg,
+    );
+    let databases = boundary.databases();
+    let executor_factory =
+        Box::new(move |layer: &oxy_airlayer_compat::SemanticLayer| factory(layer, databases));
     let run = ProjectionRun {
         tree: oxy_airlayer_compat::metric_tree::build(&layer),
         layer,
         req,
         settings,
     };
-    match run_projection(run, baseline_scope_core, exec.executor_factory()).await {
+    match run_projection(run, baseline_scope_core, executor_factory).await {
         // A warehouse that was down when this ran is not a fact about the
         // workspace, and caching it would make `?refresh` the only way back —
         // same rule `baseline` follows. The refusals still ship.
@@ -141,7 +150,7 @@ pub async fn post_projection(
             axum::Json(response).into_response()
         }
         Ok(ProjectionOutcome { response, .. }) => {
-            cache_store(&boundary, "mt-projection", &key, &response)
+            cache_store(&*boundary, "mt-projection", &key, &response)
         }
         Err(e) => projection_error(e),
     }

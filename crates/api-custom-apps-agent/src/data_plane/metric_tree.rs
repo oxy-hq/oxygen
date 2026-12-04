@@ -5,7 +5,7 @@
 //! These mirror the IDE's workspace-scoped `/semantic/metric-tree*`
 //! handlers (`oxy-api-metric-monitoring`'s `metric_tree`) but enter through the
 //! customer-app gate and load the semantic model from the compile boundary
-//! (`oxy_workspace_runtime::semantic_boundary`) rather than the workspace FS.
+//! (through [`crate::ports::AgentWorkspaces`]) rather than the workspace FS.
 //! Request / response shapes are the exact same types the IDE endpoints use —
 //! `oxy_metric_monitoring::metric_tree_scenario` — so the SDK and the IDE
 //! never drift.
@@ -32,18 +32,13 @@ use entity::workspace_members::WorkspaceRole;
 use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
-use crate::custom_apps_gates::enter_semantic_boundary;
-use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
+use crate::custom_apps_gates::{cache_store, enter_semantic_boundary};
+use crate::ports::AgentBoundary;
+use oxy_airlayer_compat::query::instance_scope::baseline_scope_core;
+use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::sub_states::SemanticCaches;
+use oxy_workspace_request::MetricRunnerOptions;
 use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
-use oxy_workspace_runtime::metric_tree_exec::{TreeQuery, baseline_scope_core};
-use oxy_workspace_runtime::metric_tree_runner::{
-    OxyMetricTreeRunner, RunnerPreagg, build_query_executor,
-};
-use oxy_workspace_runtime::semantic_boundary::{
-    SemanticBoundary, cache_lookup, cache_store, load_layer,
-};
 // `BASELINE_TIMEOUT` is THE workspace handler's constant, not a copy of it:
 // both surfaces query the same warehouse, so the deadline is one number in
 // one place rather than two that can be tuned apart.
@@ -53,6 +48,13 @@ use oxy_metric_monitoring::metric_tree_scenario::{
     time_dimensions_of,
 };
 
+/// `?root=<id>`: the measure to root the returned subtree at.
+#[derive(Debug, serde::Deserialize)]
+pub struct TreeQuery {
+    /// Optional measure id to root the returned subtree at.
+    pub root: Option<String>,
+}
+
 /// Soft cap on explain/distribution — matches the workspace handler. A rich
 /// schema can fire 50+ warehouse queries; failing loud beats hanging.
 const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
@@ -61,10 +63,10 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 async fn boundary_with_layer(
     headers: &HeaderMap,
     project_id: Uuid,
-    ports: &oxy_workspace_runtime::runtime_host::RuntimeHost,
-) -> Result<(SemanticBoundary, oxy_airlayer_compat::SemanticLayer), Response> {
-    let boundary = enter_semantic_boundary(headers, project_id, ports).await?;
-    let layer = load_layer(boundary.scan.clone()).await?;
+    state: &CustomAppsAgentState,
+) -> Result<(Box<dyn AgentBoundary>, oxy_airlayer_compat::SemanticLayer), Response> {
+    let boundary = enter_semantic_boundary(headers, project_id, &*state.workspaces).await?;
+    let layer = state.workspaces.load_layer(boundary.scan()).await?;
     Ok((boundary, layer))
 }
 
@@ -85,21 +87,31 @@ async fn boundary_with_layer(
 /// `pre_aggregations.refresh_worker.renewal_threshold` when the process carries
 /// no global value — same rule as `workspace_context` and `semantic_query`, so
 /// the read side and the rebuild side never disagree about one setting.
-fn runner_for(boundary: &SemanticBoundary, caches: &SemanticCaches) -> OxyMetricTreeRunner {
-    let workspace_manager = boundary.proj_ctx.workspace_manager();
+fn runner_for(
+    boundary: &dyn AgentBoundary,
+    state: &CustomAppsAgentState,
+) -> std::sync::Arc<dyn oxy_airlayer_compat::MetricTreeRunner> {
+    let source = boundary.source();
     let preagg_ctx = PreaggCacheCtx {
-        cache: caches.preagg_cache.clone(),
-        renewal_threshold_secs: caches.preagg_renewal_threshold_secs,
+        cache: state.caches.preagg_cache.clone(),
+        renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
     };
-    let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(workspace_manager);
-    OxyMetricTreeRunner::new(
-        workspace_manager.into_read_only(),
-        boundary.user_id,
+    let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(&*source);
+    state.executors.runner(
+        source,
+        boundary.user_id(),
         WorkspaceRole::Viewer,
-        boundary.proj_ctx.runtime_host().connect_ports(),
+        MetricRunnerOptions {
+            // Pinned to the boundary's materialised scan, never re-resolved.
+            scan: Some(boundary.scan()),
+            engine_cache: None,
+            preagg: RunnerPreagg {
+                cache: preagg_ctx.cache,
+                renewal_threshold_secs,
+                freshness: RollupFreshness::ServeStale,
+            },
+        },
     )
-    .with_scan(boundary.scan.clone())
-    .with_preagg(preagg_ctx.cache, renewal_threshold_secs)
 }
 
 // ── Pure ops ────────────────────────────────────────────────────────────────
@@ -114,15 +126,15 @@ pub async fn get_metric_tree(
 ) -> Response {
     // Gate first, THEN read the cache: a cached hit must never bypass the
     // customer-app authorization gates.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &*state.workspaces).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
     let key = q.root.clone().unwrap_or_default();
-    if let Some(hit) = cache_lookup(&boundary, "mt-tree", &key, wants_refresh(uri.query())) {
+    if let Some(hit) = boundary.cache_lookup("mt-tree", &key, wants_refresh(uri.query())) {
         return hit;
     }
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let layer = match state.workspaces.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
@@ -140,7 +152,7 @@ pub async fn get_metric_tree(
         },
         None => tree,
     };
-    cache_store(&boundary, "mt-tree", &key, &out)
+    cache_store(&*boundary, "mt-tree", &key, &out)
 }
 
 /// `GET .../metric-tree/{measure_id}/sensitivity` — ranked drivers.
@@ -151,25 +163,20 @@ pub async fn get_sensitivity(
     headers: HeaderMap,
 ) -> Response {
     // Gate before cache read (authorization must gate cached hits too).
-    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &*state.workspaces).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
-    if let Some(hit) = cache_lookup(
-        &boundary,
-        "mt-sens",
-        &measure_id,
-        wants_refresh(uri.query()),
-    ) {
+    if let Some(hit) = boundary.cache_lookup("mt-sens", &measure_id, wants_refresh(uri.query())) {
         return hit;
     }
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let layer = match state.workspaces.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
     let tree = oxy_airlayer_compat::metric_tree::build(&layer);
     match oxy_airlayer_compat::metric_tree::sensitivity(&tree, &measure_id) {
-        Ok(res) => cache_store(&boundary, "mt-sens", &measure_id, &res),
+        Ok(res) => cache_store(&*boundary, "mt-sens", &measure_id, &res),
         Err(e) => err_with_code(StatusCode::BAD_REQUEST, e.to_string(), "sensitivity_failed"),
     }
 }
@@ -184,7 +191,7 @@ pub async fn post_predict(
     // `boundary` (the tempdir guard) is held until the layer is parsed;
     // `predict` then operates on the in-memory tree. It is kept for its
     // project context, which names the databases the dialect is read off.
-    let (boundary, layer) = match boundary_with_layer(&headers, project_id, &state.runtime).await {
+    let (boundary, layer) = match boundary_with_layer(&headers, project_id, &state).await {
         Ok(v) => v,
         Err(resp) => return resp,
     };
@@ -217,8 +224,7 @@ pub async fn post_predict(
             // Same databases the baseline read queried for `values`; on a serve
             // replica with no working copy the list is empty, so this is `None`
             // and predict takes the conservative path.
-            let databases =
-                OxyMetricTreeRunner::list_databases_sync(boundary.proj_ctx.workspace_manager());
+            let databases = boundary.databases();
             let dialect = mt::predict_dialect(&layer, &databases, &tree, &changes);
             oxy_airlayer_compat::metric_tree::predict_with_values(&tree, &changes, &values, dialect)
         }
@@ -236,7 +242,7 @@ pub async fn get_time_dimensions(
     Path(project_id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Response {
-    let (_boundary, layer) = match boundary_with_layer(&headers, project_id, &state.runtime).await {
+    let (_boundary, layer) = match boundary_with_layer(&headers, project_id, &state).await {
         Ok(v) => v,
         Err(resp) => return resp,
     };
@@ -253,21 +259,20 @@ pub async fn post_explain(
     State(state): State<CustomAppsAgentState>,
     body: axum::body::Bytes,
 ) -> Response {
-    use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &*state.workspaces).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
     let key = String::from_utf8_lossy(&body).into_owned();
-    if let Some(hit) = cache_lookup(&boundary, "mt-explain", &key, wants_refresh(uri.query())) {
+    if let Some(hit) = boundary.cache_lookup("mt-explain", &key, wants_refresh(uri.query())) {
         return hit;
     }
     let req: ExplainRequest = match parse_versioned_body(&body) {
         Ok(r) => r,
         Err(resp) => return resp,
     };
-    let runner = runner_for(&boundary, &state.caches);
+    let runner = runner_for(&*boundary, &state);
     let config = mt::explain_config(req.config);
     let result = tokio::time::timeout(
         EXPLAIN_TIMEOUT,
@@ -283,7 +288,7 @@ pub async fn post_explain(
     )
     .await;
     match result {
-        Ok(Ok(r)) => cache_store(&boundary, "mt-explain", &key, &r),
+        Ok(Ok(r)) => cache_store(&*boundary, "mt-explain", &key, &r),
         Ok(Err(e)) => err_with_code(StatusCode::BAD_REQUEST, e.to_string(), "explain_failed"),
         Err(_) => err_with_code(
             StatusCode::GATEWAY_TIMEOUT,
@@ -304,14 +309,13 @@ pub async fn post_opportunity(
     State(state): State<CustomAppsAgentState>,
     body: axum::body::Bytes,
 ) -> Response {
-    use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &*state.workspaces).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
     let key = String::from_utf8_lossy(&body).into_owned();
-    if let Some(hit) = cache_lookup(&boundary, "mt-opp", &key, wants_refresh(uri.query())) {
+    if let Some(hit) = boundary.cache_lookup("mt-opp", &key, wants_refresh(uri.query())) {
         return hit;
     }
     let req: OpportunityRequest = match parse_versioned_body(&body) {
@@ -329,7 +333,7 @@ pub async fn post_opportunity(
             "opportunity_instance_unsupported",
         );
     }
-    let runner = runner_for(&boundary, &state.caches);
+    let runner = runner_for(&*boundary, &state);
     match runner
         .run_opportunity(
             req.target,
@@ -339,7 +343,7 @@ pub async fn post_opportunity(
         )
         .await
     {
-        Ok(r) => cache_store(&boundary, "mt-opp", &key, &r),
+        Ok(r) => cache_store(&*boundary, "mt-opp", &key, &r),
         Err(e) => err_with_code(StatusCode::BAD_REQUEST, e.to_string(), "opportunity_failed"),
     }
 }
@@ -353,14 +357,13 @@ pub async fn post_distribution(
     State(state): State<CustomAppsAgentState>,
     body: axum::body::Bytes,
 ) -> Response {
-    use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &*state.workspaces).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
     let key = String::from_utf8_lossy(&body).into_owned();
-    if let Some(hit) = cache_lookup(&boundary, "mt-dist", &key, wants_refresh(uri.query())) {
+    if let Some(hit) = boundary.cache_lookup("mt-dist", &key, wants_refresh(uri.query())) {
         return hit;
     }
     let req: DistributionRequest = match parse_versioned_body(&body) {
@@ -377,7 +380,7 @@ pub async fn post_distribution(
             );
         }
     };
-    let runner = runner_for(&boundary, &state.caches);
+    let runner = runner_for(&*boundary, &state);
     let result = tokio::time::timeout(
         EXPLAIN_TIMEOUT,
         runner.run_explain(
@@ -392,7 +395,7 @@ pub async fn post_distribution(
     )
     .await;
     match result {
-        Ok(Ok(r)) => cache_store(&boundary, "mt-dist", &key, &r),
+        Ok(Ok(r)) => cache_store(&*boundary, "mt-dist", &key, &r),
         Ok(Err(e)) => err_with_code(
             StatusCode::BAD_REQUEST,
             e.to_string(),
@@ -440,41 +443,18 @@ fn baseline_scope(
 /// [`post_baseline`] to stay under the file's function-length budget.
 ///
 /// Unlike the other query-executing ops on this surface, this does not go
-/// through `OxyMetricTreeRunner` — the fan-out `mt::baseline_reads` drives
+/// through the runner — the fan-out `mt::baseline_reads` drives
 /// isn't part of the `MetricTreeRunner` trait — so the executor is built
 /// directly here, the same way the workspace handler's `post_baseline` does.
 async fn run_baseline_query(
-    boundary: &SemanticBoundary,
+    state: &CustomAppsAgentState,
+    boundary: &dyn AgentBoundary,
     layer: oxy_airlayer_compat::SemanticLayer,
     req: &mt::BaselineRequest,
     scope: Vec<oxy_airlayer_compat::engine::query::QueryFilter>,
 ) -> Result<mt::BaselineReads, Response> {
-    let databases = OxyMetricTreeRunner::list_databases_sync(boundary.proj_ctx.workspace_manager());
-    let engine = std::sync::Arc::new(
-        oxy_airlayer_compat::SemanticEngine::from_semantic_layer(
-            layer.clone(),
-            oxy_airlayer_compat::DatasourceDialectMap::from_config_databases(&databases),
-        )
-        .map_err(|e| {
-            err_with_code(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                e.to_string(),
-                "baseline_engine_build_failed",
-            )
-        })?,
-    );
+    let databases = boundary.databases();
     let tree = oxy_airlayer_compat::metric_tree::build(&layer);
-    // `build_query_executor` asks for the read-only capability: it needs the
-    // workspace id, config and secrets, never the disk. Downgrading here is
-    // what states that, rather than handing it a working copy it must not use.
-    let workspace_manager = boundary.proj_ctx.workspace_manager().into_read_only();
-    let user_id = boundary.user_id;
-    let handle = tokio::runtime::Handle::current();
-    // Read here: the executor builds its connectors on a blocking thread.
-    let connect = oxy_workspace_runtime::connector::ConnectPolicy::new(
-        agentic_connector::write_hold::active(),
-        boundary.proj_ctx.runtime_host().connect_ports(),
-    );
     // This surface pins the layer to the compile-boundary tempdir and carries
     // no pre-aggregation cache of its own, so the short-circuit is off and the
     // other two fields are inert; `freshness` is stated anyway so a later
@@ -484,6 +464,19 @@ async fn run_baseline_query(
         renewal_threshold_secs: 120,
         freshness: RollupFreshness::ServeStale,
     };
+    // Built here, on the request's task: the factory reads the preview write
+    // hold and the runtime handle, and the executor builds its connectors on
+    // a blocking thread. The executor asks for the read-only capability: it
+    // needs the workspace id, config and secrets, never the disk.
+    let factory = state.executors.query_executor_factory(
+        boundary.source(),
+        boundary.user_id(),
+        // Customer-app requests carry no workspace role of their own to read
+        // through; Viewer matches `runner_for`'s read-only posture for this
+        // surface.
+        WorkspaceRole::Viewer,
+        preagg,
+    );
     let roots = req.roots.clone();
     let period = req.period.clone();
     let time_dimension = req.time_dimension.clone();
@@ -497,21 +490,9 @@ async fn run_baseline_query(
     tokio::time::timeout(
         BASELINE_TIMEOUT,
         tokio::task::spawn_blocking(move || {
-            sentry::Hub::run(hub, || {
-                let executor = build_query_executor(
-                    engine,
-                    databases,
-                    workspace_manager,
-                    user_id,
-                    // Customer-app requests carry no workspace role of their
-                    // own to read through; Viewer matches `runner_for`'s
-                    // read-only posture for this surface.
-                    WorkspaceRole::Viewer,
-                    handle,
-                    preagg,
-                    connect,
-                );
-                mt::baseline_reads(
+            sentry::Hub::run(hub, || -> Result<mt::BaselineReads, String> {
+                let executor = factory(&layer, databases)?;
+                Ok(mt::baseline_reads(
                     &tree,
                     &layer,
                     &roots,
@@ -519,7 +500,7 @@ async fn run_baseline_query(
                     (period.0.as_str(), period.1.as_str()),
                     &scope,
                     executor,
-                )
+                ))
             })
         }),
     )
@@ -539,6 +520,13 @@ async fn run_baseline_query(
             StatusCode::INTERNAL_SERVER_ERROR,
             format!("baseline task panicked: {e}"),
             "baseline_task_panicked",
+        )
+    })?
+    .map_err(|e| {
+        err_with_code(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            e,
+            "baseline_engine_build_failed",
         )
     })
 }
@@ -575,19 +563,19 @@ pub async fn post_baseline(
     body: axum::body::Bytes,
 ) -> Response {
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &*state.workspaces).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
     let key = String::from_utf8_lossy(&body).into_owned();
-    if let Some(hit) = cache_lookup(&boundary, "mt-baseline", &key, wants_refresh(uri.query())) {
+    if let Some(hit) = boundary.cache_lookup("mt-baseline", &key, wants_refresh(uri.query())) {
         return hit;
     }
     let req: mt::BaselineRequest = match parse_versioned_body(&body) {
         Ok(r) => r,
         Err(resp) => return resp,
     };
-    let layer = match load_layer(boundary.scan.clone()).await {
+    let layer = match state.workspaces.load_layer(boundary.scan()).await {
         Ok(l) => l,
         Err(resp) => return resp,
     };
@@ -598,7 +586,7 @@ pub async fn post_baseline(
         Err(resp) => return resp,
     };
 
-    let reads = match run_baseline_query(&boundary, layer.clone(), &req, scope).await {
+    let reads = match run_baseline_query(&state, &*boundary, layer.clone(), &req, scope).await {
         Ok(v) => v,
         Err(resp) => return resp,
     };
@@ -635,5 +623,5 @@ pub async fn post_baseline(
         return axum::Json(body).into_response();
     }
 
-    cache_store(&boundary, "mt-baseline", &key, &body)
+    cache_store(&*boundary, "mt-baseline", &key, &body)
 }

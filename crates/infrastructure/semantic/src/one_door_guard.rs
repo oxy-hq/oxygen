@@ -100,9 +100,13 @@ const ALLOWED: &[(&str, &str)] = &[
          the workspace's. Moved here from `server/api/metric_tree.rs` with the \
          core the customer-app twins share (2026-11-15), then down out of \
          `oxy-app`'s `agentic_wiring` with the runner (2026-11-22). Since \
-         depth E9c the projection's `ProjectionExec::executor_factory` calls \
+         depth E9c the projection's executor factory calls \
          it too, from the request's own layer, inside the factory the \
-         projection core runs on its blocking thread.",
+         projection core runs on its blocking thread. Since domain S3-7 (CA-d) \
+         the customer-app twins' baseline and projection reach it the same way, \
+         through `oxy-server`'s `WorkspaceMetricExecutors` adapter: they are \
+         merged beside the public tree, which carries no \
+         `SemanticEngineCacheCtx`, so there is no cache to go through.",
     ),
     (
         "crates/world-model/src/graph/breakdown.rs",
@@ -110,16 +114,6 @@ const ALLOWED: &[(&str, &str)] = &[
          enters through `enter_semantic_boundary` — headers-driven, with no \
          `AppState` to carry a cache. The workspace caller passes its cached \
          engine.",
-    ),
-    (
-        "crates/api-custom-apps-agent/src/data_plane/metric_tree.rs",
-        "`run_baseline_query`, on the same customer-app boundary as \
-         the world-model breakdown above: these routes are merged beside the \
-         public tree, which does not carry `workspace_middleware`, so \
-         the `SemanticEngineCacheCtx` extension that supplies the cache is \
-         never inserted. `SemanticBoundary` holds the gate's caller, a project \
-         context and a scan dir and nothing else. The workspace twin \
-         (`oxy-api-metric-monitoring`'s `metric_tree.rs`) takes the extractor and IS cached.",
     ),
     (
         "crates/api-world-model/src/customer_app/cohort.rs",

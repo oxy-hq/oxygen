@@ -37,13 +37,11 @@ use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
 
-use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
+use crate::custom_apps_gates::check_custom_app_read_gates;
 use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
 use oxy_shared::pin_scope::scope_for;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
-use oxy_workspace_runtime::result_cache;
-use oxy_workspace_runtime::string_literal::string_literal_of;
 use utoipa::ToSchema;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -167,32 +165,15 @@ pub async fn run_query(
     }
 
     // ── 3. Build workspace context ────────────────────────────────────────
-    let proj_ctx = match ctx.build_project_context(&state.runtime).await {
+    let proj_ctx = match state.workspaces.context(ctx.gated()).await {
         Ok(ctx) => ctx,
         Err(resp) => return resp,
     };
 
     // ── 4. Resolve connector ──────────────────────────────────────────────
-    // When the bundle doesn't pass `database`, fall back to the project's
-    // configured default (`defaults.database` in config.yml) and then to
-    // the first listed database. Empty-string lookup against
-    // `resolve_database` would otherwise return ConfigurationError and
-    // surface as an unhelpful 400 to the bundle.
-    let db_name = match req.database.as_deref() {
-        Some(name) if !name.is_empty() => name.to_string(),
-        _ => {
-            let cm = proj_ctx.workspace_manager();
-            if let Some(default) = cm.default_database_ref() {
-                default.clone()
-            } else if let Some(first) = cm.list_databases().first() {
-                first.name.clone()
-            } else {
-                return err(
-                    StatusCode::BAD_REQUEST,
-                    "this project has no databases configured; add one in config.yml",
-                );
-            }
-        }
+    let db_name = match database_name(req.database.as_deref(), &*proj_ctx.source()) {
+        Ok(name) => name,
+        Err(resp) => return resp,
     };
     let db_name = db_name.as_str();
 
@@ -204,9 +185,9 @@ pub async fn run_query(
     // every configured engine has a rule.
     let sql = match &req.params {
         Some(params) => {
-            let config = proj_ctx.workspace_manager();
+            let config = proj_ctx.source();
             let literal = match config.resolve_database(db_name) {
-                Ok(database) => string_literal_of(&database.database_type),
+                Ok(database) => state.workspaces.string_literal(&database.database_type),
                 Err(OxyError::ConfigurationError(msg)) => {
                     return err(StatusCode::BAD_REQUEST, msg);
                 }
@@ -246,14 +227,18 @@ pub async fn run_query(
     // A pinned staging request may resolve a different `config.yml` (its
     // branch's databases), so it gets its own partition.
     let cache_db = format!("{db_name}{}", scope_for(ctx.staging_pin()));
-    if !refresh && let Some(body) = result_cache::get(project_id, cache_ns, &cache_db, &sql) {
+    if !refresh
+        && let Some(body) = state
+            .workspaces
+            .cached(project_id, cache_ns, &cache_db, &sql)
+    {
         return (
             [(axum::http::header::CONTENT_TYPE, "application/json")],
             (*body).clone(),
         )
             .into_response();
     }
-    let connector = match proj_ctx.build_connector_for(db_name).await {
+    let connector = match proj_ctx.connector(db_name).await {
         Ok(c) => c,
         Err(OxyError::ConfigurationError(msg)) => {
             return err(StatusCode::BAD_REQUEST, msg);
@@ -286,7 +271,9 @@ pub async fn run_query(
                 }
             };
             let arc = std::sync::Arc::new(bytes);
-            result_cache::put(project_id, cache_ns, &cache_db, &sql, arc.clone());
+            state
+                .workspaces
+                .cache(project_id, cache_ns, &cache_db, &sql, arc.clone());
             (
                 [(axum::http::header::CONTENT_TYPE, "application/json")],
                 (*arc).clone(),
@@ -294,6 +281,32 @@ pub async fn run_query(
                 .into_response()
         }
         Err(resp) => resp,
+    }
+}
+
+/// The database a `/query` runs on: the bundle's `database` when it names
+/// one, else the project's configured default (`defaults.database` in
+/// config.yml), else the first listed database. An empty-string lookup
+/// against `resolve_database` would otherwise return ConfigurationError and
+/// surface as an unhelpful 400 to the bundle.
+fn database_name(
+    requested: Option<&str>,
+    config: &dyn oxy_config::workspace_source::WorkspaceSource,
+) -> Result<String, Response> {
+    match requested {
+        Some(name) if !name.is_empty() => Ok(name.to_string()),
+        _ => {
+            if let Some(default) = config.default_database_ref() {
+                Ok(default.clone())
+            } else if let Some(first) = config.list_databases().first() {
+                Ok(first.name.clone())
+            } else {
+                Err(err(
+                    StatusCode::BAD_REQUEST,
+                    "this project has no databases configured; add one in config.yml",
+                ))
+            }
+        }
     }
 }
 

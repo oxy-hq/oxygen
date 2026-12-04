@@ -9,6 +9,7 @@
 
 pub mod build_checks;
 pub mod custom_apps;
+pub mod custom_apps_agent;
 pub mod documents;
 pub mod eval;
 pub mod experiment;

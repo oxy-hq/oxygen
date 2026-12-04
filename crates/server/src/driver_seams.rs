@@ -92,6 +92,13 @@ pub fn custom_apps_agent_state(
 ) -> oxy_api_custom_apps_agent::CustomAppsAgentState {
     oxy_api_custom_apps_agent::CustomAppsAgentState {
         runtime: crate::surface_contexts::host_of(state),
+        workspaces: crate::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
+            crate::surface_contexts::host_of(state),
+        ),
+        executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
+            state.compile_host.clone(),
+            state.local_duckdb,
+        ),
         caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
         agentic: state.agentic_state.clone(),
         tenancy: state.tenancy.clone(),
