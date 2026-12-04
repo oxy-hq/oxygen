@@ -50,7 +50,7 @@ pub type FunctionResponse<'a> = Pin<Box<dyn Future<Output = Response> + Send + '
 /// `max_rows` rows, returning the rows as JSON objects.
 ///
 /// This seam owns the contract (the runtime consumes it); the production
-/// implementation (`oxy_api_custom_apps::function_query::DataPlaneQueryExecutor`) lives in the shared
+/// implementation (`oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor`) lives in the shared
 /// data plane so the read-only gate and outer-LIMIT wrap stay shared with the
 /// `/query` endpoint, and is injected at the composition root (the serve router
 /// and the scheduled-function worker). Depending on this trait rather than
@@ -69,7 +69,7 @@ pub trait FunctionQueryExecutor: Send + Sync {
     /// The project context a function invocation runs against, built from its
     /// workspace row: warehouse connectors, workspace config and the Airway
     /// seed ([`FunctionProjectContext`]). The production executor
-    /// (`oxy_api_custom_apps::function_query::DataPlaneQueryExecutor`) builds it from the data
+    /// (`oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor`) builds it from the data
     /// plane's own composition root (`custom_apps_gates`), so the runtime
     /// depends on this trait and not on `agentic_wiring`. The default refuses:
     /// an executor with no data plane behind it (a test fake) cannot build one.
@@ -85,6 +85,21 @@ pub trait FunctionQueryExecutor: Send + Sync {
         );
         Err(())
     }
+
+    /// The caller's effective role in `workspace_id` (of org `org_id`), as the
+    /// workspace middleware resolves it, and whether that role was
+    /// synthesized (an operator's override rather than real membership).
+    /// `None` when there is none or it cannot be read. What a function's
+    /// warehouse credential is minted for on the user path. Required (domain
+    /// S3-7): the production executor asks the workspace runtime
+    /// (`request::workspace_context::resolve_effective_role`).
+    async fn resolve_caller_role(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        workspace_id: uuid::Uuid,
+        org_id: uuid::Uuid,
+        caller: &contracts_authz::Caller,
+    ) -> Option<(entity::workspace_members::WorkspaceRole, bool)>;
 }
 
 /// Runs a `/fn/<name>` request through the function runtime.
@@ -105,7 +120,7 @@ pub trait FunctionRuntime: Send + Sync {
 /// The per-invocation project context a function runs against — warehouse
 /// connectors, workspace config, and the Airway seed. This seam owns the
 /// contract (the runtime consumes it); the production impl is
-/// `oxy_api_custom_apps::function_context::OxyFunctionContext`, a
+/// `oxy_server::surface_contexts::custom_apps::OxyFunctionContext`, a
 /// newtype over `OxyProjectContext` (depth E6), so the runtime depends on the
 /// trait rather than on the workspace runtime. Injected at `ProjectFunctionHost`
 /// construction, exactly like [`FunctionQueryExecutor`].
@@ -120,6 +135,20 @@ pub trait FunctionProjectContext: Send + Sync {
     /// working-copy extension, because no function reads a working-copy-only
     /// path.
     fn workspace(&self) -> &dyn oxy_config::workspace_source::WorkspaceSource;
+
+    /// The rollup short-circuit for this workspace's semantic compile, from
+    /// the composition's Layer-1 `cache` and `renewal_threshold_secs`: `None`
+    /// with no cache, and under a staging pin. Required (domain S3-7): the
+    /// production context asks the workspace runtime
+    /// (`preagg_context::preagg_context`), which knows where rollups live.
+    fn preagg_context(
+        &self,
+        cache: Option<
+            Arc<std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>>,
+        >,
+        renewal_threshold_secs: Option<u64>,
+        freshness: oxy_airlayer_compat::query::rollup_freshness::RollupFreshness,
+    ) -> Option<oxy_airlayer_compat::query::compile::PreaggContext>;
 
     /// Build a warehouse connector for `db_name`.
     async fn build_connector_for(

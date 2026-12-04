@@ -16,8 +16,8 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
-use oxy_api_custom_apps::function_context::OxyFunctionContext;
 use oxy_config::workspace_origin::OnMissing;
+use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -33,6 +33,17 @@ impl FunctionQueryExecutor for NoQueries {
         _max_rows: usize,
     ) -> Result<Vec<serde_json::Value>, String> {
         Err("not exercised".into())
+    }
+
+    /// No caller's role: this executor builds no context a role would mint for.
+    async fn resolve_caller_role(
+        &self,
+        _db: &sea_orm::DatabaseConnection,
+        _workspace_id: uuid::Uuid,
+        _org_id: uuid::Uuid,
+        _caller: &contracts_authz::Caller,
+    ) -> Option<(entity::workspace_members::WorkspaceRole, bool)> {
+        None
     }
 }
 

@@ -2649,22 +2649,24 @@ async fn resolve_project_context(
         args.write_destinations.is_empty(),
     ) {
         let org_id = workspace.org_id.expect("checked by should_resolve_role");
-        oxy_workspace_runtime::request::workspace_context::resolve_effective_role(
-            args.db,
-            workspace.id,
-            org_id,
-            // A caller with no email carries `""`, and that fails CLOSED. The
-            // only thing the callee does with it is `assume::may_act_as`, which
-            // checks it against the staff allow-list and the partner grants — an
-            // empty string matches neither, so an emailless caller gets real
-            // membership or nothing, never synthesized authority.
-            &args.caller,
-        )
-        .await
-        .ok()
-        // A synthesized Owner is dropped (see above).
-        .filter(|(_, _, is_global_override)| !is_global_override)
-        .map(|(_, role, _)| role)
+        // Resolved by the workspace runtime's middleware rule, through the
+        // executor the composition root installed (domain S3-7).
+        args.query_exec
+            .resolve_caller_role(
+                args.db,
+                workspace.id,
+                org_id,
+                // A caller with no email carries `""`, and that fails CLOSED. The
+                // only thing the callee does with it is `assume::may_act_as`, which
+                // checks it against the staff allow-list and the partner grants — an
+                // empty string matches neither, so an emailless caller gets real
+                // membership or nothing, never synthesized authority.
+                &args.caller,
+            )
+            .await
+            // A synthesized Owner is dropped (see above).
+            .filter(|(_, is_global_override)| !is_global_override)
+            .map(|(role, _)| role)
     } else {
         None
     };

@@ -177,6 +177,10 @@ mod sentry_filter_s3_p1_pins_tests;
 // sinks, into `agentic_connector`, where their Sentry Logs are shaped.
 #[cfg(test)]
 mod sentry_filter_s3_cab_pins_tests;
+// Domain S3-7 CA-c: the custom-app function seams, up to `oxy-server` under
+// the same `custom_apps` marker, so still dropped.
+#[cfg(test)]
+mod sentry_filter_s3_cac_pins_tests;
 
 // Sentry pins for depth agentic-4 A1's move (the platform handle out of
 // `agentic_pipeline::platform` into `agentic_ports::platform`, since dissolved

@@ -10,9 +10,7 @@
 pub(crate) mod app_function_agent;
 pub mod app_function_executor;
 pub mod custom_apps_functions;
-/// The production `FunctionProjectContext` an invocation runs over.
-pub mod function_context;
-/// The function seam's query executor (`ctx.query`, `ctx.warehouse`).
-pub mod function_query;
+// The production `FunctionProjectContext` and `FunctionQueryExecutor` are
+// `oxy-server`'s (`surface_contexts::custom_apps`, domain S3-7).
 pub mod function_runtime;
 pub(crate) mod notify_ports;

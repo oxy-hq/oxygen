@@ -18,6 +18,7 @@
 use std::sync::Arc;
 
 use crate::router::{AppState, BackgroundSeam, FleetJobSeam, TaskSeam};
+use crate::surface_contexts::custom_apps::DataPlaneQueryExecutor;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::any;
@@ -32,7 +33,6 @@ use oxy_api_custom_apps::custom_apps_sandboxes::{
 };
 use oxy_api_custom_apps::custom_apps_usage_backfill::{self, USAGE_BACKFILL_KIND};
 use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
-use oxy_api_custom_apps::function_query::DataPlaneQueryExecutor;
 use oxy_api_custom_apps::oltp_changes::relay as oltp_changes_relay;
 use oxy_api_custom_apps::oltp_changes::relay::sweep as oltp_changes_sweep;
 use oxy_api_custom_apps::serve as custom_apps_serve;

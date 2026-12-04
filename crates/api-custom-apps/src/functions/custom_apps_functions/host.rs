@@ -57,6 +57,7 @@ mod outbox;
 pub mod platform_facts;
 mod provider_fetch;
 mod publish_params;
+mod rollup_source;
 mod semantic_op;
 mod table_ops;
 mod tx_ops;
@@ -1895,7 +1896,7 @@ async fn read_rollup(
         sentry::Hub::run(hub, || {
             agentic_connector::rollup::execute_preagg_sql(
                 &read_sql,
-                oxy_workspace_runtime::preagg_context::rollup_source(&src),
+                rollup_source::rollup_source(&src),
             )
         })
     })

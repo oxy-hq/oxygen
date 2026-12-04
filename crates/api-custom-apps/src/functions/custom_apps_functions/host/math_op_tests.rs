@@ -41,6 +41,19 @@ impl FunctionProjectContext for Recorder {
         unreachable!("ctx.math reads no workspace config")
     }
 
+    fn preagg_context(
+        &self,
+        _cache: Option<
+            std::sync::Arc<
+                std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>,
+            >,
+        >,
+        _renewal_threshold_secs: Option<u64>,
+        _freshness: oxy_airlayer_compat::query::rollup_freshness::RollupFreshness,
+    ) -> Option<oxy_airlayer_compat::query::compile::PreaggContext> {
+        unreachable!("ctx.math compiles no semantic query")
+    }
+
     async fn build_connector_for(
         &self,
         _db_name: &str,

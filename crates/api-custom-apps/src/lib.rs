@@ -95,10 +95,7 @@ pub use environments::{
 };
 pub use events::{app_events, webhooks};
 pub(crate) use functions::app_function_agent;
-pub use functions::{
-    app_function_executor, custom_apps_functions, function_context, function_query,
-    function_runtime,
-};
+pub use functions::{app_function_executor, custom_apps_functions, function_runtime};
 pub use oltp::{custom_apps_migrations, oltp_changes};
 pub use publish::custom_apps_agent_built;
 pub(crate) use publish::custom_apps_publish_audit;

@@ -18,7 +18,7 @@
 //! gate, shared with the semantic boundary the metric-tree twins
 //! and `oxy-api-world-model`'s customer-app twins go through. The same SQL
 //! path behind `ctx.warehouse` / `ctx.semantic` in a Function is
-//! `oxy-api-custom-apps`' `function_query::DataPlaneQueryExecutor`, which
+//! `oxy-server`'s `surface_contexts::custom_apps::DataPlaneQueryExecutor`, which
 //! stayed with the functions when this crate was cut out (domain CA3); the two
 //! share the read-only gate (`oxy_custom_apps::read_only_sql`).
 //!

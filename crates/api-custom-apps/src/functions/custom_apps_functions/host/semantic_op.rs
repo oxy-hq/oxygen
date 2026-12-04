@@ -93,15 +93,13 @@ impl ProjectFunctionHost {
     /// publishes no global value — the same key the rebuild cycle reads.
     fn rollup_context(&self) -> Option<PreaggContext> {
         let cm = self.proj_ctx.workspace();
-        let workspace_id = self.proj_ctx.workspace().workspace_id();
         let renewal_threshold_secs = self.preagg.renewal_threshold_secs_or(cm);
-        oxy_workspace_runtime::preagg_context::preagg_context(
-            workspace_id,
+        self.proj_ctx.preagg_context(
             self.preagg.cache.clone(),
             Some(renewal_threshold_secs),
             // A read surface: `ctx.semantic` renders a number for a bundle to
             // display, and the badge says which tier answered.
-            oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
+            oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
         )
     }
 

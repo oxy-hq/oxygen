@@ -32,7 +32,6 @@ oxy-decision-wire = { workspace = true }   # the decision module's columnar wire
 # into the example-apps seam (`DemoSeedFacts`), and the seed itself and the
 # router helpers its tests drive are oxy-server's (a dev-dependency, below).
 # What oxy-app's prelude used to hand on, imported from the crates that own it:
-oxy-workspace-runtime = { workspace = true } # the semantic boundary, gates, metric-tree executor, queued runs
 oxy-previews = { workspace = true }          # the preview run queue, namespace and sources
 oxy-app-core = { workspace = true }       # AppState, the agent-token body, the function seam traits
 oxy-notifications = { workspace = true }  # ctx.notify, the kind catalogue, home widgets, an app's audience (domain S2)
@@ -140,6 +139,10 @@ oxy-git = { workspace = true } # GitHubAppAuth
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests drive real workspace contexts (`OxyProjectContext`, the gates) and
+# the server's function seams over them; the crate itself names none since
+# domain S3-7 (CA-c).
+oxy-workspace-runtime = { workspace = true }
 # The tests build workspace managers (`oxy::adapters::workspace`); src names no `oxy` (domain S7-2).
 oxy = { workspace = true }
 # The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state

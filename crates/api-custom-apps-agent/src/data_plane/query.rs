@@ -381,7 +381,7 @@ async fn run_sql_query(
 
 // The read-only gate and the outer-LIMIT wrap are `oxy_custom_apps::read_only_sql`
 // (domain CA3), shared with the function seam's `ctx.query`
-// (`oxy_api_custom_apps::function_query`), so the two call sites cannot drift.
+// (`oxy_server::surface_contexts::custom_apps`), so the two call sites cannot drift.
 
 // ── Reshape helper ────────────────────────────────────────────────────────────
 

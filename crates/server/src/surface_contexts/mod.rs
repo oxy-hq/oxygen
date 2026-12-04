@@ -8,6 +8,7 @@
 //! only the composition root can implement one over the other.
 
 pub mod build_checks;
+pub mod custom_apps;
 pub mod documents;
 pub mod eval;
 pub mod experiment;

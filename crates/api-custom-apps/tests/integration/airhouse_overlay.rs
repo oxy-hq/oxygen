@@ -82,6 +82,24 @@ impl FunctionProjectContext for Lake {
         OxyProjectContext::workspace_manager(&self.inner)
     }
 
+    fn preagg_context(
+        &self,
+        cache: Option<
+            std::sync::Arc<
+                std::sync::RwLock<oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache>,
+            >,
+        >,
+        renewal_threshold_secs: Option<u64>,
+        freshness: oxy_airlayer_compat::query::rollup_freshness::RollupFreshness,
+    ) -> Option<oxy_airlayer_compat::query::compile::PreaggContext> {
+        oxy_workspace_runtime::preagg_context::preagg_context(
+            OxyProjectContext::workspace_manager(&self.inner).workspace_id(),
+            cache,
+            renewal_threshold_secs,
+            freshness,
+        )
+    }
+
     async fn build_connector_for(
         &self,
         db_name: &str,

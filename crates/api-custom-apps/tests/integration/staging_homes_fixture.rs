@@ -21,9 +21,9 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
-use oxy_api_custom_apps::function_context::OxyFunctionContext;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_config::workspace_origin::OnMissing;
+use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use uuid::Uuid;
 

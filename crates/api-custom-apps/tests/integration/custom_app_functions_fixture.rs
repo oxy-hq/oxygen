@@ -535,7 +535,7 @@ pub(crate) fn usage_sink() -> std::sync::Arc<dyn oxy_custom_apps::usage_airhouse
 pub(crate) fn query_executor()
 -> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor> {
     std::sync::Arc::new(
-        oxy_api_custom_apps::function_query::DataPlaneQueryExecutor::new(
+        oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor::new(
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                     compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
