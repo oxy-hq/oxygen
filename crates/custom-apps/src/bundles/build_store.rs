@@ -6,7 +6,7 @@
 //!
 //! - **S3** (cloud / configured): the single source of truth — oxy holds no
 //!   local copy. The serve path reads objects back through an in-memory
-//!   cache ([`crate::bundle_cache`]).
+//!   cache (`oxy-api-custom-apps`' `serve::bundle_cache` since domain CA11).
 //! - **Filesystem** (local dev, no bucket): files land under
 //!   `<OXY_STATE_DIR>/customer-apps/<app_id>/builds/<build_id>/` so an
 //!   engineer can `oxy serve` + `oxyc publish` locally without MinIO/S3.
