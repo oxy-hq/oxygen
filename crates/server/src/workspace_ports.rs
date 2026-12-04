@@ -30,13 +30,14 @@ pub fn read_only_workspace_opener() -> Arc<oxy::adapters::workspace::OxyWorkspac
     Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener)
 }
 
-/// The local-directory DuckDB pool, over `oxy`'s process-wide one.
+/// The local-directory DuckDB pool, over the process-wide one in
+/// `agentic_connector::local_duckdb_pool`.
 pub fn local_duckdb() -> &'static OxyLocalDuckDb {
     &OxyLocalDuckDb
 }
 
 /// [`agentic_connector::LocalDuckDb`] over
-/// `oxy::connector::checkout_local_connection`: the files of a directory are
+/// `agentic_connector::local_duckdb_pool::checkout_local_connection`: the files of a directory are
 /// loaded once per process, and every checkout after the first is a clone of
 /// that database.
 pub struct OxyLocalDuckDb;
@@ -46,7 +47,8 @@ impl agentic_connector::LocalDuckDb for OxyLocalDuckDb {
         &self,
         file_search_path: &str,
     ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, oxy_shared::errors::OxyError> {
-        let conn = oxy::connector::checkout_local_connection(file_search_path)?;
+        let conn =
+            agentic_connector::local_duckdb_pool::checkout_local_connection(file_search_path)?;
         Ok(Arc::new(agentic_connector::DuckDbConnector::new(conn)))
     }
 }

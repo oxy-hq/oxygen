@@ -347,7 +347,7 @@ pub struct DuckDbS3Table {
 /// whole objects.
 ///
 /// Pure, so it lives beside [`DuckDbS3Mirror`] (moved from
-/// `oxy::connector::duckdb` in depth G5b); `oxy` re-exports it there.
+/// `oxy::connector::duckdb` in depth G5b).
 pub fn build_s3_mirror_sql(mirror: &DuckDbS3Mirror) -> Vec<String> {
     // `httpfs` + the secret come from `crate::duckdb_s3`, shared with the
     // pre-aggregation read path. The endpoint handling in particular (DuckDB
@@ -520,3 +520,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "duckdb_s3_mirror_tests.rs"]
+mod s3_mirror_tests;

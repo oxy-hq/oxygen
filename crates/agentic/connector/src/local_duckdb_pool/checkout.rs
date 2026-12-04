@@ -4,11 +4,9 @@ use std::path::{Path, PathBuf};
 use duckdb::Connection;
 use slugify::slugify;
 
-use super::duckdb_pool::{PoolKey, PoolTarget, pool};
-use crate::connector::constants::{
-    CREATE_CONN, CREATE_TEMP_TABLE, SET_FILE_SEARCH_PATH, SET_TEMP_DIRECTORY,
-};
-use crate::connector::utils::connector_internal_error;
+use super::constants::{CREATE_CONN, CREATE_TEMP_TABLE, SET_FILE_SEARCH_PATH, SET_TEMP_DIRECTORY};
+use super::pool::{PoolKey, PoolTarget, pool};
+use super::utils::connector_internal_error;
 use oxy_shared::errors::OxyError;
 
 /// Check out (initialising on first use) the pooled in-memory database for a
@@ -667,132 +665,5 @@ mod tests {
         // Once the waiter is gone the entry is collectable again.
         release_local_connection(tmp.path());
         assert!(!pool().holds_init_lock(&target));
-    }
-
-    use oxy_config::model::{DuckDbS3Mirror, DuckDbS3Table, build_s3_mirror_sql};
-
-    #[test]
-    fn s3_mirror_local_mode_builds_httpfs_secret_and_views() {
-        let mirror = DuckDbS3Mirror {
-            bucket: "my-bucket".into(),
-            region: Some("us-west-2".into()),
-            endpoint_url: None,
-            tables: vec![
-                DuckDbS3Table {
-                    table: "orders".into(),
-                    key: "ws/duckdb/orders.parquet".into(),
-                    format: "parquet".into(),
-                },
-                DuckDbS3Table {
-                    table: "events".into(),
-                    key: "ws/duckdb/events.csv".into(),
-                    format: "csv".into(),
-                },
-            ],
-            attach_key: None,
-        };
-        let sql = build_s3_mirror_sql(&mirror);
-        assert!(sql.contains(&"INSTALL httpfs".to_string()));
-        assert!(sql.contains(&"LOAD httpfs".to_string()));
-        assert!(
-            sql.iter()
-                .any(|s| s.contains("CREATE OR REPLACE SECRET duckdb_mirror_s3")
-                    && s.contains("PROVIDER credential_chain")
-                    && s.contains("REGION 'us-west-2'"))
-        );
-        assert!(sql.iter().any(|s| s.contains("CREATE OR REPLACE VIEW")
-            && s.contains("orders")
-            && s.contains("read_parquet('s3://my-bucket/ws/duckdb/orders.parquet')")));
-        assert!(sql.iter().any(|s| s.contains("CREATE OR REPLACE VIEW")
-            && s.contains("events")
-            && s.contains("read_csv_auto('s3://my-bucket/ws/duckdb/events.csv')")));
-        // Filename-qualified views so the semantic model's `FROM orders.parquet`
-        // / `FROM events.csv` (which DuckDB parses as schema.table) resolve to the
-        // mirrored data — local mode gets this from file_search_path; the fleet
-        // can't, so register `"<stem>"."<ext>"` explicitly.
-        assert!(
-            sql.iter()
-                .any(|s| s == "CREATE SCHEMA IF NOT EXISTS \"orders\""),
-            "missing schema for orders: {sql:?}"
-        );
-        assert!(
-            sql.iter().any(
-                |s| s.contains("CREATE OR REPLACE VIEW \"orders\".\"parquet\"")
-                    && s.contains("read_parquet('s3://my-bucket/ws/duckdb/orders.parquet')")
-            ),
-            "missing filename-qualified view for orders.parquet: {sql:?}"
-        );
-        assert!(
-            sql.iter()
-                .any(|s| s == "CREATE SCHEMA IF NOT EXISTS \"events\""),
-            "missing schema for events: {sql:?}"
-        );
-        assert!(
-            sql.iter()
-                .any(|s| s.contains("CREATE OR REPLACE VIEW \"events\".\"csv\"")
-                    && s.contains("read_csv_auto('s3://my-bucket/ws/duckdb/events.csv')")),
-            "missing filename-qualified view for events.csv: {sql:?}"
-        );
-        // Local mode never attaches a remote database.
-        assert!(!sql.iter().any(|s| s.contains("ATTACH")));
-    }
-
-    #[test]
-    fn s3_mirror_file_mode_attaches_read_only() {
-        let mirror = DuckDbS3Mirror {
-            bucket: "b".into(),
-            region: None,
-            endpoint_url: None,
-            tables: vec![],
-            attach_key: Some("ws/duckdb/data.duckdb".into()),
-        };
-        let sql = build_s3_mirror_sql(&mirror);
-        assert!(
-            sql.iter()
-                .any(|s| s == "ATTACH 's3://b/ws/duckdb/data.duckdb' AS mirror (READ_ONLY)")
-        );
-        assert!(sql.contains(&"USE mirror".to_string()));
-    }
-
-    #[test]
-    fn s3_mirror_custom_endpoint_uses_path_style() {
-        let mirror = DuckDbS3Mirror {
-            bucket: "b".into(),
-            region: Some("us-east-1".into()),
-            endpoint_url: Some("http://localhost:9000".into()),
-            tables: vec![],
-            attach_key: None,
-        };
-        let sql = build_s3_mirror_sql(&mirror);
-        // The ENDPOINT must be host[:port] with NO scheme — DuckDB prepends
-        // http(s):// from USE_SSL. Passing the scheme yields `http://http://…`,
-        // which fails to resolve and silently drops the connector.
-        assert!(
-            sql.iter().any(|s| s.contains("ENDPOINT 'localhost:9000'")
-                && s.contains("URL_STYLE 'path'")
-                && s.contains("USE_SSL false")),
-            "expected scheme-stripped endpoint, got: {sql:?}"
-        );
-        assert!(
-            !sql.iter().any(|s| s.contains("ENDPOINT 'http://")),
-            "endpoint must not carry a scheme: {sql:?}"
-        );
-    }
-
-    #[test]
-    fn s3_mirror_https_endpoint_strips_scheme_and_enables_ssl() {
-        let mirror = DuckDbS3Mirror {
-            bucket: "b".into(),
-            region: Some("us-east-1".into()),
-            endpoint_url: Some("https://minio.example.com/".into()),
-            tables: vec![],
-            attach_key: None,
-        };
-        let sql = build_s3_mirror_sql(&mirror);
-        assert!(
-            sql.iter()
-                .any(|s| s.contains("ENDPOINT 'minio.example.com'") && s.contains("USE_SSL true")),
-            "https endpoint should strip scheme + trailing slash and enable SSL: {sql:?}"
-        );
     }
 }

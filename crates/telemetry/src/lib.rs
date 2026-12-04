@@ -169,6 +169,10 @@ mod sentry_filter_r5_no_log_guard_tests;
 // the data plane. Kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]
 mod sentry_filter_v3b_pins_tests;
+// S7-4b: the local DuckDB pool, out of `oxy::connector` into
+// `agentic_connector::local_duckdb_pool`, stays the data plane.
+#[cfg(test)]
+mod sentry_filter_s7_4b_pins_tests;
 // Domain S3-7 P-1: the preview connector, into `agentic_connector`, where its
 // Sentry Logs are shaped.
 #[cfg(test)]

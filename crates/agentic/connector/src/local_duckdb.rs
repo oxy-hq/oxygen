@@ -3,7 +3,8 @@
 //! A `config.yml` DuckDB database in `Local` mode (a directory of CSV/Parquet
 //! files) is served from one process-wide pool, so the files are loaded once
 //! and every later checkout is a cheap clone of the same database. The pool is
-//! `oxy`'s (`oxy::connector::checkout_local_connection`), and it must stay the
+//! this crate's (`local_duckdb_pool::checkout_local_connection`, out of
+//! `oxy::connector` in domain S7-4b), and it must stay the
 //! one pool in the process: two independent DuckDB handles over the same files
 //! are how the concurrent-init crashes happened. `oxy-workspace-runtime`, which
 //! translates those databases, no longer depends on `oxy`, so it reaches the

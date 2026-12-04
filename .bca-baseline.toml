@@ -7413,13 +7413,13 @@ metric = "wmc"
 value = 71.0
 
 [[entry]]
-path = "crates/core/src/connector/duckdb.rs"
+path = "crates/agentic/connector/src/local_duckdb_pool/checkout.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 911.0
 
 [[entry]]
-path = "crates/core/src/connector/duckdb.rs"
+path = "crates/agentic/connector/src/local_duckdb_pool/checkout.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1241.0

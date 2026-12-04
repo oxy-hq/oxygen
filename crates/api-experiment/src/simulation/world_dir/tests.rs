@@ -290,7 +290,7 @@ fn dropping_a_world_dir_releases_its_pooled_dataset_handle() {
     // that state is `#[cfg(test)]`-private to the `oxy` crate and is not
     // reachable from `oxy-app` without widening `oxy`'s public API for a test.
     // The counting assertions live where the pool does, in
-    // `connector::duckdb::tests::per_run_dataset_dirs_do_not_accumulate_pooled_handles`,
+    // `agentic_connector::local_duckdb_pool::checkout::tests::per_run_dataset_dirs_do_not_accumulate_pooled_handles`,
     // which releases *before* removing the directory — the ordering this drop
     // depends on, since a path that no longer canonicalizes falls back to its
     // raw form and stops matching the key it was checked out under.
@@ -308,8 +308,9 @@ fn dropping_a_world_dir_releases_its_pooled_dataset_handle() {
     }])
     .unwrap();
 
-    let conn = oxy::connector::checkout_local_connection(dataset.to_str().unwrap())
-        .expect("the run's dataset directory must be checkout-able");
+    let conn =
+        agentic_connector::local_duckdb_pool::checkout_local_connection(dataset.to_str().unwrap())
+            .expect("the run's dataset directory must be checkout-able");
     let rows: i64 = conn
         .query_row(&format!("SELECT count(*) FROM {TABLE}"), [], |r| r.get(0))
         .unwrap();

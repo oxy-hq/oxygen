@@ -186,7 +186,7 @@ fn a_composite_over_an_induced_measure_reads_its_input() {
     let probe = induced_probe(dir.path());
 
     let (values, _) = probe.read_levels("sales.date", &probe.executor());
-    oxy::connector::release_local_connection(dir.path().to_path_buf());
+    agentic_connector::local_duckdb_pool::release_local_connection(dir.path().to_path_buf());
 
     assert_eq!(
         values.get("stores.net_sales"),

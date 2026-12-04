@@ -222,8 +222,8 @@ fn normalize_table_name(stem: &str) -> String {
 
 /// Install + load the DuckDB ICU extension on `conn`.
 ///
-/// Mirrors what oxy-core's DuckDB connector does on every connection
-/// (`crates/core/src/connector/duckdb.rs`). ICU registers the
+/// Mirrors what the local DuckDB pool does on every connection
+/// (`local_duckdb_pool/checkout.rs`, out of oxy's connector in domain S7-4b). ICU registers the
 /// timezone-aware date/time function overloads; without it DuckDB's
 /// binder fails to resolve `date_diff`/`date_trunc` calls whose part is a
 /// bare string literal in some bind paths (e.g. a non-aggregated

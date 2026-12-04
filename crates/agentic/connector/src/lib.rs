@@ -21,6 +21,9 @@ pub mod connector;
 pub mod join_keys;
 /// The local-directory DuckDB pool port (depth G5b).
 pub mod local_duckdb;
+/// The pool itself and its checkouts (domain S7-4b, out of `oxy::connector`).
+#[cfg(feature = "duckdb")]
+pub mod local_duckdb_pool;
 /// The connector a workspace preview run sends everything through, and the
 /// ports and values it runs on (domain S3-7: out of the workspace runtime,
 /// whose pool-backed `AirhouseBackend` stays there).

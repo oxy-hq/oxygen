@@ -303,7 +303,8 @@ impl SemanticProbe for FitProbe {
 /// fitter would report a confidently converging estimate of a world that
 /// stopped moving.
 fn run_local_duckdb(dataset_dir: &str, sql: &str) -> Result<Vec<Map<String, Value>>, String> {
-    let conn = oxy::connector::checkout_local_connection(dataset_dir).map_err(|e| e.to_string())?;
+    let conn = agentic_connector::local_duckdb_pool::checkout_local_connection(dataset_dir)
+        .map_err(|e| e.to_string())?;
     let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
     let mut rows = stmt.query([]).map_err(|e| e.to_string())?;
 

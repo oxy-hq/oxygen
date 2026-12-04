@@ -52,9 +52,7 @@ chrono-english = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
 csv = { workspace = true }
 dirs = { workspace = true }
-duckdb = { workspace = true }
 entity = { workspace = true }
-oxy-duckdb-limits = { workspace = true }
 oxy-compile = { workspace = true }
 lru = { workspace = true }
 # The concrete LLM provider crates (anthropic/gemini/ollama/openai) are no longer
@@ -93,7 +91,6 @@ serde = { workspace = true }
 serde_arrow = { workspace = true, features = ["arrow-58"] }
 serde_json = { workspace = true }
 serde_urlencoded = { workspace = true }
-slugify = { workspace = true }
 tokio = { workspace = true }
 tokio-stream = { workspace = true }
 tower = { workspace = true }

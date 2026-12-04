@@ -2,7 +2,6 @@
 
 pub mod adapters;
 pub mod config;
-pub mod connector;
 pub mod constants;
 pub mod semantic;
 /// `StyledText`, the CLI output styling, lives in `oxy-shared` so a crate can

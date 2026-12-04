@@ -100,7 +100,7 @@ impl WorldDir {
 /// release would silently do nothing.
 impl Drop for WorldDir {
     fn drop(&mut self) {
-        oxy::connector::release_local_connection(self.dataset_dir());
+        agentic_connector::local_duckdb_pool::release_local_connection(self.dataset_dir());
     }
 }
 

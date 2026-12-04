@@ -50,8 +50,8 @@ use std::time::SystemTime;
 
 use duckdb::Connection;
 
-use crate::connector::constants::CREATE_CONN;
-use crate::connector::utils::connector_internal_error;
+use super::constants::CREATE_CONN;
+use super::utils::connector_internal_error;
 use oxy_shared::errors::OxyError;
 
 /// What kind of DuckDB target the pooled handle wraps. There is at most one
