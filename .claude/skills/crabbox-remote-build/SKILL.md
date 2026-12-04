@@ -175,6 +175,8 @@ Crabbox's generic `crabbox` skill and `crabbox init` assume a coordinator that c
 | `history` and `logs` without `--source local`; `results`, `events`, `attach`, `usage --scope org` | Need a coordinator that creates the boxes. Ours only records them |
 | `--fresh-pr`, `--apply-local-patch`, `actions hydrate`, `--github-runner` | Need GitHub access the box does not have |
 | `--allow-env`, `--env-from-profile`, `--env-helper` with anything secret | No credential goes to the box |
+| `crabbox cache stats`, `cache warm`, `cache purge` | In 0.84.0 they connect to the box's public address, not the private network: on 2026-12-04 they waited 68 s and failed, even from the laptop that had just leased the box. With `--reclaim` they first move the lease's claim to the current checkout. Nothing on a box needs them ("Known limits") |
+| `--cache-volume`, `cache.volumes` | The AWS provider has no cache volumes: nothing but the S3 build cache outlives a box |
 | desktop, `vnc`, `screenshot`, `job run`, `--profile` | Not set up here |
 
 ## The coordinator
@@ -190,6 +192,7 @@ Optional, and nothing in this skill depends on it. An engineer who ran `scripts/
 - Every sync is a full pass over the tree, changed or not (20 to 27 s), and the first one takes about a minute.
 - The web bundle is rebuilt on every `up.sh` (20 s), so `crates/server`, which embeds it, always recompiles.
 - The build directory is on the instance's local disk and does not survive a reboot or a stop.
+- Crabbox's cache controls save no time here (`cache:` in `.crabbox.yaml`). Measured 2026-12-04 on an m9gd.2xlarge: `pnpm install` 3.4 s on a new box, 0.3 s on a later run, 1.4 s from the store alone; the Postgres image pull 4.1 s, in the background. pnpm keeps its store (1.1 GB) in `/work/oxygen-internal/.pnpm-store` on the local disk, which the sync leaves alone. Do not move it to Crabbox's `/var/cache/crabbox/pnpm`: that is on the root volume, where an install from the store took 19 s with a cold page cache, against 2.0 s.
 - The box has 16 vCPUs since 2026-12-03. A 16 vCPU box shortened a cold build by only about a minute and a half, but the box `rjust` shares is CPU-bound by its queue, not by one build: with 4 to 5 agents, builds waited 2 to 8.5 minutes for one of an 8 vCPU box's 2 slots. It halves how many boxes fit in the quota.
 - Spot boxes were reclaimed after 25 minutes in testing, so the config uses on-demand.
 - A lease can take 20 minutes, not 2. On 2026-12-03 two leases in a row of one slug, each started right after `down.sh` of the slug's previous box, waited for a first box that never opened SSH (22 and 2222 closed) before Crabbox retried with a new one: warmup 1,304 s and 1,284 s, against 100 s for that slug's first lease that day. The cause was not found; a stale private-network node still holding `crabbox-<slug>` is a guess. The rest of that `up.sh` took 274 s: prepare 41 s, sync 52 s, cache restore 71 s in the background, `pnpm install` 4 s, web build 16 s, cargo 118 s (`Cargo.lock` ahead of the cache), app start and seed 3 s.

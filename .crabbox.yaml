@@ -40,6 +40,26 @@ sync:
     # crates/server/dist is a tracked symlink to web-app/dist (include_dir! in crates/server reads it).
     # Crabbox's built-in excludes include `dist`, which drops the symlink, so re-include it.
     - "!crates/server/dist"
+# Crabbox's cache controls (https://crabbox.sh/features/cache.html). These keys only choose what
+# `crabbox cache stats` and `crabbox cache purge` cover, and say here what a box holds. The commands are
+# not part of the flow: in 0.84.0 they connect to the box's public address, not the private network
+# below, and on 2026-12-04 they failed after 68 s even from the laptop that had just leased the box
+# (the skill, "Crabbox's own commands").
+# maxGB and purgeOnRelease are left out: Crabbox reads them and enforces neither.
+cache:
+  # false: pnpm's store is not at Crabbox's /var/cache/crabbox/pnpm, which is on the root volume. pnpm
+  # keeps it beside the build, in /work/oxygen-internal/.pnpm-store on the local disk, and reflinks it
+  # into node_modules. Measured 2026-12-04 with the page cache dropped: an install from the store took
+  # 2.0 s there and 19 s from the root volume. A new box downloads the whole store in 3.4 s.
+  pnpm: false
+  # false: the only npm call on a box is setup-box.sh's corepack install, as root
+  npm: false
+  # false: sync.gitSeed is false, so the box keeps no shared git objects
+  git: false
+  # true: Docker's layer store holds the Postgres image run-app.sh starts (426 MB, pulled in 4 s)
+  docker: true
+  # The AWS provider has no cache volumes, so none of this outlives a box. The S3 build cache does.
+  volumes: []
 env:
   allow:
     - CI
