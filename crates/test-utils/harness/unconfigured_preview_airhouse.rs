@@ -9,10 +9,11 @@
 
 use std::sync::Arc;
 
-use oxy_workspace_runtime::preview_airhouse::{
-    AirhouseBackend, PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts,
-    PreviewSchemaError, PreviewSchemas, SandboxRefusal, Writers,
+use agentic_connector::preview_airhouse::{
+    PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemaError,
+    PreviewSchemas, SandboxRefusal, Writers,
 };
+use oxy_workspace_runtime::preview_airhouse::AirhouseBackend;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

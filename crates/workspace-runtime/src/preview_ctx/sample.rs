@@ -32,7 +32,7 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
 use super::{PreviewError, PreviewPlatformContext};
-use crate::preview_airhouse::{PreviewAirhousePorts, SandboxRefusal};
+use agentic_connector::preview_airhouse::{PreviewAirhousePorts, SandboxRefusal};
 
 /// The preview run kind a sample's platform is built for, the one the queue
 /// seeds the run with (`agentic_runtime::preview_sample`, which

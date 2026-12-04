@@ -5,13 +5,14 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use agentic_connector::{ConnectorError, DatabaseConnector, ExecutionResult};
+use crate::{ConnectorError, DatabaseConnector, ExecutionResult};
+use agentic_core::hub_task::bind_current_hub;
 use agentic_core::result::TypedRowStream;
-use airhouse::preview_sql::{
+use futures::StreamExt;
+use oxy_sql_rules::preview_sql::{
     PreviewNamespace, Refused, RewriteOptions, ShadowMap, StatementRole, Verified, overlay_reads,
     verify_statements,
 };
-use futures::StreamExt;
 
 use super::backend::{Lease, Scope, Use};
 
@@ -296,12 +297,16 @@ impl Drop for Session {
         };
         // The caller gave up inside a transaction. The lease goes with the
         // rollback, so nobody is handed the connection mid-transaction; with
-        // no runtime to roll back on the connection is poisoned instead.
+        // no runtime to roll back on the connection is poisoned instead. The
+        // rollback carries the abandoning task's Sentry hub, so a custom app's
+        // run keeps its tag on anything the rollback reports.
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             lease.poison();
             return;
         };
-        runtime.spawn(async move { roll_back(&mut lease, "an abandoned batch").await });
+        runtime.spawn(bind_current_hub(async move {
+            roll_back(&mut lease, "an abandoned batch").await
+        }));
     }
 }
 

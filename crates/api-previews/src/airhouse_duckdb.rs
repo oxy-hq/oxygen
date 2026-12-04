@@ -1,6 +1,6 @@
 //! **Test stand-in; never wired into the server.** In-process DuckDB standing
 //! in for the workspace's Airhouse behind every preview port at once
-//! (`oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts`): the
+//! (`agentic_connector::preview_airhouse::PreviewAirhousePorts`): the
 //! batches a preview run sends, the schemas its registry creates
 //! ([`oxy_previews::ddl_duckdb::DuckDbPreviewDdl`], the same fixed statements
 //! production sends, through the same registry call as
@@ -24,15 +24,15 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use agentic_connector::preview_airhouse::{
+    Lease, PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemas,
+    SandboxRefusal, Scope, Use, Writers,
+};
 use agentic_connector::{ConnectorError, DatabaseConnector, DuckDbConnector};
 use agentic_runtime::preview_sample::SandboxSource;
 use airhouse::preview_sql::PreviewNamespace;
 use async_trait::async_trait;
 use oxy_previews::ddl_duckdb::DuckDbPreviewDdl;
-use oxy_workspace_runtime::preview_airhouse::{
-    Lease, PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemas,
-    SandboxRefusal, Scope, Use, Writers,
-};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

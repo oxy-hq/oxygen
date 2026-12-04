@@ -50,7 +50,7 @@ use oxy_commands::drivers::drive_policy;
 /// one place a production preview run gets its Airhouse, and a recovery entry
 /// point that is not handed it does not compile.
 pub(crate) fn preview_airhouse()
--> std::sync::Arc<dyn oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts> {
+-> std::sync::Arc<dyn agentic_connector::preview_airhouse::PreviewAirhousePorts> {
     oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared()
 }
 

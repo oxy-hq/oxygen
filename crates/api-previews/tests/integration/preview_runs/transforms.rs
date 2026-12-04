@@ -6,6 +6,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use axum::http::StatusCode;
@@ -14,7 +15,6 @@ use oxy_api_previews::analyze::{PREVIEW_ANALYZE_KIND, PreviewAnalyzeExecutor};
 use oxy_api_previews::compare::{PREVIEW_COMPARE_KIND, PreviewCompareExecutor};
 use oxy_api_previews::preview_runtime::PreviewRunResolver;
 use oxy_previews::namespace::preview_key;
-use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 

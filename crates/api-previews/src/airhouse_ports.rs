@@ -1,5 +1,5 @@
 //! The workspace's own Airhouse behind the preview Airhouse port
-//! (`oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts`):
+//! (`agentic_connector::preview_airhouse::PreviewAirhousePorts`):
 //! preview credentials from the token broker, schemas registered and then
 //! created on a system Writer (`oxy_previews::{registry, ddl_airhouse}`), and
 //! a registered sandbox checked by the previews sources guard.
@@ -16,6 +16,10 @@
 
 use std::sync::Arc;
 
+use agentic_connector::preview_airhouse::{
+    PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemaError,
+    PreviewSchemas, SandboxRefusal, Writers,
+};
 use agentic_runtime::preview_sample::SandboxSource;
 use airhouse::BrokerError;
 use airhouse::preview_sql::PreviewNamespace;
@@ -24,10 +28,7 @@ use oxy_previews::ddl::SchemaCreator;
 use oxy_previews::ddl_airhouse::AirhousePreviewDdl;
 use oxy_previews::registry::{self, RegistryError};
 use oxy_previews::sources::SourceRequestError;
-use oxy_workspace_runtime::preview_airhouse::{
-    AirhouseBackend, PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts,
-    PreviewSchemaError, PreviewSchemas, SandboxRefusal, Writers,
-};
+use oxy_workspace_runtime::preview_airhouse::AirhouseBackend;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

@@ -63,7 +63,7 @@ use super::airhouse_batches::{Batches, Planned};
 use super::airhouse_copies::{copy_plans, missing_copies};
 
 type Live = (String, String);
-use crate::preview_airhouse::{
+use agentic_connector::preview_airhouse::{
     PreviewAirhousePorts, PreviewSchemaError, PreviewSchemas, Writers, connector_on,
 };
 

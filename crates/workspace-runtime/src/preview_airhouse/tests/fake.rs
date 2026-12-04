@@ -11,7 +11,7 @@ use agentic_core::result::TypedRowStream;
 use async_trait::async_trait;
 use tokio::sync::OwnedMutexGuard;
 
-use super::super::{Hold, Lease, PreviewAirhouseBackend, Scope, Use};
+use agentic_connector::preview_airhouse::{Hold, Lease, PreviewAirhouseBackend, Scope, Use};
 
 /// What reached the fake Airhouse.
 #[derive(Default)]

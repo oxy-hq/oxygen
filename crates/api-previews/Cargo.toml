@@ -33,7 +33,7 @@ entity = { workspace = true }
 airhouse = { workspace = true, features = ["admin", "preview-sql"] }
 agentic-airway = { workspace = true }
 agentic-automation = { workspace = true }
-agentic-connector = { workspace = true }
+agentic-connector = { workspace = true, features = ["preview-airhouse"] } # the preview connector, its ports and values (domain S3-7)
 agentic-core = { workspace = true }
 # The airway driver port the Airway sample starts on and the platform and
 # resolver traits (depth agentic-4 B4; no agentic-pipeline).

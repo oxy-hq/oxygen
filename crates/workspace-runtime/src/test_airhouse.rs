@@ -22,7 +22,7 @@ use oxy_previews::sources::{SourceRequestError, check_sandbox};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use crate::preview_airhouse::{
+use agentic_connector::preview_airhouse::{
     Lease, PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemaError,
     PreviewSchemas, SandboxRefusal, Scope, Use, Writers,
 };

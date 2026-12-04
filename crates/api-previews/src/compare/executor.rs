@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{PREVIEW_COMPARE_KIND, compare, enqueue};
 use crate::airhouse_ports::WorkspaceAirhouse;
-use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
+use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 
 /// Runs a `preview_compare` task. Registered in
 /// `drivers::recovery::build_custom_task_registry`.

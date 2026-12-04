@@ -21,7 +21,7 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
 use super::airhouse_writes::PreviewAirhouse;
 use super::workspace::AIRHOUSE_TOO_OLD;
-use crate::preview_airhouse::{PipelineWriter, PreviewSchemaError};
+use agentic_connector::preview_airhouse::{PipelineWriter, PreviewSchemaError};
 
 impl PreviewAirhouse {
     /// An Airway sample's destination for `dataset` (module doc). `Err` says

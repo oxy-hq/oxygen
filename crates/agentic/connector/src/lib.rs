@@ -21,6 +21,11 @@ pub mod connector;
 pub mod join_keys;
 /// The local-directory DuckDB pool port (depth G5b).
 pub mod local_duckdb;
+/// The connector a workspace preview run sends everything through, and the
+/// ports and values it runs on (domain S3-7: out of the workspace runtime,
+/// whose pool-backed `AirhouseBackend` stays there).
+#[cfg(feature = "preview-airhouse")]
+pub mod preview_airhouse;
 /// The read/write statement classifier the write hold and the custom-app
 /// destination policies share (domain S3-7: out of the workspace runtime).
 #[cfg(feature = "write-hold")]

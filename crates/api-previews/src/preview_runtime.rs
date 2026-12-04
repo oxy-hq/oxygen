@@ -27,7 +27,7 @@ use agentic_runtime::platform::{PlatformContext, RunPlatformResolver};
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
-use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
+use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 use oxy_workspace_runtime::preview_ctx::PreviewPlatformContext;
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 

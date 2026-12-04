@@ -11,7 +11,8 @@ use airhouse::preview_sql::{PreviewNamespace, RewriteOptions, ShadowMap, ShadowS
 use futures::StreamExt;
 use uuid::Uuid;
 
-use super::{AirhouseBackend, PreviewAirhouseConnector, Scope, Use};
+use super::AirhouseBackend;
+use agentic_connector::preview_airhouse::{PreviewAirhouseConnector, Scope, Use};
 use fake::FakeAirhouse;
 use oxy_previews::ddl::{Ddl, PreviewDdlError, Relation, RelationKind};
 use oxy_previews::ddl_airhouse::system_ddl;
@@ -48,7 +49,7 @@ fn over(
         ns(),
         Arc::new(RwLock::new(shadow)),
         opts,
-        Arc::clone(fake) as Arc<dyn super::PreviewAirhouseBackend>,
+        Arc::clone(fake) as Arc<dyn agentic_connector::preview_airhouse::PreviewAirhouseBackend>,
     )
 }
 
@@ -241,7 +242,7 @@ async fn reads_get_the_overlay() {
         ns(),
         Arc::clone(&shadow),
         opts(),
-        Arc::clone(&fake) as Arc<dyn super::PreviewAirhouseBackend>,
+        Arc::clone(&fake) as Arc<dyn agentic_connector::preview_airhouse::PreviewAirhouseBackend>,
     );
     let sql = "SELECT * FROM toast_pos.orders JOIN toast_pos.items USING (id)";
     conn.execute_query(sql, 10).await.unwrap();
@@ -377,7 +378,7 @@ fn every_trait_method_is_stated() {
     .expect("agentic-core source is readable from the workspace");
     let trait_fns = fns_in(&trait_src, "pub trait DatabaseConnector");
     let impl_fns = fns_in(
-        include_str!("../preview_airhouse.rs"),
+        include_str!("../../../agentic/connector/src/preview_airhouse.rs"),
         "impl DatabaseConnector for PreviewAirhouseConnector",
     );
     assert!(trait_fns.len() >= 9, "too few trait methods: {trait_fns:?}");

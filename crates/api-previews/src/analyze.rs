@@ -77,7 +77,7 @@ use agentic_airway::DestinationSpec;
 use evaluate::{LiveRead, Prepared};
 
 use crate::airhouse_ports::WorkspaceAirhouse;
-use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
+use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 
 pub use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
 

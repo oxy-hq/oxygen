@@ -76,8 +76,8 @@ use oxy_config::workspace_source::{
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
-use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::project_ctx::OxyProjectContext;
+use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 pub(crate) use airhouse_writes::PreviewAirhouse;
 pub(crate) use sample::SampleSide;
 // The sample run kind, for the platform's tests

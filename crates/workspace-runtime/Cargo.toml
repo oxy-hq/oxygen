@@ -20,8 +20,9 @@ edition.workspace = true
 # metric-tree runner serves a rollup through (`preagg_context::rollup_source`;
 # out of agentic-semantic in domain R6).
 # `write-hold` and `json-rows` (domain S3-7): the write hold, its classifier
-# and the JSON row sinks, down in agentic-connector.
-agentic-connector = { workspace = true, features = ["airhouse", "duckdb", "write-hold", "json-rows"] }
+# and the JSON row sinks, down in agentic-connector. `preview-airhouse`: the
+# preview connector, its ports and values.
+agentic-connector = { workspace = true, features = ["airhouse", "duckdb", "write-hold", "json-rows", "preview-airhouse"] }
 # Also `project_ctx`'s `ResolvedModelInfo`, `LlmVendor` and `ModelResolver`
 # (`agentic_core::llm`, the LLM contract since domain R4): the project model it
 # resolves for the agents. It takes no `agentic-llm`, the providers.

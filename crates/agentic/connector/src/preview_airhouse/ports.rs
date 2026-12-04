@@ -16,9 +16,9 @@
 
 use std::sync::Arc;
 
-use agentic_runtime::preview_sample::SandboxSource;
-use airhouse::preview_sql::{PreviewNamespace, Refused};
+use agentic_core::preview_sample::SandboxSource;
 use async_trait::async_trait;
+use oxy_sql_rules::preview_sql::{PreviewNamespace, Refused};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

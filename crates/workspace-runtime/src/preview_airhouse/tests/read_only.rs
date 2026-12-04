@@ -8,10 +8,10 @@ use agentic_connector::DatabaseConnector;
 use airhouse::UserRole;
 use airhouse::preview_sql::RewriteOptions;
 
-use super::super::backend::{Endpoint, Mint, credential_for};
+use super::super::{Endpoint, Mint, credential_for};
 use super::fake::{FakeAirhouse, WITHHELD};
 use super::{connector, opts, over, p, q, shadowing};
-use crate::preview_airhouse::{Scope, Use};
+use agentic_connector::preview_airhouse::{Scope, Use};
 
 const READ: &str = "SELECT * FROM toast_pos.orders";
 

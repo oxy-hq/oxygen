@@ -18,9 +18,9 @@ use serde_json::json;
 use super::super::PreviewPlatformContext;
 use super::super::airhouse_writes::Step;
 use super::fixture::{RUN, offline_ctx, row, seed_revision, seed_workspace};
-use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::test_airhouse::{READ_ONLY_WITHHELD, TestAirhouse};
 use crate::test_support::{SKIP_MSG, test_db};
+use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 
 /// One of each kind react may be handed in a dry run, on discard ports: a
 /// statement that is sent fails to connect, one that is held never tries.

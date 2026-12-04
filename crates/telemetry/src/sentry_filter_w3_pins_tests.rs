@@ -3,6 +3,11 @@
 //! (2026-11-22); the double and the production port went on up to
 //! `oxy-api-previews` in depth E4 (2026-11-29). Beside `sentry_filter.rs` rather than inside it: that file is
 //! over its size budget, and these tests read only its public API.
+//!
+//! Domain S3-7 (P-1) moved the connector, its `batch` and `ports` and the
+//! backend's values on into `agentic_connector::preview_airhouse`, where
+//! they are the data plane; `sentry_filter_s3_p1_pins_tests` pins the new
+//! paths. The pins below keep the paths this file named as they classified.
 
 use tracing::Level;
 

@@ -13,12 +13,12 @@ use serde_json::json;
 
 use super::fixture::{clickhouse_and_airhouse, row, seed_revision, seed_workspace};
 use super::*;
-use crate::preview_airhouse::{
+use crate::test_airhouse::TestAirhouse;
+use crate::test_support::{SKIP_MSG, test_db};
+use agentic_connector::preview_airhouse::{
     PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemas, SandboxRefusal,
     Writers,
 };
-use crate::test_airhouse::TestAirhouse;
-use crate::test_support::{SKIP_MSG, test_db};
 
 const KEY: &str = "feat_x_abc123";
 pub(super) const DSN: &str = "postgresql://preview-writer:pw@airhouse.test:5445/tenant";
