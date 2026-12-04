@@ -16,7 +16,7 @@ fn make_ctx(role: OrgRole) -> OrgContext {
     let now = chrono::Utc::now().fixed_offset();
     let org_id = uuid::Uuid::new_v4();
     OrgContext {
-        org: entity::organizations::Model {
+        org: contracts_authz::OrgRow {
             id: org_id,
             name: "test".into(),
             slug: "test".into(),
@@ -25,7 +25,7 @@ fn make_ctx(role: OrgRole) -> OrgContext {
             created_at: now,
             updated_at: now,
         },
-        membership: entity::org_members::Model {
+        membership: contracts_authz::OrgMembership {
             id: uuid::Uuid::new_v4(),
             org_id,
             user_id: uuid::Uuid::new_v4(),

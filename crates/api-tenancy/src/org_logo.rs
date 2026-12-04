@@ -86,7 +86,8 @@ pub async fn upload_org_logo(
         tracing::error!("upload_org_logo DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let mut active: organizations::ActiveModel = ctx.org.clone().into();
+    let mut active: organizations::ActiveModel =
+        oxy_server_authz::org_rows::stored_org_row(&ctx.org).into();
     active.logo = ActiveValue::Set(Some(body.to_vec()));
     active.logo_content_type = ActiveValue::Set(Some(content_type.to_string()));
     // Bump updated_at so the frontend's `?v=updated_at` cache-bust changes
@@ -106,7 +107,8 @@ pub async fn delete_org_logo(OrgAdmin(ctx): OrgAdmin) -> Result<StatusCode, Stat
         tracing::error!("delete_org_logo DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let mut active: organizations::ActiveModel = ctx.org.clone().into();
+    let mut active: organizations::ActiveModel =
+        oxy_server_authz::org_rows::stored_org_row(&ctx.org).into();
     active.logo = ActiveValue::Set(None);
     active.logo_content_type = ActiveValue::Set(None);
     active.updated_at = ActiveValue::Set(Utc::now().fixed_offset());
@@ -268,7 +270,7 @@ mod tests {
         let now = Utc::now().fixed_offset();
         let org_id = Uuid::new_v4();
         OrgContextExtractor(contracts_authz::org_context::OrgContext {
-            org: organizations::Model {
+            org: contracts_authz::OrgRow {
                 id: org_id,
                 name: "Acme".to_string(),
                 slug: "acme".to_string(),
@@ -277,11 +279,11 @@ mod tests {
                 created_at: now,
                 updated_at: now,
             },
-            membership: entity::org_members::Model {
+            membership: contracts_authz::OrgMembership {
                 id: Uuid::new_v4(),
                 org_id,
                 user_id: Uuid::new_v4(),
-                role: entity::org_members::OrgRole::Member,
+                role: contracts_authz::OrgRole::Member,
                 created_at: now,
                 updated_at: now,
             },

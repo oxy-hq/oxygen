@@ -11,7 +11,6 @@
 //! pod drops every cached credential, so the new policy holds here at once;
 //! other pods follow within the cache's 30 s.
 
-use entity::organizations;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_auth::token::policy::OrgPolicy;
 use oxy_auth::token::policy_store;
@@ -69,7 +68,7 @@ pub(super) async fn get(
 pub(super) async fn put(
     db: &DatabaseConnection,
     actor: &RequestActor,
-    org: &organizations::Model,
+    org: &contracts_authz::OrgRow,
     body: TokenPolicyDto,
 ) -> Result<TokenPolicyDto, TokenError> {
     let after = OrgPolicy::from(body);

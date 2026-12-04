@@ -187,7 +187,9 @@ pub async fn resolve_standing(
             && let Some(authority) = assume::may_act_as(db, &caller, org_id).await
         {
             return Ok(ReadStanding::Member {
-                is_officer: officer_under_ceiling(authority.org_role()),
+                is_officer: officer_under_ceiling(oxy_server_authz::org_rows::stored_acting_role(
+                    authority,
+                )),
             });
         }
     }

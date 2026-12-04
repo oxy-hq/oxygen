@@ -26,7 +26,7 @@ use crate::{Caller, PlatformDatabase};
 // crate that only reads it from the request (app-core's paywall) needs no
 // dependency on this one. The same type: the extension this middleware inserts
 // is the one they read.
-use contracts_authz::org_context::OrgContext;
+use contracts_authz::org_context::{OrgContext, OrgMembership};
 
 pub struct OrgContextExtractor(pub OrgContext);
 
@@ -172,13 +172,13 @@ async fn resolve_within(
     // The cap at the source (design §4.4): every org guard reads this role, so
     // capping it here is what makes a token of ceiling `c` on a member of role
     // `r` act as `min(r, c)` — real membership and assumed alike.
-    let membership = entity::org_members::Model {
+    let membership = OrgMembership {
         role: crate::cap_org_role(membership.role, ceiling),
         ..membership
     };
 
     Ok(OrgContext {
-        org,
+        org: crate::org_rows::org_row(org),
         membership,
         is_global_override,
     })
@@ -191,7 +191,7 @@ async fn membership_in(
     user: &impl Principal,
     caller: &Caller,
     org_id: Uuid,
-) -> Result<(entity::org_members::Model, bool), StatusCode> {
+) -> Result<(OrgMembership, bool), StatusCode> {
     // A service account's standing is its own row, never `org_members` (design
     // §3.3): in its org it stands as the Member or Admin the org made it, and
     // anywhere else it does not exist. It has no assume-role path below — it
@@ -212,6 +212,7 @@ async fn membership_in(
                 tracing::error!("Failed to query org membership: {e}");
                 StatusCode::INTERNAL_SERVER_ERROR
             })?
+            .map(crate::org_rows::membership)
     };
 
     match real_membership {
@@ -246,7 +247,7 @@ async fn assumed_membership(
     user: &impl Principal,
     caller: &Caller,
     org_id: Uuid,
-) -> Result<entity::org_members::Model, StatusCode> {
+) -> Result<OrgMembership, StatusCode> {
     use crate::assume;
     // Both reads take the CALLER: a session belongs to the credential that
     // opened it, and standing is what that credential carries.
@@ -278,7 +279,7 @@ async fn assumed_membership(
         role = %role_label,
         "org_context: assume-role session active"
     );
-    Ok(entity::org_members::Model {
+    Ok(OrgMembership {
         id: Uuid::nil(),
         org_id,
         user_id: user.user_id(),

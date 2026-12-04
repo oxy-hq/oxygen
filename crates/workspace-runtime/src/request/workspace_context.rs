@@ -432,11 +432,7 @@ pub async fn resolve_effective_role(
     // workspace role below exactly as a person's org role does. Outside its org
     // it answers 404, like any workspace a token does not cover.
     let real_membership = if caller.is_service_account() {
-        Some(
-            caller
-                .account_membership(org_id)
-                .ok_or(StatusCode::NOT_FOUND)?,
-        )
+        Some(stored_account_membership(caller, org_id).ok_or(StatusCode::NOT_FOUND)?)
     } else {
         OrgMembers::find()
             .filter(OrgMemberCol::OrgId.eq(org_id))
@@ -487,7 +483,7 @@ pub async fn resolve_effective_role(
 
             if let (Some(authority), true) = (authority, live) {
                 let now = Utc::now().into();
-                let role = authority.org_role();
+                let role = stored_acting_role(authority);
                 let role_label = role.as_str();
                 tracing::info!(
                     actor_email = %user_email,
@@ -584,11 +580,68 @@ pub async fn resolve_effective_role(
     // the org role, a workspace elevation, or an assumed one.
     let effective_role = contracts_authz::cap_workspace_role(effective_role, ceiling);
     let org_membership = entity::org_members::Model {
-        role: contracts_authz::cap_org_role(org_membership.role, ceiling),
+        role: cap_stored_org_role(org_membership.role, ceiling),
         ..org_membership
     };
 
     Ok((org_membership, effective_role, is_global_override))
+}
+
+/// The stored `org_members` role and the authz contract's, for the two places
+/// this middleware meets the contract with the stored membership row (domain
+/// V3-e2): the token ceiling's cap and the synthesized rows. The row it
+/// inserts stays the stored `org_members::Model` (workspace-request's
+/// `OrgMembershipExtractor` reads it by that type). Exhaustive matches: a
+/// variant added to either side fails to compile here until it is mapped.
+fn contract_org_role(role: entity::org_members::OrgRole) -> contracts_authz::OrgRole {
+    use entity::org_members::OrgRole as Stored;
+    match role {
+        Stored::Owner => contracts_authz::OrgRole::Owner,
+        Stored::Admin => contracts_authz::OrgRole::Admin,
+        Stored::Member => contracts_authz::OrgRole::Member,
+    }
+}
+
+fn stored_org_role(role: contracts_authz::OrgRole) -> entity::org_members::OrgRole {
+    use entity::org_members::OrgRole as Stored;
+    match role {
+        contracts_authz::OrgRole::Owner => Stored::Owner,
+        contracts_authz::OrgRole::Admin => Stored::Admin,
+        contracts_authz::OrgRole::Member => Stored::Member,
+    }
+}
+
+/// [`contracts_authz::cap_org_role`] over the stored role.
+fn cap_stored_org_role(
+    role: entity::org_members::OrgRole,
+    ceiling: oxy_authz::RoleCeiling,
+) -> entity::org_members::OrgRole {
+    stored_org_role(contracts_authz::cap_org_role(
+        contract_org_role(role),
+        ceiling,
+    ))
+}
+
+/// The role an assume-role authority acts with, as the stored role.
+fn stored_acting_role(authority: contracts_authz::ActingAs) -> entity::org_members::OrgRole {
+    stored_org_role(authority.org_role())
+}
+
+/// A service account's synthesized membership as the stored row shape the
+/// middleware inserts.
+fn stored_account_membership(
+    caller: &contracts_authz::Caller,
+    org_id: Uuid,
+) -> Option<entity::org_members::Model> {
+    let m = caller.account_membership(org_id)?;
+    Some(entity::org_members::Model {
+        id: m.id,
+        org_id: m.org_id,
+        user_id: m.user_id,
+        role: stored_org_role(m.role),
+        created_at: m.created_at,
+        updated_at: m.updated_at,
+    })
 }
 
 /// A stored `workspace_members` role as the authz contract's role (domain

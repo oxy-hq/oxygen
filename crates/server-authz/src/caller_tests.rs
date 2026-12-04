@@ -105,8 +105,7 @@ fn a_new_format_token_narrows_and_owns_its_assume_sessions() {
 /// The old paths still name the caps that moved.
 #[test]
 fn the_role_caps_resolve_at_their_old_path() {
-    use contracts_authz::WorkspaceRole;
-    use entity::org_members::OrgRole;
+    use contracts_authz::{OrgRole, WorkspaceRole};
     assert_eq!(
         cap_org_role(OrgRole::Owner, RoleCeiling::Admin),
         OrgRole::Admin

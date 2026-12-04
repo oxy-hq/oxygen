@@ -194,7 +194,7 @@ pub async fn delete_git_namespace(
     // of re-derived here (an inline copy drifts from the model it mirrors).
     let is_admin = matches!(
         org_ctx.membership.role,
-        entity::org_members::OrgRole::Owner | entity::org_members::OrgRole::Admin
+        contracts_authz::OrgRole::Owner | contracts_authz::OrgRole::Admin
     );
     let legacy = is_admin || ns.created_by == user.id;
     let allowed = oxy_server_authz::enforce_for(

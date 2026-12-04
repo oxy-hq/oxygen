@@ -13,8 +13,7 @@
 //! names the set of officer roles that an Admin ceiling caps to Admin, which is
 //! the shape that test bans as the hand-rolled OrgAdmin ring.
 
-use crate::roles::WorkspaceRole;
-use entity::org_members::OrgRole;
+use crate::roles::{OrgRole, WorkspaceRole};
 use oxy_authz::RoleCeiling;
 
 /// `min(role, ceiling)` for a workspace role.

@@ -214,11 +214,11 @@ t4 = ["oxy-server"]
 # else may be added: a new kernel -> kernel edge still fails. The list reaches
 # 0 when the V3 folds land (DOMAIN-DESIGN §17.4, §22): oxy-semantic's line went
 # with V3-a (its metric tree moved into oxy-airlayer-compat), agentic-semantic's
-# with V3-b (folded into oxy-airlayer-compat), contracts-authz goes flat, and
+# with V3-b (folded into oxy-airlayer-compat), contracts-authz's `entity` line
+# with V3-e2 (it owns its role enums and org row shapes) and its last goes flat, and
 # oxy-config flattens (`SecretResolver` moves in, a boxed config variant on
 # OxyError). Depth stays 4/4 until all four are flat and the tier map flips.
 allowed = [
-  "contracts-authz -> entity",               # V3
   "contracts-authz -> oxy-authz",            # V3
   "oxy-config -> oxy-airlayer-compat",       # V3
   "oxy-config -> oxy-shared",                # V3

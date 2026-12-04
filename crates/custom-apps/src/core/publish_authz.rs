@@ -17,7 +17,7 @@
 //! it is exhaustively unit-tested here. The DB-backed resolver that builds those
 //! facts lives alongside it.
 
-use entity::org_members::OrgRole;
+use contracts_authz::OrgRole;
 use entity::prelude::{OrgMembers, PartnerPublishConsent};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
@@ -123,6 +123,17 @@ pub async fn consent_enabled(db: &DatabaseConnection, org_id: Uuid) -> bool {
         .unwrap_or(false)
 }
 
+/// A stored `org_members` role as the authz contract's role (domain V3-e2).
+/// An exhaustive match: a variant added to either side fails to compile here.
+fn org_role(role: entity::org_members::OrgRole) -> OrgRole {
+    use entity::org_members::OrgRole as Stored;
+    match role {
+        Stored::Owner => OrgRole::Owner,
+        Stored::Admin => OrgRole::Admin,
+        Stored::Member => OrgRole::Member,
+    }
+}
+
 /// Build the [`PublishActor`] for `user` against `target_org_id`, most-privileged
 /// first: staff, then a real member of the org, then a partner of it, else an
 /// outsider.
@@ -165,7 +176,7 @@ pub async fn resolve_actor(
         .one(db)
         .await
     {
-        return PublishActor::OrgMember(contracts_authz::cap_org_role(m.role, ceiling));
+        return PublishActor::OrgMember(contracts_authz::cap_org_role(org_role(m.role), ceiling));
     }
 
     // A partner of the target org: does a partner manage it, and does THIS user

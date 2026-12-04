@@ -14,8 +14,8 @@
 //!   `use_service_account_routes`. It is the org's own: revoke it, or disable
 //!   its account.
 
+use entity::api_tokens;
 use entity::prelude::Users;
-use entity::{api_tokens, organizations};
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_auth::token::StoredKind;
 use oxy_auth::token::org_grants::{self, OrgRevoke};
@@ -74,7 +74,7 @@ async fn record(
 async fn notify_owner(
     db: &DatabaseConnection,
     actor: &RequestActor,
-    org: &organizations::Model,
+    org: &contracts_authz::OrgRow,
     row: &api_tokens::Model,
 ) {
     let owner = match Users::find_by_id(row.principal_user_id).one(db).await {
@@ -104,7 +104,7 @@ async fn notify_owner(
 pub(super) async fn revoke(
     db: &DatabaseConnection,
     actor: &RequestActor,
-    org: &organizations::Model,
+    org: &contracts_authz::OrgRow,
     token_id: Uuid,
 ) -> Result<(), TokenError> {
     let row = inventory::find(db, org.id, token_id).await?;

@@ -12,10 +12,6 @@ edition.workspace = true
 # the port speaks in.
 oxy-authz = { workspace = true }
 
-# `ActingAs::org_role` answers the org role enum, the role caps cap the org and
-# workspace roles, and `Caller::account_membership` synthesizes an `org_members`
-# row. (No `sea-orm` since domain T0-c1: the enforcer opens its own database.)
-entity = { workspace = true }
 # `Caller::token_expires_at` and the synthesized membership's timestamps.
 chrono = { workspace = true }
 # `WorkspaceRole` and `UserStatus` serialize as the stored enums do (an eval
@@ -33,6 +29,8 @@ axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The roles' tests pin their values and serde form against the stored enums.
+entity = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]

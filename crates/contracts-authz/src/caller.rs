@@ -29,7 +29,8 @@
 //! `crates/guards/tests/integration/caller_has_pinned_constructors.rs` pins
 //! the files that call it.
 
-use entity::org_members::OrgRole;
+use crate::org_context::OrgMembership;
+use crate::roles::OrgRole;
 use oxy_authz::{
     AccountStanding, AppPublishGrant, CallerAccount, CallerParts, CallerToken, PlatformStanding,
     PrincipalFacts, RoleCeiling, SandboxAgentReach, TokenReach, UnixTime,
@@ -287,10 +288,10 @@ impl Caller {
     ///
     /// It is never written anywhere: a service account has no `org_members`
     /// row, which is what keeps it out of seats, member lists and audiences.
-    pub fn account_membership(&self, org_id: Uuid) -> Option<entity::org_members::Model> {
+    pub fn account_membership(&self, org_id: Uuid) -> Option<OrgMembership> {
         let role = self.account_role_in(org_id)?;
         let now = chrono::Utc::now().into();
-        Some(entity::org_members::Model {
+        Some(OrgMembership {
             id: Uuid::nil(),
             org_id,
             user_id: self.user_id,

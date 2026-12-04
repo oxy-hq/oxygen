@@ -28,6 +28,7 @@ mod enforcement;
 pub mod globals;
 pub mod loader;
 pub mod org_context;
+pub mod org_rows;
 pub mod oxy_app_admin_guard;
 pub mod oxy_owner_guard;
 pub mod oxy_owner_or_app_admin_guard;

@@ -15,6 +15,32 @@
 use axum::http::StatusCode;
 use entity::org_members::OrgRole;
 
+/// The acting member's role, as either side of the authz contract holds it: the
+/// stored `org_members` role (a membership row) or the contract's own
+/// (`OrgContext.membership.role`, domain V3-e2). The rules below ask one
+/// question of it, so both answer it, each by an exhaustive match.
+pub trait ActorRole {
+    fn is_owner(&self) -> bool;
+}
+
+impl ActorRole for OrgRole {
+    fn is_owner(&self) -> bool {
+        match self {
+            OrgRole::Owner => true,
+            OrgRole::Admin | OrgRole::Member => false,
+        }
+    }
+}
+
+impl ActorRole for contracts_authz::OrgRole {
+    fn is_owner(&self) -> bool {
+        match self {
+            contracts_authz::OrgRole::Owner => true,
+            contracts_authz::OrgRole::Admin | contracts_authz::OrgRole::Member => false,
+        }
+    }
+}
+
 // --- Org-admin tier -------------------------------------------------------
 
 /// The escalation guardrail: **only an Owner may grant Owner** — of an org or of a
@@ -26,8 +52,11 @@ use entity::org_members::OrgRole;
 /// three call sites — org invite, org bulk-invite, workspace role override — right
 /// beside the module that owns it. Relax one copy and the others silently don't follow,
 /// which for this particular invariant means someone below Owner can mint one.
-pub fn authorize_owner_grant(actor_role: &OrgRole, granting_owner: bool) -> Result<(), StatusCode> {
-    if granting_owner && *actor_role != OrgRole::Owner {
+pub fn authorize_owner_grant(
+    actor_role: &impl ActorRole,
+    granting_owner: bool,
+) -> Result<(), StatusCode> {
+    if granting_owner && !actor_role.is_owner() {
         return Err(StatusCode::FORBIDDEN);
     }
     Ok(())
@@ -37,11 +66,11 @@ pub fn authorize_owner_grant(actor_role: &OrgRole, granting_owner: bool) -> Resu
 /// role inline (transfer ownership / leave instead), and only an Owner may grant
 /// the Owner role (no escalation).
 pub fn authorize_role_change_intent(
-    actor_role: &OrgRole,
+    actor_role: &impl ActorRole,
     is_self: bool,
     new_role: &OrgRole,
 ) -> Result<(), StatusCode> {
-    if is_self && *actor_role == OrgRole::Owner {
+    if is_self && actor_role.is_owner() {
         return Err(StatusCode::BAD_REQUEST);
     }
     authorize_owner_grant(actor_role, *new_role == OrgRole::Owner)
@@ -50,10 +79,10 @@ pub fn authorize_role_change_intent(
 /// Post-load check shared by role-change and removal: only an Owner may modify a
 /// target that is itself an Owner or Admin. Admins may act on Members only.
 pub fn authorize_target_modification(
-    actor_role: &OrgRole,
+    actor_role: &impl ActorRole,
     target_role: &OrgRole,
 ) -> Result<(), StatusCode> {
-    if matches!(target_role, OrgRole::Owner | OrgRole::Admin) && *actor_role != OrgRole::Owner {
+    if matches!(target_role, OrgRole::Owner | OrgRole::Admin) && !actor_role.is_owner() {
         return Err(StatusCode::FORBIDDEN);
     }
     Ok(())
@@ -61,8 +90,11 @@ pub fn authorize_target_modification(
 
 /// Pre-load check for an org-admin removal: an Owner can't remove themselves
 /// inline (transfer ownership first).
-pub fn authorize_removal_intent(actor_role: &OrgRole, is_self: bool) -> Result<(), StatusCode> {
-    if is_self && *actor_role == OrgRole::Owner {
+pub fn authorize_removal_intent(
+    actor_role: &impl ActorRole,
+    is_self: bool,
+) -> Result<(), StatusCode> {
+    if is_self && actor_role.is_owner() {
         return Err(StatusCode::BAD_REQUEST);
     }
     Ok(())

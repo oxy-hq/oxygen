@@ -80,8 +80,8 @@ async fn the_workspace_list_never_offers_the_local_mode_nil_workspace() {
     .expect("seed the row a --local run leaves behind");
 
     let ctx = OrgContext {
-        org,
-        membership,
+        org: oxy_server_authz::org_rows::org_row(org),
+        membership: oxy_server_authz::org_rows::membership(membership),
         is_global_override: false,
     };
 

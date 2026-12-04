@@ -66,6 +66,7 @@ pub use caller::Caller;
 pub use enforcer::{AuthzEnforcer, Enforce};
 pub use error::AuthzError;
 pub use grant_memo::GrantMemo;
+pub use org_context::{OrgContext, OrgMembership, OrgRow};
 /// The parts a [`Caller`] is made of. `oxy_authz`'s since C3a, so that the
 /// projection that fills them in can live in `oxy-auth`; named here at the
 /// paths C2 gave them.
@@ -73,5 +74,5 @@ pub use oxy_authz::{CallerAccount, CallerParts, CallerToken, UnixTime};
 pub use partner::PartnerReach;
 pub use platform::{Checked, PlatformFlags};
 pub use role_cap::{cap_org_role, cap_workspace_role};
-pub use roles::{UserStatus, WorkspaceRole};
+pub use roles::{OrgRole, UserStatus, WorkspaceRole};
 pub use workspace_role::EffectiveWorkspaceRole;

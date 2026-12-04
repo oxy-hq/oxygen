@@ -68,7 +68,8 @@ pub async fn list_orgs(
     // the token was minted for.
     let caller = oxy_server_authz::Caller::from_user(&user);
     if let Some(standing) = caller.account_standing()
-        && let Some(membership) = caller.account_membership(standing.org_id)
+        && let Some(membership) =
+            oxy_server_authz::org_rows::stored_account_membership(&caller, standing.org_id)
     {
         memberships.push(membership);
     }
@@ -131,11 +132,14 @@ pub async fn list_orgs(
         let ceiling = caller
             .org_ceiling(org_id)
             .unwrap_or(oxy_authz::RoleCeiling::Viewer);
-        contracts_authz::cap_org_role(role, ceiling)
+        oxy_server_authz::org_rows::cap_stored_org_role(role, ceiling)
     };
     for org_id in &assumed {
         if let Some(authority) = oxy_server_authz::assume::may_act_as(&db, &caller, *org_id).await {
-            assumed_role.insert(*org_id, authority.org_role());
+            assumed_role.insert(
+                *org_id,
+                oxy_server_authz::org_rows::stored_acting_role(authority),
+            );
         }
     }
 
@@ -192,7 +196,10 @@ async fn may_provision_workspace(
     oxy_server_authz::workspace_provision_orgs(
         db,
         &caller,
-        &[(ctx.org.id, ctx.membership.role.clone())],
+        &[(
+            ctx.org.id,
+            oxy_server_authz::org_rows::stored_org_role(ctx.membership.role.clone()),
+        )],
     )
     .await
     .contains(&ctx.org.id)
@@ -207,7 +214,10 @@ pub async fn get_org(
         tracing::error!("DB connection error: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let mut resp = org_response(&ctx.org, &ctx.membership.role);
+    let mut resp = org_response(
+        &oxy_server_authz::org_rows::stored_org_row(&ctx.org),
+        &oxy_server_authz::org_rows::stored_org_role(ctx.membership.role.clone()),
+    );
     resp.may_provision_workspace = Some(may_provision_workspace(&db, &user, &ctx).await);
     Ok(Json(resp))
 }
@@ -223,7 +233,8 @@ pub async fn update_org(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
 
-    let mut active: organizations::ActiveModel = ctx.org.clone().into();
+    let mut active: organizations::ActiveModel =
+        oxy_server_authz::org_rows::stored_org_row(&ctx.org).into();
     if let Some(name) = req.name {
         active.name = ActiveValue::Set(name);
     }
@@ -260,7 +271,10 @@ pub async fn update_org(
     // that is the entry that exists, and the new one was never cached.
     oxy_custom_apps::cache::invalidate_app_resolution_cache_for_org(&ctx.org.slug);
 
-    let mut resp = org_response(&updated, &ctx.membership.role);
+    let mut resp = org_response(
+        &updated,
+        &oxy_server_authz::org_rows::stored_org_role(ctx.membership.role.clone()),
+    );
     resp.may_provision_workspace = Some(may_provision_workspace(&db, &user, &ctx).await);
     Ok(Json(resp))
 }

@@ -17,10 +17,10 @@ impl ActingAs {
     /// Owner remains untouchable — a partner administers a client, it never owns
     /// one. Both are marked `is_global_override`, so `OrgAdminStrict` still shuts
     /// billing and admin-promotion to them.
-    pub fn org_role(self) -> entity::org_members::OrgRole {
+    pub fn org_role(self) -> crate::OrgRole {
         match self {
-            ActingAs::Staff => entity::org_members::OrgRole::Owner,
-            ActingAs::Partner => entity::org_members::OrgRole::Admin,
+            ActingAs::Staff => crate::OrgRole::Owner,
+            ActingAs::Partner => crate::OrgRole::Admin,
         }
     }
 }

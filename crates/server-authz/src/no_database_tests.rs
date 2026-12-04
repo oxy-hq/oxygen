@@ -35,7 +35,7 @@ fn owner_context(user_id: Uuid) -> OrgContext {
     let now = chrono::Utc::now().fixed_offset();
     let org_id = Uuid::from_u128(7);
     OrgContext {
-        org: entity::organizations::Model {
+        org: contracts_authz::OrgRow {
             id: org_id,
             name: "Org".into(),
             slug: "org".into(),
@@ -44,11 +44,11 @@ fn owner_context(user_id: Uuid) -> OrgContext {
             created_at: now,
             updated_at: now,
         },
-        membership: entity::org_members::Model {
+        membership: contracts_authz::OrgMembership {
             id: Uuid::from_u128(9),
             org_id,
             user_id,
-            role: entity::org_members::OrgRole::Owner,
+            role: contracts_authz::OrgRole::Owner,
             created_at: now,
             updated_at: now,
         },

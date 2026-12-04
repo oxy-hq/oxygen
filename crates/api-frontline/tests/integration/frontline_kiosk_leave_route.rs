@@ -114,8 +114,8 @@ async fn admin_of_new_org(db: &DatabaseConnection) -> (Uuid, Router, String) {
     .await
     .expect("mint a session");
     let ctx = OrgContext {
-        org,
-        membership,
+        org: oxy_server_authz::org_rows::org_row(org),
+        membership: oxy_server_authz::org_rows::membership(membership),
         is_global_override: false,
     };
     (org_id, admin_routes(ctx, as_authenticated(&admin)), jwt)
