@@ -168,6 +168,7 @@ async fn every_workspace_route_is_mounted() {
         profile: oxy_app_core::sub_states::ServeProfile::cloud(),
         authz: oxy_server_authz::enforcer(),
         platform: crate::workspace_ports::platform_db(),
+        opener: crate::workspace_ports::workspace_opener(),
     });
     for uri in WORKSPACE_MOUNTED {
         assert_eq!(

@@ -407,6 +407,7 @@ fn workspaces_workspace_routes(state: &AppState) -> axum::Router {
         profile: ServeProfile::from_ref(state),
         authz: state.authz.clone(),
         platform: PlatformDatabase::from_ref(state),
+        opener: crate::workspace_ports::workspace_opener(),
     })
     .with_state(())
 }

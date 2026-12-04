@@ -3,6 +3,8 @@ use reqwest::StatusCode;
 use tracing::error;
 use uuid::Uuid;
 
+use oxy_config::workspace_origin::OnMissing;
+use oxy_config::workspace_source::{OpenConfig, OpenSecrets, OpenWorkspace, WorkspaceOpener};
 use oxy_git::workspace_path::effective_workspace_path;
 
 use super::dto::*;
@@ -183,5 +185,39 @@ mod tests {
             2,
             "`.workflow.yml` is not a recognised kind, so the card must not count it"
         );
+    }
+}
+
+/// The `protected_branches:` of the working copy's own `config.yml`, `None`
+/// when it sets none or cannot be opened (logged). Opened with `Origin::Disk`
+/// (an absent file read as empty) and environment secrets, which this never
+/// reads: the bare `ConfigManager` the details built before domain
+/// S7-3b(vi), now through the opener `oxy-server` wires.
+pub(super) async fn configured_protected_branches(
+    opener: &dyn WorkspaceOpener,
+    workspace_id: Uuid,
+    workspace_root: &std::path::Path,
+) -> Option<Vec<String>> {
+    let opened = opener
+        .open_working_copy(OpenWorkspace {
+            workspace_id,
+            workspace_path: workspace_root,
+            config: OpenConfig::Read {
+                revision_id: None,
+                on_missing: OnMissing::Empty,
+            },
+            secrets: OpenSecrets::Environment,
+        })
+        .await;
+    match opened {
+        Ok(opened) => opened.source().protected_branches().map(|b| b.to_vec()),
+        Err(err) => {
+            tracing::warn!(
+                workspace_path = %workspace_root.display(),
+                error = %err,
+                "failed to build config for protected_branches; falling back to default"
+            );
+            None
+        }
     }
 }

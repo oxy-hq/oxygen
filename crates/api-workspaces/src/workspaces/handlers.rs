@@ -8,10 +8,9 @@ use uuid::Uuid;
 use crate::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use crate::authz;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy::config::ConfigBuilder;
 use oxy_app_core::sub_states::ServeProfile;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_config::workspace_origin::{OnMissing, Origin};
+use oxy_config::workspace_source::WorkspaceOpener;
 use oxy_git::GitClient;
 use oxy_git::cli::CliGitClient;
 use oxy_server_authz::org_context::OrgContextExtractor;
@@ -59,7 +58,7 @@ pub fn workspace_repository_facts(
 /// the *surface* is what unblocks the frontend; splitting the *bodies* can wait
 /// until the old route is retired.
 pub async fn get_workspace_meta(
-    state: State<ServeProfile>,
+    state: State<crate::WorkspaceDetailsState>,
     user: AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     project: Extension<entity::workspaces::Model>,
@@ -70,7 +69,7 @@ pub async fn get_workspace_meta(
     // answered from disk — `requires_local_setup` and `workspace_error` — are
     // set nowhere else, and the short-circuit that computes them has earned
     // its comments.
-    if state.mode.is_local() {
+    if state.profile.mode.is_local() {
         let ResponseJson(d) =
             get_workspace(state, user, EffectiveWorkspaceRole(role), project, path).await?;
         return Ok(ResponseJson(WorkspaceMetaResponse {
@@ -182,13 +181,14 @@ fn strip_url_userinfo(url: &str) -> String {
     tag = "Workspaces"
 )]
 pub async fn get_workspace(
-    State(profile): State<ServeProfile>,
+    State(state): State<crate::WorkspaceDetailsState>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(project): Extension<entity::workspaces::Model>,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<ResponseJson<WorkspaceDetailsResponse>, Response> {
     info!("Getting workspace details for ID: {}", workspace_id);
+    let profile: &ServeProfile = &state.profile;
 
     let role_str = role.as_str().to_string();
 
@@ -232,9 +232,12 @@ pub async fn get_workspace(
         !profile.mode.is_local() && oxy_app_core::pods::role_manifest::process_is_fs_writable();
 
     build_workspace_details_response(
-        workspace_id,
-        &project.name,
-        &workspace_root,
+        WorkspaceDetailsTarget {
+            workspace_id,
+            name: &project.name,
+            workspace_root: &workspace_root,
+            opener: &*state.opener,
+        },
         profile.mode.is_local(),
         missing_copy_is_transient,
         role_str,
@@ -297,10 +300,18 @@ fn workspace_materializing_response(workspace_root: &std::path::Path) -> Respons
         .into_response()
 }
 
+/// The workspace [`build_workspace_details_response`] describes, and the
+/// opener its `config.yml` is read through (domain S7-3b(vi)).
+#[derive(Clone, Copy)]
+pub struct WorkspaceDetailsTarget<'a> {
+    pub workspace_id: Uuid,
+    pub name: &'a str,
+    pub workspace_root: &'a std::path::Path,
+    pub opener: &'a dyn WorkspaceOpener,
+}
+
 pub async fn build_workspace_details_response(
-    workspace_id: Uuid,
-    name: &str,
-    workspace_root: &std::path::Path,
+    target: WorkspaceDetailsTarget<'_>,
     // Set to true in local mode so the response reports `GitMode::None`
     // even when a `.git` folder exists on disk. Opposite polarity from
     // the router's `include_git_features` — matches `ServeMode::is_local`.
@@ -317,6 +328,12 @@ pub async fn build_workspace_details_response(
     current_user_role: String,
     storage_key: String,
 ) -> Result<ResponseJson<WorkspaceDetailsResponse>, Response> {
+    let WorkspaceDetailsTarget {
+        workspace_id,
+        name,
+        workspace_root,
+        opener,
+    } = target;
     let now = chrono::Utc::now().to_string();
 
     if !workspace_root.exists() {
@@ -381,32 +398,10 @@ pub async fn build_workspace_details_response(
     let (current_branch, detached_head) = active_head(workspace_root, &default_branch).await;
 
     // Fall back to [default_branch] on any error or when there's no local repo.
-    let protected_branches: Vec<String> = if has_local_repo {
-        let config_branches = match ConfigBuilder::new().with_workspace_path(workspace_root) {
-            Ok(builder) => match builder
-                .build_with_working_copy(Origin::Disk, OnMissing::Empty)
-                .await
-            {
-                Ok(manager) => manager.protected_branches().map(|b| b.to_vec()),
-                Err(err) => {
-                    tracing::warn!(
-                        workspace_path = %workspace_root.display(),
-                        error = %err,
-                        "failed to build config for protected_branches; falling back to default"
-                    );
-                    None
-                }
-            },
-            Err(err) => {
-                tracing::warn!(
-                    workspace_path = %workspace_root.display(),
-                    error = %err,
-                    "failed to build config for protected_branches; falling back to default"
-                );
-                None
-            }
-        };
-        config_branches.unwrap_or_else(|| vec![default_branch.clone()])
+    let protected_branches = if has_local_repo {
+        configured_protected_branches(opener, workspace_id, workspace_root)
+            .await
+            .unwrap_or_else(|| vec![default_branch.clone()])
     } else {
         vec![default_branch.clone()]
     };

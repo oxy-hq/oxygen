@@ -22,7 +22,6 @@ oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
 # The rename, role-override and lockdown doors (`enforce_for`), and the model.
 oxy-server-authz = { workspace = true }
 contracts-authz = { workspace = true }
-oxy = { workspace = true }
 oxy-config = { workspace = true }
 oxy-platform = { workspace = true }
 oxy-git = { workspace = true }           # git mode, HEAD, the detached label
@@ -48,6 +47,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only, since domain S7-3b(vi): the details read the protected branches
+# through the `oxy_config` `WorkspaceOpener` port oxy-server wires, and the
+# `#[path]`-included `workspace_ports.rs` names `oxy`'s opener.
+oxy = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

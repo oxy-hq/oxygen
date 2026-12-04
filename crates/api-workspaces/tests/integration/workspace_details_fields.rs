@@ -7,12 +7,18 @@
 //! inventing a new test harness.
 
 use oxy_api_workspaces::workspaces::{
-    GitCapabilities, GitMode, build_workspace_details_response,
+    GitCapabilities, GitMode, WorkspaceDetailsTarget, build_workspace_details_response,
     build_workspace_details_response_for_uninitialized_local, compute_workspace_storage_key,
 };
 use std::process::Command;
 use tempfile::TempDir;
 use uuid::Uuid;
+
+/// `oxy`'s workspace opener, the one `oxy-server` wires, which reads the
+/// protected branches.
+fn opener() -> &'static dyn oxy_config::workspace_source::WorkspaceOpener {
+    &oxy::adapters::workspace::OxyWorkspaceOpener
+}
 
 /// Initialise a real git repository in `dir` via the system `git` binary.
 /// `LocalGitService::is_git_repo` only checks for the presence of a `.git`
@@ -53,9 +59,12 @@ async fn git_enabled_workspace_reports_local_mode() {
 
     let workspace_id = Uuid::new_v4();
     let resp = build_workspace_details_response(
-        workspace_id,
-        "test-workspace",
-        tmp.path(),
+        WorkspaceDetailsTarget {
+            workspace_id,
+            name: "test-workspace",
+            workspace_root: tmp.path(),
+            opener: opener(),
+        },
         false,
         true, // owns the fs; irrelevant here — the dir exists
         "owner".to_string(),
@@ -120,9 +129,12 @@ async fn a_detached_workspace_reports_the_label_and_its_sha() {
     init_git_repo(tmp.path());
     let details = |id: Uuid| {
         build_workspace_details_response(
-            id,
-            "ws",
-            tmp.path(),
+            WorkspaceDetailsTarget {
+                workspace_id: id,
+                name: "ws",
+                workspace_root: tmp.path(),
+                opener: opener(),
+            },
             false,
             true,
             "owner".to_string(),
@@ -174,9 +186,12 @@ async fn missing_workspace_directory_in_cloud_is_a_transient_503() {
 
     let workspace_id = Uuid::new_v4();
     let resp = build_workspace_details_response(
-        workspace_id,
-        "gone",
-        &missing,
+        WorkspaceDetailsTarget {
+            workspace_id,
+            name: "gone",
+            workspace_root: &missing,
+            opener: opener(),
+        },
         false, // cloud
         true,  // this instance owns the workspace fs (ide / all)
         "admin".to_string(),
@@ -227,9 +242,12 @@ async fn missing_workspace_directory_on_a_serve_replica_still_degrades() {
 
     let workspace_id = Uuid::new_v4();
     let resp = build_workspace_details_response(
-        workspace_id,
-        "degraded",
-        &missing,
+        WorkspaceDetailsTarget {
+            workspace_id,
+            name: "degraded",
+            workspace_root: &missing,
+            opener: opener(),
+        },
         false, // cloud
         false, // stateless serve replica — owns no workspace filesystem
         "admin".to_string(),
@@ -265,9 +283,12 @@ async fn missing_workspace_directory_in_local_reports_workspace_error() {
 
     let workspace_id = Uuid::new_v4();
     let resp = build_workspace_details_response(
-        workspace_id,
-        "gone",
-        &missing,
+        WorkspaceDetailsTarget {
+            workspace_id,
+            name: "gone",
+            workspace_root: &missing,
+            opener: opener(),
+        },
         true,  // is_local
         false, // local: nothing to restore from, so it is genuinely gone
         "admin".to_string(),
@@ -323,9 +344,12 @@ async fn local_mode_forces_git_mode_none_even_with_dot_git_present() {
     let workspace_id = Uuid::new_v4();
     let local_storage_key = compute_workspace_storage_key(workspace_id, Some(tmp.path()));
     let resp = build_workspace_details_response(
-        workspace_id,
-        "local-workspace",
-        tmp.path(),
+        WorkspaceDetailsTarget {
+            workspace_id,
+            name: "local-workspace",
+            workspace_root: tmp.path(),
+            opener: opener(),
+        },
         true,  // is_local
         false, // local: a missing copy is never transient
         "owner".to_string(),
