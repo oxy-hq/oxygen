@@ -7,5 +7,3 @@ pub mod semantic;
 /// `StyledText`, the CLI output styling, lives in `oxy-shared` so a crate can
 /// style output without depending on `oxy`; re-exported here for its callers.
 pub use oxy_shared::theme;
-/// Moved to the kernel in depth G0a; re-exported for one release.
-pub use oxy_shared::workspace_fs_probe;

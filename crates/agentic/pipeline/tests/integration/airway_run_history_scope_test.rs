@@ -74,7 +74,7 @@ impl agentic_automation::WorkspaceContext for CompiledWorkspace {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!(
             "compiled workspace: integration '{name}' unavailable"
         ))

@@ -34,7 +34,7 @@ impl agentic_pipeline::platform::ProjectContext for Marked {
         &self,
         _: Option<&str>,
         _: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
     async fn resolve_secret(&self, _: &str) -> Option<String> {
@@ -71,7 +71,7 @@ impl agentic_pipeline::platform::WorkspaceHost for Marked {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("marked: {name}"))
     }
     async fn list_automation_files(&self) -> Result<Vec<std::path::PathBuf>, String> {

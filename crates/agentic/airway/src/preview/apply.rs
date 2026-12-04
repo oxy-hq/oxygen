@@ -1,12 +1,13 @@
 //! [`PreviewSample::apply`]: a queued sample, made the spec's, at claim.
 
+use agentic_core::preview_sample::SandboxSource;
 use airway::connector::Environment;
 use chrono::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::sandbox::swap_to_sandbox;
 use super::{
-    MAX_WINDOW_DAYS, SAMPLE_REFUSED_KINDS, SampleRefusal, SampleWindow, SandboxSource, is_windowed,
+    MAX_WINDOW_DAYS, SAMPLE_REFUSED_KINDS, SampleRefusal, SampleWindow, is_windowed,
     rotates_on_use, scoped_pipeline_name,
 };
 use crate::AirwayAdmission;

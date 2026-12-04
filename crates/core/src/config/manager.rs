@@ -315,7 +315,7 @@ impl<S: DiskSlot> ConfigManager<S> {
     }
 
     pub fn can_read_disk(&self) -> bool {
-        self.working_copy().is_some() && crate::workspace_fs_probe::process_owns_workspace_files()
+        self.working_copy().is_some() && super::workspace_fs_probe::process_owns_workspace_files()
     }
 
     /// The working copy, or the reason there is nothing to read.

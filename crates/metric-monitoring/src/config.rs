@@ -56,7 +56,7 @@ pub struct MonitorConfig {
     pub timezone: Option<String>,
     /// Freshness watermark: withhold any bucket newer than this. Absent = zero.
     /// Overridable per entry.
-    #[serde(default, with = "duration_opt")]
+    #[serde(default, with = "oxy_shared::duration_opt")]
     pub freshness: Option<std::time::Duration>,
     /// Week-bucket start day. Absent = Monday. Overridable per entry.
     #[serde(default)]
@@ -202,7 +202,7 @@ pub struct MonitorEntry {
     #[serde(default)]
     pub timezone: Option<String>,
     /// Overrides the file-level `freshness`.
-    #[serde(default, with = "duration_opt")]
+    #[serde(default, with = "oxy_shared::duration_opt")]
     pub freshness: Option<std::time::Duration>,
     /// Overrides the file-level `week_start`.
     #[serde(default)]
@@ -283,12 +283,6 @@ impl WeekStart {
         }
     }
 }
-
-/// `freshness` is written as a humantime duration (`30m`, `6h`, `3d`, `1w`,
-/// `1d 12h`). The (de)serializer is `oxy_shared::duration_opt`, shared with
-/// `reconcile.yml` so the two files parse the same strings the same way;
-/// re-exported here for one release.
-pub use oxy_shared::duration_opt;
 
 fn default_granularity() -> Granularity {
     Granularity::Day

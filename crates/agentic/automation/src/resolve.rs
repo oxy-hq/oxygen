@@ -193,7 +193,7 @@ mod tests {
         async fn get_integration(
             &self,
             _name: &str,
-        ) -> Result<crate::workspace::IntegrationConfig, String> {
+        ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
             Err("unused".to_string())
         }
     }

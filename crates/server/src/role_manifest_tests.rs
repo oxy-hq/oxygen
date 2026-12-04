@@ -1039,7 +1039,7 @@ fn a_worker_that_declares_itself_owns_no_workspace_files() {
     unsafe { std::env::set_var("OXY_ROLE", "worker") };
     assert_eq!(init_process_role_from_env(), Role::Worker);
     assert!(
-        !oxy::workspace_fs_probe::process_owns_workspace_files(),
+        !oxy_shared::workspace_fs_probe::process_owns_workspace_files(),
         "a declared worker must not claim the workspace filesystem"
     );
 }
@@ -1059,7 +1059,7 @@ fn an_undeclared_worker_still_owns_no_workspace_files() {
         Role::Worker,
         "the command it was launched as is the declaration"
     );
-    assert!(!oxy::workspace_fs_probe::process_owns_workspace_files());
+    assert!(!oxy_shared::workspace_fs_probe::process_owns_workspace_files());
 }
 
 #[test]

@@ -449,7 +449,7 @@ mod resolution_classification_tests {
         async fn get_integration(
             &self,
             _name: &str,
-        ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+        ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
             Err("unused".into())
         }
         async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String> {

@@ -59,7 +59,7 @@ impl crate::platform::ProjectContext for PreviewAirwayPlatform {
         &self,
         _model_ref: Option<&str>,
         _has_explicit_model: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
     async fn resolve_secret(&self, _var_name: &str) -> Option<String> {
@@ -104,7 +104,7 @@ impl crate::platform::WorkspaceHost for PreviewAirwayPlatform {
     async fn get_integration(
         &self,
         _name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err("unused".into())
     }
     async fn list_automation_files(&self) -> Result<Vec<std::path::PathBuf>, String> {

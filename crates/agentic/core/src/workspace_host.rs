@@ -7,8 +7,7 @@
 //! `oxy_airlayer_compat::query::SemanticWorkspace`. A host (`oxy-workspace-runtime`)
 //! implements the three pieces and gets `WorkspaceContext` from
 //! automation's blanket impl, so it does not depend on the automation domain
-//! (depth E7). `agentic-automation` re-exports the types below at their old
-//! paths for one release.
+//! (depth E7).
 
 use std::path::{Path, PathBuf};
 

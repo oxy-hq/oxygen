@@ -1,7 +1,7 @@
 //! `/meta` reads no filesystem on a diskless replica.
 //!
 //! Moved from `oxy-app`'s `routing` group (`fleet_canary`) with the handler it
-//! drives (2026-11-16). The probe it reads, `oxy::workspace_fs_probe`, is the
+//! drives (2026-11-16). The probe it reads, `oxy_shared::workspace_fs_probe`, is the
 //! same instrument `fleet_canary` verifies there; the guard and the workspace
 //! row below are copies of that file's, since a test group cannot share a
 //! module across crates.

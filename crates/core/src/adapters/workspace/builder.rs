@@ -113,7 +113,7 @@ impl WorkspaceBuilder<WorkingCopy> {
     pub fn with_working_copy_and_provided_config<P: AsRef<Path>>(
         mut self,
         workspace_path: P,
-        config: crate::config::model::Config,
+        config: oxy_config::model::Config,
         revision_id: uuid::Uuid,
     ) -> Result<Self, OxyError> {
         let origin = origin_for(self.workspace_id, Some(revision_id));

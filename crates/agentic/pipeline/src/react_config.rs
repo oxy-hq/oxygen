@@ -8,8 +8,9 @@ use std::sync::Arc;
 
 use agentic_analytics::SemanticCatalog;
 use agentic_analytics::compute_freshness_hint;
-use agentic_analytics::config::{AgentConfig, BuildContext, LlmConfigYaml, LlmVendor, StateConfig};
+use agentic_analytics::config::{AgentConfig, BuildContext, LlmConfigYaml, StateConfig};
 use agentic_connector::DatabaseConnector;
+use agentic_core::llm::LlmVendor;
 use agentic_llm::engine::EngineConfig;
 
 /// An `.agentic.yml` key a react run does not honor: the run goes on without

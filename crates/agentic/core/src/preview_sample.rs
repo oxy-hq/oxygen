@@ -6,8 +6,7 @@
 //! sample at claim). They live in the kernel (moved down from `agentic-runtime`
 //! in domain R7, which re-exports them), so the preview platform and airway
 //! name them without depending on the runtime or on each other.
-//! `agentic_airway::preview` re-exports both for one release; the sample's
-//! policy and its apply step stay in airway.
+//! The sample's policy and its apply step stay in `agentic_airway::preview`.
 
 use serde::{Deserialize, Serialize};
 
@@ -16,8 +15,7 @@ use crate::preview_names::PREVIEW_PREFIX;
 /// The `TaskSpec::Custom` kind that runs a sample, the `source_type` of its
 /// `agentic_runs` row, and the key its Airway events are rendered under.
 ///
-/// `agentic_airway::preview::PREVIEW_AIRWAY_SAMPLE` and
-/// `agentic_pipeline::PREVIEW_AIRWAY_SAMPLE` re-export it.
+/// `agentic_pipeline::PREVIEW_AIRWAY_SAMPLE` re-exports it.
 pub const PREVIEW_AIRWAY_SAMPLE: &str = "preview_airway_sample";
 
 /// The `workspace_preview_runs.kind` of a sample. Here, at T1, so the queue

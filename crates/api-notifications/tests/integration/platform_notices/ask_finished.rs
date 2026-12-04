@@ -443,7 +443,7 @@ impl agentic_pipeline::platform::ProjectContext for Platform {
         &self,
         _model_ref: Option<&str>,
         _explicit: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
     async fn resolve_secret(&self, _var: &str) -> Option<String> {
@@ -483,7 +483,7 @@ impl agentic_pipeline::platform::WorkspaceHost for Platform {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("no integration {name}"))
     }
     async fn list_automation_files(&self) -> Result<Vec<std::path::PathBuf>, String> {

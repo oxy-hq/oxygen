@@ -165,7 +165,7 @@ fn with_workspace_path(mut config: Config, storage: &FsStorage) -> Config {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::model::{DatabaseType, DuckDBOptions};
+    use oxy_config::model::{DatabaseType, DuckDBOptions};
 
     /// Ported from the recovery router when config loading moved here. Two
     /// things the compiled arm must get right, neither visible from a type:

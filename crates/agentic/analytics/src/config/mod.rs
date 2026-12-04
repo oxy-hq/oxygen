@@ -99,7 +99,7 @@ mod tests;
 pub(crate) use context_glob::resolve_context_pattern;
 pub use error::ConfigError;
 pub use yaml::{
-    AdvisorYaml, AgentConfig, AgentRuntime, ExtendedThinkingConfigYaml, LlmConfigYaml, LlmVendor,
+    AdvisorYaml, AgentConfig, AgentRuntime, ExtendedThinkingConfigYaml, LlmConfigYaml,
     SemanticEngineConfig, StateConfig, ThinkingConfigYaml, VendorKind,
 };
 
@@ -198,10 +198,7 @@ fn push_unique(list: &mut Vec<String>, name: String) {
 
 // ── ResolvedModelInfo ─────────────────────────────────────────────────────────
 
-/// Resolved model information from the project's `config.yml`, in
-/// `agentic_core::llm` (the host names it without depending on this domain);
-/// re-exported here for one release.
-pub use agentic_core::llm::ResolvedModelInfo;
+use agentic_core::llm::{LlmVendor, ResolvedModelInfo};
 
 // ── BuildContext ──────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
-use oxy::config::model::DatabaseType;
 use oxy::config::parse_config;
+use oxy_config::model::DatabaseType;
 use std::path::PathBuf;
 
 #[test]

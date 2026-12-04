@@ -14,8 +14,9 @@ use serde_json::{Value, json};
 
 use super::run_automation_step;
 use crate::ports::testing::unreachable_ports;
-use crate::review::{HttpReview, SqlReview};
-use crate::workspace::{IntegrationConfig, WorkspaceContext};
+use crate::workspace::WorkspaceContext;
+use agentic_core::step_review::{HttpReview, SqlReview};
+use agentic_core::workspace_host::IntegrationConfig;
 
 type Events = Arc<Mutex<Vec<String>>>;
 

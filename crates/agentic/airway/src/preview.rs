@@ -35,7 +35,6 @@ pub use apply::{AppliedSample, PreviewSample};
 pub use policy::{
     RequestedWindow, SampleAsk, SamplePlan, SamplePolicy, SampleWindow, metadata_in_main,
 };
-pub use sandbox::SandboxSource;
 
 /// Sources a preview never samples. `postgres_cdc` and `pgoutput` advance a
 /// replication slot production shares; `sp_api` is quota-limited and a report
@@ -45,15 +44,9 @@ pub const SAMPLE_REFUSED_KINDS: [&str; 4] = ["postgres_cdc", "pgoutput", "sp_api
 
 /// Sources whose credential rotates when it is used, and the check over them:
 /// `agentic_core::preview_sample`'s since depth E6, beside
-/// [`SandboxSource`], so the preview platform names them without depending on
+/// `SandboxSource`, so the preview platform names them without depending on
 /// airway. Re-exported here at their old path.
 pub use agentic_core::preview_sample::{ROTATE_ON_USE_KINDS, rotates_on_use};
-
-/// The `TaskSpec::Custom` kind that runs a sample. Defined in
-/// `agentic_core::preview_sample`, so the preview queue that seeds the run
-/// (`oxy-previews`) names it without depending on airway; re-exported here for
-/// one release, and by `agentic_pipeline::PREVIEW_AIRWAY_SAMPLE`.
-pub use agentic_core::preview_sample::PREVIEW_AIRWAY_SAMPLE;
 
 /// A windowed sample with no window asked for covers the last week.
 pub const DEFAULT_WINDOW_DAYS: i64 = 7;

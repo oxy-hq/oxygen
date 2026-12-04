@@ -20,9 +20,9 @@
 #[path = "../../../test-utils/harness/compile_request_fixture.rs"]
 pub(super) mod fixture;
 
-use oxy::workspace_fs_probe::leaks;
 use oxy_compile::RevisionKind;
 use oxy_compile_runtime::request::{self as compile_request, NotFromGit, Refusal, Target};
+use oxy_shared::workspace_fs_probe::leaks;
 use sea_orm::ActiveValue;
 use wiremock::ResponseTemplate;
 

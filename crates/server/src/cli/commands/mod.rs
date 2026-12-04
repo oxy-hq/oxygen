@@ -13,11 +13,11 @@ pub use compile::{CompileArgs, run_compile};
 
 use crate::cli::commands::migrate::migrate;
 use crate::cli::commands::migrate_agents::{MigrateAgentsArgs, migrate_agents};
-use ::oxy::config::test_config::TestFileConfig;
 use ::oxy::config::*;
 use ::oxy::theme::StyledText;
 use ::oxy_telemetry::sentry_config;
-use model::{Automation, Config};
+use oxy_config::model::{Automation, Config};
+use oxy_config::test_config::TestFileConfig;
 use std::backtrace;
 use std::error::Error;
 use std::process::exit;

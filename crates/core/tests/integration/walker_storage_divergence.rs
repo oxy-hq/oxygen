@@ -102,7 +102,7 @@ async fn the_ide_holds_a_working_copy_and_a_compiled_origin_at_once() {
 
     // `Config` deliberately does not derive `Default` — an empty config is a
     // fallback, never something you construct on purpose.
-    let compiled: oxy::config::model::Config =
+    let compiled: oxy_config::model::Config =
         serde_yaml::from_str("models: []\ndatabases: []\n").unwrap();
 
     let wm = WorkspaceBuilder::new(workspace_id)
@@ -578,7 +578,9 @@ async fn resolving_the_state_dir_still_creates_it_for_a_real_workspace() {
 /// meant to stop.
 #[tokio::test]
 async fn holding_an_fs_is_not_the_same_as_having_a_disk() {
-    use oxy::workspace_fs_probe::{process_owns_workspace_files, set_process_owns_workspace_files};
+    use oxy_shared::workspace_fs_probe::{
+        process_owns_workspace_files, set_process_owns_workspace_files,
+    };
 
     let dir = fixture();
     let manager = manager(dir.path()).await;

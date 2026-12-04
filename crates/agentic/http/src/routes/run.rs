@@ -350,9 +350,8 @@ pub fn branch_in_query(query: Option<&str>) -> Option<String> {
 
 // The terminal-event mapping and the poll pacing live in
 // `agentic_runtime::lifecycle::run_stream`, so the custom-app stream
-// (`oxy-api-custom-apps`) shares one copy without naming this crate. The
-// re-export keeps `agentic_http::routes::run::{..}` working for one release.
-pub use agentic_runtime::lifecycle::run_stream::{
+// (`oxy-api-custom-apps`) shares one copy without naming this crate.
+use agentic_runtime::lifecycle::run_stream::{
     ROW_CHECK_EVERY_N_TIMED_WAKES, poll_after, terminal_event_for_status,
 };
 

@@ -69,7 +69,8 @@ pub use llm::{AnalyticsChat, AnalyticsChatFactory};
 
 // ── Config ──────────────────────────────────────────────────────────────────
 
-pub use config::{AgentConfig, BuildContext, ConfigError, ResolvedModelInfo};
+pub use agentic_core::llm::ResolvedModelInfo;
+pub use config::{AgentConfig, BuildContext, ConfigError};
 
 // ── Subrun ──────────────────────────────────────────────────────────────────
 

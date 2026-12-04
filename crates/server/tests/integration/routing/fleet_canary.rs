@@ -9,7 +9,7 @@
 //! `internal-docs/compile-boundary.md` calls the fix "the target enforcement":
 //! boot a process configured as a diskless `serve` replica, drive traffic at it,
 //! and fail on anything that reaches for a working copy. The instrument is
-//! `oxy::workspace_fs_probe`, wired into the path resolvers themselves — the one
+//! `oxy_shared::workspace_fs_probe`, wired into the path resolvers themselves — the one
 //! thing every filesystem read needs — so it does not depend on anyone
 //! remembering to instrument their own call site.
 //!
@@ -27,7 +27,7 @@
 //! production rather than in CI — which is still the difference between four
 //! days and a dashboard.
 
-use oxy::workspace_fs_probe::{
+use oxy_shared::workspace_fs_probe::{
     leaks, process_owns_workspace_files, reset_leaks, set_process_owns_workspace_files,
 };
 

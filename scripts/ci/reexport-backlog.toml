@@ -39,9 +39,6 @@ allowed = [
   # its own paths (the `db` module is gone: its users import `agentic_runtime::crud`).
   # Remove: import from agentic-runtime at the use site.
   "agentic-http::routes <- agentic_runtime::thinking_mode::ThinkingMode",
-  "agentic-http::routes::run <- agentic_runtime::lifecycle::run_stream::ROW_CHECK_EVERY_N_TIMED_WAKES",
-  "agentic-http::routes::run <- agentic_runtime::lifecycle::run_stream::poll_after",
-  "agentic-http::routes::run <- agentic_runtime::lifecycle::run_stream::terminal_event_for_status",
   "agentic-http::state <- agentic_runtime::agentic_state::AgenticState",
   "agentic-http::state <- agentic_runtime::state::RunError",
   "agentic-http::state <- agentic_runtime::state::RunStatus",
@@ -59,7 +56,6 @@ allowed = [
   "agentic-pipeline::executor::cursor_reset <- agentic_airway::reset::ClearedCursors",
   "agentic-pipeline::executor::cursor_reset <- agentic_airway::reset::CursorResetRefusal",
   "agentic-pipeline::executor::cursor_reset <- agentic_airway::reset::CursorScope",
-  "agentic-pipeline::executor::preview_sample <- agentic_airway::preview::PREVIEW_AIRWAY_SAMPLE",
   # agentic-pipeline -> agentic-analytics (8): "so HTTP/CLI don't import domain crates
   # directly": the composition re-states domain items for oxy-server. Remove: oxy-
   # server names the domain itself.

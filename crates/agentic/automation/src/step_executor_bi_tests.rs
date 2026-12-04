@@ -15,7 +15,8 @@ use crate::ports::{
     LookerConnection, LookerExploreQueries, LookerExploreQuery, LookerQueryError, LookerRows,
     OmniConnection, OmniQueryError, OmniTopicAnswer, OmniTopicQueries, OmniTopicQuery, StepPorts,
 };
-use crate::workspace::{IntegrationConfig, WorkspaceContext};
+use crate::workspace::WorkspaceContext;
+use agentic_core::workspace_host::IntegrationConfig;
 
 /// A host with one Omni integration (`omni`) and one Looker one (`looker`).
 struct Host;

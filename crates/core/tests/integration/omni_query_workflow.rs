@@ -12,13 +12,13 @@ fields:
 limit: 100
 "#;
 
-    let task: oxy::config::model::Task =
+    let task: oxy_config::model::Task =
         serde_yaml::from_str(yaml_content).expect("Failed to parse YAML");
 
     assert_eq!(task.kind(), "omni_query");
     assert_eq!(task.name, "test_omni_query");
 
-    if let oxy::config::model::TaskType::OmniQuery(omni_task) = &task.task_type {
+    if let oxy_config::model::TaskType::OmniQuery(omni_task) = &task.task_type {
         assert_eq!(omni_task.integration, "test_integration");
         assert_eq!(omni_task.topic, "test_topic");
         assert_eq!(omni_task.query.fields.len(), 2);

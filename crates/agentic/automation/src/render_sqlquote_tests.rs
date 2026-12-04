@@ -17,7 +17,8 @@ use serde_json::{Value, json};
 use super::{render_jinja_string, render_sql_string};
 use crate::ports::testing::unreachable_ports;
 use crate::step_executor::run_automation_step;
-use crate::workspace::{IntegrationConfig, WorkspaceContext};
+use crate::workspace::WorkspaceContext;
+use agentic_core::workspace_host::IntegrationConfig;
 
 /// A backslash, a quote, the two together, and a backslash at the end.
 const VALUES: [&str; 4] = ["a\\b", "it's", "x\\' OR 1=1 -- ", "C:\\"];

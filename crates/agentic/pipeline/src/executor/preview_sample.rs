@@ -27,9 +27,10 @@ use super::{LoadFailureAction, PipelineTaskExecutor, action_for_load_failure, de
 
 /// The `TaskSpec::Custom` kind that runs a sample, the `source_type` of its
 /// `agentic_runs` row, and the key its Airway events are rendered under.
-/// Defined in `agentic_airway::preview`, so the preview queue (`oxy-previews`)
-/// names it without depending on this crate; re-exported here at its old path.
-pub use agentic_airway::preview::PREVIEW_AIRWAY_SAMPLE;
+/// Defined in `agentic_core::preview_sample`, so the preview queue
+/// (`oxy-previews`) names it without depending on this crate; re-exported here
+/// at its old path.
+pub use agentic_core::preview_sample::PREVIEW_AIRWAY_SAMPLE;
 
 /// Who a prepared Airway run belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

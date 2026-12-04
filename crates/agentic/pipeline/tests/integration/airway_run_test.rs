@@ -88,7 +88,7 @@ impl agentic_pipeline::platform::ProjectContext for TmpWorkspace {
         &self,
         _model_ref: Option<&str>,
         _has_explicit_model: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
     async fn resolve_secret(&self, _var_name: &str) -> Option<String> {
@@ -125,7 +125,7 @@ impl agentic_pipeline::platform::WorkspaceHost for TmpWorkspace {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("tmp workspace: integration '{name}' unavailable"))
     }
     async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String> {

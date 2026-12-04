@@ -29,10 +29,8 @@ use agentic_core::workspace_host::WorkspaceHost;
 use oxy_airlayer_compat::query::SemanticWorkspace;
 
 use crate::refresh_key_cache::RefreshKeyCache;
-pub use crate::review::{HttpReview, SqlReview};
-/// Defined in `agentic_core::workspace_host`; re-exported here for one
-/// release.
-pub use agentic_core::workspace_host::{ContextRoot, IntegrationConfig, WorkspaceReadError};
+use agentic_core::step_review::{HttpReview, SqlReview};
+use agentic_core::workspace_host::{ContextRoot, IntegrationConfig, WorkspaceReadError};
 
 /// Minimal workspace interface needed by the automation engine.
 ///

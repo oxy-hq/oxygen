@@ -561,8 +561,8 @@ fn the_revision_pin_scope_still_exists() {
 }
 
 /// The servability check's validity cache is one instance, in
-/// `oxy_compile::servability` (since depth G0b; `oxy::config::servability`
-/// keeps non-generic wrappers over it), and the resolver here reads it through
+/// `oxy_compile::servability` (since depth G0b; the `oxy::config::servability`
+/// wrappers over it are gone), and the resolver here reads it through
 /// `revision_config_loads`, over `oxy_config`'s `Config` (since depth G4c,
 /// when `oxy-app-core` stopped depending on `oxy`). A second memo in `compiled_reader` would let the
 /// promoted-revision pin and the preview pin disagree about one revision.
@@ -577,7 +577,7 @@ fn the_resolver_shares_the_one_validity_cache() {
         ),
         "`compiled_reader` should take `revision_config_loads` from \
          `oxy_compile::servability`, over `oxy_config`'s `Config`: the one \
-         validity cache, keyed by the config type, which `oxy`'s wrappers share"
+         validity cache, keyed by the config type"
     );
     assert!(
         !body.contains("fn config_validity_cache")
@@ -592,16 +592,6 @@ fn the_resolver_shares_the_one_validity_cache() {
         home.matches("fn config_validity_cache").count(),
         1,
         "exactly one validity cache, in `oxy_compile::servability`"
-    );
-    // The old home keeps only wrappers over that one cache (depth G0b): a
-    // second memo there would let the wrappers and the generic check disagree.
-    let wrappers = crate::guards_root().join("../core/src/config/servability.rs");
-    let wrappers = std::fs::read_to_string(&wrappers)
-        .unwrap_or_else(|e| panic!("read {}: {e}", wrappers.display()));
-    assert!(
-        !wrappers.contains("fn config_validity_cache") && !wrappers.contains("OnceLock"),
-        "`oxy::config::servability` must only wrap `oxy_compile::servability`, \
-         never keep its own validity cache"
     );
     // The pin rule left the walk above with it (`crates/core` is walked since
     // depth G4a, but `oxy-compile` is not), so the moved file is checked here. `oxy`

@@ -9,8 +9,7 @@
 //! domain can name the config types without depending on `oxy`, which keeps
 //! the loading (the `ConfigManager`, the workspace manager, secrets) and is
 //! re-tiered above the domains in depth G6. Moved out of `oxy::config` (and `oxy-llm`, now deleted)
-//! in depth G1 (wave G, `G-DESIGN.md` §3); `oxy` re-exports every module at its
-//! old path for one release.
+//! in depth G1 (wave G, `G-DESIGN.md` §3).
 //!
 //! Secrets are named, not held: a field that reads one takes the kernel
 //! [`SecretResolver`](secret_resolver::SecretResolver), which the

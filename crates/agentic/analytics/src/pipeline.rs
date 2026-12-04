@@ -23,12 +23,13 @@ use agentic_core::orchestrator::{Orchestrator, OrchestratorError};
 use uuid::Uuid;
 
 use crate::anomaly_store::AnomalyStore;
-use crate::config::{AgentConfig, BuildContext, ConfigError, ResolvedModelInfo};
+use crate::config::{AgentConfig, BuildContext, ConfigError};
 use crate::events::AnalyticsEvent;
 use crate::metric_sink::SharedMetricSink;
 use crate::metric_tree_runner::MetricTreeRunner;
 use crate::solver::build_analytics_handlers;
 use crate::types::{AnalyticsIntent, ConversationTurn, QuestionType, SpecHint};
+use agentic_core::llm::ResolvedModelInfo;
 use agentic_core::subrun::SubrunRunner;
 
 // ── Public types ─────────────────────────────────────────────────────────────

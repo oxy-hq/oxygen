@@ -23,8 +23,8 @@
 //! * **tests** — [`leaks`] is readable, so a canary can drive traffic against a
 //!   process configured as a diskless replica and assert it stayed at zero.
 //!
-//! Lives in the kernel (depth G0a; it was `oxy::workspace_fs_probe`, still
-//! re-exported there) because the path resolvers (`oxy::adapters::workspace`)
+//! Lives in the kernel (depth G0a; it was `oxy::workspace_fs_probe`; its log
+//! target keeps that path) because the path resolvers (`oxy::adapters::workspace`)
 //! and the crates above `oxy` read one flag, and none of them can depend on the
 //! app crate that owns `OXY_ROLE`. The app pushes the answer down at boot via
 //! [`set_process_owns_workspace_files`].

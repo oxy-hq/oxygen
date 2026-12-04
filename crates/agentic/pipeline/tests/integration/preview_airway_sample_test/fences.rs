@@ -5,8 +5,9 @@ use std::collections::HashSet;
 
 use agentic_airway::extension::pipeline_lease;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::preview_sample::SandboxSource;
 use agentic_pipeline::PREVIEW_AIRWAY_SAMPLE;
-use agentic_pipeline::airway_preview::{PreviewSample, SampleWindow, SandboxSource};
+use agentic_pipeline::airway_preview::{PreviewSample, SampleWindow};
 use agentic_runtime::worker::TaskExecutor;
 use chrono::TimeZone;
 use uuid::Uuid;

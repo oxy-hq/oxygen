@@ -1173,7 +1173,7 @@ mod tests {
     /// A manager pinned to a fresh compiled revision, built without a
     /// database — the shape a serve replica's request has.
     fn compiled_manager(root: &std::path::Path) -> ConfigManager<crate::config::WorkingCopy> {
-        let config: crate::config::model::Config =
+        let config: oxy_config::model::Config =
             serde_yaml::from_str("models: []\ndatabases: []\n").expect("config");
         crate::config::ConfigBuilder::new()
             .with_workspace_path(root)

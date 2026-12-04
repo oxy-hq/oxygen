@@ -149,7 +149,7 @@ impl agentic_automation::WorkspaceContext for Levers {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("no integration {name}"))
     }
     async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String> {

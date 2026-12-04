@@ -85,7 +85,7 @@ A handler's manager carries the same fact per *pod* that the manifest carries pe
 
 A static list can only cover the routes someone remembered. Both of these are zero on a healthy fleet and asserted in `crates/server/tests/integration/routing/fleet_canary.rs`:
 
-- `oxy::workspace_fs_probe::leaks()` — a workspace path was resolved on a pod that owns no working copy.
+- `oxy_shared::workspace_fs_probe::leaks()` — a workspace path was resolved on a pod that owns no working copy.
 - `compiled_reader::branch_hints_dropped()` — a request arrived with `?branch=` that a replica cannot honour. Since the IDE was removed (2026-11-09) no route reads a branch's working copy: a request is served from the compiled revision (a pinned preview's when pinned), and `enforce_role` escalates nothing by `?branch=`. A branch is compiled from GitHub (`compile_request`) or refused; it is never a reason to make a route `IdeOnly`.
 
 ## What's NOT in scope

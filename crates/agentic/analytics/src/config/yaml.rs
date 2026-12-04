@@ -335,10 +335,7 @@ fn parse_effort_level(s: &str) -> ThinkingConfig {
     ThinkingConfig::Effort(level)
 }
 
-/// LLM vendor / backend selector. Moved to `agentic-llm` (the host names it
-/// without depending on this domain), then to the kernel's LLM contract
-/// (`agentic_core::llm`, domain R4); re-exported here for one release.
-pub use agentic_core::llm::LlmVendor;
+use agentic_core::llm::LlmVendor;
 
 /// The JSON-schema face of [`LlmVendor`]. The enum lives in `agentic-core`,
 /// which takes no `schemars`, so `LlmConfigYaml::vendor` is described by this

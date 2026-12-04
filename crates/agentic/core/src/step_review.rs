@@ -10,7 +10,6 @@
 //! agentic domains answer them: the request-scoped write hold
 //! (`oxy-app-core`'s `write_hold`) answers `HttpReview`, and
 //! `oxy-workspace-runtime`'s preview platform answers both (depth E7).
-//! `agentic_automation::{HttpReview, SqlReview}` re-export them.
 
 use serde_json::Value;
 

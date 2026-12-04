@@ -117,7 +117,7 @@ impl crate::platform::ProjectContext for Org {
         &self,
         _: Option<&str>,
         _: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
     async fn resolve_secret(&self, _: &str) -> Option<String> {
@@ -166,7 +166,7 @@ impl crate::platform::WorkspaceHost for Org {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("no integration {name}"))
     }
     async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String> {

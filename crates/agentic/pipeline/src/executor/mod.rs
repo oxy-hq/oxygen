@@ -1995,7 +1995,7 @@ mod tests {
             &self,
             _model_ref: Option<&str>,
             _has_explicit_model: bool,
-        ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+        ) -> Option<agentic_core::llm::ResolvedModelInfo> {
             None
         }
         async fn resolve_secret(&self, var_name: &str) -> Option<String> {
@@ -2042,7 +2042,7 @@ mod tests {
         async fn get_integration(
             &self,
             _name: &str,
-        ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+        ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
             Err("unused".into())
         }
         async fn list_automation_files(&self) -> Result<Vec<std::path::PathBuf>, String> {

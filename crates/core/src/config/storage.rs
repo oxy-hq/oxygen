@@ -10,7 +10,7 @@ use super::artifacts::{
 };
 use super::model::{Automation, AutomationWithRawVariables, Config};
 use super::naming::artifact_name;
-use super::test_config::TestFileConfig;
+use oxy_config::test_config::TestFileConfig;
 
 /// `name` / `title` / `published` off the YAML root mapping, parsed leniently so
 /// a validation error deeper in the file cannot make an app vanish from the

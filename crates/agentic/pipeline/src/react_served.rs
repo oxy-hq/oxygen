@@ -20,11 +20,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agentic_analytics::AnalyticsEvent;
-use agentic_analytics::config::{AgentConfig, BuildContext, ResolvedModelInfo};
+use agentic_analytics::config::{AgentConfig, BuildContext};
 use agentic_connector::DatabaseConnector;
 use agentic_core::delegation::SuspendReason;
 use agentic_core::events::{CoreEvent, Event, HumanInputQuestion};
 use agentic_core::hub_task::spawn_with_hub;
+use agentic_core::llm::ResolvedModelInfo;
 use agentic_core::react::{EventSink, PriorTurn};
 use agentic_runtime::handle::PipelineOutcome;
 use agentic_runtime::react::{LoopOutcome, SuspensionInput, suspension_data};

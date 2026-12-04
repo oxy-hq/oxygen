@@ -1539,7 +1539,7 @@ impl agentic_pipeline::platform::ProjectContext for FakePlatform {
         &self,
         _model_ref: Option<&str>,
         _has_explicit_model: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
 
@@ -1578,7 +1578,7 @@ impl agentic_pipeline::platform::WorkspaceHost for FakePlatform {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("fake platform: integration '{name}' unavailable"))
     }
 

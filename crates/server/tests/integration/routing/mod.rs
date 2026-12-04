@@ -14,7 +14,7 @@
 //! ungrouped in `oxy-app`.
 //!
 //! One process-global to know about: `fleet_canary` flips
-//! `oxy::workspace_fs_probe`'s owns-files flag and resets its leak counter. Those
+//! `oxy_shared::workspace_fs_probe`'s owns-files flag and resets its leak counter. Those
 //! cases carry `#[serial_test::serial]` — a guard private to one file excludes
 //! nothing across module boundaries once the files share a binary.
 

@@ -47,7 +47,7 @@ pub fn string_literal_of(database: &DatabaseType) -> StringLiteral {
 mod tests {
     use super::string_literal_of;
     use agentic_connector::{SqlDialect, StringLiteral};
-    use oxy::config::model::{
+    use oxy_config::model::{
         Airhouse, AirhouseManaged, ClickHouse, DOMO, DatabaseType, MotherDuck, Mysql, Postgres,
         PostgresManaged, Redshift,
     };

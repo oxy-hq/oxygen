@@ -39,7 +39,7 @@ fn assert_unknown_field_error_with_result<T>(result: Result<T, serde_yaml::Error
 
 mod config_tests {
     use super::*;
-    use oxy::config::model::Config;
+    use oxy_config::model::Config;
 
     #[test]
     fn test_valid_config() {
@@ -94,7 +94,7 @@ databases: []
 
 mod automation_tests {
     use super::*;
-    use oxy::config::model::Automation;
+    use oxy_config::model::Automation;
 
     #[test]
     fn test_valid_automation() {
@@ -230,7 +230,7 @@ tasks: []
 mod garde_validation_tests {
     use super::*;
     use garde::Validate;
-    use oxy::config::model::Config;
+    use oxy_config::model::Config;
 
     /// Create a minimal valid Config for validation context
     fn create_test_config() -> Config {
@@ -251,7 +251,7 @@ databases:
 
     #[test]
     fn test_automation_empty_tasks_fails_garde_validation() {
-        use oxy::config::model::Automation;
+        use oxy_config::model::Automation;
 
         let yaml = r#"
 tasks: []

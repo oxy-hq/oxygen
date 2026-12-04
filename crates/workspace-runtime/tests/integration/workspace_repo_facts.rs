@@ -24,9 +24,9 @@ use std::process::Command;
 
 use entity::workspaces::{self, WorkspaceStatus};
 use migration::{Migrator, MigratorTrait, SchemaManager};
-use oxy::workspace_fs_probe::set_process_owns_workspace_files;
 use oxy_git::workspace_default_branch::resolve_default_branch;
 use oxy_git::workspace_repo_facts::record_from_checkout;
+use oxy_shared::workspace_fs_probe::set_process_owns_workspace_files;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseConnection, EntityTrait, Statement,
 };
@@ -152,7 +152,7 @@ pub(crate) struct AsDisklessReplica;
 impl AsDisklessReplica {
     pub(crate) fn enter() -> Self {
         set_process_owns_workspace_files(false);
-        oxy::workspace_fs_probe::reset_leaks();
+        oxy_shared::workspace_fs_probe::reset_leaks();
         AsDisklessReplica
     }
 }
@@ -160,7 +160,7 @@ impl AsDisklessReplica {
 impl Drop for AsDisklessReplica {
     fn drop(&mut self) {
         set_process_owns_workspace_files(true);
-        oxy::workspace_fs_probe::reset_leaks();
+        oxy_shared::workspace_fs_probe::reset_leaks();
     }
 }
 

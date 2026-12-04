@@ -6,7 +6,7 @@
 use serde_json::{Map, Value};
 
 use super::SampleRefusal;
-pub use agentic_core::preview_sample::SandboxSource;
+use agentic_core::preview_sample::SandboxSource;
 
 /// QuickBooks config keys that carry or name a credential, or pick the company.
 /// A sample removes every one before it writes the sandbox's in.

@@ -140,7 +140,7 @@ async fn setup() -> Fx {
         std::env::set_var("OXY_OWNER", STAFF);
     }
     // A serve replica: no working copy, so the middleware attaches no manager.
-    oxy::workspace_fs_probe::set_process_owns_workspace_files(false);
+    oxy_shared::workspace_fs_probe::set_process_owns_workspace_files(false);
 
     let org = seed_org(&db, "acme").await;
     let ws = workspace(&db, org).await;

@@ -229,10 +229,10 @@ impl agentic_pipeline::platform::ProjectContext for Host {
         &self,
         _: Option<&str>,
         _: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
-        Some(agentic_analytics::config::ResolvedModelInfo {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
+        Some(agentic_core::llm::ResolvedModelInfo {
             model: "test-model".into(),
-            vendor: agentic_analytics::config::LlmVendor::Anthropic,
+            vendor: agentic_core::llm::LlmVendor::Anthropic,
             api_key: Some("test-key".into()),
             base_url: Some("http://127.0.0.1:9".into()),
             azure_deployment_id: None,
@@ -299,7 +299,7 @@ impl agentic_pipeline::platform::WorkspaceHost for Host {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("no integration {name}"))
     }
 

@@ -151,7 +151,7 @@ impl agentic_automation::WorkspaceContext for FakeWorkspace {
     async fn get_integration(
         &self,
         _name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err("unused".into())
     }
     async fn list_automation_files(&self) -> Result<Vec<std::path::PathBuf>, String> {
@@ -1857,7 +1857,7 @@ impl agentic_pipeline::platform::ProjectContext for FakePlatform {
         &self,
         _model_ref: Option<&str>,
         _has_explicit_model: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
     async fn resolve_secret(&self, _var_name: &str) -> Option<String> {
@@ -1894,7 +1894,7 @@ impl agentic_pipeline::platform::WorkspaceHost for FakePlatform {
     async fn get_integration(
         &self,
         name: &str,
-    ) -> Result<agentic_automation::workspace::IntegrationConfig, String> {
+    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
         Err(format!("fake platform: integration '{name}' unavailable"))
     }
     async fn list_automation_files(&self) -> Result<Vec<std::path::PathBuf>, String> {

@@ -16,8 +16,8 @@ use crate::render::{
     SqlRenderError, normalize_workspace_relative_ref, render_jinja_string, render_sql_checked,
     validate_workspace_relative_path,
 };
-use crate::review::{HttpReview, SqlReview};
 use crate::workspace::WorkspaceContext;
+use agentic_core::step_review::{HttpReview, SqlReview};
 
 /// Default row limit for step execution results.
 const DEFAULT_SAMPLE_LIMIT: u64 = 10_000;
@@ -448,7 +448,7 @@ async fn execute_omni_query(
 
     // Get integration credentials.
     let config = workspace.get_integration(integration).await?;
-    let crate::workspace::IntegrationConfig::Omni { base_url, api_key } = config else {
+    let agentic_core::workspace_host::IntegrationConfig::Omni { base_url, api_key } = config else {
         return Err(format!(
             "integration '{integration}' is not an Omni integration"
         ));
@@ -520,7 +520,7 @@ async fn execute_looker_query(
 
     // Get integration credentials.
     let config = workspace.get_integration(integration).await?;
-    let crate::workspace::IntegrationConfig::Looker {
+    let agentic_core::workspace_host::IntegrationConfig::Looker {
         base_url,
         client_id,
         client_secret,
@@ -904,7 +904,7 @@ mod sql_file_tests {
         async fn get_integration(
             &self,
             _name: &str,
-        ) -> Result<crate::workspace::IntegrationConfig, String> {
+        ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
             unreachable!("not exercised by these tests")
         }
         async fn resolve_sql_file(&self, sql_ref: &str) -> Result<Option<String>, String> {

@@ -11,7 +11,6 @@ pub use agentic_core::preview_names;
 pub mod ports;
 pub(crate) mod render;
 pub mod resolve;
-pub mod review;
 pub mod runner;
 pub mod semantic_bridge;
 pub mod step_decider;
@@ -40,6 +39,7 @@ pub use oxy_airlayer_compat::query::RollupManifests;
 pub use oxy_airlayer_compat::query::compile as semantic;
 pub use oxy_airlayer_compat::query::refresh_key_cache;
 
+pub use agentic_core::workspace_host::{ContextRoot, WorkspaceReadError};
 pub use airway_admission::AirwayAdmissionResolver;
 pub use completion_policy::{AutomationCompletionPolicy, AutomationDelegationResolver};
 pub use config::{AutomationConfig, TaskType};
@@ -47,12 +47,11 @@ pub use error::AutomationError;
 pub use extension::AutomationMigrator;
 pub use ports::StepPorts;
 pub use resolve::{build_subrun_steps, resolve_sub_automations};
-pub use review::{HttpReview, SqlReview};
 pub use runner::OxyAutomationRunner;
 pub use step_decider::{AutomationDecider, AutomationDecision};
 pub use step_executor::{extract_automation_steps, run_automation_step};
 pub use step_orchestrator::AutomationStepOrchestrator;
-pub use workspace::{ContextRoot, WorkspaceContext, WorkspaceReadError};
+pub use workspace::WorkspaceContext;
 
 // ── Back-compat aliases (Procedures/Workflows → Automations rename) ───────────
 // The canonical types above are now `Automation*`. These aliases keep the old

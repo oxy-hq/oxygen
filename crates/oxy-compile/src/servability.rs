@@ -19,8 +19,7 @@
 //! rule (a custom app's publish and a workspace preview's header) and neither
 //! may depend on the other, nor on `oxy-app-core` or `oxy` for it
 //! (`internal-docs/crate-tiers.md`). It moved down from
-//! `oxy::config::servability` in depth G0a/G0b (wave G, G-DESIGN F12), which
-//! keeps non-generic wrappers over `Config` at the old path for one release.
+//! `oxy::config::servability` in depth G0a/G0b (wave G, G-DESIGN F12).
 //! It picks a revision; it reads no artifact.
 
 use std::any::TypeId;

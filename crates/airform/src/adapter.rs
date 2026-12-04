@@ -463,7 +463,7 @@ pub(crate) async fn motherduck_to_dbt_target(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy::config::model::{
+    use oxy_config::model::{
         BigQuery, ClickHouse, Database, DatabaseType, DuckDB, DuckDBOptions, MotherDuck, Mysql,
         Postgres, Redshift, Snowflake, SnowflakeAuthType,
     };
@@ -587,7 +587,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_postgres_to_dbt_target_fields() {
-        use oxy::config::model::Postgres;
+        use oxy_config::model::Postgres;
         let pg = Postgres {
             host: Some("pg.example.com".to_string()),
             port: Some("5432".to_string()),
@@ -609,7 +609,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_redshift_to_dbt_target_default_port() {
-        use oxy::config::model::Redshift;
+        use oxy_config::model::Redshift;
         let rs = Redshift {
             host: Some("rs.example.com".to_string()),
             user: Some("admin".to_string()),
@@ -626,7 +626,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_mysql_to_dbt_target_fields() {
-        use oxy::config::model::Mysql;
+        use oxy_config::model::Mysql;
         let my = Mysql {
             host: Some("mysql.example.com".to_string()),
             user: Some("root".to_string()),
@@ -643,7 +643,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_clickhouse_to_dbt_target_fields() {
-        use oxy::config::model::ClickHouse;
+        use oxy_config::model::ClickHouse;
         let ch = ClickHouse {
             host: Some("ch.example.com".to_string()),
             user: Some("default".to_string()),
@@ -661,7 +661,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_motherduck_to_dbt_target_path_format() {
-        use oxy::config::model::MotherDuck;
+        use oxy_config::model::MotherDuck;
         let md = MotherDuck {
             token_var: "MOTHERDUCK_TOKEN".to_string(),
             database: Some("mydb".to_string()),
@@ -681,7 +681,7 @@ mod tests {
     #[tokio::test]
     async fn test_unsupported_db_type_returns_error() {
         use oxy::config::ConfigBuilder;
-        use oxy::config::model::DOMO;
+        use oxy_config::model::DOMO;
         let db = Database {
             name: "test".to_string(),
             database_type: DatabaseType::DOMO(DOMO {

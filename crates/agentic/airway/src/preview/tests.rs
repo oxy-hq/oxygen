@@ -1,6 +1,7 @@
 //! I4 (no production QuickBooks token is read or rotated) at the spec, and the
 //! submit rules.
 
+use agentic_core::preview_sample::SandboxSource;
 use chrono::{Duration, TimeZone, Utc};
 use serde_json::json;
 

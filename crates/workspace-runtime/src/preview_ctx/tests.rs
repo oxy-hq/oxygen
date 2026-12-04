@@ -261,7 +261,7 @@ async fn persist_secret_is_refused_except_the_sandbox_rotating_var() {
             .is_err()
     );
 
-    let sandbox = |refresh: &str| agentic_pipeline::airway_preview::SandboxSource {
+    let sandbox = |refresh: &str| agentic_core::preview_sample::SandboxSource {
         realm_id: "4620816365000000".into(),
         refresh_token_var: Some(refresh.into()),
         access_token_var: None,
