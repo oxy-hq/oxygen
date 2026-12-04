@@ -6555,7 +6555,7 @@ metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/app-core/src/compiled_reader.rs"
+path = "crates/compile-runtime/src/compiled_reader.rs"
 qualified = "open_compiled_revision"
 metric = "cyclomatic"
 value = 17.0

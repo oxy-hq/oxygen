@@ -119,7 +119,7 @@ mod tests {
         let wm = build_workspace_manager(
             &db,
             workspace_id,
-            &*oxy_app_core::app_state::compiled_revisions(),
+            &*oxy_compile_runtime::compiled_revisions(),
         )
         .await
         .expect("build workspace manager");

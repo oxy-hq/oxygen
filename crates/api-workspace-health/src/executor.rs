@@ -170,7 +170,7 @@ mod tests {
                         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                         dispatcher: crate::no_compiles::factory(),
                         monitoring: crate::no_monitoring::adapters(),
-                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        revisions: oxy_compile_runtime::compiled_revisions(),
                         pool_ceiling: oxy_app_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
@@ -183,7 +183,7 @@ mod tests {
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
-            revisions: oxy_app_core::app_state::compiled_revisions(),
+            revisions: oxy_compile_runtime::compiled_revisions(),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -212,7 +212,7 @@ mod tests {
                         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                         dispatcher: crate::no_compiles::factory(),
                         monitoring: crate::no_monitoring::adapters(),
-                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        revisions: oxy_compile_runtime::compiled_revisions(),
                         pool_ceiling: oxy_app_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
@@ -225,7 +225,7 @@ mod tests {
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
-            revisions: oxy_app_core::app_state::compiled_revisions(),
+            revisions: oxy_compile_runtime::compiled_revisions(),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -254,7 +254,7 @@ mod tests {
                         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                         dispatcher: crate::no_compiles::factory(),
                         monitoring: crate::no_monitoring::adapters(),
-                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        revisions: oxy_compile_runtime::compiled_revisions(),
                         pool_ceiling: oxy_app_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
@@ -267,7 +267,7 @@ mod tests {
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
             alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
-            revisions: oxy_app_core::app_state::compiled_revisions(),
+            revisions: oxy_compile_runtime::compiled_revisions(),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Agent {

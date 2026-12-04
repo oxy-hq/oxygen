@@ -205,7 +205,7 @@ fn state() -> AppState {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         monitoring: oxy_server::runtime_host::monitoring(),
-        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        compiled_revisions: oxy_compile_runtime::compiled_revisions(),
         workspace_opener: crate::workspace_ports::workspace_opener(),
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
@@ -246,7 +246,7 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
                 ),
                 oxy_server::runtime_host::compile_host(),
                 crate::usage_sink(),
-                oxy_app_core::app_state::compiled_revisions(),
+                oxy_compile_runtime::compiled_revisions(),
                 crate::function_relay(),
             ),
         )

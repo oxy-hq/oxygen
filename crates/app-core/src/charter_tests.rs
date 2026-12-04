@@ -40,7 +40,6 @@ const CHARTER: &[(&str, Kind)] = &[
     ("app_platform_seam", Seam),
     ("app_state", Request),
     ("audit", Service),
-    ("compiled_reader", Service),
     ("config", Request),
     ("decision_ports", Seam),
     ("decision_seam", Seam),

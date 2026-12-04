@@ -4,7 +4,7 @@
 //! In the kernel since depth E10 (they were `oxy_app_core::compiled_reader`'s
 //! revision pin and `oxy_app_core::staging_pin_scope`): two task-locals and
 //! their scope and read functions, with no dependency, so the compile-boundary
-//! readers (`oxy_app_core::compiled_reader`,
+//! readers (`oxy_compile_runtime::compiled_reader`,
 //! `oxy_workspace_runtime::preagg_context`) and the crates that scope a request
 //! (`oxy-workspace-runtime`, `oxy-api-custom-apps`) can all name them without
 //! `oxy-app-core`. Resolving WHICH revision to pin stays in `compiled_reader`;
@@ -15,7 +15,7 @@ use uuid::Uuid;
 tokio::task_local! {
     /// Request-scoped revision pin. Set once by `workspace_middleware` for the
     /// duration of an HTTP request (via [`with_pinned_revision`]); read at the
-    /// single resolver choke-point `oxy_app_core::compiled_reader`'s `open_compiled_revision`. With it set,
+    /// single resolver choke-point `oxy_compile_runtime::compiled_reader`'s `open_compiled_revision`. With it set,
     /// every reader in one request shares ONE revision — so a promotion landing
     /// mid-request can never produce a torn read (config from revision N, app
     /// from N+1). It is **read-consistency request context**, not pipeline
@@ -30,7 +30,7 @@ tokio::task_local! {
 }
 
 /// Run `fut` with the request's revision pinned. `pinned` is the result of a
-/// single `oxy_app_core::compiled_reader::resolve_request_revision` call at request entry.
+/// single `oxy_compile_runtime::compiled_reader::resolve_request_revision` call at request entry.
 pub async fn with_pinned_revision<F, T>(pinned: Option<Uuid>, fut: F) -> T
 where
     F: std::future::Future<Output = T>,

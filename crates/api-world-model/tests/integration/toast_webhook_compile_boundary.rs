@@ -191,7 +191,7 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     .await;
 
     let resolved = load_toast_config(
-        oxy_app_core::app_state::compiled_revisions().as_ref(),
+        oxy_compile_runtime::compiled_revisions().as_ref(),
         crate::workspace_ports::read_only_workspace_opener().as_ref(),
         configured,
     )
@@ -214,7 +214,7 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     // than accepting unsigned payloads.
     let unpromoted = seed_workspace(&db, seed_org(&db).await, None).await;
     let resolved = load_toast_config(
-        oxy_app_core::app_state::compiled_revisions().as_ref(),
+        oxy_compile_runtime::compiled_revisions().as_ref(),
         crate::workspace_ports::read_only_workspace_opener().as_ref(),
         unpromoted,
     )
@@ -230,7 +230,7 @@ async fn compiled_config_resolves_toast_integration_without_a_working_copy() {
     // 401 is actually meant to describe.
     let no_integrations = seed_workspace(&db, seed_org(&db).await, Some(json!([]))).await;
     let resolved = load_toast_config(
-        oxy_app_core::app_state::compiled_revisions().as_ref(),
+        oxy_compile_runtime::compiled_revisions().as_ref(),
         crate::workspace_ports::read_only_workspace_opener().as_ref(),
         no_integrations,
     )

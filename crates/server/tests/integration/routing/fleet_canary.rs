@@ -232,7 +232,7 @@ fn fake_workspace() -> entity::workspaces::Model {
 #[test]
 fn the_dropped_branch_hint_counter_starts_at_zero() {
     assert_eq!(
-        oxy_app_core::compiled_reader::branch_hints_dropped(),
+        oxy_compile_runtime::compiled_reader::branch_hints_dropped(),
         0,
         "nothing in this process has dropped a branch hint yet"
     );

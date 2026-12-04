@@ -52,7 +52,7 @@ pub struct RuntimeHost {
     /// `oxy-metric-monitoring`'s `OxyMonitoring` in production.
     monitoring: Arc<dyn MonitoringAdapters>,
     /// Which compiled revision a context reads (depth E10);
-    /// `oxy_app_core::app_state::compiled_revisions()` in production.
+    /// `oxy_compile_runtime::compiled_revisions()` in production.
     revisions: Arc<dyn CompiledRevisions>,
     /// The process's Airhouse connection budget every Airhouse connect a
     /// context opens draws on (depth E10), from the deployment's

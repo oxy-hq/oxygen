@@ -223,7 +223,7 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "outer").contains(
-            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{query_exec:query_executor(drivers),preagg:preagg_ctx,compile:crate::runtime_host::compile_host(),usage_sink:custom_apps_usage_sink(),revisions:oxy_app_core::app_state::compiled_revisions(),relay:custom_apps_function_relay(),}))"
+            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{query_exec:query_executor(drivers),preagg:preagg_ctx,compile:crate::runtime_host::compile_host(),usage_sink:custom_apps_usage_sink(),revisions:oxy_compile_runtime::compiled_revisions(),relay:custom_apps_function_relay(),}))"
         ),
         "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
          `DataPlaneQueryExecutor` (`query_executor(drivers)`), the API router's Layer-1 \

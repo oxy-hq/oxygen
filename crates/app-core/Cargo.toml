@@ -18,10 +18,7 @@ oxy-decision-wire = { workspace = true }   # the backtest window `ctx.math` take
 agentic-core = { workspace = true }
 # The config model and the workspace ports (depth G4c: no `oxy`).
 oxy-config = { workspace = true }
-oxy-platform = { workspace = true }
 oxy-auth = { workspace = true }
-oxy-compile = { workspace = true }
-oxy-git = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
 oxy-authz = { workspace = true }

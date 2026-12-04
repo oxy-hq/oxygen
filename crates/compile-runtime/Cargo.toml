@@ -45,6 +45,8 @@ sea-orm = { workspace = true }
 # `task::CompileTask`: the compile kind's payload, stored as `TaskSpec::Compile`.
 serde = { workspace = true }
 serde_json = { workspace = true }
+# `compiled_reader`'s verified-query integrity check (lowercase-hex SHA-256).
+sha2 = { workspace = true }
 serde_yaml = { workspace = true }
 tar = { workspace = true }
 tempfile = { workspace = true }

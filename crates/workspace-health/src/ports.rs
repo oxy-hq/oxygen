@@ -2,7 +2,7 @@
 //! (`internal-docs/backend-architecture.md`, "Crate tiers and depth").
 //!
 //! - [`CompiledConfigReader`], the compiled-config read. It used to be a direct
-//!   call to `oxy_app_core::compiled_reader`, which kept this crate on
+//!   call to `oxy_app_core::compiled_reader` (now `oxy_compile_runtime::compiled_reader`), which kept this crate on
 //!   `oxy-app-core`; once app-core re-tiers to T2 (depth plan D5) that is a
 //!   sideways line. The adapter,
 //!   `oxy_api_workspace_health::compiled_config::AppCoreCompiledConfig`, is

@@ -41,7 +41,7 @@ use oxy_platform::secrets::store::SecretsManager;
 /// see the comment at its construction below.
 ///
 /// `revisions` resolves the promoted revision (`RuntimeHost::revisions`, or
-/// `oxy_app_core::app_state::compiled_revisions()` where a surface holds no
+/// `oxy_compile_runtime::compiled_revisions()` where a surface holds no
 /// host; depth E10).
 ///
 /// Moved here from `oxy_workspace_runtime::preagg_workspace` in depth G4a

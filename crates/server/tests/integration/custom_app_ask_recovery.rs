@@ -49,7 +49,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
             compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             dispatcher: crate::no_compiles::factory(),
             monitoring: crate::no_monitoring::adapters(),
-            revisions: oxy_app_core::app_state::compiled_revisions(),
+            revisions: oxy_compile_runtime::compiled_revisions(),
             pool_ceiling: oxy_app_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
@@ -78,7 +78,7 @@ fn handler_state() -> oxy_server::app_state::AppState {
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
-        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        compiled_revisions: oxy_compile_runtime::compiled_revisions(),
         workspace_opener: crate::workspace_ports::workspace_opener(),
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
@@ -125,7 +125,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 dispatcher: crate::no_compiles::factory(),
                 monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_app_core::app_state::compiled_revisions(),
+                revisions: oxy_compile_runtime::compiled_revisions(),
                 pool_ceiling: oxy_app_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),

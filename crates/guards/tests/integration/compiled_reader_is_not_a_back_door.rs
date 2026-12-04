@@ -87,11 +87,12 @@ const ALLOWED: &[(&str, &str)] = &[
          code predates it.",
     ),
     (
-        "../app-core/src/app_state.rs",
+        "../compile-runtime/src/lib.rs",
         "`compiled_revisions()` wires that port: it builds the \
          `oxy_compile::CompiledRevisions` `AppState` and every `RuntimeHost` \
-         carry, over `compiled_reader`'s `AppCoreRevisions` (depth E10). It \
-         reads nothing itself; the resolution behind it is kind 1.",
+         carry, over `compiled_reader`'s `AppCoreRevisions` (depth E10; \
+         `../app-core/src/app_state.rs` until domain S2-f2c). It reads nothing \
+         itself; the resolution behind it is kind 1.",
     ),
     (
         "../server/src/app_state.rs",
@@ -205,8 +206,9 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
 ];
 
-/// Every `.rs` under `oxy-app-core` (where `compiled_reader`
-/// itself now lives), `oxy-custom-apps`, `oxy-api-custom-apps` (the custom-app
+/// Every `.rs` under `oxy-app-core` (where `compiled_reader` lived until
+/// domain S2-f2c moved it into `oxy-compile-runtime`, walked below),
+/// `oxy-custom-apps`, `oxy-api-custom-apps` (the custom-app
 /// vertical lifted out of `src/server/api`) and `oxy-api-documents` and
 /// `oxy-api-airway`, `oxy-api-notifications`, `oxy-api-slack`,
 /// `oxy-api-operating-graph`, `oxy-api-metric-monitoring`,
@@ -472,7 +474,7 @@ fn nothing_new_reaches_past_config_manager() {
     let offenders: Vec<String> = source_files()
         .into_iter()
         .filter(|(rel, body)| {
-            rel != "../app-core/src/compiled_reader.rs"
+            rel != "../compile-runtime/src/compiled_reader.rs"
                 && mentions_compiled_reader(body)
                 && !ALLOWED.iter().any(|(f, _)| f == rel)
         })
@@ -529,7 +531,7 @@ fn the_list_has_no_stale_entries() {
 /// living somewhere the process role and `git` are reachable.
 #[test]
 fn the_origin_resolver_still_exists() {
-    let path = crate::guards_root().join("../app-core/src/compiled_reader.rs");
+    let path = crate::guards_root().join("../compile-runtime/src/compiled_reader.rs");
     let body =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     for expected in ["pub async fn resolve_request_revision"] {
@@ -566,7 +568,7 @@ fn the_revision_pin_scope_still_exists() {
 /// promoted-revision pin and the preview pin disagree about one revision.
 #[test]
 fn the_resolver_shares_the_one_validity_cache() {
-    let path = crate::guards_root().join("../app-core/src/compiled_reader.rs");
+    let path = crate::guards_root().join("../compile-runtime/src/compiled_reader.rs");
     let body =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert!(

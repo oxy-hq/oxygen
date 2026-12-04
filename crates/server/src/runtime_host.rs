@@ -74,7 +74,7 @@ pub fn runtime_host() -> RuntimeHost {
         compile: compile_host(),
         dispatcher: compile_dispatcher(),
         monitoring: monitoring(),
-        revisions: oxy_app_core::app_state::compiled_revisions(),
+        revisions: oxy_compile_runtime::compiled_revisions(),
         pool_ceiling: oxy_app_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
@@ -95,7 +95,7 @@ pub fn start_slack_background(
         preagg: Default::default(),
         contexts: crate::surface_contexts::slack::SlackContextsAdapter::port(runtime_host()),
         analytics,
-        revisions: oxy_app_core::app_state::compiled_revisions(),
+        revisions: oxy_compile_runtime::compiled_revisions(),
     });
 }
 

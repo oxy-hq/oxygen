@@ -226,7 +226,7 @@ fn serve_with_rollups() -> Router {
                 preagg,
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 usage_sink: crate::usage_sink(),
-                revisions: oxy_app_core::app_state::compiled_revisions(),
+                revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: crate::function_relay(),
             },
         ))

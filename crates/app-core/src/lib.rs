@@ -22,7 +22,6 @@ pub mod app_lifecycle;
 pub mod app_platform_seam;
 pub mod app_state;
 pub mod audit;
-pub mod compiled_reader;
 pub mod config;
 pub mod custom_app_environment;
 /// The decision engine's seam to the decision-module isolate (errors today).

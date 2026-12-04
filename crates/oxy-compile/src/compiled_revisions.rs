@@ -4,8 +4,8 @@
 //!
 //! The resolution (the nil local workspace, the branch gate, the promoted
 //! revision, the last-known-good walk, the request pin) is
-//! `oxy_app_core::compiled_reader`'s. `oxy-workspace-runtime`, its sibling,
-//! asks through this port: `oxy-app-core`'s `AppCoreRevisions` implements it,
+//! `oxy_compile_runtime::compiled_reader`'s. `oxy-workspace-runtime`, its sibling,
+//! asks through this port: `oxy-compile-runtime`'s `AppCoreRevisions` implements it,
 //! `AppState` carries it, and every `RuntimeHost` takes it as a required value
 //! (depth E10). There is no default and no no-op implementation, so a missing
 //! wire is a compile error.
@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 /// Resolve the compiled revision a reader uses.
 ///
-/// Each method answers exactly what its `oxy_app_core::compiled_reader`
+/// Each method answers exactly what its `oxy_compile_runtime::compiled_reader`
 /// namesake answers; see there for the resolution order.
 #[async_trait]
 pub trait CompiledRevisions: Send + Sync {

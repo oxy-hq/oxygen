@@ -331,7 +331,7 @@ pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
         events: Arc::new(adapters::EventSubscriptionRows),
         env_cache: Arc::new(adapters::FunctionsEnvCache),
         workspace_config: Arc::new(CompiledWorkspaceConfigAdapter(
-            oxy_app_core::app_state::compiled_revisions(),
+            oxy_compile_runtime::compiled_revisions(),
         )),
     }
 }
@@ -393,7 +393,7 @@ pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRunt
         query_executor(drivers),
         crate::runtime_host::compile_host(),
         custom_apps_usage_sink(),
-        oxy_app_core::app_state::compiled_revisions(),
+        oxy_compile_runtime::compiled_revisions(),
         custom_apps_function_relay(),
     ))
 }
@@ -449,7 +449,7 @@ pub(crate) fn post_migrate() -> crate::router::MigrateReport {
     |build| {
         Box::pin(oxy_api_custom_apps::custom_apps_functions::preflight::run(
             build,
-            oxy_app_core::app_state::compiled_revisions(),
+            oxy_compile_runtime::compiled_revisions(),
         ))
     }
 }
@@ -738,7 +738,7 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
                 preagg: preagg_ctx,
                 compile: crate::runtime_host::compile_host(),
                 usage_sink: custom_apps_usage_sink(),
-                revisions: oxy_app_core::app_state::compiled_revisions(),
+                revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: custom_apps_function_relay(),
             },
         ))

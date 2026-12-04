@@ -30,7 +30,7 @@
 //! here consults the preview registry. That is what keeps background work —
 //! which has no request, so no pin — on the promoted revision.
 
-use crate::process_role::current_process_role;
+use oxy_shared::fleet_role::current_process_role;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde_json::Value;
 use uuid::Uuid;

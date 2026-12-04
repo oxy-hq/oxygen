@@ -15,7 +15,7 @@ use oxy_api_custom_apps::custom_apps_staging_pin::{
     APP_HEADER, PinRefusal, pin_drift, pinned_revision_for, staging_pin_for_data_request,
     validate_pin_for_publish, with_staging_pin,
 };
-use oxy_app_core::compiled_reader::{resolve_request_revision, resolve_semantic_view};
+use oxy_compile_runtime::compiled_reader::{resolve_request_revision, resolve_semantic_view};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
     EntityTrait, Statement,

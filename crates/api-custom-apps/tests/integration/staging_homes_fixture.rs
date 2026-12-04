@@ -52,7 +52,7 @@ pub(crate) async fn workspace(databases: &str) -> Workspace {
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 dispatcher: crate::no_compiles::factory(),
                 monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_app_core::app_state::compiled_revisions(),
+                revisions: oxy_compile_runtime::compiled_revisions(),
                 pool_ceiling: oxy_app_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),

@@ -267,7 +267,8 @@ async fn a_stepped_aside_revision_is_still_the_last_known_good() {
         ))
         .await
         .unwrap();
-    let resolved = oxy_app_core::compiled_reader::resolve_request_revision(fx.ws, None).await;
+    let resolved =
+        oxy_compile_runtime::compiled_reader::resolve_request_revision(fx.ws, None).await;
     assert_eq!(resolved, Some(old), "old={old} loser={loser} new={new}");
 }
 
