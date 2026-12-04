@@ -39,7 +39,7 @@ crates/
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
   core/                     # (oxy) Config adapter: implements the oxy-config ports (the loader)
                             #   and publishes the workspace to requests. T3, named by oxy-server
-                            #   only; published as "oxy"
+                            #   only; package name "oxy", internal, not published
   config/                   # (oxy-config) The config language: config.yml model, parsing,
                             #   validation, LLM config schema, and the workspace ports
                             #   (workspace_source, which oxy implements). T1 over the kernel only
