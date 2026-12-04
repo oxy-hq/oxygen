@@ -266,5 +266,23 @@ rc=0; out=$(seed) || rc=$?
 check "a revision in no clone is refused" 1 "$rc"
 check "  and says so" 1 "$(grep -c 'in none of the 2 bare clones' <<<"$out")"
 
+# --- source-mtimes.py: recipes started together in one directory all record the manifest -----------
+# With one shared temporary name, 7 of 40 such runs failed (2026-12-04).
+mt=$work/mtimes
+mkdir -p "$mt/src" "$mt/target"
+for i in $(seq 1 400); do echo "$i" >"$mt/src/f$i"; done
+rc=0
+for _ in 1 2 3; do
+  pids=()
+  for _ in 1 2 3 4 5 6 7 8; do
+    (cd "$mt" && python3 "$here/source-mtimes.py" record target/.source-mtimes.json >/dev/null 2>&1) &
+    pids+=($!)
+  done
+  for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
+done
+check "source-mtimes: eight records at once in one directory all succeed" 0 "$rc"
+check "  and leave a manifest that parses and no temporary file" "401 0" \
+  "$(python3 -c 'import json,sys; print(sum(1 for k in json.load(open(sys.argv[1])) if k.startswith("src")))' "$mt/target/.source-mtimes.json") $(find "$mt/target" -name '*.tmp' | wc -l | tr -d ' ')"
+
 echo
 if [ "$fails" = 0 ]; then echo "all passed"; else echo "$fails failed"; exit 1; fi

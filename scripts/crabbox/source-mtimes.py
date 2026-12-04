@@ -98,7 +98,11 @@ def scan(root):
 
 def write_manifest(path, entries):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = f"{path}.tmp"
+    # A temporary name of its own per process. Two recipes started together in one directory (rjust from
+    # a worktree's root and from one of its subdirectories) both write this file; with one shared name the
+    # second rename found the file gone and the recipe died with FileNotFoundError before it built
+    # anything (2026-12-04, 2 of 2 tries). The last rename wins, and both scanned the same tree.
+    tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w") as f:
         json.dump(entries, f, separators=(",", ":"))
     os.replace(tmp, path)
