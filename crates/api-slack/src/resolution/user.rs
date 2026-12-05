@@ -1,9 +1,9 @@
 use crate::linking::auto_match::{AutoMatchResult, try_auto_match};
-use crate::services::user_links::UserLinksService;
 use entity::slack_installations::Model as InstallationRow;
 use entity::slack_user_links::Model as UserLinkRow;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack::user_links::UserLinksService;
 
 pub enum ResolvedUser {
     Linked(UserLinkRow),

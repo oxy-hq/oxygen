@@ -16,12 +16,13 @@ use entity::{
 };
 use oxy_api_notifications::delivery::{Channel, deliver_send};
 use oxy_api_notifications::inbox_view;
-use oxy_api_notifications::input::Target;
 use oxy_api_notifications::preferences::may_be_told_by;
-use oxy_api_notifications::recipients::resolve;
-use oxy_api_notifications::send::{AppRef, Outgoing, SendError, send};
+use oxy_api_notifications::send::send;
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
+use oxy_notifications::input::Target;
+use oxy_notifications::recipients::resolve;
+use oxy_notifications::send::{AppRef, Outgoing, SendError};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
     QueryFilter,

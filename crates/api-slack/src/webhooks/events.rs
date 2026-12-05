@@ -1,7 +1,5 @@
 use std::future::Future;
 
-use crate::client::SlackClient;
-use crate::config::SlackConfig;
 use crate::error::SlackError;
 use crate::events::execution::SlackRunHost;
 use crate::signature::verify_request;
@@ -14,6 +12,8 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use chrono::Utc;
+use oxy_slack::config::SlackConfig;
+use oxy_slack_client::SlackClient;
 use serde_json::json;
 
 /// What a webhook handler factory's handler returns: the route's future, boxed.

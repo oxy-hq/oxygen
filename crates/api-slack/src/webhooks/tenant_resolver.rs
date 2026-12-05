@@ -1,8 +1,8 @@
-use crate::services::installations::InstallationsService;
 use crate::services::org_secrets::PlatformOrgSecrets;
 use entity::slack_installations::Model as InstallationRow;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack::installations::InstallationsService;
 
 pub struct ResolvedTenant {
     pub installation: InstallationRow,

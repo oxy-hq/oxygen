@@ -56,7 +56,7 @@ impl LocationError {
     }
 }
 
-pub use oxy_app_core::operating_graph::readers::{location_rows, to_row};
+pub(crate) use oxy_app_core::operating_graph::readers::{location_rows, to_row};
 
 pub async fn one_row(
     db: &DatabaseConnection,

@@ -12,7 +12,7 @@ use oxy_host_dispatch::gate_response::{err, err_with_code};
 use serde::Deserialize;
 use uuid::Uuid;
 
-pub use oxy_app_core::decision_ports::AppCaller as CustomAppContext;
+pub(crate) use oxy_app_core::decision_ports::AppCaller as CustomAppContext;
 use oxy_app_core::decision_ports::DecisionPorts;
 
 /// Run the custom-app gate chain through the custom-app port

@@ -94,7 +94,7 @@ async fn seed_org_user() -> (Uuid, Uuid) {
 
 /// Seed a Slack installation for the given org, return the installation row.
 async fn seed_installation(org_id: Uuid, user_id: Uuid) -> slack_installations::Model {
-    use oxy_api_slack::services::installations::{InstallationsService, UpsertInstallation};
+    use oxy_slack::installations::{InstallationsService, UpsertInstallation};
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
     let db = establish_connection().await.expect("db connect");
     InstallationsService::upsert(
@@ -122,7 +122,7 @@ async fn seed_user_link(
     slack_user_id: &str,
     oxy_user_id: Uuid,
 ) -> slack_user_links::Model {
-    use oxy_api_slack::services::user_links::{CreateLink, LinkMethod, UserLinksService};
+    use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
     let db = establish_connection().await.expect("db connect");
     UserLinksService::create(
         &db,

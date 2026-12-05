@@ -8,7 +8,7 @@
 use oxy_notifications::ports::DeliveryQueue;
 use sea_orm::DatabaseConnection;
 
-pub use oxy_notifications::send::*;
+pub(crate) use oxy_notifications::send::*;
 
 /// Send one notification; deliver it inline when it has no workspace to queue
 /// the delivery under. See [`oxy_notifications::send::send`] for the

@@ -12,12 +12,13 @@ use oxy_api_notifications::deliver::{Push, PushReport, PushSignal, set_push};
 use oxy_api_notifications::delivery::deliver_send;
 use oxy_api_notifications::devices::register::{Registration, upsert_device};
 use oxy_api_notifications::devices::{self, DevicePatch};
-use oxy_api_notifications::send::{AppRef, Outgoing, send};
+use oxy_api_notifications::send::send;
 use oxy_api_notifications::settings::patch::apply;
 use oxy_api_notifications::settings::store;
 use oxy_api_notifications::settings::summary::{Summary, summarize, window_end};
 use oxy_api_notifications::settings::summary_task::run_id;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_notifications::send::{AppRef, Outgoing};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     Statement,

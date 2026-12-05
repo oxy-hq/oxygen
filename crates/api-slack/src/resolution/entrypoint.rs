@@ -4,7 +4,6 @@
 use base64::Engine;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
-use crate::client::SlackClient;
 use crate::error::SlackError;
 use crate::events::execution::SlackRunHost;
 use crate::events::execution::{SlackRunRequest, run_for_slack};
@@ -15,6 +14,7 @@ use entity::slack_installations::Model as InstallationRow;
 use entity::slack_user_links::Model as UserLinkRow;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack_client::SlackClient;
 
 /// Core dispatch logic: check for existing thread context, resolve workspace/agent,
 /// then either run the agent immediately or post an ephemeral explaining the issue.

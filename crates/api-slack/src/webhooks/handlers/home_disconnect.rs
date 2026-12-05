@@ -1,8 +1,8 @@
-use crate::services::installations::InstallationsService;
-use crate::services::user_links::UserLinksService;
 use crate::types::InteractivityPayload;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack::installations::InstallationsService;
+use oxy_slack::user_links::UserLinksService;
 
 pub async fn handle(payload: &InteractivityPayload) -> Result<(), OxyError> {
     let db = establish_connection().await?;

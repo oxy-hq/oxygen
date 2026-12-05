@@ -19,7 +19,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use oxy_app_core::function_answer::{Call, call};
-pub use oxy_app_core::function_answer::{Outcome, read_stream};
+pub(crate) use oxy_app_core::function_answer::{Outcome, read_stream};
 use oxy_app_core::function_seam::FunctionRuntime;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 

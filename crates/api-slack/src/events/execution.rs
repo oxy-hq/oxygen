@@ -12,8 +12,6 @@ use std::time::Duration;
 use base64::Engine;
 
 use crate::blocks;
-use crate::client::SlackClient;
-use crate::config::SlackConfig;
 use crate::error::SlackError;
 use crate::events::agentic_bridge;
 use crate::render::{CapturedSqlArtifact, QueuedChart, SlackRenderer};
@@ -24,6 +22,8 @@ use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_exec_types::types::AnswerStream;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack::config::SlackConfig;
+use oxy_slack_client::SlackClient;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -153,7 +153,7 @@ pub async fn run_for_slack(req: SlackRunRequest) -> Result<(), SlackError> {
 
     set_loading_status(&client, &bot_token, &req.channel_id, &req.thread_ts).await;
 
-    let upload_charts = crate::config::chart_upload_enabled();
+    let upload_charts = oxy_slack::config::chart_upload_enabled();
 
     let exec = run_agentic_for_slack(
         (req.workspace_id, req.installation.org_id),

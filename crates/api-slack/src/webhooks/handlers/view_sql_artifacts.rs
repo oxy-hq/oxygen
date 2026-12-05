@@ -17,13 +17,13 @@
 //! after a previous successful run) we surface an ephemeral
 //! "session expired — view in Oxygen" message instead.
 
-use crate::client::SlackClient;
 use crate::events::execution::{FILE_UPLOAD_TIMEOUT, sanitize_filename};
 use crate::services::pending_sql_uploads;
 use crate::types::{InteractivityAction, InteractivityPayload};
 use crate::webhooks::handlers::pick_workspace::extract_channel_and_thread;
 use crate::webhooks::tenant_resolver;
 use oxy_shared::errors::OxyError;
+use oxy_slack_client::SlackClient;
 use uuid::Uuid;
 
 pub async fn handle(

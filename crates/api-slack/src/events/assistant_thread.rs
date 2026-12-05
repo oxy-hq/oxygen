@@ -6,9 +6,9 @@
 //! `AssistantThreadContextChanged` — sent when context (e.g. the channel
 //!   the sidebar is anchored to) changes. No action needed for now.
 
-use crate::client::SlackClient;
 use entity::slack_installations::Model as InstallationRow;
 use oxy_shared::errors::OxyError;
+use oxy_slack_client::SlackClient;
 
 /// Returns the welcome message text shown at the start of every assistant thread.
 pub fn welcome_message_text() -> &'static str {

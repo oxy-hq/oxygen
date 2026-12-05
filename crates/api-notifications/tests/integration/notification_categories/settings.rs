@@ -468,7 +468,7 @@ async fn notification_categories_settings_reconcile_brings_back_a_rollbacks_mute
         );
         assert_eq!(
             stock.min_level,
-            Some(oxy_api_notifications::catalog::model::Level::Critical)
+            Some(oxy_notifications::catalog::model::Level::Critical)
         );
         assert_eq!(
             set[&None][&Node::Kind("oxy.run_failed".into())].off(),

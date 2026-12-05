@@ -10,7 +10,7 @@ use entity::workspaces::WorkspaceStatus;
 use oxy_api_notifications::inbox_view;
 use oxy_api_notifications::platform::ask_finished::{READY, notify_ask_finished};
 use oxy_api_notifications::platform::ask_waiting::{TITLE, notify_ask_waiting};
-use oxy_api_notifications::platform::kinds::{ASK_FINISHED, ASK_WAITING};
+use oxy_notifications::platform::kinds::{ASK_FINISHED, ASK_WAITING};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
     Statement,

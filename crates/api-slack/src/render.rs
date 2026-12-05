@@ -30,8 +30,8 @@ use oxy_exec_types::exec_types::event::{ArtifactKind, Step};
 use oxy_exec_types::types::ArtifactValue;
 
 use crate::chart_render::{ChartWorkspace, ensure_chart_png_cached, get_or_render_chart_png};
-use crate::client::SlackClient;
 use crate::events::artifact_filter::ArtifactFilter;
+use oxy_slack_client::SlackClient;
 
 /// One SQL-bearing artifact captured by `SlackRenderer`. Built for both
 /// `ExecuteSQL` (sql is on the kind itself) and `SemanticQuery` (sql

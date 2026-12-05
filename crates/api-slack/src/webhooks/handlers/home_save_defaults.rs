@@ -1,9 +1,9 @@
-use crate::services::installations::InstallationsService;
-use crate::services::user_links::UserLinksService;
 use crate::services::user_preferences::{UpsertPrefs, UserPreferencesService};
 use crate::types::InteractivityPayload;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack::installations::InstallationsService;
+use oxy_slack::user_links::UserLinksService;
 use uuid::Uuid;
 
 pub async fn handle(payload: &InteractivityPayload) -> Result<(), OxyError> {

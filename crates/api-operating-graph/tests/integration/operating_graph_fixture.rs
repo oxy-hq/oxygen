@@ -11,7 +11,7 @@
 use entity::{
     apps, locations, org_frontline_members, org_members, org_roles, organizations, users,
 };
-use oxy_api_operating_graph::dto::AssignmentSpec;
+use oxy_app_core::operating_graph::dto::AssignmentSpec;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 

@@ -35,9 +35,7 @@ use oxy_preagg::worker_config::PreaggWorkerConfig;
 
 use crate::ports::{CycleWorkspaceOpened, SemanticRuntime};
 
-/// The cycle's request types, `oxy_preagg::cycle` since it moved down; named
-/// here as before so callers did not change.
-pub use oxy_preagg::cycle::{PreaggCycleRequest, RollupTarget};
+use oxy_preagg::cycle::PreaggCycleRequest;
 
 #[derive(Clone)]
 pub struct PreaggTaskExecutor {

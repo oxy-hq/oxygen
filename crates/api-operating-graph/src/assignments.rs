@@ -24,9 +24,9 @@ use oxy_server_authz::role_guards::{OrgAdmin, OrgMemberStrict};
 // `remove` — live in `oxy_app_core::operating_graph::assignments`, which
 // `oxy-api-frontline`'s enrolment shares. Re-exported so these handlers and
 // the call sites in this crate keep their paths.
-pub use oxy_app_core::operating_graph::assignments::*;
+pub(crate) use oxy_app_core::operating_graph::assignments::*;
 
-pub use oxy_app_core::operating_graph::readers::{by_user, rows};
+pub(crate) use oxy_app_core::operating_graph::readers::{by_user, rows};
 
 async fn hydrate_one(
     db: &DatabaseConnection,

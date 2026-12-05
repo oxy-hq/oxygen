@@ -1,6 +1,6 @@
-use crate::config::SlackConfig;
 use crate::oauth::state::{CreateUserLinkState, OauthStateService};
 use oxy_shared::errors::OxyError;
+use oxy_slack::config::SlackConfig;
 
 /// Create a user_link state row and return a URL the user clicks to confirm.
 ///

@@ -1,9 +1,9 @@
-use crate::client::SlackClient;
-use crate::services::installations::InstallationsService;
 use crate::services::org_secrets::PlatformOrgSecrets;
 use axum::http::StatusCode;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_slack::installations::InstallationsService;
+use oxy_slack_client::SlackClient;
 
 /// Disconnecting an org's Slack install is an org-admin action, so it takes the
 /// [`OrgAdmin`] extractor rather than restating the ring — the guard's own check is

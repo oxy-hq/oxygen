@@ -38,7 +38,7 @@ pub mod subjects;
 
 /// The write half — the kinds, the send, who, and the two sources raised from
 /// outside this surface — is `oxy_app_core`'s, below every source.
-pub use oxy_notifications::platform::{kinds, people, send, workspace_ready};
+pub(crate) use oxy_notifications::platform::{kinds, people, send, workspace_ready};
 
 pub use kinds::PlatformNotice;
 pub use send::{PlatformSent, notify};

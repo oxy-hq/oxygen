@@ -16,6 +16,6 @@ use oxy_tenancy::org_teams::dto;
 /// Named explicitly so it shadows the glob — a grant change through these
 /// routes must never skip the flush.
 mod service {
-    pub use super::write_access::write_access;
-    pub use oxy_tenancy::org_teams::service::*;
+    pub(crate) use super::write_access::write_access;
+    pub(crate) use oxy_tenancy::org_teams::service::*;
 }

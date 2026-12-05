@@ -1,8 +1,8 @@
-use crate::services::installations::InstallationsService;
 use crate::services::org_secrets::PlatformOrgSecrets;
 use entity::slack_installations::Model as InstallationRow;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack::installations::InstallationsService;
 
 /// Marks the installation revoked. Cascades delete user_links, user_preferences,
 /// slack_threads via FK on_delete rules on those tables.

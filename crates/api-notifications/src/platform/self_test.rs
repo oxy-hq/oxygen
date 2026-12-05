@@ -27,7 +27,7 @@ use super::send;
 
 /// The cooldown is `oxy_app_core`'s: the staff console's app test counts its
 /// window by the same rule.
-pub use oxy_notifications::platform::self_test::{COOLDOWN, cooldown_left};
+pub(crate) use oxy_notifications::platform::self_test::{COOLDOWN, cooldown_left};
 
 /// What a test send did.
 #[derive(Debug, Clone, PartialEq, Eq)]

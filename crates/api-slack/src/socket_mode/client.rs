@@ -1,8 +1,8 @@
-use crate::client::SlackClient;
 use crate::socket_mode::envelope::SocketEvent;
 use crate::webhooks::events::dispatch as dispatch_event;
 use crate::webhooks::interactivity::dispatch_interactivity;
 use futures::{SinkExt, StreamExt};
+use oxy_slack_client::SlackClient;
 use std::time::Duration;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;

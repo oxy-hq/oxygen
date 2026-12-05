@@ -1,5 +1,3 @@
-use crate::client::SlackClient;
-use crate::config::SlackConfig;
 use crate::events::execution::SlackRunHost;
 use crate::home::view::{LinkedHomeInput, linked_view, unlinked_view};
 use crate::linking::magic_link::new_link_url;
@@ -10,6 +8,8 @@ use entity::prelude::{Organizations, Users};
 use entity::slack_installations::Model as InstallationRow;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_slack::config::SlackConfig;
+use oxy_slack_client::SlackClient;
 use sea_orm::EntityTrait;
 
 pub async fn handle(

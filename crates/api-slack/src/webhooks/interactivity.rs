@@ -1,4 +1,3 @@
-use crate::config::SlackConfig;
 use crate::events::execution::SlackRunHost;
 use crate::signature::verify_request;
 use crate::types::InteractivityPayload;
@@ -9,6 +8,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use chrono::Utc;
+use oxy_slack::config::SlackConfig;
 
 // The `POST /slack/interactivity` handler over `analytics`, the driver port
 // `oxy-server` hands `crate::public_routes` (depth agentic-4, B2): a closure,

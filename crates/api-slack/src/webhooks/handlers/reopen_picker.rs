@@ -7,7 +7,6 @@
 //! optionally setting a channel default, spawning the new agent run —
 //! is handled by `submit_workspace_picker` once the user confirms.
 
-use crate::client::SlackClient;
 use crate::events::execution::SlackRunHost;
 use crate::pickers::workspace::workspace_picker_blocks;
 use crate::resolution::user::{ResolvedUser, resolve as resolve_user};
@@ -16,6 +15,7 @@ use crate::types::{InteractivityAction, InteractivityPayload};
 use crate::webhooks::handlers::pick_workspace::extract_channel_and_thread;
 use crate::webhooks::tenant_resolver;
 use oxy_shared::errors::OxyError;
+use oxy_slack_client::SlackClient;
 
 pub async fn handle(
     payload: &InteractivityPayload,

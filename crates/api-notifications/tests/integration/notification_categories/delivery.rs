@@ -6,9 +6,10 @@ use axum::http::StatusCode;
 use entity::{notification_deliveries, notifications};
 use oxy_api_notifications::delivery::{Channel, deliver_send};
 use oxy_api_notifications::scope_mutes;
-use oxy_api_notifications::send::{AppRef, Outgoing, send};
+use oxy_api_notifications::send::send;
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
+use oxy_notifications::send::{AppRef, Outgoing};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

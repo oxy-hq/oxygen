@@ -1,6 +1,5 @@
 use base64::Engine;
 
-use crate::client::SlackClient;
 use crate::events::execution::SlackRunHost;
 use crate::events::execution::{SlackRunRequest, run_for_slack};
 use crate::resolution::user::{ResolvedUser, resolve as resolve_user};
@@ -10,6 +9,7 @@ use crate::types::{InteractivityAction, InteractivityPayload};
 use crate::webhooks::handlers::pick_workspace::extract_channel_and_thread;
 use crate::webhooks::tenant_resolver;
 use oxy_shared::errors::OxyError;
+use oxy_slack_client::SlackClient;
 use uuid::Uuid;
 
 /// Handle `slack_submit_workspace_picker` — the Submit button on the Claude-style picker.

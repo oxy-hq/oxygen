@@ -14,12 +14,12 @@ use entity::{
 };
 use oxy_api_notifications::delivery::Channel;
 use oxy_api_notifications::inbox_view;
-use oxy_api_notifications::platform::kinds::TEST;
 use oxy_api_notifications::platform::preferences;
 use oxy_api_notifications::platform::self_test::{TestSent, send_test};
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
 use oxy_api_notifications::test_notice::org_for;
+use oxy_notifications::platform::kinds::TEST;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter,

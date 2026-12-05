@@ -50,7 +50,7 @@ pub mod positions;
 mod router;
 pub mod work;
 
-pub use oxy_app_core::operating_graph::{binding, dto, reach};
+pub(crate) use oxy_app_core::operating_graph::{binding, dto, reach};
 pub use router::{route_roles, routes};
 
 use axum::Json;

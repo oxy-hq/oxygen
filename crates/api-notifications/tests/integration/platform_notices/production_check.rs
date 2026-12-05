@@ -4,8 +4,8 @@
 //! told once per check.
 
 use entity::{app_build_checks, app_builds, apps};
-use oxy_api_notifications::platform::kinds::PRODUCTION_CHECK_FAILED;
 use oxy_api_notifications::platform::{PlatformNotice, notify};
+use oxy_notifications::platform::kinds::PRODUCTION_CHECK_FAILED;
 use sea_orm::ActiveModelTrait;
 use sea_orm::ActiveValue::Set;
 

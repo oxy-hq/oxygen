@@ -365,13 +365,9 @@ fn pipeline_read_error(pipeline_ref: &str, err: ArtifactError) -> (StatusCode, S
     )
 }
 
-/// Source kinds that accept an upload.
-///
-/// One list so widening is a single edit — and so the UI's tab predicate and
-/// the server's refusal cannot disagree about which pipelines are uploadable.
-/// A kind here also becomes a path segment, which is why it is a fixed set
-/// rather than "whatever the definition says".
-pub use agentic_airway::upload_zone::UPLOADABLE_SOURCE_KINDS;
+// UPLOADABLE_SOURCE_KINDS: one list so widening is a single edit; the UI tab predicate and
+// the server refusal cannot disagree. A kind also becomes a path segment, so it is a fixed set.
+use agentic_airway::upload_zone::UPLOADABLE_SOURCE_KINDS;
 
 /// The two things a pipeline definition has to agree about.
 ///

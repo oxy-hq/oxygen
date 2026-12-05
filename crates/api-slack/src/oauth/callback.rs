@@ -1,7 +1,4 @@
-use crate::client::SlackClient;
-use crate::config::SlackConfig;
 use crate::oauth::state::{OauthStateService, StateKind};
-use crate::services::installations::{InstallationsService, UpsertInstallation};
 use crate::services::org_secrets::PlatformOrgSecrets;
 use axum::extract::Query;
 use axum::http::StatusCode;
@@ -9,6 +6,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use entity::org_members;
 use entity::org_members::OrgRole;
 use oxy_platform::db::establish_connection;
+use oxy_slack::config::SlackConfig;
+use oxy_slack::installations::{InstallationsService, UpsertInstallation};
+use oxy_slack_client::SlackClient;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Deserialize;
 

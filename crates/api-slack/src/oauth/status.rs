@@ -1,8 +1,8 @@
-use crate::services::installations::InstallationsService;
 use axum::Json;
 use axum::http::StatusCode;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::org_context::OrgContextExtractor;
+use oxy_slack::installations::InstallationsService;
 use serde::Serialize;
 
 #[derive(Serialize)]

@@ -9,7 +9,7 @@
 /// `oxy-server` wires (no rollup cache): the agent runs Socket Mode starts
 /// build their context with it and run on it.
 pub fn start_background(run_host: crate::events::execution::SlackRunHost) {
-    use super::config::SlackConfig;
+    use oxy_slack::config::SlackConfig;
     match SlackConfig::from_env() {
         SlackConfig::Enabled(cfg) => {
             tracing::info!("Slack integration enabled");

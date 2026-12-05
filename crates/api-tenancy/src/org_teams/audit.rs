@@ -7,7 +7,7 @@ use oxy_authz::org_context::OrgContext;
 use oxy_tenancy::org_teams::audit::AuditActor;
 use sea_orm::DatabaseConnection;
 
-pub use oxy_tenancy::org_teams::audit::{
+pub(crate) use oxy_tenancy::org_teams::audit::{
     APP_ACCESS_CHANGED, AccessAction, TEAM_CREATED, TEAM_DELETED, TEAM_MEMBER_ADDED,
     TEAM_MEMBER_REMOVED, TEAM_UPDATED, Target,
 };

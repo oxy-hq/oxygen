@@ -145,10 +145,6 @@ allowed = [
   # Remove: import from oxy-server-authz.
   "oxy-api-admin::assume::authz <- oxy_server_authz::*",
   "oxy-api-admin::assume::authz <- oxy_server_authz::loader",
-  # oxy-api-airway -> agentic-airway (1): the surface over a lower crate: old paths
-  # kept when the code moved down to agentic-airway. Remove: callers import from
-  # agentic-airway.
-  "oxy-api-airway::source_upload <- agentic_airway::upload_zone::UPLOADABLE_SOURCE_KINDS",
   # oxy-api-custom-apps -> agentic-runtime (1): the surface over a lower crate: old
   # paths kept when the code moved down to agentic-runtime. Remove: callers import
   # from agentic-runtime.
@@ -270,54 +266,12 @@ allowed = [
   "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::store",
   "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::task",
   "oxy-api-custom-apps-build-checks::environment <- oxy_custom_apps::build_checks::environment::*",
-  # oxy-api-data-plane -> airhouse (1): the surface over a lower crate: old paths kept
-  # when the code moved down to airhouse. Remove: callers import from airhouse.
-  "oxy-api-data-plane::admin::airhouse::inner <- airhouse::provisioner::tenant_name_for_workspace",
-  # oxy-api-decision -> oxy-app-core (1): the surface over a lower crate: old paths
-  # kept when the code moved down to oxy-app-core. Remove: callers import from oxy-
-  # app-core.
-  "oxy-api-decision::api::gates <- oxy_app_core::decision_ports::AppCaller as CustomAppContext",
   # oxy-api-identity -> oxy-server-authz (3): the surface's `authz` shim over oxy-
   # server-authz, which every surface may depend on. Remove: import from oxy-server-
   # authz.
   "oxy-api-identity::authz <- oxy_server_authz::*",
   "oxy-api-identity::authz <- oxy_server_authz::globals",
   "oxy-api-identity::authz <- oxy_server_authz::loader",
-  # oxy-api-notifications -> oxy-app-core (2): the surface over a lower crate: old
-  # paths kept when the code moved down to oxy-app-core. Remove: callers import from
-  # oxy-app-core.
-  "oxy-api-notifications::action_call <- oxy_app_core::function_answer::Outcome",
-  "oxy-api-notifications::action_call <- oxy_app_core::function_answer::read_stream",
-  # oxy-api-notifications -> oxy-notifications (16): the surface over a lower crate:
-  # old paths kept when the code moved down to oxy-notifications. Remove: callers
-  # import from oxy-notifications.
-  "oxy-api-notifications::catalog::model <- oxy_notifications::catalog::model::*",
-  "oxy-api-notifications::catalog::parse <- oxy_notifications::catalog::parse::*",
-  "oxy-api-notifications::catalog::validate <- oxy_notifications::catalog::validate::*",
-  "oxy-api-notifications::compose <- oxy_notifications::compose::*",
-  "oxy-api-notifications::input <- oxy_notifications::input::*",
-  "oxy-api-notifications::links <- oxy_notifications::links::*",
-  "oxy-api-notifications::platform <- oxy_notifications::platform::kinds",
-  "oxy-api-notifications::platform <- oxy_notifications::platform::people",
-  "oxy-api-notifications::platform <- oxy_notifications::platform::send",
-  "oxy-api-notifications::platform <- oxy_notifications::platform::workspace_ready",
-  "oxy-api-notifications::platform::cli_approval <- oxy_notifications::platform::cli_approval::notify_cli_approval",
-  "oxy-api-notifications::platform::self_test <- oxy_notifications::platform::self_test::COOLDOWN",
-  "oxy-api-notifications::platform::self_test <- oxy_notifications::platform::self_test::cooldown_left",
-  "oxy-api-notifications::recipients <- oxy_notifications::recipients::*",
-  "oxy-api-notifications::send <- oxy_notifications::send::*",
-  "oxy-api-notifications::task <- oxy_notifications::task::*",
-  # oxy-api-operating-graph -> oxy-app-core (8): the surface over a lower crate: old
-  # paths kept when the code moved down to oxy-app-core. Remove: callers import from
-  # oxy-app-core.
-  "oxy-api-operating-graph <- oxy_app_core::operating_graph::binding",
-  "oxy-api-operating-graph <- oxy_app_core::operating_graph::dto",
-  "oxy-api-operating-graph <- oxy_app_core::operating_graph::reach",
-  "oxy-api-operating-graph::assignments <- oxy_app_core::operating_graph::assignments::*",
-  "oxy-api-operating-graph::assignments <- oxy_app_core::operating_graph::readers::by_user",
-  "oxy-api-operating-graph::assignments <- oxy_app_core::operating_graph::readers::rows",
-  "oxy-api-operating-graph::locations <- oxy_app_core::operating_graph::readers::location_rows",
-  "oxy-api-operating-graph::locations <- oxy_app_core::operating_graph::readers::to_row",
   # oxy-api-previews -> agentic-runtime (1): the surface over a lower crate: old paths
   # kept when the code moved down to agentic-runtime. Remove: callers import from
   # agentic-runtime.
@@ -344,30 +298,6 @@ allowed = [
   "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::RUN_KIND",
   "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::SampleSeed",
   "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::seed",
-  # oxy-api-semantic -> oxy-preagg (2): the surface over a lower crate: old paths kept
-  # when the code moved down to oxy-preagg. Remove: callers import from oxy-preagg.
-  "oxy-api-semantic::preagg_executor <- oxy_preagg::cycle::PreaggCycleRequest",
-  "oxy-api-semantic::preagg_executor <- oxy_preagg::cycle::RollupTarget",
-  # oxy-api-slack -> oxy-slack (4): the surface over a lower crate: old paths kept
-  # when the code moved down to oxy-slack. Remove: callers import from oxy-slack.
-  "oxy-api-slack <- oxy_slack::config",
-  "oxy-api-slack::linking <- oxy_slack::by_email",
-  "oxy-api-slack::services <- oxy_slack::installations",
-  "oxy-api-slack::services <- oxy_slack::user_links",
-  # oxy-api-slack -> oxy-slack-client (1): the old `client::` path, kept when the
-  # client moved to oxy-slack-client. Remove: import from oxy-slack-client.
-  "oxy-api-slack <- oxy_slack_client as client",
-  # oxy-api-tenancy -> oxy-tenancy (9): the surface over a lower crate: old paths kept
-  # when the code moved down to oxy-tenancy. Remove: callers import from oxy-tenancy.
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::APP_ACCESS_CHANGED",
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::AccessAction",
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_CREATED",
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_DELETED",
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_MEMBER_ADDED",
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_MEMBER_REMOVED",
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::TEAM_UPDATED",
-  "oxy-api-tenancy::org_teams::audit <- oxy_tenancy::org_teams::audit::Target",
-  "oxy-api-tenancy::org_teams::service <- oxy_tenancy::org_teams::service::*",
   # oxy-api-workspaces -> oxy-server-authz (1): the surface's `authz` shim over oxy-
   # server-authz. Remove: import from oxy-server-authz.
   "oxy-api-workspaces::authz <- oxy_server_authz::*",

@@ -10,10 +10,10 @@
 use entity::prelude::{SlackInstallations, SlackUserLinks};
 use entity::{org_members, organizations, users};
 use oxy_api_slack::events::uninstall::revoke;
-use oxy_api_slack::services::installations::{InstallationsService, UpsertInstallation};
 use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
-use oxy_api_slack::services::user_links::{CreateLink, LinkMethod, UserLinksService};
 use oxy_platform::db::establish_connection;
+use oxy_slack::installations::{InstallationsService, UpsertInstallation};
+use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
 
