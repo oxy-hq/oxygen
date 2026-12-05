@@ -150,7 +150,14 @@ async fn enqueue(
             Ok(StatusCode::ACCEPTED)
         }
         Err(e) => {
-            tracing::error!("app webhook enqueue failed: {e}");
+            // Payload-free by construction: `TriggerError::Enqueue` holds only the
+            // error's kind (`error_kind`), and every other variant names only the
+            // app, function or environment. This module reports to Sentry
+            // (`CUSTOM_APPS_MARKER_EXEMPT`), so keep it that way.
+            tracing::error!(
+                app = %app.id, function = %function_name,
+                "app webhook enqueue failed: {e}"
+            );
             Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "could not enqueue the webhook job".to_string(),
@@ -561,5 +568,31 @@ mod tests {
             status(verify_signature(&h, body, HEADER, "base32", None, "k1")),
             StatusCode::INTERNAL_SERVER_ERROR
         );
+    }
+}
+
+/// This module sits under the `custom_apps` marker only through its crate's
+/// name, and is exempt from the Sentry drop by path
+/// (`CUSTOM_APPS_MARKER_EXEMPT`). A move of this file silently drops its lines
+/// unless the constant follows; fed the real `module_path!()`, this fails where
+/// it does not.
+#[cfg(test)]
+mod sentry_class_pin {
+    use oxy_telemetry::sentry_filter::{Disposition, drop_log, sentry_disposition};
+    use tracing::Level;
+
+    #[test]
+    fn the_webhook_receiver_keeps_its_sentry_class_at_its_real_path() {
+        let child = module_path!();
+        let (module, _) = child.rsplit_once("::").expect("a nested module path");
+        assert!(module.ends_with("::app_function"), "{module}");
+        for path in [module, child] {
+            assert_eq!(
+                sentry_disposition(path, &Level::ERROR),
+                Disposition::Event,
+                "{path}"
+            );
+            assert!(!drop_log(Some(path)), "{path}");
+        }
     }
 }

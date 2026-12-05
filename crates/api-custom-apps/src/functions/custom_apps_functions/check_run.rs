@@ -71,6 +71,41 @@ pub(crate) enum TriggerError {
     Db(String),
 }
 
+/// The variant name of a database or queue error, and nothing it carries.
+///
+/// An enqueue failure's text can quote the row it was writing: Postgres's jsonb
+/// rejection puts a prefix of the task spec, which holds a webhook's body, in its
+/// context. [`TriggerError::Enqueue`] is logged (to Sentry, for the webhook
+/// receiver) and returned, so it keeps the kind (`Exec`, `ConnectionAcquire`)
+/// and drops the detail.
+fn error_kind(e: &dyn std::fmt::Debug) -> String {
+    format!("{e:?}")
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect()
+}
+
+#[cfg(test)]
+mod error_kind_tests {
+    use super::*;
+
+    #[test]
+    fn an_enqueue_error_keeps_its_kind_and_not_the_payload() {
+        let secret = "card 4242 4242 4242 4242";
+        let e = sea_orm::DbErr::Exec(sea_orm::RuntimeErr::Internal(format!(
+            "unsupported Unicode escape sequence; CONTEXT: JSON data, line 1: {{\"pan\": \"{secret}"
+        )));
+        let kind = error_kind(&e);
+        assert_eq!(kind, "Exec");
+        let shown = TriggerError::Enqueue(kind).to_string();
+        assert!(
+            !shown.contains("4242") && !shown.contains("JSON data"),
+            "{shown}"
+        );
+        assert_eq!(shown, "failed to enqueue function job: Exec");
+    }
+}
+
 /// Whether a function's manifest entry marks it as a check: the one reader
 /// of the flag for a decision, `oxy-custom-apps`' since domain CA3 (the
 /// promote checks read it too).
@@ -254,7 +289,7 @@ pub(crate) async fn trigger(
     task.credential_token_id = asked.credential_token_id.map(|id| id.to_string());
     // The run row and its queue row commit together: a run committed alone is
     // "never started" to a booting server's cleanup, which fails it.
-    let enqueue_err = |e: sea_orm::DbErr| TriggerError::Enqueue(format!("{e:?}"));
+    let enqueue_err = |e: sea_orm::DbErr| TriggerError::Enqueue(error_kind(&e));
     let txn = db.begin().await.map_err(enqueue_err)?;
     let seed = agentic_runtime::app_function_queue::AppFunctionSeed {
         workspace_id: app.project_id,
@@ -264,7 +299,7 @@ pub(crate) async fn trigger(
     let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
     let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(&txn, queue, seed)
         .await
-        .map_err(|e| TriggerError::Enqueue(format!("{e:?}")))?;
+        .map_err(|e| TriggerError::Enqueue(error_kind(&e)))?;
     txn.commit().await.map_err(enqueue_err)?;
     Ok(run_id)
 }

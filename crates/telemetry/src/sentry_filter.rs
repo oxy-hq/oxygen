@@ -115,8 +115,23 @@ const CUSTOM_APPS_MODULE_MARKER: &str = "custom_apps";
 ///   crate's `core` group; the old path is kept so its pins hold, and
 ///   `automation_run`'s own `sentry_class_pin` test feeds its real
 ///   `module_path!()` here, so a further move cannot drop it silently.
-const CUSTOM_APPS_MARKER_EXEMPT: [&str; 3] = [
+/// - `oxy_api_custom_apps::events::webhooks::app_function` — the receiver that
+///   delivers a customer's webhook into a custom-app function, out of
+///   `oxy_app::server::api::webhooks::app_function` (where Sentry kept it).
+///   Moving it under this crate put it under the marker by accident (PR #5089
+///   re-pointed its pin and the drop went unnoticed). Its lines are payload-free
+///   by construction: `db connection failed: {e}` (a connect error), `rejecting
+///   app webhook: declared secret does not resolve` (app id and the secret's
+///   variable *name*, never its value) and `app webhook enqueue failed: {e}`
+///   with the app id and function name, where `e` is a `TriggerError` whose
+///   `Enqueue` holds only the error's kind (`check_run::error_kind`), because a
+///   Postgres jsonb rejection quotes a prefix of the webhook body. The body and
+///   the secret never appear. A new `error!` there must keep that.
+///   Delivery failures must page again. Its sibling `app_function_env` is a
+///   different segment and stays dropped.
+const CUSTOM_APPS_MARKER_EXEMPT: [&str; 4] = [
     "oxy_api_custom_apps::admin::app_publish_tokens",
+    "oxy_api_custom_apps::events::webhooks::app_function",
     "oxy_custom_apps::automation_run",
     "oxy_custom_apps::core::automation_run",
 ];
@@ -616,6 +631,37 @@ mod tests {
             sentry_disposition("agentic_runtime::app_function_queue", &Level::ERROR),
             Disposition::Event
         );
+    }
+
+    /// The webhook receiver into custom-app functions reports to Sentry again:
+    /// moving it under `oxy_api_custom_apps` put it under the `custom_apps`
+    /// marker and dropped it by accident. Segment-exact, so its sibling
+    /// `app_function_env` and the rest of the crate stay dropped.
+    #[test]
+    fn the_app_function_webhook_keeps_its_sentry_lines() {
+        for module in [
+            "oxy_api_custom_apps::events::webhooks::app_function",
+            "oxy_api_custom_apps::events::webhooks::app_function::receive",
+        ] {
+            assert_eq!(
+                sentry_disposition(module, &Level::ERROR),
+                Disposition::Event,
+                "{module}"
+            );
+            assert!(!drop_log(Some(module)), "{module}");
+        }
+        for module in [
+            "oxy_api_custom_apps::events::webhooks::app_function_env",
+            "oxy_api_custom_apps::events::webhooks",
+            "oxy_api_custom_apps::serve",
+        ] {
+            assert_eq!(
+                sentry_disposition(module, &Level::ERROR),
+                Disposition::Drop,
+                "{module}"
+            );
+            assert!(drop_log(Some(module)), "{module}");
+        }
     }
 
     /// The CI publish tokens kept their Sentry issues when the admin split
