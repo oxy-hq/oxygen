@@ -47,13 +47,6 @@ const DOORS: &[Door] = &[
         needle: "Caller::from_parts(",
         what: "builds an authorization caller from parts",
         allowed: &[
-            // The custom-app gate's user (`GateUser::caller`): the data-plane
-            // gate and the serve resolver authenticate the request themselves,
-            // through `oxy_authz::RequestAuthenticator`, so they build
-            // the request's caller from the user's `caller_parts` (the
-            // credential's projection with the user row) and the surface's
-            // enforcer (C3b-2, domain CA5).
-            "../custom-apps/src/core/gate_user.rs",
             // `oxy_access::Caller::of`: the request's caller, from
             // `oxy_authz::caller_parts`.
             "../server-authz/src/caller.rs",
@@ -62,6 +55,13 @@ const DOORS: &[Door] = &[
             // host's enforcer (`AppState.authz`), so workspace-runtime
             // enforces through the port without `oxy-access` (C4b).
             "../workspace-runtime/src/request/authz_port.rs",
+            // The custom-app gate's user (`GateUser::caller`): the data-plane
+            // gate and the serve resolver authenticate the request themselves,
+            // through `oxy_authz::RequestAuthenticator`, so they build
+            // the request's caller from the user's `caller_parts` (the
+            // credential's projection with the user row) and the surface's
+            // enforcer (C3b-2, domain CA5).
+            "@ca/core/gate_user.rs",
         ],
     },
     Door {
@@ -95,7 +95,7 @@ const DOORS: &[Door] = &[
             "../authz/src/principal/request_principal.rs",
             // The custom-app gate's user: the port's projection with the row
             // read after the user cache (domain CA5).
-            "../custom-apps/src/core/gate_user.rs",
+            "@ca/core/gate_user.rs",
         ],
     },
     Door {
@@ -110,7 +110,7 @@ const DOORS: &[Door] = &[
             // The custom-app gate's user, which holds the principal of the
             // credential the gate authenticated and the user row it read
             // (domain CA5).
-            "../custom-apps/src/core/gate_user.rs",
+            "@ca/core/gate_user.rs",
         ],
     },
     Door {
@@ -181,9 +181,12 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// `path` as `../<crate>/…`, and a file in a custom-apps crate as `@ca/<path in its src>`
+/// (`custom_apps.rs`, the one list of those crates), the form the pins are written in.
+/// `@ca/` sorts after `../`, so a pin list keeps the order `found` is sorted in.
 fn relative(root: &Path, path: &Path) -> String {
     let rel = path.strip_prefix(root.join("..")).unwrap_or(path);
-    format!("../{}", rel.display()).replace('\\', "/")
+    crate::custom_apps::neutral(&format!("../{}", rel.display()).replace('\\', "/"))
 }
 
 /// Every `.rs` file under `crates/`, `src` and `tests` alike, but this crate's.

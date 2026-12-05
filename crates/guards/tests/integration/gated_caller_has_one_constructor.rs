@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 
 const CONSTRUCTOR_CALL: &str = "GatedCaller::from_gate(";
 /// The one file allowed to call [`CONSTRUCTOR_CALL`].
-const THE_ONE_CALLER: &str = "../custom-apps/src/core/gate.rs";
+const THE_ONE_CALLER: &str = "@ca/core/gate.rs";
 /// The surfaces that run the gate and then open the semantic boundary
 /// through their port, each with the call that hands the port the gate's
 /// answer.
@@ -43,7 +43,7 @@ const SURFACES: &[(&str, &str)] = &[
     // metric-tree twins enter by; through its `AgentWorkspaces` port since
     // domain S3-7 CA-d2.
     (
-        "../api-custom-apps-agent/src/custom_apps_gates.rs",
+        "@ca/custom_apps_gates.rs",
         "workspaces.open_boundary(app.gated())",
     ),
     // Through its boundary port since domain S3-3d.
@@ -64,7 +64,7 @@ struct PortAdapter {
 }
 const PORT_ADAPTERS: &[PortAdapter] = &[
     PortAdapter {
-        surface: "../api-custom-apps-agent/src/custom_apps_gates.rs",
+        surface: "@ca/custom_apps_gates.rs",
         open_call: ".open_boundary(",
         adapter: "../server/src/surface_contexts/custom_apps_agent.rs",
         method: "async fn open_boundary(",
@@ -140,9 +140,21 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// `path` as `../<crate>/…`, and a file in a custom-apps crate as `@ca/<path in its src>`
+/// (`custom_apps.rs`, the one list of those crates), the form the pins are written in.
 fn relative(root: &Path, path: &Path) -> String {
     let rel = path.strip_prefix(root.join("..")).unwrap_or(path);
-    format!("../{}", rel.display())
+    crate::custom_apps::neutral(&format!("../{}", rel.display()))
+}
+
+/// The file a pin names: a neutral custom-apps pin resolves through the crate list
+/// (panicking when it names none or several), any other is relative to `crates/guards`.
+fn locate(root: &Path, pin: &str) -> PathBuf {
+    if pin.starts_with(crate::custom_apps::NEUTRAL) {
+        crate::custom_apps::resolve(pin)
+    } else {
+        root.join(pin)
+    }
 }
 
 /// The non-test files under `crates/` (this crate left out) whose production
@@ -199,6 +211,8 @@ fn gated_caller_has_one_constructor() {
         .map(|path| relative(&root, path))
         .collect();
     callers.sort();
+    // The one caller exists, in exactly one custom-apps crate.
+    crate::custom_apps::resolve(THE_ONE_CALLER);
     assert_eq!(
         callers,
         vec![THE_ONE_CALLER.to_string()],
@@ -213,7 +227,7 @@ fn gated_caller_has_one_constructor() {
 fn both_surfaces_take_the_gates_answer_from_gated() {
     let root = crate::guards_root();
     for (surface, call) in SURFACES {
-        let path = root.join(surface);
+        let path = locate(&root, surface);
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
         assert!(
@@ -272,7 +286,7 @@ fn the_semantic_boundary_opens_only_behind_a_gate() {
         );
     }
     for (surface, call) in SURFACES {
-        let text = std::fs::read_to_string(root.join(surface)).expect("surface source");
+        let text = std::fs::read_to_string(locate(&root, surface)).expect("surface source");
         let wrapper = text
             .find("fn enter_semantic_boundary(")
             .unwrap_or_else(|| panic!("{surface} should define `enter_semantic_boundary`"));

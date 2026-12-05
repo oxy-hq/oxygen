@@ -24,7 +24,7 @@ fn no_handler_doc_lives_in_an_unwatched_oxy_server_file() {
     // The whole crate, in the slot its narrowed dirs occupy: `collect_dir`
     // walks sorted, so this is the doc pool's order before the narrowing.
     let mut wide: Vec<&str> = Vec::new();
-    for dir in walker::DOC_DIRS {
+    for dir in walker::DOC_DIRS.iter().copied() {
         if !dir.starts_with(SERVER_SRC) {
             wide.push(dir);
         } else if !wide.contains(&SERVER_SRC) {
@@ -44,7 +44,7 @@ fn no_handler_doc_lives_in_an_unwatched_oxy_server_file() {
             r.description.clone(),
         )
     };
-    let narrow: Vec<_> = walker::collect(&root, walker::DOC_DIRS)
+    let narrow: Vec<_> = walker::collect(&root, &walker::DOC_DIRS)
         .iter()
         .map(key)
         .collect();
@@ -72,8 +72,8 @@ fn dropping_the_oxy_app_tree_changes_no_route() {
     const APP_TREE: &str = "crates/app";
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (list, dirs) in [
-        ("DOC_DIRS", walker::DOC_DIRS),
-        ("SOURCE_DIRS", walker::SOURCE_DIRS),
+        ("DOC_DIRS", &walker::DOC_DIRS[..]),
+        ("SOURCE_DIRS", &walker::SOURCE_DIRS[..]),
     ] {
         assert!(!dirs.is_empty(), "{list} is empty");
         for dir in dirs {

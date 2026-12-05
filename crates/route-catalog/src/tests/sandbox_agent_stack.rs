@@ -19,6 +19,8 @@ use oxy_access::{
 use oxy_custom_apps::sandbox_reach::SANDBOX_ALLOWED;
 use uuid::Uuid;
 
+use super::custom_apps_source::{self, lib_of_crate_holding};
+
 const ORG: Uuid = Uuid::from_u128(0x0A);
 const WORKSPACE: Uuid = Uuid::from_u128(0x0B);
 const APP: Uuid = Uuid::from_u128(0x0C);
@@ -262,7 +264,7 @@ fn guarded_span(nest: &str) -> (usize, usize) {
 /// passes every console row through (checked below).
 #[test]
 fn the_console_mounts_the_layers_the_table_was_written_from() {
-    let router = source("api-custom-apps/src/lib.rs");
+    let router = lib_of_crate_holding("admin/apps/mod.rs");
     let nest = console_nest(&router);
     guarded_span(&nest);
     assert_eq!(
@@ -275,7 +277,7 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
          `admin::apps::guarded`, and a layer added beside it covers one mount only"
     );
 
-    let stack = source("api-custom-apps/src/admin/apps/mod.rs");
+    let stack = custom_apps_source::source("admin/apps/mod.rs");
     let guarded = &stack[stack.find("pub fn guarded<S>").expect("guarded")..];
     let guarded = &guarded[..guarded.find("\n}\n").expect("end of guarded")];
     // Every layer of any kind counts: a stateless `from_fn`, a
@@ -323,7 +325,7 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
 /// stack is the handler's decision alone, as the table says.
 #[test]
 fn the_publish_route_is_mounted_outside_the_console_layers() {
-    let router = source("api-custom-apps/src/lib.rs");
+    let router = lib_of_crate_holding("admin/apps/mod.rs");
     let nest = console_nest(&router);
     let (open, close) = guarded_span(&nest);
     let publish = nest

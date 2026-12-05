@@ -75,6 +75,22 @@ fn strip_comments(src: &str) -> String {
         .join("\n")
 }
 
+/// The repo-root-relative path of the custom-apps file a neutral pin (`@ca/<path in a
+/// crate's src>`) names, whichever custom-apps crate holds it (`custom_apps.rs`). Panics
+/// when the pin names no file, so a moved handler fails the guard instead of emptying it.
+fn ca(pin: &str) -> String {
+    format!(
+        "crates/{}/src/{}",
+        crate::custom_apps::crate_of(pin),
+        &pin[crate::custom_apps::NEUTRAL.len()..]
+    )
+}
+
+/// `src/lib.rs` of the custom-apps crate that holds the file `anchor` names.
+fn ca_lib(anchor: &str) -> String {
+    format!("crates/{}/src/lib.rs", crate::custom_apps::crate_of(anchor))
+}
+
 fn read(rel: &str) -> String {
     let path = repo_root().join(rel);
     let raw =
@@ -155,7 +171,8 @@ fn strip_comments_removes_prose_and_keeps_code() {
 /// than against a specific sentence, so no docs edit anywhere can make it vacuous.
 #[test]
 fn read_applies_the_stripping() {
-    let rel = "crates/api-custom-apps/src/admin/app_publish_tokens.rs";
+    let rel = ca("@ca/admin/app_publish_tokens.rs");
+    let rel = rel.as_str();
 
     // Establish the premise before testing against it. "No output line is a comment" is
     // true by construction for a file that HAS no comments — so without this, the test
@@ -195,7 +212,7 @@ fn read_applies_the_stripping() {
 /// (`/customer-apps`) must wear it.
 #[test]
 fn every_app_route_tree_wears_the_stack_that_carries_the_scope_guard() {
-    let stack = read("crates/api-custom-apps/src/admin/apps/mod.rs");
+    let stack = read(&ca("@ca/admin/apps/mod.rs"));
     assert!(
         stack.contains("app_scope_guard::enforce_app_scope"),
         "`admin::apps::guarded` no longer applies `app_scope_guard::enforce_app_scope`.\n\
@@ -206,7 +223,7 @@ fn every_app_route_tree_wears_the_stack_that_carries_the_scope_guard() {
          stated decision."
     );
 
-    let global = read("crates/api-custom-apps/src/lib.rs");
+    let global = read(&ca_lib("@ca/admin/apps/mod.rs"));
     for mount in ["admin::apps::guarded(", "admin::apps::router("] {
         assert!(
             global.contains(mount),
@@ -234,7 +251,7 @@ fn every_app_route_tree_wears_the_stack_that_carries_the_scope_guard() {
 /// cross-tenant delete with no discovery step.
 #[test]
 fn every_batch_endpoint_fences_its_ids_by_scope() {
-    let src = read("crates/api-custom-apps/src/admin/apps/handlers/batch.rs");
+    let src = read(&ca("@ca/admin/apps/handlers/batch.rs"));
 
     let mut checked = 0;
     for chunk in src.split("pub async fn ").skip(1) {
@@ -280,9 +297,9 @@ fn every_batch_endpoint_fences_its_ids_by_scope() {
 #[test]
 fn the_documented_scope_exceptions_keep_their_checks() {
     // Registration is `handlers/create.rs`, the listing `handlers/read.rs`.
-    let create = read("crates/api-custom-apps/src/admin/apps/handlers/create.rs");
-    let listing = read("crates/api-custom-apps/src/admin/apps/handlers/read.rs");
-    let oxy_access = read("crates/api-custom-apps/src/admin/oxy_access.rs");
+    let create = read(&ca("@ca/admin/apps/handlers/create.rs"));
+    let listing = read(&ca("@ca/admin/apps/handlers/read.rs"));
+    let oxy_access = read(&ca("@ca/admin/oxy_access.rs"));
 
     // #1 — registration takes its org from the body.
     assert!(
@@ -319,7 +336,7 @@ fn the_documented_scope_exceptions_keep_their_checks() {
 /// failure is silent.
 #[test]
 fn scope_write_paths_use_the_fallible_helper() {
-    let src = read("crates/api-custom-apps/src/admin/apps/handlers/batch.rs");
+    let src = read(&ca("@ca/admin/apps/handlers/batch.rs"));
 
     // `deny_out_of_scope` moved to the shared `admin::scope` module when the org and
     // workspace handlers needed it too — a third copy would have been the wrong answer.
@@ -361,7 +378,7 @@ fn scope_write_paths_use_the_fallible_helper() {
 /// engineer's CI token — cross-operator DoS with no boundary.
 #[test]
 fn publish_tokens_are_fenced_to_their_minter() {
-    let src = read("crates/api-custom-apps/src/admin/app_publish_tokens.rs");
+    let src = read(&ca("@ca/admin/app_publish_tokens.rs"));
     assert!(
         src.contains("Column::CreatedBy.eq(actor.id)"),
         "`list_tokens` no longer filters to the caller's own tokens — every App \

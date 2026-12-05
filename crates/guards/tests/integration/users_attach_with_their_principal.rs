@@ -62,10 +62,11 @@ const fn fixture(file: &'static str) -> Allowed {
     }
 }
 
-/// Sorted by `file`.
+/// Sorted by `file`, but for the custom-apps fixtures (`@ca-tests/…`: the path inside the
+/// crate's `tests`, whichever custom-apps crate holds it, `custom_apps.rs`).
 const ALLOWED: &[Allowed] = &[
     // Router fixtures that layer a test user, beside the principal.
-    fixture("../api-custom-apps/tests/integration/custom_app_functions_manual_run.rs"),
+    fixture("@ca-tests/integration/custom_app_functions_manual_run.rs"),
     fixture("../api-github/tests/integration/installation_fixture.rs"),
     fixture("../api-notifications/tests/integration/platform_notices/ask_finished.rs"),
     fixture("../api-previews/tests/integration/preview_routes/fixture.rs"),
@@ -141,7 +142,10 @@ fn scanned_files() -> Vec<(String, String)> {
         .filter_map(|path| {
             let text = std::fs::read_to_string(&path).ok()?;
             let rel = path.strip_prefix(&crates).ok()?.display().to_string();
-            Some((format!("../{}", rel.replace('\\', "/")), text))
+            Some((
+                crate::custom_apps::neutral(&format!("../{}", rel.replace('\\', "/"))),
+                text,
+            ))
         })
         .collect()
 }
@@ -237,6 +241,17 @@ fn a_user_is_attached_only_through_attach_user() {
     let found = user_inserts();
     let files: BTreeSet<&str> = found.iter().map(|(f, _)| f.as_str()).collect();
     let allowed: BTreeSet<&str> = ALLOWED.iter().map(|a| a.file).collect();
+    // A pin names one file: a neutral custom-apps pin two crates both satisfy would
+    // pin both.
+    let scanned = scanned_files();
+    for a in ALLOWED {
+        let n = scanned.iter().filter(|(rel, _)| rel == a.file).count();
+        assert!(
+            n <= 1,
+            "{} labels {n} files: a pin must name one file",
+            a.file
+        );
+    }
     let unpinned: Vec<String> = found
         .iter()
         .filter(|(f, _)| !allowed.contains(f.as_str()))

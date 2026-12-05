@@ -1,5 +1,12 @@
 use std::path::{Path, PathBuf};
 
+/// The custom-apps crates, for the `@ca/` pins below (the one list, which the guards in
+/// `oxy-guards` read too).
+#[allow(dead_code)]
+mod custom_apps_crates {
+    include!("../../../../route-catalog/custom_apps_crates.rs");
+}
+
 fn rust_sources(dir: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -47,19 +54,24 @@ fn only_four_entry_points_admit_a_sandbox_agent_token() {
             })
         })
         .map(|path| {
-            path.strip_prefix(crates)
-                .expect("under crates/")
-                .to_string_lossy()
-                .replace('\\', "/")
+            // A custom-apps file is `@ca/<path in its crate's src>`, whichever
+            // custom-apps crate holds it (the one list, `custom_apps_crates.rs`).
+            custom_apps_crates::neutral_custom_apps_path(
+                &path
+                    .strip_prefix(crates)
+                    .expect("under crates/")
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+            )
         })
         .collect();
     admitting.sort();
     assert_eq!(
         admitting,
         [
-            "api-custom-apps/src/functions/custom_apps_functions/mod.rs",
-            "api-custom-apps/src/serve/logs.rs",
-            "api-custom-apps/src/serve/mod.rs",
+            "@ca/functions/custom_apps_functions/mod.rs",
+            "@ca/serve/logs.rs",
+            "@ca/serve/mod.rs",
             "server/src/router/protected.rs",
         ],
         "a new entry point admits a sandbox agent token: put it behind the route allow-list \

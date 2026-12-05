@@ -20,6 +20,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 /// One resolved endpoint.
 pub struct Route {
@@ -568,6 +569,29 @@ const SEEDS: &[Seed] = &[
     ),
 ];
 
+/// The one list of custom-apps crates (also read by `oxy-guards`' guards).
+#[allow(dead_code)]
+mod custom_apps_crates {
+    include!("custom_apps_crates.rs");
+}
+use custom_apps_crates::CUSTOM_APPS_CRATES;
+
+/// `before`, then `crates/<dir>/<subdir>` for every custom-apps surface crate
+/// (in the list's order), then `after`.
+fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<&'static str> {
+    let custom: Vec<&'static str> = CUSTOM_APPS_CRATES
+        .iter()
+        .filter(|c| c.surface)
+        .map(|c| &*Box::leak(format!("crates/{}/{subdir}", c.dir).into_boxed_str()))
+        .collect();
+    before
+        .iter()
+        .copied()
+        .chain(custom)
+        .chain(after.iter().copied())
+        .collect()
+}
+
 /// Trees scanned for handler doc comments. Wider than [`SOURCE_DIRS`] because a
 /// handler often lives nowhere near the file that mounts it (the Slack
 /// webhooks, the worktree registry).
@@ -595,7 +619,7 @@ const SEEDS: &[Seed] = &[
 /// whole-crate watch re-ran this script on every edit there (a `drivers/`
 /// edit went 12.8 s to 21.4 s, decompose P1). `tests::doc_dirs_watched`
 /// fails if a handler doc lives in an oxy-server file outside these dirs.
-pub const DOC_DIRS: &[&str] = &[
+const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
     // `oxy-server`: the handlers `core_routes` and the router mount (`healthcheck`,
     // `local_setup`); first, in the slot of `crates/app/src` (dropped in Z0, deleted
     // in DEL; `tests::doc_dirs_watched` pins that neither list names it again).
@@ -615,11 +639,9 @@ pub const DOC_DIRS: &[&str] = &[
     "crates/identity/api-frontline/src",
     "crates/identity/api/src",
     "crates/tenancy/api-operating-graph/src",
-    "crates/api-custom-apps/src",
-    // The custom-app data plane and agent surface, cut out of the crate
-    // above in domain CA3 (2026-12-02).
-    "crates/api-custom-apps-agent/src",
-    "crates/api-custom-apps-build-checks/src",
+];
+
+const DOC_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/api-airway/src",
     "crates/api-experiment/src",
     "crates/api-decision/src",
@@ -640,13 +662,24 @@ pub const DOC_DIRS: &[&str] = &[
     // are `crates/api-data-plane/src/oltp` now, watched above.)
 ];
 
+/// [`DOC_DIRS`], in order, with the custom-apps surface crates' `src` trees
+/// (`custom_apps_crates.rs`, the one list) spliced in where the first of them
+/// stood. Leaked: a build script and a test binary, a few short strings.
+pub static DOC_DIRS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    splice(
+        DOC_DIRS_BEFORE_CUSTOM_APPS,
+        DOC_DIRS_AFTER_CUSTOM_APPS,
+        "src",
+    )
+});
+
 /// Trees walked for `.route(...)` / `.nest(...)` / `.merge(...)` mounts.
 ///
 /// Narrower than [`DOC_DIRS`] on purpose: widening it would pull probe routers
 /// and the worker health-port router into the same name-resolution pool as the
 /// real surface. `route_catalog`'s `every_route_tree_is_scanned` test fails if
 /// a tree declaring routes is missing from here.
-pub const SOURCE_DIRS: &[&str] = &[
+const SOURCE_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
     // `oxy-server`'s router since decompose LIFT (was `crates/app/src/server/router`).
     "crates/server/src/router",
     // `crates/app/src/server/api` left on 2026-11-21: its last mount, the
@@ -663,11 +696,9 @@ pub const SOURCE_DIRS: &[&str] = &[
     "crates/identity/api-frontline/src",
     "crates/identity/api/src",
     "crates/tenancy/api-operating-graph/src",
-    "crates/api-custom-apps/src",
-    // The custom-app data plane and agent surface, cut out of the crate
-    // above in domain CA3 (2026-12-02).
-    "crates/api-custom-apps-agent/src",
-    "crates/api-custom-apps-build-checks/src",
+];
+
+const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/api-airway/src",
     "crates/api-experiment/src",
     "crates/api-decision/src",
@@ -693,6 +724,16 @@ pub const SOURCE_DIRS: &[&str] = &[
     // `crates/api-data-plane/src` above; `role_manifest_tests.rs` asserts the
     // merge.
 ];
+
+/// [`SOURCE_DIRS`], in order, with the custom-apps surface crates' `src` trees
+/// spliced in where the first of them stood.
+pub static SOURCE_DIRS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    splice(
+        SOURCE_DIRS_BEFORE_CUSTOM_APPS,
+        SOURCE_DIRS_AFTER_CUSTOM_APPS,
+        "src",
+    )
+});
 
 /// Ceiling on how deep an inline `Router::new()` chain may nest before the
 /// walk gives up. Function-level recursion is bounded by [`Walker::visited`],
@@ -725,7 +766,7 @@ pub fn collect(repo_root: &Path, doc_dirs: &[&str]) -> Vec<Route> {
         println!("cargo:rerun-if-changed={}", dir.display());
         collect_dir(&dir, repo_root, &idents, "", &mut Vec::new(), &mut fn_docs);
     }
-    for source_dir in SOURCE_DIRS {
+    for source_dir in SOURCE_DIRS.iter().copied() {
         let dir = repo_root.join(source_dir);
         // Emitted here as well as in the DOC_DIRS loop. Every SOURCE_DIRS entry
         // happens to sit under a DOC_DIRS entry today, so this is redundant —

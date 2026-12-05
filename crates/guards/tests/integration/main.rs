@@ -28,6 +28,7 @@ mod authz_boundaries;
 mod caller_has_pinned_constructors;
 mod compiled_reader_is_not_a_back_door;
 mod config_write_routes;
+mod custom_apps;
 mod document_write_guards;
 mod env_reads;
 mod gated_caller_has_one_constructor;

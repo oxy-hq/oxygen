@@ -147,7 +147,7 @@ const ALLOWED: &[(&str, &str)] = &[
          allows, so merging them would silently change behaviour",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/host/platform_facts/",
+        "@ca/functions/custom_apps_functions/host/platform_facts/",
         "the one reader of the internal orgs: `ctx.platform.facts`' gate (`serve::admit`), which \
          hands the list it checked to the build as its staff. The host op in `host.rs` takes the \
          list from the gate and never reads it",
@@ -202,6 +202,13 @@ fn rel_of(path: &Path) -> String {
         .replace('\\', "/")
 }
 
+/// Does the `ALLOWED` entry `allowed` cover the file `rel` (relative to `crates/`)? By
+/// prefix; a custom-apps entry is `@ca/<path in a crate's src>`, so it covers the file
+/// whichever custom-apps crate holds it (`custom_apps.rs`, the one list of those crates).
+fn entry_covers(allowed: &str, rel: &str) -> bool {
+    rel.starts_with(allowed) || crate::custom_apps::neutral(rel).starts_with(allowed)
+}
+
 /// Does this file contain any banned shape?
 fn holds_a_banned_shape(path: &Path) -> bool {
     fs::read_to_string(path).is_ok_and(|text| BANNED.iter().any(|b| text.contains(b.needle)))
@@ -221,7 +228,7 @@ fn every_allowlist_entry_still_covers_a_banned_shape() {
         .filter(|allowed| {
             !files
                 .iter()
-                .any(|f| rel_of(f).starts_with(allowed) && holds_a_banned_shape(f))
+                .any(|f| entry_covers(allowed, &rel_of(f)) && holds_a_banned_shape(f))
         })
         .collect();
     assert!(
@@ -230,6 +237,32 @@ fn every_allowlist_entry_still_covers_a_banned_shape() {
          Remove them — an exemption nothing needs is one the next shortcut inherits.",
         stale.len()
     );
+}
+
+/// A custom-apps entry (`@ca/…`) covers that path in every custom-apps crate, so it must
+/// cover files in one crate only: a second crate holding the same path would be exempt
+/// without anyone deciding it.
+#[test]
+fn each_custom_apps_entry_covers_one_crate() {
+    let mut files = Vec::new();
+    rust_sources(crates_root(), &mut files);
+    for (allowed, _) in ALLOWED
+        .iter()
+        .filter(|(allowed, _)| allowed.starts_with(crate::custom_apps::NEUTRAL))
+    {
+        let crates: std::collections::BTreeSet<String> = files
+            .iter()
+            .map(|f| rel_of(f))
+            .filter(|rel| entry_covers(allowed, rel))
+            .filter_map(|rel| rel.split('/').next().map(String::from))
+            .collect();
+        assert_eq!(
+            crates.len(),
+            1,
+            "ALLOWED entry {allowed} covers files in {crates:?}: a custom-apps entry exempts one \
+             crate's files, so name the path of a file only one crate holds"
+        );
+    }
 }
 
 #[test]
@@ -263,7 +296,10 @@ fn authorization_does_not_scatter_outside_the_allowlist() {
     let mut violations = Vec::new();
     for path in &files {
         let rel = rel_of(path);
-        if ALLOWED.iter().any(|(allowed, _)| rel.starts_with(allowed)) {
+        if ALLOWED
+            .iter()
+            .any(|(allowed, _)| entry_covers(allowed, &rel))
+        {
             continue;
         }
         let Ok(text) = fs::read_to_string(path) else {

@@ -6,7 +6,9 @@
 //! Regenerate the list from the scan if it drifts:
 //! `python3 -I scripts/env-inventory.py --sites`.
 
-/// `(variable, file, why it is still read there)`.
+/// `(variable, file, why it is still read there)`. A file in a custom-apps crate is
+/// `@ca/<path inside the crate's src>`, whichever crate holds it
+/// (`custom_apps.rs`, the one list of those crates).
 pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_AIRHOUSE_OBS_INSECURE",
@@ -45,7 +47,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_AIRHOUSE_SNAPSHOT_WINDOW_HOURS",
-        "crates/custom-apps/src/planes/airhouse.rs",
+        "@ca/planes/airhouse.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -55,12 +57,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_ADMINS",
-        "crates/custom-apps/src/core/auth.rs",
+        "@ca/core/auth.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_APP_CALL_TRACE_RETENTION_DAYS",
-        "crates/custom-apps/src/usage/call_trace_store.rs",
+        "@ca/usage/call_trace_store.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -85,12 +87,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_SANDBOX_IDLE_DAYS",
-        "crates/custom-apps/src/core/sandbox_activity.rs",
+        "@ca/core/sandbox_activity.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_APP_SANDBOX_MAINTENANCE_INTERVAL_SECS",
-        "crates/api-custom-apps/src/environments/custom_apps_sandboxes/maintenance.rs",
+        "@ca/environments/custom_apps_sandboxes/maintenance.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -140,7 +142,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_BUNDLE_CACHE_MAX_MB",
-        "crates/api-custom-apps/src/serve/bundle_cache.rs",
+        "@ca/serve/bundle_cache.rs",
         "the custom-app serve path's cache budget (in the surface since domain CA11); migrate into its config when next touched",
     ),
     (
@@ -335,77 +337,77 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOMER_APPS_FETCH_MAX_BYTES",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs",
+        "@ca/functions/custom_apps_functions/mod.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_MAX_APPS_PER_ORG",
-        "crates/api-custom-apps/src/publish/custom_apps_publish/limits.rs",
+        "@ca/publish/custom_apps_publish/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_MAX_PUBLISHES_PER_HOUR",
-        "crates/api-custom-apps/src/publish/custom_apps_publish/limits.rs",
+        "@ca/publish/custom_apps_publish/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_REPO",
-        "crates/api-custom-apps/src/publish/custom_apps_scaffold.rs",
+        "@ca/publish/custom_apps_scaffold.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_S3_BUCKET",
-        "crates/custom-apps/src/bundles/build_store.rs",
+        "@ca/bundles/build_store.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_ENVIRONMENT_MAX_BYTES",
-        "crates/custom-apps/src/planes/storage/environment_limits.rs",
+        "@ca/planes/storage/environment_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_HARD_LIMIT_BYTES",
-        "crates/custom-apps/src/planes/storage/quota.rs",
+        "@ca/planes/storage/quota.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_MAX_UPLOAD_BYTES",
-        "crates/custom-apps/src/planes/storage/mod.rs",
+        "@ca/planes/storage/mod.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET",
-        "crates/custom-apps/src/planes/storage/mod.rs",
+        "@ca/planes/storage/mod.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_SOFT_LIMIT_BYTES",
-        "crates/custom-apps/src/planes/storage/quota.rs",
+        "@ca/planes/storage/quota.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_SWEEP_BATCH",
-        "crates/custom-apps/src/planes/storage/sweeper.rs",
+        "@ca/planes/storage/sweeper.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_SWEEP_INTERVAL_SECS",
-        "crates/custom-apps/src/planes/storage/sweeper.rs",
+        "@ca/planes/storage/sweeper.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOM_APP_UPDATES",
-        "crates/custom-apps/src/bundles/updates.rs",
+        "@ca/bundles/updates.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOM_DOMAIN_DOH_URL",
-        "crates/custom-apps/src/core/custom_domains/dns.rs",
+        "@ca/core/custom_domains/dns.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOM_DOMAIN_SCHEME",
-        "crates/api-custom-apps/src/serve/custom_domains/handoff.rs",
+        "@ca/serve/custom_domains/handoff.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -560,42 +562,42 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FUNCTION_HEAP_LIMIT_MB",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/runtime/isolate_limits.rs",
+        "@ca/functions/custom_apps_functions/runtime/isolate_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_CONCURRENCY",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/limits.rs",
+        "@ca/functions/custom_apps_functions/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_ORG_CONCURRENCY",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/limits.rs",
+        "@ca/functions/custom_apps_functions/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_CHAIN_IN_FLIGHT",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/limits.rs",
+        "@ca/functions/custom_apps_functions/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_NESTED_CONCURRENCY",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/limits.rs",
+        "@ca/functions/custom_apps_functions/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_ORG_NESTED_CONCURRENCY",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/limits.rs",
+        "@ca/functions/custom_apps_functions/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_QUEUED",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/limits.rs",
+        "@ca/functions/custom_apps_functions/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_QUEUE_BUDGET_SECS",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/limits.rs",
+        "@ca/functions/custom_apps_functions/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -610,7 +612,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_GLOBAL_ADMINS",
-        "crates/custom-apps/src/core/auth.rs",
+        "@ca/core/auth.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -785,7 +787,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OPS_ALLQUIET_FUNCTION_FAILURES_URL",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/failure_incident.rs",
+        "@ca/functions/custom_apps_functions/failure_incident.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -940,7 +942,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STAGING_AIRHOUSE_MIGRATION_DEADLINE_SECS",
-        "crates/api-custom-apps/src/environments/custom_apps_nonproduction/staging_task_executor.rs",
+        "@ca/environments/custom_apps_nonproduction/staging_task_executor.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -950,12 +952,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STATE_DIR",
-        "crates/custom-apps/src/bundles/build_store.rs",
+        "@ca/bundles/build_store.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_STATE_DIR",
-        "crates/custom-apps/src/planes/storage/local.rs",
+        "@ca/planes/storage/local.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -995,7 +997,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_UPDATE_GOLDEN",
-        "crates/api-custom-apps/src/functions/custom_apps_functions/env_policy/golden.rs",
+        "@ca/functions/custom_apps_functions/env_policy/golden.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

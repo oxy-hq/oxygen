@@ -27,6 +27,27 @@ use std::process::Command;
 use allowed::{ALLOWED, ALLOWED_PENDING_PREFIXES};
 use scan::{Site, is_central, repo_root, scan};
 
+/// `sites` with every custom-apps file made crate-neutral, except where two files in
+/// different crates would become one (`usage/mod.rs` is in two): those keep their
+/// crate-qualified path, so a backlog entry names one file (`custom_apps::neutral_unique`).
+fn neutral_sites(sites: &BTreeSet<Site>) -> BTreeSet<Site> {
+    let files: Vec<String> = sites
+        .iter()
+        .map(|(_, file)| file.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let labels: std::collections::BTreeMap<&str, String> = files
+        .iter()
+        .map(String::as_str)
+        .zip(crate::custom_apps::neutral_unique(&files))
+        .collect();
+    sites
+        .iter()
+        .map(|(var, file)| (var.clone(), labels[file.as_str()].clone()))
+        .collect()
+}
+
 fn is_pending(file: &str) -> bool {
     ALLOWED_PENDING_PREFIXES
         .iter()
@@ -36,7 +57,10 @@ fn is_pending(file: &str) -> bool {
 #[test]
 fn every_oxy_env_read_is_central_or_in_the_backlog() {
     let root = repo_root();
-    let sites = scan(&root);
+    let raw_sites = scan(&root);
+    // A custom-apps file is keyed `@ca/<path in its crate's src>`, so a move
+    // between those crates does not make its entry stale and its read new.
+    let sites = neutral_sites(&raw_sites);
     let backlog: BTreeSet<Site> = ALLOWED
         .iter()
         .map(|(var, file, _)| (var.to_string(), file.to_string()))

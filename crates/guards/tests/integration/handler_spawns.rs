@@ -62,7 +62,8 @@ const NEEDLES: &[&str] = &["tokio::spawn(", "tokio::task::spawn("];
 
 /// Files permitted to spawn, and why. Paths are relative to the workspace `crates/`
 /// root and so are crate-qualified (`server/src/…`, `tenancy/api/src/…`), one entry per
-/// file. A reason that begins `backlog:` is work that should become a `TaskSpec`.
+/// file. A custom-apps file is `@ca/<path inside the crate's src>`, whichever
+/// custom-apps crate holds it (`custom_apps.rs`, the one list of those crates). A reason that begins `backlog:` is work that should become a `TaskSpec`.
 ///
 /// **Shrinking this list is the migration.** Before adding to it, check you are not
 /// taking the shortcut this test exists to object to.
@@ -153,24 +154,24 @@ const ALLOWED: &[(&str, &str)] = &[
          insights delivery under a spawn and reports through the task's channels",
     ),
     (
-        "api-custom-apps-agent/src/agent_ask/start.rs",
+        "@ca/agent_ask/start.rs",
         "drives a custom-app ask in the request's process when `AskAdmission` refuses \
          the queue (an app's staging host); every other ask is queued. Documented in \
          worker-fleet.md § Agent asks; the staging case is the remaining backlog",
     ),
     (
-        "api-custom-apps-agent/src/automation_run/mod.rs",
+        "@ca/automation_run/mod.rs",
         "backlog: `spawn_periodic_sweep`, a ten-minute cleanup loop started at boot on \
          every pod. Idempotent, so duplicates only race, but it is a racy singleton \
          (worker-fleet.md) that belongs on the scheduled queue",
     ),
     (
-        "api-custom-apps-agent/src/automation_run/executor.rs",
+        "@ca/automation_run/executor.rs",
         "a queue executor's own task: `custom_app_procedure_run` runs its job under a \
          spawn bound to the custom-app Sentry hub",
     ),
     (
-        "api-custom-apps-agent/src/automation_run/executor/heartbeat.rs",
+        "@ca/automation_run/executor/heartbeat.rs",
         "a claimed task's heartbeat ticker, beside the executor that owns the claim. \
          Lives exactly as long as the claim does; stopping it is the executor's job",
     ),
@@ -334,147 +335,147 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-custom-apps ----
     (
-        "api-custom-apps/src/admin/apps/storage.rs",
+        "@ca/admin/apps/storage.rs",
         "backlog: the storage sweep an admin triggers, guarded by a process-local \
          SWEEP_IN_FLIGHT so one pod runs one at a time — which is exactly the \
          per-process guard a queue's claim would replace",
     ),
     (
-        "api-custom-apps/src/events/app_events/relay.rs",
+        "@ca/events/app_events/relay.rs",
         "the queue executor's own task (`RelayExecutor`)",
     ),
     (
-        "api-custom-apps/src/events/app_events/relay/sweep.rs",
+        "@ca/events/app_events/relay/sweep.rs",
         "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
          claims the interval in `fleet_job_claims`) and only queues relay tasks",
     ),
     (
-        "api-custom-apps/src/events/app_events/table_watch/mod.rs",
+        "@ca/events/app_events/table_watch/mod.rs",
         "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
          claims the interval in `fleet_job_claims`) and only queues tracker tasks (and \
          copies new events to the event log); the second spawn is the queue executor's \
          own task (`TrackExecutor`)",
     ),
     (
-        "api-custom-apps/src/events/app_events/retention.rs",
+        "@ca/events/app_events/retention.rs",
         "`spawn_retention` is a fleet job (started on every worker, run by the one \
          that claims the interval in `fleet_job_claims`); it is not on a request path",
     ),
     (
-        "api-custom-apps/src/functions/app_function_executor.rs",
+        "@ca/functions/app_function_executor.rs",
         "a queue executor's own task: the function job runs under a spawn bound to \
          the custom-app Sentry hub",
     ),
     (
-        "api-custom-apps/src/admin/catalog_installs/sweep.rs",
+        "@ca/admin/catalog_installs/sweep.rs",
         "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
          claims the interval in `fleet_job_claims`): it installs default catalog apps \
          and brings waiting installs' stores up to date; it is not on a request path",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_env_branch/queue.rs",
+        "@ca/environments/custom_apps_env_branch/queue.rs",
         "a queue executor's own task: `EnvBranchExecutor::execute`",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/failure_page.rs",
+        "@ca/functions/custom_apps_functions/failure_page.rs",
         "a deliberate, documented departure at the site: one capped post whose \
          delivery the claim row already tracks; a replica that dies here leaves the \
          claim unsent, it goes stale and the next failure sends it",
     ),
     (
-        "api-custom-apps-build-checks/src/executor.rs",
+        "@ca/executor.rs",
         "a queue executor's own task: `BuildChecksExecutor::execute`",
     ),
     (
-        "api-custom-apps-build-checks/src/production/followup.rs",
+        "@ca/production/followup.rs",
         "a queue executor's own task: `ProductionFailedExecutor::execute`",
     ),
     (
-        "api-custom-apps-build-checks/src/ai/executor.rs",
+        "@ca/ai/executor.rs",
         "a queue executor's own task: `BuildChecksAiExecutor::execute`, bound to the \
          custom-app Sentry hub",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/host/held_log.rs",
+        "@ca/functions/custom_apps_functions/host/held_log.rs",
         "detached write of a staging invocation's held side effects, so the record \
          lands even when the caller's future is dropped mid-await. Sub-second, one row",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/mod.rs",
+        "@ca/functions/custom_apps_functions/mod.rs",
         "the invocation's cancellation watchdog: polls `cancel_requested_at` for the \
          life of one function invocation and ends with it",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/runtime/decision_bridge.rs",
+        "@ca/functions/custom_apps_functions/runtime/decision_bridge.rs",
         "the broker for one decision module's host calls: runs while its isolate holds a \
          sender and ends the invocation when the isolate thread ends",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/runtime/host_call_task.rs",
+        "@ca/functions/custom_apps_functions/runtime/host_call_task.rs",
         "one host call dispatched off the isolate thread, for the invocation that made \
          it; ends when the call answers",
     ),
     (
-        "api-custom-apps/src/oltp/custom_apps_migrations/airhouse.rs",
+        "@ca/oltp/custom_apps_migrations/airhouse.rs",
         "the tokio_postgres connection driver for the migration's own client; ends \
          when the client is dropped at the end of the apply",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_nonproduction/staging_task_executor.rs",
+        "@ca/environments/custom_apps_nonproduction/staging_task_executor.rs",
         "a queue executor's own task: `StagingMigrationsExecutor::execute`",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_sandboxes/maintenance.rs",
+        "@ca/environments/custom_apps_sandboxes/maintenance.rs",
         "backlog: the detached sandbox-maintenance loop started at boot; it enqueues \
          the teardowns (which are queued tasks) but the tick itself runs on every pod",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_sandboxes/migrations_task.rs",
+        "@ca/environments/custom_apps_sandboxes/migrations_task.rs",
         "a queue executor's own task: `SandboxMigrationsExecutor::execute`",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_sandboxes/oltp_task.rs",
+        "@ca/environments/custom_apps_sandboxes/oltp_task.rs",
         "a queue executor's own task: `SandboxOltpExecutor::execute`",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_sandboxes/teardown_executor.rs",
+        "@ca/environments/custom_apps_sandboxes/teardown_executor.rs",
         "a queue executor's own task: `SandboxTeardownExecutor::execute`",
     ),
     (
-        "api-custom-apps/src/serve/custom_apps_tail/listener.rs",
+        "@ca/serve/custom_apps_tail/listener.rs",
         "process-wide LISTEN connection for the function log tail, started once, plus \
          its connection driver. Per-process by nature: it feeds this pod's streams",
     ),
     (
-        "api-custom-apps/src/serve/custom_apps_tail/producer.rs",
+        "@ca/serve/custom_apps_tail/producer.rs",
         "only pumps this request's own SSE stream: follows one invocation's log for \
          the stream that opened it, under that request's hub",
     ),
     (
-        "api-custom-apps/src/serve/custom_apps_tail/watchers.rs",
+        "@ca/serve/custom_apps_tail/watchers.rs",
         "holds the watcher row's lease for as long as the request's stream is open; \
          the renewals belong to that request and stop with it",
     ),
     (
-        "api-custom-apps/src/admin/custom_apps_usage_backfill.rs",
+        "@ca/admin/custom_apps_usage_backfill.rs",
         "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
          claims the interval in `fleet_job_claims`) and only queues tasks; the \
          second spawn is the queue executor's own task (`UsageBackfillExecutor`)",
     ),
     (
-        "api-custom-apps/src/admin/custom_apps_usage_purge.rs",
+        "@ca/admin/custom_apps_usage_purge.rs",
         "a queue executor's own task: `UsagePurgeExecutor::execute` runs the \
          `custom_app_usage_purge` job under a spawn, as the usage backfill's \
          executor does",
     ),
     (
-        "api-custom-apps/src/oltp/oltp_changes/relay/executor.rs",
+        "@ca/oltp/oltp_changes/relay/executor.rs",
         "a queue executor's own task: `RelayExecutor::execute` runs the \
          `oltp_changes_relay` pass under a spawn that answers cancel and always \
          sends a terminal outcome, a panic included",
     ),
     (
-        "api-custom-apps/src/oltp/oltp_changes/relay/sweep.rs",
+        "@ca/oltp/oltp_changes/relay/sweep.rs",
         "`spawn_sweep` and `spawn_weekly` are fleet jobs (started on every worker, \
          run by the one that claims the interval in `fleet_job_claims`) and only \
          queue relay tasks or nudge marks; neither is on a request path",
@@ -623,8 +624,8 @@ fn spawn_sites(path: &Path) -> Vec<(usize, String)> {
 /// by a looser pattern, so a production file that merely mentions testing in its
 /// name (`test_notification.rs`, `self_test.rs`) stays in scope.
 const TEST_ONLY_FILES: &[&str] = &[
-    "api-custom-apps/src/functions/custom_apps_functions/runtime/test_calls.rs",
-    "api-custom-apps/src/functions/custom_apps_functions/sdk_testing_drift.rs",
+    "@ca/functions/custom_apps_functions/runtime/test_calls.rs",
+    "@ca/functions/custom_apps_functions/sdk_testing_drift.rs",
 ];
 
 /// A file that only ever compiles under `cfg(test)`: anything under a `tests/`
@@ -640,7 +641,9 @@ fn is_test_file(rel: &str) -> bool {
         }
     }
     let stem = name.trim_end_matches(".rs");
-    stem == "tests" || stem.ends_with("_tests") || TEST_ONLY_FILES.contains(&rel)
+    stem == "tests"
+        || stem.ends_with("_tests")
+        || TEST_ONLY_FILES.contains(&crate::custom_apps::neutral(rel).as_str())
 }
 
 /// The files this rule reads: production sources under the scan roots.
@@ -657,6 +660,25 @@ fn scanned_files() -> Vec<PathBuf> {
     files
 }
 
+/// The file an `ALLOWED` entry names. A neutral custom-apps entry (`@ca/…`)
+/// resolves through the one crate list: a file in none of the listed crates comes
+/// back as a path that does not exist (the tolerated, noted case below), and one
+/// in several is a panic, since the entry would exempt both.
+fn allowed_path(allowed: &str) -> PathBuf {
+    if allowed.starts_with(crate::custom_apps::NEUTRAL) {
+        let hits = crate::custom_apps::find(allowed);
+        assert!(
+            hits.len() <= 1,
+            "ALLOWED entry {allowed} is ambiguous, it names {hits:?}"
+        );
+        return hits
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| crates_root().join(allowed));
+    }
+    crates_root().join(allowed)
+}
+
 /// An entry nothing under it still needs is not backlog, it is an open door: the
 /// file keeps its exemption for whatever is written there next, and the list stops
 /// saying what is left to migrate. So every entry must still cover a spawn, and one
@@ -671,7 +693,7 @@ fn scanned_files() -> Vec<PathBuf> {
 fn every_allowlist_entry_still_covers_a_spawn() {
     let mut stale = Vec::new();
     for (allowed, _) in ALLOWED {
-        let path = crates_root().join(allowed);
+        let path = allowed_path(allowed);
         if !path.exists() {
             eprintln!(
                 "handler_spawns: ALLOWED lists crates/{allowed}, which no longer exists; \
@@ -749,11 +771,22 @@ fn handlers_do_not_spawn_outside_the_allowlist() {
             .any(|f| rel_of(f).starts_with("api-slack/src/")),
         "walk did not cover the Slack request path"
     );
+    for dir in crate::custom_apps::surface_dirs() {
+        let prefix = format!("{dir}/src/");
+        assert!(
+            files.iter().any(|f| rel_of(f).starts_with(&prefix)),
+            "walk did not cover the custom-apps surface crate {dir}"
+        );
+    }
 
     let mut violations = Vec::new();
     for path in &files {
         let rel = rel_of(path);
-        if ALLOWED.iter().any(|(allowed, _)| *allowed == rel) {
+        let neutral = crate::custom_apps::neutral(&rel);
+        if ALLOWED
+            .iter()
+            .any(|(allowed, _)| *allowed == rel || *allowed == neutral)
+        {
             continue;
         }
         for (line, text) in spawn_sites(path) {
@@ -807,13 +840,13 @@ mod scanner_tests {
             "app/src/server/api/foo/tests.rs",
             "app/src/server/api/foo/bar_tests.rs",
             "app/src/server/api/foo/tests/cases.rs",
-            "api-custom-apps/src/functions/custom_apps_functions/runtime/test_calls.rs",
+            "@ca/functions/custom_apps_functions/runtime/test_calls.rs",
         ] {
             assert!(is_test_file(test), "{test} is test code");
         }
         // A handler that is *about* testing is production code and stays scanned.
         for production in [
-            "api-custom-apps/src/admin/apps/test_notification.rs",
+            "@ca/admin/apps/test_notification.rs",
             "api-notifications/src/platform/self_test.rs",
             "app/src/server/api/test_run.rs",
             "app/src/server/api/contests.rs",

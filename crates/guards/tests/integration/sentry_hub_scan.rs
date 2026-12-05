@@ -497,13 +497,10 @@ fn oxy_server_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
 /// ask and the automation run, cut out into `oxy-api-custom-apps-agent` in
 /// domain CA3 (2026-12-02), and the promote checks, cut out into
 /// `oxy-api-custom-apps-build-checks` the same way.
-fn custom_app_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
-    for dir in [
-        "../api-custom-apps/src",
-        "../api-custom-apps-agent/src",
-        "../api-custom-apps-build-checks/src",
-    ] {
-        rust_files(&crate_root.join(dir), files);
+fn custom_app_sources(files: &mut Vec<PathBuf>) {
+    // Every custom-apps surface crate on the one list (`custom_apps.rs`).
+    for dir in crate::custom_apps::surface_src_dirs() {
+        rust_files(&dir, files);
     }
 }
 
@@ -521,7 +518,7 @@ fn server_sources() -> Vec<(String, String)> {
     let mut files = Vec::new();
     // oxy-app's `src/server` was walked first until decompose DEL deleted the
     // crate (2026-11-25); it held only re-exports by then.
-    custom_app_sources(crate_root, &mut files);
+    custom_app_sources(&mut files);
     // The world model's customer-app twins, which enter through
     // `enter_semantic_boundary` from `oxy-api-world-model`.
     rust_files(
@@ -622,6 +619,13 @@ fn server_sources() -> Vec<(String, String)> {
     // added there is seen.
     rust_files(&crate_root.join("../previews/src"), &mut files);
     files.sort();
+    // A file in a custom-apps crate is labelled `@ca/<path in its src>`, as the pins
+    // below are written, so a move between those crates keeps matching.
+    relabel_neutral(read_walked(crate_root, files))
+}
+
+/// Each of `files` (but `sentry_surface.rs`) as `(path relative to the crate, source)`.
+fn read_walked(crate_root: &Path, files: Vec<PathBuf>) -> Vec<(String, String)> {
     files
         .into_iter()
         .filter(|path| {
@@ -641,15 +645,26 @@ fn server_sources() -> Vec<(String, String)> {
         .collect()
 }
 
+/// `walked` with every custom-apps label made neutral where that names one file
+/// (`custom_apps::neutral_unique`).
+fn relabel_neutral(walked: Vec<(String, String)>) -> Vec<(String, String)> {
+    let labels: Vec<String> = walked.iter().map(|(label, _)| label.clone()).collect();
+    crate::custom_apps::neutral_unique(&labels)
+        .into_iter()
+        .zip(walked)
+        .map(|(label, (_, text))| (label, text))
+        .collect()
+}
+
 /// The driver side of a custom app's procedure run. It passes no gate — the
 /// request that did is long gone — so it is kept in the walk by name, like
 /// the function job executor: it mints [`custom_app_hub`] for a run whose
 /// automation is tenant-authored. `oxy-api-custom-apps`' since 2026-11-14, its
 /// agent piece's (`oxy-api-custom-apps-agent`) since domain CA3.
-const PROCEDURE_RUN_EXECUTOR: &str = "../api-custom-apps-agent/src/automation_run/executor.rs";
+const PROCEDURE_RUN_EXECUTOR: &str = "@ca/automation_run/executor.rs";
 
 /// Publish, in `oxy-api-custom-apps`.
-const CUSTOM_APPS_PUBLISH: &str = "../api-custom-apps/src/publish/custom_apps_publish.rs";
+const CUSTOM_APPS_PUBLISH: &str = "@ca/publish/custom_apps_publish.rs";
 
 /// The semantic boundary the metric-tree, cohort and world-model twins open
 /// after their surface's gate (`open_semantic_boundary`, `load_layer`). It
@@ -675,9 +690,8 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
     server_sources()
         .into_iter()
         .filter(|(relative, text)| {
-            let always_scanned = relative
-                .starts_with("../api-custom-apps/src/functions/custom_apps_functions/")
-                || relative == "../api-custom-apps/src/functions/app_function_executor.rs"
+            let always_scanned = relative.starts_with("@ca/functions/custom_apps_functions/")
+                || relative == "@ca/functions/app_function_executor.rs"
                 || relative == PROCEDURE_RUN_EXECUTOR
                 || relative == CUSTOM_APPS_PUBLISH
                 || relative == SEMANTIC_BOUNDARY;
@@ -733,7 +747,7 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
 fn every_custom_app_data_plane_spawn_carries_a_hub() {
     const UNHUBBED: &[Unhubbed] = &[
         Unhubbed {
-            file: "../api-custom-apps-agent/src/automation_run/mod.rs",
+            file: "@ca/automation_run/mod.rs",
             site: "spawn_periodic_sweep",
             why: "a boot-time loop started as a `SurfaceSeams::background` job, not request \
                   work: there is no request hub to inherit. What it can report is Oxy's \
@@ -743,7 +757,7 @@ fn every_custom_app_data_plane_spawn_carries_a_hub() {
                   in the platform logs. A `custom_app_hub()` would change nothing.",
         },
         Unhubbed {
-            file: "../api-custom-apps/src/functions/custom_apps_functions/runtime/warm_pool.rs",
+            file: "@ca/functions/custom_apps_functions/runtime/warm_pool.rs",
             site: "oxy-function-refill",
             why: "the warm pool's refill thread, started once on the first take, not \
                   request work: it only builds idle isolates ahead of demand, so there is \
@@ -793,6 +807,7 @@ fn every_custom_app_data_plane_spawn_carries_a_hub() {
 
     let mut scanned = 0usize;
     let mut sites = 0usize;
+    let mut visited: Vec<String> = Vec::new();
     for (relative, text) in data_plane_scope(&GATE_ENTRY_POINTS) {
         // Production code only: a test module in its own file
         // (`foo_tests.rs`, `tests.rs`, declared `#[cfg(test)] mod …;`) and a
@@ -812,6 +827,7 @@ fn every_custom_app_data_plane_spawn_carries_a_hub() {
         }
         scanned += 1;
         sites += detected;
+        visited.push(relative.clone());
 
         let exempt: Vec<&Unhubbed> = UNHUBBED
             .iter()
@@ -852,6 +868,18 @@ fn every_custom_app_data_plane_spawn_carries_a_hub() {
         }
     }
 
+    // Each exemption names a file the walk read and found a site in: one that moved
+    // is an exemption for nothing, and the site it was for is counted unbound above.
+    for entry in UNHUBBED {
+        assert!(
+            visited.iter().any(|relative| relative == entry.file),
+            "the exemption for `{}` in {} names a file the data-plane walk did not read a \
+             site in: it moved (a custom-apps pin is `@ca/<path in the crate's src>`)",
+            entry.site,
+            entry.file
+        );
+    }
+
     // The walk itself has to be load-bearing: a bad root, a renamed gate or
     // a moved runtime directory would scan nothing and pass. 13 files and
     // 19 sites when this floor was set (by call plus the three named files:
@@ -876,12 +904,12 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
             .collect()
     };
     const THROUGH_THE_HELPER: [&str; 2] = [
-        "../api-custom-apps-agent/src/data_plane/metric_tree.rs",
+        "@ca/data_plane/metric_tree.rs",
         "../api-world-model/src/customer_app/cohort.rs",
     ];
     const THROUGH_THE_GATE: [&str; 2] = [
-        "../api-custom-apps-agent/src/data_plane/query.rs",
-        "../api-custom-apps-agent/src/data_plane/semantic_query.rs",
+        "@ca/data_plane/query.rs",
+        "@ca/data_plane/semantic_query.rs",
     ];
 
     let scope = paths(&GATE_ENTRY_POINTS);
@@ -928,6 +956,23 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
         assert!(
             paths.iter().any(|path| path == CUSTOM_APPS_PUBLISH),
             "custom_apps_publish.rs is kept in the scope by name"
+        );
+        // The other by-name entries of `data_plane_scope`: each matches a file, or it
+        // is a pin that keeps nothing in scope (a custom-apps pin that moved).
+        for named in [
+            PROCEDURE_RUN_EXECUTOR,
+            "@ca/functions/app_function_executor.rs",
+        ] {
+            assert!(
+                paths.iter().any(|path| path == named),
+                "{named} is kept in the scope by name but names no file in it"
+            );
+        }
+        assert!(
+            paths
+                .iter()
+                .any(|path| path.starts_with("@ca/functions/custom_apps_functions/")),
+            "the function runtime directory is kept in the scope by name but names no file"
         );
         // So is the semantic boundary, whose gate moved up into the surfaces:
         // its layer parse is still request work under the gate's hub.

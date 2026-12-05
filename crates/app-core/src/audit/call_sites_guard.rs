@@ -33,7 +33,7 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
         "defines `AuditEntry::new`; its unit tests build entries with no request",
     ),
     (
-        "api-custom-apps/src/serve/write_record_audit.rs",
+        "@ca/serve/write_record_audit.rs",
         "the function host: the actor is the invocation's verified identity or the \
          app itself (a schedule, a webhook, a queued run), not the HTTP request \
          (`oxy_custom_apps::write_record`'s until depth D5)",
@@ -47,13 +47,13 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
          actor goes through `for_request`",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_sandboxes/expiry_audit.rs",
+        "@ca/environments/custom_apps_sandboxes/expiry_audit.rs",
         "a sandbox deleted by the expiry sweep on the global worker's tick: no \
          request, so the actor is the system; a person's create or delete goes \
          through `for_request`",
     ),
     (
-        "api-custom-apps/src/publish/custom_apps_promote/unattended_audit.rs",
+        "@ca/publish/custom_apps_promote/unattended_audit.rs",
         "production rolled back by the promote checks' automatic rollback, a queued \
          task on the worker fleet: no request, so the actor is the system; a person's \
          promote or rollback goes through `for_request`",
@@ -82,7 +82,7 @@ const SYSTEM_SINK_CALLERS: &[(&str, &str)] = &[
         "the token sweeper expiring an unused token, on the global worker's tick",
     ),
     (
-        "api-custom-apps/src/environments/custom_apps_sandboxes/token_ended.rs",
+        "@ca/environments/custom_apps_sandboxes/token_ended.rs",
         "the sandbox maintenance loop ending a dead token's sandboxes, on the \
          global worker's tick",
     ),
@@ -113,11 +113,28 @@ fn rust_sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// The custom-apps crates, for the `@ca/` pins below (the one list, which the guards in
+/// `oxy-guards` read too).
+#[allow(dead_code)]
+mod custom_apps_crates {
+    include!("../../../route-catalog/custom_apps_crates.rs");
+}
+
+/// `path` relative to `crates/`. A custom-apps source file is `@ca/<path in its crate's
+/// src>`, whichever custom-apps crate holds it, as the entries below are written: a
+/// move between those crates keeps matching, and a pin that names nothing fails the
+/// stale checks. (Test files keep their path: `is_test_file` reads it.)
 fn relative(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
+    let rel = path
+        .strip_prefix(root)
         .unwrap_or(path)
         .to_string_lossy()
-        .replace('\\', "/")
+        .replace('\\', "/");
+    if is_test_file(&rel) {
+        rel
+    } else {
+        custom_apps_crates::neutral_custom_apps_path(&rel)
+    }
 }
 
 /// Test code has no request either: integration tests (`/tests/`) and the
@@ -376,6 +393,20 @@ fn every_allowlisted_file_still_needs_its_exemption() {
             !reason.trim().is_empty(),
             "{file}: an exemption needs a reason"
         );
+    }
+}
+
+/// A pin names one file: a custom-apps entry (`@ca/…`) that two crates both satisfy
+/// would exempt both, and one that names no file exempts nothing.
+#[test]
+fn each_custom_apps_pin_names_one_file() {
+    let root = crates_root();
+    let mut files = Vec::new();
+    rust_sources(&root, &mut files);
+    let labels: Vec<String> = files.iter().map(|p| relative(&root, p)).collect();
+    for (pin, _) in NO_REQUEST_ACTOR.iter().chain(SYSTEM_SINK_CALLERS) {
+        let n = labels.iter().filter(|l| l.as_str() == *pin).count();
+        assert_eq!(n, 1, "{pin} labels {n} files; a pin must name exactly one");
     }
 }
 

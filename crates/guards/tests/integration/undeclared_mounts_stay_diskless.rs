@@ -65,8 +65,8 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // The demo seed (`oxy dev seed`, and the integration fixture) deploys the example
     // apps from a workspace path it is handed. It is a CLI step, mounted on no
     // route at all, so no pod placement applies.
-    ("api-custom-apps/src/admin/seed_apps.rs", "workspace_path"),
-    ("api-custom-apps/src/admin/seed.rs", "workspace_path"),
+    ("@ca/admin/seed_apps.rs", "workspace_path"),
+    ("@ca/admin/seed.rs", "workspace_path"),
     // The compile console's "By workspace" rows (`GET /admin/compiles/
     // workspaces`, out of `oxy-app` in the admin split's PR 6, nested FleetOk
     // as an `AdminNest`) REPORT each workspace's configured path: the field is
@@ -93,10 +93,7 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // route is declared FleetOk in the agent piece's `route_roles` (in
     // `public_route_roles` until domain CA3), as it was under `route_fleet` in
     // `oxy-app`. The working-copy needles still apply.
-    (
-        "api-custom-apps-agent/src/automation_run/mod.rs",
-        "ConfigManager",
-    ),
+    ("@ca/automation_run/mod.rs", "ConfigManager"),
     // `POST /documents/ask` (`oxy_api_documents::route_roles`, IdeOnly) opens
     // the document agent's workspace through its `DocumentWorkspaces` port,
     // which hands back the project context's source as a
@@ -125,11 +122,28 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     ("api-eval/src/runs/handlers.rs", "ConfigManager"),
     // Its unit tests build a manager over a temp directory to drive that
     // lookup without a database. Test code, mounted on no route.
-    (
-        "api-custom-apps-agent/src/automation_run/tests.rs",
-        "workspace_path",
-    ),
+    ("@ca/automation_run/tests.rs", "workspace_path"),
 ];
+
+/// Whether `path` is the file a `DECLARED_ACCESSES` entry names: a custom-apps entry
+/// (`@ca/<path in a crate's src>`) by its crate-neutral path, any other by suffix.
+fn names_file(path: &str, file: &str) -> bool {
+    if file.starts_with(crate::custom_apps::NEUTRAL) {
+        crate::custom_apps::neutral(path) == file
+    } else {
+        path.ends_with(file)
+    }
+}
+
+/// Each custom-apps `DECLARED_ACCESSES` entry names one file in the listed crates.
+fn declared_custom_apps_pins_exist() {
+    DECLARED_ACCESSES
+        .iter()
+        .filter(|(file, _)| file.starts_with(crate::custom_apps::NEUTRAL))
+        .for_each(|(file, _)| {
+            crate::custom_apps::resolve(file);
+        });
+}
 
 /// Every `.rs` file under `dir` — or `dir` itself, when it names one file.
 fn rust_sources(dir: &Path) -> Vec<(String, String)> {
@@ -156,12 +170,27 @@ fn rust_sources(dir: &Path) -> Vec<(String, String)> {
     out
 }
 
+/// `roots`, then `../<dir>/src` for every custom-apps surface crate on the one list
+/// (`custom_apps.rs`), so a crate cut cannot leave one of them unscanned.
+fn with_custom_apps<const N: usize>(roots: [&'static str; N]) -> Vec<String> {
+    let surfaces = crate::custom_apps::surface_dirs();
+    assert!(
+        !surfaces.is_empty(),
+        "the custom-apps crate list names no surface crate"
+    );
+    roots
+        .into_iter()
+        .map(String::from)
+        .chain(surfaces.into_iter().map(|dir| format!("../{dir}/src")))
+        .collect()
+}
+
 #[test]
 fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
     let mut offenders = Vec::new();
     let mut files_scanned = 0;
 
-    for crate_dir in [
+    for crate_dir in with_custom_apps([
         // The camera routes, `oxy-api-cameras`' since domain phase wave D, and
         // the domain they call into (its services, entities and device auth):
         // both stay scanned, since a handler reaching disk through a service
@@ -224,23 +253,15 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // (2026-11-14) where all nine paths were `route_fleet`. Declared FleetOk
         // by hand in its `route_roles()`; this scan is the type gate that is left.
         "../tenancy/api-operating-graph/src",
-        // The custom-app serving half: `/customer-apps/{*path}` and the health, logs
-        // and client-error reads. Declared FleetOk in `public_route_roles` /
-        // `serve_dispatch_roles`; the bundle and its maps come from the build store
-        // and the function entry reads the promoted revision, so nothing here
-        // touches a working copy.
-        "../api-custom-apps/src",
-        // The custom-app data plane and agent surface, cut out of the crate
-        // above in domain CA3 (2026-12-02): the query routes, the metric-tree
-        // twins, the ask, the run stream, the automation run and the threads.
-        // Declared FleetOk by hand in its `route_roles()`; they read the
-        // compiled revision, the warehouse and Postgres, never a working copy.
-        "../api-custom-apps-agent/src",
-        // The promote checks, cut out of the same crate in domain CA3: the
-        // console's four and the runner's five, mounted inside its
-        // `/customer-apps` nest and covered by its `/customer-apps/{*rest}`
-        // declaration. Postgres, the build store and queued tasks.
-        "../api-custom-apps-build-checks/src",
+        // The custom-apps surface crates are not listed here: `with_custom_apps` adds
+        // every one on the crate list (`custom_apps.rs`). They are the serving half
+        // (`/customer-apps/{*path}` and the health, logs and client-error reads:
+        // the bundle and its maps come from the build store and the function entry
+        // reads the promoted revision), the data plane and agent surface (the query
+        // routes, the metric-tree twins, the ask, the run stream, the automation run;
+        // declared FleetOk by hand, reading the compiled revision, the warehouse and
+        // Postgres) and the promote checks (Postgres, the build store and queued
+        // tasks). None touches a working copy.
         // Extracted from `src/server/api/source_upload.rs`, merged inside the
         // `/{workspace_id}` nest. Declared FleetOk in its `route_roles()`: it
         // writes to S3 and reads the pipeline definition through
@@ -380,8 +401,8 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // promoted revision. Only `runs/`: the crate's `oxy test` command reads
         // a local working copy on purpose and mounts no route.
         "../api-eval/src/runs",
-    ] {
-        let sources = rust_sources(Path::new(crate_dir));
+    ]) {
+        let sources = rust_sources(Path::new(&crate_dir));
         assert!(
             !sources.is_empty(),
             "no sources under {crate_dir} — the crate moved and this guard \
@@ -393,7 +414,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
             for needle in WORKSPACE_FS {
                 if DECLARED_ACCESSES
                     .iter()
-                    .any(|(file, declared)| path.ends_with(file) && declared == needle)
+                    .any(|(file, declared)| declared == needle && names_file(&path, file))
                 {
                     continue;
                 }
@@ -407,6 +428,10 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
             }
         }
     }
+
+    // Each custom-apps entry names a file that exists, in exactly one listed crate: an
+    // entry that moved is a pin that exempts nothing.
+    declared_custom_apps_pins_exist();
 
     assert!(
         files_scanned > 20,

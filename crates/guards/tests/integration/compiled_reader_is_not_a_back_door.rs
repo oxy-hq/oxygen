@@ -100,18 +100,18 @@ const ALLOWED: &[(&str, &str)] = &[
          before) carries the port. It carries the port and resolves nothing.",
     ),
     (
-        "../api-custom-apps/src/serve/mod.rs",
+        "@ca/serve/mod.rs",
         "`ServeState` carries the `oxy_compile::CompiledRevisions` port the \
          function placement asks through (`servability`, domain S2-f). It \
          carries the port and resolves nothing.",
     ),
     (
-        "../api-custom-apps/src/functions/function_runtime.rs",
+        "@ca/functions/function_runtime.rs",
         "The function `Runtime` carries the port into the `ServeState` it \
          builds (domain S2-f). It resolves nothing.",
     ),
     (
-        "../api-custom-apps/src/serve/invocation_placement.rs",
+        "@ca/serve/invocation_placement.rs",
         "Hands the port to `servability`, the placement decision listed below \
          (domain S2-f). It resolves nothing itself.",
     ),
@@ -181,7 +181,7 @@ const ALLOWED: &[(&str, &str)] = &[
          through `oxy_workspace_health::ports`, depth D5 prep, 2026-11-28.)",
     ),
     (
-        "../api-custom-apps/src/functions/custom_apps_functions/preflight.rs",
+        "@ca/functions/custom_apps_functions/preflight.rs",
         "Runs inside `oxy migrate`, before any server or manager exists, and takes \
          the `databases` key from the compiled config of every workspace that has \
          a live custom app — the promoted revision the serve fleet reads. Building \
@@ -189,7 +189,7 @@ const ALLOWED: &[(&str, &str)] = &[
          names is the cost this avoids.",
     ),
     (
-        "../api-custom-apps/src/environments/custom_apps_nonproduction/mod.rs",
+        "@ca/environments/custom_apps_nonproduction/mod.rs",
         "Publish checks a build's `nonProduction.destinations` against the \
          `databases` key of the promoted revision's compiled config; publish \
          has no manager, and building one would read the node's working copy. \
@@ -257,13 +257,19 @@ fn source_files() -> Vec<(String, String)> {
     walk_src("notifications", &mut out);
     // The custom-app domain, its surface and the pieces cut out of that in
     // domain CA3 (the agent piece, then the promote checks).
-    for name in [
-        "custom-apps",
-        "api-custom-apps",
-        "api-custom-apps-agent",
-        "api-custom-apps-build-checks",
-    ] {
+    let custom_apps_from = out.len();
+    for name in crate::custom_apps::crate_dirs() {
         walk_src(name, &mut out);
+    }
+    assert!(
+        out.len() > custom_apps_from,
+        "the custom-apps crates (crates/route-catalog/custom_apps_crates.rs) hold no source"
+    );
+    // A custom-apps file is labelled `@ca/<path in its crate's src>`, as the
+    // `ALLOWED` pins are written, so a move between those crates keeps matching.
+    // (A crate root, `lib.rs`, keeps its crate: the same name in every crate.)
+    for (label, _) in &mut out[custom_apps_from..] {
+        *label = crate::custom_apps::neutral(label);
     }
     let source_upload = crate::guards_root().join("../api-airway/src");
     walk(
@@ -512,6 +518,15 @@ fn nothing_new_reaches_past_config_manager() {
 #[test]
 fn the_list_has_no_stale_entries() {
     let files = source_files();
+    // One label per file: a custom-apps pin that two crates both satisfy
+    // (`usage/mod.rs` is in two today) would exempt both.
+    for (f, _) in ALLOWED {
+        let n = files.iter().filter(|(rel, _)| rel == f).count();
+        assert!(
+            n <= 1,
+            "{f} is on the list but labels {n} files: a custom-apps pin must name one file"
+        );
+    }
     let stale: Vec<&str> = ALLOWED
         .iter()
         .map(|(f, _)| *f)

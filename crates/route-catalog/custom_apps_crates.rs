@@ -1,0 +1,87 @@
+// The custom-apps crates: THE one list. `include!`d (never `mod`ded) by
+// `build_route_catalog.rs` (its `SOURCE_DIRS` / `DOC_DIRS`), by this crate's
+// tests, and by `oxy-guards` (`tests/integration/custom_apps.rs`, which every
+// path-keyed guard reads through). A crate cut or move of the custom-apps split
+// edits this list and nothing else path-keyed; `oxy-guards`' `custom_apps::
+// the_list_names_every_custom_apps_crate` fails if a crate whose package name
+// contains `custom-apps` is missing from it, or an entry has no crate.
+//
+// It lives here, not in `oxy-guards`, because the build script cannot depend on
+// a test crate and `oxy-guards` depends on nothing it scans: a change to this
+// file re-runs this crate's tests, which the test selection runs on its own
+// changes.
+//
+// Entries are directory names under `crates/` (the folder move of phase D
+// changes them here, once), in the order the route catalog lists them.
+
+/// One custom-apps crate.
+pub struct CustomAppsCrate {
+    /// Its directory under `crates/`.
+    pub dir: &'static str,
+    /// Whether it is an HTTP surface (`oxy-api-*`): mounts routes, is a route-catalog
+    /// source and doc tree, and is walked by the guards that cover the request path
+    /// (`handler_spawns`, `sentry_hub_scan`, `undeclared_mounts_stay_diskless`). The
+    /// core (`oxy-custom-apps`) is not. The rest (`env_reads`, `compiled_reader`, the
+    /// `@ca/` pins) read every crate on the list.
+    pub surface: bool,
+}
+
+pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
+    CustomAppsCrate {
+        dir: "api-custom-apps",
+        surface: true,
+    },
+    // The custom-app data plane and agent surface, cut out of the crate above in
+    // domain CA3 (2026-12-02).
+    CustomAppsCrate {
+        dir: "api-custom-apps-agent",
+        surface: true,
+    },
+    CustomAppsCrate {
+        dir: "api-custom-apps-build-checks",
+        surface: true,
+    },
+    CustomAppsCrate {
+        dir: "custom-apps",
+        surface: false,
+    },
+];
+
+/// The marker a neutral `src` path starts with.
+pub const NEUTRAL: &str = "@ca/";
+
+/// The marker a neutral `tests` path starts with (`@ca-tests/integration/x.rs`).
+pub const NEUTRAL_TESTS: &str = "@ca-tests/";
+
+/// `path` with the custom-apps crate it sits in made neutral, so a guard's pin names
+/// a file by its path inside a crate, whichever custom-apps crate holds it: the first
+/// `<custom-apps crate dir>/src/` segment pair and everything before it become
+/// [`NEUTRAL`] (`../api-custom-apps/src/admin/x.rs`, `crates/custom-apps/src/admin/x.rs`
+/// and `api-custom-apps/src/admin/x.rs` are all `@ca/admin/x.rs`), and `…/tests/`
+/// becomes [`NEUTRAL_TESTS`]. A path in no custom-apps crate, a crate root (`lib.rs`,
+/// the same name in every crate) and an already-neutral path come back unchanged.
+/// Two files in two crates can share a neutral path (`usage/mod.rs` today): a guard
+/// that compares labels must see that (`oxy-guards`' `custom_apps::neutral_unique`,
+/// or a count of the files a pin matched).
+pub fn neutral_custom_apps_path(path: &str) -> String {
+    if path.starts_with(NEUTRAL) || path.starts_with(NEUTRAL_TESTS) {
+        return path.to_string();
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    for i in 0..parts.len().saturating_sub(2) {
+        if !CUSTOM_APPS_CRATES.iter().any(|c| c.dir == parts[i]) {
+            continue;
+        }
+        let marker = match parts[i + 1] {
+            "src" => NEUTRAL,
+            "tests" => NEUTRAL_TESTS,
+            _ => continue,
+        };
+        let rest = parts[i + 2..].join("/");
+        if rest == "lib.rs" {
+            return path.to_string();
+        }
+        return format!("{marker}{rest}");
+    }
+    path.to_string()
+}
