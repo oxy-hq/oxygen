@@ -390,7 +390,12 @@ async fn build_context(
     ctx.preagg = crate::rollup_reads::rollups(platform.preagg_context());
 
     let (effective_databases, connectors) = if runs_react {
-        platform::react_connectors(platform, config, base_dir).await
+        // Read once for the pick's check and the build; no revision, so
+        // nothing read here outlives the run.
+        let (databases, connectors, context) =
+            platform::react_connectors(platform, config, base_dir, None).await;
+        context.onto(&mut ctx);
+        (databases, connectors)
     } else {
         platform::fsm_connectors(platform, config, base_dir).await
     };

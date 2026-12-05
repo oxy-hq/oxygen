@@ -52,7 +52,7 @@ pub(crate) fn ignored_keys(
     for name in states {
         found.extend(unsupported_state_keys(name, &config.states[name]));
     }
-    found.extend(ignored_automations(config, base_dir, preview));
+    found.extend(ignored_automations(config, ctx, base_dir, preview));
     found
 }
 
@@ -108,11 +108,21 @@ pub(crate) const IGNORED_KEYS: &str = "ignored_keys";
 /// - a `context:` glob that does not parse: the FSM's served path then
 ///   builds no runner (`resolve_context(..).ok()`), and the react build
 ///   reports the bad pattern itself when it reads the files.
-fn ignored_automations(config: &AgentConfig, base_dir: &Path, preview: bool) -> Option<IgnoredKey> {
+fn ignored_automations(
+    config: &AgentConfig,
+    ctx: &BuildContext,
+    base_dir: &Path,
+    preview: bool,
+) -> Option<IgnoredKey> {
     if preview {
         return None;
     }
-    let found = config.context_automation_yamls(base_dir).ok()?;
+    // The same list either way: a context the caller resolved holds every
+    // automation YAML the globs reach (`ResolvedContext::automation_yamls`).
+    let found = match &ctx.resolved_context {
+        Some(resolved) => resolved.automation_yamls(),
+        None => config.context_automation_yamls(base_dir).ok()?,
+    };
     let files: Vec<String> = found
         .iter()
         .map(|path| {

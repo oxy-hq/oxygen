@@ -98,18 +98,39 @@ pub struct ResolvedConnectors {
 /// Resolve a batch of database names. For each name, the host's pre-built
 /// path is checked first (so a host can override the dispatch), then the
 /// config path. Names that resolve to neither are silently skipped.
+///
+/// The names resolve at once (a pre-built connector can be a round trip to
+/// the host); the answers are taken in `db_names` order, so `configs` keeps
+/// that order, as before.
 pub async fn resolve_connectors(
     db_names: &[String],
     ctx: &dyn ProjectContext,
 ) -> ResolvedConnectors {
+    let answers = futures::future::join_all(db_names.iter().map(|name| resolve_one(name, ctx)));
     let mut configs = Vec::new();
     let mut pre_built = HashMap::new();
-    for name in db_names {
-        if let Some(conn) = ctx.resolve_pre_built_connector(name).await {
-            pre_built.insert(name.clone(), conn);
-        } else if let Some(cfg) = ctx.resolve_connector(name).await {
-            configs.push((name.clone(), cfg));
+    for (name, answer) in db_names.iter().zip(answers.await) {
+        match answer {
+            Some(Resolved::PreBuilt(conn)) => {
+                pre_built.insert(name.clone(), conn);
+            }
+            Some(Resolved::Config(cfg)) => configs.push((name.clone(), cfg)),
+            None => {}
         }
     }
     ResolvedConnectors { configs, pre_built }
+}
+
+/// What one name resolved to, for [`resolve_connectors`].
+enum Resolved {
+    PreBuilt(Arc<dyn DatabaseConnector>),
+    Config(ConnectorConfig),
+}
+
+/// The host's pre-built connector for `name`, else its config.
+async fn resolve_one(name: &str, ctx: &dyn ProjectContext) -> Option<Resolved> {
+    match ctx.resolve_pre_built_connector(name).await {
+        Some(conn) => Some(Resolved::PreBuilt(conn)),
+        None => ctx.resolve_connector(name).await.map(Resolved::Config),
+    }
 }

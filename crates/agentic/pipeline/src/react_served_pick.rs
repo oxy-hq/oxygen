@@ -168,30 +168,34 @@ pub(crate) fn runtime_patch(picked: bool, existing_run: bool) -> Option<Value> {
 pub(crate) struct ServeCheck<'a> {
     pub platform: &'a dyn PlatformContext,
     pub config: &'a AgentConfig,
-    pub inputs: &'a super::ServedInputs,
+    pub inputs: super::ServedInputs,
     /// The directory the agent's `context:` globs resolve under, as the
     /// build's.
     pub base_dir: &'a std::path::Path,
 }
 
-/// After the connectors are built: whether a picked run stays on react. A
-/// run continuing a react attempt always does. A fresh one falls back to the
-/// FSM, with its row re-stamped `fsm` and the reason logged and counted
-/// (`fsm_fallback`), when the react build would refuse the agent
-/// ([`refused`]). With the flag the only switch, an org's other agents keep
+/// After the connectors are built: whether a picked run stays on react, and
+/// on what inputs (`None`: the FSM). A run continuing a react attempt always
+/// does, on the inputs as given. A fresh one falls back to the FSM, with its
+/// row re-stamped `fsm` and the reason logged and counted (`fsm_fallback`),
+/// when the react build would refuse the agent ([`checked`]); otherwise it
+/// runs on the inputs that check passed, marked
+/// [`super::ServedInputs::preflighted`], so its build does not run the same
+/// check again. With the flag the only switch, an org's other agents keep
 /// answering.
 pub(crate) async fn serves_react(
     db: &DatabaseConnection,
     run_id: &str,
     pick: &Pick,
     check: ServeCheck<'_>,
-) -> bool {
+) -> Option<super::ServedInputs> {
     if !pick.react || pick.continued {
-        return pick.react;
+        return pick.react.then_some(check.inputs);
     }
     let (platform, agent) = (check.platform, check.inputs.agent_id.clone());
-    let Some(why) = refused(check).await else {
-        return true;
+    let why = match checked(check).await {
+        Ok(inputs) => return Some(inputs),
+        Err(why) => why,
     };
     tracing::info!(run_id, reason = %why, "react_runtime is on; this agent runs on the fsm");
     let site = Site {
@@ -202,26 +206,27 @@ pub(crate) async fn serves_react(
     fsm_fallback::emit(platform, site, &Fallback::refused_on(platform, &why));
     let fsm = serde_json::json!({ RUNTIME_KEY: FSM });
     let _ = stamp_existing_run(db, run_id, fsm, false).await;
-    false
+    None
 }
 
-/// [`refused`] as the refusal's text, for the tests.
+/// [`checked`]'s refusal as its text, for the tests.
 #[cfg(test)]
 pub(crate) async fn cannot_serve(check: ServeCheck<'_>) -> Option<String> {
-    refused(check).await.map(String::from)
+    checked(check).await.err().map(String::from)
 }
 
-/// Why the react build would refuse the agent, or `None`: the build's own
-/// [`crate::react_run::refusal`], on the context the build would get
-/// ([`super::build_context`], with the thinking and model overrides). A key
-/// react ignores is no reason: the agent is served without it
-/// (`react_config::ignored_keys`).
-async fn refused(check: ServeCheck<'_>) -> Option<fsm_fallback::Refusal> {
-    let inputs = super::read_only_inputs(check.platform, check.inputs.clone()).await;
-    let ctx = super::build_context(check.platform, check.config, inputs);
-    crate::react_run::refusal(check.config, &ctx, check.base_dir)
-        .await
-        .err()
+/// The inputs with their read-only connectors
+/// ([`super::read_only_inputs`]), marked preflighted, or why the react build
+/// would refuse the agent: the build's own [`crate::react_run::refusal`], on
+/// the context the build would get ([`super::build_context`], with the
+/// thinking and model overrides). A key react ignores is no reason: the
+/// agent is served without it (`react_config::ignored_keys`).
+async fn checked(check: ServeCheck<'_>) -> Result<super::ServedInputs, fsm_fallback::Refusal> {
+    let mut inputs = super::read_only_inputs(check.platform, check.inputs).await;
+    let ctx = super::build_context(check.platform, check.config, inputs.clone());
+    crate::react_run::refusal(check.config, &ctx, check.base_dir).await?;
+    inputs.preflighted = true;
+    Ok(inputs)
 }
 
 /// Merges `patch` (from [`runtime_patch`]) into run metadata being inserted.

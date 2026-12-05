@@ -105,7 +105,7 @@ async fn a_read_only_replacement_lets_react_serve_the_agent() {
             let check = ServeCheck {
                 platform,
                 config,
-                inputs,
+                inputs: inputs.clone(),
                 base_dir: std::path::Path::new("."),
             };
             cannot_serve(check).await
@@ -171,10 +171,10 @@ async fn a_held_host_serves_react_through_its_read_only_connector() {
             let check = ServeCheck {
                 platform,
                 config,
-                inputs: &inputs,
+                inputs,
                 base_dir: std::path::Path::new("."),
             };
-            serves_react(db, RUN_ID, pick, check).await
+            serves_react(db, RUN_ID, pick, check).await.is_some()
         }
     };
     let (captured, _guard) = capture();

@@ -126,6 +126,93 @@ pub struct ResolvedContext {
     ///
     /// Surfaced for the caller to validate or auto-wire project connectors.
     pub referenced_databases: Vec<String>,
+    /// Every path the globs matched, in the order they matched, whatever its
+    /// kind: what react's `WorkspaceFiles::load_matched` reads, so a caller
+    /// that resolved the context once does not expand the globs again.
+    pub matched: Vec<PathBuf>,
+}
+
+impl ResolvedContext {
+    /// [`AgentConfig::resolve_context`] over `globs` alone: what a caller
+    /// that holds no `AgentConfig` (a blocking thread) runs.
+    pub fn resolve(globs: &[String], base_dir: &Path) -> Result<Self, ConfigError> {
+        let mut ctx = Self::default();
+        for pattern in globs {
+            for path in resolve_context_pattern(base_dir, pattern)? {
+                ctx.take(path)?;
+            }
+        }
+        Ok(ctx)
+    }
+
+    /// The automation YAMLs among [`Self::automation_files`], in order: what
+    /// [`AgentConfig::context_automation_yamls`] lists for the same globs.
+    pub fn automation_yamls(&self) -> Vec<PathBuf> {
+        let named = |p: &&PathBuf| is_automation_yaml(file_name(p));
+        self.automation_files
+            .iter()
+            .filter(named)
+            .cloned()
+            .collect()
+    }
+
+    /// Buckets one matched `path` by its kind. Other extensions are silently
+    /// ignored (but still [`Self::matched`]).
+    fn take(&mut self, path: PathBuf) -> Result<(), ConfigError> {
+        self.matched.push(path.clone());
+        let name = file_name(&path);
+        if is_automation_yaml(name) {
+            let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
+            for db in extract_automation_databases(&content) {
+                push_unique(&mut self.referenced_databases, db);
+            }
+            self.automation_files.push(path);
+        } else if name.ends_with(".view.yml") || name.ends_with(".view.yaml") {
+            self.take_view(path)?;
+        } else if name.ends_with(".topic.yml") || name.ends_with(".topic.yaml") {
+            self.semantic_files.push(path);
+        } else if path.extension().is_some_and(|e| e == "sql") {
+            self.take_sql(path)?;
+        } else if path.extension().is_some_and(|e| e == "md") {
+            let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
+            self.domain_docs.push(content);
+        }
+        Ok(())
+    }
+
+    /// A view: its `data_source`, quick-parsed before the full catalog load.
+    fn take_view(&mut self, path: PathBuf) -> Result<(), ConfigError> {
+        let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
+        if let Some(db) = extract_view_data_source(&content) {
+            push_unique(&mut self.referenced_databases, db);
+        }
+        self.semantic_files.push(path);
+        Ok(())
+    }
+
+    /// A `/* oxy: ... */` header opts the SQL file in as a verified query —
+    /// searchable via `search_automations` and executed verbatim. Files
+    /// without the header stay as LLM style examples only, so users can drop
+    /// reference SQL into `context` without it becoming an authoritative
+    /// answer for some unrelated question.
+    fn take_sql(&mut self, path: PathBuf) -> Result<(), ConfigError> {
+        let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
+        match parse_oxy_comment_block(&content) {
+            Some(block) => {
+                if let Some(db) = block.database {
+                    push_unique(&mut self.referenced_databases, db);
+                }
+                self.automation_files.push(path);
+            }
+            None => self.sql_examples.push(content),
+        }
+        Ok(())
+    }
+}
+
+/// `path`'s file name, or `""` when it has none (or it is not UTF-8).
+fn file_name(path: &Path) -> &str {
+    path.file_name().and_then(|n| n.to_str()).unwrap_or("")
 }
 
 // ── Context extraction helpers ─────────────────────────────────────────────────
@@ -237,6 +324,16 @@ pub struct BuildContext {
     /// the files. `None` means no host answered (the CLI's default context,
     /// a test), and the documents come from `base_dir` as before.
     pub domain_docs: Option<Vec<String>>,
+    /// The agent's `context:` already resolved under the build's `base_dir`
+    /// ([`ResolvedContext::resolve`]) by a caller that reads it more than
+    /// once (a react start: its databases, its checks, its catalog and its
+    /// files). `None`: each reader resolves it itself, as before.
+    pub resolved_context: Option<Arc<ResolvedContext>>,
+    /// The compiled revision `base_dir` was materialised from
+    /// (`ContextRoot::revision`), or `None` for a working copy. A caller that
+    /// keeps what it built from `base_dir` past the run keys it by this, and
+    /// keeps nothing when it is `None`: a working copy can change under it.
+    pub context_revision: Option<uuid::Uuid>,
 }
 
 // ── AgentConfig methods ───────────────────────────────────────────────────────
@@ -371,55 +468,7 @@ impl AgentConfig {
     /// it, because `base_dir` is not the same directory on every node and
     /// markdown is not in all of them.
     pub fn resolve_context(&self, base_dir: &Path) -> Result<ResolvedContext, ConfigError> {
-        let mut ctx = ResolvedContext::default();
-
-        for pattern in &self.context {
-            for path in resolve_context_pattern(base_dir, pattern)? {
-                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-
-                if is_automation_yaml(name) {
-                    let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
-                    for db in extract_automation_databases(&content) {
-                        push_unique(&mut ctx.referenced_databases, db);
-                    }
-                    ctx.automation_files.push(path);
-                } else if name.ends_with(".view.yml") || name.ends_with(".view.yaml") {
-                    // Quick parse to surface the data_source before full catalog load.
-                    let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
-                    if let Some(db) = extract_view_data_source(&content) {
-                        push_unique(&mut ctx.referenced_databases, db);
-                    }
-                    ctx.semantic_files.push(path);
-                } else if name.ends_with(".topic.yml") || name.ends_with(".topic.yaml") {
-                    ctx.semantic_files.push(path);
-                } else if path.extension().is_some_and(|e| e == "sql") {
-                    let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
-                    // A `/* oxy: ... */` header opts the SQL file in as a
-                    // verified query — searchable via `search_automations` and
-                    // executed verbatim. Files without the header stay as
-                    // LLM style examples only, so users can drop reference
-                    // SQL into `context` without it becoming an authoritative
-                    // answer for some unrelated question.
-                    match parse_oxy_comment_block(&content) {
-                        Some(block) => {
-                            if let Some(db) = block.database {
-                                push_unique(&mut ctx.referenced_databases, db);
-                            }
-                            ctx.automation_files.push(path);
-                        }
-                        None => {
-                            ctx.sql_examples.push(content);
-                        }
-                    }
-                } else if path.extension().is_some_and(|e| e == "md") {
-                    let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
-                    ctx.domain_docs.push(content);
-                }
-                // Other extensions are silently ignored.
-            }
-        }
-
-        Ok(ctx)
+        ResolvedContext::resolve(&self.context, base_dir)
     }
 
     /// Build a fully configured [`AnalyticsSolver`] using only the inline config.

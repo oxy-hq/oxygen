@@ -59,6 +59,7 @@ tokio = { workspace = true, features = [
     "sync",
     "net",
     "io-util",
+    "test-util",
 ] }
 async-trait = { workspace = true }
 rusqlite = { workspace = true, features = ["bundled"] }

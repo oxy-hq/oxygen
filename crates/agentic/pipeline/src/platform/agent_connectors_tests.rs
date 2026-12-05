@@ -105,7 +105,7 @@ fn agent() -> AgentConfig {
 #[tokio::test]
 async fn react_builds_no_role_connection_where_a_read_only_one_exists() {
     let host = Host::new("wh");
-    let (databases, connectors) = react_connectors(&host, &agent(), Path::new(".")).await;
+    let (databases, connectors, _) = react_connectors(&host, &agent(), Path::new("."), None).await;
     assert_eq!(databases, names(&["wh", "pg"]));
     assert_eq!(
         host.built(),

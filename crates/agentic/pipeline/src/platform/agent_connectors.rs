@@ -4,10 +4,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use agentic_analytics::config::AgentConfig;
+use agentic_analytics::config::{AgentConfig, ResolvedContext};
 use agentic_connector::DatabaseConnector;
 
 use super::{PlatformContext, resolve_connectors};
+use crate::react_context::ContextScan;
 
 /// The agent's effective databases, in order.
 ///
@@ -18,13 +19,12 @@ use super::{PlatformContext, resolve_connectors};
 /// `.agent.yml` shape silently dropped to defaults) would otherwise inherit
 /// the whole workspace's database surface and start chasing SQL it has no
 /// business running.
-fn agent_databases(config: &AgentConfig, base_dir: &Path) -> Vec<String> {
+/// `resolved` is the agent's `context:`, `None` when it did not resolve.
+fn agent_databases(config: &AgentConfig, resolved: Option<&ResolvedContext>) -> Vec<String> {
     let mut databases: Vec<String> = config.databases.clone();
-    if let Ok(resolved) = config.resolve_context(base_dir) {
-        for name in resolved.referenced_databases {
-            if !databases.contains(&name) {
-                databases.push(name);
-            }
+    for name in resolved.iter().flat_map(|r| &r.referenced_databases) {
+        if !databases.contains(name) {
+            databases.push(name.clone());
         }
     }
     databases
@@ -37,7 +37,7 @@ pub(crate) async fn fsm_connectors(
     config: &AgentConfig,
     base_dir: &Path,
 ) -> (Vec<String>, Connectors) {
-    let databases = agent_databases(config, base_dir);
+    let databases = agent_databases(config, config.resolve_context(base_dir).ok().as_ref());
     let connectors = role_connectors(platform, &databases).await;
     (databases, connectors)
 }
@@ -51,17 +51,28 @@ pub(crate) async fn fsm_connectors(
 /// never builds the role connection too. Built and then swapped, as before,
 /// an `airhouse_managed` database minted a credential for the requester's
 /// role (an Owner's is Admin) and opened a pooled connection on it that the
-/// run never queried.
+/// run never queried. The databases are asked at once, and the role
+/// connections for the rest open at once ([`role_connectors`]).
+///
+/// The agent's `context:` is read here, once, for the whole run
+/// ([`ContextScan::read`], `revision` being the root's
+/// `ContextRoot::revision`), and returned for the checks and the build.
 pub(crate) async fn react_connectors(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
     base_dir: &Path,
-) -> (Vec<String>, Connectors) {
-    let databases = agent_databases(config, base_dir);
+    revision: Option<uuid::Uuid>,
+) -> (Vec<String>, Connectors, ContextScan) {
+    let scan = ContextScan::read(config, base_dir, revision).await;
+    let databases = agent_databases(config, scan.resolved.as_deref());
+    let asked = databases
+        .iter()
+        .map(|name| platform.read_only_connector(name));
+    let answers = futures::future::join_all(asked).await;
     let mut connectors = HashMap::new();
     let mut rest = Vec::new();
-    for name in &databases {
-        match platform.read_only_connector(name).await {
+    for (name, answer) in databases.iter().zip(answers) {
+        match answer {
             Some(read_only) => {
                 connectors.insert(name.clone(), read_only);
             }
@@ -69,7 +80,7 @@ pub(crate) async fn react_connectors(
         }
     }
     connectors.extend(role_connectors(platform, &rest).await);
-    (databases, connectors)
+    (databases, connectors, scan)
 }
 
 type Connectors = HashMap<String, Arc<dyn DatabaseConnector>>;

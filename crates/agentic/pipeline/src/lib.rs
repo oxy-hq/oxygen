@@ -36,6 +36,7 @@ pub mod platform;
 pub use agentic_runtime::queued_answer;
 pub mod queued_run;
 mod react_config;
+mod react_context;
 mod react_resume;
 mod react_run;
 mod react_served;
@@ -57,6 +58,7 @@ use std::sync::Arc;
 
 use agentic_analytics::config::AgentConfig;
 use agentic_core::hub_task::spawn_with_hub;
+use agentic_core::workspace_host::ContextRoot;
 use agentic_runtime::event_registry::EventRegistry;
 use agentic_runtime::handle::{PipelineHandle, PipelineOutcome};
 use agentic_runtime::state::RuntimeState;
@@ -330,11 +332,9 @@ impl PipelineBuilder {
         // `ctx_root` owns the materialised tempdir (stateless fleet) and must
         // outlive the resolve_context + semantic-catalog load below — keep it
         // bound in this scope.
-        let base_dir = ctx_root.path().to_path_buf();
-
         let result = match domain {
             Domain::Analytics { agent_id } => {
-                self.start_analytics(db, &run_id, &agent_id, &base_dir, skip_db_insert)
+                self.start_analytics(db, &run_id, &agent_id, &ctx_root, skip_db_insert)
                     .await
             }
         };
@@ -388,13 +388,11 @@ impl PipelineBuilder {
         // `ctx_root` owns the materialised tempdir (stateless fleet) and must
         // outlive the resolve_context + semantic-catalog load below — keep it
         // bound in this scope.
-        let base_dir = ctx_root.path().to_path_buf();
-
         agentic_runtime::crud::update_run_running(db, run_id).await?;
 
         let result = match source_type {
             "analytics" => {
-                self.resume_analytics(db, run_id, agent_id, &base_dir, resume_data, answer)
+                self.resume_analytics(db, run_id, agent_id, &ctx_root, resume_data, answer)
                     .await
             }
             _ => Err(cold_resume_refusal(source_type)),
@@ -414,9 +412,10 @@ impl PipelineBuilder {
         db: &DatabaseConnection,
         run_id: &str,
         agent_id: &str,
-        base_dir: &std::path::Path,
+        root: &ContextRoot,
         skip_db_insert: bool,
     ) -> Result<StartedPipeline, PipelineError> {
+        let base_dir = root.path();
         // Before the run row exists, on purpose: "not compiled yet" is a
         // retryable start, and a retry should not find a failed run of its own
         // question already in the thread.
@@ -474,8 +473,9 @@ impl PipelineBuilder {
 
         if pick.react {
             // Read-only connectors; the FSM's are built below if react declines.
-            let (databases, connectors) =
-                platform::react_connectors(&*self.platform, &config, base_dir).await;
+            let (databases, connectors, context) =
+                platform::react_connectors(&*self.platform, &config, base_dir, root.revision())
+                    .await;
             let inputs = react_served::ServedInputs {
                 agent_id: agent_id.to_string(),
                 workspace_id: self.workspace_id,
@@ -485,15 +485,17 @@ impl PipelineBuilder {
                 domain_docs: domain_docs.clone(),
                 thinking_mode: self.thinking_mode,
                 can_ask: self.human_input.is_none(),
+                context,
+                preflighted: false,
             };
             let platform = self.platform.as_ref();
             let check = react_served::ServeCheck {
                 platform,
                 config: &config,
-                inputs: &inputs,
+                inputs,
                 base_dir,
             };
-            if react_served::serves_react(db, run_id, &pick, check).await {
+            if let Some(inputs) = react_served::serves_react(db, run_id, &pick, check).await {
                 let run = react_served::ServedRun {
                     run_id,
                     thread_id: self.thread_id,
@@ -586,10 +588,11 @@ impl PipelineBuilder {
         db: &DatabaseConnection,
         run_id: &str,
         agent_id: &str,
-        base_dir: &std::path::Path,
+        root: &ContextRoot,
         resume_data: agentic_core::human_input::SuspendedRunData,
         answer: String,
     ) -> Result<StartedPipeline, PipelineError> {
+        let base_dir = root.path();
         // Defense: an empty `agent_id` would resolve `base_dir.join("")`
         // to the workspace root (a directory), and `from_file` would
         // then fail with the cryptic `IO error: Is a directory`.
@@ -627,8 +630,9 @@ impl PipelineBuilder {
         // (`react_resume`), never by the agent's `runtime:` key or the flag.
         if react_resume::resumes_react(&*self.platform, (run_id, agent_id), &resume_data) {
             let input = react_resume::resume_input(run_id, &resume_data, &answer);
-            let (databases, connectors) =
-                platform::react_connectors(&*self.platform, &config, base_dir).await;
+            let (databases, connectors, context) =
+                platform::react_connectors(&*self.platform, &config, base_dir, root.revision())
+                    .await;
             // Rebuilt as it started: its thinking mode, and no `ask_user`
             // for a run no person can answer (this builder has no
             // human-input provider whoever the run was for).
@@ -642,6 +646,8 @@ impl PipelineBuilder {
                 domain_docs,
                 thinking_mode: started.thinking_mode,
                 can_ask: started.can_ask,
+                context,
+                preflighted: false,
             };
             let run = react_served::ServedRun {
                 run_id,

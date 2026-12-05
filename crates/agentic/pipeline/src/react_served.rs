@@ -36,7 +36,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use crate::platform::PlatformContext;
-use crate::react_run::{ReactRun, build_react_run_for, run_react};
+use crate::react_run::{ReactRun, build_react_run_checked, build_react_run_for, run_react};
 use crate::{ErasedHandle, StartedPipeline, ThinkingMode};
 
 /// The run metadata key a recovery with no suspension routes on.
@@ -78,6 +78,14 @@ pub(crate) struct ServedInputs {
     /// A start knows it from the builder; a resume reads what the start
     /// recorded ([`crate::react_resume::started_with`]).
     pub can_ask: bool,
+    /// The agent's `context:` as the start read it
+    /// ([`crate::platform::react_connectors`]), for the checks and the build.
+    pub context: crate::react_context::ContextScan,
+    /// The start's check ([`pick::serves_react`]) ran the build's preflight
+    /// on these inputs, already given their read-only connectors, and it
+    /// passed: the build does neither again. `false` for a resume and a
+    /// continued start, whose builds run both.
+    pub preflighted: bool,
 }
 
 /// The question a served run answers, and where.
@@ -145,9 +153,9 @@ pub(crate) async fn start(
 /// platform's read-only one for that database, where it has one
 /// ([`PlatformContext::read_only_connector`]: an `airhouse_managed` database
 /// over a credential Airhouse confirmed read-only). React queries only
-/// through these; the FSM keeps the originals. Every react entry runs it: the
-/// start's check ([`pick::serves_react`]) and the start and resume builds
-/// ([`build_served`]).
+/// through these; the FSM keeps the originals. Every react entry runs it
+/// once: the start's check ([`pick::serves_react`]), whose inputs the start's
+/// build keeps, or else the build ([`build_served`]).
 pub(crate) async fn read_only_inputs(
     platform: &dyn PlatformContext,
     mut inputs: ServedInputs,
@@ -259,7 +267,8 @@ fn run_span(platform: &dyn PlatformContext, owner: &RunOwner, question: &str) ->
 }
 
 /// The react run a served start or resume runs, with the requesting user's
-/// memory ([`memory::served_memory`]).
+/// memory ([`memory::served_memory`]). Inputs the start's check already
+/// preflighted ([`ServedInputs::preflighted`]) are built as they are.
 pub(crate) async fn build_served(
     platform: &dyn PlatformContext,
     db: &DatabaseConnection,
@@ -267,11 +276,18 @@ pub(crate) async fn build_served(
     inputs: ServedInputs,
     base_dir: &Path,
 ) -> Result<ReactRun, String> {
-    let inputs = read_only_inputs(platform, inputs).await;
+    let preflighted = inputs.preflighted;
+    let inputs = match preflighted {
+        true => inputs,
+        false => read_only_inputs(platform, inputs).await,
+    };
     let (workspace_id, agent_id) = (inputs.workspace_id, inputs.agent_id.clone());
     let can_ask = inputs.can_ask;
     let ctx = build_context(platform, config, inputs);
-    let built = build_react_run_for(platform, config, ctx, base_dir, can_ask).await?;
+    let built = match preflighted {
+        true => build_react_run_checked(platform, config, ctx, base_dir, can_ask).await?,
+        false => build_react_run_for(platform, config, ctx, base_dir, can_ask).await?,
+    };
     let memory = memory::served_memory(platform, db, workspace_id).await;
     let owner = (memory.writes.is_some())
         .then(|| platform.requester())
@@ -291,7 +307,8 @@ pub(crate) async fn build_served(
 
 /// The FSM solver's build context, from the same resolved inputs (the
 /// headless rule for the default: the first declared database that built),
-/// with the same extended-thinking overrides `start_pipeline` applies.
+/// with the same extended-thinking overrides `start_pipeline` applies, and
+/// the agent's `context:` as the start read it.
 pub(crate) fn build_context(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
@@ -320,6 +337,8 @@ pub(crate) fn build_context(
         // The platform's rollups, as the FSM's served chat forwards them
         // (`start_analytics`): `query` reads a covering live one.
         preagg: crate::rollup_reads::rollups(platform.preagg_context()),
+        resolved_context: inputs.context.resolved,
+        context_revision: inputs.context.revision,
         ..BuildContext::default()
     }
 }

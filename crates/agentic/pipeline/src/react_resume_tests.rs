@@ -200,6 +200,8 @@ fn react_resume_keeps_the_started_thinking_mode() {
         domain_docs: None,
         thinking_mode: recorded_thinking_mode(Some(&extended)),
         can_ask: true,
+        context: Default::default(),
+        preflighted: false,
     };
     let ctx =
         crate::react_served::build_context(&crate::react_run::tests::NoPlatform, &config, inputs);

@@ -1,7 +1,7 @@
 //! An in-memory snapshot of the files an agent's `context:` globs resolve.
 
 use std::collections::BTreeMap;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use crate::config::resolve_context_pattern;
 
@@ -81,15 +81,36 @@ impl WorkspaceFiles {
         globs: &[String],
         docs: Option<&[String]>,
     ) -> Result<Self, String> {
-        let canon_base =
-            std::fs::canonicalize(base_dir).map_err(|e| format!("{}: {e}", base_dir.display()))?;
-        let mut entries = Vec::new();
+        let canon_base = canonical(base_dir)?;
+        let mut matched = Vec::new();
         for pattern in globs {
             let paths = resolve_context_pattern(base_dir, pattern).map_err(|e| e.to_string())?;
-            for path in paths {
-                if let Some(entry) = load_one(base_dir, &canon_base, &path, docs.is_some())? {
-                    entries.push(entry);
-                }
+            matched.extend(paths);
+        }
+        Self::load_under(base_dir, &canon_base, &matched, docs)
+    }
+
+    /// [`Self::load`] over paths the globs already matched
+    /// (`ResolvedContext::matched`), so a caller that resolved the context
+    /// once does not expand the globs again.
+    pub fn load_matched(
+        base_dir: &Path,
+        matched: &[PathBuf],
+        docs: Option<&[String]>,
+    ) -> Result<Self, String> {
+        Self::load_under(base_dir, &canonical(base_dir)?, matched, docs)
+    }
+
+    fn load_under(
+        base_dir: &Path,
+        canon_base: &Path,
+        matched: &[PathBuf],
+        docs: Option<&[String]>,
+    ) -> Result<Self, String> {
+        let mut entries = Vec::new();
+        for path in matched {
+            if let Some(entry) = load_one(base_dir, canon_base, path, docs.is_some())? {
+                entries.push(entry);
             }
         }
         for (i, content) in docs.unwrap_or_default().iter().enumerate() {
@@ -116,6 +137,11 @@ impl WorkspaceFiles {
     pub(crate) fn entries(&self) -> impl Iterator<Item = &FileEntry> {
         self.entries.values()
     }
+}
+
+/// `base_dir` with its symlinks followed, or the error naming it.
+fn canonical(base_dir: &Path) -> Result<PathBuf, String> {
+    std::fs::canonicalize(base_dir).map_err(|e| format!("{}: {e}", base_dir.display()))
 }
 
 /// File name up to the first `.` (`financial/account.view.yml` -> `account`).

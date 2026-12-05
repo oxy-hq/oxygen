@@ -368,6 +368,8 @@ fn inputs(thinking_mode: ThinkingMode) -> ServedInputs {
         domain_docs: None,
         thinking_mode,
         can_ask: true,
+        context: Default::default(),
+        preflighted: false,
     }
 }
 
@@ -407,7 +409,7 @@ async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
         let check = ServeCheck {
             platform: &NoPlatform,
             config,
-            inputs,
+            inputs: inputs.clone(),
             base_dir: std::path::Path::new("."),
         };
         cannot_serve(check).await
@@ -480,7 +482,7 @@ async fn an_agent_with_automations_in_its_context_is_served_on_react() {
     let check = ServeCheck {
         platform: &NoPlatform,
         config: &config,
-        inputs: &inputs,
+        inputs: inputs.clone(),
         base_dir: dir.path(),
     };
     assert_eq!(cannot_serve(check).await, None);
@@ -530,10 +532,10 @@ async fn a_served_start_counts_each_fsm_run_once() {
             let check = ServeCheck {
                 platform: &Flagged(true),
                 config,
-                inputs: &inputs,
+                inputs,
                 base_dir: std::path::Path::new("."),
             };
-            serves_react(db, RUN_ID, pick, check).await
+            serves_react(db, RUN_ID, pick, check).await.is_some()
         }
     };
     let five: Arc<dyn DatabaseConnector> = Arc::new(Five);
@@ -582,10 +584,10 @@ async fn a_dry_run_agent_step_is_served_on_react_where_it_can_be() {
             let check = ServeCheck {
                 platform: preview,
                 config,
-                inputs: &inputs,
+                inputs,
                 base_dir: std::path::Path::new("."),
             };
-            serves_react(db, RUN_ID, pick, check).await
+            serves_react(db, RUN_ID, pick, check).await.is_some()
         }
     };
     let (captured, _guard) = capture();
@@ -608,3 +610,6 @@ async fn a_dry_run_agent_step_is_served_on_react_where_it_can_be() {
 
 #[path = "react_served_read_only_tests.rs"]
 mod read_only;
+
+#[path = "react_served_start_path_tests.rs"]
+mod start_path;

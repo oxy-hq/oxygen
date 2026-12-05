@@ -383,12 +383,20 @@ pub async fn build_connector_async(
 /// Individual connector failures are logged and skipped — only successfully
 /// opened connectors appear in the returned map.  An empty map is perfectly
 /// valid (the solver will catch it as `ConfigError::NoDatabases`).
+///
+/// The connectors open at once, each against its own database, so a run
+/// waits for the slowest rather than for their sum. Their answers are taken
+/// in `configs` order, so the failures log in that order and a name given
+/// twice keeps the later one, as when they opened one at a time.
 pub async fn build_named_connectors(
     configs: Vec<(String, ConnectorConfig)>,
 ) -> std::collections::HashMap<String, std::sync::Arc<dyn DatabaseConnector>> {
+    let opening = configs
+        .into_iter()
+        .map(|(name, config)| async move { (name, build_connector_async(config).await) });
     let mut result = std::collections::HashMap::new();
-    for (name, config) in configs {
-        match build_connector_async(config).await {
+    for (name, built) in futures::future::join_all(opening).await {
+        match built {
             Ok(connector) => {
                 result.insert(name, std::sync::Arc::from(connector));
             }

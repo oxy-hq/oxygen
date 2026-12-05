@@ -163,6 +163,9 @@ pub async fn start_pipeline(
         preagg: params.preagg,
         timezone: params.timezone,
         domain_docs: params.domain_docs,
+        // The FSM reads the context itself.
+        resolved_context: None,
+        context_revision: None,
     };
 
     let (solver, _automation_files) = params
@@ -336,6 +339,9 @@ pub async fn resume_pipeline(
         preagg: params.preagg,
         timezone: params.timezone,
         domain_docs: params.domain_docs,
+        // The FSM reads the context itself.
+        resolved_context: None,
+        context_revision: None,
     };
 
     let (solver, _automation_files) = params

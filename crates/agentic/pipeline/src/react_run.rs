@@ -11,14 +11,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agentic_analytics::AnalyticsEvent;
-use agentic_analytics::SemanticCatalog;
-use agentic_analytics::airlayer_compat::build_dialect_map;
 use agentic_analytics::config::{AgentConfig, AgentRuntime, BuildContext, ConfigError};
+use agentic_analytics::react::date_hint;
 use agentic_analytics::react::run::{
     AnswerFinisher, ReactAnalytics, ReactInputs, emit_runtime_selected,
 };
 use agentic_analytics::react::tools::AnomalyPorts;
-use agentic_analytics::react::{WorkspaceFiles, date_hint};
 use agentic_core::events::{CoreEvent, Event};
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::react::{Engine, EventSink, PriorTurn, Transcript};
@@ -36,6 +34,7 @@ use crate::react_config::{
     IgnoredKey, default_connector, dynamic_hint, engine_config, ignored_keys, on_anthropic,
     warn_ignored,
 };
+use crate::react_context;
 
 /// Everything one react analytics question runs on.
 pub(crate) struct ReactRun {
@@ -236,8 +235,9 @@ pub(crate) fn count_refused(
 /// ([`require_views`]), or a database with no read-only path (or one whose
 /// login role the path refuses). A key react does not honor is not refused:
 /// the build ignores it and logs it ([`ignored_keys`]). The served pick runs
-/// the same function on the same context, so an agent it lets through never
-/// fails here (`react_served::serves_react`).
+/// the same function on the same context, and a start it lets through builds
+/// on that checked context without running it again
+/// (`react_served::serves_react`, [`build_react_run_checked`]).
 pub(crate) async fn preflight(
     config: &AgentConfig,
     ctx: &BuildContext,
@@ -256,7 +256,7 @@ pub(crate) async fn refusal(
     if ctx.extra_connectors.is_empty() {
         return Err(Refusal::NoDatabases);
     }
-    require_views(config, base_dir)?;
+    require_views(config, ctx, base_dir)?;
     require_read_only(ctx)?;
     require_read_only_ready(ctx).await
 }
@@ -291,8 +291,11 @@ pub(crate) async fn build_react_run_for(
 }
 
 /// [`build_react_run_for`] for a caller that has already run [`preflight`]
-/// on this same `ctx` and seen it pass (the headless pick under the flag), so
-/// the read-only readiness round trip runs once per run, not twice.
+/// on this same `ctx` and seen it pass (the served start's check, the
+/// headless pick under the flag), so the read-only readiness round trips run
+/// once per run, not twice. The context, catalog and files come from
+/// `ctx.resolved_context` and the per-revision cache where they can
+/// ([`react_context::load`]).
 pub(crate) async fn build_react_run_checked(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
@@ -303,17 +306,13 @@ pub(crate) async fn build_react_run_checked(
     let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
     fill_workspace_id(platform, &mut ctx);
     let (ignored, advisor) = ignored_and_advisor(platform, config, &ctx, base_dir);
-    let catalog = load_catalog(config, &ctx, base_dir).map_err(fail)?;
-    if config.semantic_only && catalog.is_none() {
-        return Err(NO_VIEWS.into());
-    }
-    let files = WorkspaceFiles::load(base_dir, &config.context, ctx.domain_docs.as_deref())
-        .map_err(|e| format!("failed to read the agent's context files: {e}"))?;
+    let react_context::Loaded { catalog, files } =
+        react_context::load(config, &ctx, base_dir).await?;
     let tz = config.effective_timezone(ctx.timezone).map_err(fail)?;
     let default = default_connector(&ctx);
     let hint = dynamic_hint(
         date_hint(tz),
-        &base_dir.display().to_string(),
+        &format!("{}|{}", platform.workspace_id(), base_dir.display()),
         catalog.as_deref(),
         &ctx.extra_connectors,
         &default,
@@ -332,7 +331,7 @@ pub(crate) async fn build_react_run_checked(
         default_connector: ctx.extra_default_connector.clone(),
         databases: ctx.extra_connectors,
         catalog,
-        files: Arc::new(files),
+        files,
         semantic_only: config.semantic_only,
         advisor,
         preagg: ctx.preagg,
@@ -411,13 +410,14 @@ pub(crate) const NO_VIEWS: &str = "semantic_only: true needs a semantic model, a
 /// tool could answer nothing. Checked in [`preflight`], so under the flag an
 /// agent whose model lives in a vendor engine (`semantic_engine`, which react
 /// ignores) falls back to the FSM rather than failing. The rule is
-/// [`load_catalog`]'s `None` (no semantic file), read without compiling; a
-/// `context:` that does not resolve is left to the build to report.
-fn require_views(config: &AgentConfig, base_dir: &Path) -> Result<(), Refusal> {
+/// [`react_context::catalog_of`]'s `None` (no semantic file), read without
+/// compiling; a `context:` that does not resolve is left to the build to
+/// report.
+fn require_views(config: &AgentConfig, ctx: &BuildContext, base_dir: &Path) -> Result<(), Refusal> {
     if !config.semantic_only {
         return Ok(());
     }
-    match config.resolve_context(base_dir) {
+    match react_context::resolved(config, ctx, base_dir) {
         Ok(resolved) if resolved.semantic_files.is_empty() => Err(Refusal::NoViews),
         _ => Ok(()),
     }
@@ -446,40 +446,42 @@ fn require_read_only(ctx: &BuildContext) -> Result<(), Refusal> {
 /// Each database's read-only path must also accept this connection
 /// (`DatabaseConnector::read_only_ready`): a Postgres login role that can
 /// reach server files would have every query refused, so the run refuses at
-/// its start with the reason, before any model call. Checked in name order
-/// after [`require_read_only`].
+/// its start with the reason, before any model call. Checked after
+/// [`require_read_only`]. The probes run at once, each a round trip to its
+/// own database, but the refusal names the first failing database in name
+/// order, so it is the same database every time whichever probe answers
+/// first.
 async fn require_read_only_ready(ctx: &BuildContext) -> Result<(), Refusal> {
     let mut names: Vec<&String> = ctx.extra_connectors.keys().collect();
     names.sort_unstable();
-    for name in names {
-        let connector = &ctx.extra_connectors[name];
-        if let Err(e) = connector.read_only_ready().await {
-            return Err(Refusal::NotReady {
-                name: name.clone(),
-                dialect: connector.dialect().to_string(),
-                error: e.to_string(),
-            });
-        }
+    let probes = names
+        .iter()
+        .map(|name| ctx.extra_connectors[*name].read_only_ready());
+    let answers = futures::future::join_all(probes).await;
+    match names.into_iter().zip(answers).find(|(_, a)| a.is_err()) {
+        Some((name, Err(e))) => Err(Refusal::NotReady {
+            name: name.clone(),
+            dialect: ctx.extra_connectors[name].dialect().to_string(),
+            error: e.to_string(),
+        }),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 /// The semantic catalog over the agent's `context:` semantic files, compiled
 /// with the dialects of the injected connectors (the FSM's default-connector
-/// rule). `None` when the globs reach no semantic file.
+/// rule). `None` when the globs reach no semantic file. The build's own step
+/// is [`react_context::load`]; this is it alone, on this thread.
+#[cfg(test)]
 pub(crate) fn load_catalog(
     config: &AgentConfig,
     ctx: &BuildContext,
     base_dir: &Path,
-) -> Result<Option<Arc<SemanticCatalog>>, ConfigError> {
-    let resolved = config.resolve_context(base_dir)?;
-    if resolved.semantic_files.is_empty() {
-        return Ok(None);
-    }
+) -> Result<Option<Arc<agentic_analytics::SemanticCatalog>>, ConfigError> {
+    use agentic_analytics::airlayer_compat::build_dialect_map;
+    let resolved = react_context::resolved(config, ctx, base_dir)?;
     let dialects = build_dialect_map(&ctx.extra_connectors, &default_connector(ctx));
-    let catalog = SemanticCatalog::load_files(&resolved.semantic_files, dialects)
-        .map_err(ConfigError::SemanticError)?;
-    Ok(Some(Arc::new(catalog)))
+    react_context::catalog_of(&resolved.semantic_files, dialects)
 }
 
 /// Runs one question: `RuntimeSelected` first, then the loop, whose
