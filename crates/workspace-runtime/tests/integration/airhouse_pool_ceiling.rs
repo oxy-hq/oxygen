@@ -44,7 +44,7 @@ async fn open(
 ) -> Result<AirhouseConnector, OxyError> {
     connect_within_budget(
         "mgd:ceiling-test:user:Member",
-        oxy_app_core::config::BootConfig::current()
+        oxy_surface_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
         || async {
@@ -141,7 +141,7 @@ async fn retiring_a_slot_frees_its_permit_before_the_replacement_is_opened() {
                     builds.fetch_add(1, Ordering::SeqCst);
                     let conn = connect_within_budget(
                         "mgd:ceiling-retire:user:Member",
-                        oxy_app_core::config::BootConfig::current()
+                        oxy_surface_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
                         || async { target.open_one().await },
@@ -198,7 +198,7 @@ async fn checkout_key(
         builds.fetch_add(1, Ordering::SeqCst);
         let conn = connect_within_budget(
             &owned,
-            oxy_app_core::config::BootConfig::current()
+            oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
             || async { target.open_one().await },

@@ -1,5 +1,5 @@
 //! Sentry classification pins for depth E10, 2026-11-29: the write hold, the
-//! statement classifier and the rollup short-circuit went from `oxy-app-core`
+//! statement classifier and the rollup short-circuit went from `oxy-surface-core`
 //! to `oxy-workspace-runtime`, their only user below the `api-*` surfaces.
 //! Beside `sentry_filter.rs` rather than inside it: that file is over its size
 //! budget, and these tests read only its public API.
@@ -23,20 +23,23 @@ use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_d
 fn moved_modules() -> [(&'static str, &'static str); 5] {
     [
         (
-            "oxy_app_core::write_hold",
+            "oxy_surface_core::write_hold",
             "oxy_workspace_runtime::write_hold",
         ),
         (
-            "oxy_app_core::write_hold::connector",
+            "oxy_surface_core::write_hold::connector",
             "oxy_workspace_runtime::write_hold::connector",
         ),
         (
-            "oxy_app_core::write_hold::connector::pg",
+            "oxy_surface_core::write_hold::connector::pg",
             "oxy_workspace_runtime::write_hold::connector::pg",
         ),
-        ("oxy_app_core::sql_kind", "oxy_workspace_runtime::sql_kind"),
         (
-            "oxy_app_core::preagg_context",
+            "oxy_surface_core::sql_kind",
+            "oxy_workspace_runtime::sql_kind",
+        ),
+        (
+            "oxy_surface_core::preagg_context",
             "oxy_workspace_runtime::preagg_context",
         ),
     ]

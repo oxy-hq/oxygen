@@ -1,6 +1,6 @@
 //! `SeaORM` Entity for `rate_limit_windows` — one row per limiter key per
 //! fixed window, counting the calls every replica saw in it. Written and read
-//! by `oxy_app_core::rate_limit` with one atomic upsert; rows past
+//! by `oxy_surface_core::rate_limit` with one atomic upsert; rows past
 //! `expires_at` are deleted opportunistically by the same module. Keys are
 //! `<limiter>:<ids>` and never carry content.
 

@@ -12,11 +12,11 @@ use oxy_api_decision::decision::from_function::{
     detail_for_app, latest_for_app, read_for_app, start_for_app,
 };
 use oxy_api_decision::decision::start::MAX_CANDIDATES;
-use oxy_app_core::function_seam::{
+use oxy_decision::DetailRow;
+use oxy_surface_core::function_seam::{
     DecisionDetailQuery, DecisionLatestRun, DecisionRunBudgets, DecisionRunEnvironment,
     DecisionRunError, DecisionRunMode, DecisionRunStart,
 };
-use oxy_decision::DetailRow;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Set};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;

@@ -123,7 +123,7 @@ pub mod runtime;
 #[cfg(test)]
 mod sdk_testing_drift;
 /// The always-compiled dependency-inversion seam (see `seam.rs`).
-pub use oxy_app_core::function_seam as seam;
+pub use oxy_surface_core::function_seam as seam;
 /// The decision isolate: one warm V8 isolate per decision run, calling the
 /// decision module's batched named exports.
 #[cfg(feature = "custom-app-functions")]
@@ -168,12 +168,12 @@ use entity::app_function_invocations;
 use entity::prelude::AppFunctionInvocations;
 use futures::future::BoxFuture;
 use host_error::HostErrorKind;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_host_dispatch::custom_app_env_request::{
     check_origin, env_request_error_response, origin_refused_response, request_environment,
 };
 use oxy_platform::db::establish_connection;
 use oxy_shared::utils::request_id::from_headers as request_id_from_headers;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use crate::custom_apps_env_resolve::ResolvedEnvironment;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
@@ -1591,7 +1591,7 @@ struct RouteRun<'a> {
     invocation_id: Uuid,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
 }
 
 /// Run the isolate, record the run, and answer.
@@ -1902,7 +1902,7 @@ pub(crate) async fn run_scheduled_function(
     ),
     // Layer-1 preagg cache from the node draining the queue, so a scheduled
     // `ctx.semantic` resolves rollups like its HTTP-invoked twin.
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
 ) -> Result<QueuedReport, String> {
     let app = entity::apps::Entity::find_by_id(app_id)
         .one(db)
@@ -2053,7 +2053,7 @@ struct QueuedRun<'a> {
     cancel: tokio_util::sync::CancellationToken,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     event_run: Option<EventRun>,
     /// Set for another app's `ctx.apps.call` (`call_run`).
     call: Option<call_run::CallRun>,
@@ -2435,7 +2435,7 @@ struct RunArgs<'a> {
     cancel: tokio_util::sync::CancellationToken,
     /// Layer-1 preagg cache + renewal threshold for `ctx.semantic`. Default on
     /// the scheduled path (see `run_scheduled_function`).
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// What each host op may do in the environment this run was admitted to
     /// (`environment_gate::Admission`). Handed to the host at construction.
     policy: env_policy::EnvPolicy,
@@ -2769,8 +2769,12 @@ async fn run_with_runtime_inner(args: RunArgs<'_>) -> RunOutcome {
             // The caller's positions — what reach is decided from. A schedule
             // has none to read: it reaches everywhere as the system.
             if human {
-                oxy_app_core::operating_graph::reach::held_by(args.db, args.org_id, args.user_id)
-                    .await
+                oxy_surface_core::operating_graph::reach::held_by(
+                    args.db,
+                    args.org_id,
+                    args.user_id,
+                )
+                .await
             } else {
                 Ok(Vec::new())
             }
@@ -2808,7 +2812,7 @@ async fn run_with_runtime_inner(args: RunArgs<'_>) -> RunOutcome {
     // Reach: the rule over the facts above. Fail-closed like its siblings — a
     // positions read that errored yields nowhere, never everywhere.
     let reach = {
-        use oxy_app_core::operating_graph::reach::{Caller, Reach, reach_of};
+        use oxy_surface_core::operating_graph::reach::{Caller, Reach, reach_of};
         let caller = Caller {
             system: !human,
             app_admin: app_role.as_deref() == Some("admin"),

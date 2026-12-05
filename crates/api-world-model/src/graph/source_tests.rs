@@ -85,7 +85,7 @@ use oxy_workspace_request::SemanticLayerCacheCtx;
 // `sentry_surface`'s gate-entry check, matching calls by name, that needed
 // it while both lived in `oxy-app`.)
 use crate::graph::get_world_model as ide_world_model_handler;
-use oxy_app_core::workspace_cache::{new_semantic_engine_cache, new_semantic_layer_cache};
+use oxy_surface_core::workspace_cache::{new_semantic_engine_cache, new_semantic_layer_cache};
 
 /// A working copy with one entity (`order`), plus whatever `at_root` adds.
 fn workspace(at_root: impl FnOnce(&std::path::Path)) -> tempfile::TempDir {

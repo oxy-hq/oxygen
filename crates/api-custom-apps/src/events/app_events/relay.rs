@@ -126,12 +126,12 @@ use async_trait::async_trait;
 use chrono::Utc;
 use entity::{app_environments, app_event_deliveries, app_events, apps};
 use futures::FutureExt;
-use oxy_app_core::custom_app_environment::AppEnvironmentKind;
 use oxy_custom_apps::calls::SendTarget;
 use oxy_custom_apps::events::{MAX_DELAY_SECS, OxyEvent};
 use oxy_oltp::entity::roles::{self as oltp_roles, WriterKind};
 use oxy_oltp::events::{OutboxKey, OutboxRow, OutboxTarget};
 use oxy_oltp::schema::app_writer_name;
+use oxy_surface_core::custom_app_environment::AppEnvironmentKind;
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend,

@@ -2,7 +2,7 @@
 //! every request beside it that is still held. Pure — URLs are built by hand
 //! in both S3 addressing styles, with a stand-in for the signature.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::MintedUpload;

@@ -8,8 +8,8 @@
 //! app-core. The function host (`custom_apps_functions::data_audit`), the
 //! platform-action audit and the staging held log (`staging_held`) call them.
 
-use oxy_app_core::audit::{ActorType, AuditEntry};
 use oxy_custom_apps::write_record::WriteRecord;
+use oxy_surface_core::audit::{ActorType, AuditEntry};
 use uuid::Uuid;
 
 /// A row's actor: the verified user (`audit_events.actor_user_id`), or the

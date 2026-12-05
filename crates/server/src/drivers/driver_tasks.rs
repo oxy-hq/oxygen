@@ -1,6 +1,6 @@
 //! The task kinds whose executors need the driver ports (depth agentic-4, B2).
 //!
-//! A surface's `TaskSeam` builds its executor from `oxy_app_core::seams::TaskDeps`,
+//! A surface's `TaskSeam` builds its executor from `oxy_surface_core::seams::TaskDeps`,
 //! which cannot carry `AgenticDrivers` (app-core may not name `agentic-runtime`'s driver ports).
 //! So an executor that runs agents is registered here, by this root, from the
 //! same deps plus the drivers `build_custom_task_registry` is handed
@@ -20,7 +20,7 @@ use std::sync::Arc;
 use agentic_core::task_executor::CustomTaskRegistry;
 use agentic_runtime::drivers::AgenticDrivers;
 use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
-use oxy_app_core::seams::{SurfaceSeams, TaskDeps, TaskSeam};
+use oxy_surface_core::seams::{SurfaceSeams, TaskDeps, TaskSeam};
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
 /// The kinds [`register`] registers, as the strings stored in
@@ -56,7 +56,7 @@ pub(crate) fn root_kinds() -> impl Iterator<Item = &'static str> {
 /// `build_custom_task_registry` is rebuilt on every drive, in background loops
 /// that start after serving does, so its duplicate refusal
 /// (`CustomTaskRegistry::register`) would panic one of those loops instead of
-/// refusing the boot. Then `oxy-app-core`'s check: every kind `oxy-app` queues
+/// refusing the boot. Then `oxy-surface-core`'s check: every kind `oxy-app` queues
 /// is handed in, and none twice. A composition that passes both registers
 /// every kind exactly once, so the registry's panic is a backstop that cannot
 /// fire.
@@ -68,7 +68,7 @@ pub fn require_task_kinds(tasks: &[TaskSeam]) -> Result<(), String> {
             t.kind
         ));
     }
-    oxy_app_core::seams::require_task_kinds(tasks)
+    oxy_surface_core::seams::require_task_kinds(tasks)
 }
 
 /// `oxy serve`'s startup check: `SurfaceSeams::require_custom_apps`, and no

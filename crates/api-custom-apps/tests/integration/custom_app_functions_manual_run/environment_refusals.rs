@@ -66,7 +66,7 @@ async fn run_as(
         run_as: None,
     });
     let outcome = handlers::run_function_job(
-        oxy_app_core::audit::RequestActor::session(caller.0),
+        oxy_surface_core::audit::RequestActor::session(caller.0),
         token,
         Path((app_id, function.to_string())),
         query,

@@ -5,7 +5,7 @@ use agentic_core::delegation::{TaskOutcome, TaskSpec};
 use oxy_api_custom_apps_build_checks::BUILD_CHECKS_KIND;
 use oxy_api_custom_apps_build_checks::executor::run_guarded;
 use oxy_api_custom_apps_build_checks::task::BuildChecksTask;
-use oxy_app_core::config::AppChecksConfig;
+use oxy_surface_core::config::AppChecksConfig;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};

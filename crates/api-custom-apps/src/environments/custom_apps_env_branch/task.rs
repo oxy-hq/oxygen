@@ -39,11 +39,11 @@ use std::future::Future;
 
 use chrono::{DateTime, Utc};
 use entity::app_environments;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_oltp::WriterRef;
 use oxy_oltp::entity::env_branches::EnvBranchStatus;
 use oxy_oltp::env_branches::{find_for_app, mark_env_branch};
 use oxy_oltp::resolver::{EnvBranchAccept, resolve_env_branch_writer_for_org};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

@@ -26,7 +26,7 @@ use super::{
     CapabilitiesInput, PartnerDetail, ceiling_model, db, grant_model, internal, load_detail,
     require_owner_for_sensitive_caps,
 };
-use oxy_app_core::audit::{self, AuditEntry};
+use oxy_surface_core::audit::{self, AuditEntry};
 
 #[derive(Deserialize)]
 pub struct GrantBody {
@@ -43,7 +43,7 @@ pub struct GrantBody {
 }
 
 pub async fn grant_partnership(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Json(body): Json<GrantBody>,
 ) -> Result<Json<PartnerDetail>, StatusCode> {
     let db = db().await?;

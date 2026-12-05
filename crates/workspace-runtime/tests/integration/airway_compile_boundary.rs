@@ -204,7 +204,7 @@ pub(super) async fn worker_context_without_working_copy(
     unsafe {
         std::env::set_var("OXY_ROLE", "worker");
     }
-    oxy_app_core::pods::role_manifest::init_process_role_from_env();
+    oxy_surface_core::pods::role_manifest::init_process_role_from_env();
 
     let absent = PathBuf::from(format!("/nonexistent-oxy-workspace/{}", Uuid::new_v4()));
     assert!(!absent.exists(), "precondition: no working copy on disk");
@@ -236,7 +236,7 @@ pub(super) async fn worker_context_without_working_copy(
                     ),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    pool_ceiling: oxy_surface_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),

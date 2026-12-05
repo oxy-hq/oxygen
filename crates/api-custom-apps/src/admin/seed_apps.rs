@@ -635,7 +635,7 @@ async fn point_app_at(conn: &Conn, app_id: Uuid, build_pk: Uuid) -> Result<(), O
     crate::custom_apps_environments::record_move(
         &txn,
         app_id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Staging,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
         Some(build_pk),
         crate::custom_apps_environments::EnvAction::Publish,
         None,

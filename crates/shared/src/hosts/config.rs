@@ -5,7 +5,7 @@
 //! `install` and the ambient `current`) stays in `oxy-host-dispatch::hosts`.
 
 /// A value the deployment set that the hosts cannot use. The same fields and
-/// the same `VAR="value": problem` message as `oxy_app_core::config::ConfigError`,
+/// the same `VAR="value": problem` message as `oxy_surface_core::config::ConfigError`,
 /// so the boot error (`oxy-server`'s `boot_config`, which validates the hosts
 /// beside `BootConfig::init`) names the variable exactly as before.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

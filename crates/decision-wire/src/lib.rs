@@ -7,9 +7,9 @@
 //!   language and the file's resolution against a control schema: what `oxy-compile` checks
 //!   a decision file with, and what the engine (`oxy-decision`, which re-exports them) runs.
 //! * [`window`] — a backtest's past window, parsed the same way by the start route and by
-//!   `ctx.math` (`oxy_app_core::function_seam`).
+//!   `ctx.math` (`oxy_surface_core::function_seam`).
 //!
-//! Lifted out of `oxy_app_core::decision_seam`, which keeps only the traits that let the
+//! Lifted out of `oxy_surface_core::decision_seam`, which keeps only the traits that let the
 //! engine open a module without depending on the isolate's crate.
 
 pub mod expr;

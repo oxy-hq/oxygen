@@ -16,7 +16,7 @@ use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
-use oxy_app_core::decision_seam::DecisionModuleHost;
+use oxy_surface_core::decision_seam::DecisionModuleHost;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -40,7 +40,7 @@ pub struct DecisionRunExecutor {
     /// Where `projection` / `forecast` / `empirical` inputs read their series.
     pub series: SeriesReaders,
     /// The semantic-model and custom-app ports the run reads through.
-    pub ports: oxy_app_core::decision_ports::DecisionPorts,
+    pub ports: oxy_surface_core::decision_ports::DecisionPorts,
     /// `Some`: each run in a child process of its own (`isolation`); `None`: in this one.
     isolation: Option<Isolation>,
     fault: Fault,
@@ -52,7 +52,7 @@ impl DecisionRunExecutor {
         host: Arc<dyn DecisionModuleHost>,
         airhouse: Arc<dyn DetailSink>,
         entities: Arc<dyn EntityLister>,
-        ports: oxy_app_core::decision_ports::DecisionPorts,
+        ports: oxy_surface_core::decision_ports::DecisionPorts,
     ) -> Self {
         Self {
             series: load::semantic(db.clone(), ports.clone()),
@@ -116,7 +116,7 @@ pub(super) struct Deps {
     pub sink: Arc<dyn DetailSink>,
     pub entities: Arc<dyn EntityLister>,
     pub series: SeriesReaders,
-    pub ports: oxy_app_core::decision_ports::DecisionPorts,
+    pub ports: oxy_surface_core::decision_ports::DecisionPorts,
     pub fault: Fault,
     /// The bytes this run may size its batches and DuckDB to: set in a run's own process
     /// (`isolation`), `None` in the worker's.

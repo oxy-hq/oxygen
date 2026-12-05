@@ -21,7 +21,7 @@ use oxy_api_custom_apps::custom_apps_environments::{EnvAction, record_move};
 use oxy_api_notifications::delivery::{Channel, deliver_send};
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

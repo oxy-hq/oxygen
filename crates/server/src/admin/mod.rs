@@ -12,7 +12,7 @@
 // `app_admins` (`/app-admins*`, the grant table) is `oxy-api-admin`'s since
 // the admin split (2026-11-20): a section behind `PlatformGrants`,
 // arriving through `extracted`.
-/// Assume-role's authority, down in `oxy-app-core::assume` since decompose G2
+/// Assume-role's authority, down in `oxy-surface-core::assume` since decompose G2
 /// (2026-11-22); re-exported at its old path.
 pub use oxy_server_authz::assume;
 // `audit` (`/audit*`, the platform audit log) is `oxy-api-admin`'s since
@@ -45,11 +45,11 @@ use axum::middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 use crate::router::{AdminSection, AppState};
-use oxy_app_core::seams::SectionReach;
 use oxy_server_authz::Action;
 use oxy_server_authz::oxy_owner_guard;
 use oxy_server_authz::platform_cap_guard;
 use oxy_server_authz::staff::admin_scope;
+use oxy_surface_core::seams::SectionReach;
 
 /// Admin routes are flat under `/api/admin/*` after the 2026-04-28 redesign.
 /// Endpoints:
@@ -393,7 +393,7 @@ mod tests {
         let owner_only = extracted_sections(
             vec![AdminSection {
                 capability: Action::PlatformOwnerOnly,
-                reach: oxy_app_core::seams::SectionReach::PerOrg,
+                reach: oxy_surface_core::seams::SectionReach::PerOrg,
                 routes: Router::new().route("/owner-only/probe", get(|| async { StatusCode::OK })),
                 decls: Vec::new(),
             }],
@@ -432,7 +432,7 @@ mod tests {
         let guarded = extracted_sections(
             vec![AdminSection {
                 capability: Action::PlatformOrgs,
-                reach: oxy_app_core::seams::SectionReach::PerOrg,
+                reach: oxy_surface_core::seams::SectionReach::PerOrg,
                 routes: probe(),
                 decls: Vec::new(),
             }],
@@ -521,8 +521,8 @@ mod tests {
             preagg_cache: None,
             preagg_renewal_threshold_secs: None,
             agentic_state: None,
-            semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
-            semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
+            semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
+            semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             monitoring: crate::runtime_host::monitoring(),

@@ -8,7 +8,7 @@
 //!   server version, so it cannot be stamped at compile time. The answer is
 //!   memoised in one process-wide cache, keyed by the config type and the
 //!   revision, which every caller shares: the pin check below, and
-//!   `oxy_app_core`'s revision resolver (the promoted revision and its
+//!   `oxy_surface_core`'s revision resolver (the promoted revision and its
 //!   last-known-good walk).
 //! - **Pinning:** a `ready` `staging`/`main` revision of the request's own
 //!   workspace ([`check_revision`], the rule a custom-app publish applies too)
@@ -17,7 +17,7 @@
 //!
 //! Here, beside the compiled rows it reads, because two domains apply the pin
 //! rule (a custom app's publish and a workspace preview's header) and neither
-//! may depend on the other, nor on `oxy-app-core` or `oxy` for it
+//! may depend on the other, nor on `oxy-surface-core` or `oxy` for it
 //! (`internal-docs/crate-tiers.md`). It moved down from
 //! `oxy::config::servability` in depth G0a/G0b (wave G, G-DESIGN F12).
 //! It picks a revision; it reads no artifact.
@@ -274,7 +274,7 @@ mod tests {
 
     /// The validity cache is one instance: an answer recorded once is what
     /// both the pin check ([`revision_is_servable`]) and the resolver's check
-    /// ([`revision_config_loads`], which `oxy_app_core`'s promoted-revision
+    /// ([`revision_config_loads`], which `oxy_surface_core`'s promoted-revision
     /// pin and last-known-good walk call) return, without asking the database.
     /// The connection is disconnected, which sea-orm refuses to query, so a
     /// read that missed the cache could not have answered `false`.

@@ -173,7 +173,7 @@ fn an_org_with_no_sandbox_left_gets_a_row_with_an_empty_list() {
 
 /// Every row says which of the two ended the token and when; what it says of
 /// a sandbox is the app, the name and the run. That the row is the system's is
-/// the sink's to say (`oxy-app-core`'s `audit/sink_tests.rs`), and
+/// the sink's to say (`oxy-surface-core`'s `audit/sink_tests.rs`), and
 /// `token_ended` hands in the system sink.
 #[test]
 fn the_detail_names_what_ended_the_token_and_each_sandbox() {

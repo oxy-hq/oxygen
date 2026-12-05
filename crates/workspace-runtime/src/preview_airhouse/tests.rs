@@ -300,7 +300,7 @@ fn writers_are_pooled_per_scope_and_transactions_apart() {
     let backend = AirhouseBackend::new(
         ws,
         ns(),
-        oxy_app_core::config::BootConfig::current()
+        oxy_surface_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
     );

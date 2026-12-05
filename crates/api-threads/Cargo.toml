@@ -22,7 +22,7 @@ oxy-compile = { workspace = true }
 # No oxy-workspace-runtime (domain S3-3): the drivers build a run's requester
 # context through `ports::RequesterContexts`, which oxy-server implements over
 # it, and the runtime-artifact mirror is `oxy_compile::runtime_artifact`.
-oxy-app-core = { workspace = true }      # AppState
+oxy-surface-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The operator check on reading another user's thread asks the `PlatformOps`

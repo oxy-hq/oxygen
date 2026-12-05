@@ -13,7 +13,7 @@
 //! unread too, never diffed against nothing.
 
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 
 use super::error::PromoteError;

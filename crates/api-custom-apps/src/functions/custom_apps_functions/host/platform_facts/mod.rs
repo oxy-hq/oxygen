@@ -6,7 +6,7 @@
 //! names, timestamps and `COUNT`s, and nothing else.
 //!
 //! **The gate is the deployment's internal orgs**
-//! (`oxy_app_core::internal_orgs`, `OXY_INTERNAL_ORGS`): comma-separated org
+//! (`oxy_surface_core::internal_orgs`, `OXY_INTERNAL_ORGS`): comma-separated org
 //! UUIDs, unset meaning off everywhere. Only an app whose org (taken from the
 //! host, never from the function) is internal may read the facts; the host op
 //! adds the manifest capability on top. The same list defines **staff**: anyone
@@ -65,7 +65,7 @@ pub const MAX_WEEKS: u32 = 26;
 pub const LAST_ACTIVITY_HORIZON_DAYS: i64 = 180;
 
 /// The gate: may an app owned by `org_id` read the facts? Only when the org is
-/// one of `internal` (`oxy_app_core::internal_orgs`). Fails closed: a
+/// one of `internal` (`oxy_surface_core::internal_orgs`). Fails closed: a
 /// deployment with no internal orgs refuses everyone.
 pub fn facts_enabled_for(org_id: Uuid, internal: &[Uuid]) -> bool {
     internal.contains(&org_id)

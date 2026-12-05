@@ -115,7 +115,7 @@ t0 = [
 # their union equal to this list.
 t1 = [
   # Infrastructure: technology clients and the adapters' shared plumbing.
-  # oxy-host-dispatch took the host cluster out of oxy-app-core in depth D5.
+  # oxy-host-dispatch took the host cluster out of oxy-surface-core in depth D5.
   # oxy-exec-types (domain S7, user decision G, 2026-12-02) is the run-output
   # vocabulary the eval, Slack and thread surfaces share, down from `oxy`, over
   # the kernel only.
@@ -136,7 +136,7 @@ t1 = [
   # flag store's adapter behind the kernel's `FeatureFlags` port, so a domain
   # reads flags through the port.
   "agentic-airway", "agentic-analytics", "agentic-automation",
-  "oxy-app-core", "oxy-cameras",
+  "oxy-surface-core", "oxy-cameras",
   "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
   "oxy-previews", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",
@@ -432,7 +432,7 @@ config_adapter = ["oxy"]
 # config-adapter-names-no-domain cannot fail open on a new domain.
 domain_cores = [
   "agentic-airway", "agentic-analytics", "agentic-automation",
-  "oxy-app-core", "oxy-cameras",
+  "oxy-surface-core", "oxy-cameras",
   "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
   "oxy-previews", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",

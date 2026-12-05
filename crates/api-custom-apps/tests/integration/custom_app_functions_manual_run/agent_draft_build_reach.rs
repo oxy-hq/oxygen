@@ -19,7 +19,7 @@ use axum::http::StatusCode;
 use oxy_api_custom_apps::admin::apps::handlers::unpublish_one;
 use oxy_api_custom_apps::custom_apps_env_resolve::resolve_function_environment;
 use oxy_api_custom_apps::custom_apps_promote::AuditedBy;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::json;
 use uuid::Uuid;

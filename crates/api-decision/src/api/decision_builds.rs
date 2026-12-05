@@ -12,10 +12,10 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::workspaces;
-use oxy_app_core::agent_refusal::RefuseSandboxAgent;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_app_core::decision_ports::DecisionPorts;
 use oxy_server_authz::Caller;
+use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
+use oxy_surface_core::decision_ports::DecisionPorts;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::json;
 use uuid::Uuid;
@@ -45,7 +45,7 @@ async fn open(project_id: Uuid, name: &str) -> Result<(DatabaseConnection, Uuid)
 }
 
 fn publisher<'a>(
-    apps: &'a dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &'a dyn oxy_surface_core::decision_ports::DecisionApps,
     actor: &RequestActor,
     caller: &'a Caller,
     org_id: Uuid,

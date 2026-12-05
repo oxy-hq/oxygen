@@ -41,11 +41,11 @@ use serde_json::json;
 use tracing::instrument;
 use uuid::Uuid;
 
-use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_notifications::audience::PersonReach;
 use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
 use oxy_notifications::platform::self_test::{COOLDOWN, cooldown_left};
 use oxy_notifications::send::{AppRef, Outgoing, SendError, key_hash, send};
+use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 
 /// The environment a test's send is recorded under: the live build's, whose
 /// `ctx.notify` calls the kinds describe. It scopes the idempotency key only.
@@ -136,7 +136,7 @@ pub async fn send_test(
         thread_key: None,
         recipients: vec![user_id],
     };
-    // `oxy_app_core`'s send, not the notifications surface's inline-delivering
+    // `oxy_surface_core`'s send, not the notifications surface's inline-delivering
     // wrapper: this send always has a workspace, so it is always queued.
     let sent = send(
         db,

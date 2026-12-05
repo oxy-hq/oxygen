@@ -25,8 +25,8 @@
 //!    (compaction, other tables) is skipped by the cursor moving past it.
 
 use entity::app_event_table_cursors as cursors;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::events::table::TableRef;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use serde_json::Value;
 use uuid::Uuid;

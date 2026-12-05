@@ -22,7 +22,7 @@ use crate::secret_scope as scope;
 
 /// The subject of a `custom_app.secret.*` audit row: which key of which app,
 /// in which environment, and the sink that writes it as the request's actor
-/// (`oxy_app_core::audit::PoolAuditSink::request`, built by the route). Grouped
+/// (`oxy_surface_core::audit::PoolAuditSink::request`, built by the route). Grouped
 /// so a caller cannot misorder the app's key and environment among positional
 /// arguments.
 pub struct WriteAudit<'a> {

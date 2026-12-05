@@ -29,7 +29,7 @@
 //! (`oxy_platform::secrets::key_check`, which also has the rule for a
 //! deployment that has sealed data and no check value yet).
 
-use oxy_app_core::process_role::Role;
+use oxy_surface_core::process_role::Role;
 
 /// Why a setting is required, for the error message.
 struct Requirement {
@@ -172,7 +172,7 @@ async fn master_key_db() -> Result<sea_orm::DatabaseConnection, String> {
 /// with. `Err(message)` names the key's source and what an operator does next.
 pub async fn check_encryption_key() -> Result<(), String> {
     check_key_after_load(
-        oxy_app_core::process_role::current_process_role(),
+        oxy_surface_core::process_role::current_process_role(),
         oxy_platform::secrets::installed_master_key().is_some(),
         std::env::var(oxy_platform::secrets::ENCRYPTION_KEY_VAR)
             .is_ok_and(|v| !v.trim().is_empty()),

@@ -4,7 +4,7 @@
 //! on its catalogue: who an app can reach ([`audience`]) and the home widgets
 //! an app declares beside its kinds ([`widgets`]).
 //!
-//! Its own crate since domain phase S2 (it was `oxy-app-core`'s `notifications`,
+//! Its own crate since domain phase S2 (it was `oxy-surface-core`'s `notifications`,
 //! `widgets` and `audience` modules), at the domain tier: it names only the
 //! kernel (`entity`, `oxy-shared`, `agentic-core`). What it needs of
 //! infrastructure goes out through [`ports`] — the org's inbox store, the

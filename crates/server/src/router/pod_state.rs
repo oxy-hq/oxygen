@@ -1,6 +1,6 @@
 //! The two router states a route's pod is typed by, which [`super::role_router`]
 //! mounts through. In `oxy-server` since domain S1-6b (2026-12-03), out of
-//! `oxy-app-core`'s `pods`: both wrap `AppState`, and only the composition
+//! `oxy-surface-core`'s `pods`: both wrap `AppState`, and only the composition
 //! root builds them.
 
 use crate::app_state::AppState;
@@ -78,13 +78,13 @@ impl axum::extract::FromRef<FleetState> for std::sync::Arc<dyn oxy_authz::AuthzE
 
 /// The platform database port on either role wrapper (domain wave D), for the
 /// authorization extractors, as for the authority port above.
-impl axum::extract::FromRef<IdeState> for oxy_app_core::app_state::PlatformDatabase {
+impl axum::extract::FromRef<IdeState> for oxy_surface_core::app_state::PlatformDatabase {
     fn from_ref(state: &IdeState) -> Self {
         state.0.platform_db.clone()
     }
 }
 
-impl axum::extract::FromRef<FleetState> for oxy_app_core::app_state::PlatformDatabase {
+impl axum::extract::FromRef<FleetState> for oxy_surface_core::app_state::PlatformDatabase {
     fn from_ref(state: &FleetState) -> Self {
         state.0.platform_db.clone()
     }

@@ -21,9 +21,9 @@ use axum::Router;
 use axum::extract::{Json, Path};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
-use oxy_app_core::audit;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit;
 use uuid::Uuid;
 
 /// The handlers this file fences: the fleet read, provisioning and the
@@ -107,7 +107,7 @@ pub async fn stats(
 /// permanently and creates an external resource, from one unconfirmed click.
 /// `/admin/audit` is where an operator goes to find out who did it.
 pub async fn provision(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<inner::AirhouseFleetRow>, (StatusCode, String)> {
@@ -170,7 +170,7 @@ pub async fn provision(
 /// revoke means the old account is already dead, which is what the next
 /// operator to read `/admin/audit` needs to know.
 pub async fn rotate_sa(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(workspace_id): Path<Uuid>,
 ) -> Result<Json<inner::RotatedSa>, (StatusCode, String)> {

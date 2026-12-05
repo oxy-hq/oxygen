@@ -35,7 +35,6 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::customer_app_procedure_runs::ActiveModel as ProcRunActiveModel;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::gate::CustomAppContext;
 use oxy_custom_apps::gate::GateUser;
 use oxy_custom_apps::staging_held::{HeldActor, HeldLog, HeldRow};
@@ -43,6 +42,7 @@ use oxy_custom_apps::staging_pin::request::AppRef;
 use oxy_custom_apps::staging_pin::resolve::pin_for_environment;
 use oxy_custom_apps::write_record::WriteRecord;
 use oxy_host_dispatch::gate_response::{NotReady, pin_refused};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
     DatabaseTransaction, DbErr, EntityTrait, Statement, TransactionTrait,

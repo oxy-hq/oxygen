@@ -9,7 +9,7 @@
 //! It names a database for a query about to read it, and nothing else: whether
 //! a pod can serve the whole workspace is `oxy_compile::pod_servability`'s,
 //! which has no variant for a database (INC-174, INC-175). Here, beside its one
-//! caller, since domain S2-f3; `oxy-app-core`'s `pods::servability` before.
+//! caller, since domain S2-f3; `oxy-surface-core`'s `pods::servability` before.
 
 use oxy_config::model::{Database, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 

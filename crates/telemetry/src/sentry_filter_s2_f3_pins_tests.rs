@@ -1,5 +1,5 @@
 //! Sentry classification pins for domain S2-f3, 2026-12-04: the pod
-//! servability rule went out of `oxy_app_core::pods::servability` into
+//! servability rule went out of `oxy_surface_core::pods::servability` into
 //! `oxy_compile::pod_servability`. Beside `sentry_filter.rs` rather than inside
 //! it: that file is over its size budget, and these tests read only its public
 //! API.
@@ -15,7 +15,7 @@ use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_d
 fn pod_servability_keeps_its_sentry_lines_after_the_move() {
     let (new, old) = (
         "oxy_compile::pod_servability",
-        "oxy_app_core::pods::servability",
+        "oxy_surface_core::pods::servability",
     );
     for level in [Level::ERROR, Level::WARN, Level::INFO] {
         assert_eq!(

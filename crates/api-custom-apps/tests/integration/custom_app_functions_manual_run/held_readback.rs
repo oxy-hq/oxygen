@@ -12,9 +12,9 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use oxy_api_custom_apps::admin::apps::held_writes;
-use oxy_app_core::audit::{AuditEntry, record_best_effort};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
+use oxy_surface_core::audit::{AuditEntry, record_best_effort};
 use serde_json::{Value, json};
 use uuid::Uuid;
 

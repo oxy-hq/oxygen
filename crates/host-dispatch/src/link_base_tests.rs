@@ -1,4 +1,4 @@
-//! `link_base`'s cases, moved with it from `oxy_app_core::session::ops`
+//! `link_base`'s cases, moved with it from `oxy_surface_core::session::ops`
 //! (`base_url_tests`) in domain S2-c.
 
 use super::extract_base_url_raw;

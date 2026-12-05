@@ -182,7 +182,7 @@ async fn a_publish_token_cannot_write_non_production_secrets_either() {
     let t = seeded_tenant().await;
     let app = app_with_a_value_everywhere(&t).await;
     let staff = || {
-        oxy_app_core::audit::RequestActor::session(AuthenticatedUser {
+        oxy_surface_core::audit::RequestActor::session(AuthenticatedUser {
             id: t.guest_id,
             email: Some(LOCAL_GUEST_EMAIL.to_string()),
             name: "Secrets".to_string(),

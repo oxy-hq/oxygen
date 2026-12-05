@@ -77,7 +77,7 @@ pub fn runtime_host() -> RuntimeHost {
         dispatcher: compile_dispatcher(),
         monitoring: monitoring(),
         revisions: oxy_compile_runtime::compiled_revisions(),
-        pool_ceiling: oxy_app_core::config::BootConfig::current()
+        pool_ceiling: oxy_surface_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
         workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -103,7 +103,7 @@ pub fn start_slack_background(
 }
 
 /// The decision surface's ports (`crate::decision_ports`) over [`runtime_host`].
-pub fn decision_ports() -> oxy_app_core::decision_ports::DecisionPorts {
+pub fn decision_ports() -> oxy_surface_core::decision_ports::DecisionPorts {
     crate::decision_ports::decision_ports(
         runtime_host(),
         crate::workspace_ports::tenancy_membership(),

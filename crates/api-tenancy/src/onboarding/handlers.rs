@@ -8,9 +8,9 @@ use oxy_git::github::{GitHubClient, workspace_token::github_token_for_namespace}
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use tracing::error;
 
-use oxy_app_core::sub_states::ServeProfile;
 use oxy_server_authz::role_guards::{OrgWorkspaceProvisioner, WorkspaceAdmin};
 use oxy_shared::request_path::WorkspacePath;
+use oxy_surface_core::sub_states::ServeProfile;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 use super::dto::*;
@@ -317,7 +317,7 @@ pub async fn upload_warehouse_files(
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     mut multipart: axum::extract::Multipart,
 ) -> Result<(StatusCode, Json<UploadWarehouseFilesResponse>), (StatusCode, String)> {
-    if super::airhouse::data_in_airhouse(oxy_app_core::process_role::current_process_role()) {
+    if super::airhouse::data_in_airhouse(oxy_surface_core::process_role::current_process_role()) {
         let db = oxy_platform::db::establish_connection()
             .await
             .map_err(|e| {

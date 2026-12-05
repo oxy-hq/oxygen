@@ -28,7 +28,7 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{app_builds, app_functions, apps, organizations, workspaces};
 use flate2::read::GzDecoder;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 // The saga's carrier (domain CA3), named apart from this module's own
 // [`Publisher`], the person or token a build is published by.
 use oxy_custom_apps::publisher::Publisher as PublishSteps;
@@ -54,7 +54,7 @@ use crate::{
     custom_apps_build_store as store, custom_apps_bundle_cache as cache,
     custom_apps_migrations as migrations, custom_apps_precompress as precompress,
 };
-use oxy_app_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
+use oxy_surface_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
 mod access;
 mod admit;
@@ -1852,7 +1852,7 @@ async fn queue_migrations_for(
 pub async fn publish_handler(
     // The authenticated user, with the key or token the request used and where
     // it came from: what the publish is audited as (`custom_apps_publish_audit`).
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     // Present iff authenticated via an app publish token; its `app_id` is set only
     // for OIDC-minted machine tokens.
     marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,

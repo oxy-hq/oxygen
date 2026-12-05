@@ -20,9 +20,9 @@ use axum::extract::DefaultBodyLimit;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
-use oxy_app_core::sub_states::ServeProfile;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::sub_states::ServeProfile;
 
 pub use handlers::*;
 pub use ops::MAX_UPLOAD_BODY_BYTES;

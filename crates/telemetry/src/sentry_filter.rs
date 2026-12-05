@@ -703,7 +703,7 @@ mod tests {
     /// which every admin section's failed query logs), the staff scope fences,
     /// the delegation bound, and the audit chain anchor. PR 8a moved the usage
     /// report's domain half (out of `oxy_app::server::api::admin::usage_report`)
-    /// and the usage trio (out of `oxy_app_core`) into `oxy_usage_report`: Oxy's
+    /// and the usage trio (out of `oxy_surface_core`) into `oxy_usage_report`: Oxy's
     /// own Postgres and the workspace's usage facts, no warehouse query, kept and
     /// not the data plane as there; PR 8b its surface into `oxy_api_billing`,
     /// pinned with the other admin sections below, as is PR 9's billing surface
@@ -712,9 +712,9 @@ mod tests {
     #[test]
     fn the_admin_split_move_downs_keep_their_sentry_lines() {
         for module in [
-            "oxy_app_core::admin_db",
-            "oxy_app_core::audit::anchor",
-            "oxy_app_core::audit::event_dto",
+            "oxy_surface_core::admin_db",
+            "oxy_surface_core::audit::anchor",
+            "oxy_surface_core::audit::event_dto",
             "oxy_server_authz::staff::scope",
             "oxy_server_authz::staff::org_filter",
             "oxy_server_authz::staff::delegation",
@@ -800,18 +800,18 @@ mod tests {
     }
 
     /// The session plumbing every sign-in path shares went down on 2026-11-21,
-    /// out of `oxy_app::server::api::auth` into `oxy_app_core::session` (the
+    /// out of `oxy_app::server::api::auth` into `oxy_surface_core::session` (the
     /// decompose's G1). It was platform code there, kept and not the data plane
     /// (no rule named it), and is pinned so here: a failed mint or org lookup at
     /// sign-in is real signal.
     #[test]
     fn the_session_plumbing_keeps_its_sentry_lines_after_the_move() {
         for module in [
-            "oxy_app_core::session",
-            "oxy_app_core::session::ops",
-            "oxy_app_core::session::cookie_session",
-            "oxy_app_core::session::token_session",
-            "oxy_app_core::session::dto",
+            "oxy_surface_core::session",
+            "oxy_surface_core::session::ops",
+            "oxy_surface_core::session::cookie_session",
+            "oxy_surface_core::session::token_session",
+            "oxy_surface_core::session::dto",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -825,7 +825,7 @@ mod tests {
 
     /// The request guards and assume-role's authority went down on 2026-11-22,
     /// out of `oxy_app::server::api::{middlewares, admin::assume}` into
-    /// `oxy_app_core::{guards, assume}` (the decompose's G2). They were platform
+    /// `oxy_surface_core::{guards, assume}` (the decompose's G2). They were platform
     /// code there, kept and not the data plane (no rule named them), and are
     /// pinned so here: a guard that cannot read the database is real signal.
     /// (`app_scope_guard`'s refusals log under the explicit `authz` target,
@@ -851,7 +851,7 @@ mod tests {
     /// Pod placement and the task-router listener moved out of
     /// `oxy_app::server::{role_manifest, role_middleware, ide_proxy,
     /// servability, task_router_listener, router::role_router}` into
-    /// `oxy_app_core::{pods, listener}` (the decompose's G3). `role_manifest`
+    /// `oxy_surface_core::{pods, listener}` (the decompose's G3). `role_manifest`
     /// (the "route roles were never installed" line), `role_middleware` (the
     /// relay's misconfiguration and prefix errors) and `ide_proxy` (an
     /// unreachable Factory) log under their module paths, so each new path
@@ -860,14 +860,14 @@ mod tests {
     #[test]
     fn pod_placement_keeps_its_sentry_lines_after_the_move() {
         for new in [
-            "oxy_app_core::pods::role_manifest",
+            "oxy_surface_core::pods::role_manifest",
             // In `oxy-server` since domain S2-j.
             "oxy_server::role_middleware",
             "oxy_server::ide_proxy",
-            "oxy_app_core::pods::servability",
-            "oxy_app_core::pods::role_router",
-            "oxy_app_core::pods",
-            "oxy_app_core::listener",
+            "oxy_surface_core::pods::servability",
+            "oxy_surface_core::pods::role_router",
+            "oxy_surface_core::pods",
+            "oxy_surface_core::listener",
         ] {
             for level in [Level::ERROR, Level::WARN, Level::INFO] {
                 let expected = match level {

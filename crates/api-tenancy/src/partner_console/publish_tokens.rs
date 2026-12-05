@@ -26,9 +26,9 @@ use uuid::Uuid;
 
 use super::{db, internal, require_org_scope};
 use crate::partner_console::partner_context::PartnerActor;
-use oxy_app_core::audit::{self, AuditEntry};
 use oxy_custom_apps::publish_authz::consent_enabled;
 use oxy_server_authz::partner_authz::{PartnerCapability, PartnerScope};
+use oxy_surface_core::audit::{self, AuditEntry};
 
 /// A token this app is allowed to have exists at most 90 days — a partner's CI
 /// credential for a client's app should not outlive review.
@@ -111,7 +111,7 @@ pub async fn list_tokens(
 /// `POST /partners/{id}/apps/{app_id}/publish-tokens` — mint an app-scoped token.
 pub async fn create_token(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_org_id, app_id)): Path<(Uuid, Uuid)>,
     body: Option<Json<CreateBody>>,
 ) -> Result<Json<CreatedToken>, StatusCode> {
@@ -178,7 +178,7 @@ pub async fn create_token(
 /// `DELETE /partners/{id}/apps/{app_id}/publish-tokens/{token_id}` — revoke.
 pub async fn revoke_token(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_org_id, app_id, token_id)): Path<(Uuid, Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let db = db().await?;

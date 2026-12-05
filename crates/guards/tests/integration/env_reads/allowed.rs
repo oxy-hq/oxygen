@@ -1,4 +1,4 @@
-//! The backlog: every `OXY_*` read outside `oxy_app_core::config` on 2026-11-08,
+//! The backlog: every `OXY_*` read outside `oxy_surface_core::config` on 2026-11-08,
 //! one entry per variable and file. It shrinks and never grows: a new read goes
 //! through the config module, and an entry whose site is gone is deleted
 //! (`every_oxy_env_read_is_central_or_in_the_backlog` fails on a stale one).
@@ -411,7 +411,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_DATABASE_AUTH_MODE",
         "crates/platform/src/db/auth_mode.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_HOST",
@@ -421,17 +421,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_DATABASE_HOST",
         "crates/platform/src/db/auth_mode.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_MAX_CONNECTIONS",
         "crates/platform/src/db/client.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_MIN_CONNECTIONS",
         "crates/platform/src/db/client.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_NAME",
@@ -441,27 +441,27 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_DATABASE_NAME",
         "crates/platform/src/db/auth_mode.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_PORT",
         "crates/platform/src/db/auth_mode.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_REGION",
         "crates/platform/src/db/auth_mode.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_REGION",
         "crates/platform/src/secrets/master_key/aws.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_SSL_MODE",
         "crates/platform/src/db/auth_mode.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_URL",
@@ -496,22 +496,22 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_DATABASE_URL",
         "crates/platform/src/db/client.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_URL",
         "crates/platform/src/db/listener.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_URL",
         "crates/test-utils/src/containers/mod.rs",
-        "test-only helper (dev-dep crate below oxy-app-core): CI's database for the shared test Postgres",
+        "test-only helper (dev-dep crate below oxy-surface-core): CI's database for the shared test Postgres",
     ),
     (
         "OXY_DATABASE_USER",
         "crates/platform/src/db/auth_mode.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DEBUG",
@@ -541,7 +541,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_ENCRYPTION_KEY",
         "crates/platform/src/secrets/encryption.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_FCM_SERVICE_ACCOUNT_JSON",
@@ -656,7 +656,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_IMAGE_TAG",
         "crates/telemetry/src/image_tag.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_INPROC_GLOBAL_WORKER",
@@ -811,7 +811,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_PREVIEW_COW_MAX_ROWS",
         "crates/airhouse/src/preview_sql/mod.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_PREVIEW_DIFF_MAX_ROWS",
@@ -871,12 +871,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_ROLE",
         "crates/platform/src/db/client.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_ROLE",
         "crates/platform/src/secrets/encryption.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_ROLE",
@@ -936,7 +936,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_SOURCE_UPLOAD_ZONE",
         "crates/agentic/airway/src/upload_zone.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_STAGING_AIRHOUSE_MIGRATION_DEADLINE_SECS",
@@ -946,7 +946,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_STATE_DIR",
         "crates/core/src/config/storage.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_STATE_DIR",
@@ -961,12 +961,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_STATE_DIR",
         "crates/platform/src/secrets/encryption.rs",
-        "platform infrastructure (Postgres, secrets) below oxy-app-core; migrate when oxy-platform grows a config",
+        "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_STATE_DIR",
         "crates/shared/src/state_dir.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_STDERR_CAPTURE",
@@ -976,17 +976,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_TASK_QUEUE_DEAD_RETENTION_DAYS",
         "crates/agentic/runtime/src/orchestrator/background.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_TASK_QUEUE_RETENTION_DAYS",
         "crates/agentic/runtime/src/orchestrator/background.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_TASK_QUEUE_RETENTION_INTERVAL_SECS",
         "crates/agentic/runtime/src/orchestrator/background.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_TOAST_BASE_URL",
@@ -1021,7 +1021,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_WORKER_MAX_INFLIGHT",
         "crates/agentic/runtime/src/orchestrator/worker.rs",
-        "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
+        "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_WORKER_MAX_INFLIGHT",

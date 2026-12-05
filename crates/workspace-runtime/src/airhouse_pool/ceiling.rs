@@ -49,7 +49,7 @@ use super::backpressure;
 /// Imported here because the tests below reason about it against the pool's
 /// own caps. The ceiling a connect runs under is the [`PoolCeiling`] its caller
 /// passes, which `oxy-server` and the surfaces build from
-/// `oxy_app_core::config::BootConfig` (depth E10).
+/// `oxy_surface_core::config::BootConfig` (depth E10).
 ///
 /// Why it is a backstop and not a sized value: Oxy is not the data plane's only
 /// client — airway ingest and the cameras fleet open their own connections —

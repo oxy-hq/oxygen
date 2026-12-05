@@ -170,7 +170,7 @@ async fn sessions(db: &DatabaseConnection, snap: &mut Snapshot) -> BTreeMap<&'st
             .await
             .expect("read persona")
             .expect("persona seeded");
-        let minted = oxy_app_core::session::create_auth_token(
+        let minted = oxy_surface_core::session::create_auth_token(
             &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
                 oxy_platform::ProcessPlatformDb,
             )),

@@ -34,8 +34,8 @@ use agentic_core::delegation::TaskSpec;
 use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use airhouse::preview_sql::registry::clear_shadow;
 use entity::{app_environments, apps};
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QuerySelect, Statement,

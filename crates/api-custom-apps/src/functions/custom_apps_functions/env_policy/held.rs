@@ -5,7 +5,7 @@
 //! and not the platform failing, so `host_call_attrs::classify_host_error`
 //! reads them as their own kinds (`held`, `refused`), which never page.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use super::HostOp;
 

@@ -32,10 +32,10 @@ use crate::router::{
 use agentic_http::AgenticState;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::seams::BackgroundSeam;
 use oxy_shared::errors::OxyError;
 use oxy_shared::serve_mode::ServeMode;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::seams::BackgroundSeam;
 use tokio_util::sync::CancellationToken;
 
 use crate::drivers::fleet_jobs::start_fleet_jobs;
@@ -51,7 +51,7 @@ struct SeamJobs {
     fleet_jobs: Vec<FleetJobSeam>,
     global_ticks: Vec<GlobalTickSeam>,
     /// `ctx.math`'s starts and reads, installed process-wide.
-    decision_runs: Option<Arc<dyn oxy_app_core::function_seam::DecisionRuns>>,
+    decision_runs: Option<Arc<dyn oxy_surface_core::function_seam::DecisionRuns>>,
 }
 
 impl SeamJobs {
@@ -125,15 +125,15 @@ impl ServeBoot {
         &self,
         global_ticks: Vec<GlobalTickSeam>,
         tasks: Vec<TaskSeam>,
-        decision_runs: Option<Arc<dyn oxy_app_core::function_seam::DecisionRuns>>,
+        decision_runs: Option<Arc<dyn oxy_surface_core::function_seam::DecisionRuns>>,
     ) {
         // The surfaces' singleton ticks (`SurfaceSeams::global_ticks`), read by the
         // global driver each pass. Installed whether or not this process runs the
         // driver: the list is the composition's, not the role's.
-        oxy_app_core::seams::install_global_ticks(&global_ticks);
+        oxy_surface_core::seams::install_global_ticks(&global_ticks);
         // `ctx.math`'s starts and reads (`SurfaceSeams::decision_runs`), which the project
         // context a function runs with reaches.
-        oxy_app_core::seams::install_decision_runs(decision_runs);
+        oxy_surface_core::seams::install_decision_runs(decision_runs);
 
         if self.disable_inprocess_workers {
             tracing::info!(
@@ -183,7 +183,7 @@ impl ServeBoot {
         // Audit retention: the log is write-heavy, so keep a rolling 30-day window.
         // Idempotent daily sweep; verification anchors on the oldest retained event so a
         // prune doesn't report a false chain break.
-        oxy_app_core::audit::spawn_audit_prune_loop(crate::workspace_ports::platform_db());
+        oxy_surface_core::audit::spawn_audit_prune_loop(crate::workspace_ports::platform_db());
 
         // Per-token usage: counted in memory by `token_usage_middleware`, written
         // here once a minute, and once more when the shutdown token is cancelled —
@@ -209,7 +209,7 @@ impl ServeBoot {
             crate::runtime_host::start_slack_background(drivers.analytics);
         }
         let run_queue = crate::runtime_host::run_queue();
-        let deps = oxy_app_core::seams::BackgroundDeps {
+        let deps = oxy_surface_core::seams::BackgroundDeps {
             db: &self.agentic_state.db,
             shutdown: &self.agentic_state.shutdown_token,
             run_queue: &run_queue,
@@ -227,7 +227,7 @@ impl ServeBoot {
         // interval in `fleet_job_claims`, so starting them on both is safe.
         start_fleet_jobs(
             fleet_jobs,
-            &oxy_app_core::seams::FleetJobDeps {
+            &oxy_surface_core::seams::FleetJobDeps {
                 db: &self.agentic_state.db,
                 shutdown: &self.agentic_state.shutdown_token,
             },

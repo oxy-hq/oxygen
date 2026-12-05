@@ -28,12 +28,12 @@ use entity::workspaces::{Model as WorkspaceModel, WorkspaceStatus};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::config::resolve_local_workspace_path;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_authz::EffectiveWorkspaceRole;
 use oxy_authz::WorkspaceRole;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use uuid::Uuid;
 
 pub async fn local_context_middleware(
@@ -146,7 +146,7 @@ async fn attach_workspace_manager(
     preagg_cache: Option<std::sync::Arc<std::sync::RwLock<RefreshKeyCache>>>,
     preagg_renewal_threshold_secs: Option<u64>,
     agentic_db: Option<std::sync::Arc<sea_orm::DatabaseConnection>>,
-    _semantic_layer_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticLayerCache>,
+    _semantic_layer_cache: std::sync::Arc<oxy_surface_core::workspace_cache::SemanticLayerCache>,
 ) -> Result<(), StatusCode> {
     // The caller already resolved this path and put it on the fabricated row.
     // Asking `effective_workspace_path` for it back was a round trip: with
@@ -270,8 +270,8 @@ mod tests {
             preagg_cache: None,
             preagg_renewal_threshold_secs: None,
             agentic_state: None,
-            semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
-            semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
+            semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
+            semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             monitoring: crate::runtime_host::monitoring(),

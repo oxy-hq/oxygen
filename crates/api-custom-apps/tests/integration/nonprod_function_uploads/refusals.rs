@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_storage::Silo;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::fixture::{

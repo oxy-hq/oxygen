@@ -36,8 +36,8 @@ use crate::organizations::{
     is_reserved_slug, normalize_invite_email, send_invitation_email, slugify_name,
 };
 use crate::partner_console::partner_context::PartnerActor;
-use oxy_app_core::audit::{self, AuditEntry};
 use oxy_server_authz::partner_authz::PartnerCapability;
+use oxy_surface_core::audit::{self, AuditEntry};
 
 #[derive(Deserialize)]
 pub struct CreateOrgBody {
@@ -63,7 +63,7 @@ pub struct CreatedOrg {
 /// Postgres and any replica serves it.
 pub async fn create_org(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     headers: HeaderMap,
     Json(body): Json<CreateOrgBody>,
 ) -> Result<Json<CreatedOrg>, StatusCode> {
@@ -257,7 +257,7 @@ pub struct UpdateOrgBody {
 /// client's own call, not their partner's.
 pub async fn update_org(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_org_id, org_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateOrgBody>,
 ) -> Result<Json<ChildOrg>, StatusCode> {

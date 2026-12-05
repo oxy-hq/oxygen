@@ -85,7 +85,7 @@ pub type SharedRefreshKeyCache =
 /// A context's rollup short-circuit as plain values: the node's Layer-1 cache
 /// (`None` when no preagg worker runs) and the renewal threshold the process
 /// published (`None` when it published none). The composition roots hold it as
-/// `oxy_app_core::preagg_cache_ctx::PreaggCacheCtx` and hand this crate its two
+/// `oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx` and hand this crate its two
 /// fields (depth E10), so this crate need not name that type.
 pub type PreaggParts = (Option<SharedRefreshKeyCache>, Option<u64>);
 
@@ -162,7 +162,7 @@ mod tests {
     use oxy_shared::pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
     use uuid::Uuid;
 
-    // Moved from `oxy_app_core::staging_pin_scope`'s tests with this module
+    // Moved from `oxy_surface_core::staging_pin_scope`'s tests with this module
     // (depth E10).
     /// The staging rules hold for anything running inside the pin — the
     /// rollup short-circuit declines and result caches get their own partition —

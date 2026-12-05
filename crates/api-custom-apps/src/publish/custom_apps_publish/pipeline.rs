@@ -44,9 +44,9 @@ use super::{
     gc_builds, migrations, move_pointers, queue_migrations_for, reconcile_moved_environment,
     record_build, record_functions, sandbox_agent_publish, staging_task, store,
 };
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
 use oxy_custom_apps::publisher::Publisher as PublishSteps;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 /// `make()`'s future, built in this frame and moved to the heap (module
 /// docs): the caller's poll frame keeps a pointer and nothing of the future.

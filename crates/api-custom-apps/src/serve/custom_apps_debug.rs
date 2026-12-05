@@ -155,7 +155,7 @@ async fn on_staging_host(
     caller: &oxy_authz::Caller,
     app: &entity::apps::Model,
 ) -> bool {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     let staging = matches!(
         oxy_host_dispatch::custom_app_env_request::request_environment(headers),
         Ok(AppEnvironment::Staging)

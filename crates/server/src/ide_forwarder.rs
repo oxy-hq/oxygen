@@ -5,7 +5,7 @@
 //! and the proxy hop are `ide_proxy`'s, exactly as when the middleware called
 //! them itself.
 //!
-//! Self-contained on purpose (it names only `oxy-app-core` and the workspace
+//! Self-contained on purpose (it names only `oxy-surface-core` and the workspace
 //! runtime): the integration groups that mount `workspace_middleware`
 //! `#[path]`-include this file, as they include `platform_publisher.rs`, so a
 //! test router relays exactly as production does.

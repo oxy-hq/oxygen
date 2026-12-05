@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use deno_core::{JsRuntime, PollEventLoopOptions, v8};
-use oxy_app_core::decision_seam::DecisionHostError;
+use oxy_surface_core::decision_seam::DecisionHostError;
 
 use super::session::Fatal;
 

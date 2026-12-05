@@ -1,7 +1,7 @@
 //! `ctx.oxygen.sourceUploads.report`'s work, after the function host decided
 //! the call (`oxy-api-custom-apps`, `host/app_access_op.rs`). `oxy-server`
 //! hands these to the function runtime through
-//! `oxy_app_core::app_platform_seam`.
+//! `oxy_surface_core::app_platform_seam`.
 //!
 //! A function names a pipeline, never a workspace: the manifest lists pipeline
 //! names, an org admin approves those names, and [`resolve`] finds which
@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use entity::{airway_pipelines, workspaces};
-use oxy_app_core::app_platform_seam::{PlatformActionError, ResolvedPipeline, SourceReport};
+use oxy_surface_core::app_platform_seam::{PlatformActionError, ResolvedPipeline, SourceReport};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::Value;
 use uuid::Uuid;

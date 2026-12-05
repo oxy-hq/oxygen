@@ -10,8 +10,8 @@
 use entity::app_members;
 use oxy_api_custom_apps::org_directory::{org_assignments_directory, org_places_directory};
 use oxy_api_operating_graph::locations as places;
-use oxy_app_core::operating_graph::assignments;
-use oxy_app_core::operating_graph::dto::{AssignmentSpec, UpdateLocation};
+use oxy_surface_core::operating_graph::assignments;
+use oxy_surface_core::operating_graph::dto::{AssignmentSpec, UpdateLocation};
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 
@@ -79,7 +79,7 @@ async fn a_function_reads_the_registry_whole_and_the_roster_by_audience() {
 /// so none is an app admin.
 #[tokio::test]
 async fn both_surfaces_compose_the_same_reach() {
-    use oxy_app_core::operating_graph::reach::{Caller, load_reach};
+    use oxy_surface_core::operating_graph::reach::{Caller, load_reach};
     let (db, _url) = fresh_db(Schema::Central).await;
     let fx = seed(&db).await;
     let office = member(&db, fx.org, "Office").await;

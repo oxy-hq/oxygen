@@ -72,7 +72,7 @@ pub struct Pruned {
 /// Start the retention loop, unless `OXY_RUN_RETENTION_DAYS` turns it off.
 /// The setting is read once, here: it is fixed for the process's life.
 pub(crate) fn spawn(db: DatabaseConnection, shutdown: CancellationToken) {
-    let Some(days) = oxy_app_core::config::BootConfig::current()
+    let Some(days) = oxy_surface_core::config::BootConfig::current()
         .run_retention
         .days()
     else {

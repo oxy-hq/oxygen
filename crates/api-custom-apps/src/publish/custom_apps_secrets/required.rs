@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use entity::{app_builds, app_functions, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use super::declared::{self, DeclaredKey};

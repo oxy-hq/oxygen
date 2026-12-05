@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Utc};
 use entity::decision_runs;
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionModuleSession};
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use serde_json::{Value, json};
 
 use super::definition::{Definition, hash_json, parameter_space};

@@ -6,8 +6,8 @@ use axum::Extension;
 use axum::extract::FromRequestParts;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::audit::RequestActor;
 
 use crate::caller::Caller;
 

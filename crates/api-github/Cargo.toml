@@ -11,7 +11,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# No oxy-app dependency, normal or dev (decompose R1 S10), and no oxy-app-core
+# No oxy-app dependency, normal or dev (decompose R1 S10), and no oxy-surface-core
 # one since domain S1: both routers are concrete over their own state (the
 # platform database port, the `CompileHost`), applied here, and oxy-server
 # builds them from `AppState` at the mount. The webhook hands a verified push
@@ -46,7 +46,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # The tests' role manifest and the stand-in protected tree (`AppState`).
-oxy-app-core = { workspace = true }
+oxy-surface-core = { workspace = true }
 # The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
 # takes. Tests only since domain wave S6: `src/` asks through the host's ports
 # (`oxy_compile::CompileHost`), which oxy-server wires.

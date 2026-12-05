@@ -513,7 +513,7 @@ const PLATFORM_ERROR_LABELS: &[&str] = &[
     "DecisionUnavailable",
     "OxygenCapabilityMissing",
     // The platform failing to do an approved action, or a process with no
-    // platform actions installed (`oxy_app_core::app_platform_seam`): ours.
+    // platform actions installed (`oxy_surface_core::app_platform_seam`): ours.
     "AppActionUnavailable",
     "AppAccessUnavailable",
 ];

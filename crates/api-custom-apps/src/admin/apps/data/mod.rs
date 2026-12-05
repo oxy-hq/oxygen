@@ -34,8 +34,8 @@ mod read;
 
 use axum::Json;
 use axum::extract::{Extension, Path, Query};
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::audit::RequestActor;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

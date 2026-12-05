@@ -5,7 +5,7 @@
 use super::*;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use oxy_app_core::pods::role_manifest::declared_role_in;
+use oxy_surface_core::pods::role_manifest::declared_role_in;
 use tower::ServiceExt;
 
 /// Every concrete workspace route, with path parameters filled.
@@ -165,7 +165,7 @@ fn persisted_data_routes_are_declared_fleet_ok() {
 #[tokio::test]
 async fn every_workspace_route_is_mounted() {
     let router = workspace_routes(WorkspacesState {
-        profile: oxy_app_core::sub_states::ServeProfile::cloud(),
+        profile: oxy_surface_core::sub_states::ServeProfile::cloud(),
         authz: oxy_server_authz::enforcer(),
         platform: crate::workspace_ports::platform_db(),
         opener: crate::workspace_ports::workspace_opener(),

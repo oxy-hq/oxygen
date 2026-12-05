@@ -34,12 +34,12 @@ use chrono::{DateTime, Utc};
 use entity::prelude::{ApiTokens, Users};
 use entity::users::UserStatus;
 use entity::{api_tokens, users};
-use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_authn::token::browser_session::{self, SESSION_TTL_SECS, Session};
 use oxy_authn::token::{StoredKind, authenticate_browser_session, presents_api_token};
 use oxy_authz::CredentialContext;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::audit::{RequestActor, TxnAuditSink};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -49,7 +49,7 @@ use super::error::TokenError;
 use super::handlers::parse;
 use super::service;
 use crate::token_session::{SessionJwt, token_session_response};
-use oxy_app_core::session::AuthResponse;
+use oxy_surface_core::session::AuthResponse;
 
 /// The web app's page that redeems a ticket. The ticket rides in the URL
 /// **fragment**, which a browser never sends: it reaches no access log and no

@@ -29,7 +29,7 @@ use axum::response::{IntoResponse, Response};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use oxy_custom_apps::env_resolve::EnvironmentBuilds;
 

@@ -132,7 +132,7 @@ omni = { path = "crates/integration/omni" }
 oxy = { path = "crates/core" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-authn = { path = "crates/auth" }
-oxy-app-core = { path = "crates/app-core" }
+oxy-surface-core = { path = "crates/app-core" }
 oxy-decision-wire = { path = "crates/decision-wire" }
 oxy-notifications = { path = "crates/notifications" }
 oxy-host-dispatch = { path = "crates/host-dispatch" }

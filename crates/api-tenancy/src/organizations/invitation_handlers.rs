@@ -19,9 +19,9 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use oxy_app_core::audit;
-use oxy_app_core::member_authz;
 use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_surface_core::audit;
+use oxy_surface_core::member_authz;
 
 use super::dto::*;
 use super::ops::*;
@@ -31,7 +31,7 @@ use super::ops::*;
 /// POST /orgs/:org_id/invitations
 pub async fn create_invitation(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     headers: HeaderMap,
     Json(req): Json<InviteRequest>,
 ) -> Result<Json<InvitationResponse>, StatusCode> {
@@ -652,6 +652,6 @@ pub async fn accept_invitation(
 fn invitation_link_base(headers: &HeaderMap) -> String {
     oxy_host_dispatch::link_base::extract_link_base_for_authenticated_request(
         headers,
-        oxy_app_core::session::is_request_secure(headers),
+        oxy_surface_core::session::is_request_secure(headers),
     )
 }

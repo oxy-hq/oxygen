@@ -115,7 +115,7 @@ async fn crew(db: &sea_orm::DatabaseConnection, org: Uuid) -> (Uuid, String) {
     .insert(db)
     .await
     .expect("enrol the worker");
-    let jwt = oxy_app_core::session::create_auth_token_with_ttl(
+    let jwt = oxy_surface_core::session::create_auth_token_with_ttl(
         &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),

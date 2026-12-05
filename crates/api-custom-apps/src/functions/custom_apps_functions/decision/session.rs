@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender};
 
 use deno_core::{JsRuntime, PollEventLoopOptions, RuntimeOptions, v8};
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionHostError};
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionHostError};
 use serde::Deserialize;
 
 use super::buffer_budget::budgeted_allocator;

@@ -1,6 +1,6 @@
 //! The surfaces whose routes need the driver ports (depth agentic-4, B2).
 //!
-//! `SurfaceSeams` (`oxy-app-core`) carries routers the composition builds in
+//! `SurfaceSeams` (`oxy-surface-core`) carries routers the composition builds in
 //! `main`, before any `AgenticState` exists, so it cannot carry the driver
 //! ports (`agentic_runtime::drivers::AgenticDrivers`), which are built from
 //! that state. So a surface whose handlers start or read agentic runs
@@ -98,7 +98,7 @@ pub fn custom_apps_agent_state(
             state.compile_host.clone(),
             state.local_duckdb,
         ),
-        caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
+        caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(state),
         agentic: state.agentic_state.clone(),
         tenancy: state.tenancy.clone(),
         held: oxy_api_custom_apps::staging_held::held_log(),
@@ -113,7 +113,7 @@ fn slack_public_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Rout
     oxy_api_slack::public_routes(
         drivers,
         oxy_api_slack::SlackWebhookState {
-            caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
+            caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(state),
             contexts: crate::surface_contexts::slack::SlackContextsAdapter::port(
                 crate::surface_contexts::host_of(state),
             ),

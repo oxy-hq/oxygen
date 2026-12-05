@@ -1,6 +1,6 @@
 //! `TtlCache<V>`: a per-workspace TTL cache, keyed on the workspace id.
 //!
-//! Generic and app-agnostic. It lived in `oxy_app_core::workspace_cache` until
+//! Generic and app-agnostic. It lived in `oxy_surface_core::workspace_cache` until
 //! depth E10, when [`super::WorkspaceContextCache`] was its last user and it
 //! moved here beside it.
 //!

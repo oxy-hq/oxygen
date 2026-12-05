@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::error::AnomalyError;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use oxy_workspace_request::{MetricRunnerOptions, WithState};

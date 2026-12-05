@@ -2,7 +2,7 @@
 //! decides under each, that writes stay in the sibling under every mode, and
 //! the `snapshot` pin's window.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::airhouse_overlay::*;

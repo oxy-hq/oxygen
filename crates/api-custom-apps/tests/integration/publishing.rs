@@ -30,9 +30,9 @@ pub(crate) mod secrets {
     use axum::http::StatusCode;
     use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
     use oxy_api_custom_apps::custom_apps_secrets::{self as real, SetSecretRequest};
-    use oxy_app_core::audit::RequestActor;
     use oxy_authn::types::AppPublishTokenAuth;
     use oxy_server_authz::role_guards::WorkspaceAdmin;
+    use oxy_surface_core::audit::RequestActor;
     use uuid::Uuid;
 
     type Marker = Option<axum::Extension<AppPublishTokenAuth>>;

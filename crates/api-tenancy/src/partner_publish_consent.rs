@@ -21,8 +21,8 @@ use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
-use oxy_app_core::audit::{self, AuditEntry};
 use oxy_server_authz::role_guards::{OrgAdmin, OrgAdminStrict};
+use oxy_surface_core::audit::{self, AuditEntry};
 
 #[derive(Serialize)]
 pub struct ConsentStatus {
@@ -66,7 +66,7 @@ pub async fn get_consent(OrgAdmin(ctx): OrgAdmin) -> Result<Json<ConsentStatus>,
 /// the synthetic override, so only a real Owner/Admin of THIS org reaches here.
 pub async fn set_consent(
     OrgAdminStrict(ctx): OrgAdminStrict,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Json(body): Json<SetConsentBody>,
 ) -> Result<Json<ConsentStatus>, StatusCode> {
     let db = establish_connection().await.map_err(internal("db"))?;

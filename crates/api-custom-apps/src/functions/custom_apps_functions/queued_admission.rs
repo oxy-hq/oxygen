@@ -23,7 +23,7 @@
 
 use chrono::Utc;
 use entity::{app_environments, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
 
 use crate::custom_apps_env_resolve::ResolvedEnvironment;

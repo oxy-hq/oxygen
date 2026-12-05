@@ -9,7 +9,7 @@
 //! `503`.
 
 use axum::response::Response;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use super::environment_gate::{EnvironmentRefused, RefusedReason};
 use crate::custom_apps_staging_pin::PinNotReady;

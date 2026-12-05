@@ -18,7 +18,7 @@ oxy-workspace-request = { workspace = true }
 # The rollup short-circuit and the instance-scope rule (domain S3-2).
 # No oxy-app dependency (decompose R1, 2026-11-23): the platform runtime comes
 # from the crates that hold it, and oxy-app never depends on this crate.
-oxy-app-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam
+oxy-surface-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam
 oxy-notifications = { workspace = true }  # the anomaly platform notice (domain S2)
 oxy-server-authz = { workspace = true }
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half

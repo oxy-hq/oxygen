@@ -10,9 +10,9 @@
 
 use axum::http::HeaderMap;
 use axum::response::Response;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::gate::GateUser;
 use oxy_host_dispatch::custom_app_env_request::{env_request_error_response, request_environment};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tracing::warn;
 use uuid::Uuid;

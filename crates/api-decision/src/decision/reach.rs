@@ -33,9 +33,9 @@ use std::collections::BTreeSet;
 use async_trait::async_trait;
 use entity::{apps, decision_runs};
 use oxy_airlayer_compat::BoundView;
-use oxy_app_core::operating_graph::reach::Reach;
 use oxy_authz::Principal;
 use oxy_decision::spec::EntitiesSpec;
+use oxy_surface_core::operating_graph::reach::Reach;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::Value;
 use uuid::Uuid;
@@ -122,14 +122,14 @@ pub trait EntityPlaces: Send + Sync {
 
     /// The custom-app domain's answers reach also needs: who may publish or open an app,
     /// a viewer's standing.
-    fn apps(&self) -> &dyn oxy_app_core::decision_ports::DecisionApps;
+    fn apps(&self) -> &dyn oxy_surface_core::decision_ports::DecisionApps;
 }
 
 /// The production [`EntityPlaces`]: the run's compiled definition and the semantic model the
 /// entity lister reads ([`load_layer`]) for the binding, the run row for its entities.
 pub struct SemanticEntityPlaces {
     pub db: DatabaseConnection,
-    pub ports: oxy_app_core::decision_ports::DecisionPorts,
+    pub ports: oxy_surface_core::decision_ports::DecisionPorts,
 }
 
 #[async_trait]
@@ -154,7 +154,7 @@ impl EntityPlaces for SemanticEntityPlaces {
             .ok_or_else(|| "the run's entities are not pinned yet".to_string())
     }
 
-    fn apps(&self) -> &dyn oxy_app_core::decision_ports::DecisionApps {
+    fn apps(&self) -> &dyn oxy_surface_core::decision_ports::DecisionApps {
         self.ports.apps.as_ref()
     }
 }
@@ -174,7 +174,7 @@ pub async fn entity_scope(
 /// `user`'s reach on the app `run` ran. `Err` only when the app cannot be looked up; the
 /// reach itself fails closed to nowhere ([`reach_for_viewer`]).
 async fn caller_reach(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     org_id: Uuid,
     user: &impl Principal,
@@ -208,7 +208,7 @@ pub(super) async fn scope_for(
     let Some(system) = places.system_of(run).await? else {
         return Ok(EntityScope::Unbound);
     };
-    let keys = oxy_app_core::operating_graph::binding::external_ids_for_locations(
+    let keys = oxy_surface_core::operating_graph::binding::external_ids_for_locations(
         db,
         org_id,
         &system,
@@ -478,13 +478,13 @@ pub fn scope_backtest(backtest: &mut Option<Value>, scope: &EntityScope) {
 /// The same composition as `oxy-api-custom-apps`' `reach_of_viewer`, which a surface
 /// cannot depend on.
 pub(crate) async fn reach_for_viewer(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     org_id: Uuid,
     user: &impl Principal,
     (project_id, app_id): (Uuid, Option<Uuid>),
 ) -> Reach {
-    use oxy_app_core::operating_graph::reach::{Caller, held_by, reach_of};
+    use oxy_surface_core::operating_graph::reach::{Caller, held_by, reach_of};
     let viewer = oxy_server_authz::Caller::from_user(user);
     let (standing, held) = tokio::join!(
         apps.viewer_standing(db, org_id, viewer.as_contract(), project_id, app_id),

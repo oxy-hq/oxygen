@@ -209,14 +209,14 @@ fn bad_request(message: &str) -> Response {
 
 /// A database failure. One that is the connection itself answers what the
 /// routes answered when they opened their own connection per request
-/// (`oxy_app_core::admin_db::connect`): `503 db_unavailable`. Through the
+/// (`oxy_surface_core::admin_db::connect`): `503 db_unavailable`. Through the
 /// airway driver port (depth agentic-4 B4) the connection is the process's
 /// pool, so its failure arrives here as a `DbErr` instead; anything else is the
 /// table that could not be read, `500 db_error`, as before.
 fn db_failure(e: DbErr) -> Response {
     if matches!(e, DbErr::Conn(_) | DbErr::ConnectionAcquire(_)) {
         tracing::error!(%e, "airway leases: DB connect failed");
-        return oxy_app_core::admin_db::error_body(
+        return oxy_surface_core::admin_db::error_body(
             StatusCode::SERVICE_UNAVAILABLE,
             "db_unavailable",
             Some("Database connection failed".into()),

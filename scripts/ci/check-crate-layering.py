@@ -330,7 +330,7 @@ _LAYERS = {
     "airlayer_owner": frozenset({"oxy-airlayer-compat"}),
     "workspace_runtime": frozenset({"oxy-workspace-runtime"}),
     "config_adapter": frozenset({"oxy"}),
-    "domain_cores": frozenset({"oxy-tenancy", "oxy-app-core", "agentic-analytics"}),
+    "domain_cores": frozenset({"oxy-tenancy", "oxy-surface-core", "agentic-analytics"}),
 }
 
 

@@ -10,8 +10,8 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::audit;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit;
 use sea_orm::{DatabaseConnection, DbErr};
 use tracing::{info, instrument, warn};
 use uuid::Uuid;
@@ -21,12 +21,12 @@ use super::json_error;
 use oxy_server_authz::role_guards::{OrgAdmin, OrgMemberStrict};
 
 // The writes — standing, target validation, `assign`, enrolment's roster and
-// `remove` — live in `oxy_app_core::operating_graph::assignments`, which
+// `remove` — live in `oxy_surface_core::operating_graph::assignments`, which
 // `oxy-api-frontline`'s enrolment shares. Re-exported so these handlers and
 // the call sites in this crate keep their paths.
-pub(crate) use oxy_app_core::operating_graph::assignments::*;
+pub(crate) use oxy_surface_core::operating_graph::assignments::*;
 
-pub(crate) use oxy_app_core::operating_graph::readers::{by_user, rows};
+pub(crate) use oxy_surface_core::operating_graph::readers::{by_user, rows};
 
 async fn hydrate_one(
     db: &DatabaseConnection,
@@ -77,7 +77,7 @@ pub async fn list(
 #[instrument(skip_all, fields(org = %org_id, user = %req.user_id))]
 pub async fn create(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(org_id): Path<Uuid>,
     Json(req): Json<CreateAssignment>,
 ) -> Response {
@@ -109,7 +109,7 @@ pub async fn create(
 #[instrument(skip_all, fields(org = %org_id, assignment = %id))]
 pub async fn delete(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id)): Path<(Uuid, Uuid)>,
 ) -> Response {
     let Ok(db) = establish_connection().await else {

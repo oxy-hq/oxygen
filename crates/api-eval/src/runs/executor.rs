@@ -17,12 +17,12 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::FutureExt;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::artifacts::{ArtifactError, EvalTest};
 use oxy_config::test_config::TestFileConfig;
 use oxy_exec_types::exec_runtime::writer::EventHandler;
 use oxy_exec_types::exec_types::Event;
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -241,7 +241,7 @@ mod tests {
                         dispatcher: crate::no_compiles::factory(),
                         monitoring: crate::no_monitoring::adapters(),
                         revisions: oxy_compile_runtime::compiled_revisions(),
-                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        pool_ceiling: oxy_surface_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
                         workspace_opener: crate::workspace_ports::workspace_opener(),

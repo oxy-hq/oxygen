@@ -21,8 +21,8 @@
 use axum::Json;
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::operating_graph::reach::Reach;
 use oxy_custom_apps::gate::CustomAppContext;
+use oxy_surface_core::operating_graph::reach::Reach;
 use serde::Serialize;
 
 use crate::ports::{CustomAppBoundaries, CustomAppBoundary};
@@ -137,7 +137,7 @@ pub async fn reach_of_viewer(
     project_id: Uuid,
     app_id: Option<Uuid>,
 ) -> Reach {
-    use oxy_app_core::operating_graph::reach::{Caller, held_by, reach_of};
+    use oxy_surface_core::operating_graph::reach::{Caller, held_by, reach_of};
     let (standing, held) = tokio::join!(
         oxy_custom_apps::reach::viewer_standing(reads, org_id, viewer, project_id, app_id),
         held_by(reads.db, org_id, viewer.user_id),

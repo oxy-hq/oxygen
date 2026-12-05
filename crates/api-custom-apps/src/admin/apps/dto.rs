@@ -306,7 +306,7 @@ pub(super) fn staging_url_for(
         return None;
     }
     oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for(
-        &oxy_app_core::custom_app_environment::AppEnvironment::Staging,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
         org_slug,
         app_slug,
     )

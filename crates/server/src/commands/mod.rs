@@ -62,7 +62,7 @@ pub async fn run(command: ServerCommand, seams: SurfaceSeams) -> oxy_cli_shim::R
     // `start`, a queued run on `worker`), so each installs the platform work an
     // app's approved actions call (`app_platform_seam`). Without it those host
     // ops refuse, saying so.
-    oxy_app_core::app_platform_seam::install(std::sync::Arc::new(
+    oxy_surface_core::app_platform_seam::install(std::sync::Arc::new(
         crate::app_platform::ServerAppPlatform,
     ));
     match command {

@@ -8,8 +8,8 @@
 //! nothing else inserts a `PreaggCacheCtx` for them: this is where the cache
 //! comes from.
 
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::sub_states::SemanticCaches;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::sub_states::SemanticCaches;
 
 use crate::events::execution::SlackRunHost;
 

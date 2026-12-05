@@ -20,15 +20,15 @@
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use entity::api_token_usage_daily as usage_daily;
 use entity::prelude::ApiTokenUsageDaily;
-use oxy_app_core::audit::{self, TOKEN_ID_KEY};
 use oxy_authn::extractor::SessionAction;
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::audit::{self, TOKEN_ID_KEY};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use oxy_app_core::audit::AuditEventDto;
+use oxy_surface_core::audit::AuditEventDto;
 
 const DEFAULT_LIMIT: u64 = 100;
 const MAX_LIMIT: u64 = 500;

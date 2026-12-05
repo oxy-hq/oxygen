@@ -49,7 +49,7 @@ async fn every_production_writer_refuses_a_build_staging_never_served() {
     crate::app_environments::set_pointer(
         &agent.t.db,
         agent.app.id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Staging,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
         Some(unstaged),
     )
     .await;
@@ -90,7 +90,7 @@ async fn the_move_asks_again_under_the_app_row_lock() {
         crate::app_environments::set_pointer(
             &txn,
             agent.app.id,
-            &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+            &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
             None,
         )
         .await;

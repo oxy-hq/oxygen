@@ -89,7 +89,7 @@ pub(super) fn put(
 
 #[cfg(test)]
 mod tests {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     use super::*;
 

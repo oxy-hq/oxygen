@@ -31,13 +31,13 @@ use std::collections::{HashMap, HashSet};
 use entity::prelude::Users;
 use entity::{api_tokens, oidc_issuers, users};
 use jsonwebtoken::jwk::{AlgorithmParameters, JwkSet};
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_authn::github_oidc::GITHUB_OIDC_ISSUER;
 use oxy_authn::token::access::Invalid;
 use oxy_authn::token::oidc_issuer::{self, CreateError, IssuerKeys, NewIssuer};
 use oxy_authn::token::{ci, issuer_trust_policy};
 use oxy_authn::workload_identity::{keys, normalized_issuer};
 use oxy_http::public_only;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
 };

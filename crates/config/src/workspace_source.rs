@@ -3,7 +3,7 @@
 //!
 //! `oxy` implements every trait here for its `WorkspaceManager<S>`; the
 //! consumers below `oxy` (`oxy-workspace-runtime`, `oxy-world-model`,
-//! `oxy-app-core`) take the **narrowest** trait they need, as `&dyn` or
+//! `oxy-surface-core`) take the **narrowest** trait they need, as `&dyn` or
 //! `Arc<dyn>`. The traits are split by what a caller reads:
 //!
 //! | Trait | Reads |

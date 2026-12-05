@@ -35,10 +35,10 @@ use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use chrono::{DateTime, Utc};
 use entity::{app_builds, app_environments, apps};
-use oxy_app_core::audit::{self, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_app_core::semantic_pin_seam::SemanticPinner;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::audit::{self, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::semantic_pin_seam::SemanticPinner;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QuerySelect, TransactionTrait,

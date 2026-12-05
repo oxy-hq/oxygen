@@ -485,7 +485,7 @@ fn health_settings_from_config(
 ///   *every* workspace at startup, so collapsing it into "disabled" would switch
 ///   off healthy tenants on one bad read and leave no trace.
 ///
-/// Mirrors `oxy-app-core`'s `resolve_workspace_config_typed` handling of the
+/// Mirrors `oxy-surface-core`'s `resolve_workspace_config_typed` handling of the
 /// same three cases.
 fn health_reconcile_target(
     read: Result<Option<Value>, sea_orm::DbErr>,

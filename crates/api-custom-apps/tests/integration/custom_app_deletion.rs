@@ -23,12 +23,12 @@ use oxy_api_custom_apps::admin::apps::handlers::{batch_delete_apps, delete_app};
 use oxy_api_custom_apps::custom_apps_usage_purge::{
     USAGE_PURGE_KIND, UsagePurgeTask, attempt, run,
 };
-use oxy_app_core::agent_refusal::RefuseSandboxAgent;
-use oxy_app_core::audit::RequestActor;
 use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::usage_airhouse::{KIND_VIEW, UsageFact, UsageSink};
 use oxy_custom_apps::usage_fixtures::FakeAirhouse;
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,

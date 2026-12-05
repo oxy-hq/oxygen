@@ -42,7 +42,7 @@ impl WorkspaceMetricExecutorsAdapter {
         Arc::new(Self {
             compile,
             ports: ConnectPorts {
-                ceiling: oxy_app_core::config::BootConfig::current()
+                ceiling: oxy_surface_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),
                 local_duckdb,

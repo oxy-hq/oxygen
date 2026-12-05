@@ -14,7 +14,6 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use chrono::{Duration, Utc};
 use entity::{api_tokens, app_admins, apps, users};
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::token::credential::source;
 use oxy_authn::token::personal::{self, NewToken};
 use oxy_authn::token::sandbox::{self, GrantedApp, NewSandboxToken};
@@ -24,6 +23,7 @@ use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{PlatformRole, RoleCeiling, TokenGrant};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection};
 use sea_orm::{EntityTrait, QueryFilter};
 use serde_json::{Value, json};
@@ -201,7 +201,7 @@ async fn guest_row(t: &Tenant) -> users::Model {
 
 /// A browser session for `user`, as the `Cookie` header carries it.
 pub(crate) async fn session_of(user: users::Model) -> String {
-    let jwt = oxy_app_core::session::create_auth_token(
+    let jwt = oxy_surface_core::session::create_auth_token(
         &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
@@ -319,7 +319,7 @@ pub(crate) async fn revoke(db: &DatabaseConnection, token_id: Uuid, by: Uuid, re
 async fn session_user(cookie: &str) -> Uuid {
     let mut headers = HeaderMap::new();
     headers.insert(header::COOKIE, cookie.parse().expect("a cookie header"));
-    let sub = oxy_app_core::session::session_cookie_user_id(
+    let sub = oxy_surface_core::session::session_cookie_user_id(
         &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),

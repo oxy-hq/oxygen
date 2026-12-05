@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Request};
 use axum::response::Response;
 use oxy_api_custom_apps::serve::function_relay::FunctionRelay;
-use oxy_app_core::pods::role_manifest::current_process_role;
+use oxy_surface_core::pods::role_manifest::current_process_role;
 
 use crate::ide_proxy::{self, ForwardReason};
 

@@ -11,8 +11,8 @@
 
 use std::sync::Arc;
 
-use oxy_app_core::decision_seam::{DecisionHostError, OpenDecisionModule};
-use oxy_app_core::operating_graph::reach::{Caller, reach_of};
+use oxy_surface_core::decision_seam::{DecisionHostError, OpenDecisionModule};
+use oxy_surface_core::operating_graph::reach::{Caller, reach_of};
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 

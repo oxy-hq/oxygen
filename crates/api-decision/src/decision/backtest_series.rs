@@ -81,7 +81,7 @@ pub fn windows(span: &DecisionWindow, every: &str) -> Result<Vec<DecisionWindow>
 /// window refused (outside the history, longer than the horizon) refuses the series with
 /// nothing queued: every window is checked before the first is queued (review F15).
 pub async fn start(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     base: StartRequest,
     span: &DecisionWindow,

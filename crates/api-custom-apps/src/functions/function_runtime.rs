@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use oxy_app_core::function_seam::{
+use oxy_surface_core::function_seam::{
     FunctionQueryExecutor, FunctionRequest, FunctionResponse, FunctionRuntime,
 };
 
@@ -73,7 +73,7 @@ impl FunctionRuntime for Runtime {
 pub fn decision_host(
     executor: Arc<dyn FunctionQueryExecutor>,
     usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-) -> Option<Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>> {
+) -> Option<Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>> {
     #[cfg(feature = "custom-app-functions")]
     {
         Some(Arc::new(

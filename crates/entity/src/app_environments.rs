@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// `custom_apps_environments::record_move`, in the transaction that holds the
 /// app's row. A sandbox's row is created and deleted by
 /// `custom_apps_sandboxes`; `record_move` only moves its pointer.
-/// Naming rules: `oxy_app_core::custom_app_environment`.
+/// Naming rules: `oxy_surface_core::custom_app_environment`.
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize)]
 #[sea_orm(table_name = "app_environments")]

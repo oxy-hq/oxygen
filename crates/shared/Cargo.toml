@@ -39,7 +39,7 @@ once_cell = { workspace = true }
 colored = { workspace = true }
 terminal-light = { workspace = true }
 home = { workspace = true }
-# `ttl_lru`: the bounded, TTL'd cache (moved down from oxy-app-core).
+# `ttl_lru`: the bounded, TTL'd cache (moved down from oxy-surface-core).
 lru = { workspace = true }
 
 # HTTP/API (vocabulary only: StatusCode, HeaderMap, HeaderName). The outbound

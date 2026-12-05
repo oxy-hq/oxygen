@@ -1,7 +1,7 @@
 //! What a decision module answers that the engine refuses: wrong lengths,
 //! `NaN`, non-numbers, an oversized buffer, and the row a throw names.
 
-use oxy_app_core::decision_seam::DecisionCallError;
+use oxy_surface_core::decision_seam::DecisionCallError;
 
 use super::tests::{batch, open};
 

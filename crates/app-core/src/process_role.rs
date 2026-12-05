@@ -6,7 +6,7 @@
 //! The role manifest (`oxy_app::server::role_manifest`) re-exports all of this;
 //! it owns route classification, this owns reading the role from the
 //! environment. The cell itself, its getter and the role predicates live in
-//! the kernel (`oxy_shared::fleet_role`), so a crate below `oxy-app-core` can
+//! the kernel (`oxy_shared::fleet_role`), so a crate below `oxy-surface-core` can
 //! ask which pod it is; they are re-exported here at their old paths.
 
 pub use oxy_shared::fleet_role::{Role, current_process_role, role_owns_workspace_files};

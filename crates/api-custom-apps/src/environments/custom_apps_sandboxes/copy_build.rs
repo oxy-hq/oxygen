@@ -18,7 +18,7 @@
 //! token that forks its own sandbox marks nothing.
 
 use entity::{app_builds, app_environments, apps};
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

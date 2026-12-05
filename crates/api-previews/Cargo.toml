@@ -12,7 +12,7 @@ edition.workspace = true
 # The previews' rows (registry, DDL, namespace, sources, pin, the run queue),
 # below oxy-app since 2026-11-22.
 oxy-previews = { workspace = true }
-oxy-app-core = { workspace = true }     # AppState, default_branch, the role manifest, the seams
+oxy-surface-core = { workspace = true }     # AppState, default_branch, the role manifest, the seams
 oxy-platform = { workspace = true }  # database client
 oxy-authn = { workspace = true }
 oxy-server-authz = { workspace = true } # staff::scope, the compile console's grant fences, role guards
@@ -102,7 +102,7 @@ oxy-airlayer-compat = { workspace = true }
 migration = { workspace = true }
 oxy-cameras = { workspace = true }
 serial_test = { workspace = true }
-oxy-app-core = { workspace = true, features = ["test-fixtures"] }
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 oxy-test-utils = { workspace = true }
 oxy-oltp = { workspace = true }
 url = { workspace = true }

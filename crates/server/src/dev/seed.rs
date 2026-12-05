@@ -15,8 +15,8 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 
-use oxy_app_core::seams::ExampleAppsSeam;
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::seams::ExampleAppsSeam;
 use uuid::Uuid;
 
 pub use oxy_commands::dev::seed::{

@@ -26,7 +26,7 @@
 //! `staging_agent_ask_fixture`.
 //!
 //! The environment guard's allowance (only the ask routes, staging only) is
-//! unit-tested beside it in `oxy-app-core`.
+//! unit-tested beside it in `oxy-surface-core`.
 
 use std::sync::Arc;
 

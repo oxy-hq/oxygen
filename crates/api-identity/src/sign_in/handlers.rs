@@ -11,13 +11,13 @@ use oxy_authn::session_key::{self, Purpose};
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use uuid::Uuid;
 
-use oxy_app_core::sub_states::ServeProfile;
 use oxy_observability::ObservabilityHandle;
 use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
+use oxy_surface_core::sub_states::ServeProfile;
 
-use oxy_app_core::session::{AuthResponse, login_response, validate_return_to_url};
 use oxy_host_dispatch::link_base::extract_base_url_from_headers;
 use oxy_shared::session_cookie::Claims;
+use oxy_surface_core::session::{AuthResponse, login_response, validate_return_to_url};
 
 use super::dto::*;
 use super::ops::*;

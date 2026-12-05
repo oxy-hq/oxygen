@@ -29,13 +29,13 @@
 
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
-use oxy_app_core::audit::TxnAuditSink;
 use oxy_authn::github_oidc::{ClaimReject, OidcError, jti};
 use oxy_authn::token::issuer_trust_mint::{self, IssuerMint};
 use oxy_authn::token::issuer_trust_policy::{self, IssuerCandidate};
 use oxy_authn::token::oidc_issuer::{self, IssuerKeys};
 use oxy_authn::workload_identity::verify::LEEWAY_SECONDS;
 use oxy_authn::workload_identity::{self, Pick, VerifiedToken, keys};
+use oxy_surface_core::audit::TxnAuditSink;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde_json::{Value, json};
 

@@ -21,10 +21,10 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use entity::prelude::Apps;
-use oxy_app_core::audit::{self, RequestActor};
 use oxy_oltp::schema::app_writer_name;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::audit::{self, RequestActor};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -113,7 +113,7 @@ pub fn routes() -> axum::Router<crate::CustomAppsState> {
 }
 
 pub async fn resync(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
     actor: RequestActor,
     Path(id): Path<Uuid>,
@@ -177,7 +177,7 @@ pub struct IntervalSet {
 /// Not gated on `oltp_changes`: staff set it before turning the flag on, so
 /// the org's first pass is already paced.
 pub async fn set_interval(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
     actor: RequestActor,
     Path(id): Path<Uuid>,
@@ -239,7 +239,7 @@ pub struct SyncQueued {
 /// interval. `409` while `oltp_changes` is off for the org, since a pass
 /// would relay nothing.
 pub async fn sync(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
     actor: RequestActor,
     Path(id): Path<Uuid>,

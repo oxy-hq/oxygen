@@ -131,10 +131,10 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{get, patch, post};
-use oxy_app_core::seams::{NotificationsSeam, TaskSeam};
-use oxy_app_core::sub_states::SemanticCaches;
 use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::seams::{NotificationsSeam, TaskSeam};
+use oxy_surface_core::sub_states::SemanticCaches;
 
 /// The notification routes, relative to the `/api` root — moved out of
 /// `oxy-app`'s `build_global_routes` with their paths unchanged.
@@ -418,7 +418,7 @@ mod surface_tests {
     #[test]
     fn task_kinds_are_the_ones_oxy_app_requires() {
         let kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
-        assert_eq!(kinds, oxy_app_core::seams::NOTIFICATION_TASK_KINDS);
+        assert_eq!(kinds, oxy_surface_core::seams::NOTIFICATION_TASK_KINDS);
     }
 
     /// What the staff console's app test lists: moved here from

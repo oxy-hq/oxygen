@@ -278,7 +278,7 @@ HEADER = """\
      `crates/guards/tests/integration/env_reads/` fails when this file is stale. -->
 
 One table, three kinds of variable, and the rule that keeps the table from growing
-back into the code: **a new `OXY_*` read goes through `oxy_app_core::config`**
+back into the code: **a new `OXY_*` read goes through `oxy_surface_core::config`**
 (`crates/app-core/src/config/`), the one struct parsed at boot, with its default and
 its validation in one place. A read anywhere else fails the guard unless it is in the
 backlog (`env_reads/allowed.rs`), which shrinks and never grows.

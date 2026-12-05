@@ -30,8 +30,8 @@ mod seed_platform_grants;
 mod seed_threads;
 
 use clap::Parser;
-use oxy_app_core::seams::{DemoSeedFacts, ExampleAppsSeam};
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::seams::{DemoSeedFacts, ExampleAppsSeam};
 
 pub use seed::{SeedOptions, clear_demo, seed_demo, seed_demo_with, seeded_persona_emails};
 pub use seed_compile::CompileSeeded;

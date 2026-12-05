@@ -23,10 +23,10 @@ use chrono::{DateTime, Duration, Utc};
 use entity::prelude::Users;
 use entity::users::{self, UserStatus};
 use jsonwebtoken::{Validation, decode};
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::session_key::{self, Purpose};
 use oxy_authn::token::browser_session;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Serialize;
 use uuid::Uuid;
@@ -34,8 +34,8 @@ use uuid::Uuid;
 use super::cookie::SessionCookie;
 use super::error::MobileAuthError;
 use super::frontline;
-use oxy_app_core::session::{SESSION_TTL_SECS, create_auth_token_with_ttl};
 use oxy_shared::session_cookie::Claims;
+use oxy_surface_core::session::{SESSION_TTL_SECS, create_auth_token_with_ttl};
 
 /// The window a mobile sign-in gets: a browser login's thirty days.
 pub(super) const LOGIN_WINDOW_SECS: i64 = SESSION_TTL_SECS;

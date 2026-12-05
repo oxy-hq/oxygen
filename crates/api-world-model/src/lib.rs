@@ -72,8 +72,8 @@ pub mod video;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::seams::BackgroundSeam;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::seams::BackgroundSeam;
 
 pub use runtime_pool::{Executors, ScanInputs, Sql};
 pub use state::WorldModelState;
@@ -340,7 +340,7 @@ mod tests {
     /// The surface state over the real workspace ports, built as `oxy-server`'s
     /// mount builds it from a bare router state (domain S1-6c: no `AppState`).
     fn test_state() -> WorldModelState {
-        use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
+        use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
         use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};
         let compile_host = oxy_compile_runtime::reconcile::enqueue::compile_host();
         let local_duckdb = crate::workspace_ports::local_duckdb();
@@ -356,7 +356,7 @@ mod tests {
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    pool_ceiling: oxy_surface_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -414,7 +414,7 @@ mod tests {
     /// `role_manifest_tests` held, which would now pass on the default.)
     #[test]
     fn the_camera_and_weather_routes_are_declared_fleet_ok() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let declared = workspace_route_roles();
         for path in [
             "/world-model/cameras",
@@ -451,7 +451,7 @@ mod tests {
     /// the classifier matches the live URI against it rather than the default.
     #[test]
     fn the_toast_webhook_is_declared_fleet_ok() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let declared = public_route_roles();
         let found: Vec<_> = declared
             .iter()

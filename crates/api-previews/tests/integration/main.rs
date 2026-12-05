@@ -50,7 +50,7 @@ pub(crate) fn harness_run_resolver(
                     ),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    pool_ceiling: oxy_surface_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -141,7 +141,7 @@ fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
             dispatcher: std::sync::Arc::new(compile_dispatcher::OxyCompileDispatcherFactory),
             monitoring: no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),
-            pool_ceiling: oxy_app_core::config::BootConfig::current()
+            pool_ceiling: oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
             workspace_opener: workspace_ports::workspace_opener(),
@@ -157,7 +157,7 @@ fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
 #[path = "../../../server/src/ide_forwarder.rs"]
 mod ide_forwarder;
 /// The relay `ide_forwarder` calls, `oxy-server`'s since domain S2-j (it was
-/// `oxy_app_core::pods::ide_proxy`), included beside it so the forwarder
+/// `oxy_surface_core::pods::ide_proxy`), included beside it so the forwarder
 /// relays exactly as production's does.
 #[path = "../../../server/src/ide_proxy.rs"]
 mod ide_proxy;

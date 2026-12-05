@@ -1,10 +1,10 @@
 //! What the Airhouse connection pool reads about its deployment: the type,
 //! its default and the ceiling value the pool takes.
 //!
-//! In the kernel since depth E10 (it was `oxy_app_core::config::airhouse_pool`),
+//! In the kernel since depth E10 (it was `oxy_surface_core::config::airhouse_pool`),
 //! so that `oxy-workspace-runtime`'s pool can take the ceiling as a required
-//! value without naming `oxy-app-core`. The PARSE stays in
-//! `oxy_app_core::config::airhouse_pool`: every `OXY_*` read is that central
+//! value without naming `oxy-surface-core`. The PARSE stays in
+//! `oxy_surface_core::config::airhouse_pool`: every `OXY_*` read is that central
 //! module's (`crates/guards/tests/integration/env_reads/`).
 
 /// The pool's process-wide connection ceiling.

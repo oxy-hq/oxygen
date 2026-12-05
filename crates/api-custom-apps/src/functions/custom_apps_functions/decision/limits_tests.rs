@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use oxy_app_core::decision_seam::DecisionCallError;
+use oxy_surface_core::decision_seam::DecisionCallError;
 
 use super::IsolateOpts;
 use super::tests::{batch, column, open, open_with};

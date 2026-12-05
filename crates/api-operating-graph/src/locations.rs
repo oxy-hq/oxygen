@@ -6,8 +6,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use entity::{location_external_ids as ext, locations};
-use oxy_app_core::audit;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait, QueryFilter,
     Set,
@@ -56,7 +56,7 @@ impl LocationError {
     }
 }
 
-pub(crate) use oxy_app_core::operating_graph::readers::{location_rows, to_row};
+pub(crate) use oxy_surface_core::operating_graph::readers::{location_rows, to_row};
 
 pub async fn one_row(
     db: &DatabaseConnection,
@@ -322,7 +322,7 @@ pub async fn list_locations(
 #[instrument(skip_all, fields(org = %org_id, location = %id))]
 pub async fn patch_location(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id)): Path<(Uuid, Uuid)>,
     Json(patch): Json<UpdateLocation>,
 ) -> Response {
@@ -350,7 +350,7 @@ pub async fn patch_location(
 #[instrument(skip_all, fields(org = %org_id, location = %id, system = %system))]
 pub async fn put_external_id(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id, system)): Path<(Uuid, Uuid, String)>,
     Json(body): Json<SetExternalId>,
 ) -> Response {
@@ -381,7 +381,7 @@ pub async fn put_external_id(
 #[instrument(skip_all, fields(org = %org_id, location = %id, system = %system))]
 pub async fn delete_external_id(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id, system)): Path<(Uuid, Uuid, String)>,
 ) -> Response {
     let Ok(db) = establish_connection().await else {

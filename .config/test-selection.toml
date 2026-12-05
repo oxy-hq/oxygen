@@ -21,7 +21,7 @@ always-test = [
   "entity",                  # typed_column_guard walks crates/; schema_guard reads crates/migration
   "oxy-workspace-runtime",   # data_placement and migration_rollback_safety walk every migrator; rollout_gates reads crates/server/src
   "oxy-guards",              # authz_boundaries, no_dropped_partner_tables, shared_db_registry, …: it depends on nothing it scans
-  "oxy-app-core",            # audit::call_sites_guard walks crates/
+  "oxy-surface-core",            # audit::call_sites_guard walks crates/
   "oxy-custom-apps",         # usage_reads walks crates/
   "oxy-migration-tolerance", # walks crates/ for migrators
   "oxy-airlayer-compat",     # one_door_guard + the "airlayer in one crate" manifest walk
@@ -60,7 +60,7 @@ mark-changed = ["oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-route-c
 post-rule = "skip-rules"
 
 # oxy-route-catalog's build script reads every api-* crate's routes (it depends
-# normally only on oxy-app-core, so nothing else marks it), and
+# normally only on oxy-surface-core, so nothing else marks it), and
 # oxy-api-previews' `airhouse_duckdb` scan walks every api-* crate's `src`
 # (since decompose DEL, from oxy-workspace-runtime until depth E4; it depends on
 # none of the others).

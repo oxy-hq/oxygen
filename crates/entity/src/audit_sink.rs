@@ -6,7 +6,7 @@
 //! also bound to the caller's connection, so a row commits or rolls back with
 //! the change it records.
 //!
-//! The one production implementation is `oxy_app_core::audit::TxnAuditSink`.
+//! The one production implementation is `oxy_surface_core::audit::TxnAuditSink`.
 //! A writer takes `&dyn AuditSink` as an argument, never an optional or
 //! process-wide one, so a write with no sink does not compile.
 
@@ -18,7 +18,7 @@ use sea_orm::prelude::Uuid;
 use serde_json::Value;
 
 /// The `target_type` every token lifecycle event carries. One definition: the
-/// writers set it and `oxy_app_core::audit::events_for_token` reads by it.
+/// writers set it and `oxy_surface_core::audit::events_for_token` reads by it.
 pub const TOKEN_TARGET_TYPE: &str = "api_token";
 
 /// One audit row, as a domain states it. The field names are the
@@ -57,7 +57,7 @@ pub trait AuditSink: Send + Sync {
     /// Writes `row` for a caller whose change has already happened and must not
     /// fail on its audit row (a custom-app secret write): a failed write is
     /// logged at `error`, naming the action, and returns `()`. `error`, so a
-    /// dropped audit row opens a Sentry issue, as `oxy_app_core::audit::
+    /// dropped audit row opens a Sentry issue, as `oxy_surface_core::audit::
     /// record_best_effort` (which this replaces for those writes) always did.
     fn record_best_effort(&self, row: AuditRow) -> BestEffortFuture<'_> {
         let action = row.action;

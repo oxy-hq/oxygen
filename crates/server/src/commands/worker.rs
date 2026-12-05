@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::drivers::recovery::{StartupPass, spawn_recovery as spawn_run_drivers};
 use crate::worker_runtime::WorkerRuntime;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// Arguments for the `oxy worker` command.
 #[derive(Parser, Debug, Clone)]
@@ -100,7 +100,7 @@ pub struct WorkerSeams {
     pub notifications: Option<crate::router::NotificationsSeam>,
     /// `ctx.math`'s starts and reads (`SurfaceSeams::decision_runs`), installed
     /// process-wide for the functions this worker runs.
-    pub decision_runs: Option<std::sync::Arc<dyn oxy_app_core::function_seam::DecisionRuns>>,
+    pub decision_runs: Option<std::sync::Arc<dyn oxy_surface_core::function_seam::DecisionRuns>>,
 }
 
 impl WorkerSeams {
@@ -112,7 +112,7 @@ impl WorkerSeams {
         crate::router::require_task_kinds(&self.tasks).map_err(OxyError::RuntimeError)?;
         crate::router::install_global_ticks(&self.global_ticks);
         // `ctx.math`'s starts and reads, for the functions this worker runs.
-        oxy_app_core::seams::install_decision_runs(self.decision_runs.take());
+        oxy_surface_core::seams::install_decision_runs(self.decision_runs.take());
         crate::router::require_notifications(self.notifications.as_ref())
             .map_err(OxyError::RuntimeError)?;
         // Nothing else on a split fleet runs these, so a worker without them is a

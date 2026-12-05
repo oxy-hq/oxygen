@@ -4,11 +4,11 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use oxy_decision::frame::BatchShape;
 use oxy_decision::module::{BusinessLogicBatch, History};
 use oxy_decision::{Module, PolicyBatch};
 use oxy_decision_wire::wire::RowKeys;
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use serde_json::Value;
 
 use super::super::codec::{self, Contract};

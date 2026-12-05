@@ -1,4 +1,4 @@
-//! Route roles: `oxy-app-core`'s `pods::role_manifest` since 2026-11-22
+//! Route roles: `oxy-surface-core`'s `pods::role_manifest` since 2026-11-22
 //! (decompose G3), re-exported here so the router, the prelude, `host` and the
 //! `tests/routing` cases keep this path.
 //!
@@ -6,14 +6,14 @@
 //! declarations back, so it lives beside the router, and so do the tests that
 //! classify against it (`role_manifest_tests.rs`).
 
-pub use oxy_app_core::pods::role_manifest::*;
+pub use oxy_surface_core::pods::role_manifest::*;
 
 use oxy_route_catalog::{GeneratedRoute, RouteCatalog, RouteDescription};
 
 /// `route` as `GET /api/_catalog` describes it, labelled with the role
 /// [`classify`] gives it: the table this process enforces. The catalog crate
 /// takes the role from here instead of reading the registry itself, so it does
-/// not depend on `oxy-app-core`.
+/// not depend on `oxy-surface-core`.
 pub fn describe_route(catalog: &RouteCatalog, route: &'static GeneratedRoute) -> RouteDescription {
     catalog.describe(route, classify(route.method, route.path).as_str())
 }

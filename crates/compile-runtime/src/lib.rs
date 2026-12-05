@@ -50,13 +50,13 @@
 //!
 //! It is its own crate, not part of `oxy-compile`, because it needs `oxy` (the
 //! strict `Config` and the GitHub client), and `oxy` depends on `oxy-compile`:
-//! `internal-docs/domain-boundaries.md`, End state. It needed `oxy-app-core`
+//! `internal-docs/domain-boundaries.md`, End state. It needed `oxy-surface-core`
 //! too until depth stage C: the process role and the repository facts went
 //! down to `oxy-shared` and `entity`, the pin seam to `oxy-shared`, and the
 //! compiled-config reads come in through a port.
 
 /// The hybrid Postgres-first reader of the compile boundary: which revision a
-/// read is pinned to, and that revision's rows (oxy-app-core's until domain
+/// read is pinned to, and that revision's rows (oxy-surface-core's until domain
 /// S2-f2c, 2026-12-04). Its port is [`compiled_revisions`].
 pub mod compiled_reader;
 pub mod config_gate;
@@ -91,7 +91,7 @@ mod test_support {
 /// `RuntimeHost` hold it: [`compiled_reader`]'s `AppCoreRevisions` behind the
 /// `oxy_compile::CompiledRevisions` port (depth E10). The one production
 /// implementation, so a host wires this and nothing else. (Was
-/// `oxy_app_core::app_state::compiled_revisions` until domain S2-f2c.)
+/// `oxy_surface_core::app_state::compiled_revisions` until domain S2-f2c.)
 pub fn compiled_revisions() -> std::sync::Arc<dyn oxy_compile::CompiledRevisions> {
     std::sync::Arc::new(compiled_reader::AppCoreRevisions)
 }

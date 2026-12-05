@@ -95,7 +95,7 @@ impl AppRuntimeConfig {
         app: &entity::apps::Model,
         production_build: Option<Uuid>,
         org_slug: &str,
-        environment: &oxy_app_core::custom_app_environment::AppEnvironment,
+        environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
     ) -> Self {
         Self {
             app_id: app.id,

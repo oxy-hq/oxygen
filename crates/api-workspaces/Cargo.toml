@@ -16,7 +16,7 @@ oxy-workspace-request = { workspace = true }
 agentic-runtime = { workspace = true }  # cleanup_workspace_schedules (`schedules`)
 # No oxy-app: the guards, extractors and middlewares come from the crates
 # below it (R1, 2026-11-23).
-oxy-app-core = { workspace = true }      # AppState, the audit writer and RequestActor
+oxy-surface-core = { workspace = true }      # AppState, the audit writer and RequestActor
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The rename, role-override and lockdown doors (`enforce_for`), and the model.

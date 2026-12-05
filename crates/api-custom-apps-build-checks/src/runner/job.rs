@@ -20,7 +20,7 @@
 //! `window.__OXY_APP__.buildId`; `build_id` is the publish id a person reads.
 
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
 use serde::Serialize;
 use serde_json::Value;

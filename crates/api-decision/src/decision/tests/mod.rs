@@ -8,9 +8,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use oxy_decision::{Frame, parse};
 use oxy_decision_wire::wire::{AnswerBuilder, RowKeys, decode_batch};
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use serde_json::Value;
 
 use super::module::SharedSession;

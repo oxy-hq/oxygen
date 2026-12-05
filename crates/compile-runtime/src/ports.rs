@@ -56,15 +56,15 @@ pub(crate) async fn queue_preview_check(
 /// The compiled-config reads a post-promote reconcile makes: which revision a
 /// workspace serves, and that revision's merged `config.yml` and
 /// `reconcile.yml` rows. The reads themselves (the revision resolution and the
-/// merge the compile-time gate uses) live in `oxy-app-core`, which this crate
+/// merge the compile-time gate uses) live in `oxy-surface-core`, which this crate
 /// may not depend on, so the reconciles in [`crate::worker`] take this port.
 ///
 /// One production adapter, `oxy-workspace-runtime`'s
-/// `OxyCompiledConfigReader`, which delegates to `oxy-app-core` and is passed
+/// `OxyCompiledConfigReader`, which delegates to `oxy-surface-core` and is passed
 /// by the compile worker ([`crate::worker::CompileWorker::new`]) and by
 /// `oxy-server`'s periodic reconcile driver. It is a parameter, never an
 /// `Option` or a process global, so a caller that forgets it fails to compile.
-/// Each method has the same contract as the `oxy-app-core` function it is named
+/// Each method has the same contract as the `oxy-surface-core` function it is named
 /// after.
 #[async_trait]
 pub trait CompiledConfigReader: Send + Sync {

@@ -233,7 +233,7 @@ pub async fn issues_of(
     let live_build = crate::custom_apps_environments::pointer(
         db,
         app.id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
     )
     .await
     .map_err(|e| ScopeError::internal("environment lookup failed", e))?;

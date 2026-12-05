@@ -23,13 +23,13 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use entity::audit_events;
 use oxy_api_workspace_config::secrets;
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::WorkspaceRole;
 use oxy_authz::{AuthenticatedUser, Identity};
 use oxy_platform::secrets::secret_manager::{CreateSecretParams, SecretManagerService};
 use oxy_server_authz::role_guards::WorkspaceAdmin;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

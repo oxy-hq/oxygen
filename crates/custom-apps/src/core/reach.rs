@@ -4,7 +4,7 @@
 //! membership.
 //!
 //! The other half — the viewer's positions (`held_by`) and the rule
-//! (`reach_of`) — is `oxy_app_core::operating_graph::reach`. Until depth D5 one
+//! (`reach_of`) — is `oxy_surface_core::operating_graph::reach`. Until depth D5 one
 //! function here (`reach_for_viewer`) ran both; it named app-core, which this
 //! crate no longer depends on. Each surface now composes the two
 //! (`oxy_api_custom_apps::custom_apps_gates::reach_of_viewer`,

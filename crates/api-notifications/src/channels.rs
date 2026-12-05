@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use entity::{device_tokens, notification_sends, notifications, organizations, users};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_oltp::inbox::{self, InboxMessage};
 use oxy_slack_client::SlackClient;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -24,7 +24,7 @@ use super::platform::render;
 use super::settings::decide::Reason;
 use super::settings::model::DeviceSettings;
 use super::slack_dm::{SlackDm, SlackMessage};
-use oxy_app_core::emails::app_emailer::{AppEmailer, EmailSendInput};
+use oxy_surface_core::emails::app_emailer::{AppEmailer, EmailSendInput};
 
 /// How one channel went for one person. Reasons are fixed codes, stored as-is.
 #[derive(Debug, Clone, PartialEq, Eq)]

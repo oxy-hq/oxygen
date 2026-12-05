@@ -15,8 +15,8 @@
 use std::time::Duration;
 
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::calls::{CallErrorKind, callee_budget};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -141,7 +141,7 @@ pub(crate) async fn run_call(
         std::sync::Arc<dyn super::seam::FunctionQueryExecutor>,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     ),
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
 ) -> Result<QueuedReport, CallFailure> {
     let door = pipeline::Door::Queued {
         trigger: QueuedTrigger::Call,

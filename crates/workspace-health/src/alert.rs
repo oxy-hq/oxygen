@@ -516,7 +516,7 @@ mod tests {
     }
 
     /// What `admin_base_url` answers for `OXY_API_URL=https://app.oxygen-hq.com/api`
-    /// (that derivation is pinned in `oxy-app-core`'s `config` tests).
+    /// (that derivation is pinned in `oxy-surface-core`'s `config` tests).
     const BASE: Option<&str> = Some("https://app.oxygen-hq.com");
 
     #[test]

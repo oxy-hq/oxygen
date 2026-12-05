@@ -51,7 +51,7 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
 - `db.rs` is pure re-exports from runtime — no custom logic.
 - `sse.rs` is domain-agnostic — `UiEvent`, `squash_deltas`, `is_terminal` only.
 - `state.rs` re-exports `AgenticState` (defined in `agentic_runtime::agentic_state`, so
-  `oxy-app-core`'s `AppState` can hold it without depending on this crate or the pipeline) and
+  `oxy-surface-core`'s `AppState` can hold it without depending on this crate or the pipeline) and
   defines `AgenticRoutes { state, drivers }`, the routers' axum state.
 - `routes/run.rs` starts and resumes through `AnalyticsRuns` (`StartAnalytics`, `ResumeAnalytics`,
   `StartedRun::drive`) — no inline config/solver setup.

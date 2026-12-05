@@ -24,8 +24,8 @@ use crate::router::middlewares::local_context::local_context_middleware;
 use crate::router::middlewares::timeout::timeout_middleware;
 use crate::router::middlewares::token_grant_scope::token_grant_scope_middleware;
 use crate::router::middlewares::token_usage::token_usage_middleware;
-use oxy_app_core::agent_body::shape_for_agent;
 use oxy_shared::serve_mode::ServeMode;
+use oxy_surface_core::agent_body::shape_for_agent;
 use oxy_workspace_runtime::request::workspace_context::{
     workspace_access_middleware, workspace_middleware,
 };
@@ -34,7 +34,7 @@ use super::AppState;
 use super::global::build_global_routes;
 use super::role_router::{Decl, RoleRouter};
 use super::workspace::{build_external_workspace_routes, build_workspace_routes};
-use oxy_app_core::seams::SurfaceSeam;
+use oxy_surface_core::seams::SurfaceSeam;
 
 pub(super) fn build_protected_routes(
     app_state: AppState,

@@ -32,7 +32,7 @@ pub fn host_of(state: &crate::app_state::AppState) -> RuntimeHost {
         dispatcher: state.compile_dispatcher.clone(),
         monitoring: state.monitoring.clone(),
         revisions: state.compiled_revisions.clone(),
-        pool_ceiling: oxy_app_core::config::BootConfig::current()
+        pool_ceiling: oxy_surface_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
         workspace_opener: state.workspace_opener.clone(),

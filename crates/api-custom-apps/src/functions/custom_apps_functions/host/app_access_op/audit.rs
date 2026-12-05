@@ -3,11 +3,11 @@
 
 use chrono::Utc;
 use entity::apps;
-use oxy_app_core::app_platform_seam::PlatformActionError;
-use oxy_app_core::audit;
 use oxy_authn::token::usage::{self, UsageSample};
 use oxy_authz::Action;
 use oxy_authz::CredentialContext;
+use oxy_surface_core::app_platform_seam::PlatformActionError;
+use oxy_surface_core::audit;
 use serde_json::{Value, json};
 
 use super::super::{HostOp, ProjectFunctionHost};

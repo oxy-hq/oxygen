@@ -1,5 +1,5 @@
-use oxy_app_core::emails::app_emailer::RenderedEmail;
 use oxy_notifications::input::{self, NotifyInput};
+use oxy_surface_core::emails::app_emailer::RenderedEmail;
 use serde_json::json;
 use uuid::Uuid;
 

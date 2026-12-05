@@ -18,10 +18,10 @@ use axum::http::HeaderMap;
 use serde_json::json;
 use uuid::Uuid;
 
-use oxy_app_core::function_answer::{Call, call};
-pub(crate) use oxy_app_core::function_answer::{Outcome, read_stream};
-use oxy_app_core::function_seam::FunctionRuntime;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::function_answer::{Call, call};
+pub(crate) use oxy_surface_core::function_answer::{Outcome, read_stream};
+use oxy_surface_core::function_seam::FunctionRuntime;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// One function action, resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]

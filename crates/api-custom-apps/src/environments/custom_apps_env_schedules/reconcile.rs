@@ -22,7 +22,7 @@ use agentic_runtime::entity::schedule;
 use agentic_runtime::function_schedule::FunctionScheduleRef;
 use agentic_runtime::schedules::{self as scheduler, ScheduleInput};
 use entity::{app_environments, app_functions, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

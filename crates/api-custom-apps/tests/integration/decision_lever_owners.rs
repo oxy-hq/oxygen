@@ -13,8 +13,8 @@ use entity::apps;
 use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
 use oxy_api_custom_apps::custom_apps_promote::staging::{StagingMove, move_staging};
 use oxy_api_custom_apps::custom_apps_promote::{ProductionMove, PromoteError, move_production};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::decision_uses;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
     EntityTrait, Statement,

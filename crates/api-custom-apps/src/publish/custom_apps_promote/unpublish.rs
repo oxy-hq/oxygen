@@ -12,8 +12,8 @@
 
 use chrono::Utc;
 use entity::apps;
-use oxy_app_core::audit::{self, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::audit::{self, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, TransactionTrait};
 use uuid::Uuid;
 

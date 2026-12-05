@@ -109,7 +109,7 @@ async fn replica_manager(
 struct Request {
     workspace: Uuid,
     manager: WorkspaceManager<ReadOnly>,
-    state: oxy_app_core::sub_states::SemanticCaches,
+    state: oxy_surface_core::sub_states::SemanticCaches,
 }
 
 impl Request {
@@ -273,7 +273,7 @@ async fn request(t: &Tenant, workspace: Uuid, absent: &FsPath) -> Request {
     Request {
         workspace,
         manager: replica_manager(t, workspace, absent).await,
-        state: oxy_app_core::sub_states::SemanticCaches::fresh(),
+        state: oxy_surface_core::sub_states::SemanticCaches::fresh(),
     }
 }
 

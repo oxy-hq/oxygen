@@ -5,13 +5,13 @@ use std::collections::{HashMap, HashSet};
 
 use entity::prelude::{AppBuilds, Apps, Organizations};
 use entity::{app_builds, apps, organizations};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authz::PrincipalFacts;
 use oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for;
 use oxy_notifications::widgets::layout::CatalogEntry;
 use oxy_notifications::widgets::model::WidgetDef;
 use oxy_notifications::widgets::parse::widgets;
 use oxy_shared::utils::custom_app_url::build_pretty_url;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use serde::Serialize;
 use uuid::Uuid;

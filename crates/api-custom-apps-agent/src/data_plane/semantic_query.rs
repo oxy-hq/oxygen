@@ -377,7 +377,7 @@ pub async fn run_semantic_query(
     // carries no global value, matching what `workspace_context` does for the
     // IDE — the read side and the rebuild side must resolve one setting, or a
     // workspace configuring `10m` silently gets 120s on every query.
-    let preagg_ctx = oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
+    let preagg_ctx = oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx {
         cache: state.caches.preagg_cache.clone(),
         renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
     };
@@ -423,16 +423,16 @@ pub async fn run_semantic_query(
                 );
             }
         };
-        if let Err(e) = oxy_app_core::operating_graph::binding::apply_reach_scope(
+        if let Err(e) = oxy_surface_core::operating_graph::binding::apply_reach_scope(
             &ctx.db, ctx.org_id, &layer, reach, &mut req,
         )
         .await
         {
             let (status, code) = match e {
-                oxy_app_core::operating_graph::binding::ScopeError::NoBoundView => {
+                oxy_surface_core::operating_graph::binding::ScopeError::NoBoundView => {
                     (StatusCode::BAD_REQUEST, "semantic_scope_unbound")
                 }
-                oxy_app_core::operating_graph::binding::ScopeError::Db(_) => {
+                oxy_surface_core::operating_graph::binding::ScopeError::Db(_) => {
                     (StatusCode::INTERNAL_SERVER_ERROR, "semantic_scope_failed")
                 }
             };
@@ -755,7 +755,7 @@ fn bare_member_name(col: &str) -> Option<&str> {
     Some(member)
 }
 
-pub(crate) use oxy_app_core::semantic_limit::wrap_with_limit;
+pub(crate) use oxy_surface_core::semantic_limit::wrap_with_limit;
 
 /// Replace the argument of every `read_parquet('...')` with a placeholder.
 ///

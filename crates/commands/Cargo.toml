@@ -33,7 +33,7 @@ agentic-core = { workspace = true }
 agentic-automation = { workspace = true }
 # `DrivePolicy` and the backfill kind the drive policy names.
 async-trait = { workspace = true }
-oxy-app-core = { workspace = true }
+oxy-surface-core = { workspace = true }
 # The preview step of every driver pass (`drivers::preview_tick`).
 oxy-previews = { workspace = true }
 oxy-custom-apps = { workspace = true }

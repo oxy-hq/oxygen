@@ -1,4 +1,4 @@
-//! The decision surface's two ports (`oxy_app_core::decision_ports`), implemented over the
+//! The decision surface's two ports (`oxy_surface_core::decision_ports`), implemented over the
 //! domains that answer them: the workspace runtime for the semantic model, the custom-app
 //! domain for access, listings and the build store. The one production implementation of
 //! each; built here, the composition root, and handed to `oxy-api-decision`'s routes,
@@ -14,11 +14,11 @@ use async_trait::async_trait;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use oxy_airlayer_compat::MetricTreeRunner;
-use oxy_app_core::decision_ports::{
-    AppCaller, DecisionApps, DecisionPorts, ViewerStanding, WorkspaceSemantics,
-};
 use oxy_authz::Caller;
 use oxy_decision_wire::listing::Listing;
+use oxy_surface_core::decision_ports::{
+    AppCaller, DecisionApps, DecisionPorts, ViewerStanding, WorkspaceSemantics,
+};
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;

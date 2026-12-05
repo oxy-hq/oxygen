@@ -5,7 +5,7 @@
 use oxy_api_custom_apps::custom_apps_sandboxes::{
     MAX_SANDBOXES_PER_TOKEN, SandboxError, TeardownReason, ops,
 };
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::fixture::{app_model, token_actor};

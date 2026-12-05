@@ -1,6 +1,6 @@
 //! Per-workspace default-branch resolver.
 //!
-//! In `oxy-git` since domain S2-b (2026-12-03), out of `oxy-app-core`: it
+//! In `oxy-git` since domain S2-b (2026-12-03), out of `oxy-surface-core`: it
 //! names only this crate, `entity` and the kernel, so moving it here took one
 //! of app-core's `oxy-git` users with it (DOMAIN-DESIGN §21).
 //!

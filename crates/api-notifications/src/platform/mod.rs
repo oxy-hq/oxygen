@@ -37,7 +37,7 @@ pub mod self_test;
 pub mod subjects;
 
 /// The write half — the kinds, the send, who, and the two sources raised from
-/// outside this surface — is `oxy_app_core`'s, below every source.
+/// outside this surface — is `oxy_surface_core`'s, below every source.
 pub(crate) use oxy_notifications::platform::{kinds, people, send, workspace_ready};
 
 pub use kinds::PlatformNotice;

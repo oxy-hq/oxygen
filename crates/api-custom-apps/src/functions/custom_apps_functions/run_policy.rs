@@ -100,7 +100,7 @@ async fn with_effective_pin(
 #[cfg(test)]
 mod tests {
     use futures::FutureExt;
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     use uuid::Uuid;
 
     use super::*;

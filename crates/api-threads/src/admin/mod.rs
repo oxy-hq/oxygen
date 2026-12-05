@@ -11,9 +11,9 @@
 
 pub mod explorer;
 
-use oxy_app_core::seams::AdminSection;
 use oxy_authz::Action;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::seams::AdminSection;
 
 /// The capability that admits a caller: `PlatformExplorer` (`view_tenants`),
 /// the one `admin::router` layered on the Explorer in `oxy-app`.
@@ -23,7 +23,7 @@ pub const CAPABILITY: Action = Action::PlatformExplorer;
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![AdminSection {
         capability: CAPABILITY,
-        reach: oxy_app_core::seams::SectionReach::PerOrg,
+        reach: oxy_surface_core::seams::SectionReach::PerOrg,
         // Lifted into the console's tree: the Explorer needs no router state.
         routes: crate::admin_routes().with_state(()),
         decls: route_roles().to_vec(),
@@ -100,7 +100,7 @@ mod tests {
     /// once prefixed the way the served router prefixes it.
     #[test]
     fn every_route_is_declared_fleet_ok_exactly_once() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let declared = route_roles();
         assert_eq!(declared.len(), MOUNTED.len(), "one row per mounted route");
         let decls: Vec<_> = declared

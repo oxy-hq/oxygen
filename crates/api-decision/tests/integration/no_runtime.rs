@@ -5,14 +5,14 @@
 
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
-pub(crate) fn ports() -> oxy_app_core::decision_ports::DecisionPorts {
+pub(crate) fn ports() -> oxy_surface_core::decision_ports::DecisionPorts {
     crate::decision_ports::decision_ports(
         RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
             compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             dispatcher: crate::no_compiles::factory(),
             monitoring: crate::no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),
-            pool_ceiling: oxy_app_core::config::BootConfig::current()
+            pool_ceiling: oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -25,8 +25,8 @@ pub(crate) fn ports() -> oxy_app_core::decision_ports::DecisionPorts {
 }
 
 /// The custom-app port of [`ports`], for tests that need it by `'static` reference.
-pub(crate) fn apps() -> &'static dyn oxy_app_core::decision_ports::DecisionApps {
-    static PORTS: std::sync::OnceLock<oxy_app_core::decision_ports::DecisionPorts> =
+pub(crate) fn apps() -> &'static dyn oxy_surface_core::decision_ports::DecisionApps {
+    static PORTS: std::sync::OnceLock<oxy_surface_core::decision_ports::DecisionPorts> =
         std::sync::OnceLock::new();
     PORTS.get_or_init(ports).apps.as_ref()
 }

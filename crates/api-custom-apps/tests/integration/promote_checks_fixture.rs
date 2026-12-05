@@ -12,8 +12,8 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{app_builds, apps, audit_events, feature_flag};
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder,

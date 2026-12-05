@@ -29,8 +29,8 @@ use oxy_shared::errors::OxyError;
 use tokio_util::sync::CancellationToken;
 
 use crate::router::middlewares::timeout::timeout_middleware;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_shared::serve_mode::ServeMode;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 use super::protected::{
     apply_local_middleware, apply_middleware, build_external_api_router,
@@ -38,8 +38,8 @@ use super::protected::{
 };
 use super::public::build_public_routes;
 use super::{AppState, build_cors_layer};
-use oxy_app_core::function_seam::FunctionRuntime;
-use oxy_app_core::seams::{SurfaceSeam, SurfaceSeams};
+use oxy_surface_core::function_seam::FunctionRuntime;
+use oxy_surface_core::seams::{SurfaceSeam, SurfaceSeams};
 
 /// Builds the main API router (mounted under `/api`) and, alongside it, the
 /// external API router (`/external/api`). The external one is returned

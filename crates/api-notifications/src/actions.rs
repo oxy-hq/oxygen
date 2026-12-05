@@ -33,9 +33,9 @@ use super::action_call::{FunctionCall, Outcome, invoke};
 use super::catalog::model::valid_segment;
 use super::catalog::platform::oxygen;
 use super::inbox_view::Links;
-use oxy_app_core::function_seam::FunctionRuntime;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::sub_states::SemanticCaches;
+use oxy_surface_core::function_seam::FunctionRuntime;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::sub_states::SemanticCaches;
 
 /// What tapping an action does.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -16,8 +16,8 @@ use uuid::Uuid;
 use crate::common::{Schema, fresh_db};
 use oxy_api_operating_graph::locations as places;
 use oxy_api_operating_graph::positions;
-use oxy_app_core::operating_graph::assignments::{self, AssignError};
-use oxy_app_core::operating_graph::dto::{AssignmentSpec, AssignmentsQuery, UpdateLocation};
+use oxy_surface_core::operating_graph::assignments::{self, AssignError};
+use oxy_surface_core::operating_graph::dto::{AssignmentSpec, AssignmentsQuery, UpdateLocation};
 
 use crate::operating_graph_fixture::*;
 
@@ -133,7 +133,7 @@ async fn the_roster_reads_back_with_names_and_a_removed_row_is_gone() {
         .expect("org-wide");
 
     let rows =
-        oxy_app_core::operating_graph::readers::rows(&db, fx.org, &AssignmentsQuery::default())
+        oxy_surface_core::operating_graph::readers::rows(&db, fx.org, &AssignmentsQuery::default())
             .await
             .expect("rows");
     assert_eq!(rows.len(), 2);
@@ -148,7 +148,7 @@ async fn the_roster_reads_back_with_names_and_a_removed_row_is_gone() {
     assert!(boss_row.location_id.is_none());
 
     // Narrowed to the store: only the store's row.
-    let at_store = oxy_app_core::operating_graph::readers::rows(
+    let at_store = oxy_surface_core::operating_graph::readers::rows(
         &db,
         fx.org,
         &AssignmentsQuery {
@@ -173,7 +173,7 @@ async fn the_roster_reads_back_with_names_and_a_removed_row_is_gone() {
             .expect("query")
             .is_some()
     );
-    let by_user = oxy_app_core::operating_graph::readers::by_user(&db, fx.org)
+    let by_user = oxy_surface_core::operating_graph::readers::by_user(&db, fx.org)
         .await
         .expect("grouped");
     assert!(!by_user.contains_key(&nia));
@@ -271,7 +271,7 @@ async fn the_tenants_own_id_is_patchable_and_one_per_org() {
         .await
         .expect("set");
     assert_eq!(row.external_id.as_deref(), Some("santa-clara"));
-    let rows = oxy_app_core::operating_graph::readers::location_rows(&db, fx.org)
+    let rows = oxy_surface_core::operating_graph::readers::location_rows(&db, fx.org)
         .await
         .expect("rows");
     let store = rows.iter().find(|r| r.id == fx.store).expect("store row");
@@ -363,7 +363,7 @@ async fn an_external_id_names_one_place_per_system_per_org() {
     ));
 
     // The registry read carries the map, and a removed id is gone.
-    let rows = oxy_app_core::operating_graph::readers::location_rows(&db, fx.org)
+    let rows = oxy_surface_core::operating_graph::readers::location_rows(&db, fx.org)
         .await
         .expect("rows");
     let clovis = rows.iter().find(|r| r.id == fx.store).expect("clovis");
@@ -423,7 +423,7 @@ async fn a_held_position_cannot_be_deleted_and_a_rename_keeps_names_unique() {
 
 #[tokio::test]
 async fn reach_follows_the_assignments_and_the_standing() {
-    use oxy_app_core::operating_graph::reach::{Caller, Reach, load_reach};
+    use oxy_surface_core::operating_graph::reach::{Caller, Reach, load_reach};
     let (db, _url) = fresh_db(Schema::Central).await;
     let fx = seed(&db).await;
     let office = member(&db, fx.org, "Office").await;
@@ -499,11 +499,11 @@ async fn reach_follows_the_assignments_and_the_standing() {
 
 #[tokio::test]
 async fn a_bound_view_resolves_keys_to_places_and_scopes_a_query_to_reach() {
-    use oxy_app_core::operating_graph::binding::{
+    use oxy_surface_core::operating_graph::binding::{
         NO_REACH_SENTINEL, ScopeError, apply_reach_scope, external_ids_for_locations,
         locations_by_external_ids,
     };
-    use oxy_app_core::operating_graph::reach::Reach;
+    use oxy_surface_core::operating_graph::reach::Reach;
     let (db, _url) = fresh_db(Schema::Central).await;
     let fx = seed(&db).await;
     let fresno = location(&db, fx.org, "Fresno").await;

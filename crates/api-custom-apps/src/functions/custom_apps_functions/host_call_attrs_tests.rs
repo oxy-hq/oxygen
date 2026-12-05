@@ -453,7 +453,7 @@ fn every_typed_label_the_host_writes_is_placed() {
 /// literal (a char, a comment) yields nothing.
 fn typed_labels_in_host_sources() -> BTreeSet<String> {
     const HOST_SOURCES: &[&str] = &[
-        // The emailer moved down to `oxy-app-core`; the host and its ops came here.
+        // The emailer moved down to `oxy-surface-core`; the host and its ops came here.
         "../app-core/src/emails",
         "src/functions/custom_apps_functions/host.rs",
         "src/functions/custom_apps_functions/host",
@@ -544,7 +544,7 @@ fn host_ops_is_the_host_op_enum() {
 #[test]
 fn a_held_or_refused_call_never_pages_where_the_policy_decides() {
     use super::super::env_policy::{HostOp, held_message, refused_message};
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     for op in [HostOp::StoragePut, HostOp::OltpExec, HostOp::Fetch] {
         let held = held_message(op, &AppEnvironment::Staging);
         assert_eq!(classify_host_error_for(&held, true), "held", "{held}");

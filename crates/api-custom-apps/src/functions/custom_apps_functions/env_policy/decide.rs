@@ -7,8 +7,8 @@ use super::op_kinds::Staged;
 use super::{
     BRANCH_AIRWAY_FIX, BRANCH_DECISION_FIX, Decision, HostOp, MISROUTED_FIX, OltpHome, PlaneHomes,
 };
-use oxy_app_core::custom_app_environment::AppEnvironmentKind;
 use oxy_custom_apps::planes::{AirhouseMode, Plane};
+use oxy_surface_core::custom_app_environment::AppEnvironmentKind;
 
 /// A production-admitted run reading a branch (previews S9, I9) is a preview:
 /// it decides as staging does — its writes held, not live — and

@@ -7,8 +7,8 @@ use chrono::{Duration, Timelike, Utc};
 use entity::{
     app_builds, apps, notifications, org_members, users, workspace_factory_grants, workspaces,
 };
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authz::AuthenticatedUser;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
 use uuid::Uuid;

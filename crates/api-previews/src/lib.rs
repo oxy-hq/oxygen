@@ -75,8 +75,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::seams::{BackgroundSeam, TaskSeam};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::seams::{BackgroundSeam, TaskSeam};
 
 pub use admin::admin_nests;
 pub use state::{PreviewPorts, PreviewsState};
@@ -292,7 +292,7 @@ mod tests {
     /// method, and classify that way.
     #[test]
     fn compiling_a_branch_for_a_staging_build_is_fleet_ok() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let ws = "d9830be4-c6a4-4f89-11d3-9a0c0305e82c";
         let decls: Vec<_> = workspace_route_roles()
             .iter()

@@ -78,7 +78,7 @@ pub use personas::dev_login_persona_email;
 
 use oxy_platform::db::establish_connection;
 
-use oxy_app_core::session::{AuthResponse, login_response};
+use oxy_surface_core::session::{AuthResponse, login_response};
 
 use super::dto::DevLoginRequest;
 use super::ops::{finalize_login, is_valid_email_format};

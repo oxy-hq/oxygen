@@ -2,7 +2,7 @@
 //! `serve` (`platform_facts_gate`, the span, the replies). The cache has its
 //! own tests (`cache.rs`); the build has `tests.rs` and the integration suite.
 
-use oxy_app_core::internal_orgs::INTERNAL_ORGS_ENV;
+use oxy_surface_core::internal_orgs::INTERNAL_ORGS_ENV;
 
 use super::*;
 

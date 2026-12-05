@@ -40,7 +40,7 @@ use sqlparser::tokenizer::{Token, Tokenizer};
 
 use super::oltp_branch_sql::{keyword, string_value};
 use super::{HeldStatement, HostOp, refused_message};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 /// `Refuse` fix for a sandbox statement that leaves the sandbox's schema.
 pub const SANDBOX_REFUSED_FIX: &str = "a sandbox's OLTP statements run in its own schema on the \

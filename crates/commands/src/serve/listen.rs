@@ -60,9 +60,9 @@ pub(super) async fn find_available_port(host: String, port: u16) -> Result<u16, 
 }
 
 // How long in-flight requests get after the shutdown signal, and why:
-// `oxy_app_core::shutdown::GRACEFUL_DRAIN_DEADLINE`. It lives there because the
+// `oxy_surface_core::shutdown::GRACEFUL_DRAIN_DEADLINE`. It lives there because the
 // custom-app usage drain keeps flushing for the same window.
-use oxy_app_core::shutdown::GRACEFUL_DRAIN_DEADLINE;
+use oxy_surface_core::shutdown::GRACEFUL_DRAIN_DEADLINE;
 
 pub(super) async fn serve_application(
     host: &dyn ListenHost,

@@ -91,7 +91,7 @@ fn loopback_base(base: &str) -> Option<String> {
     let url = Url::parse(base).ok()?;
     let host = url.host_str()?;
     let web = matches!(url.scheme(), "http" | "https");
-    if !web || !oxy_app_core::origin::is_loopback_host(host) {
+    if !web || !oxy_surface_core::origin::is_loopback_host(host) {
         return None;
     }
     let port = url.port().map(|p| format!(":{p}")).unwrap_or_default();

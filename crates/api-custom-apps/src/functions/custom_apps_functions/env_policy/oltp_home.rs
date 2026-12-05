@@ -202,7 +202,7 @@ pub const ENV_BRANCH_REFUSED_FIX: &str = "a sandbox's OLTP statements run on its
 /// [`super::branch_statement_message`] for a sandbox on its own OLTP branch.
 pub fn env_branch_statement_message(
     op: super::HostOp,
-    environment: &oxy_app_core::custom_app_environment::AppEnvironment,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
     why: &str,
 ) -> String {
     let refused = super::refused_message(op, environment, ENV_BRANCH_REFUSED_FIX);

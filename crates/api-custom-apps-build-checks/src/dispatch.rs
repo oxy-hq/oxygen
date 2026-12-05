@@ -12,7 +12,7 @@
 //! - **started**: GitHub accepted the dispatch (`204`);
 //! - **not configured**: this deployment holds no GitHub token or does not
 //!   say which deployment it is, so nothing is sent
-//!   (`oxy_app_core::config::AppChecksConfig::dispatch`);
+//!   (`oxy_surface_core::config::AppChecksConfig::dispatch`);
 //! - **failed**: GitHub refused or could not be reached, [`TRIES`] times.
 //!
 //! The token goes in the `Authorization` header and nowhere else: never in a
@@ -20,8 +20,8 @@
 
 use std::time::Duration;
 
-use oxy_app_core::config::AppChecksConfig;
-use oxy_app_core::config::app_checks::DispatchConfig;
+use oxy_surface_core::config::AppChecksConfig;
+use oxy_surface_core::config::app_checks::DispatchConfig;
 use serde_json::{Value, json};
 use uuid::Uuid;
 

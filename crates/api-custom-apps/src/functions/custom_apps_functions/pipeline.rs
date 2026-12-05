@@ -24,7 +24,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use entity::prelude::AppBuilds;
 use entity::{app_builds, app_function_invocations, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
 use tracing::error;
 use uuid::Uuid;

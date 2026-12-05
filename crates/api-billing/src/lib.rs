@@ -36,8 +36,8 @@
 
 pub mod usage_report;
 
-use oxy_app_core::seams::AdminSection;
 use oxy_authz::Action;
+use oxy_surface_core::seams::AdminSection;
 
 /// The staff console's sections this crate hands `oxy-server`, merged inside
 /// `/api/admin` before the refusal while acting, each behind the gate
@@ -63,13 +63,13 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: Action::PlatformOperate,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: usage_report::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformGrants,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: usage_report::recipients::router().with_state(()),
             decls: Vec::new(),
         },

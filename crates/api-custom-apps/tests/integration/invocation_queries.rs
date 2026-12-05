@@ -33,7 +33,7 @@ const APP: &str = "invocation-queries";
 
 /// What a warm call may issue before its isolate starts, for the org owner and
 /// for a plain member. One of each bound is the shared rate limiter's upsert
-/// (`oxy_app_core::rate_limit::take`, one `INSERT … ON CONFLICT` per call):
+/// (`oxy_surface_core::rate_limit::take`, one `INSERT … ON CONFLICT` per call):
 /// added on purpose in 2026-11 so the per-function limit is one number across
 /// replicas rather than one per pod. The owner is an app admin, a role that is never
 /// remembered, so the owner's standing is read on every call; a member holds no

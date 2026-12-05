@@ -51,7 +51,7 @@ use std::time::Duration;
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::rate_limit::Deferred;
+use oxy_surface_core::rate_limit::Deferred;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -167,7 +167,7 @@ const RATE_PER_MIN: u64 = 30;
 
 const RATE_WINDOW: Duration = Duration::from_secs(60);
 
-/// Shared across replicas through `oxy_app_core::rate_limit`, but never by
+/// Shared across replicas through `oxy_surface_core::rate_limit`, but never by
 /// making a batch wait: this response holds the browser's unload path, so the
 /// verdict is this replica's own count plus the last verdict the shared table
 /// gave, and the calls are gathered and written once per key per second by one

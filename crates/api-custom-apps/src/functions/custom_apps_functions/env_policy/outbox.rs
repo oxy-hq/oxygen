@@ -39,7 +39,7 @@ mod tests {
     use super::super::tests::{sandbox, sandbox_home};
     use super::super::{EnvBranchHome, EnvBranchUnready, SandboxUnready};
     use super::*;
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     fn own_branch() -> OltpHome {
         OltpHome::EnvironmentBranch(EnvBranchHome {

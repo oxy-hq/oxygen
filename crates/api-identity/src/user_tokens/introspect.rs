@@ -19,9 +19,9 @@ use axum::Json;
 use axum::http::StatusCode;
 use entity::api_tokens;
 use entity::prelude::ApiTokens;
-use oxy_app_core::audit::RequestActor;
 use oxy_authz::CredentialContext;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Serialize;
 

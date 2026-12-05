@@ -5,7 +5,7 @@ use super::{
 use agentic_core::task_kind::{AIRWAY_SOURCE_TYPE, COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
 use agentic_runtime::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS, may_drive};
-use oxy_app_core::pods::role_manifest::Role;
+use oxy_surface_core::pods::role_manifest::Role;
 
 const NEITHER: IdeDeferral = IdeDeferral {
     airway: false,

@@ -14,7 +14,7 @@ oxy-workspace-request = { workspace = true } # the port workspace-manager extrac
 # No oxy-workspace-runtime (domain S3-3): an eval builds its context through
 # `ports::EvalContexts`, which oxy-server implements over it.
 oxy-compile = { workspace = true }  # CompileHost: the lazy compile a run asks for
-oxy-app-core = { workspace = true }        # AppState
+oxy-surface-core = { workspace = true }        # AppState
 # The run-output vocabulary (events, outputs, content blocks, the renderer), down
 # from `oxy` in domain S7.
 oxy-exec-types = { workspace = true }

@@ -11,8 +11,8 @@
 //! beside the workspace tree, already staff-only), and everything outside
 //! `/{workspace_id}` — see the module doc of `routes.rs`.
 
-use oxy_app_core::pods::role_manifest::{RouteRole, declared_role_in};
 use oxy_route_catalog::catalog;
+use oxy_surface_core::pods::role_manifest::{RouteRole, declared_role_in};
 use oxy_workspace_runtime::request::factory_access::routes::{Surface, surface_of};
 
 const VERBS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];

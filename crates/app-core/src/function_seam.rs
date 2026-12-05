@@ -9,7 +9,7 @@
 //! `--no-default-features` fails to compile (the trait names vanish under
 //! non-gated `use`s).
 //!
-//! Lives in `oxy-app-core` because both sides of it are outside the custom-apps
+//! Lives in `oxy-surface-core` because both sides of it are outside the custom-apps
 //! crate: the data plane and `agentic_wiring` implement it, the function runtime
 //! and the composition roots name it. `oxy-app` re-exports this module at
 //! `custom_apps_functions::seam`.

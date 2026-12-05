@@ -146,7 +146,7 @@ pub struct ShellUser {
     /// is known only when the bundle names its app (`?app=`); without it the
     /// browser may read scoped where the function reads everywhere — never
     /// the other way round.
-    pub reach: oxy_app_core::operating_graph::reach::Reach,
+    pub reach: oxy_surface_core::operating_graph::reach::Reach,
 }
 
 /// `?app=<id>` — the bundle's own app, so the viewer's app-admin standing

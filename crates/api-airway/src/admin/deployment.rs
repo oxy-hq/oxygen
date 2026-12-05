@@ -55,7 +55,7 @@ use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue::Set, DatabaseConnection, DbErr, EntityTrait};
 use serde::Serialize;
 
-use oxy_app_core::admin_db::{connect, db_err, error_body};
+use oxy_surface_core::admin_db::{connect, db_err, error_body};
 
 /// Where the `installed` half of the response came from.
 ///
@@ -86,7 +86,7 @@ pub struct InstalledScope {
 
 impl InstalledScope {
     fn observe(installed: bool) -> Self {
-        use oxy_app_core::pods::role_manifest::{
+        use oxy_surface_core::pods::role_manifest::{
             current_process_role, role_runs_inprocess_workers,
         };
         let role = current_process_role();

@@ -18,8 +18,8 @@ edition.workspace = true
 oxy-workspace-request = { workspace = true }
 # No dependency on oxy-app (dropped in decompose R1): everything this surface
 # took through oxy-app's surface module comes from the crates below that hold it.
-oxy-app-core = { workspace = true }     # the sub-states (`WorldModelState`'s pieces), the background seam, PreaggCacheCtx, servability, the write hold
-oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
+oxy-surface-core = { workspace = true }     # the sub-states (`WorldModelState`'s pieces), the background seam, PreaggCacheCtx, servability, the write hold
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
 oxy-server-authz = { workspace = true } # the enforcer, Caller
 oxy-authz = { workspace = true } # WorkspaceRole, Caller
 oxy-world-model = { workspace = true }  # the live feed's write half; the graph + cohort cores

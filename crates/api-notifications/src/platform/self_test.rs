@@ -25,7 +25,7 @@ use super::kinds::{PlatformNotice, TEST, TestSubject};
 use super::render::Rendered;
 use super::send;
 
-/// The cooldown is `oxy_app_core`'s: the staff console's app test counts its
+/// The cooldown is `oxy_surface_core`'s: the staff console's app test counts its
 /// window by the same rule.
 pub(crate) use oxy_notifications::platform::self_test::{COOLDOWN, cooldown_left};
 

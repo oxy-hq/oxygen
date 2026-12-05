@@ -115,7 +115,7 @@ fn the_production_registry_registers_the_app_function_executor_and_the_driver_us
     assert!(
         // `tasks` is `CustomTasks { seams, drivers }` since depth agentic-4 B1; the decision
         // kind alone is held back on a node with no decision host to run it.
-        registry.contains("letseams=tasks.seams.iter().filter(|seam|{seam.kind!=oxy_app_core::seams::DECISION_RUN_TASK_KIND||deps.decision_host.is_some()});")
+        registry.contains("letseams=tasks.seams.iter().filter(|seam|{seam.kind!=oxy_surface_core::seams::DECISION_RUN_TASK_KIND||deps.decision_host.is_some()});")
             && registry.contains("forseaminseams{reg.register(seam.kind,(seam.build)(&deps));}"),
         "`build_custom_task_registry` no longer registers every executor `SurfaceSeams::tasks` \
          hands in, under its kind"

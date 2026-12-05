@@ -4,8 +4,8 @@
 //! it. Production always delivers and has no switch. Audited.
 
 use entity::{app_environments, apps};
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::Serialize;

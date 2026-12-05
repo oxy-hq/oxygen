@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use axum::extract::FromRef;
-use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
 use oxy_shared::domain::tenancy::TenancyMembership;
+use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
 
 use crate::ports::CustomAppBoundaries;
 use crate::runtime_pool::{Executors, Sql};

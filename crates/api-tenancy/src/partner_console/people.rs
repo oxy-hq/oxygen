@@ -26,7 +26,7 @@ use uuid::Uuid;
 
 use super::{db, internal};
 use crate::partner_console::partner_context::PartnerActor;
-use oxy_app_core::audit::{self, AuditEntry};
+use oxy_surface_core::audit::{self, AuditEntry};
 
 /// Who may change partner access: an **owner or admin of the partner org** (the same
 /// people who run any org), or Oxy staff acting as the partner. A plain operator can
@@ -141,7 +141,7 @@ pub async fn list_people(actor: PartnerActor) -> Result<Json<Vec<PersonDto>>, St
 /// granting to someone who already has it is a no-op success.
 pub async fn grant_access(
     actor: PartnerActor,
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     Path((_partner_org_id, org_member_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<PersonDto>, StatusCode> {
     let partner_org_id = actor.0.partner_id;
@@ -211,7 +211,7 @@ pub async fn grant_access(
 /// person stays an employee of the partner; they just manage no clients.
 pub async fn revoke_access(
     actor: PartnerActor,
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     Path((_partner_org_id, org_member_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let partner_org_id = actor.0.partner_id;

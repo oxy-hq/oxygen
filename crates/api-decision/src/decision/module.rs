@@ -1,5 +1,5 @@
 //! The engine's [`Module`] and [`InputSource`] over a decision module running
-//! behind the app-core seam (`oxy_app_core::decision_seam`).
+//! behind the app-core seam (`oxy_surface_core::decision_seam`).
 //!
 //! Both borrow one [`SharedSession`]: the step loop calls the module's
 //! batched exports through [`IsolateModule`], and a `source: custom` input
@@ -8,9 +8,9 @@
 
 use std::cell::{OnceCell, RefCell};
 
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use oxy_decision::module::{BusinessLogicBatch, BusinessLogicOut};
 use oxy_decision::{Frame, InputError, InputSource, Module, ModuleError, PolicyBatch, Rng};
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 
 use super::codec::{self, Contract};
 

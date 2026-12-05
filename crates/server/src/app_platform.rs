@@ -13,7 +13,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use oxy_api_frontline::frontline_devices::app_ops as kiosks;
-use oxy_app_core::app_platform_seam::{
+use oxy_surface_core::app_platform_seam::{
     AppPlatformActions, FrontlineDevicesOp, PlatformActionError, PlatformFuture, ResolvedPipeline,
     SourceReport,
 };

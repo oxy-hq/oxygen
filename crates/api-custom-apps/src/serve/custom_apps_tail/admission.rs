@@ -22,10 +22,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
 use entity::{app_members, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::Caller;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

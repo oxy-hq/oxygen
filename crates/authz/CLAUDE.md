@@ -87,7 +87,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
   `credential_context.rs`, `projection.rs`; moved from `oxy-authn` in Q1 P5, 2026-12-05, with
   no re-export left behind) — `AuthenticatedUser`, `CredentialContext` / `CredentialFields`,
   and the projection `caller_parts` / `credential_parts` / `with_user`. So a crate that only
-  carries the request's user (`oxy-app-core`) names no authentication crate. What stays in
+  carries the request's user (`oxy-surface-core`) names no authentication crate. What stays in
   `oxy-authn`: building the user from a `users` row (`authenticated_user_from_row`), admitting
   a token row into a credential, and attaching both to a request (`attach_user`,
   `request_principal`). **`CredentialContext::with_service_standing` is a door:** its
@@ -96,7 +96,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
   `caller_has_pinned_constructors` guard (`crates/guards`) pins that file as its only caller.
 - **Request principal** (`src/principal/request_principal.rs`, domain S5) — the `Principal`
   trait (user id, label, `caller_parts`), implemented here for `AuthenticatedUser` (orphan
-  rule; `oxy-authn` until Q1 P5) and by `oxy-app-core` for `RequestActor`, and
+  rule; `oxy-authn` until Q1 P5) and by `oxy-surface-core` for `RequestActor`, and
   `RequestPrincipal`, the projection `oxy_authn::attach_user` leaves beside the request's user. `oxy-server-authz` takes
   `&impl Principal` and reads `RequestPrincipal`, so it never names `oxy-authn`; a request with
   no principal reads as unauthenticated. `stored_row_is_legacy` / `stored_legacy_key_id` are the

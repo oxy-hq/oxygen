@@ -27,7 +27,7 @@ use regex::Regex;
 
 const VAR: &str = r"OXY_[A-Z0-9_]+";
 /// Where every literal is a read (rule 4).
-/// The central config module: `oxy_app_core::config`, and the hosts half, whose
+/// The central config module: `oxy_surface_core::config`, and the hosts half, whose
 /// variables are named by the kernel's `oxy_shared::hosts::HostsConfig::parse`
 /// (read through the reader `oxy_host_dispatch::hosts::from_env` passes).
 pub const CENTRAL: &[&str] = &[

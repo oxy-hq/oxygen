@@ -14,8 +14,8 @@
 
 use axum::http::StatusCode;
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 
 use super::environment::{self, Caller};

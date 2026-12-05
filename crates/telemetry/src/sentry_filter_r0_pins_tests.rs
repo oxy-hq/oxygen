@@ -1,5 +1,5 @@
 //! Sentry classification pins for the router seams, which went down from
-//! `oxy-app` into `oxy-app-core` in decompose R0 (2026-11-23). Beside
+//! `oxy-app` into `oxy-surface-core` in decompose R0 (2026-11-23). Beside
 //! `sentry_filter.rs` rather than inside it: that file is over its size
 //! budget, and these tests read only its public API.
 
@@ -12,7 +12,7 @@ use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_d
 /// (The tick runner's `info!` names `target: "global_tick"`, which the move
 /// does not touch; `bare_app_state` and the driver's interval const log
 /// nothing.)
-const MODULE: &str = "oxy_app_core::seams";
+const MODULE: &str = "oxy_surface_core::seams";
 
 /// Platform code: kept (an `error` is an event, nothing is dropped) and not
 /// the data plane. The path was never a `DATA_PLANE_MODULE_PREFIXES` entry and

@@ -20,12 +20,12 @@
 
 use chrono::Utc;
 use entity::{app_environments, apps, organizations, workspaces};
-use oxy_app_core::semantic_pin_seam::SemanticPinner;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_compile_runtime::reconcile::env_pins::{
     PinOutcome, branch_exists, move_after_compile, pin_to_branch, settle_pending_pin,
 };
 use oxy_compile_runtime::request::Refusal;
+use oxy_surface_core::semantic_pin_seam::SemanticPinner;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
     EntityTrait, Statement,

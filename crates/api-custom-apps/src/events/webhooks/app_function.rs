@@ -297,7 +297,7 @@ async fn function_manifest(
     let build_id = crate::custom_apps_env_resolve::resolve_environment(
         db,
         app,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
     )
     .await
     .ok()?

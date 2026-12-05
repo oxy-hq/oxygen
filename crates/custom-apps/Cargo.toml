@@ -94,7 +94,7 @@ duckdb = { workspace = true }
 migration = { workspace = true }
 # Tests only: the sandbox-agent credential fixture (`agent_fixture`). No
 # normal dependency since depth D5.
-oxy-app-core = { workspace = true, features = ["test-fixtures"] }
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 futures = { workspace = true }
 # Tests only: the crate names only the port (`oxy_authz`); its in-source
 # tests build callers with the wrapper (`oxy_server_authz::Caller::from_user`),

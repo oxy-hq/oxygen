@@ -31,8 +31,8 @@ use oxy_api_custom_apps::custom_apps_env_schedules::handlers::{
 };
 use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
-use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_custom_apps::sandbox_activity as activity;
+use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

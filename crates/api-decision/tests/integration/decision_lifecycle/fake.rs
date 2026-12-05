@@ -8,11 +8,11 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use oxy_app_core::decision_seam::{
+use oxy_decision_wire::wire::{AnswerBuilder, decode_batch};
+use oxy_surface_core::decision_seam::{
     DecisionCallError, DecisionHostError, DecisionModuleHost, DecisionModuleSession,
     OpenDecisionModule, OpenedModule,
 };
-use oxy_decision_wire::wire::{AnswerBuilder, decode_batch};
 use serde_json::{Value, json};
 
 pub const MODULE_HASH: &str = "fake-module-sha256";

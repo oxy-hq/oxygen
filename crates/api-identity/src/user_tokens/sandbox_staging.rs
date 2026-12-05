@@ -22,8 +22,8 @@
 //! used to learn which apps have a staging the caller cannot see.
 
 use entity::apps;
-use oxy_app_core::audit::RequestActor;
 use oxy_authz::{Action, Cap, EnvFacet, Resource};
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 

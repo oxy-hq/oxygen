@@ -14,14 +14,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use airhouse::sql_rules::{self, Access};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use super::homes::{Routed, airhouse_write, warehouse_database};
 use super::tests::isolated_writes;
 use super::*;
 use crate::custom_apps_storage::{normalize_in, validate_in};
-use oxy_app_core::emails::app_emailer::EmailSendInput;
+use oxy_surface_core::emails::app_emailer::EmailSendInput;
 
 const APP_SCHEMA: &str = "app_store_ops";
 const DATABASE: &str = "clickhouse";

@@ -71,7 +71,7 @@ pub(super) async fn another_session(
     prefix: &str,
 ) -> (users::Model, String) {
     let user = seed_user(db, prefix).await;
-    let jwt = oxy_app_core::session::create_auth_token(
+    let jwt = oxy_surface_core::session::create_auth_token(
         &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),

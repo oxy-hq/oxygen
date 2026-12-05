@@ -96,7 +96,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     (
         "../server/src/app_state.rs",
-        "`AppState` (`oxy-server`'s since domain S1-6c, `oxy-app-core`'s \
+        "`AppState` (`oxy-server`'s since domain S1-6c, `oxy-surface-core`'s \
          before) carries the port. It carries the port and resolves nothing.",
     ),
     (
@@ -206,7 +206,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
 ];
 
-/// Every `.rs` under `oxy-app-core` (where `compiled_reader` lived until
+/// Every `.rs` under `oxy-surface-core` (where `compiled_reader` lived until
 /// domain S2-f2c moved it into `oxy-compile-runtime`, walked below),
 /// `oxy-custom-apps`, `oxy-api-custom-apps` (the custom-app
 /// vertical lifted out of `src/server/api`) and `oxy-api-documents` and
@@ -564,7 +564,7 @@ fn the_revision_pin_scope_still_exists() {
 /// `oxy_compile::servability` (since depth G0b; the `oxy::config::servability`
 /// wrappers over it are gone), and the resolver here reads it through
 /// `revision_config_loads`, over `oxy_config`'s `Config` (since depth G4c,
-/// when `oxy-app-core` stopped depending on `oxy`). A second memo in `compiled_reader` would let the
+/// when `oxy-surface-core` stopped depending on `oxy`). A second memo in `compiled_reader` would let the
 /// promoted-revision pin and the preview pin disagree about one revision.
 #[test]
 fn the_resolver_shares_the_one_validity_cache() {
@@ -595,7 +595,7 @@ fn the_resolver_shares_the_one_validity_cache() {
     );
     // The pin rule left the walk above with it (`crates/core` is walked since
     // depth G4a, but `oxy-compile` is not), so the moved file is checked here. `oxy`
-    // sits below `oxy-app-core` and cannot call `compiled_reader`; this keeps
+    // sits below `oxy-surface-core` and cannot call `compiled_reader`; this keeps
     // a re-export or a doc from naming it without a reason either.
     assert!(
         !mentions_compiled_reader(&home),

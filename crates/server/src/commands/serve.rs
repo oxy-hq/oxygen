@@ -228,8 +228,9 @@ impl ListenHost for ServeListen {
 /// stopped the boot in `BootConfig::init`: a credential that silently failed to
 /// configure would read as "the service is down", not as a typo.
 async fn init_service_tokens() -> Result<(), OxyError> {
-    let tokens = crate::boot_config::service_tokens(&oxy_app_core::config::BootConfig::current())
-        .map_err(|e| OxyError::ConfigurationError(e.to_string()))?;
+    let tokens =
+        crate::boot_config::service_tokens(&oxy_surface_core::config::BootConfig::current())
+            .map_err(|e| OxyError::ConfigurationError(e.to_string()))?;
     let count = tokens.len();
     oxy_authn::token::service::install(tokens).map_err(OxyError::ConfigurationError)?;
     if count == 0 {

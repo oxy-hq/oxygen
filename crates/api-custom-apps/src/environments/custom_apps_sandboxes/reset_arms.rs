@@ -17,7 +17,7 @@
 //! silo and the whole secret path, and keep that guard: a staging that
 //! reaches them is refused here first, and by them if it ever got through.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use super::SandboxError;
 use super::airhouse_overlay::reset_airhouse_overlay;

@@ -373,7 +373,7 @@ pub(super) fn test_ctx() -> InvocationCtx {
             org_role: None,
             teams: Vec::new(),
             kind: CtxIdentityKind::User,
-            reach: oxy_app_core::operating_graph::reach::Reach::nowhere(),
+            reach: oxy_surface_core::operating_graph::reach::Reach::nowhere(),
         },
         env: Default::default(),
         airhouse_schema: None,

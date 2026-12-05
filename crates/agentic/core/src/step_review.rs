@@ -8,7 +8,7 @@
 //!
 //! They live here, not in `agentic-automation`, because hosts below the
 //! agentic domains answer them: the request-scoped write hold
-//! (`oxy-app-core`'s `write_hold`) answers `HttpReview`, and
+//! (`oxy-surface-core`'s `write_hold`) answers `HttpReview`, and
 //! `oxy-workspace-runtime`'s preview platform answers both (depth E7).
 
 use serde_json::Value;

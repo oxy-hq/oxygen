@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use oxy_decision::{Candidate, DecisionError, DecisionSpec};
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 

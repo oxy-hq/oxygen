@@ -15,7 +15,7 @@
 //! the start route's cap, and the decisions compiled at the promoted revision the caller may
 //! run, with the apps whose production build lists each (`null` when nothing is promoted).
 
-use oxy_app_core::decision_ports::DecisionApps;
+use oxy_surface_core::decision_ports::DecisionApps;
 use std::collections::BTreeMap;
 
 use entity::{decision_definitions, decision_runs};
@@ -153,7 +153,7 @@ enum Visible {
 
 /// What `caller` may see of the workspace's runs.
 async fn visible(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     caller: &Caller,
     org_id: Uuid,

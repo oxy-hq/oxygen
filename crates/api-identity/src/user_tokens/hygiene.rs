@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use entity::api_tokens;
-use oxy_app_core::audit::{AuditContext, TxnAuditSink};
 use oxy_authn::token::hygiene::{self, UNUSED_DAYS, UNUSED_REASON};
+use oxy_surface_core::audit::{AuditContext, TxnAuditSink};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde_json::json;
 
@@ -28,7 +28,7 @@ use super::audit::{self as token_audit, Event};
 use super::error::TokenError;
 use super::recipients;
 use super::service::reach_of;
-use oxy_app_core::emails::token_expiring::{ExpiringEmail, send_expiring_email};
+use oxy_surface_core::emails::token_expiring::{ExpiringEmail, send_expiring_email};
 
 /// How long one pass may spend mailing. The rest is sent ten minutes on.
 const MAIL_BUDGET: Duration = Duration::from_secs(20);

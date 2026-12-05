@@ -33,14 +33,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::{Json, http::header};
 use entity::{org_frontline_members, org_role_members, organizations, user_credentials, users};
-use oxy_app_core::audit;
-use oxy_app_core::operating_graph::assignments;
-use oxy_app_core::operating_graph::dto::AssignmentSpec;
-use oxy_app_core::rate_limit;
 use oxy_authn::frontline::{self, KIND_PIN, PinPolicy, PinVerdict};
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::role_guards::OrgAdmin;
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::audit;
+use oxy_surface_core::operating_graph::assignments;
+use oxy_surface_core::operating_graph::dto::AssignmentSpec;
+use oxy_surface_core::rate_limit;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -67,7 +67,7 @@ pub(crate) const SHIFT_HOURS: i64 = 12;
 const ORG_ATTEMPT_CEILING: u64 = 30;
 const ORG_WINDOW: Duration = Duration::from_secs(60);
 
-/// Failed attempts per org, counted in Postgres (`oxy_app_core::rate_limit`)
+/// Failed attempts per org, counted in Postgres (`oxy_surface_core::rate_limit`)
 /// so every replica charges and reads one budget.
 ///
 /// Until 2026-11 this was an in-process table, kept per replica to spare a
@@ -632,14 +632,14 @@ fn shift_session_headers(token: &str, req_headers: &HeaderMap) -> HeaderMap {
     // enforced by the JWT `exp`, so the browser kept a dead cookie for the rest
     // of that window — the morning after a shift the kiosk looked signed in and
     // 401'd on every call instead of showing the name picker.
-    let secure = oxy_app_core::session::is_request_secure(req_headers);
-    if let Ok(v) =
-        header::HeaderValue::from_str(&oxy_app_core::session::build_session_cookie_with_max_age(
+    let secure = oxy_surface_core::session::is_request_secure(req_headers);
+    if let Ok(v) = header::HeaderValue::from_str(
+        &oxy_surface_core::session::build_session_cookie_with_max_age(
             token,
             secure,
             SHIFT_HOURS * 3600,
-        ))
-    {
+        ),
+    ) {
         out.insert(header::SET_COOKIE, v);
     }
     out
@@ -801,7 +801,7 @@ mod tests {
     /// kiosk looks signed in and 401s on every call.
     #[test]
     fn the_session_cookie_expires_with_the_shift() {
-        let cookie = oxy_app_core::session::build_session_cookie_with_max_age(
+        let cookie = oxy_surface_core::session::build_session_cookie_with_max_age(
             "tok",
             true,
             SHIFT_HOURS * 3600,
@@ -819,7 +819,8 @@ mod tests {
     /// browser silently dropped the cookie.
     #[test]
     fn an_insecure_request_gets_a_cookie_the_browser_will_keep() {
-        let cookie = oxy_app_core::session::build_session_cookie_with_max_age("tok", false, 3600);
+        let cookie =
+            oxy_surface_core::session::build_session_cookie_with_max_age("tok", false, 3600);
         assert!(
             !cookie.contains("Secure"),
             "a plain-http kiosk would discard this: {cookie}"
@@ -1202,7 +1203,7 @@ pub struct EnrolRequest {
 #[instrument(skip_all, fields(org = %org_id))]
 pub async fn enrol(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(org_id): Path<Uuid>,
     Json(req): Json<EnrolRequest>,
 ) -> impl IntoResponse {
@@ -1432,7 +1433,7 @@ pub struct StandingRequest {
 #[instrument(skip_all, fields(org = %org_id, worker = %user_id))]
 pub async fn set_standing(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<StandingRequest>,
 ) -> impl IntoResponse {

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::super::reach::{
     EntityScope, NOTE_AGGREGATES_HIDDEN, NOTE_AGGREGATES_UNCONFIRMED, scope_aggregates,
 };
-use oxy_app_core::operating_graph::reach::Reach;
+use oxy_surface_core::operating_graph::reach::Reach;
 
 use super::super::reach::{EntityPlaces, scope_for, scope_view_for};
 use super::super::read::{CandidateView, Hashes, Progress, RunSummary, RunView};
@@ -362,7 +362,7 @@ impl EntityPlaces for NoLayer {
     async fn entities_of(&self, _: &entity::decision_runs::Model) -> Result<Vec<String>, String> {
         panic!("the poll listed the run's entities")
     }
-    fn apps(&self) -> &dyn oxy_app_core::decision_ports::DecisionApps {
+    fn apps(&self) -> &dyn oxy_surface_core::decision_ports::DecisionApps {
         crate::no_runtime::apps()
     }
 }
@@ -378,7 +378,7 @@ impl EntityPlaces for LayerDown {
     async fn entities_of(&self, _: &entity::decision_runs::Model) -> Result<Vec<String>, String> {
         Err("unreachable".into())
     }
-    fn apps(&self) -> &dyn oxy_app_core::decision_ports::DecisionApps {
+    fn apps(&self) -> &dyn oxy_surface_core::decision_ports::DecisionApps {
         crate::no_runtime::apps()
     }
 }
@@ -433,7 +433,7 @@ impl EntityPlaces for Pinned {
     async fn entities_of(&self, _: &entity::decision_runs::Model) -> Result<Vec<String>, String> {
         Ok(entities(&["A", "B"]))
     }
-    fn apps(&self) -> &dyn oxy_app_core::decision_ports::DecisionApps {
+    fn apps(&self) -> &dyn oxy_surface_core::decision_ports::DecisionApps {
         crate::no_runtime::apps()
     }
 }

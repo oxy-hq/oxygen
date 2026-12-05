@@ -10,16 +10,16 @@
 //! The process-wide fact lives here too: the one `OnceLock` holding this
 //! process's role, its getter and the pure predicates over a role, plus the
 //! route-pattern matcher ([`pattern_matches`]) and its tie-break
-//! ([`specificity`]). They moved down from `oxy-app-core` (`process_role`,
+//! ([`specificity`]). They moved down from `oxy-surface-core` (`process_role`,
 //! `pods::role_manifest`) so that a crate which only asks "which pod am I" or
-//! "does this path match this pattern" does not need `oxy-app-core`, and
-//! `oxy-app-core` re-exports them at those paths.
+//! "does this path match this pattern" does not need `oxy-surface-core`, and
+//! `oxy-surface-core` re-exports them at those paths.
 //!
 //! [`IdeRouterState`] is the vocabulary half of the role router: the marker an
-//! IDE-only router state carries, so an extractor below `oxy-app-core` can
+//! IDE-only router state carries, so an extractor below `oxy-surface-core` can
 //! resolve only on IDE routes (depth E10).
 //!
-//! The env plumbing stays in `oxy-app-core`: reading `OXY_ROLE`
+//! The env plumbing stays in `oxy-surface-core`: reading `OXY_ROLE`
 //! (`process_role::init_process_role_from_env*`, which writes the cell through
 //! [`set_process_role`]), and the route declarations and `classify`.
 
@@ -75,7 +75,7 @@ pub struct NeedsRecompileMarker {
 /// which is the signal ops actually had.
 // `oxy-api-workspaces`' details and `oxy-workspace-runtime`'s workspace
 // middleware raise the "materializing" 503 with it; it was
-// the ide relay's (then `oxy_app_core::pods::ide_proxy`) until depth E10.
+// the ide relay's (then `oxy_surface_core::pods::ide_proxy`) until depth E10.
 pub const HEADER_UNAVAILABLE: &str = "x-oxy-unavailable";
 
 /// Process-role for this server.
@@ -148,7 +148,7 @@ pub struct RouteRoleDecl {
 }
 
 /// This process's role. Exactly one cell in the process: written once, by
-/// `oxy_app_core::process_role::init_process_role_from_env*`, through
+/// `oxy_surface_core::process_role::init_process_role_from_env*`, through
 /// [`set_process_role`].
 static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
 
@@ -188,7 +188,7 @@ pub fn process_is_fs_writable() -> bool {
 /// Whether `path` matches the route `pattern`, segment by segment: a literal
 /// segment matches itself, `{param}` matches any one non-empty segment, and a
 /// trailing `{*rest}` matches one or more remaining segments. The route
-/// classifier (`oxy_app_core::pods::role_manifest`), the previews read-only
+/// classifier (`oxy_surface_core::pods::role_manifest`), the previews read-only
 /// table and the factory-access table all match with this one function, and
 /// rank the declarations that match with [`specificity`].
 pub fn pattern_matches(pattern: &str, path: &str) -> bool {

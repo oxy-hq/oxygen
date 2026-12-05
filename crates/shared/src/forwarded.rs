@@ -30,7 +30,7 @@ pub const MAX_CLIENT_IP_CHARS: usize = 64;
 pub const MAX_USER_AGENT_CHARS: usize = 512;
 
 /// The request's `User-Agent`, trimmed and bounded. `None` with no header, or
-/// when it is empty or not text. Moved down from `oxy_app_core::audit`, which
+/// when it is empty or not text. Moved down from `oxy_surface_core::audit`, which
 /// re-exports it, so a domain can stamp an audit row or a usage row without
 /// app-core (internal-docs/crate-tiers.md, D5).
 pub fn user_agent(headers: &HeaderMap) -> Option<String> {

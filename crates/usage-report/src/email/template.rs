@@ -3,7 +3,7 @@
 //! Presentation only. What goes in the report — which apps, which sentences —
 //! is decided in [`super`], which hands this module a [`ReportEmail`] already
 //! narrowed to what its reader may see. How the mail leaves (SES, a browser
-//! preview, or nothing) is `oxy_app_core::emails::usage_report`'s.
+//! preview, or nothing) is `oxy_surface_core::emails::usage_report`'s.
 
 use chrono::Utc;
 use handlebars::Handlebars;

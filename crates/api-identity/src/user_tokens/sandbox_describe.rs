@@ -9,8 +9,8 @@
 
 use entity::prelude::Apps;
 use entity::{api_token_grants, api_tokens, apps};
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::token::sandbox as mint;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use serde::Serialize;
 use uuid::Uuid;

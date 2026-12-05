@@ -36,7 +36,7 @@ use crate::custom_apps_gates::{cache_store, enter_semantic_boundary};
 use crate::ports::AgentBoundary;
 use oxy_airlayer_compat::query::instance_scope::baseline_scope_core;
 use oxy_airlayer_compat::query::rollup_freshness::{RollupFreshness, RunnerPreagg};
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_request::MetricRunnerOptions;
 use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
 // `BASELINE_TIMEOUT` is THE workspace handler's constant, not a copy of it:

@@ -25,7 +25,7 @@
 //!
 //! What this crate takes from lower crates is in `oxy-custom-apps` (the serve
 //! resolver, the gate, the build store and its byte cache, the manifest, storage,
-//! the usage queue) and `oxy-app-core` (the agent-token body, the function seam
+//! the usage queue) and `oxy-surface-core` (the agent-token body, the function seam
 //! traits, the admin and seam types), `oxy-workspace-runtime`, `oxy-compile-runtime`
 //! and `oxy-previews` (the semantic boundary, the metric-tree executor, the
 //! queued-run machinery, the preview queue). It takes nothing from `oxy-app`
@@ -119,8 +119,7 @@ pub use serve::{
 // `api/mod.rs`, and a module reached a sibling as `super::custom_apps_x`. They
 // sit at this crate's root now, so the same paths resolve here, to the same
 // code: the aliases below are `api/mod.rs`'s, pointing at the crates the
-// modules were lowered into (`oxy-custom-apps`, `oxy-app-core`).
-pub use oxy_app_core::agent_body as custom_apps_agent_body;
+// modules were lowered into (`oxy-custom-apps`, `oxy-surface-core`).
 pub use oxy_custom_apps::asset_manifest as custom_apps_asset_manifest;
 pub use oxy_custom_apps::build_state as custom_apps_build_state;
 pub use oxy_custom_apps::build_store as custom_apps_build_store;
@@ -140,6 +139,7 @@ pub use oxy_custom_apps::sync as custom_apps_sync;
 pub use oxy_custom_apps::tracking as custom_apps_tracking;
 pub use oxy_custom_apps::updates as custom_apps_updates;
 pub use oxy_custom_apps::usage_airhouse as custom_apps_usage_airhouse;
+pub use oxy_surface_core::agent_body as custom_apps_agent_body;
 pub use serve::bundle_cache as custom_apps_bundle_cache;
 /// The usage rows' bounded queue (`oxy_custom_apps::usage_queue`), with its
 /// test flush hook over this process's platform database.
@@ -801,10 +801,10 @@ pub fn public_routes(state: CustomAppsState) -> Router {
 /// `PlatformApps`, the capability `oxy-app`'s `admin::router` gave it before
 /// the admin split (PR 2) moved `admin::app_publish_tokens` here. It declares
 /// nothing: the console's `/{*rest}` FleetOk wildcard places it, as before.
-pub fn admin_sections(state: CustomAppsState) -> Vec<oxy_app_core::seams::AdminSection> {
-    vec![oxy_app_core::seams::AdminSection {
+pub fn admin_sections(state: CustomAppsState) -> Vec<oxy_surface_core::seams::AdminSection> {
+    vec![oxy_surface_core::seams::AdminSection {
         capability: oxy_authz::Action::PlatformApps,
-        reach: oxy_app_core::seams::SectionReach::PerOrg,
+        reach: oxy_surface_core::seams::SectionReach::PerOrg,
         routes: admin_routes(state).with_state(()),
         decls: vec![],
     }]
@@ -862,7 +862,7 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
 // Last in the file on purpose: `oxy-route-catalog`'s build script reads a file only up to
 // its first `#[cfg(test)]`, and the route builders above must be in what it reads.
 #[cfg(test)]
-pub(crate) use oxy_app_core::agent_fixture as custom_apps_agent_fixture;
+pub(crate) use oxy_surface_core::agent_fixture as custom_apps_agent_fixture;
 
 /// The deployment's master key, which seals secrets at rest and from which
 /// the provenance MACs' per-org keys derive (`oxy_custom_apps::events::

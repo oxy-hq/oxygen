@@ -27,8 +27,8 @@
 
 use chrono::{DateTime, Utc};
 use entity::{api_tokens, apps};
-use oxy_app_core::audit::{AuditContext, TxnAuditSink};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::audit::{AuditContext, TxnAuditSink};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, Statement,
     TransactionTrait,

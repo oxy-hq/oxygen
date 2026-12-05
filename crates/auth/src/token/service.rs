@@ -28,7 +28,7 @@
 //!
 //! Unset or empty, the feature is off and every `oxysvc_` token is refused. A
 //! malformed value fails startup rather than being ignored: the variable is read
-//! and checked by `oxy_app_core::config::BootConfig`, which [`parse`]s it, and
+//! and checked by `oxy_surface_core::config::BootConfig`, which [`parse`]s it, and
 //! `oxy serve` [`install`]s the result.
 
 use std::sync::OnceLock;

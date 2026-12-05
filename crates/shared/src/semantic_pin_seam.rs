@@ -20,9 +20,9 @@
 //! the branch. No request that serves an environment asks where a branch is.
 //!
 //! **Why the kernel.** The trait's implementer (`oxy-compile-runtime`) does
-//! not depend on `oxy-app-core`, and the port names only `http` types and a
+//! not depend on `oxy-surface-core`, and the port names only `http` types and a
 //! `Uuid`, so it lives here (depth stage C, G2).
-//! `oxy_app_core::semantic_pin_seam` re-exports it at its old path.
+//! `oxy_surface_core::semantic_pin_seam` re-exports it at its old path.
 
 use ::http::StatusCode;
 use uuid::Uuid;

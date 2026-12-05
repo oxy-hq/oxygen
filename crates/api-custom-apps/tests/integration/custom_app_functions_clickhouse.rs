@@ -144,7 +144,7 @@ async fn rows_in(source: &Path, table: &str) -> Vec<(String, i64)> {
                 dispatcher: crate::no_compiles::factory(),
                 monitoring: crate::no_monitoring::adapters(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                pool_ceiling: oxy_surface_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),

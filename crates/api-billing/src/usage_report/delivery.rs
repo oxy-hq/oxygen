@@ -22,8 +22,8 @@ use chrono::{DateTime, Utc};
 use oxy_authz::{Cap, Scope};
 use sea_orm::{DatabaseConnection, DbErr};
 
-use oxy_app_core::emails::usage_report::{DeliveryMode, ReportMailer};
 use oxy_server_authz::globals::{self, StaffAddress};
+use oxy_surface_core::emails::usage_report::{DeliveryMode, ReportMailer};
 use oxy_usage_report::email;
 use oxy_usage_report::model::Snapshot;
 use oxy_usage_report::store::{self, Preference, StoredReport};

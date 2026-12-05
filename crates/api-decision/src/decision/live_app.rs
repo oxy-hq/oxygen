@@ -12,10 +12,10 @@
 
 use std::collections::BTreeSet;
 
-use oxy_app_core::function_seam::{DecisionLiveTarget, DecisionRunError};
 use oxy_decision::DecisionSpec;
 use oxy_decision_wire::listing::{Listing, owner_of};
 use oxy_oltp::decision_live::{self, LiveChange, LiveError, LiveKind, LiveValue};
+use oxy_surface_core::function_seam::{DecisionLiveTarget, DecisionRunError};
 use sea_orm::DatabaseConnection;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -218,7 +218,7 @@ pub fn render(values: &[LiveValue], overrides: &[LiveValue]) -> Value {
 
 /// Every stored row of `t`'s decision, for an app that lists it.
 pub async fn read_for_app(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     t: DecisionLiveTarget,
 ) -> Result<Value, DecisionRunError> {
@@ -232,7 +232,7 @@ pub async fn read_for_app(
 
 /// Check `body` as [`AppWrite`] and apply it in one transaction: upserts, then removals.
 pub async fn write_for_app(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     t: DecisionLiveTarget,
     body: Value,
@@ -269,7 +269,7 @@ fn key(t: &DecisionLiveTarget) -> LiveKey<'_> {
 
 /// The decision's listing and spec, when `t`'s app lists it in production; else not found.
 async fn listed(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     t: &DecisionLiveTarget,
 ) -> Result<(Vec<Listing>, DecisionSpec), DecisionRunError> {

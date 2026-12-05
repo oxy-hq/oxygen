@@ -10,7 +10,6 @@
 //! production.
 
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::planes::OltpMode;
 use oxy_oltp::WriterRef;
 use oxy_oltp::entity::env_branches::EnvBranchMode;
@@ -18,6 +17,7 @@ use oxy_oltp::env_branches::find_for_app;
 use oxy_oltp::resolver::{
     EnvBranchAccept, ResolveError, WriterConnection, resolve_env_branch_writer_for_org,
 };
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 

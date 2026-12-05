@@ -11,7 +11,7 @@
 //! CI job's exchange.
 //!
 //! **The client** is the address our load balancer saw connect: the *last*
-//! `X-Forwarded-For` hop, read by `oxy_app_core::forwarded::client_ip`, the
+//! `X-Forwarded-For` hop, read by `oxy_surface_core::forwarded::client_ip`, the
 //! same function audit rows and token usage record. The first hop is whatever
 //! the caller wrote, so keying on it would let a caller pick a fresh bucket
 //! per request. With no header (a direct connection, a test) every request
@@ -23,7 +23,7 @@ use std::sync::LazyLock;
 use axum::http::HeaderMap;
 use governor::clock::{Clock, DefaultClock};
 use governor::{DefaultKeyedRateLimiter, Quota, RateLimiter};
-use oxy_app_core::forwarded::client_ip;
+use oxy_surface_core::forwarded::client_ip;
 
 /// Requests per minute one client may make to one route, as a burst that
 /// refills at one a second.

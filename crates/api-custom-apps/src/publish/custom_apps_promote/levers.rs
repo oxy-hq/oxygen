@@ -3,7 +3,7 @@
 //! move also asks [`lever_clash`] before it migrates anything.
 
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use uuid::Uuid;
 

@@ -34,7 +34,7 @@ crates/
                             #   per-crate review: internal-docs/domain-boundaries.md
   route-catalog/             # (oxy-route-catalog) generated GET /api/_catalog table; its build script
                             #   reads the surfaces without depending on them. oxy-server hands it in
-  app-core/                 # (oxy-app-core) What every surface needs, nothing a context owns:
+  app-core/                 # (oxy-surface-core) What every surface needs, nothing a context owns:
                             #   request state, authz plumbing, audit, seams. Scoped (S9)
   tenancy/                  # (oxy-tenancy) Tenancy domain logic shared across contexts: org teams +
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes

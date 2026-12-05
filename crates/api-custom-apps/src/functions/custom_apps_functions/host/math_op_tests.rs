@@ -3,8 +3,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_app_core::function_seam::{
+use oxy_surface_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::function_seam::{
     DecisionDetailQuery, DecisionLatestRun, DecisionLiveTarget, DecisionRunBudgets,
     DecisionRunEnvironment, DecisionRunError, DecisionRunMode, DecisionRunStart,
     FunctionProjectContext,

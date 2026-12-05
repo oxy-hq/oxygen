@@ -1,4 +1,4 @@
-# oxy-app-core
+# oxy-surface-core
 
 **What every HTTP surface needs in order to be a surface — and nothing a single
 bounded context owns.** `oxy-server` and every `api-*` surface crate sit on top of

@@ -182,10 +182,10 @@ fn upload_routes() -> Router<oxy_server_authz::PlatformDatabase> {
 /// fleet-wide operational config, a scoped grant is issued to staff, not
 /// tenants, and the save-confirmation gate previews the fleet-wide blast
 /// radius. If that stops holding, the per-org row is the direction to take.
-pub fn admin_sections() -> Vec<oxy_app_core::seams::AdminSection> {
-    vec![oxy_app_core::seams::AdminSection {
+pub fn admin_sections() -> Vec<oxy_surface_core::seams::AdminSection> {
+    vec![oxy_surface_core::seams::AdminSection {
         capability: oxy_authz::Action::PlatformOperate,
-        reach: oxy_app_core::seams::SectionReach::PerOrg,
+        reach: oxy_surface_core::seams::SectionReach::PerOrg,
         // Lifted into the console's tree: the routes need no router state.
         routes: admin_routes().with_state(()),
         decls: Vec::new(),

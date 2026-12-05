@@ -27,7 +27,7 @@ use super::{DriverSlope, SeriesReader, SeriesReaders};
 
 pub struct SemanticSeriesReader {
     db: DatabaseConnection,
-    ports: oxy_app_core::decision_ports::DecisionPorts,
+    ports: oxy_surface_core::decision_ports::DecisionPorts,
     workspace_id: Uuid,
     runner: OnceCell<(Arc<dyn MetricTreeRunner>, SemanticLayer)>,
 }
@@ -35,7 +35,7 @@ pub struct SemanticSeriesReader {
 /// Readers for runs, one per workspace.
 pub fn semantic(
     db: DatabaseConnection,
-    ports: oxy_app_core::decision_ports::DecisionPorts,
+    ports: oxy_surface_core::decision_ports::DecisionPorts,
 ) -> SeriesReaders {
     Arc::new(move |workspace_id| {
         Box::new(SemanticSeriesReader {

@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use deno_core::v8;
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionHostError};
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionHostError};
 
 use super::session::{self, Command, SessionStart, Startup};
 use crate::custom_apps_functions::runtime::{

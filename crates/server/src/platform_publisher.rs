@@ -5,10 +5,10 @@
 //! facade, so the coercion is done here, in the composition root.
 //!
 //! It also inserts the handlers' preagg cache extension
-//! (`oxy_app_core::preagg_cache_ctx::PreaggCacheCtx`, depth E11), the other
+//! (`oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx`, depth E11), the other
 //! request extension the runtime cannot name.
 //!
-//! Self-contained on purpose (it names only `agentic-pipeline`, `oxy-app-core`
+//! Self-contained on purpose (it names only `agentic-pipeline`, `oxy-surface-core`
 //! and the workspace runtime): the integration groups that mount `workspace_middleware`
 //! `#[path]`-include this file, as they include `compile_dispatcher.rs`, so a
 //! test router publishes exactly what production does.
@@ -35,7 +35,7 @@ impl PlatformPublisher for PipelinePlatformPublisher {
         renewal_threshold_secs: Option<u64>,
         extensions: &mut Extensions,
     ) {
-        extensions.insert(oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
+        extensions.insert(oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx {
             cache,
             renewal_threshold_secs,
         });

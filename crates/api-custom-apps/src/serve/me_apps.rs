@@ -17,19 +17,19 @@ use axum::Json;
 use axum::http::{HeaderMap, StatusCode};
 use entity::apps;
 use entity::prelude::Apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::PrincipalFacts;
 use oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
 use crate::workspace_custom_apps::{LauncherApp, app_access_resource, launcher_apps};
-use oxy_app_core::session::is_request_secure;
 use oxy_host_dispatch::link_base::extract_link_base_for_authenticated_request;
+use oxy_surface_core::session::is_request_secure;
 
 #[derive(Debug, Serialize)]
 pub struct MyAppsResponse {

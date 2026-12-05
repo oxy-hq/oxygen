@@ -8,9 +8,9 @@ use oxy_authz::Scope;
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
 
-use oxy_app_core::admin_db::{connect, db_err, error_body};
-use oxy_app_core::emails::usage_report::{DeliveryMode, delivery_mode};
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::admin_db::{connect, db_err, error_body};
+use oxy_surface_core::emails::usage_report::{DeliveryMode, delivery_mode};
 
 use oxy_usage_report::store;
 use oxy_usage_report::view::ReportView;

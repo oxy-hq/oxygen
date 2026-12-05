@@ -7,8 +7,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use entity::{org_role_members, org_roles};
-use oxy_app_core::audit;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait,
     PaginatorTrait, QueryFilter, Set,
@@ -110,7 +110,7 @@ fn refused(e: RoleError) -> Response {
 #[instrument(skip_all, fields(org = %org_id, role = %id))]
 pub async fn patch_role(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateRole>,
 ) -> Response {
@@ -136,7 +136,7 @@ pub async fn patch_role(
 #[instrument(skip_all, fields(org = %org_id, role = %id))]
 pub async fn delete_role_handler(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id)): Path<(Uuid, Uuid)>,
 ) -> Response {
     let Ok(db) = establish_connection().await else {

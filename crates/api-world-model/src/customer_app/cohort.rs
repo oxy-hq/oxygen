@@ -38,7 +38,7 @@ use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter};
 use super::cache_store;
 use super::enter_semantic_boundary;
 use crate::WorldModelState;
-use oxy_app_core::operating_graph::binding::NO_REACH_SENTINEL;
+use oxy_surface_core::operating_graph::binding::NO_REACH_SENTINEL;
 use oxy_workspace_request::custom_app_http::{err_with_code, parse_versioned_body, wants_refresh};
 use oxy_world_model::cohort::{
     COHORT_TIMEOUT, CohortRequest, CohortResponse, parse_statistic, prepare_cohort_layer,
@@ -142,7 +142,7 @@ pub(crate) fn reach_filter(view: &str, key: &str, keys: &[String]) -> QueryFilte
 /// may contain the separator, so two distinct reach sets could serialize
 /// identically. A UUID cannot.
 pub(crate) fn scope_cache_discriminator(
-    reach: &oxy_app_core::operating_graph::reach::Reach,
+    reach: &oxy_surface_core::operating_graph::reach::Reach,
 ) -> String {
     format!(
         "reach:{}:{}",
@@ -247,7 +247,7 @@ pub async fn post_cohort(
             .map(|b| b.binding.system.clone())
             .collect::<BTreeSet<_>>()
         {
-            match oxy_app_core::operating_graph::binding::external_ids_for_locations(
+            match oxy_surface_core::operating_graph::binding::external_ids_for_locations(
                 &app.db,
                 app.org_id,
                 &system,
@@ -300,7 +300,7 @@ pub async fn post_cohort(
             }
         };
 
-    let preagg_ctx = oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
+    let preagg_ctx = oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx {
         cache: state.caches.preagg_cache.clone(),
         renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
     };

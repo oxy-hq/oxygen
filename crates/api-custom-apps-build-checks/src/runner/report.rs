@@ -52,7 +52,7 @@
 
 use chrono::Utc;
 use entity::{app_builds, apps};
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

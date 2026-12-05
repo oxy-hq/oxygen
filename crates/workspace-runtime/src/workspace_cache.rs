@@ -2,7 +2,7 @@
 //! `OxyProjectContext`s. Out of `oxy-app`'s `server/router/workspace_cache.rs`
 //! on 2026-11-22 (decompose W4), beside the type it is keyed on; `oxy-app`
 //! re-exports it at the old path. The generic [`TtlCache`] it is built on came
-//! here from `oxy_app_core::workspace_cache` in depth E10, as its one user; the
+//! here from `oxy_surface_core::workspace_cache` in depth E10, as its one user; the
 //! two `AppState`-held semantic caches are `oxy-airlayer-compat`'s.
 
 use std::sync::Arc;

@@ -126,7 +126,7 @@ async fn prune_batch(
 
 /// How often the sweep runs. Not configurable: the window is 30 days, so the
 /// cadence only has to be well under it, and an `OXY_*` read here would have to
-/// go through `oxy_app_core::config::BootConfig` (the `env_reads` guard), which
+/// go through `oxy_surface_core::config::BootConfig` (the `env_reads` guard), which
 /// is more surface than a daily sweep needs.
 const PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 

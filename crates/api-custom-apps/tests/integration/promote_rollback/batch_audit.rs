@@ -8,7 +8,7 @@
 
 use axum::http::StatusCode;
 use entity::{apps, audit_events};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use serde_json::{Value, json};
 use uuid::Uuid;
 

@@ -284,7 +284,7 @@ pub fn check(
 /// The promoted revision's decision `name` and the production apps that list it; a
 /// decision that does not exist is not found.
 pub(super) async fn resolve(
-    ports: &dyn oxy_app_core::decision_ports::DecisionApps,
+    ports: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     workspace_id: Uuid,
     name: &str,
@@ -331,7 +331,7 @@ pub struct Writer<'a> {
     pub org_id: Uuid,
     pub workspace_id: Uuid,
     pub user: &'a RequestPrincipal,
-    pub ports: &'a oxy_app_core::decision_ports::DecisionPorts,
+    pub ports: &'a oxy_surface_core::decision_ports::DecisionPorts,
 }
 
 /// Store `w` for the promoted revision's decision `name`: `caller` must be able to open
@@ -414,7 +414,7 @@ async fn writer_scope(
     let Some(system) = bound_system(&bound, &view, &spec.entities) else {
         return Ok(EntityScope::Unbound);
     };
-    let keys = oxy_app_core::operating_graph::binding::external_ids_for_locations(
+    let keys = oxy_surface_core::operating_graph::binding::external_ids_for_locations(
         db,
         org_id,
         &system,

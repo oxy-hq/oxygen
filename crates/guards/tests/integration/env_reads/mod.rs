@@ -1,4 +1,4 @@
-//! Every `OXY_*` environment read goes through `oxy_app_core::config`, or is in
+//! Every `OXY_*` environment read goes through `oxy_surface_core::config`, or is in
 //! the backlog ([`allowed::ALLOWED`]) with a reason.
 //!
 //! Before this guard, 183 variables were read at 214 sites across the crates,
@@ -49,8 +49,8 @@ fn every_oxy_env_read_is_central_or_in_the_backlog() {
         .collect();
     assert!(
         new_reads.is_empty(),
-        "{} `OXY_*` read(s) outside `oxy_app_core::config` and not in the backlog:\n{}\n\n\
-         Read the variable through `oxy_app_core::config::BootConfig` (parsed once at boot, \
+        "{} `OXY_*` read(s) outside `oxy_surface_core::config` and not in the backlog:\n{}\n\n\
+         Read the variable through `oxy_surface_core::config::BootConfig` (parsed once at boot, \
          default and validation in one place) instead of `std::env::var` at the call site. \
          Then add the variable to scripts/env-inventory.json and regenerate \
          internal-docs/configuration.md with `python3 -I scripts/env-inventory.py`.",

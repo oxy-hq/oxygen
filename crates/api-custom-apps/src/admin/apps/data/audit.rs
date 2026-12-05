@@ -12,8 +12,8 @@
 //! An environment with no store reads nothing and writes no row.
 
 use entity::apps;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::json;
 use uuid::Uuid;

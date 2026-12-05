@@ -29,7 +29,7 @@
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::seams::AdminSection;
+use oxy_surface_core::seams::AdminSection;
 use oxy_workspace_health::eval_pass::EvalRunners;
 use oxy_workspace_health::ports::AlertPoster;
 use sea_orm::DatabaseConnection;
@@ -49,7 +49,7 @@ pub mod smoke;
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![AdminSection {
         capability: oxy_authz::Action::PlatformOperate,
-        reach: oxy_app_core::seams::SectionReach::PerOrg,
+        reach: oxy_surface_core::seams::SectionReach::PerOrg,
         // Lifted into the console's tree: the routes need no router state.
         routes: admin_routes().with_state(()),
         decls: Vec::new(),
@@ -77,7 +77,7 @@ pub fn admin_routes() -> Router {
 // by `oxy-server`'s `build_custom_task_registry` itself since depth agentic-4
 // B2, not handed in as a `TaskSeam`: its executor
 // (`executor::HealthEvalTaskExecutor`) needs the analytics driver port, which a
-// seam cannot carry (`TaskDeps` is `oxy-app-core`'s and names no port).
+// seam cannot carry (`TaskDeps` is `oxy-surface-core`'s and names no port).
 
 /// What a live eval is built from, beside the database: the ports `oxy-server`
 /// hands the executor. Grouped so [`run_eval_pass_single`] stays a
@@ -139,14 +139,14 @@ mod test_support {
 
 #[cfg(test)]
 mod tests {
-    /// The kind string is the persisted task-queue contract, and `oxy-app-core`
+    /// The kind string is the persisted task-queue contract, and `oxy-surface-core`
     /// names it by string (`HEALTH_TASK_KINDS`), since it cannot name this
     /// crate's constant. `oxy-server` registers the executor under it.
     #[test]
     fn the_task_kind_is_the_one_oxy_app_core_names() {
         assert_eq!(
             [super::executor::HEALTH_EVAL_KIND],
-            oxy_app_core::seams::HEALTH_TASK_KINDS
+            oxy_surface_core::seams::HEALTH_TASK_KINDS
         );
     }
 }

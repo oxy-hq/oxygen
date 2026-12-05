@@ -1,4 +1,4 @@
-//! The oracle for the S2-c move: `oxy_app_core::session::ops`'s URL helpers
+//! The oracle for the S2-c move: `oxy_surface_core::session::ops`'s URL helpers
 //! and `is_request_secure` exactly as they were on main before the move (doc
 //! comments dropped; `old_` prefixes; `crate::origin` spelled as the kernel
 //! path it re-exported). The moved helpers must answer what these answered for

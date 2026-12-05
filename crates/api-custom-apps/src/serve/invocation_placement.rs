@@ -36,7 +36,7 @@
 //! the fleet's — this process's role, the Factory upstream, the compile queue.
 //! The function handler asks one question after it has authorized the caller,
 //! and that is the whole of the custom-apps surface's dependency on any of it
-//! (reached through `oxy_app_core::pods`).
+//! (reached through `oxy_surface_core::pods`).
 
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, HeaderValue, Method, Request, StatusCode, Uri, header};

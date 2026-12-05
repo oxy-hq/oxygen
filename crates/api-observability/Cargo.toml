@@ -13,11 +13,11 @@ edition.workspace = true
 [dependencies]
 # No oxy-app (decompose R1, 2026-11-23; it was a dependency from 2026-11-16 for
 # the `admin/` section). The `AdminSection` seam and the console's
-# connect-on-demand DB handle (`admin_db`) are oxy-app-core's, and the
+# connect-on-demand DB handle (`admin_db`) are oxy-surface-core's, and the
 # staff-scope fence is oxy-server-authz's, so the section never decides a
 # bounded grant's reach by hand. Nothing depends back on this crate, so the
 # catalog note above still holds.
-oxy-app-core = { workspace = true }            # seams::AdminSection, admin_db
+oxy-surface-core = { workspace = true }            # seams::AdminSection, admin_db
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port admin_db::connect opens (domain S2-d)
 oxy-observability = { workspace = true }       # WorkspaceScope, the store's row types, `execution_analytics`' response shapes
 oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl

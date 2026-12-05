@@ -122,7 +122,7 @@ async fn sign_tx(
 #[cfg(test)]
 mod tests {
     use agentic_connector::{ConnectorError, SqlTransaction, TxParams};
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     use super::*;
     use oxy_custom_apps::oltp_changes::provenance::{sign_keyed, verify_keyed};

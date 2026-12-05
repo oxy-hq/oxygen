@@ -36,10 +36,10 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use entity::prelude::{Apps, Organizations};
 use entity::{api_tokens, apps, organizations};
-use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_authn::token::StoredKind;
 use oxy_authn::token::sandbox::{self as mint, GrantedApp, MintRequest, NewSandboxToken};
 use oxy_authz::{Cap, Scope};
+use oxy_surface_core::audit::{RequestActor, TxnAuditSink};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
     TransactionTrait,

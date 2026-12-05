@@ -254,7 +254,7 @@ async fn concurrent_reconciles_end_with_the_live_builds_rows() {
     use oxy_api_custom_apps::app_events::subscriptions::{
         reconcile_environment, reconcile_production,
     };
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     let t = seeded_tenant().await;
     let app_id = app_of(

@@ -1,7 +1,7 @@
 //! Mode the server is running in. Chosen at startup, immutable thereafter.
 //!
-//! In the kernel since depth E10 (it was `oxy_app_core::serve_mode`), so a crate
-//! below `oxy-app-core` can name the local workspace id and the mode.
+//! In the kernel since depth E10 (it was `oxy_surface_core::serve_mode`), so a crate
+//! below `oxy-surface-core` can name the local workspace id and the mode.
 //!
 //! Local mode uses a conventional nil-UUID for the workspace id. This is safe
 //! because `threads.workspace_id`, `runs.workspace_id`, and `secrets.workspace_id`

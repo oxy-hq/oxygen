@@ -1,8 +1,8 @@
 //! The role middleware: refuses (421) or relays an `IdeOnly` route on a pod
-//! with no working copy. `oxy-app-core`'s `pods::role_middleware` from
+//! with no working copy. `oxy-surface-core`'s `pods::role_middleware` from
 //! 2026-11-22 (decompose G3) until domain S2-j moved it back here with the
-//! relay it calls ([`crate::ide_proxy`]), so `oxy-app-core` names no
-//! telemetry. The route roles it reads stay `oxy-app-core`'s
+//! relay it calls ([`crate::ide_proxy`]), so `oxy-surface-core` names no
+//! telemetry. The route roles it reads stay `oxy-surface-core`'s
 //! (`pods::role_manifest`).
 //!
 //! Its tests stay here: they classify against the live route declarations,
@@ -16,7 +16,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use oxy_app_core::pods::role_manifest::{Role, RouteRole, classify, current_process_role};
+use oxy_surface_core::pods::role_manifest::{Role, RouteRole, classify, current_process_role};
 
 pub const HEADER_SERVED_BY: &str = "x-oxy-served-by";
 pub const HEADER_REQUIRED_ROLE: &str = "x-oxy-required-role";

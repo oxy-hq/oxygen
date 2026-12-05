@@ -10,8 +10,8 @@
 
 use chrono::Utc;
 use entity::{app_environments, apps};
-use oxy_app_core::audit;
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_surface_core::audit;
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr,
     EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait,

@@ -225,7 +225,7 @@ pub async fn run(
     // commands here only `migrate` (the post-migrate report) reads it; the
     // commands that mount routes are `crate::commands`, and `seed` (the
     // example apps) is `crate::dev::seed`.
-    seams: oxy_app_core::seams::SurfaceSeams,
+    seams: oxy_surface_core::seams::SurfaceSeams,
 ) -> Result<(), Box<dyn Error>> {
     match command {
         SubCommand::Compile(compile_args) => compile_command(compile_args).await,

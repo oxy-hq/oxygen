@@ -24,8 +24,8 @@ use oxy_api_custom_apps::custom_apps_publish::PublishError;
 use oxy_api_custom_apps::custom_apps_sandboxes::agent_draft::{
     AgentDraftRefusal, move_draft_pointer,
 };
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect, TransactionTrait};
 use serde_json::{Value, json};
@@ -337,7 +337,7 @@ async fn the_drafts_guards_are_asked_again_under_the_apps_row_lock() {
     crate::app_environments::set_pointer(
         &holder,
         app,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
         None,
     )
     .await;
@@ -367,7 +367,7 @@ async fn the_drafts_guards_are_asked_again_under_the_apps_row_lock() {
     crate::app_environments::set_pointer(
         &agent.t.db,
         app,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
         Some(target),
     )
     .await;

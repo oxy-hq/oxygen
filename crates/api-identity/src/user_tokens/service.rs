@@ -16,7 +16,6 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::{api_token_grants, api_tokens};
-use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_authn::ExtendTo;
 use oxy_authn::token::StoredKind;
 use oxy_authn::token::access::{
@@ -25,6 +24,7 @@ use oxy_authn::token::access::{
 use oxy_authn::token::credential::{blocked_orgs, source};
 use oxy_authn::token::grant_plan::{self, GrantPlan};
 use oxy_authn::token::personal::{self, GrantSpec, NewToken, Settings};
+use oxy_surface_core::audit::{RequestActor, TxnAuditSink};
 use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;

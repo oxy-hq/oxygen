@@ -1,7 +1,7 @@
 /**
  * The app-environment name grammar `oxyc` validates client-side.
  *
- * Mirrors `oxy_app_core::custom_app_environment` — the database's CHECK
+ * Mirrors `oxy_surface_core::custom_app_environment` — the database's CHECK
  * constraint (`app_environments_name_matches_kind`) carries the same rule, so
  * a malformed `--app-env` is a usage error (exit 2) here rather than a round
  * trip that comes back `400 invalid_environment_name`.
@@ -12,7 +12,7 @@ import { usageError } from "../util/errors.js";
 /** Mirrors `custom_app_env_request::request_environment`'s header name. */
 export const APP_ENV_HEADER = "X-Oxy-App-Env";
 
-/** `oxy_app_core::custom_app_environment::DEV_HANDLE_MAX_LEN`. */
+/** `oxy_surface_core::custom_app_environment::DEV_HANDLE_MAX_LEN`. */
 const DEV_HANDLE_MAX_LEN = 12;
 const HANDLE_CHARS_RE = /^[a-z0-9-]+$/;
 

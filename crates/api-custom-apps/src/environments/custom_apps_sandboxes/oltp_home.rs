@@ -11,13 +11,13 @@
 use std::time::Duration;
 
 use entity::app_environments;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_oltp::OltpBranch;
 use oxy_oltp::branches::BranchCut;
 use oxy_oltp::entity::branches::BranchStatus;
 use oxy_oltp::sandbox_schema::seed::{SeedCaps, SeedReport};
 use oxy_oltp::sandbox_schema::{SandboxSchema, exists_on_branch};
 use oxy_oltp::schema::WriterRef;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

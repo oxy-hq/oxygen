@@ -78,13 +78,13 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_platform::db::establish_connection;
 use oxy_platform::secrets::secret_manager::{SecretInfo, SecretManagerService};
 use oxy_server_authz::role_guards::WorkspaceAdmin;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -351,7 +351,7 @@ pub async fn admin_set(
     // Whose `ctx.env` cache the write drops (domain CA3).
     State(publisher): State<Publisher>,
     Path(app_id): Path<Uuid>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Json(mut body): Json<SetSecretRequest>,
 ) -> Result<StatusCode, Failure> {
@@ -369,7 +369,7 @@ pub async fn admin_delete(
     State(publisher): State<Publisher>,
     Path((app_id, key)): Path<(Uuid, String)>,
     Query(q): Query<EnvironmentQuery>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
 ) -> Result<StatusCode, Failure> {
     let db = connect().await?;
@@ -389,7 +389,7 @@ pub async fn admin_delete(
 pub async fn admin_reveal(
     Path((app_id, key)): Path<(Uuid, String)>,
     Query(q): Query<EnvironmentQuery>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
 ) -> Result<Json<RevealResponse>, Failure> {
     let db = connect().await?;
@@ -422,7 +422,7 @@ pub async fn workspace_set(
     // With whose `ctx.env` cache the write drops (domain CA3).
     (_, State(publisher)): (WorkspaceAdmin, State<Publisher>),
     Path((workspace_id, app_id)): Path<(Uuid, Uuid)>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Json(mut body): Json<SetSecretRequest>,
 ) -> Result<StatusCode, Failure> {

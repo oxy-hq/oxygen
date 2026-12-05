@@ -23,9 +23,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::Utc;
 use entity::{app_builds, app_event_schemas, app_event_subscriptions as subs, app_functions, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::events::catalog::{EventCatalog, function_subscribes};
 use oxy_custom_apps::events::table::{function_table_watches, is_table_event_type};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;

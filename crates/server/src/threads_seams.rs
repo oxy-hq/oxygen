@@ -4,7 +4,7 @@
 //!
 //! Built here, at the composition root, since domain S2-e (2026-12-03); it was
 //! `oxy_api_threads::background()`, and moved with `listener` out of
-//! `oxy-app-core`, as `custom_apps_seams` builds the custom-app tail's.
+//! `oxy-surface-core`, as `custom_apps_seams` builds the custom-app tail's.
 //!
 //! It rides the task router's connection settings — the same factory and TLS
 //! posture, built from the same environment ([`crate::listener`]). Two people
@@ -16,7 +16,7 @@
 //! caller does, and bound to the process's shutdown signal. Returns no handle:
 //! nothing needs flushing on shutdown.
 
-use oxy_app_core::seams::BackgroundSeam;
+use oxy_surface_core::seams::BackgroundSeam;
 
 pub(crate) fn background() -> Vec<BackgroundSeam> {
     vec![BackgroundSeam {

@@ -22,10 +22,10 @@
 //!   anything is revoked, deleted or audited.
 
 use entity::{api_tokens, oidc_trust_policies, service_accounts};
-use oxy_app_core::audit::{self, RequestActor};
 use oxy_authn::token::trust_policy::{self, NewPolicy};
 use oxy_authn::token::trust_policy_access::PolicyEdit;
 use oxy_authn::token::{ci, ci_mint};
+use oxy_surface_core::audit::{self, RequestActor};
 use sea_orm::DatabaseTransaction;
 use serde_json::json;
 use uuid::Uuid;

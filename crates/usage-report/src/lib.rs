@@ -13,10 +13,10 @@
 //! - [`highlights`] is the judgement — what counts as quiet, falling, failing,
 //!   growing — and is pure, so it is where the rules are tested.
 //! - [`email`] writes the mail, template included (`email::template`); how
-//!   it is sent is `oxy-app-core`'s `emails::usage_report`. [`view`] is the
+//!   it is sent is `oxy-surface-core`'s `emails::usage_report`. [`view`] is the
 //!   console's read of a report.
 //!
-//! And two readers' shared rules, out of `oxy-app-core`'s charter backlog:
+//! And two readers' shared rules, out of `oxy-surface-core`'s charter backlog:
 //!
 //! - [`customer_runs`]: which `agentic_runs` rows are a customer's own work,
 //!   for workspace health and `ctx.platform.facts()`. `agentic-runtime`'s since

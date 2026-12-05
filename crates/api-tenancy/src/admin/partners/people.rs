@@ -21,13 +21,13 @@ use uuid::Uuid;
 
 use super::detail::{PartnerDetail, load_detail};
 use super::{db, internal};
-use oxy_app_core::audit::{self, AuditEntry};
+use oxy_surface_core::audit::{self, AuditEntry};
 
 /// `PUT /admin/partners/{org_id}/people/{org_member_id}` — grant partner access as
 /// staff. Idempotent.
 pub async fn grant_access(
     Path((org_id, org_member_id)): Path<(Uuid, Uuid)>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
 ) -> Result<Json<PartnerDetail>, StatusCode> {
     let db = db().await?;
     if PartnerGrants::find_by_id(org_id)
@@ -95,7 +95,7 @@ pub async fn grant_access(
 /// as staff.
 pub async fn revoke_access(
     Path((org_id, org_member_id)): Path<(Uuid, Uuid)>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
 ) -> Result<Json<PartnerDetail>, StatusCode> {
     let db = db().await?;
     let binding = PartnerRoleBindings::find()

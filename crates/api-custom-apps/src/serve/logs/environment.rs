@@ -10,8 +10,8 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use oxy_custom_apps::authenticate::{AuthOutcome, require_app_admin};
 use oxy_custom_apps::env_resolve::{may_open_environment, may_open_non_production};

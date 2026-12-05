@@ -18,8 +18,8 @@ use super::codec::encode_candidates;
 use super::definition;
 use super::payload::{DecisionRunPayload, Mode, RequestBudgets, RunEnvironment};
 use super::store::NewRun;
-use oxy_app_core::decision_ports::DecisionApps;
 use oxy_decision_wire::listing::Listing;
+use oxy_surface_core::decision_ports::DecisionApps;
 
 mod queue;
 
@@ -98,7 +98,7 @@ fn internal(what: &'static str) -> impl Fn(DbErr) -> StartError {
 
 /// Queue a run. Returns its id, which is also its task's.
 pub async fn start_run(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     req: StartRequest,
 ) -> Result<Uuid, StartError> {
@@ -115,7 +115,7 @@ pub struct PreparedRun {
 /// Every check [`start_run`] makes, with nothing written: a caller that queues several runs
 /// as one request (a backtest series) prepares them all first, so a refusal queues none.
 pub async fn prepare_run(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     req: StartRequest,
 ) -> Result<PreparedRun, StartError> {

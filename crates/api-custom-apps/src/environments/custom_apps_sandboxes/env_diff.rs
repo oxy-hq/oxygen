@@ -15,10 +15,10 @@
 //! ([`branch_for`]); a diff of a half-migrated branch would be a wrong answer.
 
 use entity::{app_environments, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::planes::OltpMode;
 use oxy_oltp::WriterRef;
 use oxy_oltp::resolver::{WriterConnection, resolve_writer_connection_for_org};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Serialize;
 

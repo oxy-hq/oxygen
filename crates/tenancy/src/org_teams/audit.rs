@@ -17,7 +17,7 @@
 //!
 //! This module decides **what** a change records: its name, its org and its
 //! target ([`event`]). Writing the row is the caller's: the audit writer
-//! (`oxy_app_core::audit`) sits above this crate, so each surface that records
+//! (`oxy_surface_core::audit`) sits above this crate, so each surface that records
 //! one (`oxy-api-tenancy`'s `org_teams::audit::record`, `oxy-api-frontline`'s
 //! `access_audit::record_app_access_changed`) writes the [`AccessEvent`] it
 //! gets back (`internal-docs/crate-tiers.md`, stage A).

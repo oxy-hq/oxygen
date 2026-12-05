@@ -53,10 +53,10 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::audit;
 use oxy_server_authz::globals::invalidate_admin_cache;
 use oxy_server_authz::staff::delegation;
 use oxy_server_authz::staff::stored_grant::delegatable;
+use oxy_surface_core::audit;
 
 pub fn router() -> Router {
     Router::new()
@@ -210,7 +210,7 @@ fn requested_role(role: Option<&str>) -> Result<PlatformRole, StatusCode> {
 }
 
 pub async fn create_app_admin(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Json(body): Json<CreateAppAdminBody>,
 ) -> Result<Json<AppAdminResponse>, delegation::Refusal> {
     let email = body.email.trim().to_ascii_lowercase();
@@ -483,7 +483,7 @@ pub async fn create_app_admin(
 /// Admin strip every peer, and the delegation bound would hold on create while leaking
 /// on delete.
 pub async fn delete_app_admin(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, delegation::Refusal> {
     let db = establish_connection().await.map_err(|e| {

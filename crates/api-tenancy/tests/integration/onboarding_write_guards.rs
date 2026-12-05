@@ -197,7 +197,7 @@ async fn role_probe(WorkspaceRoleExtractor(role): WorkspaceRoleExtractor) -> Str
 fn app(who: &Who) -> Router {
     let onboarding = oxy_api_tenancy::onboarding::OnboardingState {
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        profile: oxy_app_core::sub_states::ServeProfile::cloud(),
+        profile: oxy_surface_core::sub_states::ServeProfile::cloud(),
         platform: crate::workspace_ports::platform_db(),
         run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
     };
@@ -215,7 +215,7 @@ fn app(who: &Who) -> Router {
                         dispatcher: crate::no_compiles::factory(),
                         monitoring: crate::no_monitoring::adapters(),
                         revisions: oxy_compile_runtime::compiled_revisions(),
-                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        pool_ceiling: oxy_surface_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
                         workspace_opener: crate::workspace_ports::workspace_opener(),

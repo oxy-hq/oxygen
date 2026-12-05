@@ -15,11 +15,11 @@ use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use chrono::{DateTime, FixedOffset};
 use entity::{app_environments, apps};
-use oxy_app_core::audit::{self, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::audit::{self, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
@@ -30,7 +30,7 @@ use super::reconcile::{Scope, owned};
 use crate::custom_apps_sandboxes::SandboxError;
 use crate::custom_apps_sandboxes::handlers::{Admitted, Door, admit, parse};
 use crate::custom_apps_sandboxes::ops::scoped;
-use oxy_app_core::agent_refusal::RefuseSandboxAgent;
+use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 
 /// `PUT` body.
 #[derive(Debug, Deserialize)]

@@ -13,7 +13,7 @@
 //! whole point is the guest. Every other role (`ide`, `serve`, `worker`) refuses
 //! to start.
 
-use oxy_app_core::process_role::Role;
+use oxy_surface_core::process_role::Role;
 
 /// Whether at least one sign-in provider (Google, Okta or magic link) is
 /// configured, read the same way the authenticator's flag is set in `serve`.

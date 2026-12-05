@@ -61,7 +61,7 @@ impl Fx {
             std::env::set_var("GITHUB_API_URL", github.uri());
             std::env::remove_var("OXY_COMPILE_BLOB_S3_BUCKET");
         }
-        oxy_app_core::pods::role_manifest::init_process_role_from_env();
+        oxy_surface_core::pods::role_manifest::init_process_role_from_env();
         let ws = seed_workspace(&db, None).await;
         let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_workspace_runtime::runtime_host::RuntimeHostParts {
@@ -71,7 +71,7 @@ impl Fx {
                 ),
                 monitoring: crate::no_monitoring::adapters(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                pool_ceiling: oxy_surface_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),

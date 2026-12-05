@@ -59,7 +59,7 @@ pub fn get_global() -> Option<&'static Arc<dyn ObservabilityStore>> {
 /// otherwise whatever the global holds now. A handle built when the router is
 /// mounted therefore still sees a store the boot retry registers later.
 ///
-/// In this crate since domain S1-6b (2026-12-03), out of `oxy-app-core`'s
+/// In this crate since domain S1-6b (2026-12-03), out of `oxy-surface-core`'s
 /// `sub_states`.
 #[derive(Clone)]
 pub struct ObservabilityHandle(Option<Arc<dyn ObservabilityStore>>);

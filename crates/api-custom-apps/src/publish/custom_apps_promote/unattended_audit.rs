@@ -8,8 +8,8 @@
 //! only one here `call_sites_guard` allows a bare `AuditEntry::new`.
 
 use entity::apps;
-use oxy_app_core::audit::{ActorType, AuditEntry};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::audit::{ActorType, AuditEntry};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use serde_json::json;
 use uuid::Uuid;
 

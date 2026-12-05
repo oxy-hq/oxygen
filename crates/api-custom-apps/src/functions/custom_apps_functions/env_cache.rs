@@ -50,9 +50,9 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use lru::LruCache;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::secret_grants;
 use oxy_platform::secrets::secret_manager::SecretInfo;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tracing::error;

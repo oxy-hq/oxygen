@@ -2,7 +2,7 @@
 //! transport both ways and the purity shim. Shape errors are in `shape_tests`,
 //! limits and termination in `limits_tests`; the helpers here serve both.
 
-use oxy_app_core::decision_seam::DecisionCallError;
+use oxy_surface_core::decision_seam::DecisionCallError;
 
 use super::transport::{BatchBuilder, decode_columns};
 use super::{DecisionIsolate, IsolateOpts, ReadCtx};

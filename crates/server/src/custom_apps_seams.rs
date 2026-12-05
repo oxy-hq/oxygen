@@ -36,12 +36,12 @@ use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
 use oxy_api_custom_apps::oltp_changes::relay as oltp_changes_relay;
 use oxy_api_custom_apps::oltp_changes::relay::sweep as oltp_changes_sweep;
 use oxy_api_custom_apps::serve as custom_apps_serve;
-use oxy_app_core::function_seam::{FunctionQueryExecutor, FunctionRuntime};
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::semantic_pin_seam::SemanticPinner;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::storage::{retention, sweeper};
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
+use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRuntime};
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::semantic_pin_seam::SemanticPinner;
 use tower::ServiceBuilder;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
@@ -304,10 +304,10 @@ pub fn custom_apps_usage_sink() -> Arc<dyn oxy_custom_apps::usage_airhouse::Usag
 /// through the custom-app usage sink, which this composition builds, and a
 /// tick is a plain `fn` that can capture nothing. Each run takes a fresh
 /// sink; a throttled run returns before it reads anything.
-pub(crate) fn usage_report_ticks() -> Vec<oxy_app_core::seams::GlobalTickSeam> {
-    vec![oxy_app_core::seams::GlobalTickSeam {
+pub(crate) fn usage_report_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSeam> {
+    vec![oxy_surface_core::seams::GlobalTickSeam {
         name: "usage_report",
-        pass: oxy_app_core::seams::TickPass::EveryLoop,
+        pass: oxy_surface_core::seams::TickPass::EveryLoop,
         tick: |db, _now| {
             Box::pin(async move {
                 let sink = custom_apps_usage_sink();
@@ -380,7 +380,7 @@ pub(crate) fn custom_apps_public_routes(state: &AppState) -> Router {
 /// The staff console's CI publish tokens, behind `PlatformApps`.
 pub(crate) fn custom_apps_admin_sections(
     state: &AppState,
-) -> Vec<oxy_app_core::seams::AdminSection> {
+) -> Vec<oxy_surface_core::seams::AdminSection> {
     oxy_api_custom_apps::admin_sections(custom_apps_state(state))
 }
 
@@ -420,7 +420,7 @@ pub(crate) fn query_executor(drivers: &AgenticDrivers) -> Arc<dyn FunctionQueryE
 /// through the shared data-plane query executor, as a function does.
 pub(crate) fn decision_host(
     drivers: &AgenticDrivers,
-) -> Option<Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>> {
+) -> Option<Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>> {
     oxy_api_custom_apps::function_runtime::decision_host(
         query_executor(drivers),
         custom_apps_usage_sink(),
@@ -428,7 +428,7 @@ pub(crate) fn decision_host(
 }
 
 /// The staff console's publish and unpublish, for the partner console to call.
-pub(crate) fn app_lifecycle() -> Arc<dyn oxy_app_core::app_lifecycle::AppLifecycle> {
+pub(crate) fn app_lifecycle() -> Arc<dyn oxy_surface_core::app_lifecycle::AppLifecycle> {
     Arc::new(oxy_api_custom_apps::app_lifecycle::Lifecycle {
         publisher: custom_apps_publisher(),
     })

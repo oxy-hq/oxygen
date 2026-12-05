@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 /// The decision surface's task kind (`oxy-api-decision`), which runs a decision module and
 /// so needs [`super::TaskDeps::decision_host`]: without one the kind is not registered, a
 /// queued run fails as unknown on this node and the retry policy lands it on one that has
-/// a host. The string, not the surface's constant: `oxy-app-core` cannot name that crate.
+/// a host. The string, not the surface's constant: `oxy-surface-core` cannot name that crate.
 pub const DECISION_RUN_TASK_KIND: &str = "decision_run";
 
 static DECISION_RUNS: OnceLock<Arc<dyn crate::function_seam::DecisionRuns>> = OnceLock::new();

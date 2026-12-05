@@ -9,7 +9,7 @@
 //! deployment with `OXY_CUSTOMER_APPS_MAX_APPS_PER_ORG` and
 //! `OXY_CUSTOMER_APPS_MAX_PUBLISHES_PER_HOUR`.
 //!
-//! The rate is counted in Postgres (`oxy_app_core::rate_limit`), so it is the
+//! The rate is counted in Postgres (`oxy_surface_core::rate_limit`), so it is the
 //! same budget whichever replica takes the publish; until 2026-11 it was a
 //! per-process table and N replicas meant N budgets. The limiter fails open on
 //! a database error, which a publish — the next step of which is a database
@@ -18,7 +18,7 @@
 use std::time::Duration;
 
 use entity::apps;
-use oxy_app_core::rate_limit::{self, Decision};
+use oxy_surface_core::rate_limit::{self, Decision};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter};
 use uuid::Uuid;
 

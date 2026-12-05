@@ -17,7 +17,7 @@ use sea_orm::DatabaseConnection;
 use super::panel::{PanelContext, PanelRefusal, revision_refusal};
 use crate::ports::{CompiledWorkspace, ExperimentPorts, OpenRefusal};
 use oxy_airlayer_compat::{DatabaseConfig, SemanticEngine};
-use oxy_app_core::workspace_cache::{SemanticEngineCache, new_semantic_engine_cache};
+use oxy_surface_core::workspace_cache::{SemanticEngineCache, new_semantic_engine_cache};
 use oxy_workspace_request::SemanticEngineCacheCtx;
 
 /// One cache for the process's price jobs. A worker has no `AppState` to carry

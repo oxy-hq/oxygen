@@ -32,8 +32,8 @@ use axum::body::Bytes;
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use super::app_function::{

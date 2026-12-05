@@ -11,7 +11,7 @@ use agentic_core::task_kind::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
 use agentic_runtime::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS};
 
-use oxy_app_core::pods::role_manifest::{Role, current_process_role};
+use oxy_surface_core::pods::role_manifest::{Role, current_process_role};
 
 /// Opt-in: make the `ide` singleton hand **airway** runs to the worker fleet
 /// instead of driving them itself. Narrow on purpose — see

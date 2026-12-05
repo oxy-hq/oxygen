@@ -73,7 +73,7 @@ impl EntityPlaces for Bound {
     async fn entities_of(&self, _: &decision_runs::Model) -> Result<Vec<String>, String> {
         Ok(self.1.iter().map(|e| e.to_string()).collect())
     }
-    fn apps(&self) -> &dyn oxy_app_core::decision_ports::DecisionApps {
+    fn apps(&self) -> &dyn oxy_surface_core::decision_ports::DecisionApps {
         crate::no_runtime::apps()
     }
 }
@@ -90,7 +90,7 @@ impl EntityPlaces for Unlistable {
     async fn entities_of(&self, _: &decision_runs::Model) -> Result<Vec<String>, String> {
         Err("warehouse unreachable".into())
     }
-    fn apps(&self) -> &dyn oxy_app_core::decision_ports::DecisionApps {
+    fn apps(&self) -> &dyn oxy_surface_core::decision_ports::DecisionApps {
         crate::no_runtime::apps()
     }
 }

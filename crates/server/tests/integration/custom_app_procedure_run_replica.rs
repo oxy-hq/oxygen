@@ -52,8 +52,8 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         preagg_cache: None,
         preagg_renewal_threshold_secs: None,
         agentic_state: Some(Arc::new(agentic)),
-        semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
-        semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
+        semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
+        semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
@@ -92,7 +92,7 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
                             dispatcher: crate::no_compiles::factory(),
                             monitoring: crate::no_monitoring::adapters(),
                             revisions: oxy_compile_runtime::compiled_revisions(),
-                            pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            pool_ceiling: oxy_surface_core::config::BootConfig::current()
                                 .airhouse_pool
                                 .ceiling(),
                             workspace_opener: crate::workspace_ports::workspace_opener(),

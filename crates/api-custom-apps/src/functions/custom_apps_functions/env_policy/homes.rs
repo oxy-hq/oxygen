@@ -25,7 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use airhouse::sql_retarget::check_retargeted;
 use airhouse::sql_rules::{self, Access};
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::{

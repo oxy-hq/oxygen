@@ -9,10 +9,10 @@
 
 pub mod compiles;
 
-use oxy_app_core::pods::role_manifest::RouteRole;
-use oxy_app_core::seams::AdminNest;
 use oxy_authz::Action;
 use oxy_compile::CompileHost;
+use oxy_surface_core::pods::role_manifest::RouteRole;
+use oxy_surface_core::seams::AdminNest;
 
 /// The compile operator surface, nested at `/api/admin/compiles` behind the
 /// staff door, the refusal while acting and `PlatformOperate` — compile history
@@ -27,7 +27,7 @@ pub fn admin_nests(compile: CompileHost) -> Vec<AdminNest> {
     vec![AdminNest {
         prefix: "/compiles",
         capability: Action::PlatformOperate,
-        reach: oxy_app_core::seams::SectionReach::PerOrg,
+        reach: oxy_surface_core::seams::SectionReach::PerOrg,
         routes: compiles::router().with_state::<()>(compile).with_state(()),
         role: RouteRole::FleetOk,
         why: "the compile operator surface reads the revisions tables",

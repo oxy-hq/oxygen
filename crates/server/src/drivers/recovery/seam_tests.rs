@@ -4,7 +4,7 @@
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskAssignment;
 use agentic_core::task_executor::TaskExecutor;
-use oxy_app_core::seams::TaskSeam;
+use oxy_surface_core::seams::TaskSeam;
 
 use super::*;
 
@@ -48,15 +48,15 @@ fn registry_with(
 struct NoHost;
 
 #[async_trait::async_trait]
-impl oxy_app_core::decision_seam::DecisionModuleHost for NoHost {
+impl oxy_surface_core::decision_seam::DecisionModuleHost for NoHost {
     async fn open(
         &self,
-        _req: oxy_app_core::decision_seam::OpenDecisionModule,
+        _req: oxy_surface_core::decision_seam::OpenDecisionModule,
     ) -> Result<
-        oxy_app_core::decision_seam::OpenedModule,
-        oxy_app_core::decision_seam::DecisionHostError,
+        oxy_surface_core::decision_seam::OpenedModule,
+        oxy_surface_core::decision_seam::DecisionHostError,
     > {
-        Err(oxy_app_core::decision_seam::DecisionHostError::Spawn(
+        Err(oxy_surface_core::decision_seam::DecisionHostError::Spawn(
             "none".into(),
         ))
     }
@@ -67,7 +67,7 @@ impl oxy_app_core::decision_seam::DecisionModuleHost for NoHost {
 /// The kind itself arrives through the seam (`oxy-api-decision`), never from the driver.
 #[test]
 fn decision_runs_are_registered_with_a_decision_host_only() {
-    use oxy_app_core::seams::DECISION_RUN_TASK_KIND as KIND;
+    use oxy_surface_core::seams::DECISION_RUN_TASK_KIND as KIND;
     assert!(registry(&[]).get(KIND).is_none());
     assert!(
         registry(&[seam(KIND)]).get(KIND).is_none(),
@@ -150,9 +150,9 @@ fn a_seam_that_hands_in_a_root_kind_fails_the_startup_check_naming_it() {
         let tasks = [seam(kind)];
         for err in [
             crate::router::require_task_kinds(&tasks).unwrap_err(),
-            crate::router::require_custom_apps(&oxy_app_core::seams::SurfaceSeams {
+            crate::router::require_custom_apps(&oxy_surface_core::seams::SurfaceSeams {
                 tasks: tasks.to_vec(),
-                ..oxy_app_core::seams::SurfaceSeams::empty()
+                ..oxy_surface_core::seams::SurfaceSeams::empty()
             })
             .unwrap_err(),
         ] {

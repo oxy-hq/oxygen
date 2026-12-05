@@ -13,14 +13,14 @@ use axum::Router;
 use axum::extract::{OriginalUri, Query};
 use axum::http::StatusCode;
 use axum::routing::get;
-use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
-use oxy_app_core::audit::{self, AuditEventDto, AuditFilter};
+use oxy_surface_core::audit::{self, AuditEventDto, AuditFilter};
 
 pub fn router() -> Router {
     Router::new()
@@ -61,7 +61,7 @@ pub async fn verify_audit_chain(
 pub async fn verify_audit_anchor(
     scope: oxy_server_authz::staff::admin_scope::AdminScope,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
-) -> Result<Json<oxy_app_core::audit::anchor::AnchorReport>, StatusCode> {
+) -> Result<Json<oxy_surface_core::audit::anchor::AnchorReport>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("admin/audit: DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
@@ -69,18 +69,18 @@ pub async fn verify_audit_anchor(
     // Same scope rule as the chain verifier: another tenant's anchor is a
     // read of that tenant's audit trail.
     scope.require(org_id)?;
-    let cfg = oxy_app_core::audit::anchor::AnchorConfig::from_env();
+    let cfg = oxy_surface_core::audit::anchor::AnchorConfig::from_env();
     let s3 = oxy_custom_apps::storage::s3::client().await;
     // A verification that cannot complete — an unlocked or lapsed object, a
     // rewritten pointer, S3 unreachable — is itself what the operator came to
     // learn, so it is a 200 with `present`/`matches` false and the reason in
     // `detail`, not a bare 500 with the reason in a log line.
     Ok(Json(
-        match oxy_app_core::audit::anchor::verify_latest(&db, &s3, cfg.as_ref(), org_id).await {
+        match oxy_surface_core::audit::anchor::verify_latest(&db, &s3, cfg.as_ref(), org_id).await {
             Ok(report) => report,
             Err(reason) => {
                 tracing::warn!(%org_id, %reason, "admin/audit: anchor verification failed");
-                oxy_app_core::audit::anchor::AnchorReport::failed(org_id, reason)
+                oxy_surface_core::audit::anchor::AnchorReport::failed(org_id, reason)
             }
         },
     ))

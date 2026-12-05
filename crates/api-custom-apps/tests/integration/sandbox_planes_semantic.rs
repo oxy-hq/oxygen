@@ -1,6 +1,6 @@
 //! The `semantic` plane through the environment planes routes
 //! (`PUT …/planes`, `POST …/environments`) and the pin port they call
-//! (`oxy_app_core::semantic_pin_seam`): a `branch:<name>` choice asks the
+//! (`oxy_surface_core::semantic_pin_seam`): a `branch:<name>` choice asks the
 //! workspace for the branch before it is stored, pins the environment after,
 //! and any other choice (or a different branch) drops the pin the environment
 //! had, in the same transaction as the store.
@@ -16,7 +16,7 @@
 use std::sync::{Arc, Mutex};
 
 use axum::http::StatusCode;
-use oxy_app_core::semantic_pin_seam::{PinRefusal, SemanticPinner};
+use oxy_surface_core::semantic_pin_seam::{PinRefusal, SemanticPinner};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use agentic_runtime::platform::PlatformContext;
 use oxy_api_slack::ports::SlackContexts;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 use uuid::Uuid;

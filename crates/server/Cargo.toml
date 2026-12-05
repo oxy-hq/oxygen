@@ -79,7 +79,7 @@ oxy-custom-apps = { workspace = true }
 oxy-airlayer-compat = { workspace = true }  # `MetricTreeRunner`, which the decision port answers with; `request_caches`, the semantic caches local_context leaves (domain S3)
 oxy-decision-wire = { workspace = true }   # `Listing`, which the decision port answers with
 oxy-authz = { workspace = true }     # the caller the decision port takes
-oxy-app-core = { workspace = true }
+oxy-surface-core = { workspace = true }
 # The host-dispatch layers and their state (`HostDispatch`), mounted in
 # `commands::serve::wrap_outer_service`.
 oxy-host-dispatch = { workspace = true }
@@ -173,7 +173,7 @@ oxy-cli-shim = { path = "../cli-shim" }
 oxy = { workspace = true }
 oxy-observability = { workspace = true }
 oxy-telemetry = { workspace = true }
-# `ide_proxy`, the relay to the Factory (domain S2-j, out of `oxy-app-core`):
+# `ide_proxy`, the relay to the Factory (domain S2-j, out of `oxy-surface-core`):
 # it streams a request body upstream (`reqwest::Body::wrap_stream`) on
 # `oxy_http::builder()`'s client.
 oxy-http = { workspace = true }

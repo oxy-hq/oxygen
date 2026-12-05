@@ -158,7 +158,7 @@ pub async fn lock_oxy_access(
     WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     ovr: WorkspaceGlobalOverride,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
 ) -> Result<Json<OxyLockdownStatus>, StatusCode> {
     let legacy = require_real_org_officer(role, ovr).is_ok();
     let db = establish_connection().await.map_err(|e| {
@@ -208,7 +208,7 @@ pub async fn unlock_oxy_access(
     WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     ovr: WorkspaceGlobalOverride,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
 ) -> Result<StatusCode, StatusCode> {
     let legacy = require_real_org_officer(role, ovr).is_ok();
     let db = establish_connection().await.map_err(|e| {

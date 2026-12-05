@@ -14,7 +14,7 @@
 //! ([`stored_default_branch`]). Such a process never writes them: it has no
 //! checkout to read, so whatever it wrote would be a guess.
 //!
-//! In `oxy-git` since domain S2-b (2026-12-03), out of `oxy-app-core`, beside
+//! In `oxy-git` since domain S2-b (2026-12-03), out of `oxy-surface-core`, beside
 //! the `cli::repo` readers it calls.
 
 use std::path::Path;

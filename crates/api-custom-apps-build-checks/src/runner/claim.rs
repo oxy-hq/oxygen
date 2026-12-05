@@ -50,7 +50,7 @@
 
 use chrono::{DateTime, Utc};
 use entity::{app_build_checks, app_builds, apps, organizations};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DatabaseTransaction, EntityTrait, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

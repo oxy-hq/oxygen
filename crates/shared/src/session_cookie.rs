@@ -9,7 +9,7 @@
 //! That question is asked through [`SessionAuthn`], the driven port the
 //! session JWT is signed and verified through, with its payload [`Claims`]
 //! (Q1 P3): a kernel port with one shape, so `oxy-authn` (T1) implements it
-//! directly (`oxy_authn::session_authn::SessionKeyAuthn`) and `oxy-app-core`
+//! directly (`oxy_authn::session_authn::SessionKeyAuthn`) and `oxy-surface-core`
 //! (T2) mints and reads sessions without naming `oxy-authn`'s session key.
 
 use ::http::HeaderMap;
@@ -51,7 +51,7 @@ pub fn extract_session_cookie(header: &HeaderMap) -> Option<String> {
     None
 }
 
-/// The payload of a browser session's JWT. Moved down from `oxy-app-core`'s
+/// The payload of a browser session's JWT. Moved down from `oxy-surface-core`'s
 /// `session` with the port (Q1 P3); its wire shape is unchanged.
 #[derive(Serialize, Deserialize)]
 pub struct Claims {

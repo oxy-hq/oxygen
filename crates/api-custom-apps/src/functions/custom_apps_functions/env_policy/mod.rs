@@ -161,7 +161,7 @@ pub use upload::MintedUpload;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::host_error::HostError;

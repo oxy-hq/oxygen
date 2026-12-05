@@ -4,7 +4,7 @@
 
 use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_sandboxes::{MAX_SANDBOXES_PER_APP, SandboxError, ops};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};
 use serde_json::json;
 

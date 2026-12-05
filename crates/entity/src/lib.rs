@@ -75,7 +75,7 @@ pub mod filters;
 pub mod platform_db;
 
 // The kernel driven port for audit rows; the production implementation is
-// `oxy_app_core::audit::TxnAuditSink`.
+// `oxy_surface_core::audit::TxnAuditSink`.
 pub mod audit_sink;
 
 #[cfg(test)]

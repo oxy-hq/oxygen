@@ -3,7 +3,7 @@
 //! JWT is signed and verified through (Q1 P3).
 //!
 //! It is this crate's session key ([`session_key`], [`Purpose::Session`])
-//! under the default JWT header and validation: exactly what `oxy-app-core`'s
+//! under the default JWT header and validation: exactly what `oxy-surface-core`'s
 //! session did itself before the port, so a token minted on either side of
 //! the change verifies on the other. A kernel port with one shape, so this
 //! infrastructure crate implements it directly; each surface builds it over

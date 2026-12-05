@@ -1,5 +1,5 @@
 //! [`AgenticState`]: the agentic runtime state the host shares with every
-//! agentic route and with the platform's own state (`oxy-app-core`'s
+//! agentic route and with the platform's own state (`oxy-surface-core`'s
 //! `AppState::agentic_state`).
 //!
 //! Defined in agentic-runtime (`agentic_runtime::agentic_state`) since

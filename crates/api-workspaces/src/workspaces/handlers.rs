@@ -7,13 +7,13 @@ use uuid::Uuid;
 
 use crate::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use crate::authz;
-use oxy_app_core::sub_states::ServeProfile;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::WorkspaceOpener;
 use oxy_git::GitClient;
 use oxy_git::cli::CliGitClient;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use oxy_server_authz::role_guards::{OrgAdmin, ensure_org_admin_or_workspace_creator};
+use oxy_surface_core::sub_states::ServeProfile;
 use oxy_workspace_request::WorkspaceRoleExtractor;
 
 use super::detached::active_head;
@@ -229,7 +229,7 @@ pub async fn get_workspace(
     // is false there in normal operation; answering 503 would turn a benign
     // degraded page into an unusable one.
     let missing_copy_is_transient =
-        !profile.mode.is_local() && oxy_app_core::pods::role_manifest::process_is_fs_writable();
+        !profile.mode.is_local() && oxy_surface_core::pods::role_manifest::process_is_fs_writable();
 
     build_workspace_details_response(
         WorkspaceDetailsTarget {
@@ -590,7 +590,7 @@ pub async fn list_workspaces(
 // alongside the other role checks.
 pub async fn rename_workspace(
     OrgContextExtractor(ctx): OrgContextExtractor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, workspace_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<RenameWorkspaceRequest>,
 ) -> Result<StatusCode, (StatusCode, String)> {

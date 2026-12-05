@@ -192,7 +192,7 @@ pub struct ListQuery {
     #[serde(default = "default_limit")]
     pub limit: u64,
     /// Where this page starts. Absent is the first page, which is what every
-    /// other adopter of `oxy_app_core::pagination` means by absent.
+    /// other adopter of `oxy_surface_core::pagination` means by absent.
     ///
     /// Offset rather than a keyset cursor on `(updated_at, id)`, deliberately:
     /// the ordering is stable but the CONTENT is not — a document edited while

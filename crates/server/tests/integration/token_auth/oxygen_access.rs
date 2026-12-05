@@ -471,7 +471,7 @@ async fn promoted_with(db: &DatabaseConnection, workspace: Uuid, names: &[&str])
 #[tokio::test]
 async fn an_upload_pipeline_is_found_by_name_in_one_place_in_the_org() {
     use oxy_api_airway::app_ops::resolve;
-    use oxy_app_core::app_platform_seam::PlatformActionError;
+    use oxy_surface_core::app_platform_seam::PlatformActionError;
 
     let fx = admin_fixture().await;
     promoted_with(

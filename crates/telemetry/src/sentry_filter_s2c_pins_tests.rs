@@ -1,7 +1,7 @@
 //! Sentry classification pins for domain S2-c, 2026-12-03: the request link
 //! bases (`extract_base_url_from_headers`,
 //! `extract_link_base_for_authenticated_request`, `origin_named_by_request`,
-//! `pin_org_subdomain_to_app_host`) went out of `oxy_app_core::session::ops`
+//! `pin_org_subdomain_to_app_host`) went out of `oxy_surface_core::session::ops`
 //! into `oxy_host_dispatch::link_base`. Beside `sentry_filter.rs` rather than
 //! inside it: that file is over its size budget, and these tests read only its
 //! public API.
@@ -17,7 +17,10 @@ use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_d
 
 #[test]
 fn the_link_bases_keep_their_sentry_lines_after_the_move() {
-    for module in ["oxy_app_core::session::ops", "oxy_host_dispatch::link_base"] {
+    for module in [
+        "oxy_surface_core::session::ops",
+        "oxy_host_dispatch::link_base",
+    ] {
         assert_eq!(
             sentry_disposition(module, &Level::ERROR),
             Disposition::Event,

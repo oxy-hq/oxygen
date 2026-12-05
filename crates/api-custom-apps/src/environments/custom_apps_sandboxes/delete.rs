@@ -14,9 +14,9 @@
 
 use chrono::{DateTime, SubsecRound, Utc};
 use entity::{app_environments, apps};
-use oxy_app_core::audit;
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_custom_apps::sandbox_activity as activity;
+use oxy_surface_core::audit;
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect,

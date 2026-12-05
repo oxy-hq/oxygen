@@ -47,8 +47,8 @@
 
 use chrono::Utc;
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::manifest::oltp_changes_from_manifest;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseConnection, EntityTrait, QuerySelect,
     TransactionTrait,
@@ -339,14 +339,14 @@ async fn move_resolved<C: ConnectionTrait>(
                 &[],
             ),
         };
-        oxy_app_core::audit::record_in_txn(conn, entry)
+        oxy_surface_core::audit::record_in_txn(conn, entry)
             .await
             .map_err(|e| PromoteError::internal("record the audit row", e))?;
     }
     // An override that cleared a check blocker is recorded with the move.
     if let Some((accepted, checks)) = overridden {
         let entry = checks_override::entry(&accepted, &updated, &build, &checks);
-        oxy_app_core::audit::record_in_txn(conn, entry)
+        oxy_surface_core::audit::record_in_txn(conn, entry)
             .await
             .map_err(|e| PromoteError::internal("record the override", e))?;
     }

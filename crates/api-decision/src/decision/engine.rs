@@ -4,13 +4,13 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use oxy_app_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use oxy_decision::causal::CoefficientRange;
 use oxy_decision::spec::InputSourceKind;
 use oxy_decision::{
     Budgets, Candidate, DecisionError, DecisionSpec, EvaluateResult, Forecast, InitialState,
     InputSource, Module, OptimizeResult, Partial, RunInput, Stop, evaluate, optimize,
 };
+use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use serde_json::Value;
 
 use super::caps::Caps;

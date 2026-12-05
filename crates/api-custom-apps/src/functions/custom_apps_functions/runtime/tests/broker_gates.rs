@@ -40,7 +40,7 @@ async fn the_broker_refuses_an_ungranted_capability_before_the_host() {
 /// on to the host, which routes it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_broker_holds_and_refuses_by_the_environment_before_the_host() {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     let host = Arc::new(MockHost {
         policy: Some(EnvPolicy::for_environment(AppEnvironment::Staging)),
         ..Default::default()
@@ -99,7 +99,7 @@ async fn an_op_missing_from_the_registry_is_refused_by_the_broker() {
 /// before the host is asked. The mock's `math` would answer `unused`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn math_ops_refused_without_capability() {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     let calls = [
         r#"ctx.math.simulate("restock", { mode: "evaluate", candidates: [{ cover: 7 }] })"#,
         r#"ctx.math.optimize("restock")"#,

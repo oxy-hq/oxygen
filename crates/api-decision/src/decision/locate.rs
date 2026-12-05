@@ -8,7 +8,7 @@
 //! compiled before the hash was recorded has none to compare and is opened.
 
 use entity::decision_definitions;
-use oxy_app_core::decision_seam::{DECISION_MODULE_PATH, OpenDecisionModule};
+use oxy_surface_core::decision_seam::{DECISION_MODULE_PATH, OpenDecisionModule};
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use super::builds::{serving, store_key};

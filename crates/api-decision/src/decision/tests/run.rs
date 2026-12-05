@@ -4,12 +4,12 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use oxy_app_core::decision_seam::DecisionCallError;
 use oxy_decision::module::{BusinessLogicBatch, BusinessLogicOut};
 use oxy_decision::{
     Budgets, Candidate, DecisionError, Frame, InputError, InputSource, Module, ModuleError,
     NoHooks, PolicyBatch, Rng, RunInput, Stop, optimize,
 };
+use oxy_surface_core::decision_seam::DecisionCallError;
 use serde_json::json;
 
 use super::super::caps::{self, Caps, ServerCaps, Work, effective};

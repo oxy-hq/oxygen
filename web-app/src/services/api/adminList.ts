@@ -5,7 +5,7 @@ import { apiClient } from "./axios";
  * The one pagination contract of the staff console, client side.
  *
  * A paged admin list answers a **bare JSON array** with a `Link` header
- * (`oxy_app_core::pagination::Paged` on the server): `rel="next"` when another page
+ * (`oxy_surface_core::pagination::Paged` on the server): `rel="next"` when another page
  * exists, `rel="first"` always, and `x-total-count` when the server counts. The next
  * page's URL carries the filters forward, so a caller follows it instead of building
  * page numbers — the console had both 0- and 1-indexed `page` under the same name.

@@ -14,12 +14,12 @@ use axum::{
     routing::{get, put},
 };
 use chrono::{DateTime, Utc};
-use oxy_app_core::audit::{AuditEntry, RequestActor, record_best_effort};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::Scope;
+use oxy_surface_core::audit::{AuditEntry, RequestActor, record_best_effort};
 use serde::{Deserialize, Serialize};
 
-use oxy_app_core::admin_db::{connect, db_err, error_body};
+use oxy_surface_core::admin_db::{connect, db_err, error_body};
 use oxy_usage_report::store;
 
 use super::delivery::{self, Recipient};

@@ -263,7 +263,7 @@ mod tests {
     /// scan and the metric tree are the two rows with outages behind them.
     #[test]
     fn the_installed_declarations_classify_fleet_ok() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let decls: Vec<_> = workspace_route_roles()
             .iter()
             .map(|d| (d.method, format!("/api/{{workspace_id}}{}", d.path), d.role))

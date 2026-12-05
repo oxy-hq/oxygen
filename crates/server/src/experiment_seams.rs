@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use oxy_api_experiment::ports::ExperimentPorts;
 use oxy_api_experiment::{experiment, simulation};
-use oxy_app_core::seams::TaskSeam;
+use oxy_surface_core::seams::TaskSeam;
 
 /// The five experiment kinds, in the order the fleet knew them.
 pub fn tasks() -> Vec<TaskSeam> {

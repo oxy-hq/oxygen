@@ -34,10 +34,10 @@
 
 use chrono::{DateTime, Utc};
 use entity::api_tokens;
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::token::access::Access as AskedAccess;
 use oxy_authn::token::agent::{self as mint, MintRequest};
 use oxy_authn::token::credential::source;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use serde_json::{Map, Value, json};

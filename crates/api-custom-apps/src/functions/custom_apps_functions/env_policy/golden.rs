@@ -5,7 +5,7 @@
 //! `golden_decisions.txt` rather than as a silent behavior change. Regenerate
 //! it deliberately with `OXY_UPDATE_GOLDEN=1`.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use super::tests::sandbox_home;
 use super::*;

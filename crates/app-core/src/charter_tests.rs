@@ -1,4 +1,4 @@
-//! `oxy-app-core` holds what every HTTP surface needs, and nothing a single
+//! `oxy-surface-core` holds what every HTTP surface needs, and nothing a single
 //! bounded context owns (rule S9 in `internal-docs/domain-boundaries.md`; the
 //! charter is `crates/app-core/CLAUDE.md`).
 //!

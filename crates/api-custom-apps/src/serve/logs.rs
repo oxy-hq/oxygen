@@ -164,7 +164,7 @@ pub async fn get_logs(
     let handler = read_logs(org_slug, app_slug, q, headers);
     let response = probe.counted(LOGS_ROUTE, handler).await;
     if agent {
-        return oxy_app_core::agent_body::shaped(response).await;
+        return oxy_surface_core::agent_body::shaped(response).await;
     }
     response
 }

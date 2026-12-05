@@ -230,7 +230,8 @@ pub(crate) async fn mint_session(
     ttl: chrono::Duration,
 ) -> Result<String, axum::http::StatusCode> {
     let platform = oxy_platform::ProcessPlatformDb;
-    oxy_app_core::session::create_auth_token_with_ttl(&session_authn(), &platform, user, ttl).await
+    oxy_surface_core::session::create_auth_token_with_ttl(&session_authn(), &platform, user, ttl)
+        .await
 }
 
 #[cfg(test)]

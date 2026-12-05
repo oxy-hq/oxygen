@@ -78,8 +78,8 @@ pub(crate) struct Tenant {
 impl Tenant {
     /// The guest Owner as a request's actor — a browser session, no key or
     /// token — which is what a handler hands the sandbox ops.
-    pub(crate) fn guest(&self) -> oxy_app_core::audit::RequestActor {
-        oxy_app_core::audit::RequestActor::session(oxy_authz::AuthenticatedUser {
+    pub(crate) fn guest(&self) -> oxy_surface_core::audit::RequestActor {
+        oxy_surface_core::audit::RequestActor::session(oxy_authz::AuthenticatedUser {
             id: self.guest_id,
             email: Some(LOCAL_GUEST_EMAIL.to_string()),
             name: "Guest".to_string(),
@@ -426,8 +426,8 @@ pub(crate) async fn invocations(
 ///
 /// The jobs, task kinds, outer mount and function runtime `serve` also requires
 /// are not here: no test that routes a request through `oxy-app` reads them.
-pub(crate) fn surface_seams() -> oxy_app_core::seams::SurfaceSeams {
-    use oxy_app_core::seams::{SurfaceSeam, SurfaceSeams};
+pub(crate) fn surface_seams() -> oxy_surface_core::seams::SurfaceSeams {
+    use oxy_surface_core::seams::{SurfaceSeam, SurfaceSeams};
     SurfaceSeams {
         api: SurfaceSeam {
             routes: Router::new(),
@@ -501,7 +501,7 @@ pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
 pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
     oxy_api_custom_apps::serve::ServeState::new(oxy_api_custom_apps::serve::ServeParts {
         query_exec: query_executor(),
-        preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
+        preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         usage_sink: usage_sink(),
         revisions: oxy_compile_runtime::compiled_revisions(),
@@ -533,7 +533,7 @@ pub(crate) fn usage_sink() -> std::sync::Arc<dyn oxy_custom_apps::usage_airhouse
 /// seeds an Airway run through `ctx.airway` (the staging-pin case that does
 /// builds its own host over its database, `custom_app_staging_pin/airway_host`).
 pub(crate) fn query_executor()
--> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor> {
+-> std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor> {
     std::sync::Arc::new(
         oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor::new(
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
@@ -542,7 +542,7 @@ pub(crate) fn query_executor()
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    pool_ceiling: oxy_surface_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),

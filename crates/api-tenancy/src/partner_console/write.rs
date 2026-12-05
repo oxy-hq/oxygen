@@ -28,14 +28,14 @@ use crate::organizations::{
     find_live_invitation, normalize_invite_email, supersede_expired_invitations,
 };
 use crate::partner_console::partner_context::PartnerActor;
-use oxy_app_core::audit::{self, ActorType, AuditEntry};
 use oxy_server_authz::partner_authz::PartnerCapability;
+use oxy_surface_core::audit::{self, ActorType, AuditEntry};
 
 /// Parse a target role and reject `Owner` — the partner guardrail. Returns the
 /// role or `403`.
 fn partner_assignable_role(raw: &str) -> Result<OrgRole, StatusCode> {
     let role = OrgRole::from_str(raw).map_err(|_| StatusCode::BAD_REQUEST)?;
-    if !oxy_app_core::member_authz::partner_may_assign(&role) {
+    if !oxy_surface_core::member_authz::partner_may_assign(&role) {
         return Err(StatusCode::FORBIDDEN);
     }
     Ok(role)
@@ -70,7 +70,7 @@ pub struct InvitationResponse {
 /// org (pending invitation; the invitee accepts via the normal magic-link flow).
 pub async fn invite_member(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, org_id)): Path<(Uuid, Uuid)>,
     headers: axum::http::HeaderMap,
     Json(body): Json<InviteMemberBody>,
@@ -189,7 +189,7 @@ pub struct UpdateRoleBody {
 /// and never grants Owner.
 pub async fn update_member_role(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, org_id, user_id)): Path<(Uuid, Uuid, Uuid)>,
     Json(body): Json<UpdateRoleBody>,
 ) -> Result<StatusCode, StatusCode> {
@@ -206,7 +206,7 @@ pub async fn update_member_role(
         .ok_or(StatusCode::NOT_FOUND)?;
 
     // Guardrail: a partner cannot modify an Owner.
-    if !oxy_app_core::member_authz::partner_may_modify(&target.role) {
+    if !oxy_surface_core::member_authz::partner_may_modify(&target.role) {
         return Err(StatusCode::FORBIDDEN);
     }
     let before_role = target.role.clone();
@@ -248,7 +248,7 @@ pub async fn update_member_role(
 /// (which also preserves the org's last-owner invariant).
 pub async fn remove_member(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, org_id, user_id)): Path<(Uuid, Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let db = db().await?;
@@ -262,7 +262,7 @@ pub async fn remove_member(
         .map_err(internal("load member"))?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    if !oxy_app_core::member_authz::partner_may_modify(&target.role) {
+    if !oxy_surface_core::member_authz::partner_may_modify(&target.role) {
         return Err(StatusCode::FORBIDDEN);
     }
 

@@ -13,8 +13,8 @@ edition.workspace = true
 [dependencies]
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server mounts this crate. The write path every source shares, the email
-# renderer and the mailer are oxy-app-core's.
-oxy-app-core = { workspace = true }        # AppState, the notification write path, emails
+# renderer and the mailer are oxy-surface-core's.
+oxy-surface-core = { workspace = true }        # AppState, the notification write path, emails
 oxy-notifications = { workspace = true }  # the notifications domain this surface serves (domain S2)
 oxy-custom-apps = { workspace = true }     # an app's environments and live build
 oxy-oltp = { workspace = true }            # the org's inbox store

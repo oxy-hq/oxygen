@@ -27,6 +27,6 @@ pub struct PreaggWorkerConfig {
     pub parquet: Arc<dyn RollupParquetWriter>,
     /// Whether the cycle sweeps leftover rollup tables
     /// (`crate::leftover_tables`). Off unless the deployment opts in with
-    /// `OXY_PREAGG_LEFTOVER_SWEEP` (`oxy_app_core::config::BootConfig`).
+    /// `OXY_PREAGG_LEFTOVER_SWEEP` (`oxy_surface_core::config::BootConfig`).
     pub leftover_sweep: bool,
 }

@@ -6,7 +6,7 @@
 //! for nobody, so its row names the system — and it is kept in this file on
 //! its own, the only one here `call_sites_guard` allows a bare `AuditEntry::new`.
 
-use oxy_app_core::audit::{ActorType, AuditEntry};
+use oxy_surface_core::audit::{ActorType, AuditEntry};
 
 /// Who an expiry's audit row names.
 const EXPIRY_ACTOR: &str = "system:sandbox-expiry";

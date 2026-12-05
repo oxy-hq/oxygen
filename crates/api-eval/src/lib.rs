@@ -25,7 +25,7 @@
 //!   (`evals/bird`) runs a local workspace no deployment holds.
 //!
 //! It no longer depends on `oxy-app`: since the R1 decompose it imports
-//! from the crates below it (`oxy-app-core`, `oxy-workspace-runtime`,
+//! from the crates below it (`oxy-surface-core`, `oxy-workspace-runtime`,
 //! `oxy-compile-runtime`, `oxy-server-authz`).
 #![recursion_limit = "256"]
 
@@ -78,7 +78,7 @@ const WORKSPACE_ROUTE_ROLES: &[RouteRoleDecl] =
 // `runs::executor::EVAL_RUN_KIND`) is registered by `oxy-server`'s
 // `build_custom_task_registry` itself since depth agentic-4 B2, not handed in as
 // a `TaskSeam`: `runs::executor::EvalRunExecutor` needs the analytics driver
-// port, which a seam cannot carry (`TaskDeps` is `oxy-app-core`'s).
+// port, which a seam cannot carry (`TaskDeps` is `oxy-surface-core`'s).
 
 // `oxy dev test`: flattened into `oxy-server`'s `dev` group, registered only
 // with its `dev-tools` feature (dev tooling; deployments use `oxyc evals`).

@@ -4,9 +4,9 @@
 //! than carrying the spec by value: a revision's rows never change, so re-reading them on a
 //! re-claim reads the same spec, and the run row records its `spec_hash` to prove it.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_decision_wire::listing::Listing;
 use oxy_decision_wire::window::DecisionWindow;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;

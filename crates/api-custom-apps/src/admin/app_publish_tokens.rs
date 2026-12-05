@@ -58,12 +58,12 @@ use axum::routing::{get, post};
 use chrono::Utc;
 use entity::app_publish_tokens;
 use entity::prelude::AppPublishTokens;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_authn::app_publish_token_domain::generate_token;
 use oxy_authn::extractor::{
     AuthenticatedUserExtractor, SESSION_REQUIRED, SessionAction, SessionOnly,
 };
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
@@ -193,7 +193,7 @@ fn token_event(
 }
 
 pub async fn create_token(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     _: SessionOnly<MintPublishToken>,
     actor: RequestActor,
     body: Option<Json<CreateTokenBody>>,
@@ -499,7 +499,7 @@ mod tests {
 }
 
 pub async fn revoke_token(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     actor: RequestActor,
     Path(id): Path<Uuid>,
 ) -> Result<Json<TokenResponse>, StatusCode> {

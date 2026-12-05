@@ -1,4 +1,4 @@
-//! [`SessionKeyAuthn`] is the session key exactly as `oxy-app-core` used it
+//! [`SessionKeyAuthn`] is the session key exactly as `oxy-surface-core` used it
 //! before the port (Q1 P3): a token either side signs verifies on the other,
 //! and nothing signed with another key, or expired, verifies. The key cases
 //! moved here from app-core's `cookie_session` tests with the key.

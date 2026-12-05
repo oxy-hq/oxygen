@@ -130,10 +130,10 @@ pub struct ProjectFunctionHost {
     /// route is mounted outside the API router and so has no `AppState` to read
     /// it from. Both fields `None` (the scheduled path, or a composition with no
     /// rebuild worker) means every semantic query compiles to warehouse SQL.
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// Where the caller may act — the same `Reach` `ctx.user.reach` carries,
     /// so `ctx.semantic.query({ scope: "reach" })` pins to it server-side.
-    reach: oxy_app_core::operating_graph::reach::Reach,
+    reach: oxy_surface_core::operating_graph::reach::Reach,
     /// The warehouse connectors `connect` has built this invocation, by
     /// database name: N `ctx.query` / `ctx.warehouse.*` / `ctx.semantic`
     /// calls on one database cost one build — config lookup, secret
@@ -506,8 +506,8 @@ impl ProjectFunctionHost {
         actor: Uuid,
         app_name: String,
         caps: FunctionCapabilities,
-        preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
-        reach: oxy_app_core::operating_graph::reach::Reach,
+        preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+        reach: oxy_surface_core::operating_graph::reach::Reach,
         identity: InvocationIdentity,
         policy: super::env_policy::EnvPolicy,
     ) -> Self {
@@ -685,7 +685,7 @@ impl ProjectFunctionHost {
         } else {
             entry.environment(self.policy.environment().name())
         };
-        oxy_app_core::audit::record_best_effort(&self.db, entry).await;
+        oxy_surface_core::audit::record_best_effort(&self.db, entry).await;
     }
 
     /// Layer 3, deferred: fold a committed `ctx.oltp` / `ctx.warehouse` write
@@ -1519,7 +1519,7 @@ impl FunctionHost for ProjectFunctionHost {
         // Parsed by reference, so a held send is refused for the same payload
         // errors production would refuse it for.
         let parsed =
-            <oxy_app_core::emails::app_emailer::EmailSendInput as serde::Deserialize>::deserialize(
+            <oxy_surface_core::emails::app_emailer::EmailSendInput as serde::Deserialize>::deserialize(
                 &input,
             )
             .map_err(|e| format!("InvalidEmailPayload: {e}"))?;
@@ -1888,7 +1888,7 @@ async fn read_rollup(
     // The same wrap `/semantic-query` applies, called rather than copied: the
     // parity claim above only holds while the two produce identical SQL, and a
     // fourth hand-rolled copy is how that stops being true.
-    let read_sql = oxy_app_core::semantic_limit::wrap_with_limit(preagg_sql, max_rows + 1);
+    let read_sql = oxy_surface_core::semantic_limit::wrap_with_limit(preagg_sql, max_rows + 1);
     let src = source.clone();
     // Sentry hubs are per thread; keep the invocation's on the blocking pool.
     let hub = sentry::Hub::current();

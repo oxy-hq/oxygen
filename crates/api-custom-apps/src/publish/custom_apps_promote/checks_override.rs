@@ -38,10 +38,10 @@
 //! override that had nothing to clear writes none.
 
 use entity::{app_builds, apps};
-use oxy_app_core::audit::{AuditEntry, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authz::{Action, Resource};
 use oxy_server_authz::Caller;
+use oxy_surface_core::audit::{AuditEntry, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use serde::Deserialize;
 use serde_json::json;

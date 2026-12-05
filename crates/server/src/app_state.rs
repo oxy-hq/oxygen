@@ -3,17 +3,17 @@
 //! `oxy-server`'s since domain S1-6c (2026-12-04): every surface's router is
 //! concrete over its own state and applies it inside the surface, so only the
 //! composition root builds an `AppState` and copies the surfaces' states out
-//! of it (`state_seams`, `driver_seams`). It lived in `oxy-app-core` from
+//! of it (`state_seams`, `driver_seams`). It lived in `oxy-surface-core` from
 //! decompose R0 until then, so every surface could name it. The sub-state
-//! types (`oxy_app_core::sub_states`) and the platform database alias
-//! (`oxy_app_core::app_state::PlatformDatabase`) stay there; their
+//! types (`oxy_surface_core::sub_states`) and the platform database alias
+//! (`oxy_surface_core::app_state::PlatformDatabase`) stay there; their
 //! `FromRef<AppState>` impls are here, beside the type.
 
 use axum::extract::FromRef;
-use oxy_app_core::app_state::PlatformDatabase;
-use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
-use oxy_app_core::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
 use oxy_shared::serve_mode::ServeMode;
+use oxy_surface_core::app_state::PlatformDatabase;
+use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
+use oxy_surface_core::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -267,8 +267,8 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         preagg_cache: None,
         preagg_renewal_threshold_secs: None,
         agentic_state: None,
-        semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
-        semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
+        semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
+        semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
         authz,
         compile_host,
         compile_dispatcher,
@@ -294,7 +294,7 @@ mod tests {
     /// `AppState`. Before the accessor, the boot-time `None` stuck for the life
     /// of the process and the Traces console stayed disabled until a restart.
     ///
-    /// Sets the process-wide global, which is first-wins. (In `oxy-app-core`'s
+    /// Sets the process-wide global, which is first-wins. (In `oxy-surface-core`'s
     /// test binary until domain S1-6c, where nothing else read or set it.)
     #[test]
     fn falls_back_to_a_store_registered_after_the_state_was_built() {
@@ -307,8 +307,8 @@ mod tests {
             preagg_cache: None,
             preagg_renewal_threshold_secs: None,
             agentic_state: None,
-            semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
-            semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
+            semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
+            semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: crate::runtime_host::compile_dispatcher(),

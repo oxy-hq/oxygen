@@ -28,11 +28,11 @@ use oxy_api_decision::decision::{
     DECISION_RUN_KIND, DecisionRunExecutor, DecisionRunPayload, Mode, RequestBudgets,
     RunEnvironment,
 };
-use oxy_app_core::decision_seam::{
+use oxy_decision::spec::EntitiesSpec;
+use oxy_surface_core::decision_seam::{
     DecisionCallError, DecisionHostError, DecisionModuleHost, DecisionModuleSession,
     OpenDecisionModule, OpenedModule,
 };
-use oxy_decision::spec::EntitiesSpec;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -56,7 +56,7 @@ impl DecisionModuleHost for RadishHost {
     async fn open(&self, req: OpenDecisionModule) -> Result<OpenedModule, DecisionHostError> {
         assert_eq!(
             req.module_path,
-            oxy_app_core::decision_seam::DECISION_MODULE_PATH
+            oxy_surface_core::decision_seam::DECISION_MODULE_PATH
         );
         assert_eq!(req.decision, DECISION);
         let js = self.0;

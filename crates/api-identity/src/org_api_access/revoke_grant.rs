@@ -16,9 +16,9 @@
 
 use entity::api_tokens;
 use entity::prelude::Users;
-use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_authn::token::StoredKind;
 use oxy_authn::token::org_grants::{self, OrgRevoke};
+use oxy_surface_core::audit::{RequestActor, TxnAuditSink};
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
 use serde_json::json;
 use uuid::Uuid;
@@ -27,7 +27,7 @@ use super::inventory;
 use crate::user_tokens::audit::{self as token_audit, Event};
 use crate::user_tokens::dto;
 use crate::user_tokens::error::TokenError;
-use oxy_app_core::emails::token_grant_revoked::{GrantRevokedEmail, send_grant_revoked_email};
+use oxy_surface_core::emails::token_grant_revoked::{GrantRevokedEmail, send_grant_revoked_email};
 
 /// Whether the org may end this token's reach, or the refusal the contract
 /// names. Legacy is checked first: a row that mirrors `api_keys` is a legacy

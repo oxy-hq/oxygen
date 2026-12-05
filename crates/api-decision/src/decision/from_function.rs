@@ -9,7 +9,7 @@
 //! when it started); any other run reads as not found.
 
 use entity::decision_runs;
-use oxy_app_core::function_seam::{
+use oxy_surface_core::function_seam::{
     DecisionDetailQuery, DecisionLatestRun, DecisionRunEnvironment, DecisionRunError,
     DecisionRunMode, DecisionRunStart,
 };
@@ -27,7 +27,7 @@ use super::start::{StartError, StartRequest, Starter, start_run};
 
 /// Queue `start` as its app. Returns the run id.
 pub async fn start_for_app(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     start: DecisionRunStart,
 ) -> Result<Uuid, DecisionRunError> {

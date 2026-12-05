@@ -18,7 +18,7 @@
 //! surface takes it as a required argument of its router or executor
 //! constructor, so a router or executor that was never handed one does not
 //! compile. It is never put in `AppState` (that would add a line under
-//! `oxy-app-core`) and never in an axum `Extension` (that resolves at run time).
+//! `oxy-surface-core`) and never in an axum `Extension` (that resolves at run time).
 //!
 //! **The surface names no domain type.** Every request, result and error is
 //! this crate's, the runtime's or the kernel's. Where a domain type was in the

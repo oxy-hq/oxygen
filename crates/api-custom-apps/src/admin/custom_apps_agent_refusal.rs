@@ -1,8 +1,8 @@
 //! The sandbox-agent-token refusal tables of the staff console: which writes take
-//! [`RefuseSandboxAgent`](oxy_app_core::agent_refusal::RefuseSandboxAgent) and which
+//! [`RefuseSandboxAgent`](oxy_surface_core::agent_refusal::RefuseSandboxAgent) and which
 //! are decided by the environment they name.
 //!
-//! The extractor itself is in `oxy-app-core` (`agent_refusal`), because a
+//! The extractor itself is in `oxy-surface-core` (`agent_refusal`), because a
 //! handler outside this crate took it too when it was written
 //! (`admin::app_publish_tokens`, `oxy-app`'s until the admin split moved it
 //! here); the tables are the console's own, so they live with the console.

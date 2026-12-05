@@ -150,7 +150,7 @@ fn route_label(req: &Request) -> String {
     if let Some(matched) = req.extensions().get::<MatchedPath>() {
         return matched.as_str().to_string();
     }
-    oxy_app_core::pods::role_manifest::declared_pattern(req.method().as_str(), req.uri().path())
+    oxy_surface_core::pods::role_manifest::declared_pattern(req.method().as_str(), req.uri().path())
         .unwrap_or_else(|| "other".to_string())
 }
 

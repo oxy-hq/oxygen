@@ -45,12 +45,12 @@ impl oxy_notifications::ports::RoleAssignments for GraphRoles {
         org_id: Uuid,
         location: Option<Uuid>,
     ) -> Result<Vec<oxy_notifications::ports::RoleHolder>, String> {
-        let query = oxy_app_core::operating_graph::dto::AssignmentsQuery {
+        let query = oxy_surface_core::operating_graph::dto::AssignmentsQuery {
             user_id: None,
             location_id: location,
         };
         Ok(
-            oxy_app_core::operating_graph::readers::rows(db, org_id, &query)
+            oxy_surface_core::operating_graph::readers::rows(db, org_id, &query)
                 .await
                 .map_err(|e| e.to_string())?
                 .into_iter()

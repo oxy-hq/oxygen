@@ -40,7 +40,7 @@ use serde_json::json;
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use oxy_app_core::audit::{self, AuditEntry};
+use oxy_surface_core::audit::{self, AuditEntry};
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -163,7 +163,7 @@ pub async fn get_partner(Path(org_id): Path<Uuid>) -> Result<Json<PartnerDetail>
 /// `PUT /admin/partners/{org_id}/capabilities` — set the CEILING.
 pub async fn set_capabilities(
     Path(org_id): Path<Uuid>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Json(input): Json<CapabilitiesInput>,
 ) -> Result<Json<CapabilitiesDto>, StatusCode> {
     let db = db().await?;
@@ -235,7 +235,7 @@ pub async fn set_capabilities(
 /// (it's a real tenant); only its right to manage others is withdrawn.
 pub async fn revoke_partner(
     Path(org_id): Path<Uuid>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
 ) -> Result<StatusCode, StatusCode> {
     let db = db().await?;
     let txn = db.begin().await.map_err(internal("begin"))?;

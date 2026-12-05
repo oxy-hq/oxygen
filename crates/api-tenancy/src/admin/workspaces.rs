@@ -12,9 +12,9 @@ use entity::workspaces::WorkspaceStatus;
 use entity::{
     org_members, organizations, users, workspace_factory_grants, workspace_members, workspaces,
 };
-use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult, PaginatorTrait,
     QueryFilter, QueryOrder, QuerySelect, Set, Statement, TransactionTrait,
@@ -22,8 +22,8 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::audit::{self, RequestActor};
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::audit::{self, RequestActor};
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -122,7 +122,7 @@ pub async fn list_workspaces(
     // CLAMPED AT BOTH ENDS. `?page_size=0` past a top-only clamp is an infinite
     // pagination loop, not an empty page: the offset stays 0 on every page while
     // `page + 1` keeps advancing, so every request answers `[]` with a link to
-    // the next one. See `oxy_app_core::pagination`.
+    // the next one. See `oxy_surface_core::pagination`.
     let page_size = q.page_size.unwrap_or(50).clamp(1, 200);
 
     let mut query = super::directories::workspace_list();

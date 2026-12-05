@@ -14,10 +14,10 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use oxy_app_core::audit;
-use oxy_app_core::member_authz;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_surface_core::audit;
+use oxy_surface_core::member_authz;
 
 use super::dto::*;
 
@@ -63,7 +63,7 @@ pub async fn list_members(
 /// PATCH /orgs/:org_id/members/:user_id
 pub async fn update_member_role(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, target_user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateRoleRequest>,
 ) -> Result<Json<MemberResponse>, StatusCode> {
@@ -217,7 +217,7 @@ pub async fn update_member_role(
 /// DELETE /orgs/:org_id/members/:user_id
 pub async fn remove_member(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, target_user_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     // Owners cannot remove themselves — use a dedicated "leave org" flow.

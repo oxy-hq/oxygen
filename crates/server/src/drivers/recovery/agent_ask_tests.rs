@@ -11,7 +11,7 @@ use agentic_pipeline::recovery::{STRANDED_GRACE_SECS, may_drive};
 
 use super::super::drive_policy::{IdeDeferral, drive_policy_for};
 use super::*;
-use oxy_app_core::pods::role_manifest::Role;
+use oxy_surface_core::pods::role_manifest::Role;
 
 /// The `source_type` a queued ask's run carries, and so what the placement
 /// gate matches on: the start inserts it as an analytics run. Not

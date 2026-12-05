@@ -26,9 +26,9 @@ use oxy_api_custom_apps::custom_apps_migrations::AirhouseDrop;
 use oxy_api_custom_apps::custom_apps_sandboxes::airhouse_overlay::{
     airhouse_diff_over, reset_airhouse_overlay, reset_airhouse_overlay_over,
 };
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_custom_apps::planes::{AirhouseMode, PlaneSpec};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::json;
@@ -146,7 +146,7 @@ async fn demo_project() -> (Arc<OxyProjectContext>, tempfile::TempDir) {
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    pool_ceiling: oxy_surface_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),

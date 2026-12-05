@@ -20,7 +20,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{PartnerDetail, db, internal, load_detail};
-use oxy_app_core::audit::{self, AuditEntry};
+use oxy_surface_core::audit::{self, AuditEntry};
 
 #[derive(Deserialize)]
 pub struct AttachBody {
@@ -30,7 +30,7 @@ pub struct AttachBody {
 /// `POST /admin/partners/{org_id}/orgs`
 pub async fn attach_org(
     Path(partner_org_id): Path<Uuid>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Json(body): Json<AttachBody>,
 ) -> Result<Json<PartnerDetail>, StatusCode> {
     if body.managed_org_id == partner_org_id {
@@ -108,7 +108,7 @@ pub async fn attach_org(
 /// `DELETE /admin/partners/{org_id}/orgs/{managed_org_id}`
 pub async fn detach_org(
     Path((partner_org_id, managed_org_id)): Path<(Uuid, Uuid)>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
 ) -> Result<StatusCode, StatusCode> {
     let db = db().await?;
     let link = PartnerOrgs::find()

@@ -35,7 +35,7 @@
 //! system runner through this crate's own port ([`ports::ExperimentWorkspaces`],
 //! domain S3-3), and the warehouse executor through the metric-executor port
 //! (`oxy-workspace-request`), both implemented by `oxy-server` over the
-//! workspace runtime; the seams from `oxy-app-core`. It has no normal
+//! workspace runtime; the seams from `oxy-surface-core`. It has no normal
 //! dependency on `oxy-app` (only its tests do). The metric-tree logic it
 //! uses comes from `oxy-metric-monitoring`; it has no `BACKLOG` row in
 //! `crates/guards/tests/integration/surface_contract.rs`. `oxy-app` never depends
@@ -53,8 +53,8 @@ pub mod simulation;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::seams::{GlobalTickSeam, TickPass};
 use oxy_shared::fleet_role::RouteRoleDecl;
+use oxy_surface_core::seams::{GlobalTickSeam, TickPass};
 
 // The handler modules under the names the route table names them by: the
 // route-catalog walker (`crates/route-catalog/build_route_catalog.rs`) resolves

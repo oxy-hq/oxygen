@@ -2,7 +2,7 @@ use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, Statement};
 
 /// The two partial indexes behind "what happened to this API token, and what
-/// was done with it?" (`oxy_app_core::audit::token_events`), built without
+/// was done with it?" (`oxy_surface_core::audit::token_events`), built without
 /// locking `audit_events`.
 ///
 /// - `idx_audit_events_token_id`: rows a token performed

@@ -78,11 +78,11 @@ use chrono::{DateTime, Utc};
 use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{api_keys, api_tokens, organizations, users, workspaces};
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::WorkspaceRole;
 use oxy_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -118,7 +118,7 @@ pub(crate) async fn fixture_with(schema: Schema) -> Fixture {
     oxy_authn::token::cache::clear();
     let user = seed_user(&db, "owner").await;
     let (org_id, workspace_id) = seed_workspace(&db).await;
-    let jwt = oxy_app_core::session::create_auth_token(
+    let jwt = oxy_surface_core::session::create_auth_token(
         &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),

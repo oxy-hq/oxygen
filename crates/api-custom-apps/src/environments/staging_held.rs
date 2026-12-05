@@ -14,7 +14,7 @@
 //! `AuditEntry` with its own actor, and `oxy-custom-apps` no longer depends on
 //! app-core.
 
-use oxy_app_core::audit::AuditEntry;
+use oxy_surface_core::audit::AuditEntry;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 
@@ -70,7 +70,7 @@ pub fn held_entry(row: &HeldRow) -> AuditEntry {
         "writes": row.writes,
     });
     if let Some(token_id) = row.token_id {
-        metadata[oxy_app_core::audit::TOKEN_ID_KEY] = json!(token_id);
+        metadata[oxy_surface_core::audit::TOKEN_ID_KEY] = json!(token_id);
     }
     with_first_target(e, &row.writes)
         .metadata(metadata)
@@ -83,7 +83,7 @@ pub async fn record_held(db: &DatabaseConnection, row: HeldRow) {
     if row.writes.is_empty() {
         return;
     }
-    oxy_app_core::audit::record_best_effort(db, held_entry(&row)).await;
+    oxy_surface_core::audit::record_best_effort(db, held_entry(&row)).await;
 }
 
 #[cfg(test)]

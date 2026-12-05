@@ -29,9 +29,9 @@
 //! of production's pointer passes.
 
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::token::StoredKind;
 use oxy_authz::AuthenticatedUser;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::ConnectionTrait;
 use uuid::Uuid;
 

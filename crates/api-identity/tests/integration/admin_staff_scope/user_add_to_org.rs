@@ -23,8 +23,8 @@ use entity::{org_frontline_members, service_accounts};
 use oxy_api_identity::admin::users_admin::{
     AddToOrgBody, SetStatusBody, add_to_org, set_user_status,
 };
-use oxy_app_core::audit::RequestActor;
 use oxy_authz::AuthenticatedUser;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

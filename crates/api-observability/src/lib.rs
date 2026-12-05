@@ -17,7 +17,7 @@
 //! [`admin`] is the crate's other half, and a different audience: the staff
 //! console's **Admin → Observability**, per org — what an org costs us, and
 //! how its custom apps perform. It rides the `/api/admin` seam as an
-//! [`AdminSection`](oxy_app_core::seams::AdminSection) under `PlatformOperate`,
+//! [`AdminSection`](oxy_surface_core::seams::AdminSection) under `PlatformOperate`,
 //! not the workspace seam, because its reads are cross-tenant and its gate is
 //! platform standing rather than a workspace session.
 //!
@@ -34,7 +34,7 @@
 //! names `AppState`.
 //!
 //! Nothing here depends on `oxy-app`. [`admin`] takes the `AdminSection` seam and the console's
-//! connect-on-demand DB handle from `oxy-app-core` too, and the staff-scope
+//! connect-on-demand DB handle from `oxy-surface-core` too, and the staff-scope
 //! fence from `oxy-server-authz`, never deciding a bounded grant's reach by
 //! hand. That dependency on `oxy-app` (2026-11-16) went away in decompose R1
 //! (2026-11-23). Nothing depends back on this crate, so a surface edit still
@@ -174,7 +174,7 @@ mod tests {
     /// live URI. Every mounted route must match a declaration, not the default.
     #[test]
     fn every_mounted_route_classifies_fleet_ok() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let decls: Vec<_> = workspace_route_roles()
             .iter()
             .map(|d| (d.method, format!("/api/{{workspace_id}}{}", d.path), d.role))

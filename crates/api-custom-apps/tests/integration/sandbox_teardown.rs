@@ -11,7 +11,7 @@ use oxy_api_custom_apps::custom_apps_migrations::{
     AirhouseDrop, AirhouseHome, MigrationTarget, apply_airhouse_over, declare_airhouse,
     drop_environment_schema_over, read_ledger,
 };
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 

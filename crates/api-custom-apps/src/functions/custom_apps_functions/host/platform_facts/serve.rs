@@ -3,7 +3,7 @@
 //! a failure may carry into the isolate.
 //!
 //! This module is the one reader of the deployment's internal orgs
-//! (`oxy_app_core::internal_orgs`): the gate hands the list it checked on to
+//! (`oxy_surface_core::internal_orgs`): the gate hands the list it checked on to
 //! the build, so nothing beside it reads the environment
 //! (`crates/guards/tests/integration/authz_boundaries.rs` bans the call elsewhere).
 
@@ -11,8 +11,8 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use chrono::{DateTime, Utc};
-use oxy_app_core::internal_orgs::{self, INTERNAL_ORGS_ENV};
 use oxy_custom_apps::usage_reads::Reads;
+use oxy_surface_core::internal_orgs::{self, INTERNAL_ORGS_ENV};
 use uuid::Uuid;
 
 use super::cache::{TTL, TtlCache};

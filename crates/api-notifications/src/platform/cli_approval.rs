@@ -24,7 +24,7 @@ use uuid::Uuid;
 use super::render::Rendered;
 use super::subjects::Record;
 
-/// The write: `oxy_app_core`'s, because the device-code flow that calls it is
+/// The write: `oxy_surface_core`'s, because the device-code flow that calls it is
 /// not this surface's.
 pub(crate) use oxy_notifications::platform::cli_approval::notify_cli_approval;
 

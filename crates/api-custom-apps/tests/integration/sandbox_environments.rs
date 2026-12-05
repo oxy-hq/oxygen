@@ -11,7 +11,7 @@ use oxy_api_custom_apps::custom_apps_env_resolve::{
     resolve_environment, resolve_function_environment, sandbox_row,
 };
 use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

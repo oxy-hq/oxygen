@@ -44,8 +44,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::KNOWN_SOURCE_KINDS;
-use oxy_app_core::admin_db::{connect, db_err, error_body};
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::admin_db::{connect, db_err, error_body};
 
 /// A config row's two editable fields plus its freshness. Shared shape for
 /// both the global row and a workspace override — `updated_at` lets Task 5's
@@ -224,7 +224,7 @@ pub(crate) enum ConfigWriteError {
 }
 
 /// Maps to the same `{ code, message }` body every other admin write route
-/// returns (`oxy_app_core::admin_db::{ErrorBody, error_body}`) — an airway-config `400`
+/// returns (`oxy_surface_core::admin_db::{ErrorBody, error_body}`) — an airway-config `400`
 /// must not be the one shape the frontend has to special-case.
 fn config_write_err(err: ConfigWriteError) -> Response {
     match err {

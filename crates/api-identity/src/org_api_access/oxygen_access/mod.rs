@@ -41,10 +41,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use entity::apps;
 use entity::prelude::Apps;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor, TxnAuditSink};
 use oxy_authn::token::app_access::{self as store, Approved, ApprovedAction};
 use oxy_authz::Action;
 use oxy_custom_apps::platform_access::{Asked, declared};
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor, TxnAuditSink};
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, TransactionTrait,
 };

@@ -222,7 +222,7 @@ fn airhouse_resolver(
             dispatcher: std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
             monitoring: crate::no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),
-            pool_ceiling: oxy_app_core::config::BootConfig::current()
+            pool_ceiling: oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
             workspace_opener: crate::workspace_ports::workspace_opener(),

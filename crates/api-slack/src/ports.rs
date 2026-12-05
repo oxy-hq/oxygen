@@ -10,8 +10,8 @@
 use std::sync::Arc;
 
 use agentic_runtime::platform::PlatformContext;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use uuid::Uuid;
 
 /// Builds a Slack run's platform context.

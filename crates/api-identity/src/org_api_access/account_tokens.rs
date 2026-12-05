@@ -12,13 +12,13 @@ use std::collections::{HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use entity::prelude::Workspaces;
 use entity::{api_tokens, service_accounts, workspaces};
-use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_authn::ExtendTo;
 use oxy_authn::token::StoredKind;
 use oxy_authn::token::account_access::{AccountRole, CreateAccountTokenBody};
 use oxy_authn::token::credential::source;
 use oxy_authn::token::personal::{self, GrantSpec};
 use oxy_authn::token::service_account::{self, NewAccountToken};
+use oxy_surface_core::audit::{RequestActor, TxnAuditSink};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
 };

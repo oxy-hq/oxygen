@@ -40,9 +40,9 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::partner_console::partner_context::{PartnerActor, partner_middleware};
-use oxy_app_core::audit::events_for_partner;
-use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_server_authz::partner_authz::{PartnerCapability, PartnerScope, scopes_for_user};
+use oxy_surface_core::audit::events_for_partner;
+use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 
 pub use route_roles::route_roles;
 
@@ -412,7 +412,7 @@ pub async fn partner_audit(
     let db = db().await?;
     let org_ids = scope.org_ids.clone();
     // Clamped at both ends — a zero page size makes `rel="next"` point at the
-    // request that produced it. See `oxy_app_core::pagination`.
+    // request that produced it. See `oxy_surface_core::pagination`.
     let limit = q.limit.unwrap_or(200).clamp(1, 1000);
     let offset = q.offset.unwrap_or(0);
 

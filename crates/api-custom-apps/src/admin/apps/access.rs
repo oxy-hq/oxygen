@@ -17,7 +17,7 @@ use oxy_platform::db::establish_connection;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
-use oxy_app_core::audit::{self, AuditEntry};
+use oxy_surface_core::audit::{self, AuditEntry};
 use oxy_tenancy::org_teams::dto::{AppAccessDto, OrgMemberOptionDto, SetAppAccessRequest, TeamDto};
 use oxy_tenancy::org_teams::service;
 
@@ -62,8 +62,8 @@ pub async fn write_access(
 
 /// `PUT /admin/apps/{app_id}/access`
 pub async fn set_app_access(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
-    actor: oxy_app_core::audit::RequestActor,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(app_id): Path<Uuid>,
     Json(req): Json<SetAppAccessRequest>,
 ) -> Result<Json<AppAccessDto>, StatusCode> {

@@ -32,7 +32,7 @@ use super::{Fixture, audit_rows, call, fixture, seed_org, seed_user, seed_worksp
 
 /// A browser session for `user`.
 pub(crate) async fn session_of(user: &users::Model) -> String {
-    let jwt = oxy_app_core::session::create_auth_token(
+    let jwt = oxy_surface_core::session::create_auth_token(
         &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),

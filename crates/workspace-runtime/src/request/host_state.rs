@@ -100,7 +100,7 @@ pub trait IdeForwarder: Send + Sync {
 /// implementation is `oxy-server`'s `PipelinePlatformPublisher`.
 ///
 /// Since depth E11 it also publishes the preagg cache extension handlers
-/// extract (`oxy_app_core::preagg_cache_ctx::PreaggCacheCtx`), another type
+/// extract (`oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx`), another type
 /// this crate cannot name: the same job, inserting what the composition root
 /// owns.
 pub trait PlatformPublisher: Send + Sync {

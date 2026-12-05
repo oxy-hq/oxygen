@@ -1,6 +1,6 @@
 //! The workspace runtime, out of `oxy-app` (`internal-docs/domain-boundaries.md`,
 //! "End state: no `oxy-app`"): everything that builds or runs an
-//! `OxyProjectContext`, below `oxy-app` and above `oxy-app-core`. No routes,
+//! `OxyProjectContext`, below `oxy-app` and above `oxy-surface-core`. No routes,
 //! no migrator.
 //!
 //! It starts with the leaves, which name nothing else of `oxy-app`
@@ -120,9 +120,9 @@
 //!   reconciliation sweep and a requester's run build with no request behind
 //!   them, and the driver's revision-tagged cache of it (`worker_ctx`).
 //!
-//! Then, in depth E10 (2026-11-29), three services `oxy-app-core` held that
+//! Then, in depth E10 (2026-11-29), three services `oxy-surface-core` held that
 //! only this crate and the `api-*` surfaces above it use, so that E11 can cut
-//! this crate's `oxy-app-core` dependency:
+//! this crate's `oxy-surface-core` dependency:
 //!
 //! - `write_hold`: the request-scoped write hold of a workspace preview and a
 //!   staging custom app, and the connector backstop that enforces it.

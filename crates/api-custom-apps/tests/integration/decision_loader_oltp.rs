@@ -8,8 +8,10 @@
 
 use oxy_api_custom_apps::custom_apps_build_store::put_build;
 use oxy_api_custom_apps::custom_apps_functions::decision::DecisionHost;
-use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_app_core::decision_seam::{DECISION_MODULE_PATH, DecisionModuleHost, OpenDecisionModule};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::decision_seam::{
+    DECISION_MODULE_PATH, DecisionModuleHost, OpenDecisionModule,
+};
 use serde_json::{Value, json};
 use uuid::Uuid;
 

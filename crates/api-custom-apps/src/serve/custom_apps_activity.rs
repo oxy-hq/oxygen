@@ -30,10 +30,10 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::apps;
-use oxy_app_core::rate_limit::Deferred;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_reads::{self, Reads};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::rate_limit::Deferred;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -46,7 +46,7 @@ use crate::custom_apps_tracking::{self, EventError};
 /// 60 events / minute / (user, app) — generous for "track every
 /// meaningful interaction" but blocks a misconfigured
 /// `useEffect(track, [])` loop. Shared across replicas through
-/// `oxy_app_core::rate_limit`, without making an event wait for the
+/// `oxy_surface_core::rate_limit`, without making an event wait for the
 /// database: the verdict is this replica's count plus the last verdict
 /// the shared table gave, and the calls are written once per key per
 /// second by one flusher task ([`Deferred`]) — this is a telemetry

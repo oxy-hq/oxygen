@@ -154,11 +154,11 @@ allowed = [
   "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::airhouse_lock_key",
   "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::apply_airhouse_over",
   "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::apply_airhouse_over_until",
-  # oxy-api-custom-apps -> oxy-app-core (2): the surface over a lower crate: old paths
-  # kept when the code moved down to oxy-app-core. Remove: callers import from oxy-
-  # app-core.
-  "oxy-api-custom-apps <- oxy_app_core::agent_body as custom_apps_agent_body",
-  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_app_core::function_seam as seam",
+  # oxy-api-custom-apps -> oxy-surface-core (2): the surface over a lower crate: old paths
+  # kept when the code moved down to oxy-surface-core. Remove: callers import from
+  # oxy-surface-core.
+  "oxy-api-custom-apps <- oxy_surface_core::agent_body as custom_apps_agent_body",
+  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_surface_core::function_seam as seam",
   # oxy-api-custom-apps -> oxy-authn (6): the OIDC verifier's old publish-module paths,
   # kept when it moved to oxy-authn. Remove: import from oxy-authn.
   "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::GithubOidcClaims",

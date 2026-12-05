@@ -107,7 +107,7 @@ pub(super) async fn person_for(
 fn access_verdict(
     verdict: Result<bool, sea_orm::DbErr>,
     app: &str,
-    environment: &oxy_app_core::custom_app_environment::AppEnvironment,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
 ) -> Result<(), NotRun> {
     match verdict {
         Ok(true) => Ok(()),
@@ -129,7 +129,7 @@ fn access_verdict(
 /// weeks later, never runs as a person past the latest end their session could
 /// have had.
 fn session_lapsed(sent: chrono::DateTime<chrono::Utc>, now: chrono::DateTime<chrono::Utc>) -> bool {
-    let ttl = chrono::Duration::seconds(oxy_app_core::session::SESSION_TTL_SECS);
+    let ttl = chrono::Duration::seconds(oxy_surface_core::session::SESSION_TTL_SECS);
     now.signed_duration_since(sent) >= ttl
 }
 
@@ -218,8 +218,8 @@ fn readmit_failure(err: OxyError) -> NotRun {
 #[cfg(test)]
 mod tests {
     use super::{NotRun, access_verdict, readmit_failure, session_lapsed};
-    use oxy_app_core::custom_app_environment::AppEnvironment;
     use oxy_shared::errors::OxyError;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     /// F1: a failed read is retried, never taken for a refusal; only a real
     /// refusal kills the delivery.

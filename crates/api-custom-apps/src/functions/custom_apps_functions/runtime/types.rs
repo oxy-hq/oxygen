@@ -207,7 +207,7 @@ pub struct CtxUser {
     /// through `@oxy-hq/sdk/ops`. A system invocation reaches everywhere; a
     /// lookup failure reaches nowhere, so a blip cannot widen anything.
     /// `internal-docs/operating-graph.md` §3.3.
-    pub reach: oxy_app_core::operating_graph::reach::Reach,
+    pub reach: oxy_surface_core::operating_graph::reach::Reach,
 }
 
 /// Result of running a function to completion.

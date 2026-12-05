@@ -2,8 +2,8 @@
 //! which action an op is, and what its arguments say. The approval, the
 //! decision and the work are driven end to end by the integration group.
 
-use oxy_app_core::app_platform_seam::{FrontlineDevicesOp, SourceReport};
 use oxy_authz::Action;
+use oxy_surface_core::app_platform_seam::{FrontlineDevicesOp, SourceReport};
 use serde_json::json;
 use uuid::Uuid;
 

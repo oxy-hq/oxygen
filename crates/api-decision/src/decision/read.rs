@@ -62,7 +62,7 @@ pub fn run_apps(run: &decision_runs::Model) -> Vec<String> {
 /// May `caller` see `run`: may they publish decisions in `org_id`, or open one of the
 /// run's apps ([`run_apps`]) in the environment it ran in.
 pub async fn may_see(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     caller: &oxy_server_authz::Caller,
     org_id: Uuid,

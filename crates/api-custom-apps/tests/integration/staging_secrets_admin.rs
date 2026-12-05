@@ -22,11 +22,11 @@ use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
 use oxy_api_custom_apps::custom_apps_secrets::{
     ListQuery, SetSecretRequest, admin_list, admin_reveal,
 };
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_surface_core::audit::RequestActor;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -216,7 +216,7 @@ async fn staff_set_a_staging_secret_that_a_tenant_admin_cannot() {
 #[tokio::test]
 async fn staff_set_a_sandbox_secret_and_its_view_shows_what_staging_lends() {
     use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
     use_a_fixed_encryption_key();
     let t = seeded_tenant().await;

@@ -291,7 +291,7 @@ async fn test_notices_render_in_the_inbox_without_an_app() {
 #[tokio::test]
 async fn test_notices_ignore_mutes_and_deliver_without_a_workspace() {
     // What `oxy serve` and `oxy worker` install at boot (`seam().install`): the
-    // transport the write path in `oxy_app_core` delivers a workspace-less send
+    // transport the write path in `oxy_surface_core` delivers a workspace-less send
     // through. nextest runs each test in its own process.
     oxy_notifications::inline::install(oxy_api_notifications::delivery::deliver_inline);
     let (db, _url) = fresh_db(Schema::All).await;

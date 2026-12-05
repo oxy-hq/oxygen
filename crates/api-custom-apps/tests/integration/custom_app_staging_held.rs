@@ -16,10 +16,10 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_staging_held::{HeldEntry, HeldQuery, list_held};
-use oxy_app_core::audit::{ActorType, AuditEntry};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
+use oxy_surface_core::audit::{ActorType, AuditEntry};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -183,7 +183,7 @@ async fn record_legacy_row(t: &Tenant, app_slug: &str, function: &str) {
                          "table": "orders", "rows": null, "statements": 1, "op": "oltp.execute" }],
         }))
         .environment("staging");
-    oxy_app_core::audit::record(&t.db, entry)
+    oxy_surface_core::audit::record(&t.db, entry)
         .await
         .expect("legacy row");
 }
@@ -202,7 +202,7 @@ async fn a_row_written_before_app_id_was_stamped_is_found_by_slug_and_org() {
         .org(Uuid::new_v4())
         .metadata(json!({ "app_slug": app, "function": "elsewhere", "writes": [] }))
         .environment("staging");
-    oxy_app_core::audit::record(&t.db, other_org)
+    oxy_surface_core::audit::record(&t.db, other_org)
         .await
         .expect("other org's row");
     call_on(&t, app, "save", &staging_host(&t, app), &[]).await;

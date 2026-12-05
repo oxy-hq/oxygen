@@ -38,7 +38,7 @@ pub(crate) static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host:
                 dispatcher: crate::no_compiles::factory(),
                 monitoring: crate::no_monitoring::adapters(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                pool_ceiling: oxy_surface_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -153,7 +153,7 @@ pub(crate) async fn create_sandbox(t: &Tenant, app_id: Uuid, handle: &str, plane
         .await
         .expect("query app")
         .expect("the app");
-    let environment = oxy_app_core::custom_app_environment::AppEnvironment::Dev {
+    let environment = oxy_surface_core::custom_app_environment::AppEnvironment::Dev {
         handle: handle.into(),
     };
     oxy_api_custom_apps::custom_apps_sandboxes::ops::create(&t.db, &app, &environment, &t.guest())

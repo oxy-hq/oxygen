@@ -33,7 +33,7 @@ oxy-decision-wire = { workspace = true }   # the decision module's columnar wire
 # router helpers its tests drive are oxy-server's (a dev-dependency, below).
 # What oxy-app's prelude used to hand on, imported from the crates that own it:
 oxy-previews = { workspace = true }          # the preview run queue, namespace and sources
-oxy-app-core = { workspace = true }       # AppState, the agent-token body, the function seam traits
+oxy-surface-core = { workspace = true }       # AppState, the agent-token body, the function seam traits
 oxy-notifications = { workspace = true }  # ctx.notify, the kind catalogue, home widgets, an app's audience (domain S2)
 oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's adapter (domain S2)
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
@@ -178,7 +178,7 @@ oxy-server = { path = "../server", default-features = false, features = ["dev-to
 # The integration tests reuse the shared harness (`#[path]`-included from
 # crates/test-utils/harness), which clones a per-run template database and needs
 # every migrator `Schema::All` can apply.
-oxy-app-core = { workspace = true, features = ["test-fixtures"] }
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 tokio = { workspace = true, features = ["test-util"] }
 serial_test = { workspace = true }
 # The in-source DB tests' harness (`oxy_test_utils::db`).

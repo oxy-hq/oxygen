@@ -42,7 +42,7 @@ pub const EGRESS_USD_PER_GB: f64 = 0.09;
 
 /// The env var holding the serving fleet's monthly cost, named so a response
 /// can tell an operator which one to set. Parsed in
-/// `oxy_app_core::config::MeteringConfig`, not here: a default and its
+/// `oxy_surface_core::config::MeteringConfig`, not here: a default and its
 /// validation belong in one place, and the env-read guard
 /// (`crates/guards/tests/integration/env_reads`) enforces exactly that.
 pub const FLEET_COST_ENV: &str = "OXY_FLEET_COMPUTE_USD_MONTH";
@@ -54,14 +54,14 @@ pub const FLEET_COST_ENV: &str = "OXY_FLEET_COMPUTE_USD_MONTH";
 /// provisioned basis** — the compute meter then reports no quantity rather
 /// than dressing bare wall-clock seconds as GB-seconds.
 pub fn provisioned_memory_mb() -> Option<f64> {
-    oxy_app_core::config::BootConfig::current()
+    oxy_surface_core::config::BootConfig::current()
         .metering
         .heap_limit_mb_f64()
 }
 
 /// The serving fleet's monthly cost, if an operator supplied one.
 pub fn fleet_cost_usd_month() -> Option<f64> {
-    oxy_app_core::config::BootConfig::current()
+    oxy_surface_core::config::BootConfig::current()
         .metering
         .fleet_compute_usd_month()
 }

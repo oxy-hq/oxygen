@@ -20,7 +20,7 @@
 //!
 //! Both order by a total order (the id breaks a tie in `created_at`), so an
 //! OFFSET page neither repeats a row nor skips one. Results page on the console's
-//! one list contract (`oxy_app_core::pagination`):
+//! one list contract (`oxy_surface_core::pagination`):
 //! a bare array, `Link: rel="next"` carrying the filters forward, and
 //! `x-total-count` from a `COUNT(*) OVER()` window, so the count costs no second
 //! round trip. `page` (1-indexed) and `page_size` pick the page; a client follows
@@ -47,9 +47,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::admin_db::{connect, db_err};
-use oxy_app_core::pagination::{self, Paged};
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::admin_db::{connect, db_err};
+use oxy_surface_core::pagination::{self, Paged};
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -95,7 +95,7 @@ struct Pagination {
 
 /// 1-indexed page, clamped to a sane row count per page. Clamped below too: a
 /// `page_size` of 0 would be a `rel="next"` that never advances (see
-/// `oxy_app_core::pagination`). The offset saturates so `?page=<u64::MAX>` cannot
+/// `oxy_surface_core::pagination`). The offset saturates so `?page=<u64::MAX>` cannot
 /// overflow.
 fn paginate(page: Option<u64>, page_size: Option<u64>) -> Pagination {
     let page = page.unwrap_or(1).max(1);

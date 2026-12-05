@@ -11,10 +11,10 @@ use std::collections::{HashMap, HashSet};
 
 use entity::prelude::Users;
 use entity::{service_accounts, users};
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::token::account_access::{CreateAccountBody, PatchAccountBody};
 use oxy_authn::token::service_account::{self, CreateError};
 use oxy_authn::token::{issuer_trust_policy, trust_policy};
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
 };

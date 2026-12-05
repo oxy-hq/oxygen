@@ -27,9 +27,9 @@ use sea_orm::{DatabaseBackend, DatabaseConnection, FromQueryResult, Statement, V
 use uuid::Uuid;
 
 use super::internal_jobs::not_found_row;
-use oxy_app_core::admin_db::{db_err, error_body};
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_server_authz::staff::scope;
+use oxy_surface_core::admin_db::{db_err, error_body};
 
 /// ` AND <run_col> IN (<runs of the grant's orgs>)` for a bounded grant; empty for an
 /// unbounded one. For the queue queries that do not already join `workspaces` — the

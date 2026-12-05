@@ -29,7 +29,7 @@ pub trait EntityLister: Send + Sync {
 /// `view.segment`). One grouped query by the key over the view's injected row-count measure.
 pub struct SemanticEntityLister {
     pub db: DatabaseConnection,
-    pub ports: oxy_app_core::decision_ports::DecisionPorts,
+    pub ports: oxy_surface_core::decision_ports::DecisionPorts,
 }
 
 /// The row-count measure `oxy-airlayer-compat` injects into every view.
@@ -74,7 +74,7 @@ pub fn distinct_sorted(rows: Vec<(Vec<String>, f64)>) -> Vec<String> {
 pub async fn load_layer(
     db: &DatabaseConnection,
     workspace_id: Uuid,
-    ports: &oxy_app_core::decision_ports::DecisionPorts,
+    ports: &oxy_surface_core::decision_ports::DecisionPorts,
 ) -> Result<oxy_airlayer_compat::SemanticLayer, String> {
     let runner = ports.semantics.system_runner(db, workspace_id).await?;
     runner

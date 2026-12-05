@@ -145,7 +145,7 @@ pub async fn get_org_for_project(
 }
 
 pub async fn create_app(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
     Json(req): Json<CreateAppRequest>,
 ) -> Result<Json<AppResponse>, ApiErr> {
@@ -792,7 +792,7 @@ fn source_columns(
 }
 
 pub async fn update_app(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     scope: AdminScope,
     Path(id): Path<Uuid>,
@@ -948,10 +948,10 @@ pub async fn update_app(
 pub async fn publish_app(
     // With what the move runs its steps through (domain CA3).
     (_, axum::extract::State(publisher)): (
-        oxy_app_core::agent_refusal::RefuseSandboxAgent,
+        oxy_surface_core::agent_refusal::RefuseSandboxAgent,
         axum::extract::State<oxy_custom_apps::publisher::Publisher>,
     ),
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     body: axum::body::Bytes,
@@ -980,7 +980,7 @@ pub async fn publish_app(
     // the trail recorded the delegated tier and was blind to the privileged one —
     // backwards. Publishing puts an app in front of a customer's users; who did it
     // is exactly the question an incident asks first.
-    oxy_app_core::audit::record_best_effort(&db, published_entry(&user, &updated)).await;
+    oxy_surface_core::audit::record_best_effort(&db, published_entry(&user, &updated)).await;
 
     Ok(Json(promote_response(&db, updated, &org.slug).await))
 }
@@ -995,7 +995,7 @@ async fn promote_response(
     let live = crate::custom_apps_environments::pointer(
         db,
         app.id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
     )
     .await
     .unwrap_or_else(|e| {
@@ -1016,8 +1016,8 @@ async fn promote_response(
 /// Unpublish: null out `published_at`. Non-app-admins lose access on
 /// next request; the bundle itself stays untouched.
 pub async fn unpublish_app(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
-    user: oxy_app_core::audit::RequestActor,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    user: oxy_surface_core::audit::RequestActor,
     Path(id): Path<Uuid>,
 ) -> Result<Json<AppResponse>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -1031,7 +1031,7 @@ pub async fn unpublish_app(
     let org = load_org(&db, updated.org_id).await.map_err(|e| e.status)?;
 
     // Taking a customer's app DOWN is at least as auditable as putting it up.
-    oxy_app_core::audit::record_best_effort(&db, unpublished_entry(&user, &updated)).await;
+    oxy_surface_core::audit::record_best_effort(&db, unpublished_entry(&user, &updated)).await;
 
     Ok(Json(AppResponse::from_model_with_org(updated, &org.slug)))
 }
@@ -1056,7 +1056,7 @@ pub async fn unpublish_app(
 pub async fn run_function_job(
     // The authenticated user, with the key or token the request used: what
     // the queued run is audited as, whatever the credential (`run_audit`).
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     // Present iff authenticated via an app publish token. Such a token may run
     // an app's **checks** and nothing else — see `machine_may_run` below — and
     // only in production: `environment_scope` refuses it anywhere else.
@@ -1155,7 +1155,7 @@ async fn run_in_production(
     })?;
     Ok(RunFunctionJobResponse {
         run_id,
-        environment: oxy_app_core::custom_app_environment::AppEnvironment::Production.name(),
+        environment: oxy_surface_core::custom_app_environment::AppEnvironment::Production.name(),
     })
 }
 
@@ -1326,10 +1326,10 @@ pub async fn list_builds(Path(id): Path<Uuid>) -> Result<Json<BuildHistoryRespon
 /// retired, or another app's — the same answer, so it reveals nothing) is
 /// `404 build_not_found`. One `app.rolled_back` audit row.
 pub async fn rollback_app(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     // What the move runs its steps through (domain CA3).
     axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(id): Path<Uuid>,
     Json(req): Json<RollbackRequest>,
 ) -> Result<Json<PromoteResponse>, PromoteRefusal> {
@@ -1346,7 +1346,7 @@ pub async fn rollback_app(
     let previous = crate::custom_apps_environments::pointer(
         &db,
         row.id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
     )
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -1411,7 +1411,7 @@ pub async fn rollback_app(
         crate::custom_apps_promote::blockers::Act::Rollback,
         (
             &moved.app,
-            &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+            &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
         ),
         None,
         (build.id, previous),
@@ -1434,9 +1434,9 @@ fn rollback_refusal(status: StatusCode, code: &'static str, message: &str) -> Pr
 }
 
 pub async fn delete_app(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
@@ -1465,7 +1465,7 @@ pub async fn delete_app(
 /// as [`create_app_unscoped`].
 async fn delete_app_unscoped(
     id: Uuid,
-    actor: &oxy_app_core::audit::RequestActor,
+    actor: &oxy_surface_core::audit::RequestActor,
 ) -> Result<StatusCode, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
     // Surface the AppOpError's message (not just its status) so the OLTP-store
@@ -1473,16 +1473,16 @@ async fn delete_app_unscoped(
     let deleted = delete_one(&db, id)
         .await
         .map_err(|e| api_err(e.status, e.message))?;
-    oxy_app_core::audit::record_best_effort(&db, deleted_entry(actor, &deleted)).await;
+    oxy_surface_core::audit::record_best_effort(&db, deleted_entry(actor, &deleted)).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// `POST /api/customer-apps/batch/publish` — publish many apps at once.
 pub async fn batch_publish_apps(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     // What each move runs its steps through (domain CA3).
     axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
@@ -1518,10 +1518,10 @@ pub async fn batch_publish_apps(
 /// action). Best-effort per id; an app with no builds is reported as a
 /// per-item failure.
 pub async fn batch_promote_latest_apps(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     // What each move runs its steps through (domain CA3).
     axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
@@ -1551,8 +1551,8 @@ pub async fn batch_promote_latest_apps(
 
 /// `POST /api/customer-apps/batch/unpublish` — unpublish many apps at once.
 pub async fn batch_unpublish_apps(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
-    actor: oxy_app_core::audit::RequestActor,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
@@ -1579,8 +1579,8 @@ pub async fn batch_unpublish_apps(
 /// `POST /api/customer-apps/batch/delete` — delete many app registrations at
 /// once. POST (not DELETE) because the id set travels in the request body.
 pub async fn batch_delete_apps(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
-    actor: oxy_app_core::audit::RequestActor,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
@@ -1593,7 +1593,8 @@ pub async fn batch_delete_apps(
     for id in ids {
         results.push(match delete_one(&db, id).await {
             Ok(deleted) => {
-                oxy_app_core::audit::record_best_effort(&db, deleted_entry(&actor, &deleted)).await;
+                oxy_surface_core::audit::record_best_effort(&db, deleted_entry(&actor, &deleted))
+                    .await;
                 BatchItemResult::ok(id)
             }
             Err(e) => BatchItemResult::failed(id, e.message),

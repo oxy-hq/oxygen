@@ -9,8 +9,8 @@
 //! and a message is never sent instead.
 
 use chrono::Utc;
-use oxy_app_core::emails::app_emailer::{AppEmailer, EmailSendInput, RenderedEmail};
 use oxy_notifications::input::NotifyInput;
+use oxy_surface_core::emails::app_emailer::{AppEmailer, EmailSendInput, RenderedEmail};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 

@@ -9,7 +9,7 @@
 //!
 //! T1, over the kernel only (`entity`, its `PlatformDb` port, and
 //! `oxy-shared`), with sea-orm (`internal-docs/crate-tiers.md`, depth D5). It
-//! came out of `oxy-app-core` (whose re-exports at the old paths went in
+//! came out of `oxy-surface-core` (whose re-exports at the old paths went in
 //! domain S2-c, when app-core stopped depending on this crate), so that `oxy-custom-apps` (T2) can read the hosts without
 //! depending on app-core, and app-core can re-tier to T2 beside it.
 //!

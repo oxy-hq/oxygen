@@ -18,7 +18,7 @@
 //! The overlay always sits on production, never on a parent environment's
 //! overlay (§2): its shadow rows are keyed by this environment alone.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::{Decision, Target};

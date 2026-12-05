@@ -4,7 +4,7 @@
 //! `OXY_API_URL` is process-global, so every test here serializes on
 //! `env_lock()` — a mutex local to this module (the var is also mutated by
 //! `custom_apps_host_dispatch`'s tests, but those live in the separate
-//! `oxy-app-core` crate and can't share a lock with this one). What actually
+//! `oxy-surface-core` crate and can't share a lock with this one). What actually
 //! keeps the two from racing is `cargo nextest`'s one-process-per-test
 //! isolation; `env_lock()` is defense in depth against another `oxy-app` lib
 //! test doing the same thing in the same process (e.g. under plain `cargo

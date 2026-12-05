@@ -26,7 +26,7 @@ async fn publish(db: &DatabaseConnection, s: &Seeded, build: Uuid) {
     crate::app_environments::set_pointer(
         db,
         s.app_id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
         Some(build),
     )
     .await;

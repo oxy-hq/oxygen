@@ -40,10 +40,10 @@ use axum::Json;
 use axum::extract::{OriginalUri, Query, State};
 use axum::http::{StatusCode, Uri};
 use axum::response::Response;
-use oxy_app_core::pagination::{PageLinks, page_links};
 use oxy_observability::fleet_health::AppHealth;
 use oxy_observability::types::AppAvailabilityWindow;
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::pagination::{PageLinks, page_links};
 use serde::Serialize;
 use uuid::Uuid;
 

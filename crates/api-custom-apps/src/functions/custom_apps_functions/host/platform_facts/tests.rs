@@ -12,7 +12,7 @@ fn day(y: i32, m: u32, d: u32) -> NaiveDate {
 const ORG_A: &str = "0f8e2b9c-3a51-4d6e-9c1f-2b7a4e5d6c01";
 const ORG_B: &str = "7c2d1e4f-5a6b-4c3d-8e9f-0a1b2c3d4e02";
 
-// Parsing the list is `oxy_app_core::internal_orgs`'s, and tested there.
+// Parsing the list is `oxy_surface_core::internal_orgs`'s, and tested there.
 
 #[test]
 fn the_gate_fails_closed() {

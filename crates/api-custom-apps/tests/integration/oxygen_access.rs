@@ -18,13 +18,13 @@ use oxy_api_custom_apps::custom_apps_functions::host::{
 };
 use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
-use oxy_app_core::app_platform_seam::{
+use oxy_authn::token::app_access::ApprovedAction;
+use oxy_authz::Action;
+use oxy_surface_core::app_platform_seam::{
     self, AppPlatformActions, FrontlineDevicesOp, PlatformActionError, PlatformFuture,
     ResolvedPipeline, SourceReport,
 };
-use oxy_app_core::operating_graph::reach::Reach;
-use oxy_authn::token::app_access::ApprovedAction;
-use oxy_authz::Action;
+use oxy_surface_core::operating_graph::reach::Reach;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

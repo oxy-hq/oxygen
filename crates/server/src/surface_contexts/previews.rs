@@ -58,7 +58,7 @@ impl PreviewContexts for PreviewContextsAdapter {
         Arc::new(AirhouseBackend::new(
             workspace_id,
             ns.clone(),
-            oxy_app_core::config::BootConfig::current()
+            oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
         ))

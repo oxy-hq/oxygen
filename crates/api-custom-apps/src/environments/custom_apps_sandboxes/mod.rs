@@ -267,7 +267,7 @@ pub enum SandboxError {
     /// The semantic pin port refused (or is not installed): its own status and
     /// code, so a `503` stays a `503` and GitHub being down is not a `500`.
     #[error("{}", .0.message)]
-    Pin(oxy_app_core::semantic_pin_seam::PinRefusal),
+    Pin(oxy_surface_core::semantic_pin_seam::PinRefusal),
     /// `env diff` of a sandbox whose OLTP branch cannot be read yet.
     #[error("{}", .0.fix())]
     OltpBranchUnready(EnvBranchUnready),

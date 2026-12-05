@@ -1,5 +1,5 @@
 //! [`AgenticState`]: the agentic runtime state the host shares with every
-//! agentic route and with the platform's own state (`oxy-app-core`'s
+//! agentic route and with the platform's own state (`oxy-surface-core`'s
 //! `AppState::agentic_state`), and the [`ThreadOwnerLookup`] port it holds.
 //!
 //! Every field is a runtime type, so it lives here rather than in the facade

@@ -341,8 +341,8 @@ async fn decision_lifecycle_run_stores_hashes_seed_and_as_of() {
 /// loaders' ctx reads as the workspace).
 #[tokio::test(flavor = "multi_thread")]
 async fn decision_lifecycle_opens_the_environment_decision_build() {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
-    use oxy_app_core::decision_seam::OpenDecisionModule;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::decision_seam::OpenDecisionModule;
     let (db, w) = setup().await;
     let script = Arc::new(Script::default());
     let x = executor(&db, &script);
@@ -358,7 +358,7 @@ async fn decision_lifecycle_opens_the_environment_decision_build() {
         decision: seed::DECISION.into(),
         store_id: oxy_api_decision::decision::builds::store_key(w.workspace, seed::DECISION),
         build_id: build_id.into(),
-        module_path: oxy_app_core::decision_seam::DECISION_MODULE_PATH.into(),
+        module_path: oxy_surface_core::decision_seam::DECISION_MODULE_PATH.into(),
         environment,
         seed: 7,
         heap_mb: 1024,

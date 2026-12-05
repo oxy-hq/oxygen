@@ -20,7 +20,7 @@ use oxy_api_custom_apps::custom_apps_functions::host::{
 use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_storage::{RetentionPolicy, Silo, get_upload_url};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -146,7 +146,7 @@ impl Rig {
             "Uploads".into(),
             caps,
             Default::default(),
-            oxy_app_core::operating_graph::reach::Reach::nowhere(),
+            oxy_surface_core::operating_graph::reach::Reach::nowhere(),
             InvocationIdentity {
                 invocation_id: Uuid::new_v4(),
                 function_name: "upload".into(),

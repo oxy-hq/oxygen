@@ -203,7 +203,7 @@ fn code_verb(word: &str, rest: &[&Token]) -> Option<String> {
 /// then what the statement does.
 pub fn branch_statement_message(
     op: HostOp,
-    environment: &oxy_app_core::custom_app_environment::AppEnvironment,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
     why: &str,
 ) -> String {
     let refused = refused_message(op, environment, super::BRANCH_REFUSED_FIX);

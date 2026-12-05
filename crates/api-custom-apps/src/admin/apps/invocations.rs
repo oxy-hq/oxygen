@@ -40,9 +40,9 @@ use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use entity::prelude::{AppBuilds, AppFunctionInvocations};
 use entity::{app_builds, app_function_invocations, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     QuerySelect, Select,

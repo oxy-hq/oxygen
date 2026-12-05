@@ -11,9 +11,9 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::planes::environment_planes;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

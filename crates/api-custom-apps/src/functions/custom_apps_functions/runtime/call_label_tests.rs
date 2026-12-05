@@ -139,7 +139,7 @@ fn refusals_holds_and_upstream_failures_have_their_own_status() {
     assert_eq!(facets.status, CallStatus::Error);
     assert_eq!(facets.error_type, Some("not_allowed"));
 
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     let staging = EnvPolicy::for_environment(AppEnvironment::Staging);
     let held = staging.held_error(HostOp::Fetch);
     let facets = outcome_facets(HostCallKind::Fetch, &Err(held), true);

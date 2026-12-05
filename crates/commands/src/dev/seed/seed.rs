@@ -33,7 +33,7 @@ use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 
-use oxy_app_core::seams::ExampleAppsSeam;
+use oxy_surface_core::seams::ExampleAppsSeam;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter,
 };

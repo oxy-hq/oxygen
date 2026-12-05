@@ -294,7 +294,7 @@ describe("pagination", () => {
   });
 
   /**
-   * Oxy's own `Link` is a RELATIVE reference — `oxy_app_core::pagination` emits
+   * Oxy's own `Link` is a RELATIVE reference — `oxy_surface_core::pagination` emits
    * one deliberately, because reconstructing an absolute URL from `Host` behind
    * the proxy and the subdomain dispatch is how you emit a link to the wrong
    * host. `paginate()` feeds it straight to `buildUrl`, which concatenates onto

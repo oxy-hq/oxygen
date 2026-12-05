@@ -15,9 +15,9 @@ use agentic_core::connector::ProjectConnectors;
 use agentic_core::llm::ModelResolver;
 use agentic_runtime::platform::PlatformContext;
 use async_trait::async_trait;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

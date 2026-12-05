@@ -21,9 +21,9 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use uuid::Uuid;
 
@@ -53,7 +53,7 @@ pub(crate) async fn workspace(databases: &str) -> Workspace {
                 dispatcher: crate::no_compiles::factory(),
                 monitoring: crate::no_monitoring::adapters(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                pool_ceiling: oxy_surface_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -171,7 +171,7 @@ pub(crate) fn host_in(
         "Receiving".into(),
         caps,
         Default::default(),
-        oxy_app_core::operating_graph::reach::Reach::nowhere(),
+        oxy_surface_core::operating_graph::reach::Reach::nowhere(),
         InvocationIdentity {
             invocation_id: Uuid::new_v4(),
             function_name: "submit-receiving-report".into(),

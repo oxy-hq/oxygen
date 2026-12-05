@@ -137,7 +137,7 @@ async fn seed(db: &DatabaseConnection) -> Seeded {
     crate::app_environments::set_pointer(
         db,
         app_id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
         Some(live),
     )
     .await;

@@ -20,7 +20,7 @@
 pub(crate) mod fixture;
 mod refusals;
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use serde_json::Value;
 
 use self::fixture::{Rig, STORE_HOST, assert_held, assert_sent, mint, put, sandbox, send};

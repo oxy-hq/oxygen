@@ -10,7 +10,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, Qu
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::pagination::{self, Paged, trim_overfetch};
+use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 
 use super::source::{self, CompileSource};
 use super::{PromoteError, connect, db_err, error_body, promote_one};
@@ -60,7 +60,7 @@ pub struct CompileRow {
 }
 
 /// `GET /admin/compiles`: revisions, newest first, on the console's one list
-/// contract (`oxy_app_core::pagination`): a bare array and `Link: rel="next"` at
+/// contract (`oxy_surface_core::pagination`): a bare array and `Link: rel="next"` at
 /// `offset + limit`. It over-fetches one row to know whether more exist, and
 /// counts nothing, so it answers no `x-total-count`.
 pub async fn list_compiles(
@@ -362,7 +362,7 @@ pub async fn run_compile_now(
         req.git_sha.clone(),
         req.branch.clone(),
         req.promote,
-        oxy_app_core::pods::role_manifest::process_can_compile(),
+        oxy_surface_core::pods::role_manifest::process_can_compile(),
     )
     .await?;
 

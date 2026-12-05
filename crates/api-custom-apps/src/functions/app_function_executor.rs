@@ -13,7 +13,7 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::app_function_task::AppFunctionTask;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 
 use crate::custom_apps_functions::queued_admission::QueuedTrigger;
@@ -133,11 +133,11 @@ pub struct AppFunctionTaskExecutor {
     /// The node's Layer-1 preagg cache, injected by `build_custom_task_registry`
     /// so a scheduled function's `ctx.semantic` resolves rollups the same way an
     /// HTTP-invoked one does. Default (no cache) compiles to warehouse SQL.
-    pub preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// The worker's own composition root hands the runtime the shared data-plane
     /// query executor as a trait object (`DataPlaneQueryExecutor`, built by
     /// `oxy-server`), so the function module never imports `data_plane::query`.
-    pub executor: std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor>,
+    pub executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     /// Where a function's `ctx.platform.facts` reads page views (CA8).
     pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
 }
@@ -247,8 +247,8 @@ fn job_span(request: &JobRequest) -> tracing::Span {
 /// Everything one job carries onto its spawned task.
 struct JobArgs {
     db: DatabaseConnection,
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
-    executor: std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor>,
+    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     app_id: uuid::Uuid,
     environment: AppEnvironment,

@@ -11,8 +11,8 @@
 //! pool through this port.
 //!
 //! The port lives here, not in the workspace runtime, because `AppState`
-//! (`oxy-app-core`) holds it for the surfaces that build a connector without a
-//! `RuntimeHost`, and `oxy-app-core` cannot name the workspace runtime; both
+//! (`oxy-surface-core`) holds it for the surfaces that build a connector without a
+//! `RuntimeHost`, and `oxy-surface-core` cannot name the workspace runtime; both
 //! already depend on this crate. It names only [`DatabaseConnector`], so it
 //! needs no backend feature. The one production implementation is
 //! `oxy-server`'s (`crates/server/src/workspace_ports.rs`); it is a required

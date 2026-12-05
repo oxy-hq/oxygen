@@ -3,7 +3,7 @@
 //! a [`DecisionIsolate`] for the life of a run, with the read-only `ctx` its
 //! loaders read through as the workspace (`workspace_host`).
 
-use oxy_app_core::decision_seam::{
+use oxy_surface_core::decision_seam::{
     DECISION_MODULE_PATH, DecisionCallError, DecisionHostError, DecisionModuleHost,
     DecisionModuleSession, OpenDecisionModule, OpenedModule,
 };
@@ -159,7 +159,7 @@ impl DecisionModuleSession for IsolateSession {
 
 #[cfg(test)]
 mod tests {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     use uuid::Uuid;
 
     use super::*;

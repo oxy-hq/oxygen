@@ -6,8 +6,8 @@
 //! - [`sign_in`]: magic link, OAuth (Google / Okta / GitHub), the OAuth state,
 //!   session hydration, the public auth config, `return_to` validation, the dev
 //!   sign-in bypass and the mobile app's sign-in. The session they mint (the
-//!   JWT, the `oxy_session` cookie, the login payload) is `oxy-app-core`'s
-//!   (`oxy_app_core::session`), shared with frontline's PIN sign-in;
+//!   JWT, the `oxy_session` cookie, the login payload) is `oxy-surface-core`'s
+//!   (`oxy_surface_core::session`), shared with frontline's PIN sign-in;
 //! - [`user`]: `GET /user` and `/logout`;
 //! - [`user_tokens`]: the caller's tokens, `oxyc login` (code and device), the
 //!   calling token about itself, the token's browser sign-in, leak response,
@@ -79,13 +79,13 @@ use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
-use oxy_app_core::seams::{AdminSection, GlobalTickSeam, TickPass};
-use oxy_app_core::sub_states::ServeProfile;
 use oxy_authz::Action;
 use oxy_observability::ObservabilityHandle;
 use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::seams::{AdminSection, GlobalTickSeam, TickPass};
+use oxy_surface_core::sub_states::ServeProfile;
 
 use org_api_access::handlers as org_handlers;
 use user_tokens::{
@@ -417,7 +417,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // and does not hold this; they manage their own on `/user/tokens`.
         AdminSection {
             capability: Action::PlatformOperate,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             // Each section is lifted into the console's tree: none needs
             // router state (domain S1).
             routes: admin::sandbox_agent_tokens::router().with_state(()),
@@ -427,7 +427,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // grant table's capability governs the grant in credential form.
         AdminSection {
             capability: Action::PlatformGrants,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: admin::standing_tokens::router().with_state(()),
             decls: Vec::new(),
         },
@@ -436,7 +436,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // grant passes this gate; the handlers fence each person and org.
         AdminSection {
             capability: Action::PlatformUsers,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: admin_users_routes().with_state(()),
             decls: Vec::new(),
         },

@@ -30,7 +30,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::env_resolve::load_environment_builds_batch;
 use oxy_custom_apps::manifest::{OltpChangesConfig, oltp_changes_from_manifest};
 use oxy_oltp::changes::{
@@ -39,6 +38,7 @@ use oxy_oltp::changes::{
 };
 use oxy_oltp::platform::repair_guard_sql;
 use oxy_oltp::schema::app_writer_name;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use tokio_postgres::error::SqlState;
 use tokio_postgres::types::ToSql;

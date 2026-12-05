@@ -270,7 +270,7 @@ const AIRHOUSE_PROVISION_TIMEOUT: std::time::Duration = std::time::Duration::fro
 /// provisions too when it has an Airhouse (`oxy start` runs one), and says
 /// nothing when it has none.
 pub async fn provision_airhouse_tenant(workspace_id: Uuid) {
-    use oxy_app_core::process_role::{Role, current_process_role};
+    use oxy_surface_core::process_role::{Role, current_process_role};
     if current_process_role() == Role::All
         && airhouse::AirhouseConfig::cached().as_runtime().is_none()
     {

@@ -1,5 +1,5 @@
 //! Fixed-window rate-limit counters shared by every replica
-//! (`oxy_app_core::rate_limit`): one row per `(key, window_start)`, counted
+//! (`oxy_surface_core::rate_limit`): one row per `(key, window_start)`, counted
 //! with one atomic upsert. `expires_at` is the window's own end, so cleanup is
 //! one `DELETE … WHERE expires_at < now - slack` whatever the window length.
 //!

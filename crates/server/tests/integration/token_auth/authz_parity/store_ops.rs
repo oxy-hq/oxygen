@@ -15,7 +15,7 @@
 //! are process-wide caches, and a second ask would read the first answer.
 
 use entity::{apps, users};
-use oxy_app_core::operating_graph::reach::Reach;
+use oxy_surface_core::operating_graph::reach::Reach;
 use oxy_workspace_runtime::request::workspace_context::{
     WorkspaceAccessError, resolve_effective_role,
 };

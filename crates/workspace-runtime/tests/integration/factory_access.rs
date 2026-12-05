@@ -221,7 +221,7 @@ fn signed_in(router: Router, user: &AuthenticatedUser) -> Router {
 #[derive(Clone)]
 struct GateState {
     authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
-    platform: oxy_app_core::app_state::PlatformDatabase,
+    platform: oxy_surface_core::app_state::PlatformDatabase,
 }
 
 impl axum::extract::FromRef<GateState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
@@ -230,7 +230,7 @@ impl axum::extract::FromRef<GateState> for std::sync::Arc<dyn oxy_authz::AuthzEn
     }
 }
 
-impl axum::extract::FromRef<GateState> for oxy_app_core::app_state::PlatformDatabase {
+impl axum::extract::FromRef<GateState> for oxy_surface_core::app_state::PlatformDatabase {
     fn from_ref(state: &GateState) -> Self {
         state.platform.clone()
     }
@@ -258,7 +258,7 @@ fn behind_middleware(inner: Router<GateState>) -> Router {
                         ),
                         monitoring: crate::no_monitoring::adapters(),
                         revisions: oxy_compile_runtime::compiled_revisions(),
-                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        pool_ceiling: oxy_surface_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
                         workspace_opener: crate::workspace_ports::workspace_opener(),

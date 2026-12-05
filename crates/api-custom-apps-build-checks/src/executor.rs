@@ -28,7 +28,7 @@ use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use entity::{app_build_checks, app_builds, apps, organizations};
 use futures::FutureExt;
-use oxy_app_core::config::{AppChecksConfig, BootConfig};
+use oxy_surface_core::config::{AppChecksConfig, BootConfig};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::json;
 use tokio::sync::mpsc;

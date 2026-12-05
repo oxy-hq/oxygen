@@ -17,8 +17,8 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_app_core::semantic_pin_seam::{PinRefusal, SemanticPinner};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::semantic_pin_seam::{PinRefusal, SemanticPinner};
 use sea_orm::DatabaseConnection;
 use serde_json::Value;
 use uuid::Uuid;

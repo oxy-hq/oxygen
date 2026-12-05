@@ -1,13 +1,13 @@
 //! The request's revision pin and the staging pin: run a future under a pinned
 //! revision, and read the pin back from code that is not handed it.
 //!
-//! In the kernel since depth E10 (they were `oxy_app_core::compiled_reader`'s
-//! revision pin and `oxy_app_core::staging_pin_scope`): two task-locals and
+//! In the kernel since depth E10 (they were `oxy_surface_core::compiled_reader`'s
+//! revision pin and `oxy_surface_core::staging_pin_scope`): two task-locals and
 //! their scope and read functions, with no dependency, so the compile-boundary
 //! readers (`oxy_compile_runtime::compiled_reader`,
 //! `oxy_workspace_runtime::preagg_context`) and the crates that scope a request
 //! (`oxy-workspace-runtime`, `oxy-api-custom-apps`) can all name them without
-//! `oxy-app-core`. Resolving WHICH revision to pin stays in `compiled_reader`;
+//! `oxy-surface-core`. Resolving WHICH revision to pin stays in `compiled_reader`;
 //! the publish-time and pin logic is in `oxy_custom_apps::staging_pin`.
 
 use uuid::Uuid;

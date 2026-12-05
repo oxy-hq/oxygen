@@ -21,12 +21,12 @@ use std::collections::HashMap;
 
 use entity::prelude::ServiceAccounts;
 use entity::{api_tokens, oidc_issuer_trust_policies, oidc_issuers, service_accounts};
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_authn::token::issuer_trust_policy::{self, NewIssuerPolicy, conditions_of};
 use oxy_authn::token::issuer_trust_policy_access::{
     CreateIssuerPolicyBody, IssuerPolicyEdit, PatchIssuerPolicyBody,
 };
 use oxy_authn::token::{ci, oidc_issuer};
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, DatabaseTransaction, EntityTrait,
     QueryFilter, TransactionTrait,

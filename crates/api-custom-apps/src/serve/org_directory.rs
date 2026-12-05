@@ -10,7 +10,7 @@
 //!
 //! Up from `oxy_custom_apps::org_directory` (depth D5): it reads app-core's
 //! `audience` and `operating_graph`, and `oxy-custom-apps` no longer depends on
-//! `oxy-app-core`. It is ungated by `custom-app-functions`, so the
+//! `oxy-surface-core`. It is ungated by `custom-app-functions`, so the
 //! operating-graph tests reach it without the isolate.
 
 use oxy_notifications::audience::{Audience, app_audience};
@@ -23,7 +23,7 @@ pub async fn org_places_directory(
     db: &DatabaseConnection,
     org_id: Uuid,
 ) -> Result<serde_json::Value, String> {
-    let rows = oxy_app_core::operating_graph::readers::location_rows(db, org_id)
+    let rows = oxy_surface_core::operating_graph::readers::location_rows(db, org_id)
         .await
         .map_err(|e| format!("ctx.org.places: {e}"))?;
     Ok(serde_json::json!({ "total": rows.len(), "places": rows }))
@@ -36,8 +36,8 @@ pub async fn org_assignments_directory(
     org_id: Uuid,
     app_id: Uuid,
 ) -> Result<serde_json::Value, String> {
-    use oxy_app_core::operating_graph::dto::AssignmentsQuery;
-    use oxy_app_core::operating_graph::readers as assignments;
+    use oxy_surface_core::operating_graph::dto::AssignmentsQuery;
+    use oxy_surface_core::operating_graph::readers as assignments;
     let audience = app_audience(db, org_id, app_id).await?.ids;
     let rows: Vec<_> = assignments::rows(db, org_id, &AssignmentsQuery::default())
         .await

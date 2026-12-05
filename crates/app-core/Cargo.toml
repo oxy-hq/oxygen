@@ -1,5 +1,5 @@
 [package]
-name = "oxy-app-core"
+name = "oxy-surface-core"
 version.workspace = true
 authors.workspace = true
 description = "Shared seam for the HTTP layer (oxy-server and the api-* surfaces): audit trail, serve-mode detection, org and custom-app subdomain dispatch, and member-role authorization"
@@ -84,7 +84,7 @@ aws-smithy-http-client = { workspace = true, features = ["test-util"] }
 aws-credential-types = { workspace = true, features = ["test-util"] }
 # `agent_body_tests` mints real token plaintexts (`oxy_authn::token::generate_*`).
 # Tests only since Q1 P5: shipped code names the user and credential types from
-# `oxy-authz`, and the domain backlog's last line (`oxy-app-core -> oxy-authn`) went.
+# `oxy-authz`, and the domain backlog's last line (`oxy-surface-core -> oxy-authn`) went.
 oxy-authn = { workspace = true }
 
 [lints]

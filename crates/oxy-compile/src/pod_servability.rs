@@ -19,7 +19,7 @@
 //!
 //! In this crate since domain S2-f3 (2026-12-04), beside the compiled-revision
 //! port it reads ([`crate::CompiledRevisions`]): it judges compiled revisions,
-//! so it is the compile domain's. It was `oxy-app-core`'s `pods::servability`
+//! so it is the compile domain's. It was `oxy-surface-core`'s `pods::servability`
 //! from decompose G3 until then. Not [`crate::servability`], which asks whether
 //! a revision's compiled config loads at all.
 

@@ -8,8 +8,8 @@
 //! `crates/app/tests/routing/undeclared_mounts_stay_diskless.rs`, which covers this crate.
 
 use oxy_api_decision::{public_route_roles, route_roles};
-use oxy_app_core::pods::role_manifest::{RouteRole, classify};
 use oxy_server::role_manifest::install_route_declarations_for_tests_with;
+use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
 
 /// Install this crate's declarations the way `oxy-server` does — the public seam beside
 /// the public tree and the builds on the authenticated tree, both under `/api` — then ask

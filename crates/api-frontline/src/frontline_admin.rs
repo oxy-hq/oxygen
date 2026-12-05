@@ -16,13 +16,13 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::prelude::AppMembers;
 use entity::{app_members, apps, org_frontline_members, user_credentials, users};
-use oxy_app_core::audit;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit;
 
-use oxy_app_core::operating_graph::dto::WorkerAssignment;
-use oxy_app_core::operating_graph::readers as assignments;
 use oxy_authn::frontline::{self, KIND_PIN, PinPolicy};
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::operating_graph::dto::WorkerAssignment;
+use oxy_surface_core::operating_graph::readers as assignments;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, DbErr, EntityTrait, JoinType, QueryFilter, QuerySelect,
     RelationTrait,
@@ -226,7 +226,7 @@ pub struct WorkerAppsRequest {
 #[instrument(skip_all, fields(org = %org_id, worker = %user_id))]
 pub async fn set_worker_apps(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<WorkerAppsRequest>,
 ) -> Response {
@@ -293,7 +293,7 @@ pub struct PinResetRequest {
 #[instrument(skip_all, fields(org = %org_id, worker = %user_id))]
 pub async fn reset_worker_pin(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<PinResetRequest>,
 ) -> Response {

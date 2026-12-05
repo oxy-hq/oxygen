@@ -237,7 +237,7 @@ fn the_refusal_names_the_op_and_the_statement() {
     let why = refused("select dblink('h', 'q')").why;
     let message = branch_statement_message(
         HostOp::OltpQuery,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Staging,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
         &why,
     );
     assert!(

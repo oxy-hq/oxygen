@@ -4,8 +4,8 @@
 //! minter is told, and the token is refused on its very next request.
 
 use axum::http::StatusCode;
-use oxy_app_core::emails::token_mail::outbox;
 use oxy_authn::token::format::{SCANNER_PATTERN, generate_sandbox_agent};
+use oxy_surface_core::emails::token_mail::outbox;
 use serde_json::{Value, json};
 
 use super::sandbox_agent::{minted, staff_with_app};

@@ -19,8 +19,8 @@
 //! stated bound.
 
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::user::UserService;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

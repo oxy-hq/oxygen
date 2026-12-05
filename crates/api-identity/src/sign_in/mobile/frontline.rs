@@ -13,8 +13,8 @@
 //! `org_frontline_members` rows, empty for anyone who signed in with an email
 //! address) and no org membership (`member_orgs`, any role).
 
-use oxy_app_core::audit::RequestActor;
 use oxy_authz::PrincipalFacts;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::DatabaseConnection;
 
 use super::error::MobileAuthError;

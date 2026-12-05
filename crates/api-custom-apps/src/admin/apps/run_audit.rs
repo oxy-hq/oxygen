@@ -16,9 +16,9 @@
 //!   stamped by `by_publish_token`.
 
 use entity::apps;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

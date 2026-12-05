@@ -2,7 +2,7 @@
 //! the `Origin`/`Referer` names, else (for an authenticated caller) its `Host`
 //! and the proxy's scheme, pinned off an org subdomain to the app host.
 //!
-//! Out of `oxy_app_core::session` in domain S2-c (2026-12-03), unchanged but
+//! Out of `oxy_surface_core::session` in domain S2-c (2026-12-03), unchanged but
 //! for `secure` (below): the pin reads this crate's hosts
 //! ([`crate::org_host_dispatch::parse_org_subdomain`],
 //! [`crate::custom_apps_host_dispatch::admin_base_url`]), so these helpers left
@@ -71,7 +71,7 @@ pub fn origin_named_by_request(headers: &HeaderMap) -> Option<String> {
 /// the only person who can forge it is the one sending their own invitation.
 ///
 /// `secure` is the session cookie's posture for this request
-/// (`oxy_app_core::session::is_request_secure`), consulted only when the proxy
+/// (`oxy_surface_core::session::is_request_secure`), consulted only when the proxy
 /// names no scheme. It is a pure read of the headers and the environment, so
 /// the caller evaluating it first answers exactly what the lazy read did.
 ///

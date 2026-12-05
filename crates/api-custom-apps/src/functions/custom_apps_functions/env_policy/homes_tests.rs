@@ -1,7 +1,7 @@
 //! The P5b half of the policy (`homes`): homes a call's names pick, and the
 //! decisions that depend on them.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use super::*;
 
@@ -154,7 +154,7 @@ fn a_sandbox_writes_its_own_sibling() {
 }
 
 /// `airhouse::app_schema` recognises a sandbox's sibling by a handle rule of
-/// its own (that crate does not depend on `oxy-app-core`). The two rules must
+/// its own (that crate does not depend on `oxy-surface-core`). The two rules must
 /// agree: a sibling this policy names for a valid handle is hidden from
 /// schema listings, and a name built on an invalid handle is not one.
 #[test]

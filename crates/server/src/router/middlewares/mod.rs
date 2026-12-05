@@ -1,7 +1,7 @@
 //! The middlewares only this router layers (`protected`, `entry`), up from
 //! `oxy-app`'s `server::api::middlewares` with the router assembly (decompose
 //! LIFT, 2026-11-23). The request guards and the workspace middleware they sit
-//! beside are lower crates' (`oxy_app_core::guards`,
+//! beside are lower crates' (`oxy_surface_core::guards`,
 //! `oxy_workspace_runtime::request`).
 
 pub mod api_key_query;

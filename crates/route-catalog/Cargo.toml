@@ -10,9 +10,9 @@ edition.workspace = true
 [dependencies]
 # The `GeneratedRoute` / `RouteCatalog` types and the generated data live here
 # (decompose RC, 2026-11-23), the handler in oxy-server (`core_routes`).
-# No oxy-app-core: `describe` takes each route's role from its caller
+# No oxy-surface-core: `describe` takes each route's role from its caller
 # (`oxy_server::role_manifest::describe_route`), so the route-role registry
-# stays in oxy-app-core and this crate does not depend on it.
+# stays in oxy-surface-core and this crate does not depend on it.
 serde = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 

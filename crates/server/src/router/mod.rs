@@ -7,7 +7,7 @@
 //! - [`protected`] — cloud/local composition of protected routes + middleware
 //! - [`entry`] — [`api_router`] / [`internal_api_router`] public entry points
 //! - [`SurfaceSeams`], the named seams extracted surface crates mount through, is
-//!   `oxy_app_core::seams`' (decompose R0), re-exported here
+//!   `oxy_surface_core::seams`' (decompose R0), re-exported here
 //! - [`openapi`] — the utoipa OpenAPI router used by Swagger UI
 
 mod entry;
@@ -24,7 +24,7 @@ mod public;
 // The background drivers (`recovery`, `periodic`, `drive_policy`,
 // `run_retention`, `fleet_jobs`) are `oxy-server`'s `drivers` since decompose
 // BL1 (2026-11-23).
-// The pod-typed router and its two states: `oxy-app-core`'s `pods` from
+// The pod-typed router and its two states: `oxy-surface-core`'s `pods` from
 // 2026-11-22 (decompose G3), back in `oxy-server` since domain S1-6b.
 mod pod_state;
 pub(crate) mod role_router;
@@ -37,23 +37,23 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 
 pub use entry::{ApiRouterArgs, api_router, api_router_with_state, internal_api_router};
 pub use openapi::{build_openapi_doc, openapi_router};
-pub use oxy_app_core::seams::{
+pub use oxy_surface_core::seams::{
     ANOMALY_TASK_KINDS, AdminNest, AdminSection, BackgroundDeps, BackgroundSeam,
     CHAT_BACKGROUND_JOBS, CUSTOM_APP_BACKGROUND_JOBS, CUSTOM_APP_TASK_KINDS, ExampleAppsSeam,
     GlobalTickSeam, HEALTH_TASK_KINDS, MigrateReport, NOTIFICATION_TASK_KINDS, NotificationsSeam,
     PREVIEW_BACKGROUND_JOBS, PREVIEW_TASK_KINDS, SurfaceSeam, SurfaceSeams, TaskDeps, TaskSeam,
     TickPass, global_ticks, install_global_ticks, require_notifications,
 };
-pub use oxy_app_core::seams::{
+pub use oxy_surface_core::seams::{
     CUSTOM_APP_FLEET_JOBS, FleetJobDeps, FleetJobSeam, require_fleet_jobs,
 };
-// `oxy-app-core`'s task-kind check plus this root's own kinds: a seam that
+// `oxy-surface-core`'s task-kind check plus this root's own kinds: a seam that
 // hands one in refuses the boot, naming it.
 pub use crate::drivers::driver_tasks::{require_custom_apps, require_task_kinds};
 pub use protected::{api_auth_layers, external_auth_layers};
 
 // `AppState` is this crate's `app_state` since domain S1-6c (2026-12-04),
-// `oxy-app-core`'s before. Re-exported here, inside the crate, so every
+// `oxy-surface-core`'s before. Re-exported here, inside the crate, so every
 // `crate::router::AppState` call site is unchanged.
 pub use crate::app_state::AppState;
 
@@ -256,7 +256,7 @@ pub fn build_cors_layer() -> CorsLayer {
             HeaderName::from_static(oxy_workspace_runtime::request::preview_pin::REQUEST_HEADER),
         ])
         // `Link` carries `rel="next"` on the paginated list endpoints
-        // (`oxy_app_core::pagination`). A response header is invisible to a
+        // (`oxy_surface_core::pagination`). A response header is invisible to a
         // cross-origin browser caller unless it is exposed, so without this a
         // custom-app subdomain reading `/api` would page one page and stop —
         // the exact silence that header exists to break. Server-side callers
@@ -276,7 +276,7 @@ pub fn build_cors_layer() -> CorsLayer {
         // the field a client branches on, and it reads null cross-origin
         // without this.
         // `x-total-count` is the staff console's list total beside `Link`
-        // (`oxy_app_core::pagination`); "Showing 100 of 312" reads null
+        // (`oxy_surface_core::pagination`); "Showing 100 of 312" reads null
         // cross-origin without it.
         .expose_headers([
             header::LINK,
@@ -334,8 +334,8 @@ pub(crate) fn build_external_cors_layer() -> CorsLayer {
         ])
 }
 
-use oxy_app_core::origin::cors_allow;
-pub use oxy_app_core::origin::{is_allowed_origin, is_loopback_host};
+use oxy_surface_core::origin::cors_allow;
+pub use oxy_surface_core::origin::{is_allowed_origin, is_loopback_host};
 
 #[cfg(test)]
 mod app_state_tests {
@@ -492,7 +492,7 @@ mod router_split_tests {
     async fn an_admin_section_mounts_under_admin_behind_its_capability() {
         let section = AdminSection {
             capability: oxy_server_authz::Action::PlatformOrgs,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/seam-probe", axum::routing::post(|| async { "ok" })),
             decls: vec![oxy_shared::fleet_role::RouteRoleDecl {
                 method: "POST",
@@ -534,7 +534,7 @@ mod router_split_tests {
         let nest = AdminNest {
             prefix: "/seam-nest",
             capability: oxy_server_authz::Action::PlatformOperate,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/probe", axum::routing::get(|| async { "ok" })),
             role: oxy_shared::fleet_role::RouteRole::FleetOk,
             why: "a probe",
@@ -607,7 +607,7 @@ mod router_split_tests {
         let nest = AdminNest {
             prefix: "/seam-nest",
             capability: oxy_server_authz::Action::PlatformOperate,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/probe", axum::routing::get(|| async { "ok" })),
             role: oxy_shared::fleet_role::RouteRole::FleetOk,
             why: "a probe",

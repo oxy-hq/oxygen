@@ -48,7 +48,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
             dispatcher: crate::no_compiles::factory(),
             monitoring: crate::no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),
-            pool_ceiling: oxy_app_core::config::BootConfig::current()
+            pool_ceiling: oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -128,7 +128,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    pool_ceiling: oxy_surface_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),

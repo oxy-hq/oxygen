@@ -1,7 +1,7 @@
 //! Sentry classification pins for domain S1-6b, 2026-12-03: the pod-typed
 //! router (`role_router`) and its two states (`IdeState`, `FleetState`) went
-//! out of `oxy_app_core::pods` into `oxy_server::router::{role_router,
-//! pod_state}`, and `ObservabilityHandle` out of `oxy_app_core::sub_states`
+//! out of `oxy_surface_core::pods` into `oxy_server::router::{role_router,
+//! pod_state}`, and `ObservabilityHandle` out of `oxy_surface_core::sub_states`
 //! into `oxy_observability::global`. Beside `sentry_filter.rs` rather than
 //! inside it: that file is over its size budget, and these tests read only its
 //! public API.
@@ -18,10 +18,10 @@ fn the_pod_router_and_observability_handle_keep_their_sentry_lines_after_the_mov
     for (new, old) in [
         (
             "oxy_server::router::role_router",
-            "oxy_app_core::pods::role_router",
+            "oxy_surface_core::pods::role_router",
         ),
-        ("oxy_server::router::pod_state", "oxy_app_core::pods"),
-        ("oxy_observability::global", "oxy_app_core::sub_states"),
+        ("oxy_server::router::pod_state", "oxy_surface_core::pods"),
+        ("oxy_observability::global", "oxy_surface_core::sub_states"),
     ] {
         for level in [Level::ERROR, Level::WARN, Level::INFO] {
             assert_eq!(

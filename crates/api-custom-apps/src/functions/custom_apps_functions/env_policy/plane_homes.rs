@@ -15,7 +15,7 @@
 //! plane to hold it to that. The warehouse plane's home (the destination map)
 //! arrives with its override; its ops still decide by their registry rows.
 
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 
 use super::{Decision, EnvPolicy, HostOp, MISROUTED_FIX, Target};
 use oxy_custom_apps::planes::{

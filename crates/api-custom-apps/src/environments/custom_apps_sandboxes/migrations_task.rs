@@ -36,7 +36,7 @@ use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use futures::FutureExt;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr, SqlErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;

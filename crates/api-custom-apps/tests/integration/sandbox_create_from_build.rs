@@ -54,7 +54,7 @@ fn from(parent: &str) -> NewBranch {
 /// The build `name` serves, by its pointer row.
 async fn serving(db: &DatabaseConnection, app: Uuid, name: &str) -> Option<Uuid> {
     let app = app_row(db, app).await;
-    let environment = oxy_app_core::custom_app_environment::AppEnvironment::parse(name)
+    let environment = oxy_surface_core::custom_app_environment::AppEnvironment::parse(name)
         .expect("an environment name");
     resolve_environment(db, &app, &environment)
         .await

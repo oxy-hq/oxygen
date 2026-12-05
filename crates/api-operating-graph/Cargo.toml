@@ -12,9 +12,9 @@ edition.workspace = true
 
 [dependencies]
 # No oxy-app here (decompose R1 S10): the role guards are oxy-server-authz's
-# and the org middlewares oxy-app-core's. Its route-role test moved up to
+# and the org middlewares oxy-surface-core's. Its route-role test moved up to
 # oxy-server (decompose TR), so not even a dev-dependency remains.
-oxy-app-core = { workspace = true }  # the audit writer, the graph's pure half, org middlewares
+oxy-surface-core = { workspace = true }  # the audit writer, the graph's pure half, org middlewares
 oxy-server-authz = { workspace = true }  # OrgAdmin / OrgMemberStrict role guards
 oxy-platform = { workspace = true }  # database client
 oxy-authn = { workspace = true }      # AuthenticatedUserExtractor

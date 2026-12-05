@@ -75,7 +75,7 @@ fn normalize_name(raw: &str) -> Option<String> {
 /// `GET /orgs/{org_id}/teams`
 pub async fn list_teams(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
 ) -> Result<Json<Vec<TeamDto>>, StatusCode> {
     let db = establish_connection().await.map_err(db_err)?;
     enforce_team_manage(&db, &crate::caller_of(&actor), ctx.org.id).await?;
@@ -86,7 +86,7 @@ pub async fn list_teams(
 /// `POST /orgs/{org_id}/teams`
 pub async fn create_team(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Json(req): Json<CreateTeamRequest>,
 ) -> Result<Json<TeamDto>, StatusCode> {
     let db = establish_connection().await.map_err(db_err)?;
@@ -159,7 +159,7 @@ fn is_unique_violation(e: &sea_orm::DbErr) -> bool {
 /// `GET /orgs/{org_id}/teams/{team_id}`
 pub async fn get_team(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<TeamDetailDto>, StatusCode> {
     let db = establish_connection().await.map_err(db_err)?;
@@ -240,7 +240,7 @@ pub(super) async fn load_team(
 /// `PATCH /orgs/{org_id}/teams/{team_id}`
 pub async fn update_team(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateTeamRequest>,
 ) -> Result<Json<TeamDto>, StatusCode> {
@@ -283,7 +283,7 @@ pub async fn update_team(
 /// has to be dropped, or a deleted team keeps working for up to its TTL.
 pub async fn delete_team(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(db_err)?;
@@ -317,7 +317,7 @@ pub async fn delete_team(
 /// nothing.
 pub async fn add_team_member(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<AddTeamMemberRequest>,
 ) -> Result<StatusCode, StatusCode> {
@@ -365,7 +365,7 @@ pub async fn add_team_member(
 /// `DELETE /orgs/{org_id}/teams/{team_id}/members/{user_id}`
 pub async fn remove_team_member(
     OrgAdmin(ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id, user_id)): Path<(Uuid, Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(db_err)?;

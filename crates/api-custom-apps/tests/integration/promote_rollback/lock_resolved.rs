@@ -28,7 +28,7 @@ async fn set_draft<C: sea_orm::ConnectionTrait>(db: &C, app_id: Uuid, build: Uui
     crate::app_environments::set_pointer(
         db,
         app_id,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Staging,
+        &oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
         Some(build),
     )
     .await;

@@ -217,7 +217,7 @@ pub(crate) struct GraphScope {
     pub db: sea_orm::DatabaseConnection,
     pub org_id: uuid::Uuid,
     /// `Some` for `scope=reach`. An everywhere reach adds no filter.
-    pub reach: Option<oxy_app_core::operating_graph::reach::Reach>,
+    pub reach: Option<oxy_surface_core::operating_graph::reach::Reach>,
 }
 
 fn bound_primary(
@@ -244,7 +244,9 @@ async fn reach_filter(
     view: &oxy_airlayer_compat::View,
     entity: &str,
 ) -> Result<Vec<SemanticFilter>, (StatusCode, String)> {
-    use oxy_app_core::operating_graph::binding::{NO_REACH_SENTINEL, external_ids_for_locations};
+    use oxy_surface_core::operating_graph::binding::{
+        NO_REACH_SENTINEL, external_ids_for_locations,
+    };
     let Some(reach) = graph.reach.as_ref() else {
         return Ok(vec![]);
     };
@@ -285,7 +287,7 @@ async fn attach_places(
     view: &oxy_airlayer_compat::View,
     items: &mut [WmInstanceItem],
 ) {
-    use oxy_app_core::operating_graph::binding::locations_by_external_ids;
+    use oxy_surface_core::operating_graph::binding::locations_by_external_ids;
     let Some((_, binding)) = bound_primary(view) else {
         return;
     };

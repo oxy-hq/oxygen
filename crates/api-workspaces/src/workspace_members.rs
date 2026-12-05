@@ -69,7 +69,7 @@ pub(crate) fn validate_role_override(
     // Only Org Owners can grant the workspace Owner role. Same invariant as granting an
     // org Owner — "only an Owner mints an Owner" — so it shares member_authz's rule
     // rather than restating it against a different role enum.
-    oxy_app_core::member_authz::authorize_owner_grant(
+    oxy_surface_core::member_authz::authorize_owner_grant(
         &caller.role,
         *requested_role == WorkspaceRole::Owner,
     )?;
@@ -151,7 +151,7 @@ pub async fn list_workspace_members(
 pub async fn set_workspace_role_override(
     WorkspaceExtractor(workspace): WorkspaceExtractor,
     OrgMembershipExtractor(org_membership): OrgMembershipExtractor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(WorkspaceMemberPath {
         workspace_id: _,
         user_id,
@@ -254,7 +254,7 @@ pub async fn set_workspace_role_override(
 pub async fn remove_workspace_role_override(
     WorkspaceExtractor(workspace): WorkspaceExtractor,
     OrgMembershipExtractor(org_membership): OrgMembershipExtractor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(WorkspaceMemberPath {
         workspace_id: _,
         user_id,

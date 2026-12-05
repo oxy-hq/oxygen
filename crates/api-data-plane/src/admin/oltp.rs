@@ -28,9 +28,9 @@ use axum::Router;
 use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
-use oxy_app_core::audit;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit;
 use uuid::Uuid;
 
 use oxy_server_authz::staff::admin_scope::AdminScope;
@@ -210,7 +210,7 @@ pub async fn test_connection(
 }
 
 pub async fn provision(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::ProvisionRequest>,
@@ -250,7 +250,7 @@ pub async fn provision(
 /// live app state may be regulated. It was the only mutating handler here
 /// without an audit event, and the chip UI turned it into a one-click action.
 pub async fn set_visibility(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::VisibilityRequest>,
@@ -281,7 +281,7 @@ pub async fn set_visibility(
 /// where an operator goes to find out who did it; a `warn!` line is in a log
 /// aggregator they may not have.
 pub async fn deprovision(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<crate::oltp::handlers::ConnectionInfoResponse>, (StatusCode, String)> {
@@ -317,7 +317,7 @@ pub async fn deprovision(
 /// an entry that said only "oltp deprovisioned" would be indistinguishable
 /// from the one that destroyed the tenant.
 pub async fn deprovision_writer(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::DeprovisionWriterRequest>,
@@ -347,7 +347,7 @@ pub async fn deprovision_writer(
 /// Handing out a DSN is a disclosure, and a writer DSN is a live write
 /// credential — the one thing on this surface that leaves the console entirely.
 pub async fn credentials(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<inner::CredentialsRequest>,
@@ -392,7 +392,7 @@ pub async fn get_branch(
 /// unconfirmed call is a preview that touched nothing, and an audit row saying
 /// "reset" for it would be the one lie the log must not tell.
 pub async fn reset_branch(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path((org_id, branch)): Path<(Uuid, String)>,
     Json(body): Json<crate::oltp::branches::ResetRequest>,
@@ -433,7 +433,7 @@ pub async fn reset_branch(
 /// session, and `/admin/audit` is where an operator finds out who looked. The
 /// row records the verdict's counts; a violation is a successful audit.
 pub async fn audit(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(org_id): Path<Uuid>,
 ) -> Result<Json<oxy_oltp::confinement_audit::ConfinementAudit>, (StatusCode, String)> {
@@ -458,7 +458,7 @@ pub async fn audit(
 /// and the Postgres role — never the password, which the handler does not
 /// return and this shim never sees.
 pub async fn rotate_role(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path((org_id, role)): Path<(Uuid, String)>,
 ) -> Result<Json<crate::oltp::confinement::RotatedRole>, (StatusCode, String)> {
@@ -492,7 +492,7 @@ pub async fn rotate_role(
 /// FAILED entry although the handler answers 200 — its verdict is in the body,
 /// and `out.is_ok()` alone would log a failed apply as a success.
 pub async fn apply(
-    user: oxy_app_core::audit::RequestActor,
+    user: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(org_id): Path<Uuid>,
     Json(body): Json<crate::oltp::apply::ApplyRequest>,
@@ -565,7 +565,7 @@ async fn branch_reach(
 /// 500, and a failed one is already logged at `error` by `record_best_effort`.
 async fn audit_oltp(
     db: &sea_orm::DatabaseConnection,
-    user: &oxy_app_core::audit::RequestActor,
+    user: &oxy_surface_core::audit::RequestActor,
     org_id: Uuid,
     action: &'static str,
     metadata: serde_json::Value,

@@ -5,7 +5,7 @@
 //! environment. The environment is in the key so a non-production environment
 //! never spends the same person's production budget (see [`super::call_scope`]).
 //!
-//! Counted in Postgres (`oxy_app_core::rate_limit`), so the limit is the limit
+//! Counted in Postgres (`oxy_surface_core::rate_limit`), so the limit is the limit
 //! whatever the replica count; until 2026-11 it was a per-process table and the
 //! effective cap was `limit × N`. This is a hot path, so a per-process
 //! [`Precheck`] refuses a flood before the database once this replica alone
@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use oxy_app_core::rate_limit::{self, Precheck};
+use oxy_surface_core::rate_limit::{self, Precheck};
 use sea_orm::DatabaseConnection;
 
 use super::call_scope::CallScope;
@@ -52,7 +52,7 @@ pub(super) async fn would_exceed_rate(
 
 #[cfg(test)]
 mod tests {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     use uuid::Uuid;
 
     use super::*;

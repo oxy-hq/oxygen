@@ -120,13 +120,13 @@ mod sentry_filter_ca3_pins_tests;
 mod sentry_filter_ca3_build_checks_pins_tests;
 
 // Sentry pins for domain S2-c's move (the request link bases out of
-// `oxy_app_core::session` into `oxy_host_dispatch::link_base`), kept out of the
+// `oxy_surface_core::session` into `oxy_host_dispatch::link_base`), kept out of the
 // over-budget `sentry_filter.rs`.
 #[cfg(test)]
 mod sentry_filter_s2c_pins_tests;
 
 // Sentry pins for depth E10's moves (the write hold, the statement classifier
-// and the rollup short-circuit out of `oxy-app-core` into
+// and the rollup short-circuit out of `oxy-surface-core` into
 // `oxy-workspace-runtime`), kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]
 mod sentry_filter_e10_pins_tests;
@@ -145,7 +145,7 @@ mod sentry_filter_g_pins_tests;
 mod sentry_filter_f2_pins_tests;
 
 // Sentry pins for domain S2-e's moves (the task router's listener settings
-// out of `oxy-app-core`, chat's listener seam out of `oxy-api-threads`, both
+// out of `oxy-surface-core`, chat's listener seam out of `oxy-api-threads`, both
 // into `oxy-server`), kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]
 mod sentry_filter_s2e_pins_tests;
@@ -202,7 +202,7 @@ mod sentry_filter_agentic4_pins_tests;
 #[cfg(test)]
 mod sentry_filter_agentic4_p2_pins_tests;
 
-// Sentry pins for decompose R0's move (the router seams into `oxy-app-core`),
+// Sentry pins for decompose R0's move (the router seams into `oxy-surface-core`),
 // kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]
 mod sentry_filter_r0_pins_tests;

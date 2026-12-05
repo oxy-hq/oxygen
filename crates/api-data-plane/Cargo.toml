@@ -20,7 +20,7 @@ oxy-authn = { workspace = true }      # AuthenticatedUserExtractor
 oxy-platform = { workspace = true }  # establish_connection
 # The staff sections: AppState, the admin seam (AdminSection) and the audit
 # writer (`audit::RequestActor`, `record_best_effort`).
-oxy-app-core = { workspace = true }
+oxy-surface-core = { workspace = true }
 # The staff sections' capabilities (`Action`) and the scope fence
 # (`staff::scope`, `staff::org_filter`).
 oxy-server-authz = { workspace = true }

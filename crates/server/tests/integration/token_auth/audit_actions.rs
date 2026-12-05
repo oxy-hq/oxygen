@@ -11,8 +11,8 @@
 use super::stack::{Reach, flat_api, mint, org_grant};
 use super::*;
 use axum::http::StatusCode;
-use oxy_app_core::audit::AuditFilter;
 use oxy_authz::RoleCeiling;
+use oxy_surface_core::audit::AuditFilter;
 
 async fn audited_as(fx: &Fixture, headers: &[(&str, &str)]) -> StatusCode {
     let uri = format!("/{}/audited", fx.workspace_id);

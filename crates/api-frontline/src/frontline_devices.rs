@@ -41,8 +41,8 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use chrono::{Duration, Utc};
 use entity::{locations, org_kiosk_devices as devices, organizations};
-use oxy_app_core::{audit, session::session_cookie_user_id};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::{audit, session::session_cookie_user_id};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
@@ -57,10 +57,10 @@ use super::frontline_kiosk_cookie::{
     append_set_cookies, carries_kiosk_hint, clear_kiosk_cookies_on, kiosk_cookie_parts,
     kiosk_cookies, kiosk_hint_cookie, set_cookie_values,
 };
-use oxy_app_core::session::{is_request_secure, validate_return_to_url};
 use oxy_authz::Action;
 use oxy_host_dispatch::link_base::extract_base_url_from_headers;
 use oxy_server_authz::role_guards::{OrgAdminAction, OrgAdminFor};
+use oxy_surface_core::session::{is_request_secure, validate_return_to_url};
 
 /// An enrol link is good for a day. Long enough to walk the tablet to the
 /// counter; short enough that a link left in a chat thread is dead by the time
@@ -1043,7 +1043,7 @@ impl CreatedDevice {
 #[instrument(skip_all, fields(org = %org_id))]
 pub async fn create_device(
     OrgAdminFor(_ctx, _): ManagesFrontlineDevices,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(org_id): Path<Uuid>,
     headers: HeaderMap,
     Json(req): Json<CreateDeviceRequest>,
@@ -1205,7 +1205,7 @@ pub struct UpdateDeviceRequest {
     /// which is the hole that made changing a kiosk mean re-enrolling it.
     #[serde(
         default,
-        deserialize_with = "oxy_app_core::operating_graph::dto::patch"
+        deserialize_with = "oxy_surface_core::operating_graph::dto::patch"
     )]
     pub idle_timeout_seconds: Option<Option<u32>>,
 }
@@ -1224,7 +1224,7 @@ pub struct UpdateDeviceRequest {
 #[instrument(skip_all, fields(org = %org_id, device = %id))]
 pub async fn update_device(
     OrgAdminFor(_ctx, _): ManagesFrontlineDevices,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateDeviceRequest>,
 ) -> Response {
@@ -1265,7 +1265,7 @@ pub async fn update_device(
 /// the same number.
 async fn record_device_update(
     db: &DatabaseConnection,
-    actor: &oxy_app_core::audit::RequestActor,
+    actor: &oxy_surface_core::audit::RequestActor,
     org_id: Uuid,
     before: &devices::Model,
     after: &devices::Model,
@@ -1306,7 +1306,7 @@ async fn place_name(db: &DatabaseConnection, org_id: Uuid, id: Option<Uuid>) -> 
 #[instrument(skip_all, fields(org = %org_id, device = %id))]
 pub async fn reissue_enrol_link(
     OrgAdminFor(_ctx, _): ManagesFrontlineDevices,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id)): Path<(Uuid, Uuid)>,
     headers: HeaderMap,
 ) -> Response {
@@ -1342,7 +1342,7 @@ pub async fn reissue_enrol_link(
 #[instrument(skip_all, fields(org = %org_id, device = %id))]
 pub async fn revoke_device(
     OrgAdminFor(_ctx, _): ManagesFrontlineDevices,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, id)): Path<(Uuid, Uuid)>,
     headers: HeaderMap,
 ) -> Response {
@@ -1378,14 +1378,14 @@ pub async fn revoke_device(
 /// (`ctx.frontline.devices.*`), once the function runtime has decided the app
 /// may: the same functions the routes call, answering the same bodies, with no
 /// request. Who may is not decided here; `oxy-server` hands these to the
-/// function runtime (`oxy_app_core::app_platform_seam`).
+/// function runtime (`oxy_surface_core::app_platform_seam`).
 ///
 /// The enrol link is minted on the admin host (`admin_base_url`, from
 /// `OXY_API_URL`), the origin a function's call used to reach these routes
 /// on. With none configured, the shared helper's local fallback is used.
 pub mod app_ops {
     use super::*;
-    use oxy_app_core::app_platform_seam::PlatformActionError;
+    use oxy_surface_core::app_platform_seam::PlatformActionError;
 
     fn link_base() -> String {
         oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url()

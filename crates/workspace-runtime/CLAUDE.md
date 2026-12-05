@@ -29,7 +29,7 @@ and T1 crates, and only
 `oxy-server` names it. No surface does: each reads it through a port of its
 own, implemented in `crates/server/src/surface_contexts/` (a surface's tests
 may still take it as a dev-dependency). It sits beside the `api-*` surfaces,
-above `oxy-app-core`:
+above `oxy-surface-core`:
 since depth E11 `src/` names nothing of it (a dev-dependency for the tests
 only). The middleware reads its own `WorkspaceRequestState`, which `oxy-server`
 builds from `AppState` (`crates/server/src/workspace_request_state.rs`).
@@ -77,13 +77,13 @@ port does not compile.
 The fourth field is the required `IdeForwarder` (depth E10): the middleware's
 fail-safe relay to the ide node when a serve replica has nothing compiled.
 `oxy-server`'s `IdeProxyForwarder` implements it over
-`oxy_server::ide_proxy` (in `oxy-app-core` until domain S2-j), which owns the upstream, the loop guard and
+`oxy_server::ide_proxy` (in `oxy-surface-core` until domain S2-j), which owns the upstream, the loop guard and
 the hop.
 
 The request pins (`with_pinned_revision`, `with_staging_pin`,
 `current_staging_pin`, `scope_for`) are the kernel's `oxy_shared::pin_scope`,
 and the preagg cache reaches the builders as plain values
-(`preagg_context::PreaggParts`), not as `oxy-app-core`'s `PreaggCacheCtx`
+(`preagg_context::PreaggParts`), not as `oxy-surface-core`'s `PreaggCacheCtx`
 (depth E10).
 
 `host` is the required [`RuntimeHost`](src/runtime_host.rs): the ports this crate
@@ -91,7 +91,7 @@ asks through but does not implement. Today that is the compile runtime's lazy
 compile (`CompileHost`), the compile dispatcher factory
 (`CompileDispatcherFactory`, which `compile_dispatcher()` resolves per database),
 the metric-monitoring adapters, and since depth E10 the compiled-revision
-resolver (`oxy_compile::CompiledRevisions`, which `oxy-app-core`'s
+resolver (`oxy_compile::CompiledRevisions`, which `oxy-surface-core`'s
 `compiled_reader` implements and `AppState::compiled_revisions` carries) and
 the Airhouse pool's `PoolCeiling` (from `BootConfig`), and since depth G5b the
 workspace opener (`oxy_config::workspace_source::WorkspaceOpener`) and the

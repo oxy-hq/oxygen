@@ -2,13 +2,13 @@
 name = "oxy-decision-wire"
 version.workspace = true
 authors.workspace = true
-description = "The decision engine's contract: the `*.decision.yml` spec and file resolution the compile checks, the columnar batch codec between the engine and a decision module, and the backtest window both doors parse — shared by oxy-api-decision (the engine side), oxy-api-custom-apps (the isolate side) and oxy-app-core's function seam"
+description = "The decision engine's contract: the `*.decision.yml` spec and file resolution the compile checks, the columnar batch codec between the engine and a decision module, and the backtest window both doors parse — shared by oxy-api-decision (the engine side), oxy-api-custom-apps (the isolate side) and oxy-surface-core's function seam"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
 
 # A leaf on purpose (T0, nothing internal): every edit here rebuilds what depends
-# on it, and oxy-app-core is below every surface. It holds the spec, the
+# on it, and oxy-surface-core is below every surface. It holds the spec, the
 # expression language and the file resolution so `oxy-compile` (T1) can check a
 # decision file without depending on the engine (`oxy-decision`, T1 beside it).
 # The engine re-exports those modules, so `oxy_decision::spec` still resolves.

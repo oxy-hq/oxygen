@@ -29,7 +29,7 @@ use crate::metric_exec::{
     MetricTreeError, WithExecutors, baseline_scope_core, instance_scope_filters, load_layer_at,
     resolve_scan, runner, serve_stale,
 };
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_request::MetricRunnerOptions;
 use oxy_workspace_request::SemanticEngineCacheCtx;
 use oxy_workspace_request::WithState;

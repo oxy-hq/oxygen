@@ -28,7 +28,7 @@ pub(super) fn refused_by_credential(
         headers,
         &oxy_host_dispatch::hosts::current(),
     ) {
-        return Some(oxy_app_core::agent_body::Refusal::not_found().into_response());
+        return Some(oxy_surface_core::agent_body::Refusal::not_found().into_response());
     }
     let checker = oxy_authn::token::presents_app_checker(headers);
     (checker && !checker_may(method, path)).then(|| StatusCode::FORBIDDEN.into_response())

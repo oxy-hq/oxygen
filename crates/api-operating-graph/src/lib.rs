@@ -29,9 +29,9 @@
 //! refuse exactly the people work is routed to), and the registry under
 //! `/orgs/{org_id}` with `org_middleware` + the subscription guard re-applied.
 //! Its guards come from `oxy-server-authz` and its middlewares from
-//! `oxy-app-core`, not `oxy-app`; the pure half of the graph (DTOs, readers,
+//! `oxy-surface-core`, not `oxy-app`; the pure half of the graph (DTOs, readers,
 //! the assignment writes, reach, the semantic binding) is
-//! `oxy_app_core::operating_graph`, re-exported below.
+//! `oxy_surface_core::operating_graph`, re-exported below.
 //!
 //! # Fleet role
 //!
@@ -40,7 +40,7 @@
 //! state type refused a working-copy extractor at compile time; across the
 //! crate line `undeclared_mounts_stay_diskless` is the check that is left.
 
-// Handlers here await deep futures (oxy-app-core's guards and readers), which can pass rustc's default query
+// Handlers here await deep futures (oxy-surface-core's guards and readers), which can pass rustc's default query
 // depth in the optimized build (`oxy-server`'s `recursion_limit_guard`).
 #![recursion_limit = "256"]
 
@@ -50,7 +50,7 @@ pub mod positions;
 mod router;
 pub mod work;
 
-pub(crate) use oxy_app_core::operating_graph::{binding, dto, reach};
+pub(crate) use oxy_surface_core::operating_graph::{binding, dto, reach};
 pub use router::{route_roles, routes};
 
 use axum::Json;
@@ -61,5 +61,5 @@ pub(crate) fn json_error(status: StatusCode, message: impl Into<String>) -> Resp
     (status, Json(serde_json::json!({ "error": message.into() }))).into_response()
 }
 
-/// Lowered into `oxy-app-core` with the assignment writes that use it.
-pub(crate) use oxy_app_core::operating_graph::is_unique_violation;
+/// Lowered into `oxy-surface-core` with the assignment writes that use it.
+pub(crate) use oxy_surface_core::operating_graph::is_unique_violation;

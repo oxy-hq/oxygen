@@ -4,7 +4,7 @@
 //! One bounded context, one crate (`internal-docs/domain-boundaries.md` S1, S8).
 //! `oxy-decision` owns the language, the compiler and the engine and stays pure;
 //! [`decision`] is the host half — the definition from the compile boundary, the inputs it
-//! reads, the module on its isolate (through `oxy_app_core::decision_seam`), what a run
+//! reads, the module on its isolate (through `oxy_surface_core::decision_seam`), what a run
 //! stores and the reach a reader is held to; [`api`] is the thin handlers over it.
 //!
 //! Three seams into the `oxy-server` composition root:
@@ -21,7 +21,7 @@
 //!   runs through, installed process-wide by `oxy-server`.
 //!
 //! Reads a workspace's semantic model and asks the custom-app domain who may open or publish
-//! an app through the two ports in `oxy_app_core::decision_ports`, which `oxy-server`
+//! an app through the two ports in `oxy_surface_core::decision_ports`, which `oxy-server`
 //! implements and hands to [`public_routes`], [`routes`], [`tasks`] (through `TaskDeps`),
 //! [`decision_runs`] and [`run_isolated_child`]. Nothing below `oxy-server` depends on it.
 
@@ -39,13 +39,13 @@ use agentic_core::delegation::TaskAssignment;
 use agentic_core::task_executor::TaskExecutor;
 use axum::Router;
 use axum::routing::{get, post, put};
-use oxy_app_core::decision_ports::DecisionPorts;
-use oxy_app_core::function_seam::{
+use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::decision_ports::DecisionPorts;
+use oxy_surface_core::function_seam::{
     DecisionDetailQuery, DecisionLatestRun, DecisionLiveTarget, DecisionRunError, DecisionRunStart,
     DecisionRuns,
 };
-use oxy_app_core::seams::TaskSeam;
-use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::seams::TaskSeam;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -244,8 +244,8 @@ pub fn tasks() -> Vec<TaskSeam> {
 
 fn production_executor(
     db: sea_orm::DatabaseConnection,
-    host: Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>,
-    ports: oxy_app_core::decision_ports::DecisionPorts,
+    host: Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>,
+    ports: oxy_surface_core::decision_ports::DecisionPorts,
 ) -> DecisionRunExecutor {
     DecisionRunExecutor::new(
         db.clone(),
@@ -263,8 +263,8 @@ fn production_executor(
 /// run it inline. `Err` is a child that could not run at all.
 pub async fn run_isolated_child(
     db: sea_orm::DatabaseConnection,
-    host: Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>,
-    ports: oxy_app_core::decision_ports::DecisionPorts,
+    host: Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>,
+    ports: oxy_surface_core::decision_ports::DecisionPorts,
 ) -> Result<(), String> {
     decision::isolation::child::run(production_executor(db, host, ports)).await
 }

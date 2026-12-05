@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::decision_ports::DecisionPorts;
+use oxy_surface_core::decision_ports::DecisionPorts;
 use serde_json::json;
 use uuid::Uuid;
 

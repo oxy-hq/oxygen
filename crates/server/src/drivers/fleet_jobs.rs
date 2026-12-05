@@ -2,7 +2,7 @@
 //! replica — re-measure every app's asset silo, queue the usage backfills,
 //! check the asset bucket's lifecycle rules, anchor the audit chain heads.
 //!
-//! They used to be [`BackgroundSeam`](oxy_app_core::seams::BackgroundSeam)s gated on
+//! They used to be [`BackgroundSeam`](oxy_surface_core::seams::BackgroundSeam)s gated on
 //! `inproc_global_worker_enabled()`, which in a split fleet is true on exactly
 //! one pod: the `ide` StatefulSet. Prod scaled that to zero, the serve replicas
 //! answer false (`--no-workers`, no `OXY_INPROC_GLOBAL_WORKER`), and `oxy worker`
@@ -14,9 +14,9 @@
 //! ([`oxy_host_dispatch::fleet_claim`]) and runs once per interval across them,
 //! however many start it.
 
-// The seam types are `oxy_app_core::seams`'s: a surface crate names them, and this
+// The seam types are `oxy_surface_core::seams`'s: a surface crate names them, and this
 // module, which starts `oxy-app`'s own audit anchor, is not base.
-use oxy_app_core::seams::{FleetJobDeps, FleetJobSeam};
+use oxy_surface_core::seams::{FleetJobDeps, FleetJobSeam};
 
 /// `oxy-app`'s own fleet job: the hourly audit chain-head anchor (a no-op
 /// without `OXY_AUDIT_ANCHOR_S3_BUCKET`).

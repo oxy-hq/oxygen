@@ -16,9 +16,9 @@
 //! and showing production's rows labelled "staging" would mislead.
 
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_oltp::resolver::{ResolveError, WriterConnection, resolve_writer_connection_for_org};
 use oxy_oltp::schema::{WriterRef, app_writer_name};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 

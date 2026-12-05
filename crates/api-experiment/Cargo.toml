@@ -16,7 +16,7 @@ edition.workspace = true
 oxy-workspace-request = { workspace = true }
 # No oxy-app dependency at all (decompose R1, 2026-11-23, and LIFT for the
 # tests, which take oxy-server instead). oxy-app never depends on this crate.
-oxy-app-core = { workspace = true }         # AppState (router state), the semantic-engine cache, the seams
+oxy-surface-core = { workspace = true }         # AppState (router state), the semantic-engine cache, the seams
 # No `oxy` (domain S7-4b): the local DuckDB pool a simulation dataset is
 # checked out of is agentic-connector's now; `oxy` is a dev-dependency.
 agentic-connector = { workspace = true, features = ["duckdb"] }  # local_duckdb_pool

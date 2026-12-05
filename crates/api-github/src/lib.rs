@@ -123,7 +123,7 @@ mod tests {
     /// and the classifier matches a live URI against it.
     #[test]
     fn the_webhook_is_declared_fleet_ok() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let declared = public_route_roles();
         assert_eq!(declared.len(), 1);
         assert_eq!(declared[0].method, "*");

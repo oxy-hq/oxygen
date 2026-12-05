@@ -30,10 +30,10 @@ use agentic_core::delegation::TaskOutcome;
 use agentic_pipeline::platform::CompileDispatcher;
 use agentic_runtime::coordinator::{COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use entity::{revisions, semantic_views, workspaces};
-use oxy_app_core::pods::role_manifest::{init_process_role_from_env, process_can_compile};
 use oxy_compile::RevisionKind;
 use oxy_compile_runtime::git as compile_git;
 use oxy_shared::workspace_fs_probe::{leaks, process_owns_workspace_files, reset_leaks};
+use oxy_surface_core::pods::role_manifest::{init_process_role_from_env, process_can_compile};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,

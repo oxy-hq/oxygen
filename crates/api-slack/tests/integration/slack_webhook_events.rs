@@ -11,7 +11,7 @@ use axum::response::IntoResponse;
 use hmac::{Hmac, KeyInit, Mac};
 use oxy_api_slack::events::execution::SlackRunHost;
 use oxy_api_slack::webhooks::events::handle_events;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// A run host with no rollup cache over the compile runtime's lazy compile.
 /// `slack_resolution` resolves through it too.
@@ -25,7 +25,7 @@ pub(crate) fn run_host() -> SlackRunHost {
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    pool_ceiling: oxy_surface_core::config::BootConfig::current()
                         .airhouse_pool
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),

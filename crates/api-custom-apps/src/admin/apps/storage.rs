@@ -18,7 +18,7 @@ use axum::Json;
 use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use oxy_app_core::pagination::cursor_links;
+use oxy_surface_core::pagination::cursor_links;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -475,7 +475,7 @@ pub async fn browse(
 
 /// `POST /api/customer-apps/{id}/storage/delete` — remove selected objects.
 pub async fn delete_objects(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     Path(app_id): Path<Uuid>,
     Json(body): Json<DeleteRequest>,
 ) -> axum::response::Response {
@@ -601,7 +601,7 @@ fn try_claim_sweep(scope: &Option<Vec<Uuid>>) -> SweepClaim {
 /// one org would otherwise start a walk over every app in the fleet — a cost
 /// amplifier rather than a disclosure, but the same missing check.
 pub async fn sweep_now(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
 ) -> axum::response::Response {
     let Ok(db) = establish_connection().await else {

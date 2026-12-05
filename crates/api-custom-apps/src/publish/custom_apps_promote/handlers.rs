@@ -10,17 +10,17 @@
 
 use axum::extract::{Path, State};
 use axum::{Extension, Json};
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit::RequestActor;
 use uuid::Uuid;
 
 use super::act;
 use super::error::PromoteError;
 use super::plan::Plan;
 use super::resolve::{PromoteRequest, RollbackRequest};
-use oxy_app_core::agent_refusal::RefuseSandboxAgent;
+use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 
 /// `POST /api/customer-apps/{id}/environments/{to}/promote` — the plan, or
 /// with no `dry_run` the act and its plan (`moved`, `migrations_applied`).

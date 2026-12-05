@@ -2,7 +2,7 @@
 //! table and page — and a read whose row could not be written is withheld.
 
 use axum::http::StatusCode;
-use oxy_app_core::audit::ActorType;
+use oxy_surface_core::audit::ActorType;
 use serde_json::json;
 
 use super::super::page::Dir;

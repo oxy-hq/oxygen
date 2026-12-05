@@ -2,7 +2,7 @@
 //!
 //! The serve plane used to carry three hand-rolled `Mutex<HashMap<K, (V,
 //! Instant)>>` maps — `custom_apps_cache`, the access verdicts in
-//! `custom_apps_auth`, the org-subdomain resolver here in `oxy-app-core` —
+//! `custom_apps_auth`, the org-subdomain resolver here in `oxy-surface-core` —
 //! each with its own idea of "bounded". None of them was: the sweep ran only
 //! once the map held 4 096 entries and then evicted only *expired* ones, so a
 //! map whose entries were all younger than the TTL grew without limit (one
@@ -14,7 +14,7 @@
 //! least recently *read*, plus a per-entry age check so a stale row is never
 //! served past the TTL whatever its position. It lives in the kernel
 //! (`oxy-shared`) so the subdomain resolver and the custom-app serve tree can
-//! both name it without depending on `oxy-app-core`, which re-exports it at its
+//! both name it without depending on `oxy-surface-core`, which re-exports it at its
 //! old path; `custom_apps_cache` re-exports it for the serve tree.
 //!
 //! What it deliberately is not: a clock-injected cache. The TTL tests use

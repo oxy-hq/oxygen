@@ -7,7 +7,7 @@
 //! (`user_tokens::audit::Event`), each written to the account's one org.
 
 use entity::service_accounts;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::ConnectionTrait;
 use serde_json::{Value, json};
 

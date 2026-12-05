@@ -382,7 +382,7 @@ impl Publisher {
                 "Events".into(),
                 self.caps(),
                 Default::default(),
-                oxy_app_core::operating_graph::reach::Reach::nowhere(),
+                oxy_surface_core::operating_graph::reach::Reach::nowhere(),
                 InvocationIdentity {
                     invocation_id: invocation,
                     function_name: DRIVE.into(),

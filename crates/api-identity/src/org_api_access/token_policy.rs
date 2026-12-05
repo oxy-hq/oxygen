@@ -11,9 +11,9 @@
 //! pod drops every cached credential, so the new policy holds here at once;
 //! other pods follow within the cache's 30 s.
 
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_authn::token::policy::OrgPolicy;
 use oxy_authn::token::policy_store;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;

@@ -9,7 +9,7 @@
 //! runtime: they are the only part of the function runtime that names it, so
 //! they come up to the composition root, as every surface's context adapter
 //! does (`surface_contexts`). The runtime still depends on the
-//! `oxy_app_core::function_seam` traits only.
+//! `oxy_surface_core::function_seam` traits only.
 //!
 //! The executor shares the read-only gate and the outer-LIMIT wrap with the
 //! bundle's `POST /projects/{project_id}/query` (`oxy-api-custom-apps-agent`'s
@@ -31,13 +31,13 @@ use agentic_runtime::airway_request::StartAirwayRequest;
 use agentic_runtime::drivers::{AirwayRuns, StartAirway};
 use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::project_host::ProjectHost;
-use oxy_app_core::function_seam::FunctionQueryExecutor;
-use oxy_app_core::function_seam::{
+use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
+use oxy_shared::errors::OxyError;
+use oxy_surface_core::function_seam::FunctionQueryExecutor;
+use oxy_surface_core::function_seam::{
     DecisionDetailQuery, DecisionLatestRun, DecisionLiveTarget, DecisionRunError, DecisionRunStart,
     DecisionRuns, FunctionProjectContext,
 };
-use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
-use oxy_shared::errors::OxyError;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;
 use serde_json::Value as JsonValue;
@@ -93,7 +93,7 @@ impl FunctionProjectContext for OxyFunctionContext {
             self.0.workspace_id(),
             app_slug,
             schema,
-            oxy_app_core::config::BootConfig::current()
+            oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
         )
@@ -109,7 +109,7 @@ impl FunctionProjectContext for OxyFunctionContext {
             self.0.workspace_id(),
             app_slug,
             schema,
-            oxy_app_core::config::BootConfig::current()
+            oxy_surface_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
         )
@@ -203,7 +203,7 @@ impl FunctionProjectContext for OxyFunctionContext {
 
 /// The installed decision surface, or the refusal a process without one gives.
 fn decision_runs() -> Result<&'static Arc<dyn DecisionRuns>, DecisionRunError> {
-    oxy_app_core::seams::decision_runs().ok_or_else(|| {
+    oxy_surface_core::seams::decision_runs().ok_or_else(|| {
         DecisionRunError::Internal("this process cannot start or read decision runs".into())
     })
 }
@@ -250,7 +250,7 @@ pub async fn execute_function_query(
 /// Stateless: constructed at the composition root (the serve router / the
 /// scheduled-function worker) and handed to the function runtime as a trait
 /// object, so the runtime never imports this module. See
-/// `oxy_app_core::function_seam::FunctionQueryExecutor`.
+/// `oxy_surface_core::function_seam::FunctionQueryExecutor`.
 pub struct DataPlaneQueryExecutor {
     /// The host ports every project context it builds carries.
     host: oxy_workspace_runtime::runtime_host::RuntimeHost,

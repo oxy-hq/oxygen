@@ -35,7 +35,7 @@ mod workspace_ports;
 #[path = "../../../server/src/ide_forwarder.rs"]
 mod ide_forwarder;
 /// The relay `ide_forwarder` calls, `oxy-server`'s since domain S2-j (it was
-/// `oxy_app_core::pods::ide_proxy`), included beside it so the forwarder
+/// `oxy_surface_core::pods::ide_proxy`), included beside it so the forwarder
 /// relays exactly as production's does.
 #[path = "../../../server/src/ide_proxy.rs"]
 mod ide_proxy;

@@ -1,15 +1,17 @@
 //! The hourly audit chain anchor loop: once per interval across the fleet.
 //!
 //! Everything it runs (the configuration, the anchor write, the verifier) is
-//! `oxy_app_core::audit::anchor` since the admin split's PR 3. The loop stays
+//! `oxy_surface_core::audit::anchor` since the admin split's PR 3. The loop stays
 //! here because it builds the custom-app store's S3 client
 //! (`custom_apps_storage::s3::client`, one builder for the MinIO path-style
-//! flag), which `oxy-app-core` sits below.
+//! flag), which `oxy-surface-core` sits below.
 
 use aws_sdk_s3::Client as S3Client;
 use sea_orm::DatabaseConnection;
 
-use oxy_app_core::audit::anchor::{ANCHOR_JOB, AnchorConfig, AnchorError, BUCKET_ENV, anchor_once};
+use oxy_surface_core::audit::anchor::{
+    ANCHOR_JOB, AnchorConfig, AnchorError, BUCKET_ENV, anchor_once,
+};
 
 /// Spawn the hourly anchor loop: once per interval across the fleet. Every
 /// replica that runs singleton work starts it and the

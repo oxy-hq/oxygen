@@ -138,7 +138,7 @@ function isLoopbackUrl(value: string): boolean {
  *
  * Any loopback origin, not only this proxy's own: a dev server on another
  * port (`pnpm dev` on 5173) calls the proxy from its page. It is the pair the
- * server's own gate admits (`oxy_app_core::origin::is_local_dev_pair`); a
+ * server's own gate admits (`oxy_surface_core::origin::is_local_dev_pair`); a
  * hostile loopback page needs code already serving on this machine.
  */
 export function admitsLocalRequest(headers: NodeJS.Dict<string | string[]>): boolean {

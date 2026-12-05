@@ -60,7 +60,7 @@ pub fn check_sides(sides: &[Side]) -> Result<(), String> {
 /// hold names no parameter, the in-flight cap) refuses the comparison; sides already
 /// queued run to their end, unread.
 pub async fn start(
-    apps: &dyn oxy_app_core::decision_ports::DecisionApps,
+    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     base: StartRequest,
     sides: &[Side],

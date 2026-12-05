@@ -25,7 +25,7 @@ use super::{db, internal, require_org_scope};
 use crate::partner_console::partner_context::PartnerActor;
 use axum::Extension;
 use axum::response::Response;
-use oxy_app_core::app_lifecycle::AppLifecycle;
+use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_tenancy::org_teams::dto::{
     AppAccessDto, AppAccessSummaryDto, OrgMemberOptionDto, SetAppAccessRequest, TeamDto,
 };
@@ -33,8 +33,8 @@ use oxy_tenancy::org_teams::service as access_service;
 use std::sync::Arc;
 // The cache-flushing wrapper (the flushed caches are `oxy-custom-apps`').
 use crate::org_teams::write_access::write_access;
-use oxy_app_core::audit::{self, ActorType, AuditEntry};
 use oxy_server_authz::partner_authz::{PartnerCapability, PartnerScope};
+use oxy_surface_core::audit::{self, ActorType, AuditEntry};
 
 #[derive(Serialize)]
 pub struct PartnerAppDto {
@@ -244,7 +244,7 @@ pub async fn get_app_access(
 /// `PUT /partners/{id}/apps/{app_id}/access`
 pub async fn set_app_access(
     PartnerActor(scope): PartnerActor,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, app_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<SetAppAccessRequest>,
 ) -> Result<Json<AppAccessDto>, StatusCode> {
@@ -313,7 +313,7 @@ pub async fn list_grantable_people(
 pub async fn publish_app(
     PartnerActor(scope): PartnerActor,
     Extension(lifecycle): Extension<Arc<dyn AppLifecycle>>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, app_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<PartnerAppDto>, Response> {
     let db = db().await.map_err(IntoResponse::into_response)?;
@@ -350,7 +350,7 @@ pub async fn publish_app(
 pub async fn unpublish_app(
     PartnerActor(scope): PartnerActor,
     Extension(lifecycle): Extension<Arc<dyn AppLifecycle>>,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, app_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<PartnerAppDto>, StatusCode> {
     let db = db().await?;

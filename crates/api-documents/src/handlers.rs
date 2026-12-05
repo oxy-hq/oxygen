@@ -9,9 +9,9 @@ use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use axum::response::Redirect;
 use entity::{document_versions, documents, folders};
-use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
     QuerySelect,
@@ -413,7 +413,7 @@ pub async fn list_folders(
     // the signal is a log line rather than a field, and it names the ceiling so
     // whoever reads it knows what to raise. Everything else in this product
     // surfaces a cap; this is the honest half-measure until the folder listing
-    // gets the `Link`-header treatment `oxy_app_core::pagination` gives the
+    // gets the `Link`-header treatment `oxy_surface_core::pagination` gives the
     // paginated routes.
     if rows.len() as u64 >= MAX_TREE {
         warn!(

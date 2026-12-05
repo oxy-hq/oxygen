@@ -105,7 +105,7 @@ async fn a_gate_refusal_is_recorded_with_its_kind() {
     assert_eq!(refused.count, Some(1));
     assert!(refused.duration_ms < 50, "{refused:?}");
 
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
     let staging = Arc::new(MockHost {
         policy: Some(EnvPolicy::for_environment(AppEnvironment::Staging)),
         ..Default::default()

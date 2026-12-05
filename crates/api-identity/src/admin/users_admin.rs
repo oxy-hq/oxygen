@@ -28,9 +28,9 @@ use entity::{
     app_admin_scope_orgs, app_admins, org_invitations, org_members, organizations, users,
     workspace_members,
 };
-use oxy_app_core::pagination::{self, trim_overfetch};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::pagination::{self, trim_overfetch};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, FromQueryResult, PaginatorTrait,
     QueryFilter, QueryOrder, QuerySelect, Set, TransactionTrait,
@@ -41,8 +41,8 @@ use uuid::Uuid;
 use serde_json::json;
 
 use crate::admin::user_scope;
-use oxy_app_core::audit;
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::audit;
 use sea_orm::ExprTrait;
 
 pub(crate) fn router() -> Router {
@@ -225,7 +225,7 @@ pub async fn list_users(
     // CLAMPED AT BOTH ENDS. `?page_size=0` past a top-only clamp is an infinite
     // pagination loop, not an empty page: the offset stays 0 on every page while
     // `page + 1` keeps advancing, so every request answers `[]` with a link to
-    // the next one. See `oxy_app_core::pagination`.
+    // the next one. See `oxy_surface_core::pagination`.
     //
     // `Ord::clamp` is spelled out for the same reason the `min` was: `ExprTrait`
     // (in scope for the query builders below) blanket-implements its own on
@@ -551,7 +551,7 @@ pub async fn list_org_memberships(
 ///
 /// **Audited** in the same transaction as the change, like the membership writes below.
 pub async fn set_user_status(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(user_id): Path<Uuid>,
     Json(body): Json<SetStatusBody>,
 ) -> Result<StatusCode, Response> {
@@ -575,7 +575,7 @@ pub async fn set_user_status(
 /// since. `before` describes the row this write replaced.
 async fn write_user_status(
     db: &sea_orm::DatabaseConnection,
-    actor: &oxy_app_core::audit::RequestActor,
+    actor: &oxy_surface_core::audit::RequestActor,
     decision: &user_scope::StatusDecision,
     user_id: Uuid,
     new_status: UserStatus,
@@ -604,7 +604,7 @@ async fn write_user_status(
 /// person in no org gets one row with no org.
 async fn audit_status_change(
     tx: &sea_orm::DatabaseTransaction,
-    actor: &oxy_app_core::audit::RequestActor,
+    actor: &oxy_surface_core::audit::RequestActor,
     user: &users::Model,
     to: &UserStatus,
     orgs: &[Uuid],
@@ -643,7 +643,7 @@ async fn audit_status_change(
 /// cannot be recorded does not happen. Best-effort logging would leave exactly the gap
 /// this closes, just narrower.
 pub async fn add_to_org(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path(user_id): Path<Uuid>,
     Json(body): Json<AddToOrgBody>,
@@ -710,7 +710,7 @@ async fn refuse_service_account(
 /// The membership row and its `member.added` audit row, in one transaction.
 async fn insert_membership(
     db: &sea_orm::DatabaseConnection,
-    actor: &oxy_app_core::audit::RequestActor,
+    actor: &oxy_surface_core::audit::RequestActor,
     target: &users::Model,
     org: &organizations::Model,
     role: OrgRole,
@@ -761,7 +761,7 @@ async fn insert_membership(
 }
 
 pub async fn update_role(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path((user_id, org_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateRoleBody>,
@@ -859,7 +859,7 @@ pub async fn update_role(
 }
 
 pub async fn remove_from_org(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Path((user_id, org_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, Response> {

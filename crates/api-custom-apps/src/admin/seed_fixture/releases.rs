@@ -11,9 +11,9 @@
 //! r5 published to staging only. Production ends on r4, the bad release.
 
 use entity::{app_builds, organizations};
-use oxy_app_core::audit::RequestActor;
 use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

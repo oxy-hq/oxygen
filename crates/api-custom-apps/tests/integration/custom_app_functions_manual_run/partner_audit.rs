@@ -7,7 +7,7 @@
 //! target. Production's rows in the same org stay the partner's business,
 //! and a page is cut from them — the filter is in the query.
 
-use oxy_app_core::audit::{AuditEntry, events_for_partner, record_best_effort};
+use oxy_surface_core::audit::{AuditEntry, events_for_partner, record_best_effort};
 use serde_json::json;
 use uuid::Uuid;
 

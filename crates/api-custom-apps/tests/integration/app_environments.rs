@@ -9,7 +9,7 @@
 
 use crate::common::test_db;
 use entity::{app_builds, apps, organizations, users, workspaces};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
 };
@@ -731,8 +731,8 @@ use oxy_api_custom_apps::admin::apps::handlers as admin_apps;
 use oxy_api_custom_apps::custom_apps_promote::AuditedBy;
 
 /// `user` as a request's actor: a browser session, no key or token.
-fn session_of(user: Uuid) -> oxy_app_core::audit::RequestActor {
-    oxy_app_core::audit::RequestActor::session(oxy_authz::AuthenticatedUser {
+fn session_of(user: Uuid) -> oxy_surface_core::audit::RequestActor {
+    oxy_surface_core::audit::RequestActor::session(oxy_authz::AuthenticatedUser {
         id: user,
         email: None,
         name: "Environments Test".to_string(),

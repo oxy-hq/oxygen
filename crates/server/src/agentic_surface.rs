@@ -19,7 +19,7 @@
 //! - [`CustomTasks`] goes to the executor registration
 //!   (`drivers::recovery::build_custom_task_registry`) with the surfaces' task
 //!   seams, so no worker's registry can be built without them. A seam builds
-//!   its executor from `oxy_app_core::seams::TaskDeps`, which must not name
+//!   its executor from `oxy_surface_core::seams::TaskDeps`, which must not name
 //!   `agentic-runtime`, so an executor that needs the drivers is registered by
 //!   this root instead (`drivers::driver_tasks`: the health eval and the eval
 //!   run since B2; the chat run, the memory merge and the custom-app ask since
@@ -30,8 +30,8 @@ use std::sync::Arc;
 use agentic_http::AgenticState;
 use agentic_pipeline::drivers::PipelineDrivers;
 use agentic_runtime::drivers::AgenticDrivers;
-use oxy_app_core::decision_seam::DecisionModuleHost;
-use oxy_app_core::seams::TaskSeam;
+use oxy_surface_core::decision_seam::DecisionModuleHost;
+use oxy_surface_core::seams::TaskSeam;
 
 /// The driver ports over `agentic-pipeline`, on `state`'s database, runtime
 /// state and task router. Synchronous and infallible: no I/O, no spawn.

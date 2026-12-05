@@ -39,13 +39,13 @@
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::audit;
 use oxy_authn::authenticator::Authenticator;
 use oxy_authn::built_in::{BuiltInAuthenticator, extract_session_cookie};
 use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::UserStatus;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit;
 use sea_orm::DatabaseConnection;
 use tracing::{info, instrument, warn};
 use uuid::Uuid;
@@ -54,9 +54,9 @@ use super::frontline_devices::{
     BoundDevice, DeviceError, bound_device, json_error, no_store, revoke,
 };
 use super::frontline_kiosk_cookie::clear_kiosk_cookies_on;
-use oxy_app_core::origin::is_allowed_origin;
-use oxy_app_core::session::is_request_secure;
 use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_surface_core::origin::is_allowed_origin;
+use oxy_surface_core::session::is_request_secure;
 
 /// What leaving kiosk mode did.
 #[derive(Debug)]
@@ -102,7 +102,7 @@ pub async fn leave(
 #[instrument(skip_all, fields(org = %org_id))]
 pub async fn leave_kiosk(
     OrgAdmin(_ctx): OrgAdmin,
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Path(org_id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Response {
@@ -144,7 +144,7 @@ pub async fn leave_kiosk(
 /// apart. Best-effort, like every audit write here.
 async fn record_left(
     db: &DatabaseConnection,
-    actor: &oxy_app_core::audit::RequestActor,
+    actor: &oxy_surface_core::audit::RequestActor,
     org_id: Uuid,
     device: &BoundDevice,
 ) {
@@ -256,7 +256,7 @@ mod tests {
     /// own process.
     #[test]
     fn the_kiosk_admin_destination_passes_the_return_to_allowlist_in_production_shape() {
-        use oxy_app_core::session::validate_return_to_url;
+        use oxy_surface_core::session::validate_return_to_url;
         // SAFETY: nextest isolates each test in its own process, and nothing
         // else in this one reads the environment concurrently.
         unsafe {

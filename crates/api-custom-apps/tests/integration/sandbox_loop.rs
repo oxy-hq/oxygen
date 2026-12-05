@@ -222,7 +222,7 @@ async fn read_backs_are_each_environments_own(t: &Tenant, app: &apps::Model) {
 /// handed `dev-a1`'s URL, hold it, each in a held row of its own. `dev-a1`'s
 /// silo is left as it was.
 async fn an_upload_is_its_sandboxes_own(t: &Tenant, app: &apps::Model) {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     let rig = Rig::of(t, app.id).await;
     let a = rig.invocation(sandbox("a1"));

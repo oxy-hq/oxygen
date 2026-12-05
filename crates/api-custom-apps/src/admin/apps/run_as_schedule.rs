@@ -18,8 +18,8 @@
 //! only for a check; a sandbox agent token in a sandbox it created.
 
 use axum::http::StatusCode;
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::audit::RequestActor;
 use uuid::Uuid;
 
 use super::dto::RunFunctionJobResponse;

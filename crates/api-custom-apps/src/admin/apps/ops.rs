@@ -8,9 +8,9 @@ use chrono::Utc;
 use entity::apps;
 use entity::organizations;
 use entity::prelude::{AppBuilds, Apps, Organizations};
-use oxy_app_core::audit::{self, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_shared::utils::slugify;
+use oxy_surface_core::audit::{self, RequestActor};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::ActiveModelTrait;
 use sea_orm::ActiveValue;
 use sea_orm::ColumnTrait;
@@ -31,9 +31,9 @@ use crate::custom_apps_promote::{
     PromoteError,
 };
 use crate::custom_apps_usage_purge as usage_purge;
-use oxy_app_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 use oxy_custom_apps::app_names::RESERVED_APP_SLUGS;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
 use super::dto::{ApiErr, AppResponse, ErrorBody};
 

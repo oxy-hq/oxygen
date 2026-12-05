@@ -24,7 +24,7 @@ use agentic_runtime::drive_policy::DrivePolicy;
 use agentic_runtime::state::RuntimeState;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 // What the loops call at tier 3, handed in by the composition root, shared by
 // every driver loop this process runs (it holds the custom-app task kinds and
 // the driver ports the registry is built from).
@@ -272,8 +272,8 @@ pub fn inproc_global_worker_enabled() -> bool {
     // Otherwise derive from the process role: only the stateless serve replica
     // skips the periodic driver (it offloads to the worker fleet). Single source
     // of truth so a single `OXY_ROLE=all` instance always drains its own queue.
-    oxy_app_core::pods::role_manifest::role_runs_inprocess_workers(
-        oxy_app_core::pods::role_manifest::current_process_role(),
+    oxy_surface_core::pods::role_manifest::role_runs_inprocess_workers(
+        oxy_surface_core::pods::role_manifest::current_process_role(),
     )
 }
 
@@ -561,7 +561,7 @@ pub fn spawn_recovery(
                     // emailed to the staff who want it. Claimed by a unique row
                     // per week and per address, throttled per process, so every
                     // driver running it writes and sends once between them.
-                    oxy_app_core::seams::run_loop_ticks(&db, chrono::Utc::now()).await;
+                    oxy_surface_core::seams::run_loop_ticks(&db, chrono::Utc::now()).await;
                 }
             }
         }
@@ -682,7 +682,7 @@ async fn recover_local(
         // The surfaces' global ticks (`SurfaceSeams::global_ticks`; the experiment
         // tick, which advances due runs). Each is exactly-once across replicas by
         // its own CAS, like the schedule ticks above.
-        oxy_app_core::seams::run_global_ticks(db, chrono::Utc::now()).await;
+        oxy_surface_core::seams::run_global_ticks(db, chrono::Utc::now()).await;
         recovered + fired
     } else {
         // Local mode: the single workspace has no `workspaces` row, so skip the
@@ -1036,7 +1036,7 @@ async fn tick_cloud(
         tracing::debug!(
             target: "recovery",
             count = declined.len(),
-            role = oxy_app_core::pods::role_manifest::current_process_role().as_str(),
+            role = oxy_surface_core::pods::role_manifest::current_process_role().as_str(),
             policy = ?policy,
             "latency worker: leaving runs this node declines for one that takes them"
         );
@@ -1313,7 +1313,7 @@ mod experiment_tick_wiring_tests {
             .nth(1)
             .expect("the loop's periodic `run_recovery` call");
         assert!(
-            after_pass.contains("oxy_app_core::seams::run_loop_ticks(&db,"),
+            after_pass.contains("oxy_surface_core::seams::run_loop_ticks(&db,"),
             "the global driver's loop must run the every-loop ticks after its pass \
              (the weekly usage report among them)"
         );

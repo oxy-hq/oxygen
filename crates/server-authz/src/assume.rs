@@ -9,11 +9,11 @@
 //! why assume-role exists, why it names an org and never a user, and what it
 //! deliberately does not change.
 //!
-//! This module is what `oxy_app_core::assume` was until depth D5: the liveness
+//! This module is what `oxy_surface_core::assume` was until depth D5: the liveness
 //! queries ([`crate::assume_liveness`]) and the authority
 //! ([`crate::assume_authority`]) re-exported beside the middleware, which came
 //! down with it (it reads the platform database through the port its mount
-//! hands it: `crate::PlatformDatabase`). Callers that named `oxy_app_core::assume::…` name
+//! hands it: `crate::PlatformDatabase`). Callers that named `oxy_surface_core::assume::…` name
 //! `oxy_server_authz::assume::…`.
 
 use crate::PlatformDatabase;

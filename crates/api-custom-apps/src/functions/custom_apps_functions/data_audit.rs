@@ -31,7 +31,7 @@
 
 use std::fmt::Write as _;
 
-use oxy_app_core::audit::AuditEntry;
+use oxy_surface_core::audit::AuditEntry;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -337,7 +337,7 @@ pub(super) fn action_for(plane: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_app_core::audit::ActorType;
+    use oxy_surface_core::audit::ActorType;
 
     fn identity(human: bool) -> InvocationIdentity {
         InvocationIdentity {

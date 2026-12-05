@@ -58,7 +58,7 @@ use agentic_pipeline::recovery::{DrivePolicy, recover_stranded_runs};
 use agentic_runtime::state::RuntimeState;
 use sea_orm::DatabaseConnection;
 
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 use super::recovery::{self, CustomTasks};
 use super::workspace_cache::WorkspaceContextCache;
@@ -257,7 +257,7 @@ async fn tick_global(db: &DatabaseConnection) {
     }
     // The surfaces' global ticks (`SurfaceSeams::global_ticks`; the experiment
     // tick). Exactly-once per item across replicas by each tick's own CAS.
-    oxy_app_core::seams::run_global_ticks(db, chrono::Utc::now()).await;
+    oxy_surface_core::seams::run_global_ticks(db, chrono::Utc::now()).await;
     oxy_compile_runtime::reconcile::tick(db).await;
 }
 

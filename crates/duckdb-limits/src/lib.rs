@@ -60,7 +60,7 @@
 //!
 //! The values are computed once per process and logged once at `info`. The
 //! `OXY_DUCKDB_*` variables are parsed by the app's central config
-//! (`oxy_app_core::config::BootConfig::duckdb`) and handed down at boot with
+//! (`oxy_surface_core::config::BootConfig::duckdb`) and handed down at boot with
 //! [`configure`], as the kernel's other settings are: this crate reads no
 //! environment of its own. A process that never configures (a CLI command, a
 //! test) gets the derived defaults.

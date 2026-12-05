@@ -18,13 +18,13 @@ use entity::{
     api_token_grants, api_tokens, apps, oidc_trust_policies, oidc_trust_policy_grants,
     service_accounts, users,
 };
-use oxy_app_core::audit::{AuditEntry, RequestActor};
 use oxy_authn::token::account_access::AccountRole;
 use oxy_authn::token::service_account;
 use oxy_authn::token::trust_policy::{self, NewPolicy};
 use oxy_authn::token::trust_policy_access::{
     CreatePolicyBody, PatchPolicyBody, PolicyGrant, PolicyWant, RepoIds,
 };
+use oxy_surface_core::audit::{AuditEntry, RequestActor};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
 };

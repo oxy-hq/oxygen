@@ -26,7 +26,7 @@
 //! * `internal_jobs_reach` — grant scope for all of the above.
 //!
 //! This file keeps the router and the queue stats. The connection and error helpers
-//! the rest of the admin console reuses went down to `oxy_app_core::admin_db` in the
+//! the rest of the admin console reuses went down to `oxy_surface_core::admin_db` in the
 //! admin split's PR 3.
 
 use axum::Json;
@@ -53,7 +53,7 @@ pub use super::internal_jobs_fleet::{
 };
 use super::internal_jobs_reach::run_scope_clause;
 pub use super::internal_jobs_rows::QueueRowDto;
-use oxy_app_core::admin_db::{connect, db_err, error_body};
+use oxy_surface_core::admin_db::{connect, db_err, error_body};
 
 /// The internal-jobs routes, relative to `/admin/internal-jobs`. They are
 /// flat (no `/internal-jobs/` prefix on each): [`crate::admin_nests`] hands

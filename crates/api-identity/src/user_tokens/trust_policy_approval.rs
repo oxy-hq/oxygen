@@ -48,10 +48,10 @@
 use entity::apps;
 use entity::prelude::Apps;
 use entity::service_accounts;
-use oxy_app_core::audit::RequestActor;
 use oxy_authn::token::account_access::{AccountRole, CreateAccountBody};
 use oxy_authn::token::service_account as store;
 use oxy_authn::token::trust_policy_mint::{self as mint, PolicyRequest};
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

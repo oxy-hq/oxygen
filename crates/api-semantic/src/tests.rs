@@ -1,5 +1,5 @@
-use oxy_app_core::pods::role_manifest::declared_role_in;
 use oxy_shared::fleet_role::RouteRole;
+use oxy_surface_core::pods::role_manifest::declared_role_in;
 
 use super::*;
 

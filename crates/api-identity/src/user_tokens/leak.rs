@@ -23,10 +23,10 @@ use axum::body::Bytes;
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use entity::api_tokens;
-use oxy_app_core::audit::{self, AuditContext, TxnAuditSink};
 use oxy_authn::token::format::display_prefix;
 use oxy_authn::token::leak::{self, Decision, LeakStatus, MAX_REPORTS, Presented};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit::{self, AuditContext, TxnAuditSink};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -37,7 +37,7 @@ use super::handlers::parse;
 use super::recipients;
 use super::service::reach_of;
 use crate::public_rate_limit::{self, PublicRoute};
-use oxy_app_core::emails::token_leaked::{LeakedEmail, send_leaked_email};
+use oxy_surface_core::emails::token_leaked::{LeakedEmail, send_leaked_email};
 
 /// The longest `source` / `url` kept from a report: it is unauthenticated text.
 const MAX_REPORT_TEXT: usize = 300;

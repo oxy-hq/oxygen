@@ -52,13 +52,13 @@ use sea_orm::DatabaseConnection;
 use tracing::Instrument;
 use uuid::Uuid;
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_host_dispatch::custom_app_env_request::{env_request_error_response, request_environment};
 use oxy_host_dispatch::custom_domain_host::CustomDomainCtx;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
-use oxy_app_core::function_seam::{FunctionQueryExecutor, FunctionRequest};
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_custom_apps::env_resolve::{EnvironmentBuilds, resolve_environment};
+use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRequest};
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 mod credential_refusal;
 mod headers;
@@ -274,7 +274,7 @@ pub async fn serve_dispatch(
             Err(_) => {
                 // The bare status, but for a sandbox agent token (its one body).
                 let refused = StatusCode::BAD_REQUEST;
-                return oxy_app_core::agent_body::status_response(&headers, refused);
+                return oxy_surface_core::agent_body::status_response(&headers, refused);
             }
         };
         return crate::custom_apps_functions::handle_function_request(
@@ -447,7 +447,7 @@ impl ServeContext {
         // production too: `resolve` decides production by the ordinary rule,
         // which `/fn` relies on (it resolves there for every caller).
         if request.caller.is_sandbox_agent() && environment == AppEnvironment::Production {
-            return Err(oxy_app_core::agent_body::Refusal::not_found().into_response());
+            return Err(oxy_surface_core::agent_body::Refusal::not_found().into_response());
         }
         // 3. The source facade. The per-app source is recorded at register
         //    time; a row still carrying a removed type (`v0`, `local`) fails to
@@ -805,7 +805,7 @@ fn refuse(refusal: Refusal, at: RefusedAt<'_>, started: std::time::Instant) -> R
                 return StatusCode::UNAUTHORIZED.into_response();
             }
             Refusal::NotFound | Refusal::Forbidden(_) => {
-                return oxy_app_core::agent_body::Refusal::not_found().into_response();
+                return oxy_surface_core::agent_body::Refusal::not_found().into_response();
             }
             // A deleted account is `/api`'s `403` for a token too, answered below.
             Refusal::NotActive | Refusal::Internal(_) => {}

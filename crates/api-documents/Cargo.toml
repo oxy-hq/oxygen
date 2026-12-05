@@ -12,12 +12,12 @@ edition.workspace = true
 
 [dependencies]
 # No oxy-app here (decompose R1 S10): the org middlewares + assume-role check
-# are oxy-app-core's, `OrgAdmin` is oxy-server-authz's, and the ask opens its
+# are oxy-surface-core's, `OrgAdmin` is oxy-server-authz's, and the ask opens its
 # workspace through its own `ports::DocumentWorkspaces`, which oxy-server
 # implements over the workspace runtime (domain S3-3), so this crate does not
 # name oxy-workspace-runtime. Its route-role test moved up to oxy-server
 # (decompose TR), so not even a dev-dependency remains.
-oxy-app-core = { workspace = true }       # pagination
+oxy-surface-core = { workspace = true }       # pagination
 oxy-custom-apps = { workspace = true }    # the custom-app S3 silo (bucket, presigner)
 oxy-authn = { workspace = true }           # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }   # Caller + the OrgAdmin guard

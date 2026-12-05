@@ -11,7 +11,7 @@
 //!   thirty-day session (`get_session`); a token session's hydrates as itself,
 //!   or a narrow, twelve-hour credential would trade up to its owner's login.
 //!
-//! Up from `oxy-app-core`'s `session::token_session` in Q1 P3: this crate is
+//! Up from `oxy-surface-core`'s `session::token_session` in Q1 P3: this crate is
 //! its one consumer, and it authenticates through `oxy-authn`'s token
 //! mechanics, which a surface (T3) may name and app-core (T2) may not.
 
@@ -23,7 +23,7 @@ use oxy_authn::ports::{AuthDb, AuthPlatform};
 use oxy_authz::CredentialContext;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
-use oxy_app_core::session::{
+use oxy_surface_core::session::{
     AuthResponse, build_session_cookie_with_max_age, is_request_secure, session_payload,
 };
 

@@ -15,11 +15,11 @@
 //! `oxy_notifications`.
 
 use async_trait::async_trait;
-use oxy_app_core::operating_graph::dto::AssignmentsQuery;
-use oxy_app_core::operating_graph::readers;
 use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, environment_url_for};
 use oxy_notifications::ports::{AppHosts, RoleAssignments, RoleHolder};
 use oxy_shared::custom_app_environment::AppEnvironment;
+use oxy_surface_core::operating_graph::dto::AssignmentsQuery;
+use oxy_surface_core::operating_graph::readers;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

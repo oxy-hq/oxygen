@@ -13,7 +13,7 @@ use airhouse::import::{IfExists, ImportError, ImportFile, ImportOutcome, Workspa
 use axum::Json;
 use axum::extract::Multipart;
 use axum::http::StatusCode;
-use oxy_app_core::process_role::Role;
+use oxy_surface_core::process_role::Role;
 use uuid::Uuid;
 
 use super::dto::{SkippedUpload, UploadDestination, UploadWarehouseFilesResponse, UploadedTable};

@@ -4,7 +4,7 @@
 //! its place in the batch or how the run split its batches. Bare
 //! `Math.random` is refused there; the loaders keep their per-call seed.
 
-use oxy_app_core::decision_seam::DecisionCallError;
+use oxy_surface_core::decision_seam::DecisionCallError;
 
 use super::tests::{open, open_with};
 use super::transport::{BatchBuilder, decode_columns};

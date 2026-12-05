@@ -1,6 +1,6 @@
 //! The surfaces whose routers are built from the router state (domain S1).
 //!
-//! `SurfaceSeams` (`oxy-app-core`) carries routers the composition builds in
+//! `SurfaceSeams` (`oxy-surface-core`) carries routers the composition builds in
 //! `main`, before any `AppState` exists. A surface whose router is concrete
 //! over its own state (`routes(state: <Surface>State) -> Router`) cannot be
 //! built there without a second, stateless copy of the ports it takes
@@ -21,11 +21,11 @@
 //! state too.
 
 use axum::extract::FromRef;
-use oxy_app_core::seams::{AdminNest, AdminSection};
-use oxy_app_core::sub_states::{SemanticCaches, ServeProfile};
 use oxy_compile::CompileHost;
 use oxy_observability::ObservabilityHandle;
 use oxy_server_authz::PlatformDatabase;
+use oxy_surface_core::seams::{AdminNest, AdminSection};
+use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
 
 use crate::router::AppState;
 
@@ -210,9 +210,9 @@ fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
         boundaries: crate::surface_contexts::world_model::CustomAppBoundariesAdapter::port(
             crate::surface_contexts::host_of(state),
         ),
-        caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
+        caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(state),
         tenancy: state.tenancy.clone(),
-        profile: oxy_app_core::sub_states::ServeProfile::from_ref(state),
+        profile: oxy_surface_core::sub_states::ServeProfile::from_ref(state),
         revisions: state.compiled_revisions.clone(),
         // Read-only by pod (domain S7-3a-2): the world-model routes serve on
         // fleet replicas (the Toast webhook is FleetOk), so the state holds an
@@ -324,9 +324,9 @@ impl StateSeams {
 /// directly, rather than through the served router, reads.
 #[cfg(test)]
 pub(crate) fn with_state_routes(
-    mut seams: oxy_app_core::seams::SurfaceSeams,
+    mut seams: oxy_surface_core::seams::SurfaceSeams,
     state: &AppState,
-) -> oxy_app_core::seams::SurfaceSeams {
+) -> oxy_surface_core::seams::SurfaceSeams {
     let take = |router: &mut axum::Router| std::mem::replace(router, axum::Router::new());
     let built = STATE_SEAMS.merged_into(
         state,

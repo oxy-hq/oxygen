@@ -30,11 +30,11 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use entity::prelude::{Apps, CatalogApps, Organizations};
 use entity::{apps, catalog_apps};
-use oxy_app_core::agent_refusal::RefuseSandboxAgent;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::catalog::install_state::{self, StoreState};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder,

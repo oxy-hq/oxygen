@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::dto;
 use super::error::TokenError;
-use oxy_app_core::emails::token_mail::Audience;
+use oxy_surface_core::emails::token_mail::Audience;
 
 /// The addresses to mail about one token, and how to address them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -1,10 +1,10 @@
 //! The boot configuration this process refuses to start without:
-//! `oxy_app_core::config::BootConfig`, and the hosts it answers on
+//! `oxy_surface_core::config::BootConfig`, and the hosts it answers on
 //! (`oxy_host_dispatch::hosts::HostsConfig`).
 //!
 //! The hosts were a field of `BootConfig`, validated by `BootConfig::init` and
 //! installed into the host dispatch's store there, until domain S2-c moved that
-//! here so `oxy-app-core` names no host crate. Every server command that called
+//! here so `oxy-surface-core` names no host crate. Every server command that called
 //! `BootConfig::init` calls [`init`] instead (`serve`, `worker`, `decision-run`),
 //! so the hosts are still validated at boot and installed before anything reads
 //! them. A malformed `OXY_API_URL` still refuses the boot, naming the variable,
@@ -12,9 +12,9 @@
 
 use std::sync::Arc;
 
-use oxy_app_core::config::{BootConfig, ConfigError};
 use oxy_authn::token::service::ServiceToken;
 use oxy_host_dispatch::hosts::{self, HostsConfig};
+use oxy_surface_core::config::{BootConfig, ConfigError};
 
 /// Parse the environment once, refuse a value the process cannot use, keep the
 /// configuration, and install the hosts for the host dispatch. The error is the
@@ -28,7 +28,7 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
 
 /// The services `OXY_SERVICE_TOKENS` configures, or why it cannot be used. The
 /// value is never echoed: the error names the variable and the problem. Parsed
-/// here since q1 P1 so `oxy-app-core` names no token parser; `init` runs it so a
+/// here since q1 P1 so `oxy-surface-core` names no token parser; `init` runs it so a
 /// malformed value still refuses the boot.
 pub(crate) fn service_tokens(config: &BootConfig) -> Result<Vec<ServiceToken>, ConfigError> {
     let raw = config.service_tokens.as_deref().unwrap_or_default();
@@ -82,7 +82,7 @@ mod tests {
         }
     }
 
-    // The two hosts assertions `oxy_app_core::config`'s tests made while the
+    // The two hosts assertions `oxy_surface_core::config`'s tests made while the
     // hosts were a `BootConfig` field (domain S2-c moved them here).
 
     #[test]

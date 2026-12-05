@@ -1,12 +1,12 @@
 //! The staff console's publish and unpublish, as the port the partner console
-//! calls (`oxy_app_core::app_lifecycle::AppLifecycle`).
+//! calls (`oxy_surface_core::app_lifecycle::AppLifecycle`).
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::apps;
-use oxy_app_core::app_lifecycle::{AppLifecycle, LifecycleFuture};
-use oxy_app_core::audit::RequestActor;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::app_lifecycle::{AppLifecycle, LifecycleFuture};
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

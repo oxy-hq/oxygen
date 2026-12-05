@@ -14,10 +14,10 @@
 
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::app_environments;
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_oltp::branches::BranchCut;
 use oxy_oltp::sandbox_schema::SandboxSchema;
 use oxy_oltp::sandbox_schema::seed::SeedReport;
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

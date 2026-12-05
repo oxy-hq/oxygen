@@ -2,7 +2,7 @@ use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, Statement};
 
 /// The two indexes behind the staff audit log's default view and its date range
-/// (`oxy_app_core::audit::search_events`, 2026-12-02), built without locking
+/// (`oxy_surface_core::audit::search_events`, 2026-12-02), built without locking
 /// `audit_events`.
 ///
 /// - `idx_audit_events_people_seq`: rows a person or a credential wrote, newest first.

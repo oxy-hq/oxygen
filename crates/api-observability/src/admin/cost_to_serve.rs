@@ -169,7 +169,7 @@ fn cost_to_serve_by_org(org_ids: &[Uuid], w: &Window<'_>) -> HashMap<Uuid, f64> 
 /// runs and their events) and, when app traffic is part of the total, the
 /// observability store's TTL. `None` when nothing is pruned.
 pub(super) fn retention_horizon_days(include_app_traffic: bool) -> Option<u32> {
-    let runs = oxy_app_core::config::BootConfig::current()
+    let runs = oxy_surface_core::config::BootConfig::current()
         .run_retention
         .days();
     let traffic = include_app_traffic.then_some(oxy_observability::RETENTION_DAYS);

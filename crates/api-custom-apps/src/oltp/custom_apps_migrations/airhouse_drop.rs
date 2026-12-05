@@ -39,7 +39,7 @@
 //! that can never complete. It is reported as `schema_dropped: false`.
 
 use entity::custom_app_migrations;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter};
 use tokio_postgres::SimpleQueryMessage;
 use tracing::{info, instrument, warn};

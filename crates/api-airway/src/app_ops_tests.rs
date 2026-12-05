@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use oxy_app_core::app_platform_seam::PlatformActionError;
+use oxy_surface_core::app_platform_seam::PlatformActionError;
 use serde_json::json;
 use uuid::Uuid;
 

@@ -22,7 +22,7 @@
 //! so the routing table is a by-product of building the server rather than a
 //! description of it.
 //!
-//! In `oxy-server` since domain S1-6b (2026-12-03), out of `oxy-app-core`'s
+//! In `oxy-server` since domain S1-6b (2026-12-03), out of `oxy-surface-core`'s
 //! `pods`: only the composition root mounts routes through it.
 
 use axum::Router;

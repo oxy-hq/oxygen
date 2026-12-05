@@ -153,7 +153,7 @@ export function linkNext(headers: Record<string, string>): string | undefined {
  * "this endpoint has never heard of pagination", and the warning at the bottom
  * of `paginate()` would fire on every single-page result from an endpoint that
  * is doing everything right. Oxy's handlers emit `rel="first"` on every page
- * precisely so this question has an answer (`oxy_app_core::pagination`).
+ * precisely so this question has an answer (`oxy_surface_core::pagination`).
  */
 export function hasLinkHeader(headers: Record<string, string>): boolean {
   return Boolean(headers.link ?? headers.Link);

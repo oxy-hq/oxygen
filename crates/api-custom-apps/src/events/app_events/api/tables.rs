@@ -10,7 +10,7 @@
 
 use chrono::{DateTime, Utc};
 use entity::apps;
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
 use serde::{Deserialize, Serialize};
 use serde_json::json;

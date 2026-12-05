@@ -48,10 +48,10 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use entity::{app_environments, apps};
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_custom_apps::planes::{AirhouseMode, OltpMode, ResolvedPlanes};
 use oxy_custom_apps::sandbox_activity as activity;
 use oxy_oltp::env_branches::EXPIRY_DAYS;
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::sea_query::{Expr, Func};
 use sea_orm::{
     ColumnTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,

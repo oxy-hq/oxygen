@@ -16,8 +16,8 @@ use agentic_runtime::app_function_queue::AppFunctionSeed;
 use agentic_runtime::app_function_task::AppFunctionTask;
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_event_deliveries as deliveries, app_functions, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::calls::SendTarget;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait, QueryFilter,
 };

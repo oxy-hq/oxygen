@@ -11,7 +11,7 @@
 
 use chrono::{DateTime, FixedOffset};
 use entity::{app_builds, app_environment_events};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
 };

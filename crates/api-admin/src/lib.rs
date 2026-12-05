@@ -56,10 +56,10 @@ mod internal_jobs_rows;
 pub mod routing;
 
 use axum::Router;
-use oxy_app_core::pods::role_manifest::RouteRole;
-use oxy_app_core::seams::{AdminNest, AdminSection};
 use oxy_authz::Action;
 use oxy_shared::fleet_role::RouteRoleDecl;
+use oxy_surface_core::pods::role_manifest::RouteRole;
+use oxy_surface_core::seams::{AdminNest, AdminSection};
 
 /// The routes this crate hands `SurfaceSeams::api`: assume-role (`/assume`,
 /// `/assume/current`, `/assume/history`), out of `oxy-app`'s
@@ -128,7 +128,7 @@ pub fn admin_nests(run_observers: agentic_runtime::state::RunObservers) -> Vec<A
     vec![AdminNest {
         prefix: "/internal-jobs",
         capability: Action::PlatformOperate,
-        reach: oxy_app_core::seams::SectionReach::PerOrg,
+        reach: oxy_surface_core::seams::SectionReach::PerOrg,
         routes: internal_jobs::router().with_state(run_observers),
         role: RouteRole::FleetOk,
         why: "job admin reads the task queue tables",
@@ -174,27 +174,27 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: Action::PlatformAudit,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: audit::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformGrants,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: app_admins::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformOperate,
             // Deployment-wide (ruled 2026-10-03): a bounded grant gets no access.
-            reach: oxy_app_core::seams::SectionReach::PlatformWide,
+            reach: oxy_surface_core::seams::SectionReach::PlatformWide,
             routes: feature_flags::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformOperate,
             // Deployment-wide (ruled 2026-10-03): a bounded grant gets no access.
-            reach: oxy_app_core::seams::SectionReach::PlatformWide,
+            reach: oxy_surface_core::seams::SectionReach::PlatformWide,
             routes: routing::router().with_state(()),
             decls: Vec::new(),
         },

@@ -34,7 +34,7 @@ use oxy_api_custom_apps::custom_apps_functions::env_policy::{
     Decision, EnvPolicy, HostOp, OltpHome, Target,
 };
 use oxy_api_custom_apps::custom_apps_functions::host::writer_connection;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::custom_app_functions_fixture::FunctionSpec;

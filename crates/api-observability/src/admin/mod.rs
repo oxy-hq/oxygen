@@ -58,11 +58,11 @@ use crate::ObservabilityState;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::Response;
-use oxy_app_core::admin_db::error_body;
-use oxy_app_core::seams::AdminSection;
 use oxy_authz::Action;
 use oxy_shared::errors::OxyError;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::admin_db::error_body;
+use oxy_surface_core::seams::AdminSection;
 use serde::Deserialize;
 
 /// The capability that admits a caller.
@@ -85,7 +85,7 @@ pub const CAPABILITY: Action = Action::PlatformOperate;
 pub fn admin_sections(state: ObservabilityState) -> Vec<AdminSection> {
     vec![AdminSection {
         capability: CAPABILITY,
-        reach: oxy_app_core::seams::SectionReach::PerOrg,
+        reach: oxy_surface_core::seams::SectionReach::PerOrg,
         routes: routes(state).with_state(()),
         decls: route_roles().to_vec(),
     }]
@@ -241,7 +241,7 @@ mod tests {
     /// uses them: prefixed by `/api/admin`, then matched against a live URI.
     #[test]
     fn every_mounted_route_classifies_fleet_ok() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let decls: Vec<_> = route_roles()
             .iter()
             .map(|d| (d.method, format!("/api/admin{}", d.path), d.role))

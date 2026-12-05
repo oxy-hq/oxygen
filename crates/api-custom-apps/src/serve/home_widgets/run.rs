@@ -1,7 +1,7 @@
 //! Running a widget's function for its view, and a button's action.
 //!
 //! Both go through the app's own function route as the caller
-//! (`oxy_app_core::function_answer`), so every gate a direct call would meet
+//! (`oxy_surface_core::function_answer`), so every gate a direct call would meet
 //! applies. A press carries an idempotency key built from the widget, the
 //! action and the button's `key` (or a hash of its input), so a double click,
 //! a second tab or a stale card replays the first answer instead of doing the
@@ -11,12 +11,12 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::http::{HeaderMap, StatusCode};
-use oxy_app_core::function_answer::{Call, Outcome, call};
-use oxy_app_core::function_seam::FunctionRuntime;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_notifications::widgets::layout::Placed;
 use oxy_notifications::widgets::model::{ActionDef, Size, WidgetDef};
 use oxy_notifications::widgets::view::{self, View};
+use oxy_surface_core::function_answer::{Call, Outcome, call};
+use oxy_surface_core::function_seam::FunctionRuntime;
+use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};

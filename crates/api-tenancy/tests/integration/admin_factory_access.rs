@@ -13,8 +13,8 @@ use entity::workspace_factory_grants;
 use oxy_api_tenancy::admin::workspaces::{
     grant_factory_access, list_factory_access, revoke_factory_access,
 };
-use oxy_app_core::audit::RequestActor;
 use oxy_authz::AuthenticatedUser;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

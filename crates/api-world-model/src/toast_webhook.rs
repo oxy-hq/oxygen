@@ -51,8 +51,8 @@ use sha2::Sha256;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use oxy_app_core::sub_states::ServeProfile;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
+use oxy_surface_core::sub_states::ServeProfile;
 use oxy_world_model::live_feed::{OrderEvent, publish_order};
 
 #[derive(Debug, Deserialize)]
@@ -454,7 +454,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 async fn resolve_store(
     project_id: Uuid,
     restaurant_guid: &str,
-) -> Option<oxy_app_core::operating_graph::binding::LocationBrief> {
+) -> Option<oxy_surface_core::operating_graph::binding::LocationBrief> {
     let db = establish_connection().await.ok()?;
     let org_id = Workspaces::find_by_id(project_id)
         .one(&db)
@@ -462,7 +462,7 @@ async fn resolve_store(
         .ok()
         .flatten()?
         .org_id?;
-    match oxy_app_core::operating_graph::binding::locations_by_external_ids(
+    match oxy_surface_core::operating_graph::binding::locations_by_external_ids(
         &db,
         org_id,
         "toast",

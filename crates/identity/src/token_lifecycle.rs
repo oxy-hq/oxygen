@@ -18,7 +18,7 @@
 //! truncated and how many orgs the token reaches. A token that reaches no org
 //! at all still gets one row, with no org.
 //!
-//! Written through an [`AuditSink`] (the kernel port; `oxy_app_core::audit::
+//! Written through an [`AuditSink`] (the kernel port; `oxy_surface_core::audit::
 //! TxnAuditSink` in production) that the caller binds to the transaction that
 //! changes the token and to who acted: the change and the row that says who
 //! made it commit together. The sink is a required argument, so a write with

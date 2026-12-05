@@ -1,7 +1,7 @@
 //! `fleet_job_claims` — when each fleet-wide process-lifetime job is next due,
 //! and, for a once-per-key job, which key it last ran for.
 //!
-//! One row per job (`oxy_app_core::fleet_claim`). Every `oxy worker` replica
+//! One row per job (`oxy_surface_core::fleet_claim`). Every `oxy worker` replica
 //! starts the jobs that used to run only on the singleton `ide` pod (the
 //! custom-app storage sweeper, the usage-backfill sweep, the asset-bucket
 //! lifecycle check, the audit chain-head anchor); the claim is one upsert whose

@@ -32,7 +32,7 @@ const ALLOWED: [&str; 0] = [];
 #[test]
 fn no_source_references_a_dropped_partner_table() {
     // Workspace-wide (it began as oxy-app only): code is being pulled out into sibling crates
-    // (`oxy-app-core`, and the per-surface crates to follow), and a query against a
+    // (`oxy-surface-core`, and the per-surface crates to follow), and a query against a
     // dropped table must be caught wherever it lands. `CARGO_MANIFEST_DIR` is
     // `crates/guards`; its parent is the `crates/` root.
     let src = Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -119,7 +119,7 @@ impl Isolation {
     /// (`OXY_DECISION_ISOLATION=inline` runs none). `Err` when the binary's path cannot be
     /// read.
     pub fn from_env() -> Result<Option<Self>, String> {
-        let config = oxy_app_core::config::BootConfig::current().decision_runs;
+        let config = oxy_surface_core::config::BootConfig::current().decision_runs;
         if config.inline {
             return Ok(None);
         }

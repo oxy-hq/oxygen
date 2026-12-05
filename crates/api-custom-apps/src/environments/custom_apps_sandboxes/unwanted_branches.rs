@@ -19,7 +19,7 @@
 
 use chrono::{DateTime, Utc};
 use entity::{app_environments, apps};
-use oxy_app_core::custom_app_environment::AppEnvironmentKind;
+use oxy_surface_core::custom_app_environment::AppEnvironmentKind;
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, Statement};
 
 use super::maintenance::{SANDBOXES_PER_PASS, stale_teardown};

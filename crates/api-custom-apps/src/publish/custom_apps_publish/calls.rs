@@ -8,8 +8,8 @@
 //! refusal (`AppCallNotFound`, `AppCallNotDeployed`, `AppCallNotCallable`).
 
 use entity::{app_functions, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::calls::{DeclaredCalls, function_callable};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

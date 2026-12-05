@@ -19,7 +19,7 @@
 //! every caller is production; the scope is what keeps that true of the keys
 //! once it stops being true of the callers.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 /// One route call's identity, as the per-call keys see it.

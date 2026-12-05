@@ -14,8 +14,8 @@
 //! switch is off.
 
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use uuid::Uuid;
 

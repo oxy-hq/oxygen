@@ -9,12 +9,12 @@
 //!
 //! ## Why it lives here
 //!
-//! `oxy-app-core` already depends on `agentic-semantic`, so an agentic crate
-//! importing the cache from `oxy-app-core` is a cargo cycle, not merely a
+//! `oxy-surface-core` already depends on `agentic-semantic`, so an agentic crate
+//! importing the cache from `oxy-surface-core` is a cargo cycle, not merely a
 //! layering violation (`internal-docs/backend-architecture.md`). The door has
 //! to sit BELOW every consumer, and `oxy-airlayer-compat` — airlayer + serde +
 //! thiserror + uuid — is the deepest crate `oxy-app`, `agentic-semantic`,
-//! `agentic-analytics` and `oxy-app-core` all already share.
+//! `agentic-analytics` and `oxy-surface-core` all already share.
 //!
 //! ## What the key has to say
 //!

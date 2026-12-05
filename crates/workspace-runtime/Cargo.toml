@@ -2,7 +2,7 @@
 name = "oxy-workspace-runtime"
 version.workspace = true
 authors.workspace = true
-description = "The workspace runtime: what builds and runs an OxyProjectContext, below oxy-server, a sibling of oxy-app-core (depth E11). Started with the leaves (the Airhouse connection pool, ctx.airhouse, typed-stream sinks, the runtime-artifact S3 mirror); the rest of oxy-app's agentic_wiring follows (internal-docs/domain-boundaries.md, End state: no oxy-app)"
+description = "The workspace runtime: what builds and runs an OxyProjectContext, below oxy-server, a sibling of oxy-surface-core (depth E11). Started with the leaves (the Airhouse connection pool, ctx.airhouse, typed-stream sinks, the runtime-artifact S3 mirror); the rest of oxy-app's agentic_wiring follows (internal-docs/domain-boundaries.md, End state: no oxy-app)"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -147,11 +147,11 @@ oxy = { workspace = true }
 # `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
 # from elsewhere in the graph.
 agentic-connector = { workspace = true, features = ["duckdb"] }
-# Tests only (depth E11): `src/` names nothing of `oxy-app-core` — the workspace
+# Tests only (depth E11): `src/` names nothing of `oxy-surface-core` — the workspace
 # middleware reads its own `WorkspaceRequestState`, which `oxy-server` builds
 # from `AppState`. The tests build an `AppState` (`bare_app_state`) for the
 # routers they mount, and the `#[path]`-included server files name it.
-oxy-app-core = { workspace = true }
+oxy-surface-core = { workspace = true }
 # Tests only (depth E6, 5/5): `src/` implements `ProjectContext`'s four pieces
 # (connector, llm, semantic, runtime) and publishes the facade's
 # `PlatformContext` through the `PlatformPublisher` port `oxy-server` fills, so

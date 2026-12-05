@@ -26,8 +26,8 @@
 use std::collections::{BTreeSet, HashMap};
 
 use entity::{app_builds, app_event_subscriptions as subs, apps};
-use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_custom_apps::events::catalog::EventCatalog;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;

@@ -44,15 +44,15 @@ pub mod workspace_provisioning;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
-use oxy_app_core::seams::AdminSection;
 use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_surface_core::seams::AdminSection;
 
 /// The [`Caller`](oxy_server_authz::Caller) behind a request's actor: its user
 /// and the key or token it authenticated with — what every email-keyed
 /// authorization door takes, so an API token's narrowing reaches it.
-pub(crate) fn caller_of(actor: &oxy_app_core::audit::RequestActor) -> oxy_server_authz::Caller {
+pub(crate) fn caller_of(actor: &oxy_surface_core::audit::RequestActor) -> oxy_server_authz::Caller {
     oxy_server_authz::Caller::of(&actor.user, actor.credential.as_ref())
 }
 
@@ -215,7 +215,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: oxy_authz::Action::PlatformOrgs,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             // Lifted into the console's tree: the section needs no router state.
             routes: admin_routes().with_state(()),
             decls: vec![],
@@ -224,7 +224,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
             capability: oxy_authz::Action::PlatformPartners,
             // A partnership relates two orgs and the registry spans every one, so a
             // bounded grant gets no access (ruled 2026-10-03).
-            reach: oxy_app_core::seams::SectionReach::PlatformWide,
+            reach: oxy_surface_core::seams::SectionReach::PlatformWide,
             routes: admin_partner_routes().with_state(()),
             decls: vec![],
         },
@@ -333,7 +333,7 @@ mod tests {
     /// consent switch are held the same way.
     #[test]
     fn the_leaves_classify_fleet_ok_against_their_declarations() {
-        use oxy_app_core::pods::role_manifest::declared_role_in;
+        use oxy_surface_core::pods::role_manifest::declared_role_in;
         let id = "d9830be4-c6a4";
         let api: Vec<_> = super::route_roles()
             .iter()

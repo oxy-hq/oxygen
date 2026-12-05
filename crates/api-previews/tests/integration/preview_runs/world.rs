@@ -119,7 +119,7 @@ pub(crate) async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<OxyProjectC
                 ),
                 monitoring: crate::no_monitoring::adapters(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                pool_ceiling: oxy_surface_core::config::BootConfig::current()
                     .airhouse_pool
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -191,7 +191,7 @@ pub(crate) async fn run_to_the_end(fx: &Fx) -> Value {
                         ),
                         monitoring: crate::no_monitoring::adapters(),
                         revisions: oxy_compile_runtime::compiled_revisions(),
-                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        pool_ceiling: oxy_surface_core::config::BootConfig::current()
                             .airhouse_pool
                             .ceiling(),
                         workspace_opener: crate::workspace_ports::workspace_opener(),

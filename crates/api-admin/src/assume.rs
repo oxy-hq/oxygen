@@ -86,9 +86,9 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::audit::{self, AuditEntry};
-use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_server_authz::assume::may_act_as;
+use oxy_surface_core::audit::{self, AuditEntry};
+use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 
 // The liveness queries are `oxy-server-authz`'s (`assume_liveness`), which the authz
 // fact loader and the partner tier read too.
@@ -103,7 +103,7 @@ mod authz {
 
     /// The [`Caller`] behind a request's actor: its user and the key or token it
     /// authenticated with. `oxy-app`'s `server::authz::caller_of`, verbatim.
-    pub fn caller_of(actor: &oxy_app_core::audit::RequestActor) -> Caller {
+    pub fn caller_of(actor: &oxy_surface_core::audit::RequestActor) -> Caller {
         Caller::of(&actor.user, actor.credential.as_ref())
     }
 }
@@ -199,7 +199,7 @@ fn to_dto(
 
 /// `POST /admin/assume` — begin acting as an Owner of `org_id`.
 pub async fn start(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Json(body): Json<StartBody>,
 ) -> Result<Json<SessionDto>, StatusCode> {
     let reason = body.reason.trim().to_string();
@@ -300,7 +300,7 @@ pub struct EndQuery {
 
 /// `DELETE /admin/assume` — stop acting as a tenant.
 pub async fn end(
-    actor: oxy_app_core::audit::RequestActor,
+    actor: oxy_surface_core::audit::RequestActor,
     Query(q): Query<EndQuery>,
 ) -> Result<StatusCode, StatusCode> {
     let db = db().await?;

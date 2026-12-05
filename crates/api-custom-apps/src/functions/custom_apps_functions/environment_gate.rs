@@ -39,7 +39,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::app_environments;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DbErr, EntityTrait};
 
 use super::env_policy::{EnvPolicy, OltpHome, SandboxUnready};

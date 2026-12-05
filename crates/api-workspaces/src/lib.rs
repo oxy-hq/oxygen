@@ -133,7 +133,7 @@ pub fn workspace_routes(state: WorkspacesState) -> Router {
 /// `OrgAdmin` and `WorkspaceAdmin` guards read their facts through.
 #[derive(Clone)]
 pub struct WorkspacesState {
-    pub profile: oxy_app_core::sub_states::ServeProfile,
+    pub profile: oxy_surface_core::sub_states::ServeProfile,
     pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     pub platform: oxy_server_authz::PlatformDatabase,
     /// What the workspace details open the working copy's `config.yml`
@@ -142,7 +142,7 @@ pub struct WorkspacesState {
     pub opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
 }
 
-impl FromRef<WorkspacesState> for oxy_app_core::sub_states::ServeProfile {
+impl FromRef<WorkspacesState> for oxy_surface_core::sub_states::ServeProfile {
     fn from_ref(state: &WorkspacesState) -> Self {
         state.profile.clone()
     }
@@ -166,7 +166,7 @@ impl FromRef<WorkspacesState> for oxy_server_authz::PlatformDatabase {
 /// branches (domain S7-3b(vi)).
 #[derive(Clone)]
 pub struct WorkspaceDetailsState {
-    pub profile: oxy_app_core::sub_states::ServeProfile,
+    pub profile: oxy_surface_core::sub_states::ServeProfile,
     pub opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
 }
 

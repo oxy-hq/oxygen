@@ -1,7 +1,7 @@
 //! The kernel's authentication ports (`oxy_authz::{RequestAuthenticator,
 //! TokenFacts}`) over this crate: the one implementation of each, which a
 //! surface hands a domain that authenticates a request itself (the custom-app
-//! gate, domain CA5). It lived in `oxy-app-core` while the ports were in
+//! gate, domain CA5). It lived in `oxy-surface-core` while the ports were in
 //! `contracts-authz`, because naming that contract from here would have
 //! lengthened the dependency chain past the depth ratchet. Since the contract
 //! folded into `oxy-authz` (domain V3-f), this crate's edge to the ports is the

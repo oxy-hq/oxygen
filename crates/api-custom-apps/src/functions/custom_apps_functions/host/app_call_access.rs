@@ -11,7 +11,7 @@
 //! taken for a refusal, so the two cannot diverge.
 
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 /// May `caller` open `app` in `environment`? `site` names the asker in the
 /// decision's log. A read that failed is a refusal here, as for a call's

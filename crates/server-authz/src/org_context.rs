@@ -1,7 +1,7 @@
 //! The request-scoped org context: which org a request targets and the caller's
 //! membership in it, the extractor that reads it, and the middleware that loads
 //! it ([`org_middleware`], with [`resolve_org_context`] for an org named outside
-//! the path). The middleware came down from `oxy_app_core::guards::org_context`
+//! the path). The middleware came down from `oxy_surface_core::guards::org_context`
 //! in depth D5, beside the role guards that consume the context and the
 //! assume-role reads it makes (`crate::assume`).
 

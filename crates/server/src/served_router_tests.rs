@@ -2349,7 +2349,7 @@ async fn the_admin_seam_mounts_the_first_split_sections_behind_the_staff_layers(
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue};
 
     let router = served(ServeMode::Cloud).await;
@@ -2585,7 +2585,7 @@ async fn the_admin_seam_mounts_the_second_split_sections_behind_the_staff_layers
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 
     let router = served(ServeMode::Cloud).await;
@@ -2917,7 +2917,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 
     let router = served(ServeMode::Cloud).await;
@@ -3318,7 +3318,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
     let router = served(ServeMode::Cloud).await;
@@ -3946,7 +3946,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 
     let router = served(ServeMode::Cloud).await;
@@ -4241,8 +4241,8 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
 /// the route-role table's (internal jobs, then compiles, as on `main`).
 #[test]
 fn the_composition_carries_the_compile_console_nest() {
-    use oxy_app_core::pods::role_manifest::RouteRole;
     use oxy_server_authz::Action;
+    use oxy_surface_core::pods::role_manifest::RouteRole;
     // The compile console is built over the state (`state_seams`), appended
     // after the seam's own nests.
     let seams =
@@ -4343,7 +4343,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
     let router = served(ServeMode::Cloud).await;
@@ -4724,7 +4724,7 @@ async fn the_admin_seam_mounts_the_app_admins_section_behind_the_staff_layers() 
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
     let router = served(ServeMode::Cloud).await;
@@ -5033,7 +5033,7 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
     let router = served(ServeMode::Cloud).await;
@@ -5291,7 +5291,7 @@ async fn the_api_seam_mounts_assume_role_outside_the_staff_console() {
     if db_unavailable() {
         return;
     }
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
     use serde_json::json;
 
@@ -5466,7 +5466,7 @@ async fn neither_mode_serves_the_stripe_webhook() {
 /// `local_router_has_its_public_tree`), which probe the public seam now.
 #[tokio::test]
 async fn both_modes_mount_the_oauth_callbacks() {
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     let seams = surface_seams();
     for path in ["/quickbooks/oauth/callback", "/oauth/{provider}/callback"] {
         assert!(
@@ -5516,7 +5516,7 @@ async fn cloud_mode_mounts_the_org_feature_flag_read() {
         return;
     }
     assert_cloud_mounts(org_feature_flag_routes()).await;
-    use oxy_app_core::pods::role_manifest::{RouteRole, classify};
+    use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     assert_eq!(
         classify(
             "GET",

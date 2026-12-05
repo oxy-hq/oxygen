@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS app_environments (
     -- Text + CHECK rather than a PG enum, matching apps.visibility.
     CONSTRAINT app_environments_kind_check
         CHECK (kind IN ('production', 'staging', 'dev')),
-    -- Mirrors oxy_app_core::custom_app_environment::is_valid_dev_handle. A DB test
+    -- Mirrors oxy_surface_core::custom_app_environment::is_valid_dev_handle. A DB test
     -- (database_and_rust_agree_on_environment_names) pins the two together.
     -- The position() clause is load-bearing, not redundant: the regex alone accepts
     -- 'dev-a--b', because [a-z0-9-]{0,10} swallows the '--'. The parity test covers

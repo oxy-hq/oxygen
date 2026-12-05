@@ -60,7 +60,7 @@ pub mod function_relay;
 mod healthcheck_tests;
 /// The workspace runtime's `IdeForwarder` port (depth E10).
 pub mod ide_forwarder;
-/// The relay to the Factory (`OXY_IDE_UPSTREAM`), out of `oxy-app-core`'s
+/// The relay to the Factory (`OXY_IDE_UPSTREAM`), out of `oxy-surface-core`'s
 /// `pods` (domain S2-j).
 pub mod ide_proxy;
 pub(crate) mod listener;

@@ -19,7 +19,7 @@
 //! workspace that holds it.
 //!
 //! Then the platform does the work in this process
-//! (`oxy_app_core::app_platform_seam`): no HTTP request, no network, no key.
+//! (`oxy_surface_core::app_platform_seam`): no HTTP request, no network, no key.
 //! A write records one audit row naming the app, its service account, the
 //! function, the invocation and, on a route call, the person who asked.
 //!
@@ -31,12 +31,12 @@ mod parse;
 
 use entity::apps;
 use entity::prelude::Apps;
-use oxy_app_core::app_platform_seam::{self, PlatformActionError};
 use oxy_authn::token::app_access;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{Action, Resource};
 use oxy_server_authz::Caller;
+use oxy_surface_core::app_platform_seam::{self, PlatformActionError};
 use sea_orm::EntityTrait;
 use serde_json::Value;
 use uuid::Uuid;

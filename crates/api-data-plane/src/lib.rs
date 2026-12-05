@@ -21,7 +21,7 @@
 #![recursion_limit = "256"]
 
 use axum::Router;
-use oxy_app_core::seams::AdminSection;
+use oxy_surface_core::seams::AdminSection;
 
 pub mod admin;
 pub mod airhouse;
@@ -44,13 +44,13 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: oxy_authz::Action::PlatformOltp,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: admin_oltp_routes().with_state(()),
             decls: vec![],
         },
         AdminSection {
             capability: oxy_authz::Action::PlatformAirhouse,
-            reach: oxy_app_core::seams::SectionReach::PerOrg,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: admin_airhouse_routes().with_state(()),
             decls: vec![],
         },

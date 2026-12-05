@@ -18,9 +18,9 @@ use serde::Deserialize;
 use super::internal_jobs::not_found_row;
 use super::internal_jobs_reach::{deny_out_of_scope_task, run_scope_clause};
 use super::internal_jobs_rows::{ENRICHED_SELECT, EnrichedQueueRowRaw, QueueRowDto, QueueRowRaw};
-use oxy_app_core::admin_db::{connect, db_err, error_body};
-use oxy_app_core::pagination::{self, Paged};
 use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_surface_core::admin_db::{connect, db_err, error_body};
+use oxy_surface_core::pagination::{self, Paged};
 
 // Recent failures
 
@@ -68,7 +68,7 @@ struct CountRow {
 }
 
 /// `GET /admin/internal-jobs/dead-letter`: the dead tasks, newest first, on the
-/// console's one list contract (`oxy_app_core::pagination`): a bare array,
+/// console's one list contract (`oxy_surface_core::pagination`): a bare array,
 /// `Link: rel="next"` at `offset + limit` while the count says more remain, and
 /// that count as `x-total-count`. The task id breaks a tie in `updated_at`, so an
 /// OFFSET page neither repeats a task nor skips one.

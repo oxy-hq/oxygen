@@ -1,5 +1,5 @@
 //! The audit retention prune deletes in bounded batches rather than in one
-//! unbounded statement (`oxy_app_core::audit::prune_older_than`).
+//! unbounded statement (`oxy_surface_core::audit::prune_older_than`).
 //!
 //! What is worth pinning is the *bound*: a pass takes at most
 //! `batch * max_batches` rows however many are past the cutoff, so a backlog
@@ -20,7 +20,7 @@
 //! counts below could not be exact.
 
 use crate::common::{Schema, fresh_db};
-use oxy_app_core::audit;
+use oxy_surface_core::audit;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 

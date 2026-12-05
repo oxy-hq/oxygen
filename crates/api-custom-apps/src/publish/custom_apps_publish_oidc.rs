@@ -312,7 +312,7 @@ pub async fn list_publishers(
 
 /// `POST /customer-apps/{id}/publishers`
 pub async fn register_publisher(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     axum::extract::Path(app_id): axum::extract::Path<Uuid>,
     oxy_authn::extractor::AuthenticatedUserExtractor(actor): oxy_authn::extractor::AuthenticatedUserExtractor,
     Json(body): Json<RegisterPublisherBody>,
@@ -349,7 +349,7 @@ pub async fn register_publisher(
 
 /// `DELETE /customer-apps/{id}/publishers/{publisher_id}`
 pub async fn delete_publisher(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     axum::extract::Path((app_id, publisher_id)): axum::extract::Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
     let db = oxy_platform::db::establish_connection()

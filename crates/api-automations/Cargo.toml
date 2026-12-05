@@ -18,7 +18,7 @@ oxy-server-authz = { workspace = true }  # the `WorkspaceAdmin` guard
 # The `WorkspaceManagerReadOnly` extractor (the automation listing reads the
 # compile boundary through it) is oxy-workspace-request's port twin since
 # domain S7-3b(i), so `oxy` is a dev-dependency only.
-oxy-app-core = { workspace = true }      # AppState
+oxy-surface-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The schedule CRUD and the run rows a manual fire writes (`agentic-runtime`),

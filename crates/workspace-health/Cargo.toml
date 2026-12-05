@@ -10,7 +10,7 @@ edition.workspace = true
 [dependencies]
 # No oxy-app: the live runners that need its project context are
 # oxy-api-workspace-health's, behind the `ReconcileRunner` / `SmokeRunner` seams.
-# No oxy-app-core either: the compiled config read is `ports::CompiledConfigReader`,
+# No oxy-surface-core either: the compiled config read is `ports::CompiledConfigReader`,
 # and the admin base URL comes in with the runners (`eval_pass::EvalRunners`).
 oxy-config = { workspace = true }            # health_check config, Toast integration model (depth G2c)
 oxy-airlayer-compat = { workspace = true }   # semantic query requests

@@ -1,7 +1,7 @@
 //! The user a request authenticated as, and what authorization reads of it.
 //!
 //! Moved here from `oxy_authn::types` (Q1 P5) so a crate that only carries the
-//! request's user (`oxy-app-core`) names no authentication crate. Building it
+//! request's user (`oxy-surface-core`) names no authentication crate. Building it
 //! from a `users` row stays in `oxy-authn` (`authenticated_user_from_row`), and
 //! so does attaching it to a request (`oxy_authn::attach_user`).
 

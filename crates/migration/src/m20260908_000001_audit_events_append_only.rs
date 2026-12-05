@@ -11,7 +11,7 @@ use sea_orm_migration::prelude::*;
 /// One door stays open on purpose: the retention prune deletes rows past the
 /// window, so DELETE is permitted when the session has
 /// `SET LOCAL oxy.audit_prune = 'on'` — a transaction-scoped flag only
-/// `oxy_app_core::audit::prune_older_than` sets. That flag is a plain session
+/// `oxy_surface_core::audit::prune_older_than` sets. That flag is a plain session
 /// GUC any role can set, so the DELETE guard is *advisory* against an
 /// operator who has read this file; the S3 anchor is what makes a deletion
 /// evident. UPDATE and TRUNCATE are never permitted — TRUNCATE needs its own

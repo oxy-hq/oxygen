@@ -2,7 +2,7 @@
 //! of any plane opens a write to production
 //! (`internal-docs/2026-11-02-custom-app-branches-design.md` §5.2).
 
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use uuid::Uuid;
 
 use super::tests::is_write;

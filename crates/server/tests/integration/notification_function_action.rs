@@ -173,7 +173,7 @@ async fn person(db: &DatabaseConnection) -> (AuthenticatedUser, String) {
         .await
         .expect("query user")
         .expect("seeded");
-    let jwt = oxy_app_core::session::create_auth_token(
+    let jwt = oxy_surface_core::session::create_auth_token(
         &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
@@ -203,8 +203,8 @@ fn state() -> AppState {
         preagg_cache: None,
         preagg_renewal_threshold_secs: None,
         agentic_state: None,
-        semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
-        semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
+        semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
+        semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         monitoring: oxy_server::runtime_host::monitoring(),
@@ -232,7 +232,7 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
     );
     let response: Response = actions::run(
         State(
-            <oxy_app_core::sub_states::SemanticCaches as axum::extract::FromRef<_>>::from_ref(
+            <oxy_surface_core::sub_states::SemanticCaches as axum::extract::FromRef<_>>::from_ref(
                 &state(),
             ),
         ),
@@ -254,7 +254,7 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
             ),
         )
             as std::sync::Arc<
-                dyn oxy_app_core::function_seam::FunctionRuntime,
+                dyn oxy_surface_core::function_seam::FunctionRuntime,
             >)),
         AuthenticatedUserExtractor(user.clone()),
         Path((id, "ack".to_string())),
