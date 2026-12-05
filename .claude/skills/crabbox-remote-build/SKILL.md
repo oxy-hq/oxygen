@@ -172,6 +172,22 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 | `RJUST_DRY_RUN` | unset | `1` prints the sync and run commands and touches nothing |
 | `RJUST_WARM_SEED`, `RJUST_WARM_RECIPE`, `RJUST_WARM_SWEEP` | 1, `test-build`, 1 | `warm-seed` settings; the header of `rjust` explains them |
 
+## Several boxes for parallel changes
+
+One shared box builds 3 recipes at once; a fourth waits for a slot. When the user asks for several changes in parallel and for more than one box (or says to use the maximum), give each change its own box instead of queueing them on `<user>-shared`:
+
+```bash
+RJUST_SLUG=<user>-b2 scripts/crabbox/rjust unit oxy-authn   # from that change's worktree, every time
+RJUST_SLUG=<user>-b2 scripts/crabbox/rjust down             # when that change is done
+```
+
+- **How many.** Four boxes a person, the shared one included (`CRABBOX_MAX_BOXES_PER_PERSON`): `<user>-shared` plus `<user>-b2`, `-b3`, `-b4`. A fifth change builds on `<user>-shared` beside the first. Lease a box when a change has its first build to run, not ahead of it.
+- **One worktree, one slug.** Pass the same `RJUST_SLUG` on every call from that worktree (a subagent's brief names its slug). A call without it syncs the worktree to `<user>-shared` and builds it there from the seed again.
+- **Size.** `rjust` leases every box `large` (16 vCPU). Four of them are the account's whole on-demand vCPU quota (64 on 2026-12-04), so the next engineer's lease is refused while they run. Before the third and fourth, run `just crabbox-usage --boxes`; when others have boxes up, stay at two or three and queue the rest on the shared box.
+- **Life.** A box under another slug lives 4 hours, not the shared box's 12, and its first build in each worktree starts from the restored cache, as on any new box.
+- **Stop each one.** `RJUST_SLUG=<slug> scripts/crabbox/rjust down` for every slug you leased, as soon as its change is pushed; four boxes cost about $4 an hour. List what is still up with `just crabbox-usage --boxes` before you end the task, and tell the user which you left running and why.
+- Without that request, stay on the one shared box: it is the default, and extra boxes spend the user's budget.
+
 ## Crabbox's own commands
 
 Crabbox's generic `crabbox` skill and `crabbox init` assume a coordinator that creates the boxes and a box that can clone the repo. Neither holds here, and `crabbox init --force` would replace our `.crabbox.yaml`. This file replaces that skill.
