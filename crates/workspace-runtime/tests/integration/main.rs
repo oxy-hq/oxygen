@@ -84,6 +84,7 @@ mod airway_fleet_control;
 mod analytics_run_thread_access;
 mod analytics_start_failure_sse;
 mod audit_append_only;
+mod audit_prune;
 mod authz_loader_differential;
 mod compile_first;
 mod compile_from_git;

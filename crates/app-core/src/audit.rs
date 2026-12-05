@@ -32,6 +32,7 @@ pub mod anchor;
 mod call_sites_guard;
 mod canonical;
 mod event_dto;
+mod prune;
 mod search;
 mod token_events;
 
@@ -40,6 +41,10 @@ mod token_events;
 pub use crate::forwarded::client_ip;
 pub use actor::{PoolAuditSink, RequestActor, TOKEN_ID_KEY, TxnAuditSink, user_agent};
 pub use event_dto::AuditEventDto;
+pub use prune::{
+    AUDIT_RETENTION_DAYS, PRUNE_SETTING, prune_older_than, prune_older_than_in_batches,
+    spawn_audit_prune_loop,
+};
 pub use search::{AuditFilter, search_events};
 pub use token_events::{TOKEN_TARGET_TYPE, events_for_token, events_for_token_in_org};
 
@@ -383,37 +388,6 @@ pub async fn verify_chain(db: &DatabaseConnection, org_id: Uuid) -> Result<Chain
     })
 }
 
-/// How long the audit log is retained. It's write-heavy, so we keep a rolling
-/// window rather than growing unbounded; verification (above) is anchored so a
-/// prune doesn't report a false break.
-pub const AUDIT_RETENTION_DAYS: i64 = 30;
-
-/// Delete audit events older than `retain_days`, returning how many rows went. The
-/// chain stays verifiable over the retained window (see `verify_chain`). Idempotent
-/// and cheap to run often — it only ever touches rows past the cutoff.
-pub async fn prune_older_than(db: &DatabaseConnection, retain_days: i64) -> Result<u64, DbErr> {
-    let cutoff = (Utc::now() - chrono::Duration::days(retain_days)).fixed_offset();
-    // The table is append-only at the database (a `BEFORE UPDATE OR DELETE`
-    // trigger); DELETE is opened for this transaction alone by the flag the
-    // trigger checks. `SET LOCAL` dies with the transaction, so nothing else on
-    // the connection inherits it.
-    let txn = db.begin().await?;
-    if txn.get_database_backend() == DatabaseBackend::Postgres {
-        txn.execute_unprepared(&format!("SET LOCAL {PRUNE_SETTING} = 'on'"))
-            .await?;
-    }
-    let res = AuditEvents::delete_many()
-        .filter(audit_events::Column::CreatedAt.lt(cutoff))
-        .exec(&txn)
-        .await?;
-    txn.commit().await?;
-    Ok(res.rows_affected)
-}
-
-/// The transaction-scoped Postgres setting that lets the retention prune
-/// delete. Checked by the `audit_events_append_only` trigger.
-pub const PRUNE_SETTING: &str = "oxy.audit_prune";
-
 /// The current head of one chain: the row with the highest `seq` for an org.
 /// Rows recorded without an org are unchained (see the module doc) and are
 /// not heads; neither is a row without a hash.
@@ -461,36 +435,6 @@ pub async fn hash_at(
         .one(db)
         .await?
         .map(|m| m.hash))
-}
-
-/// Spawn a detached **daily** loop that prunes audit events past
-/// [`AUDIT_RETENTION_DAYS`]. The prune is idempotent, so running it on every replica
-/// is harmless; the daily cadence keeps the sweep negligible. Spawned alongside the
-/// other pure-DB maintenance loops, regardless of `--no-workers`.
-///
-/// `platform` is the platform database port each pass connects through (the
-/// host's `ProcessPlatformDb`, whose connect is the process pool; domain S2-d).
-pub fn spawn_audit_prune_loop(platform: crate::app_state::PlatformDatabase) {
-    tokio::spawn(async move {
-        let mut tick = tokio::time::interval(std::time::Duration::from_secs(24 * 60 * 60));
-        loop {
-            tick.tick().await;
-            match entity::platform_db::PlatformDb::connect(&*platform).await {
-                Ok(db) => match prune_older_than(&db, AUDIT_RETENTION_DAYS).await {
-                    Ok(n) if n > 0 => {
-                        tracing::info!(
-                            pruned = n,
-                            retain_days = AUDIT_RETENTION_DAYS,
-                            "audit prune"
-                        )
-                    }
-                    Ok(_) => {}
-                    Err(e) => tracing::warn!(error = %e, "audit prune failed"),
-                },
-                Err(e) => tracing::warn!(error = %e, "audit prune: DB connect failed; skipping"),
-            }
-        }
-    });
 }
 
 fn compute_hash(prev: Option<&str>, content: &str) -> String {
