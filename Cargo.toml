@@ -107,6 +107,10 @@ exclude = [
   "json-schemas",
   "semantics",
   "sdk",
+  # Throwaway measurement harnesses, each its own workspace. Excluded so what
+  # they depend on (a second JS engine, say) never enters the product
+  # dependency graph, reaches `workspace-hack`, or costs a CI test job a link.
+  "experiments",
 ]
 
 # The default build target is the binary crate (oxy-server), so `cargo build` /

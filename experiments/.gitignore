@@ -1,0 +1,4 @@
+# Each experiment is its own cargo workspace, so each gets its own `target/`.
+# The root .gitignore's rule is `/target` — anchored to the repo root — so it
+# does not reach these. Without this file, a built experiment stages ~1 GB.
+target/

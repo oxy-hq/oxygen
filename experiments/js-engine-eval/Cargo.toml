@@ -1,0 +1,47 @@
+[package]
+name = "js-engine-eval"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Head-to-head measurement of deno_core (V8) against rquickjs (QuickJS) on the six properties the Oxy Functions IsolateEngine seam requires. An experiment, excluded from the workspace."
+
+# Deliberately its own workspace: this is excluded from the root workspace
+# (`exclude = [..., "experiments"]`) so V8 and QuickJS never enter the product
+# dependency graph, nothing here reaches `workspace-hack`, and no CI test job
+# pays to link it.
+[workspace]
+
+[dependencies]
+# Pinned to what crates/api-custom-apps already uses, so the V8 column measures
+# the engine actually shipped rather than a different version of it.
+deno_core = "0.413"
+# QuickJS. `parallel` makes the interrupt handler `Send` (needed to stop a
+# script from another thread); `futures` brings AsyncRuntime/AsyncContext.
+# NOTE: `rust-alloc` is deliberately NOT enabled — `Runtime::set_memory_limit`
+# is a no-op under a custom allocator, and the memory cap is the whole point.
+# This is the feature LLRT itself enables, which is finding (1) in the writeup.
+rquickjs = { version = "0.15", default-features = false, features = [
+  "std",
+  "loader",
+  "parallel",
+  "futures",
+] }
+serde_json = "1"
+# `JsRuntime` requires an entered Tokio runtime: V8 posts delayed tasks (GC
+# among them) and deno_core aborts the process if there is no reactor to take
+# them. The shipped runtime satisfies this by building a Tokio runtime on every
+# isolate thread (`runtime/isolate_thread.rs`); the harness does the same.
+tokio = { version = "1", features = ["rt", "time"] }
+
+# The methodology problem this solves: V8 ships as a prebuilt optimized static
+# library, so it runs at full speed even in a debug Rust build, while QuickJS is
+# C compiled from source as part of this build. Comparing the two in a plain
+# debug profile would measure the C compiler's -O0, not the engine. These
+# overrides optimize both engines; the harness itself stays debug, which costs
+# nothing because all measured work happens inside the engines.
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
+[profile.dev.package.rquickjs-core]
+opt-level = 3
+[profile.dev.package.rquickjs]
+opt-level = 3

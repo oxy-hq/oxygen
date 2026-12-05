@@ -14,6 +14,37 @@
 //! second engine can be added beside it without touching the runtime around
 //! it.
 //!
+//! ## QuickJS was evaluated as that second engine, and rejected (2026-12-05)
+//!
+//! Read `internal-docs/2026-12-05-llrt-deno-core-evaluation.md` before
+//! proposing a third, and `experiments/js-engine-eval/` to re-run the numbers.
+//!
+//! `awslabs/llrt` was the prompt and is not a candidate at all: it is a Lambda
+//! runtime binary, published only as a stale `0.8.1-beta` with 74 lifetime
+//! downloads, and it builds `rquickjs` with `rust-alloc` — under which
+//! `set_memory_limit` is a no-op. That removes the per-isolate heap ceiling,
+//! which is the control the whole availability design rests on
+//! (`internal-docs/custom-app-isolate-limits.md`). It also installs no
+//! interrupt handler, so nothing could stop a running function.
+//!
+//! QuickJS itself, through `rquickjs` configured the way a multi-tenant server
+//! would configure it, does satisfy every requirement below — including the
+//! two that looked least likely. It contains a runaway allocation with an
+//! ordinary `out of memory` exception, with none of V8's "the callback must
+//! return a limit above the current one or the process aborts" footgun, and
+//! its interrupt cannot be lost to an optimised loop the way V8's can (which
+//! is why `--no-turboshaft-loop-unrolling` is set in `deno::v8_platform`).
+//!
+//! It was still rejected, on measurement (best of 7 interleaved repeats):
+//! 1.75× faster to create and ~6× less memory per isolate, against **40×
+//! slower** on pure JS calls and 6.3× on a base64 + JSON pass. The two
+//! wins are in dimensions that do not bind — peak observed concurrency is 5
+//! isolates against a ceiling of 64, and `warm_pool` already moved creation
+//! off the request path — while the loss lands on the decision engine, which
+//! runs 2M `decide()` calls inside one isolate under a wall-clock cap
+//! (`runtime/tests/decide_throughput.rs`). Revisit if per-isolate memory ever
+//! becomes the binding fleet constraint *and* that hot loop leaves JS.
+//!
 //! ## What an engine must preserve
 //!
 //! - **Op names and the `Deno.core.ops` surface.** `BOOTSTRAP_JS` and the
