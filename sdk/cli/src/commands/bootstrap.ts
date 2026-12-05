@@ -55,7 +55,7 @@ import { CliError, ExitCode, refusal } from "../util/errors.js";
 import { provisionPath } from "./airhouse.js";
 import { call, confirm, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
 
-/** `POST /api/admin/orgs` — `AdminCreateOrgResponse` in `crates/api-tenancy`. */
+/** `POST /api/admin/orgs` — `AdminCreateOrgResponse` in `crates/tenancy/api`. */
 interface CreatedOrg {
   org?: { id?: string; slug?: string; name?: string };
   owner_status?: string;

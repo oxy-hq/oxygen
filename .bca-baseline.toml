@@ -5553,43 +5553,43 @@ metric = "abc"
 value = 48.72371086031933
 
 [[entry]]
-path = "crates/api-operating-graph/src/locations.rs"
+path = "crates/tenancy/api-operating-graph/src/locations.rs"
 qualified = "set_external_id"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-operating-graph/src/work/handlers.rs"
+path = "crates/tenancy/api-operating-graph/src/work/handlers.rs"
 qualified = "create"
 metric = "abc"
 value = 56.57738063926254
 
 [[entry]]
-path = "crates/api-operating-graph/src/work/handlers.rs"
+path = "crates/tenancy/api-operating-graph/src/work/handlers.rs"
 qualified = "create_location"
 metric = "abc"
 value = 47.24404724407086
 
 [[entry]]
-path = "crates/api-operating-graph/src/work/handlers.rs"
+path = "crates/tenancy/api-operating-graph/src/work/handlers.rs"
 qualified = "hydrate_all"
 metric = "abc"
 value = 45.79301256742124
 
 [[entry]]
-path = "crates/api-operating-graph/src/work/handlers.rs"
+path = "crates/tenancy/api-operating-graph/src/work/handlers.rs"
 qualified = "list"
 metric = "abc"
 value = 48.176757881783615
 
 [[entry]]
-path = "crates/api-operating-graph/src/work/handlers.rs"
+path = "crates/tenancy/api-operating-graph/src/work/handlers.rs"
 qualified = "update"
 metric = "abc"
 value = 58.01723881744115
 
 [[entry]]
-path = "crates/api-operating-graph/src/work/handlers.rs"
+path = "crates/tenancy/api-operating-graph/src/work/handlers.rs"
 qualified = "update"
 metric = "cognitive"
 value = 16.0
@@ -5601,19 +5601,19 @@ metric = "abc"
 value = 46.238512086787566
 
 [[entry]]
-path = "crates/api-operating-graph/tests/integration/operating_graph_fixture.rs"
+path = "crates/tenancy/api-operating-graph/tests/integration/operating_graph_fixture.rs"
 qualified = "seed"
 metric = "abc"
 value = 41.19465984809196
 
 [[entry]]
-path = "crates/api-operating-graph/tests/integration/operating_graph.rs"
+path = "crates/tenancy/api-operating-graph/tests/integration/operating_graph.rs"
 qualified = "the_tenants_own_id_is_patchable_and_one_per_org"
 metric = "abc"
 value = 41.23105625617661
 
 [[entry]]
-path = "crates/api-operating-graph/tests/integration/work_item_gates.rs"
+path = "crates/tenancy/api-operating-graph/tests/integration/work_item_gates.rs"
 qualified = "seed_org"
 metric = "abc"
 value = 53.23532661682466
@@ -5883,283 +5883,283 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/org_subdomains.rs"
+path = "crates/tenancy/api/src/admin/org_subdomains.rs"
 qualified = "set_subdomain"
 metric = "abc"
 value = 52.1344415909483
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/orgs.rs"
+path = "crates/tenancy/api/src/admin/orgs.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 976.0
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/orgs.rs"
+path = "crates/tenancy/api/src/admin/orgs.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1240.0
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/orgs.rs"
+path = "crates/tenancy/api/src/admin/orgs.rs"
 qualified = "create_org"
 metric = "abc"
 value = 115.6676272774712
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/orgs.rs"
+path = "crates/tenancy/api/src/admin/orgs.rs"
 qualified = "list_orgs_meta"
 metric = "abc"
 value = 67.21606950722423
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/orgs.rs"
+path = "crates/tenancy/api/src/admin/orgs.rs"
 qualified = "rename_org"
 metric = "abc"
 value = 56.18718715152058
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/orgs.rs"
+path = "crates/tenancy/api/src/admin/orgs.rs"
 qualified = "transfer_ownership"
 metric = "abc"
 value = 62.20128616033595
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/partners/detail.rs"
+path = "crates/tenancy/api/src/admin/partners/detail.rs"
 qualified = "load_detail"
 metric = "abc"
 value = 90.1443287178955
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/partners/grant.rs"
+path = "crates/tenancy/api/src/admin/partners/grant.rs"
 qualified = "grant_partnership"
 metric = "abc"
 value = 144.69968901141425
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/partners/membership.rs"
+path = "crates/tenancy/api/src/admin/partners/membership.rs"
 qualified = "attach_org"
 metric = "abc"
 value = 62.465990746965666
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/partners/mod.rs"
+path = "crates/tenancy/api/src/admin/partners/mod.rs"
 qualified = "set_capabilities"
 metric = "abc"
 value = 62.465990746965666
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/partners/people.rs"
+path = "crates/tenancy/api/src/admin/partners/people.rs"
 qualified = "grant_access"
 metric = "abc"
 value = 60.241181927316134
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/partners/people.rs"
+path = "crates/tenancy/api/src/admin/partners/people.rs"
 qualified = "revoke_access"
 metric = "abc"
 value = 44.19275958796871
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/workspaces.rs"
+path = "crates/tenancy/api/src/admin/workspaces.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 640.0
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/workspaces.rs"
+path = "crates/tenancy/api/src/admin/workspaces.rs"
 qualified = "grant_factory_access"
 metric = "abc"
 value = 57.63679380395825
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/workspaces.rs"
+path = "crates/tenancy/api/src/admin/workspaces.rs"
 qualified = "list_factory_access"
 metric = "abc"
 value = 59.53990258641679
 
 [[entry]]
-path = "crates/api-tenancy/src/admin/workspaces.rs"
+path = "crates/tenancy/api/src/admin/workspaces.rs"
 qualified = "list_workspaces"
 metric = "abc"
 value = 59.90826320300064
 
 [[entry]]
-path = "crates/api-tenancy/src/onboarding/airhouse.rs"
+path = "crates/tenancy/api/src/onboarding/airhouse.rs"
 qualified = "upload_into_airhouse"
 metric = "abc"
 value = 57.39337940912697
 
 [[entry]]
-path = "crates/api-tenancy/src/onboarding/airhouse.rs"
+path = "crates/tenancy/api/src/onboarding/airhouse.rs"
 qualified = "upload_into_airhouse"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-tenancy/src/onboarding/handlers.rs"
+path = "crates/tenancy/api/src/onboarding/handlers.rs"
 qualified = "setup_github"
 metric = "abc"
 value = 44.19275958796871
 
 [[entry]]
-path = "crates/api-tenancy/src/onboarding/handlers.rs"
+path = "crates/tenancy/api/src/onboarding/handlers.rs"
 qualified = "upload_warehouse_files"
 metric = "abc"
 value = 82.34682750416071
 
 [[entry]]
-path = "crates/api-tenancy/src/onboarding/handlers.rs"
+path = "crates/tenancy/api/src/onboarding/handlers.rs"
 qualified = "upload_warehouse_files"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/api-tenancy/src/onboarding/ops.rs"
+path = "crates/tenancy/api/src/onboarding/ops.rs"
 qualified = "collect_warehouse_vars"
 metric = "abc"
 value = 55.62373594069352
 
 [[entry]]
-path = "crates/api-tenancy/src/onboarding/ops.rs"
+path = "crates/tenancy/api/src/onboarding/ops.rs"
 qualified = "register_project"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/invitation_handlers.rs"
+path = "crates/tenancy/api/src/organizations/invitation_handlers.rs"
 qualified = "accept_invitation"
 metric = "abc"
 value = 71.11258679024411
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/invitation_handlers.rs"
+path = "crates/tenancy/api/src/organizations/invitation_handlers.rs"
 qualified = "create_bulk_invitations"
 metric = "abc"
 value = 100.24470060806208
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/invitation_handlers.rs"
+path = "crates/tenancy/api/src/organizations/invitation_handlers.rs"
 qualified = "create_bulk_invitations"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/invitation_handlers.rs"
+path = "crates/tenancy/api/src/organizations/invitation_handlers.rs"
 qualified = "create_invitation"
 metric = "abc"
 value = 94.0744386111339
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/invitation_handlers.rs"
+path = "crates/tenancy/api/src/organizations/invitation_handlers.rs"
 qualified = "list_my_invitations"
 metric = "abc"
 value = 55.937465083787984
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/member_handlers.rs"
+path = "crates/tenancy/api/src/organizations/member_handlers.rs"
 qualified = "remove_member"
 metric = "abc"
 value = 83.03011501858829
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/member_handlers.rs"
+path = "crates/tenancy/api/src/organizations/member_handlers.rs"
 qualified = "update_member_role"
 metric = "abc"
 value = 86.13361713059541
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/ops.rs"
+path = "crates/tenancy/api/src/organizations/ops.rs"
 qualified = "send_invitation_email"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-tenancy/src/organizations/org_handlers.rs"
+path = "crates/tenancy/api/src/organizations/org_handlers.rs"
 qualified = "list_orgs"
 metric = "abc"
 value = 51.90375708944392
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/mod.rs"
+path = "crates/tenancy/api/src/partner_console/mod.rs"
 qualified = "scoped_routes"
 metric = "abc"
 value = 50.0
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/orgs.rs"
+path = "crates/tenancy/api/src/partner_console/orgs.rs"
 qualified = "create_org"
 metric = "abc"
 value = 128.7672318565558
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/orgs.rs"
+path = "crates/tenancy/api/src/partner_console/orgs.rs"
 qualified = "update_org"
 metric = "abc"
 value = 63.0
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/people.rs"
+path = "crates/tenancy/api/src/partner_console/people.rs"
 qualified = "grant_access"
 metric = "abc"
 value = 58.31809324729333
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/people.rs"
+path = "crates/tenancy/api/src/partner_console/people.rs"
 qualified = "list_people"
 metric = "abc"
 value = 44.73253849269008
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/people.rs"
+path = "crates/tenancy/api/src/partner_console/people.rs"
 qualified = "revoke_access"
 metric = "abc"
 value = 49.26459174701441
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/publish_tokens.rs"
+path = "crates/tenancy/api/src/partner_console/publish_tokens.rs"
 qualified = "create_token"
 metric = "abc"
 value = 55.58776843874919
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/publish_tokens.rs"
+path = "crates/tenancy/api/src/partner_console/publish_tokens.rs"
 qualified = "revoke_token"
 metric = "abc"
 value = 42.43819034784589
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/write.rs"
+path = "crates/tenancy/api/src/partner_console/write.rs"
 qualified = "invite_member"
 metric = "abc"
 value = 93.73366524360391
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/write.rs"
+path = "crates/tenancy/api/src/partner_console/write.rs"
 qualified = "remove_member"
 metric = "abc"
 value = 42.118879377305376
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_console/write.rs"
+path = "crates/tenancy/api/src/partner_console/write.rs"
 qualified = "update_member_role"
 metric = "abc"
 value = 52.62128846769148
 
 [[entry]]
-path = "crates/api-tenancy/src/partner_publish_consent.rs"
+path = "crates/tenancy/api/src/partner_publish_consent.rs"
 qualified = "set_consent"
 metric = "abc"
 value = 48.53864439804639
 
 [[entry]]
-path = "crates/api-tenancy/src/workspace_provisioning.rs"
+path = "crates/tenancy/api/src/workspace_provisioning.rs"
 qualified = "register_workspace"
 metric = "abc"
 value = 54.47935388750494
 
 [[entry]]
-path = "crates/api-tenancy/src/workspace_provisioning/adopt.rs"
+path = "crates/tenancy/api/src/workspace_provisioning/adopt.rs"
 qualified = "claim"
 metric = "abc"
 value = 50.52722038663912
@@ -6333,43 +6333,43 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspaces/src/workspace_members.rs"
+path = "crates/tenancy/api-workspaces/src/workspace_members.rs"
 qualified = "set_workspace_role_override"
 metric = "abc"
 value = 59.447455790807396
 
 [[entry]]
-path = "crates/api-workspaces/src/workspaces/handlers.rs"
+path = "crates/tenancy/api-workspaces/src/workspaces/handlers.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 606.0
 
 [[entry]]
-path = "crates/api-workspaces/src/workspaces/handlers.rs"
+path = "crates/tenancy/api-workspaces/src/workspaces/handlers.rs"
 qualified = "build_workspace_details_response"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-workspaces/src/workspaces/handlers.rs"
+path = "crates/tenancy/api-workspaces/src/workspaces/handlers.rs"
 qualified = "get_workspace_meta"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspaces/src/workspaces/handlers.rs"
+path = "crates/tenancy/api-workspaces/src/workspaces/handlers.rs"
 qualified = "rename_workspace"
 metric = "abc"
 value = 52.028838157314254
 
 [[entry]]
-path = "crates/api-workspaces/src/workspaces/ops.rs"
+path = "crates/tenancy/api-workspaces/src/workspaces/ops.rs"
 qualified = "no_git_response"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-workspaces/tests/integration/workspace_list.rs"
+path = "crates/tenancy/api-workspaces/tests/integration/workspace_list.rs"
 qualified = "the_workspace_list_never_offers_the_local_mode_nil_workspace"
 metric = "abc"
 value = 53.9351462406472
@@ -9975,13 +9975,13 @@ metric = "abc"
 value = 47.10626285325551
 
 [[entry]]
-path = "crates/tenancy/src/org_teams/service.rs"
+path = "crates/tenancy/core/src/org_teams/service.rs"
 qualified = "replace_grants"
 metric = "abc"
 value = 44.090815370097204
 
 [[entry]]
-path = "crates/tenancy/src/org_teams/service.rs"
+path = "crates/tenancy/core/src/org_teams/service.rs"
 qualified = "validate_grantees_belong_to_org"
 metric = "abc"
 value = 52.478567053607705

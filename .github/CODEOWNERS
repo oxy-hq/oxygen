@@ -77,7 +77,7 @@ crates/airhouse/                                   @luong-komorebi @hotay
 crates/sql-rules/                                  @luong-komorebi @hotay
 # The `/airhouse/me/*` and `/oltp/me/*` routes, out of crates/airhouse/src/api
 # and crates/oltp/src/api, and the staff console's Airhouse and OLTP sections
-# with the handlers they fence, out of crates/api-tenancy/src/admin (crate-depth
+# with the handlers they fence, out of crates/tenancy/api/src/admin (crate-depth
 # B2).
 crates/api-data-plane/                             @luong-komorebi @hotay
 internal-docs/airhouse-integration.md              @luong-komorebi @hotay
@@ -155,7 +155,7 @@ crates/identity/api-frontline/                              @luong-komorebi @NTt
 crates/route-catalog/                              @luong-komorebi @NTtanh
 # Since 2026-11-14 the assignment graph's routes (locations, positions,
 # assignments, work items) are their own crate, `oxy-api-operating-graph`.
-crates/api-operating-graph/                        @luong-komorebi @NTtanh
+crates/tenancy/api-operating-graph/                        @luong-komorebi @NTtanh
 # Org chat moved into `oxy-api-threads` (2026-11-16), owners unchanged.
 crates/api-threads/src/chat/                       @luong-komorebi @NTtanh
 # The queued chat run's and memory merge's executors, up from
@@ -235,8 +235,8 @@ crates/workspace-runtime/                          @luong-komorebi @NTtanh
 # The shared request extractors over what the workspace middleware leaves on a
 # request, out of workspace-runtime's `request` in domain S3 (decision B).
 crates/workspace-request/                          @luong-komorebi @NTtanh
-crates/tenancy/                                    @luong-komorebi @NTtanh
-crates/identity/core/                                   @luong-komorebi @hotay
+crates/tenancy/core/                                    @luong-komorebi @NTtanh
+crates/identity/core/                                 @luong-komorebi @hotay
 internal-docs/multi-instance-fleet.md              @luong-komorebi @NTtanh
 internal-docs/compile-boundary.md                  @luong-komorebi @NTtanh
 internal-docs/architecture-review-checklist.md     @luong-komorebi @NTtanh
@@ -265,7 +265,7 @@ crates/platform/                                   @luong-komorebi @hotay
 internal-docs/platform-metrics.md                  @luong-komorebi @hotay
 
 # Partner distribution platform
-crates/api-tenancy/                                @luong-komorebi @NTtanh
+crates/tenancy/api/                                @luong-komorebi @NTtanh
 web-app/src/pages/partners/                        @luong-komorebi @NTtanh
 internal-docs/partner-platform.md                  @luong-komorebi @NTtanh
 
@@ -445,7 +445,7 @@ crates/api-automations/                            @hotay @luong-komorebi
 # is unowned like `crates/core`, which it came out of.
 crates/agentic/llm/                                @hotay @luong-komorebi
 crates/config/src/llm/                             @hotay @luong-komorebi
-crates/api-tenancy/src/llm_key_validation.rs       @hotay @luong-komorebi
+crates/tenancy/api/src/llm_key_validation.rs       @hotay @luong-komorebi
 
 # (crates/platform/ and crates/server-authz/ both moved to Luong's section —
 # Tay extracted or seeded them, the work in them since is Luong's.)
@@ -458,7 +458,7 @@ crates/api-tenancy/src/llm_key_validation.rs       @hotay @luong-komorebi
 # (The apps-first web shell moved to Luong's section 2026-11-02 — see there.)
 
 # Workspace onboarding (feature owner; files also churned by high-volume committers)
-crates/api-tenancy/src/onboarding/                 @nresh @luong-komorebi
+crates/tenancy/api/src/onboarding/                 @nresh @luong-komorebi
 web-app/src/pages/onboarding/                      @nresh @luong-komorebi
 
 # Agentic browser test suite + skill
@@ -478,8 +478,8 @@ internal-docs/site-scout.md                        @nresh @hotay
 
 
 # Multi-tenancy / multi-org foundation. Moved into oxy-api-tenancy 2026-10-03
-# (#3460) — kept here, below the crates/api-tenancy/ rule, so this override wins.
-crates/api-tenancy/src/organizations/              @NTtanh @luong-komorebi
+# (#3460) — kept here, below the crates/tenancy/api/ rule, so this override wins.
+crates/tenancy/api/src/organizations/              @NTtanh @luong-komorebi
 
 # Secrets management
 # The workspace's project secrets moved out of oxy-app on 2026-11-15 (was
@@ -532,7 +532,7 @@ web-app/src/pages/automation/                      @luong-komorebi @NTtanh
 # Workspaces API (Luong = fleet materialization; Mars = multi-tenancy). Its own
 # crate, `oxy-api-workspaces`, since 2026-11-16 (was crates/app/src/server/api/
 # workspaces/), owners unchanged.
-crates/api-workspaces/                             @luong-komorebi @NTtanh
+crates/tenancy/api-workspaces/                             @luong-komorebi @NTtanh
 # TypeScript SDK (Luong = bulk/releases; Mars = @oxy-hq/sdk/shell)
 sdk/typescript/                                    @luong-komorebi @NTtanh
 sdk/vite-plugin/                                   @luong-komorebi @NTtanh

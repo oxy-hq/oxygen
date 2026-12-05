@@ -281,11 +281,11 @@ fn source_files() -> Vec<(String, String)> {
     );
     let slack = crate::guards_root().join("../api-slack/src");
     walk(&slack, &slack, "../api-slack/src/", &mut out);
-    let operating_graph = crate::guards_root().join("../api-operating-graph/src");
+    let operating_graph = crate::guards_root().join("../tenancy/api-operating-graph/src");
     walk(
         &operating_graph,
         &operating_graph,
-        "../api-operating-graph/src/",
+        "../tenancy/api-operating-graph/src/",
         &mut out,
     );
     // `oxy-api-previews` (2026-11-14): the previews' upper half.
@@ -331,8 +331,8 @@ fn source_files() -> Vec<(String, String)> {
     // `oxy-api-tenancy`: the org subdomain's status, the logo and the consent
     // switch moved there from `src/server/api` on 2026-11-16. The whole
     // crate, since none of it names `compiled_reader`.
-    let tenancy = crate::guards_root().join("../api-tenancy/src");
-    walk(&tenancy, &tenancy, "../api-tenancy/src/", &mut out);
+    let tenancy = crate::guards_root().join("../tenancy/api/src");
+    walk(&tenancy, &tenancy, "../tenancy/api/src/", &mut out);
     // `oxy-server`, the whole crate: the health probes and route discovery
     // (`core_routes`) moved UP there from `src/server/api` on 2026-11-16, and
     // the run drivers and the periodic tick (`drivers`) from `src/server/router`
@@ -350,8 +350,13 @@ fn source_files() -> Vec<(String, String)> {
     walk(&threads, &threads, "../api-threads/src/", &mut out);
     // `oxy-api-workspaces`: the workspaces surface moved there from
     // `src/server/api` on 2026-11-16. The whole crate.
-    let workspaces = crate::guards_root().join("../api-workspaces/src");
-    walk(&workspaces, &workspaces, "../api-workspaces/src/", &mut out);
+    let workspaces = crate::guards_root().join("../tenancy/api-workspaces/src");
+    walk(
+        &workspaces,
+        &workspaces,
+        "../tenancy/api-workspaces/src/",
+        &mut out,
+    );
     // `oxy-api-semantic`: the semantic surface moved there from
     // `src/server/api` on 2026-11-16. The whole crate.
     let semantic = crate::guards_root().join("../api-semantic/src");

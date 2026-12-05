@@ -73,7 +73,7 @@ const ALLOWED: &[Allowed] = &[
     fixture("../api-previews/tests/integration/previews_from_git/fixture.rs"),
     fixture("../api-previews/tests/integration/workspace_previews_lifecycle.rs"),
     fixture("../api-previews/tests/integration/workspace_previews_serving.rs"),
-    fixture("../api-tenancy/tests/integration/onboarding_write_guards.rs"),
+    fixture("../tenancy/api/tests/integration/onboarding_write_guards.rs"),
     fixture("../api-threads/tests/integration/queued_chat_run.rs"),
     // `RefuseSandboxAgent`'s tests: app-core reads the user and the marker
     // itself and never reaches an `oxy-access` read.

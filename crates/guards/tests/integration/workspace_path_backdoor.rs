@@ -38,7 +38,7 @@ const ALLOWED: &[(&str, &str)] = &[
          (`oxy-api-world-model`'s since 2026-11-15, was `src/server/api/webhooks/toast.rs`)",
     ),
     (
-        "../api-workspaces/src/workspaces/ops.rs",
+        "../tenancy/api-workspaces/src/workspaces/ops.rs",
         "workspace registration: computes the path before the workspace exists \
          (`oxy-api-workspaces`' since 2026-11-16, was `src/server/api/workspaces/ops.rs`)",
     ),
@@ -153,7 +153,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         manifest.join("../api-documents/src"),
         manifest.join("../api-airway/src"),
         manifest.join("../api-slack/src"),
-        manifest.join("../api-operating-graph/src"),
+        manifest.join("../tenancy/api-operating-graph/src"),
         manifest.join("../api-world-model/src"),
         manifest.join("../world-model/src"),
         // The previews' upper half, `oxy-api-previews` since 2026-11-14.
@@ -192,7 +192,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // The conversation surface, `oxy-api-threads` since 2026-11-16.
         manifest.join("../api-threads/src"),
         // The workspaces surface, `oxy-api-workspaces` since 2026-11-16.
-        manifest.join("../api-workspaces/src"),
+        manifest.join("../tenancy/api-workspaces/src"),
         // The semantic surface, `oxy-api-semantic` since 2026-11-16.
         manifest.join("../api-semantic/src"),
         // The usage report's domain half, `oxy-usage-report` since 2026-11-20
@@ -266,9 +266,9 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
     // (the org subdomain's status, the logo, the consent switch), by name: the
     // rest of that crate provisions and clones working copies on purpose.
     for rel in [
-        "../api-tenancy/src/org_subdomain.rs",
-        "../api-tenancy/src/workspace_logo.rs",
-        "../api-tenancy/src/partner_publish_consent.rs",
+        "../tenancy/api/src/org_subdomain.rs",
+        "../tenancy/api/src/workspace_logo.rs",
+        "../tenancy/api/src/partner_publish_consent.rs",
     ] {
         let src = std::fs::read_to_string(manifest.join(rel))
             .unwrap_or_else(|e| panic!("{rel} moved, and this guard lost it: {e}"));

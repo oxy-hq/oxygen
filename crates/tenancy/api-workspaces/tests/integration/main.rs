@@ -15,7 +15,7 @@
 // `routing` group, 2026-11-16.)
 #![recursion_limit = "256"]
 
-#[path = "../../../test-utils/harness/mod.rs"]
+#[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
 
 // Rehomed from `oxy-app`'s `routing` group (`fleet_canary`) with the `/meta`
@@ -29,7 +29,7 @@ mod workspace_details_fields;
 // `list_workspaces` (2026-11-16) and seeded by direct rows. Its own database.
 mod workspace_list;
 
-#[path = "../../../server/src/workspace_ports.rs"]
+#[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;

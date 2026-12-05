@@ -88,12 +88,12 @@ const INVALIDATOR: &str = "invalidate_app_resolution_cache";
 /// Files that write one of the rows but cannot invalidate the cache, and why.
 const ALLOWED: &[(&str, &str)] = &[
     (
-        "api-tenancy/src/org_logo.rs",
+        "tenancy/api/src/org_logo.rs",
         "writes only `logo` / `logo_content_type` / `updated_at` — no slug, no \
          deletion, and no field the serve path reads from the cached row",
     ),
     (
-        "api-tenancy/src/partner_console/orgs.rs",
+        "tenancy/api/src/partner_console/orgs.rs",
         "creates orgs (a miss is never cached, so a new org needs no \
          invalidation) and renames only the display `name`, never the slug",
     ),
@@ -137,8 +137,8 @@ const ALLOWED: &[(&str, &str)] = &[
 /// rather than disappearing. The writer's signature makes the callback
 /// mandatory, so a caller cannot skip it by omission either.
 const DELEGATED: &[(&str, &str, &str)] = &[(
-    "tenancy/src/org_teams/service.rs",
-    "api-tenancy/src/org_teams/write_access.rs",
+    "tenancy/core/src/org_teams/service.rs",
+    "tenancy/api/src/org_teams/write_access.rs",
     "`write_access` updates `apps.visibility` and runs a caller-supplied \
      `on_committed`; `oxy-api-tenancy`'s 4-arg wrapper (`org_teams::write_access`, \
      was `oxy_custom_apps::app_access`), which both its doors call, passes \

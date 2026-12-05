@@ -408,8 +408,8 @@ fn scope_fence(body: &str) -> Option<usize> {
 }
 
 const DELEGATES: &[&str] = &[
-    "crates/api-tenancy/src/org_logo.rs",
-    "crates/api-tenancy/src/admin/workspace_transfer.rs",
+    "crates/tenancy/api/src/org_logo.rs",
+    "crates/tenancy/api/src/admin/workspace_transfer.rs",
 ];
 
 /// Every org-scoped route on the admin surface must resolve to a fenced handler.
@@ -469,11 +469,11 @@ fn every_org_scoped_route_resolves_to_a_fenced_handler() {
     // out-of-scope `{org_id}` / `{workspace_id}` on every staff route before any
     // handler runs (`the_staff_surface_fences_path_ids_at_the_gate`).
     let extracted_sections = [
-        "crates/api-tenancy/src/admin/orgs.rs",
-        "crates/api-tenancy/src/admin/workspaces.rs",
+        "crates/tenancy/api/src/admin/orgs.rs",
+        "crates/tenancy/api/src/admin/workspaces.rs",
         // An org's subdomain toggle (admin split, PR 1): the `/orgs/{org_id}`
         // write this test's header names, not swept again until now.
-        "crates/api-tenancy/src/admin/org_subdomains.rs",
+        "crates/tenancy/api/src/admin/org_subdomains.rs",
         // Admin → Metrics' per-org LLM cost (admin split, PR 1).
         "crates/api-observability/src/admin/metrics.rs",
         // The data-plane provisioning shims (admin split, PR 4). While they sat
@@ -639,7 +639,7 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
         (
             // The most destructive verbs on the console. `delete_org` had no lookup at
             // all — it went straight to `delete_by_id`.
-            "crates/api-tenancy/src/admin/orgs.rs",
+            "crates/tenancy/api/src/admin/orgs.rs",
             &[
                 "delete_org",
                 "rename_org",
@@ -648,7 +648,7 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
             ],
         ),
         (
-            "crates/api-tenancy/src/admin/workspaces.rs",
+            "crates/tenancy/api/src/admin/workspaces.rs",
             &[
                 "delete_workspace",
                 "update_workspace",
@@ -656,7 +656,7 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
             ],
         ),
         (
-            "crates/api-tenancy/src/admin/workspace_transfer.rs",
+            "crates/tenancy/api/src/admin/workspace_transfer.rs",
             &["transfer_org"],
         ),
         (

@@ -5,17 +5,17 @@ members = [
   "crates/api-admin",
   "crates/api-billing",
   "crates/api-github",
-  "crates/api-tenancy",
+  "crates/tenancy/api",
   "crates/api-documents",
   "crates/identity/api-frontline",
   "crates/api-cameras",
   "crates/identity/api",
-  "crates/api-operating-graph",
+  "crates/tenancy/api-operating-graph",
   "crates/api-custom-apps",
   "crates/api-custom-apps-agent",
   "crates/api-custom-apps-build-checks",
   "crates/route-catalog",
-  "crates/tenancy",
+  "crates/tenancy/core",
   "crates/identity/core",
   "crates/usage-report",
   "crates/preagg",
@@ -39,7 +39,7 @@ members = [
   "crates/api-previews",
   "crates/api-workspace-health",
   "crates/api-threads",
-  "crates/api-workspaces",
+  "crates/tenancy/api-workspaces",
   "crates/api-semantic",
   "crates/api-eval",
   "crates/api-data-plane",
@@ -136,7 +136,7 @@ oxy-surface-core = { path = "crates/app-core" }
 oxy-decision-wire = { path = "crates/decision-wire" }
 oxy-notifications = { path = "crates/notifications" }
 oxy-host-dispatch = { path = "crates/host-dispatch" }
-oxy-tenancy = { path = "crates/tenancy" }
+oxy-tenancy = { path = "crates/tenancy/core" }
 oxy-identity = { path = "crates/identity/core" }
 oxy-usage-report = { path = "crates/usage-report" }
 oxy-preagg = { path = "crates/preagg" }

@@ -172,7 +172,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // The `/airhouse/me/*` and `/oltp/me/*` routers themselves, merged
         // undeclared at the root of both trees; they left `../airhouse/src/api`
         // and `../oltp/src/api` for their own crate in crate-depth B2, and the
-        // staff OLTP and Airhouse sections followed from `../api-tenancy/src/
+        // staff OLTP and Airhouse sections followed from `../tenancy/api/src/
         // admin`. The client above stays scanned: the handlers call it.
         "../api-data-plane/src",
         // Declared FleetOk wholesale by the `/admin` wildcard in global.rs, so a
@@ -188,27 +188,27 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // like that fails loudly instead of silently covering nothing. Merged
         // at the root with no prefix; the one route that needs the ide is in
         // its `route_roles()`, and exempted by `DECLARED_ACCESSES`.
-        "../api-tenancy/src/partner_console",
+        "../tenancy/api/src/partner_console",
         // The rest of tenancy, moved out of `oxy-app`'s `build_global_routes`.
         // There the routes were `route_fleet`, whose state type refused a
         // working-copy extractor at compile time; as plain axum routes merged
         // through the seam they lost that gate, so this scan is what is left.
         // All FleetOk except `POST /admin/orgs`, exempted above.
-        "../api-tenancy/src/organizations",
-        "../api-tenancy/src/org_teams",
-        "../api-tenancy/src/admin",
+        "../tenancy/api/src/organizations",
+        "../tenancy/api/src/org_teams",
+        "../tenancy/api/src/admin",
         // One file, not a directory: `PUT/DELETE /orgs/{org_id}/logo`. Logo
         // bytes live in Postgres; this is the only guard left on that.
-        "../api-tenancy/src/org_logo.rs",
+        "../tenancy/api/src/org_logo.rs",
         // Three files that left `oxy-app` on 2026-11-16, where their routes
         // were `route_fleet` (a `FleetState` handler type refused a
         // working-copy extractor): the consent switch, the org subdomain's
         // status and the logo. Declared FleetOk by hand now in
         // `oxy_api_tenancy::{route_roles, workspace_route_roles}`; each reads
         // or writes Postgres rows only.
-        "../api-tenancy/src/partner_publish_consent.rs",
-        "../api-tenancy/src/org_subdomain.rs",
-        "../api-tenancy/src/workspace_logo.rs",
+        "../tenancy/api/src/partner_publish_consent.rs",
+        "../tenancy/api/src/org_subdomain.rs",
+        "../tenancy/api/src/workspace_logo.rs",
         // Extracted from `src/server/api/documents`, merged at the root the same
         // way. Postgres + presigned S3 everywhere; `POST /documents/ask` resolves
         // an agent config out of the working copy (through the project context,
@@ -223,7 +223,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // The operating graph and work items, moved out of `build_global_routes`
         // (2026-11-14) where all nine paths were `route_fleet`. Declared FleetOk
         // by hand in its `route_roles()`; this scan is the type gate that is left.
-        "../api-operating-graph/src",
+        "../tenancy/api-operating-graph/src",
         // The custom-app serving half: `/customer-apps/{*path}` and the health, logs
         // and client-error reads. Declared FleetOk in `public_route_roles` /
         // `serve_dispatch_roles`; the bundle and its maps come from the build store
@@ -364,9 +364,9 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // workspace details (`workspaces/`) resolve the working copy where the
         // serving process owns one (local mode's details, a delete's files),
         // which `workspace_path_backdoor` lists.
-        "../api-workspaces/src/workspace_members.rs",
-        "../api-workspaces/src/workspace_oxy_access.rs",
-        "../api-workspaces/src/apps.rs",
+        "../tenancy/api-workspaces/src/workspace_members.rs",
+        "../tenancy/api-workspaces/src/workspace_oxy_access.rs",
+        "../tenancy/api-workspaces/src/apps.rs",
         // The semantic surface, out of `oxy-app` on 2026-11-16, where all
         // thirteen routes were `route_fleet` (a `FleetState` handler type
         // refused a working-copy extractor). Declared FleetOk by hand now in

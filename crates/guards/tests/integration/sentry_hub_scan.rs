@@ -573,9 +573,9 @@ fn server_sources() -> Vec<(String, String)> {
     // inside the walk above). Not on the data plane; walked so a gate call
     // added there is seen. The three files, not the crate: the rest of it
     // never was.
-    files.push(crate_root.join("../api-tenancy/src/org_subdomain.rs"));
-    files.push(crate_root.join("../api-tenancy/src/workspace_logo.rs"));
-    files.push(crate_root.join("../api-tenancy/src/partner_publish_consent.rs"));
+    files.push(crate_root.join("../tenancy/api/src/org_subdomain.rs"));
+    files.push(crate_root.join("../tenancy/api/src/workspace_logo.rs"));
+    files.push(crate_root.join("../tenancy/api/src/partner_publish_consent.rs"));
     // The staging branch compile, `oxy-api-previews`' since 2026-11-16
     // (was `src/server/api/compile_staging.rs`, inside the walk above). Not
     // on the data plane; walked so a gate call added there is seen.
@@ -591,7 +591,10 @@ fn server_sources() -> Vec<(String, String)> {
     // `src/server/api/{workspaces/,workspace_members,workspace_oxy_access,
     // apps}.rs`, inside the walk above). Not on the data plane; walked so
     // a gate call added there is seen.
-    rust_files(&crate_root.join("../api-workspaces/src"), &mut files);
+    rust_files(
+        &crate_root.join("../tenancy/api-workspaces/src"),
+        &mut files,
+    );
     // The semantic surface, `oxy-api-semantic`'s since 2026-11-16 (was
     // `src/server/api/{semantic,semantic_scan,data,preagg}.rs`, inside the
     // walk above). Not on the data plane; walked so a gate call added

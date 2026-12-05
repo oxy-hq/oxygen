@@ -116,7 +116,7 @@ const ALLOWED: &[(&str, &str)] = &[
          mis-modeled capability would silently become a hole instead of a loud 403",
     ),
     (
-        "api-tenancy/src/partner_console/people.rs",
+        "tenancy/api/src/partner_console/people.rs",
         "legacy term for the partner-console ring",
     ),
     // ---- Deliberate non-merges. Different question, not a duplicated answer. ----
@@ -141,7 +141,7 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         // `oxy-api-workspaces`' since 2026-11-16 (was
         // `app/src/server/api/workspace_members.rs`).
-        "api-workspaces/src/workspace_members.rs",
+        "tenancy/api-workspaces/src/workspace_members.rs",
         "role-*transition* invariants (actor x target x new role). `target.role >= caller.role` is \
          NOT `authorize_target_modification`: for Owner-on-Owner the former denies and the latter \
          allows, so merging them would silently change behaviour",

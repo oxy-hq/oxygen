@@ -24,7 +24,7 @@ mod common;
 mod notification_fixture;
 #[path = "../../../test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
-#[path = "../../../api-operating-graph/tests/integration/operating_graph_fixture.rs"]
+#[path = "../../../tenancy/api-operating-graph/tests/integration/operating_graph_fixture.rs"]
 mod operating_graph_fixture;
 
 // The decision engine in V8: the isolate is one surface's, the executor another's.

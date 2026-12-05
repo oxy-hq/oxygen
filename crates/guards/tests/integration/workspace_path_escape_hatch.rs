@@ -199,7 +199,11 @@ fn server_files() -> Vec<(String, String)> {
     walk(&manifest.join("../api-threads/src"), &manifest, &mut out);
     // The workspaces surface (2026-11-16), served by this binary from
     // `oxy-api-workspaces`.
-    walk(&manifest.join("../api-workspaces/src"), &manifest, &mut out);
+    walk(
+        &manifest.join("../tenancy/api-workspaces/src"),
+        &manifest,
+        &mut out,
+    );
     // The semantic surface (2026-11-16), served by this binary from
     // `oxy-api-semantic`.
     walk(&manifest.join("../api-semantic/src"), &manifest, &mut out);
@@ -208,9 +212,9 @@ fn server_files() -> Vec<(String, String)> {
     // rest of that crate provisions and clones working copies on purpose. And
     // one `oxy-api-admin` took from `src/server` on 2026-11-21, by name too.
     for rel in [
-        "../api-tenancy/src/org_subdomain.rs",
-        "../api-tenancy/src/workspace_logo.rs",
-        "../api-tenancy/src/partner_publish_consent.rs",
+        "../tenancy/api/src/org_subdomain.rs",
+        "../tenancy/api/src/workspace_logo.rs",
+        "../tenancy/api/src/partner_publish_consent.rs",
         // The feature-flag routes, `oxy-api-admin`'s since 2026-11-21 (out of
         // `src/server/feature_flags/routes.rs`).
         "../api-admin/src/feature_flags.rs",

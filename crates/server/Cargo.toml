@@ -60,11 +60,11 @@ agentic-core = { workspace = true }
 oxy-api-admin = { path = "../api-admin" }
 oxy-api-billing = { path = "../api-billing" }
 oxy-api-github = { path = "../api-github" }
-oxy-api-tenancy = { path = "../api-tenancy" }
+oxy-api-tenancy = { path = "../tenancy/api" }
 oxy-api-documents = { path = "../api-documents" }
 oxy-api-frontline = { path = "../identity/api-frontline" }
 oxy-api-identity = { path = "../identity/api" }
-oxy-api-operating-graph = { path = "../api-operating-graph" }
+oxy-api-operating-graph = { path = "../tenancy/api-operating-graph" }
 # default-features off so the `custom-app-functions` feature above is the one switch for V8.
 oxy-api-custom-apps = { path = "../api-custom-apps", default-features = false }
 # The custom-app data plane and agent surface, cut out of oxy-api-custom-apps
@@ -155,7 +155,7 @@ oxy-api-workspace-config = { path = "../api-workspace-config" }
 oxy-api-previews = { path = "../api-previews" }
 oxy-api-workspace-health = { path = "../api-workspace-health" }
 oxy-api-threads = { path = "../api-threads" }
-oxy-api-workspaces = { path = "../api-workspaces" }
+oxy-api-workspaces = { path = "../tenancy/api-workspaces" }
 oxy-api-semantic = { path = "../api-semantic" }
 # The pre-aggregation cycle's host and `CycleWorkspace`, which the semantic
 # surface's context adapter builds over an `OxyProjectContext`

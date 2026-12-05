@@ -61,7 +61,7 @@ use std::path::{Path, PathBuf};
 const NEEDLES: &[&str] = &["tokio::spawn(", "tokio::task::spawn("];
 
 /// Files permitted to spawn, and why. Paths are relative to the workspace `crates/`
-/// root and so are crate-qualified (`server/src/…`, `api-tenancy/src/…`), one entry per
+/// root and so are crate-qualified (`server/src/…`, `tenancy/api/src/…`), one entry per
 /// file. A reason that begins `backlog:` is work that should become a `TaskSpec`.
 ///
 /// **Shrinking this list is the migration.** Before adding to it, check you are not
@@ -304,28 +304,28 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-tenancy ----
     (
-        "api-tenancy/src/admin/orgs.rs",
+        "tenancy/api/src/admin/orgs.rs",
         "backlog: sends the first owner's invitation email after the org is created. \
          The invitation row is committed; the send is best effort and should be a \
          durable delivery task",
     ),
     (
-        "api-tenancy/src/organizations/invitation_handlers.rs",
+        "tenancy/api/src/organizations/invitation_handlers.rs",
         "backlog: the two invitation-email sends, each spawned off its handler so the \
          request does not wait on the mail provider. They should be durable delivery tasks",
     ),
     (
-        "api-tenancy/src/partner_console/orgs.rs",
+        "tenancy/api/src/partner_console/orgs.rs",
         "backlog: sends the invitation email for the org a partner just created; the \
          row is committed and a send failure never fails the request",
     ),
     (
-        "api-tenancy/src/partner_console/write.rs",
+        "tenancy/api/src/partner_console/write.rs",
         "backlog: sends an invitation email from the partner console, same shape as \
          `partner_console/orgs.rs`",
     ),
     (
-        "api-tenancy/src/workspace_provisioning.rs",
+        "tenancy/api/src/workspace_provisioning.rs",
         "detaches the Airhouse tenant provision from the request's timeout so the \
          remote create and the local `airhouse_tenants` insert always finish together \
          (a half-done pair leaves a tenant no later `ensure_tenant` can adopt). The \

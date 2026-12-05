@@ -572,16 +572,16 @@ const SEEDS: &[Seed] = &[
 /// handler often lives nowhere near the file that mounts it (the Slack
 /// webhooks, the worktree registry).
 ///
-/// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/api-tenancy/src`,
+/// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/tenancy/api/src`,
 /// `crates/api-documents/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
-/// `crates/api-operating-graph/src`,
+/// `crates/tenancy/api-operating-graph/src`,
 /// `crates/api-custom-apps{,-agent,-build-checks}/src`, `crates/api-airway/src`,
 /// `crates/api-experiment/src`, `crates/api-decision/src`, `crates/api-notifications/src`,
 /// `crates/api-workspace-health/src`, `crates/api-slack/src`,
 /// `crates/api-world-model/src`, `crates/api-previews/src`,
 /// `crates/api-metric-monitoring/src`, `crates/api-observability/src`,
 /// `crates/api-automations/src`, `crates/api-workspace-config/src`,
-/// `crates/api-threads/src`, `crates/api-workspaces/src`,
+/// `crates/api-threads/src`, `crates/tenancy/api-workspaces/src`,
 /// `crates/api-semantic/src`, `crates/api-eval/src`, `crates/api-cameras/src` and `crates/api-data-plane/src`, none of
 /// which `oxy-app` depended on (`oxy-server` mounts them as siblings). Editing
 /// one re-runs this build script, ~2 s in series before `oxy-server`'s lib.
@@ -610,11 +610,11 @@ pub const DOC_DIRS: &[&str] = &[
     "crates/api-admin/src",
     "crates/api-billing/src",
     "crates/api-github/src",
-    "crates/api-tenancy/src",
+    "crates/tenancy/api/src",
     "crates/api-documents/src",
     "crates/identity/api-frontline/src",
     "crates/identity/api/src",
-    "crates/api-operating-graph/src",
+    "crates/tenancy/api-operating-graph/src",
     "crates/api-custom-apps/src",
     // The custom-app data plane and agent surface, cut out of the crate
     // above in domain CA3 (2026-12-02).
@@ -633,7 +633,7 @@ pub const DOC_DIRS: &[&str] = &[
     "crates/api-automations/src",
     "crates/api-workspace-config/src",
     "crates/api-threads/src",
-    "crates/api-workspaces/src",
+    "crates/tenancy/api-workspaces/src",
     "crates/api-semantic/src",
     "crates/api-eval/src",
     // (The OLTP routes' handlers, `crates/oltp/src/api` until crate-depth B2,
@@ -658,11 +658,11 @@ pub const SOURCE_DIRS: &[&str] = &[
     "crates/api-admin/src",
     "crates/api-billing/src",
     "crates/api-github/src",
-    "crates/api-tenancy/src",
+    "crates/tenancy/api/src",
     "crates/api-documents/src",
     "crates/identity/api-frontline/src",
     "crates/identity/api/src",
-    "crates/api-operating-graph/src",
+    "crates/tenancy/api-operating-graph/src",
     "crates/api-custom-apps/src",
     // The custom-app data plane and agent surface, cut out of the crate
     // above in domain CA3 (2026-12-02).
@@ -681,7 +681,7 @@ pub const SOURCE_DIRS: &[&str] = &[
     "crates/api-automations/src",
     "crates/api-workspace-config/src",
     "crates/api-threads/src",
-    "crates/api-workspaces/src",
+    "crates/tenancy/api-workspaces/src",
     "crates/api-semantic/src",
     "crates/api-eval/src",
     // The health probes and route discovery, `oxy-server`'s since

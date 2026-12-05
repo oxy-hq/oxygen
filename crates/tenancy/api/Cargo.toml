@@ -53,7 +53,7 @@ thiserror = { workspace = true }
 futures = { workspace = true }
 utoipa = { workspace = true }              # OpenAPI for the documented handlers
 utoipa-axum = { workspace = true }
-workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 oxy-config-loader = { workspace = true }               # tests #[path]-include oxy-server's workspace_ports (the real opener)

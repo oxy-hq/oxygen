@@ -175,6 +175,7 @@ AREAS = [
     ("crates/api-observability",                          "Observability (traces)"),
     ("crates/telemetry",                                  "Platform telemetry"),
     ("crates/api-tenancy/src/partner_console",            "Partner platform (backend)"),
+    ("crates/tenancy/api/src/partner_console",            "Partner platform (backend)"),
     ("web-app/src/pages/partners",                        "Partner platform (UI)"),
     ("crates/infrastructure/llm",                         "LLM vendor infra"),
     # oxy-llm folded into oxy-config's llm module in depth G1 (2026-11-30);
@@ -297,6 +298,7 @@ AREAS = [
     ("web-app/src/pages/launcher",                        "Web shell / HQ launcher"),
     ("web-app/src/components/Shell",                      "Web shell / HQ launcher"),
     ("crates/api-tenancy/src/onboarding",                 "Onboarding (backend)"),
+    ("crates/tenancy/api/src/onboarding",                 "Onboarding (backend)"),
     ("web-app/src/pages/onboarding",                      "Onboarding (UI)"),
     ("web-app/src/pages/create-workspace",               "Create workspace (UI)"),
     ("web-app/tests/agentic",                             "Agentic browser tests"),
@@ -308,6 +310,7 @@ AREAS = [
     ("web-app/src/pages/billing",                         "Billing (UI)"),
     # Moved into oxy-api-tenancy 2026-10 (#3460); old prefix keeps the history.
     ("crates/api-tenancy/src/organizations",              "Multi-tenancy / orgs"),
+    ("crates/tenancy/api/src/organizations",              "Multi-tenancy / orgs"),
     ("crates/app/src/server/api/organizations",           "Multi-tenancy / orgs"),
     ("crates/app/src/server/api/secrets.rs",              "Secrets"),
     # Moved into crates/api-workspace-config 2026-11-15; the old path keeps its history.
@@ -335,6 +338,7 @@ AREAS = [
     ("web-app/src/components/settings/SettingsDialog/sections/organization/ApiAccess",
                                                           "API & agent tokens"),
     ("crates/api-operating-graph",                        "Work assignment graph"),
+    ("crates/tenancy/api-operating-graph",                        "Work assignment graph"),
     # Pre-extraction paths of what moved into crates/api-operating-graph/
     # (2026-11-14) — without them the extraction reads as authorship.
     ("crates/app/src/server/api/work",                    "Work assignment graph"),
@@ -376,6 +380,7 @@ AREAS = [
     ("web-app/src/pages/Invite",                          "Invites (UI)"),
     ("web-app/src/pages/ide/observability",               "Metrics-observability IDE tab"),
     ("crates/api-workspaces",                             "Workspaces API"),
+    ("crates/tenancy/api-workspaces",                             "Workspaces API"),
     # Pre-extraction path (2026-11-16) — without it the extraction reads as authorship.
     ("crates/app/src/server/api/workspaces",              "Workspaces API"),
 ]

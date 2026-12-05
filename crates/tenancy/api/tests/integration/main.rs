@@ -7,7 +7,7 @@
 //! sweep). Like `oxy-api-frontline`'s, they need nextest's process-per-test
 //! mode; `.config/nextest.toml` puts this binary in `db-per-test`.
 
-#[path = "../../../test-utils/harness/mod.rs"]
+#[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
 
 mod admin_factory_access;
@@ -21,31 +21,31 @@ mod org_default_workspace;
 mod org_invitations;
 mod workspace_repository_columns;
 
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
-#[path = "../../../server/src/workspace_ports.rs"]
+#[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;
 
 /// `oxy-server`'s `IdeForwarder`, the other port the workspace middleware is
 /// mounted with (depth E10: its fail-safe relay to the ide node).
-#[path = "../../../server/src/ide_forwarder.rs"]
+#[path = "../../../../server/src/ide_forwarder.rs"]
 mod ide_forwarder;
 /// The relay `ide_forwarder` calls, `oxy-server`'s since domain S2-j (it was
 /// `oxy_surface_core::pods::ide_proxy`), included beside it so the forwarder
 /// relays exactly as production's does.
-#[path = "../../../server/src/ide_proxy.rs"]
+#[path = "../../../../server/src/ide_proxy.rs"]
 mod ide_proxy;
 /// `oxy-server`'s `PlatformPublisher`, for the routers here that mount
 /// `workspace_middleware` (depth E6, 5/5: the workspace runtime publishes the
 /// facade's platform handle through it).
-#[path = "../../../server/src/platform_publisher.rs"]
+#[path = "../../../../server/src/platform_publisher.rs"]
 mod platform_publisher;
 /// `oxy-server`'s builder of the workspace middleware's request state (depth
 /// E11: the runtime no longer names `AppState`). The tests build it with
 /// `from_parts`, since this crate cannot name `AppState` (domain S1-6c).
-#[path = "../../../server/src/workspace_request_state.rs"]
+#[path = "../../../../server/src/workspace_request_state.rs"]
 mod workspace_request_state;
