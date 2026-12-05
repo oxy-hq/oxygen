@@ -433,7 +433,7 @@ mod tests {
         assert!(retry.max_retries > 0);
         assert_eq!(
             retry.retry_on,
-            [agentic_runtime::worker::no_custom_executor(
+            [agentic_core::task_executor::no_custom_executor(
                 DECISION_RUN_KIND
             )]
         );

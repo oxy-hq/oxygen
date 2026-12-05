@@ -3,8 +3,9 @@
 //! email and Slack transport, so the executor is this crate's (handed to the
 //! driver through `SurfaceSeams::tasks`).
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::future::FutureExt;
 use sea_orm::DatabaseConnection;

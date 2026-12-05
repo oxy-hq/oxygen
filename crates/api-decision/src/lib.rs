@@ -34,8 +34,9 @@ pub mod decision;
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskAssignment;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use axum::Router;
 use axum::routing::{get, post, put};
 use oxy_app_core::decision_ports::DecisionPorts;

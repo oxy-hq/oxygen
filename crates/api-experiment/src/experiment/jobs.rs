@@ -8,8 +8,8 @@
 //! The `experiment_estimate` executor is `estimate::ExperimentEstimateExecutor`;
 //! its payload is [`EstimatePayload`], serialised here and nowhere else.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use entity::experiment_runs;
 use sea_orm::{

@@ -414,7 +414,7 @@ async fn register_and_enqueue(
         None,
         &task_spec,
         None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .map_err(internal("enqueue simulation run"))?;

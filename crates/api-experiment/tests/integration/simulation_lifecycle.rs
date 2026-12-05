@@ -20,7 +20,7 @@
 //! a reader scoped to terminal runs stops seeing evidence already written.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use entity::simulation_runs;
 use oxy_api_experiment::simulation::store::{self, Claim, NewRun};
 use oxy_api_experiment::simulation::{

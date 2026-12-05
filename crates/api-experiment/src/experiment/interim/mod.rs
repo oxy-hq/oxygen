@@ -16,8 +16,9 @@ pub mod store;
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxy_experiment::interim::{as_interim, interim_config};

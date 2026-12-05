@@ -5,8 +5,9 @@
 //! the worker owns, return the channels. The `tokio::spawn` here is the
 //! worker's own driver task, not a spawn in an HTTP handler.
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::FutureExt;
 use sea_orm::DatabaseConnection;

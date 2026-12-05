@@ -257,10 +257,10 @@ async fn a_queued_chat_whose_start_fails_through_the_port_closes_with_a_terminal
 /// Latency-worker passes over `f`'s workspace, with production's chat
 /// executor over the port, until `run_id` is no longer `running`; its row.
 async fn drive_by_latency_passes(f: &Fixture, run_id: &str) -> agentic_runtime::entity::run::Model {
+    use agentic_core::task_executor::CustomTaskRegistry;
     use agentic_pipeline::platform::IdentityResolver;
     use agentic_runtime::queued_run::CHAT_RUN_KIND;
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::worker::CustomTaskRegistry;
 
     let db = &f.db;
     let mut registry = CustomTaskRegistry::new();
@@ -727,7 +727,7 @@ async fn a_cancel_closes_a_never_claimed_workflow_and_leaves_a_claimed_one_to_it
             initial_render_context: None,
         },
         None,
-        crud::TaskScope::Scoped,
+        agentic_core::airconductor::TaskScope::Scoped,
     )
     .await
     .unwrap();

@@ -14,11 +14,12 @@
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
+use agentic_core::task_executor::TaskExecutor;
 use agentic_runtime::drivers::AnalyticsRuns;
 use agentic_runtime::queued_run::memory_merge::{
     MEMORY_MERGE_KIND, MemoryMergeRequest, MergeOutcome,
 };
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;

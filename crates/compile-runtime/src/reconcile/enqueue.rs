@@ -325,9 +325,9 @@ impl CompileEnqueue {
     /// pods may take it.
     fn source_type(self) -> &'static str {
         if self.from_git {
-            agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE
+            agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE
         } else {
-            agentic_runtime::coordinator::COMPILE_SOURCE_TYPE
+            agentic_core::task_kind::COMPILE_SOURCE_TYPE
         }
     }
 }
@@ -604,7 +604,7 @@ async fn queue_main_compile(
         // A commit compile rides out a brief GitHub or Postgres outage on the
         // queue itself; a working-copy compile has nothing to retry.
         retry.as_ref(),
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .map_err(|e| format!("enqueue failed: {e}"))

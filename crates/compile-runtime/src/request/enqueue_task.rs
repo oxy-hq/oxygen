@@ -77,7 +77,7 @@ pub(crate) async fn enqueue_compile_task(
         None,
         &spec,
         None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .map_err(|e| {

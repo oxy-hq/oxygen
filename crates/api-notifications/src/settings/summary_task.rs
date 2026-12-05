@@ -13,12 +13,14 @@
 //! re-pinned previous release the task fails as an unknown kind; the holds
 //! stay in the inbox.
 
+use agentic_core::airconductor::ExecutingTask;
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy, TaskSpec,
 };
+use agentic_core::task_executor::TaskExecutor;
+use agentic_runtime::crud::insert_run;
 use agentic_runtime::crud::queue::enqueue_task_at;
-use agentic_runtime::crud::{TaskScope, insert_run};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sea_orm::{

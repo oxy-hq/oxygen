@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_runtime::run_queue::DurableRunQueue;
-use agentic_runtime::worker::TaskExecutor;
 use chrono::Utc;
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, workspaces};

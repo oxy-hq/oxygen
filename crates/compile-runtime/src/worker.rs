@@ -10,8 +10,8 @@
 
 use std::{path::PathBuf, sync::Arc};
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
-use agentic_runtime::orchestrator::worker::ExecutingTask;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;

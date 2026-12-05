@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use entity::{experiment_interims, experiment_runs};
 use oxy_api_experiment::experiment::estimate::EstimateSettings;

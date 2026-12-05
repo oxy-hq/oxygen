@@ -3,9 +3,10 @@
 //! `oxy-server`'s `queued_chat_recovery` (depth E6, 5/5), which each
 //! `#[path]`-include it beside `fixture.rs` (`super::fixture`).
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskAssignment;
+use agentic_core::task_executor::TaskExecutor;
 use agentic_pipeline::queued_run::chat_run_spec;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use oxy_api_threads::chat_run::ChatRunExecutor;
 use sea_orm::DatabaseConnection;
 

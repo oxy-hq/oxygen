@@ -41,7 +41,9 @@
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_runtime::drivers::{AnalyticsRuns, RecordedRuntime, StartAnalytics};
 use agentic_runtime::entity::run;
 use agentic_runtime::platform::PlatformContext;
@@ -49,7 +51,6 @@ use agentic_runtime::queued_run::{
     CHAT_RUN_KIND, ChatStart, Settled, admission, attempt, heartbeat,
 };
 use agentic_runtime::requester::Requester;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use tracing::Instrument;

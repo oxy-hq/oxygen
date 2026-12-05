@@ -5,9 +5,9 @@ use std::time::Instant;
 
 use std::time::Duration;
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy};
-use agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
+use agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE;
 use oxy_compile::RevisionKind;
 use oxy_telemetry::metrics::record;
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};

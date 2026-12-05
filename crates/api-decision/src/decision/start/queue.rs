@@ -1,8 +1,8 @@
 //! Queueing a started run: the run row, its `agentic_runs` twin and its task in one
 //! transaction, under the workspace's advisory lock that holds the in-flight cap.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy, TaskSpec};
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use chrono::{Duration, Utc};
 use entity::decision_runs;
 use sea_orm::{
@@ -109,7 +109,7 @@ pub fn retry_policy() -> TaskPolicy {
                 initial_delay_ms: 15_000,
                 max_delay_ms: 4 * 60_000,
             },
-            retry_on: vec![agentic_runtime::worker::no_custom_executor(
+            retry_on: vec![agentic_core::task_executor::no_custom_executor(
                 DECISION_RUN_KIND,
             )],
         }),

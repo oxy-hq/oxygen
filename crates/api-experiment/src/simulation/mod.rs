@@ -24,8 +24,9 @@ pub mod world_dir;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use oxy_simulation::{
     PolicyKind, RunSummary, Runner, SimulationError, SimulationSpec, World, policy,

@@ -2,8 +2,9 @@
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use entity::{decision_run_scenario_metrics, decision_runs};
 use oxy_api_decision::decision::detail::NoDetailSink;
 use oxy_api_decision::decision::entities::EntityLister;

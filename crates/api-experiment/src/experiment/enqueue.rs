@@ -5,8 +5,8 @@
 //! return the ids. The worker fleet does the rest
 //! (`.claude/skills/oxy-task-spec-default/SKILL.md`).
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use oxy_experiment::ExperimentConfig;
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use uuid::Uuid;

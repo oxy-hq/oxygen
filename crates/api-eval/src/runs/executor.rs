@@ -12,8 +12,9 @@
 use std::sync::Arc;
 
 use crate::ports::{EvalCaller, EvalContext, EvalContexts};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::FutureExt;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;

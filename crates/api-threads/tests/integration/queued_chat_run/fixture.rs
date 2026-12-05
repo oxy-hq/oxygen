@@ -11,11 +11,11 @@
 
 use std::time::Duration;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
 use agentic_pipeline::platform::Requester;
 use agentic_pipeline::queued_run::{QueuedAnalyticsRun, chat_run_spec, seed_queued_analytics_run};
 use agentic_pipeline::run_execution::get_run_execution;
-use agentic_runtime::worker::ExecutingTask;
 use entity::{organizations, users, workspaces};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::Value;

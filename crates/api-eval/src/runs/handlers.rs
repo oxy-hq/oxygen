@@ -115,8 +115,9 @@ async fn resolve_tests(
 }
 
 async fn enqueue(db: &DatabaseConnection, payload: &EvalRunPayload) -> Result<String, ApiError> {
+    use agentic_core::airconductor::TaskScope;
     use agentic_core::delegation::TaskSpec;
-    use agentic_runtime::crud::{TaskScope, enqueue_task};
+    use agentic_runtime::crud::enqueue_task;
     use agentic_runtime::lifecycle::crud::runs::insert_run;
 
     let run_id = Uuid::new_v4().to_string();
