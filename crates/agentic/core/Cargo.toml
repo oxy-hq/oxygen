@@ -27,7 +27,7 @@ serde_yaml = { workspace = true }
 # `hub_task`: the hub-carrying `spawn` / `spawn_blocking` every agentic crate
 # uses instead of tokio's. External-only, as this crate's rule requires.
 sentry-core = { workspace = true }
-tokio = { workspace = true, features = ["sync", "fs", "io-util", "rt"] }
+tokio = { workspace = true, features = ["sync", "fs", "io-util", "rt", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 thiserror = { workspace = true }
 tracing = { workspace = true }

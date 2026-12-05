@@ -5,6 +5,7 @@
 //! once the orchestrator splits into its queue and worker crates (AC1) the
 //! trait is what the two share. agentic-runtime re-exports it at its old path.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -81,5 +82,60 @@ pub trait TaskRouter: Send + Sync {
     /// pay for an unimplementable feature.
     async fn emit_health_probe(&self) {
         // No-op for routers without a NOTIFY pipeline.
+    }
+}
+
+/// No-op router for callers that don't need cross-process wake.
+///
+/// `wait_for_task` returns when the timeout elapses, exactly as if
+/// nothing was ever notified. `notify_enqueued` discards the signal.
+/// Workers paired with this router fall back entirely to their own
+/// backstop poll — correct but slow. Suitable for:
+///
+/// - Unit tests that drive the worker directly and don't care about
+///   wake latency.
+/// - One-shot CLI paths (`oxy run`, eval harnesses) where no
+///   long-lived listener connection exists.
+pub struct NoopTaskRouter;
+
+#[async_trait]
+impl TaskRouter for NoopTaskRouter {
+    async fn wait_for_task(&self, _classes: &[String], timeout: Duration) {
+        tokio::time::sleep(timeout).await;
+    }
+
+    async fn notify_enqueued(&self, _class: Option<&str>) {
+        // Intentionally empty. The DB row is the source of truth; a
+        // worker with a backstop poll will find it on the next tick.
+    }
+}
+
+/// Convenience constructor for callers that just want a stub.
+pub fn noop_router() -> Arc<dyn TaskRouter> {
+    Arc::new(NoopTaskRouter)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn noop_wait_respects_timeout() {
+        let router = NoopTaskRouter;
+        let start = tokio::time::Instant::now();
+        router.wait_for_task(&[], Duration::from_millis(50)).await;
+        let elapsed = start.elapsed();
+        assert!(
+            elapsed >= Duration::from_millis(45),
+            "expected ~50ms wait, got {elapsed:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn noop_notify_is_no_op() {
+        let router = NoopTaskRouter;
+        // Just confirm it returns; semantically a no-op.
+        router.notify_enqueued(Some("io_bound")).await;
+        router.notify_enqueued(None).await;
     }
 }

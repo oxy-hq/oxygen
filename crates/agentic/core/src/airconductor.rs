@@ -16,6 +16,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 use crate::delegation::TaskOutcome;
 
@@ -189,4 +190,48 @@ pub trait RunEventWaker: Send + Sync {
     /// Ring every subscriber: the listener reconnected and may have missed
     /// notifications, so each stream reads once to catch up.
     fn wake_all_runs(&self);
+}
+
+/// A run that has no active queue entry driving it forward.
+#[derive(Debug, Clone)]
+pub struct StuckRun {
+    pub run_id: String,
+    pub task_status: Option<String>,
+    /// Owning workspace — used by recovery loops to look up the right
+    /// cached `PlatformContext` before driving the run. Nil UUID for
+    /// local serve mode (== `LOCAL_WORKSPACE_ID`).
+    pub workspace_id: Uuid,
+    /// What kind of work this run is (`compile`, `airway`, `workflow`, …).
+    ///
+    /// Carried so a driver can decline a run it is structurally unable to
+    /// execute BEFORE acquiring the lease. Declining after the claim does not
+    /// work: only the lease-holder can claim the row, so handing it back
+    /// re-selects it in the same process while the live heartbeat excludes
+    /// every other node.
+    pub source_type: Option<String>,
+    /// Whole seconds this run has been selectable with nobody taking it.
+    ///
+    /// Every selection that returns a `StuckRun` measures it with one SQL
+    /// definition (the queue's `unclaimed_secs_sql`): the two a placement gate sits behind
+    /// — `find_pending_global_runs` (the latency worker) and
+    /// `find_stuck_runs` (the periodic stranded tick).
+    ///
+    /// The clock restarts at the LATEST of three moments, so that any sign of
+    /// life postpones it rather than any sign of age advancing it:
+    ///
+    /// - the run row's `updated_at` (a status change — submit, `shutdown`,
+    ///   `needs_resume`);
+    /// - the newest `updated_at` among its `queued` Global queue rows (a
+    ///   release, a reaper re-queue, a deferral — each is a node handing the
+    ///   row back *now*, whatever the run's own age);
+    /// - the instant a dead driver's lease lapsed (`driver_heartbeat_at` +
+    ///   [`DRIVER_LEASE_TTL_SECS`]), since the run was not selectable before.
+    ///
+    /// A driver that prefers to leave a kind for another node reads this to
+    /// tell "just arrived, the fleet will take it" from "nobody has taken this"
+    /// — see `agentic_pipeline::recovery::may_drive`. Using the run's age alone
+    /// would call an hour-old pipeline whose worker just died "unclaimed for an
+    /// hour" and hand it to the deferring node in the same tick the fleet first
+    /// sees it.
+    pub unclaimed_secs: u64,
 }

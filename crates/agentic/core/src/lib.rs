@@ -109,7 +109,7 @@ pub mod task_payload;
 /// orchestrator's queue is reached through (domain AC1c).
 pub mod task_queue;
 /// [`task_router::TaskRouter`], how a worker is woken when work may be
-/// waiting (domain AC1a).
+/// waiting (domain AC1a), and its no-op implementation `NoopTaskRouter`.
 pub mod task_router;
 /// [`thinking_mode::ThinkingMode`], a run's thinking preset (domain R5, from
 /// `agentic-ports`).
