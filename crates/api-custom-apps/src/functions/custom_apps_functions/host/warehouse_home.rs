@@ -25,7 +25,9 @@ use super::super::env_policy::homes::{self, Routed};
 use super::super::env_policy::{self, HostOp};
 use super::env_guard::HeldTarget;
 use super::*;
-use crate::custom_apps_nonproduction::{Unresolved, chain_refusal, configured_names, identity};
+use oxy_custom_apps::nonproduction_destinations::{
+    Unresolved, chain_refusal, configured_names, identity,
+};
 
 /// A write isolated to a mapped destination: what its write targets may, and
 /// may not, be qualified by.
@@ -92,7 +94,7 @@ impl ProjectFunctionHost {
     /// Refuse — fail closed — a mapping that is a production database under
     /// another name, judged now against the workspace's current config and
     /// secrets: the config can change after the publish that checked it
-    /// (`custom_apps_nonproduction::chain_refusal`, `Unresolved::Refuse`).
+    /// (`nonproduction_destinations::chain_refusal`, `Unresolved::Refuse`).
     /// Otherwise, the databases the mapped connection's statements may name.
     async fn separate_from_production(
         &self,

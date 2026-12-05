@@ -29,8 +29,8 @@ use sea_orm::DatabaseConnection;
 
 use super::env_policy::{EnvPolicy, SecretsHome};
 use super::environment_gate::{self, Admission, GateError};
-use crate::custom_apps_nonproduction::destinations_from_build_manifest;
 use crate::custom_apps_secrets::shared_env::effective_shared_env;
+use oxy_custom_apps::nonproduction_destinations::destinations_from_build_manifest;
 
 /// The policy `admission`'s run of `build` executes under.
 ///

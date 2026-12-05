@@ -9,12 +9,12 @@
 //!   the mapping again on every staging write, failing closed.
 //! - Staging's homes — the sibling Airhouse schema and the org's OLTP staging
 //!   branch — are migrated by tasks the publish **queues** as the last thing
-//!   it does ([`super::staging_task`]) and the worker fleet runs
-//!   ([`super::staging_task_executor`]). The publish waits for none of it; a
+//!   it does (`oxy-api-custom-apps`' `custom_apps_nonproduction::staging_task`) and the worker fleet runs
+//!   (`staging_task_executor`). The publish waits for none of it; a
 //!   task that cannot be queued is a warning, and one that fails is recorded
 //!   as its run's failure.
 
-use oxy_custom_apps::publisher::CompiledWorkspaceConfig;
+use crate::publisher::CompiledWorkspaceConfig;
 use uuid::Uuid;
 
 use super::{MappingRefusal, check_mapping};

@@ -41,7 +41,6 @@ use tar::Archive;
 use uuid::Uuid;
 
 use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
-use crate::custom_apps_nonproduction::publish as staging;
 use crate::custom_apps_nonproduction::staging_task;
 use crate::custom_apps_publish_form::PublishForm;
 use crate::custom_apps_publish_refusal::PublishRefusal;
@@ -54,6 +53,7 @@ use crate::{
     custom_apps_build_store as store, custom_apps_bundle_cache as cache,
     custom_apps_migrations as migrations, custom_apps_precompress as precompress,
 };
+use oxy_custom_apps::nonproduction_destinations::publish as staging;
 use oxy_surface_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
 mod access;
@@ -361,7 +361,7 @@ pub enum PublishError {
     /// `nonProduction.destinations` cannot ship: a 422 the author fixes, or a
     /// 409 to retry once the workspace has a compiled config to check it by.
     #[error("{0}")]
-    DestinationMapping(crate::custom_apps_nonproduction::MappingRefusal),
+    DestinationMapping(oxy_custom_apps::nonproduction_destinations::MappingRefusal),
     /// The `environment` field names something that is not a sandbox.
     /// Production and staging are reached by leaving the field out.
     #[error(
@@ -560,7 +560,7 @@ impl PublishError {
                 }
             }
             PublishError::DestinationMapping(r) => {
-                use crate::custom_apps_nonproduction::MappingRefusal;
+                use oxy_custom_apps::nonproduction_destinations::MappingRefusal;
                 match r {
                     MappingRefusal::Author(_) => StatusCode::UNPROCESSABLE_ENTITY,
                     MappingRefusal::Unchecked(_) => StatusCode::CONFLICT,

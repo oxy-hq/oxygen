@@ -11,9 +11,9 @@
 //! check reads the same config the host resolves connectors from.
 
 use crate::publishing::publish;
-use oxy_api_custom_apps::custom_apps_nonproduction::MappingRefusal;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
+use oxy_custom_apps::nonproduction_destinations::MappingRefusal;
 use serde_json::json;
 use uuid::Uuid;
 

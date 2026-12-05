@@ -3507,19 +3507,19 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_nonproduction/identity.rs"
+path = "crates/custom-apps/src/core/nonproduction_destinations/identity.rs"
 qualified = "fields"
 metric = "abc"
 value = 60.174745533321534
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_nonproduction/identity.rs"
+path = "crates/custom-apps/src/core/nonproduction_destinations/identity.rs"
 qualified = "fields"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_nonproduction/mod.rs"
+path = "crates/custom-apps/src/core/nonproduction_destinations/mod.rs"
 qualified = "chain_refusal"
 metric = "nargs"
 value = 6.0

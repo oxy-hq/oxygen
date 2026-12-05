@@ -189,7 +189,7 @@ const ALLOWED: &[(&str, &str)] = &[
          names is the cost this avoids.",
     ),
     (
-        "@ca/environments/custom_apps_nonproduction/mod.rs",
+        "@ca/core/nonproduction_destinations/mod.rs",
         "Publish checks a build's `nonProduction.destinations` against the \
          `databases` key of the promoted revision's compiled config; publish \
          has no manager, and building one would read the node's working copy. \

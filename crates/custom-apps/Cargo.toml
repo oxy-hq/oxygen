@@ -28,6 +28,10 @@ oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing voc
 # goes through the caller's enforcer (`caller.authz()`), and the role caps (C3b).
 oxy-authz = { workspace = true }
 oxy-http = { workspace = true }
+# The `nonProduction` block's destination check reads a workspace's database
+# entries and resolves their credentials through the config ports
+# (`nonproduction_destinations`, custom-apps split B2).
+oxy-config = { workspace = true }
 oxy-shared = { workspace = true }
 
 async-trait = { workspace = true }
@@ -105,6 +109,10 @@ oxy-access = { workspace = true }
 # the gate authenticates through `oxy_authz::RequestAuthenticator`.
 oxy-authn = { workspace = true }
 tokio = { workspace = true }
+# Tests only: `nonproduction_destinations`' credential-identity tests parse a
+# `config.yml` database entry and resolve it with the env secrets manager.
+serde_yaml = { workspace = true }
+oxy-platform = { workspace = true }
 
 [lints]
 workspace = true

@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use oxy_custom_apps::publisher::CompiledWorkspaceConfig;
+use crate::publisher::CompiledWorkspaceConfig;
 use uuid::Uuid;
 
 use super::check_entries;
@@ -51,6 +51,13 @@ mod tests {
             _project_id: Uuid,
         ) -> Result<Option<serde_json::Value>, sea_orm::DbErr> {
             panic!("no overrides must read no workspace config");
+        }
+
+        fn workspace_secrets(
+            &self,
+            _project_id: Uuid,
+        ) -> Result<Box<dyn oxy_config::secret_resolver::SecretResolver>, String> {
+            panic!("no overrides must open no secret store");
         }
     }
 

@@ -73,7 +73,7 @@ impl EnvPolicy {
     }
 
     /// The running build's whole mapping — what the host re-checks a mapped
-    /// write against (`custom_apps_nonproduction::chain_refusal`).
+    /// write against (`nonproduction_destinations::chain_refusal`).
     pub fn destinations(&self) -> &BTreeMap<String, String> {
         &self.destinations
     }

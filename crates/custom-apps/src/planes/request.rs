@@ -57,7 +57,7 @@ pub struct PlaneContext {
     /// that can read the workspace's databases and secrets found one: a mapped
     /// database that is production's under another name, or that cannot be
     /// checked yet. Loading leaves it `None`; the surface that
-    /// owns the check (`custom_apps_nonproduction::check_overrides`) sets it
+    /// owns the check (`nonproduction_destinations::check_overrides`) sets it
     /// before it validates a choice that has overrides.
     pub warehouse_refusal: Option<String>,
 }

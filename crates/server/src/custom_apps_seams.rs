@@ -349,6 +349,17 @@ impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceCo
     ) -> Result<Option<serde_json::Value>, sea_orm::DbErr> {
         self.0.resolve_workspace_config(project_id, None).await
     }
+
+    fn workspace_secrets(
+        &self,
+        project_id: uuid::Uuid,
+    ) -> Result<Box<dyn oxy_config::secret_resolver::SecretResolver>, String> {
+        oxy_platform::secrets::store::SecretsManager::from_database_with_env_fallback(
+            oxy_platform::secrets::secret_manager::SecretManagerService::new(project_id),
+        )
+        .map(|secrets| Box::new(secrets) as Box<dyn oxy_config::secret_resolver::SecretResolver>)
+        .map_err(|e| e.to_string())
+    }
 }
 
 /// The custom-app console, the caller's own app lists and the home, on the

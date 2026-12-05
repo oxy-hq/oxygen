@@ -109,6 +109,17 @@ pub trait CompiledWorkspaceConfig: Send + Sync {
         &self,
         project_id: Uuid,
     ) -> Result<Option<serde_json::Value>, DbErr>;
+
+    /// The workspace's secrets, which a `config.yml` database entry's
+    /// credential resolves through: the store over the platform database,
+    /// with the process environment as fallback. `Err` says why the store
+    /// could not be opened. A port for the same reason as the read above: the
+    /// secret store is a technology adapter (`oxy-platform`) this domain may
+    /// not name (custom-apps split B2).
+    fn workspace_secrets(
+        &self,
+        project_id: Uuid,
+    ) -> Result<Box<dyn oxy_config::secret_resolver::SecretResolver>, String>;
 }
 
 /// What a publish, a promote and a rollback run their steps through. Cheap to

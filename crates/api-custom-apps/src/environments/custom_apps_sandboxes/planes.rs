@@ -57,7 +57,9 @@ use crate::custom_apps_env_branch::planes as branch_planes;
 use crate::custom_apps_env_branch::wants_branch;
 use crate::custom_apps_env_resolve::resolve_function_environment;
 use crate::custom_apps_functions::env_policy::EnvPolicy;
-use crate::custom_apps_nonproduction::{check_overrides, destinations_from_build_manifest};
+use oxy_custom_apps::nonproduction_destinations::{
+    check_overrides, destinations_from_build_manifest,
+};
 use oxy_custom_apps::planes::{PlaneContext, PlaneSpec, RequestedPlanes};
 use oxy_custom_apps::publisher::{CompiledWorkspaceConfig, Publisher};
 
