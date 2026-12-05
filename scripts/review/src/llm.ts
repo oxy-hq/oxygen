@@ -9,6 +9,7 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { ALLOWED_TOOLS } from "../config.ts";
 import { guardHook } from "./guard.ts";
+import { narrowOutput } from "./narrow.ts";
 import { agentEnv } from "./redact.ts";
 import type { FirstCallUsage, PassResult, RunPass, TokenUsage } from "./types.ts";
 
@@ -109,6 +110,7 @@ export const runPass: RunPass = async <T>({
   taskTokens,
   cwd,
   graph,
+  owns,
   onFirstResponse
 }: Parameters<RunPass>[0]): Promise<PassResult<T>> => {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
@@ -150,9 +152,11 @@ export const runPass: RunPass = async <T>({
     crash = (err instanceof Error ? err.message : String(err)).slice(0, 500);
   }
   const { result, tools, first } = consumed;
-  // The SDK validated it against `schema`; that is the contract the caller's T names.
+  // The SDK validated it against `schema`, which is now the one shared schema with every
+  // section optional, so it cannot have checked that this pass answered its own question.
+  // `narrowOutput` does, against `owns`; see schemas.ts for why the schema is shared.
   const output =
-    result?.subtype === "success" ? ((result.structured_output as T | undefined) ?? null) : null;
+    result?.subtype === "success" ? narrowOutput<T>(result.structured_output, owns) : null;
   const usage = usageOf(result);
   return {
     name,

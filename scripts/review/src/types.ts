@@ -2,6 +2,8 @@
 // (base64 in the summary comment, read back by the next round and by the metrics), so
 // changing a field here is a change to STATE_VERSION's meaning.
 
+import type { PassOwns } from "./schemas.ts";
+
 export const SEVERITIES = ["blocking", "should_fix", "nit"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
@@ -276,7 +278,7 @@ export interface FindingsOutput {
   not_reviewed: string[];
 }
 
-/** The general pass's answer: findings plus the roadmap judgement (GENERAL_SCHEMA). */
+/** The general pass's answer: findings plus the roadmap judgement (`OWNS_GENERAL`). */
 export interface GeneralOutput extends FindingsOutput {
   roadmap?: { reasoning?: unknown; behaviour?: unknown; line?: unknown };
 }
@@ -325,6 +327,12 @@ export interface PassSpec {
   schema: Record<string, unknown>;
   effort: Effort;
   taskTokens?: number;
+  /**
+   * The section of the one shared schema this pass must fill (schemas.ts). Every pass sends
+   * the same schema so they share a cached prefix, so the schema cannot require a section;
+   * `narrowOutput` checks this instead, and a pass that answers elsewhere is not ok.
+   */
+  owns?: PassOwns;
   /**
    * Called once, as soon as the pass's first model response starts arriving: from then on
    * its prompt prefix is in the cache, so passes started after it read that prefix

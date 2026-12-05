@@ -10,7 +10,7 @@ import { applyVerification, Budget, collectCandidates, schedulePasses } from "./
 import { contextBlock, generalPrompt, lensPrompt, recheckPrompt, verifyPrompt } from "./prompts.ts";
 import type { SummaryView } from "./render.ts";
 import { judgementOf, roadmapLines } from "./roadmap.ts";
-import { FINDINGS_SCHEMA, GENERAL_SCHEMA, RECHECK_SCHEMA, VERIFY_SCHEMA } from "./schemas.ts";
+import { OWNS_FINDINGS, OWNS_GENERAL, OWNS_RECHECK, OWNS_VERIFY, PASS_SCHEMA } from "./schemas.ts";
 import { addFindings, applyRecheck, isClosed, openFindings } from "./state.ts";
 import type {
   Candidate,
@@ -93,7 +93,8 @@ function passSpec(item: Scheduled, prompts: Prompts): PassSpec {
     return {
       name: "general",
       prompt: prompts.general(),
-      schema: GENERAL_SCHEMA,
+      schema: PASS_SCHEMA,
+      owns: OWNS_GENERAL,
       effort: config.EFFORT.general,
       taskTokens: config.TASK_TOKENS.general
     };
@@ -101,18 +102,40 @@ function passSpec(item: Scheduled, prompts: Prompts): PassSpec {
     return {
       name: "recheck",
       prompt: prompts.recheck(),
-      schema: RECHECK_SCHEMA,
+      schema: PASS_SCHEMA,
+      owns: OWNS_RECHECK,
       effort: config.EFFORT.recheck,
       taskTokens: config.TASK_TOKENS.recheck
     };
   return {
     name: item.lens.id,
     prompt: prompts.lens(item.lens),
-    schema: FINDINGS_SCHEMA,
+    schema: PASS_SCHEMA,
+    owns: OWNS_FINDINGS,
     effort: config.EFFORT.lens,
     taskTokens: config.TASK_TOKENS.lens
   };
 }
+
+/**
+ * What makes two passes share a cached prefix. The prefix is the tool definitions (the output
+ * schema among them), the system prompt and the request's own parameters, in that order, so
+ * two passes share one exactly when all of those match. Since every pass sends one schema
+ * (schemas.ts) and the same system prompt, what is left is the model and the effort.
+ *
+ * Before the shared schema this was the pass KIND, and a round wrote the ~32K-token prefix
+ * once per kind: general, lens, recheck and verify each paid ~$0.15 for the same bytes.
+ */
+export const prefixKey = (spec: Pick<PassSpec, "effort">, model: string): string =>
+  `${model}:${spec.effort}`;
+
+/** The model for a scheduled pass. One knob per kind, so a kind can be priced on its own. */
+const modelFor = (kind: Scheduled["kind"]): string =>
+  kind === "general"
+    ? config.MODELS.finder
+    : kind === "recheck"
+      ? config.MODELS.recheck
+      : config.MODELS.lens;
 
 interface Gate {
   opened: Promise<void>;
@@ -140,13 +163,15 @@ export function gate(ms: number): Gate {
 }
 
 /**
- * Which pass each pass waits for before it starts: the first pass of its kind. A request
- * reads a cached prefix only once an earlier request's response has started, so passes
- * started together each paid to write the same prefix. Only passes of one kind can share
- * one: a pass's output schema is a tool definition, and tools open the prompt, so the
- * general, lens, recheck and verify passes differ from the first token (measured on
- * #4168: lens and verify first calls each wrote ~30K tokens and read none). In practice
- * this means a round's second and third lens wait for its first.
+ * Which pass each pass waits for before it starts: the first pass sharing its prefix. A
+ * request reads a cached prefix only once an earlier request's response has started, so
+ * passes started together each paid to write the same prefix (measured on #4168: lens and
+ * verify first calls each wrote ~30K tokens and read none, ~$0.15 apiece).
+ *
+ * `prefixKey` says what sharing means. It used to be the pass kind, because each kind sent
+ * its own output schema and a schema is a tool definition that opens the prompt; with one
+ * shared schema (schemas.ts) it is the model and the effort, so a round's recheck now waits
+ * behind its first lens rather than writing the prefix a second time.
  */
 export function waitsFor<T>(run: readonly T[], kindOf: (item: T) => string): Map<T, T> {
   const out = new Map<T, T>();
@@ -166,9 +191,12 @@ async function runScheduled(
   prompts: Prompts,
   exec: Exec
 ): Promise<PassResult[]> {
-  const items = run.map((item) => ({ item, spec: passSpec(item, prompts) }));
-  // The schema follows the kind; effort is in the key in case two kinds ever share one.
-  const waits = waitsFor(items, (i) => `${i.item.kind}:${i.spec.effort}`);
+  const items = run.map((item) => ({
+    item,
+    spec: passSpec(item, prompts),
+    model: modelFor(item.kind)
+  }));
+  const waits = waitsFor(items, (i) => prefixKey(i.spec, i.model));
   const gates = new Map(
     [...new Set(waits.values())].map((i) => [i, gate(config.STAGGER_MAX_WAIT_MS)])
   );
@@ -183,7 +211,7 @@ async function runScheduled(
           const result = await exec.runPass<unknown>({
             ...entry.spec,
             ...(mine ? { onFirstResponse: mine.open } : {}),
-            model: config.MODELS.finder,
+            model: entry.model,
             budgetUsd: entry.item.cap,
             cwd: exec.cwd,
             graph: exec.graph
@@ -213,7 +241,8 @@ async function verify(
   const result = await exec.runPass<VerifyOutput>({
     name: "verify",
     prompt: prompts.verify(candidates),
-    schema: VERIFY_SCHEMA,
+    schema: PASS_SCHEMA,
+    owns: OWNS_VERIFY,
     effort: config.EFFORT.verify,
     taskTokens: config.TASK_TOKENS.verify,
     model: config.MODELS.verify,

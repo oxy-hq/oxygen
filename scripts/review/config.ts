@@ -121,11 +121,31 @@ export const BOT_LOGINS: readonly string[] = [
   "copilot"
 ];
 
-// Opus 5.5 everywhere unless REVIEW_MODEL says otherwise. Uber's best pairing used a
-// different model to grade than to generate; REVIEW_VERIFY_MODEL is that knob.
+// One model per pass. `REVIEW_MODEL` moves them all; the three others override one pass each.
+// Uber's best pairing used a different model to grade than to generate, and the structure here
+// invites it: nothing a finder says is posted until the verifier has tried to refute it, so a
+// cheaper finder trades RECALL for cost and never precision.
+//
+// Every default is still Opus 5.5, because the obvious cascade does not pay here, and the
+// arithmetic is worth keeping so nobody re-derives it. A prompt cache is scoped to the model,
+// so a pass on a different model cannot read the prefix another pass wrote -- and since the
+// shared schema (src/schemas.ts) the ~32K-token prefix is written once per
+// (model, effort) group, not once per pass. Moving the three lenses to Sonnet 5.5 therefore
+// buys a half-price lens body (~$0.055 a pass) but splits one group into two, costing a second
+// prefix write; measured against the all-Opus round it is worth about $0.11 of a $1.15 round,
+// where the shared schema alone is worth $0.295. Roughly a third of the gain, all of the risk.
+//
+// So the knobs exist and the defaults do not move. What settles any change here is
+// `eval/eval.ts` (~$4 a run), which scores recall against golden cases -- not this comment.
+// The bigger remaining lever is not the model at all: it is the prefix itself, ~19K tokens of
+// which is the CLAUDE.md chain that `settingSources: ["project"]` loads into every pass
+// (src/llm.ts). Shrinking that is worth ~$0.19 a round and is a real quality question, since
+// those files are the rules a review judges code by.
 export const MODELS = {
   finder: process.env.REVIEW_MODEL || "claude-opus-5-5",
-  verify: process.env.REVIEW_VERIFY_MODEL || process.env.REVIEW_MODEL || "claude-opus-5-5"
+  lens: process.env.REVIEW_LENS_MODEL || process.env.REVIEW_MODEL || "claude-opus-5-5",
+  verify: process.env.REVIEW_VERIFY_MODEL || process.env.REVIEW_MODEL || "claude-opus-5-5",
+  recheck: process.env.REVIEW_RECHECK_MODEL || process.env.REVIEW_MODEL || "claude-opus-5-5"
 };
 
 export const EFFORT: Record<"general" | "lens" | "verify" | "recheck", Effort> = {
