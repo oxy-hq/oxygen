@@ -63,7 +63,9 @@ pub fn preview_runs() -> oxy_previews::queue::PreviewRuns {
 /// The metric-monitoring ports (depth E9d): `AppState::monitoring` carries
 /// them, and every context's host holds them. A scan queues
 /// its Insights delivery through [`run_queue`].
-pub fn monitoring() -> std::sync::Arc<dyn oxy_workspace_runtime::runtime_host::MonitoringAdapters> {
+pub fn monitoring() -> std::sync::Arc<
+    dyn oxy_workspace_runtime::runtime_host::MonitoringAdapters<sea_orm::DatabaseConnection>,
+> {
     oxy_metric_monitoring::monitoring::adapters(run_queue())
 }
 

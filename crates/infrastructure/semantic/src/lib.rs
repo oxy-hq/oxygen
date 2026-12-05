@@ -10,7 +10,7 @@
 //! `internal-docs/semantic-validation-standardization.md`.
 //!
 //! Pure infrastructure: depends on `airlayer`, `serde` and small utility
-//! crates only, plus `sea-orm` for one deliberate addition below. No `oxy-*`,
+//! crates only. No database library, no `oxy-*`,
 //! no `agentic-*`. Importable by any agentic domain, the host adapters, and the
 //! CLI alike. That is also why it holds the two driven ports written in
 //! airlayer's types, [`MetricTreeRunner`] and [`anomaly_store::AnomalyStore`]:
@@ -21,7 +21,9 @@
 //! the port that hands out an anomaly store and runs a scheduled scan over a
 //! database. It sits beside the two ports it serves so `AppState` and the
 //! workspace runtime can name it without the metric-monitoring domain, which
-//! implements it; it is the reason this crate depends on `sea-orm`.
+//! implements it. It is generic over that database, so this crate names no
+//! database library (audit B8): holders spell
+//! `dyn MonitoringAdapters<sea_orm::DatabaseConnection>`.
 //!
 //! It is also the **sole** crate in the workspace that may declare `airlayer`
 //! as a dependency. Everything oxy uses is re-exported below, so an airlayer

@@ -83,7 +83,8 @@ pub struct AppState {
     /// Required like the compile ports; the host wires
     /// `oxy_metric_monitoring::OxyMonitoring`, and the API crates hand it to
     /// the workspace runtime's `RuntimeHost` (depth E9d).
-    pub monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
+    pub monitoring:
+        std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters<sea_orm::DatabaseConnection>>,
     /// The compiled-revision resolver (`oxy_compile::CompiledRevisions`):
     /// which compiled revision a context built here reads. Required like the
     /// compile ports; the host wires [`compiled_revisions`], and
@@ -227,7 +228,8 @@ pub struct BareAppStateParts {
     pub compile_host: oxy_compile::CompileHost,
     pub compile_dispatcher:
         std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,
-    pub monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
+    pub monitoring:
+        std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters<sea_orm::DatabaseConnection>>,
     pub compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     pub workspace_opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,

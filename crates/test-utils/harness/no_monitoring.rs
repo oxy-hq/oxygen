@@ -28,7 +28,7 @@ const UNWIRED: &str = "a test used the `no_monitoring` fake: it wires no monitor
 pub(crate) struct NoMonitoring;
 
 #[async_trait::async_trait]
-impl MonitoringAdapters for NoMonitoring {
+impl MonitoringAdapters<sea_orm::DatabaseConnection> for NoMonitoring {
     fn anomaly_store(&self, _db: Arc<sea_orm::DatabaseConnection>) -> Arc<dyn AnomalyStore> {
         Arc::new(RefusesAnomalies)
     }
@@ -91,6 +91,6 @@ impl AnomalyStore for RefusesAnomalies {
 }
 
 /// The ports a test state or host takes when it scans nothing.
-pub(crate) fn adapters() -> Arc<dyn MonitoringAdapters> {
+pub(crate) fn adapters() -> Arc<dyn MonitoringAdapters<sea_orm::DatabaseConnection>> {
     Arc::new(NoMonitoring)
 }

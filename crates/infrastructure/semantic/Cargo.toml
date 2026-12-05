@@ -18,9 +18,6 @@ chrono-english = { workspace = true }
 # `request_caches`: the request extension the semantic caches ride in (domain S3).
 http = { workspace = true }
 lru = { workspace = true }
-# `monitoring`: the database the monitoring ports hand an anomaly store and a
-# scan over (depth E9d).
-sea-orm = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }    # `AnomalyRecord::filters`, the explain cache
 serde_yaml = { workspace = true }

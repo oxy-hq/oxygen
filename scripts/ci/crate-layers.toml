@@ -380,14 +380,14 @@ why = "It is the single door to airlayer (backend-architecture.md, `airlayer` ->
 #   add one here to turn a build green: move the code that needs it up a tier.
 # - One listed here that the crate no longer uses prints a notice; delete its
 #   entry in the PR that removed it.
-# What is left is code to move (DOMAIN-DESIGN §5). oxy-shared's two entries
-# left in domain T0: http joined base and minijinja became an exception
-# (decision C). oxy-airlayer-compat's sea-orm
-# goes to metric-monitoring with `anomaly_store` / `monitoring`. The HTTP client
-# already left for the kernel leaf oxy-http (domain K2), taking reqwest with it,
-# and the LLM error conversions left in K1, taking async-openai, schemars and
-# secrecy.
-oxy-airlayer-compat = ["sea-orm"]
+# The list is empty (DOMAIN-DESIGN §5). oxy-shared's two entries left in
+# domain T0: http joined base and minijinja became an exception (decision C).
+# oxy-airlayer-compat's sea-orm left in audit B8 (2026-12-05): its
+# `monitoring::MonitoringAdapters` port is generic over the database, and the
+# holders fix it to sea-orm's connection at the `dyn` site, as the kernel
+# `RunQueue<Tx>` port is held. The HTTP client already left for the kernel leaf
+# oxy-http (domain K2), taking reqwest with it, and the LLM error conversions
+# left in K1, taking async-openai, schemars and secrecy.
 
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and

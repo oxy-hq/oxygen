@@ -50,7 +50,7 @@ pub struct RuntimeHost {
     /// The metric-monitoring ports: the anomaly store a context hands its
     /// analytics tools, and the scheduled scan (`MonitorScanPort`). Depth E9d;
     /// `oxy-metric-monitoring`'s `OxyMonitoring` in production.
-    monitoring: Arc<dyn MonitoringAdapters>,
+    monitoring: Arc<dyn MonitoringAdapters<sea_orm::DatabaseConnection>>,
     /// Which compiled revision a context reads (depth E10);
     /// `oxy_compile_runtime::compiled_revisions()` in production.
     revisions: Arc<dyn CompiledRevisions>,
@@ -85,7 +85,7 @@ pub struct RuntimeHost {
 pub struct RuntimeHostParts {
     pub compile: CompileHost,
     pub dispatcher: Arc<dyn CompileDispatcherFactory>,
-    pub monitoring: Arc<dyn MonitoringAdapters>,
+    pub monitoring: Arc<dyn MonitoringAdapters<sea_orm::DatabaseConnection>>,
     pub revisions: Arc<dyn CompiledRevisions>,
     pub pool_ceiling: PoolCeiling,
     pub workspace_opener: Arc<dyn WorkspaceOpener>,
@@ -180,7 +180,7 @@ impl RuntimeHost {
 
     /// The metric-monitoring ports. Whether a context may use them (it holds
     /// a database, it is not holding writes) is the context's decision.
-    pub fn monitoring(&self) -> &dyn MonitoringAdapters {
+    pub fn monitoring(&self) -> &dyn MonitoringAdapters<sea_orm::DatabaseConnection> {
         self.monitoring.as_ref()
     }
 

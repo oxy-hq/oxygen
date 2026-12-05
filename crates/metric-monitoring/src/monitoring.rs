@@ -35,7 +35,7 @@ impl std::fmt::Debug for OxyMonitoring {
 /// The ports as the value `RuntimeHost` and `AppState` carry. `queue` is
 /// required: the composition root passes
 /// `agentic_runtime::run_queue::DurableRunQueue`.
-pub fn adapters(queue: Arc<DeliveryQueue>) -> Arc<dyn MonitoringAdapters> {
+pub fn adapters(queue: Arc<DeliveryQueue>) -> Arc<dyn MonitoringAdapters<DatabaseConnection>> {
     Arc::new(OxyMonitoring { queue })
 }
 
@@ -49,7 +49,7 @@ fn granularity(name: &str) -> Result<Granularity, String> {
 }
 
 #[async_trait::async_trait]
-impl MonitoringAdapters for OxyMonitoring {
+impl MonitoringAdapters<DatabaseConnection> for OxyMonitoring {
     fn anomaly_store(&self, db: Arc<DatabaseConnection>) -> Arc<dyn AnomalyStore> {
         Arc::new(OxyAnomalyStore { db })
     }

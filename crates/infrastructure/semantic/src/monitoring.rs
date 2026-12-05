@@ -12,7 +12,13 @@
 //!
 //! The port lives here, beside the two ports it hands out and drives, because
 //! this crate sits below both the runtime and the domain, and `AppState` (in
-//! `oxy-app-core`) must be able to name it.
+//! `oxy-server`) must be able to name it.
+//!
+//! It is generic over the database it hands a store and a scan, `Db`, so this
+//! kernel crate names no database library (audit B8, kernel purity): every
+//! holder fixes it at the `dyn` site, `dyn MonitoringAdapters<sea_orm::DatabaseConnection>`,
+//! the way the kernel `RunQueue<Tx>` port is held as
+//! `dyn RunQueue<sea_orm::DatabaseTransaction>` (domain R2).
 
 use std::path::Path;
 use std::sync::Arc;
@@ -41,9 +47,9 @@ pub struct ScanRequest<'a> {
 }
 
 #[async_trait::async_trait]
-pub trait MonitoringAdapters: Send + Sync {
+pub trait MonitoringAdapters<Db: Send + Sync + 'static>: Send + Sync {
     /// The anomaly store over `db`.
-    fn anomaly_store(&self, db: Arc<sea_orm::DatabaseConnection>) -> Arc<dyn AnomalyStore>;
+    fn anomaly_store(&self, db: Arc<Db>) -> Arc<dyn AnomalyStore>;
 
     /// Run the monitors of one granularity tier through `runner`, persist the
     /// anomalies they find, queue any notifications that are due, and return
@@ -52,7 +58,7 @@ pub trait MonitoringAdapters: Send + Sync {
     async fn scan(
         &self,
         runner: Arc<dyn MetricTreeRunner>,
-        db: &sea_orm::DatabaseConnection,
+        db: &Db,
         request: ScanRequest<'_>,
     ) -> Result<String, String>;
 }
