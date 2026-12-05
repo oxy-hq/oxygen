@@ -55,13 +55,15 @@
 use std::collections::HashMap;
 
 use axum::Json;
-use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
-use axum::http::StatusCode;
+use axum::extract::{OriginalUri, Query};
+use axum::http::{StatusCode, Uri};
+use axum::response::Response;
 use chrono::{DateTime, Duration, Utc};
 use entity::prelude::{AppFunctionInvocations, Apps, Organizations};
 use entity::{app_function_invocations, apps, org_billing, organizations};
 use migration::FUNCTION_INVOCATION_FAILURE_PREDICATE as FAILURE_PREDICATE;
+use oxy_app_core::pagination::{PageLinks, cursor_links};
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::sea_query::Expr;
@@ -231,8 +233,9 @@ impl Request {
 
 pub async fn list_function_failures(
     scope: AdminScope,
+    OriginalUri(uri): OriginalUri,
     query: Result<Query<FailuresQuery>, QueryRejection>,
-) -> Result<Json<FailuresPage>, ScopeError> {
+) -> Result<Response, ScopeError> {
     let Query(q) = query.map_err(|e| bad("invalid_query", e.to_string()))?;
     let request = Request::from_query(&q, Utc::now())?;
     let db = establish_connection()
@@ -241,7 +244,20 @@ pub async fn list_function_failures(
     // Capabilities gate the route; the grant's scope filters the rows. The gate
     // refused an unreadable grant before this ran: these rows are tenants' own
     // error text, and an unreadable grant must not read as "every org".
-    Ok(Json(failures(&db, scope.orgs(), &request).await?))
+    let page = failures(&db, scope.orgs(), &request).await?;
+    Ok(failure_links(&page, &uri).wrap(Json(page)))
+}
+
+/// The page's `Link`, read off its own `next_cursor`. The next request pins the
+/// window this one read: left to its defaults, `until` would be a later "now"
+/// and the cursor would continue a different window.
+fn failure_links(page: &FailuresPage, uri: &Uri) -> PageLinks {
+    let next = [
+        ("cursor", page.next_cursor.clone().unwrap_or_default()),
+        ("since", page.since.clone()),
+        ("until", page.until.clone()),
+    ];
+    cursor_links(page.next_cursor.is_some(), uri, &next, "cursor")
 }
 
 /// One page of `request`, limited to the apps of `scope`'s orgs (`None`: all).

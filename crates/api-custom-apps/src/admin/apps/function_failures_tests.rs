@@ -2,7 +2,8 @@ use chrono::{DateTime, Duration, TimeZone, Utc};
 use uuid::Uuid;
 
 use super::{
-    Cursor, DEFAULT_LIMIT, FailuresQuery, MAX_LIMIT, MAX_WINDOW_DAYS, Request, WINDOW_SKEW_MINUTES,
+    Cursor, DEFAULT_LIMIT, FailuresPage, FailuresQuery, MAX_LIMIT, MAX_WINDOW_DAYS, Request,
+    WINDOW_SKEW_MINUTES, failure_links,
 };
 
 fn now() -> DateTime<Utc> {
@@ -158,4 +159,46 @@ fn an_until_a_moment_in_the_future_is_accepted() {
     let q = query(Some(&since.to_rfc3339()), Some(&until.to_rfc3339()));
     let r = Request::from_query(&q, now()).expect("a clock ahead of ours");
     assert_eq!(r.until, until);
+}
+
+/// The next link carries the cursor AND the window this page read, so a caller
+/// that left `until` to "now" continues the same window instead of a later one;
+/// the last page names no next.
+#[test]
+fn the_next_link_pins_the_window_it_read() {
+    let uri: axum::http::Uri = "/api/customer-apps/function-failures?org_id=o&limit=2"
+        .parse()
+        .unwrap();
+    let page = |next_cursor: Option<&str>| FailuresPage {
+        failures: Vec::new(),
+        next_cursor: next_cursor.map(str::to_string),
+        since: "2026-12-04T00:00:00+00:00".into(),
+        until: "2026-12-05T00:00:00+00:00".into(),
+    };
+    let link_of = |page: &FailuresPage| {
+        failure_links(page, &uri).wrap(()).headers()[axum::http::header::LINK]
+            .to_str()
+            .unwrap()
+            .to_string()
+    };
+
+    let link = link_of(&page(Some("c2")));
+    let (next, first) = link.split_once(", ").unwrap();
+    for want in [
+        "cursor=c2",
+        "since=2026-12-04T00%3A00%3A00%2B00%3A00",
+        "until=",
+        "org_id=o",
+        "limit=2",
+    ] {
+        assert!(next.contains(want), "{next} lacks {want}");
+    }
+    assert!(next.ends_with("rel=\"next\""), "{next}");
+    assert!(
+        !first.contains("cursor=") && first.contains("org_id=o"),
+        "{first}"
+    );
+
+    let last = link_of(&page(None));
+    assert!(!last.contains("rel=\"next\""), "{last}");
 }

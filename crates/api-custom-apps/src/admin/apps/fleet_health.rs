@@ -49,10 +49,12 @@
 //! `(org_id, app_id)` tuples so they lead with the table's sort key.
 
 use axum::Json;
-use axum::extract::Query;
+use axum::extract::{OriginalUri, Query};
 use axum::http::StatusCode;
+use axum::response::Response;
 use entity::apps;
 use entity::prelude::Apps;
+use oxy_app_core::pagination::page_links;
 use oxy_observability::burn_rate::{ALERT_WINDOWS_MINUTES, SloConfig, evaluate as evaluate_burn};
 use oxy_observability::fleet_health::{AppHealth, AppVerdict, classify};
 use oxy_observability::heartbeat::{self, Heartbeat};
@@ -167,10 +169,14 @@ impl FleetSummary {
     }
 }
 
+/// `GET /customer-apps/fleet-health`. The body keeps its envelope (`apps`,
+/// `summary`, `has_more`), which `oxyc apps health` reads; the admin list
+/// contract's `Link` and `x-total-count` ride beside it.
 pub async fn get_fleet_health(
     scope: AdminScope,
+    OriginalUri(uri): OriginalUri,
     Query(q): Query<FleetHealthQuery>,
-) -> Result<Json<FleetHealthResponse>, StatusCode> {
+) -> Result<Response, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("DB connection error: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
@@ -193,14 +199,18 @@ pub async fn get_fleet_health(
     let (mut apps, summary) = build_rows(&rows, &org_slugs, &fleet, q.needs_attention());
     attach_open_builds(&db, &rows, &mut apps).await;
 
-    Ok(Json(FleetHealthResponse {
+    let offset = q.offset.unwrap_or(0);
+    let returned = rows.len() as u64;
+    let more = has_more(offset, returned, total);
+    let links = page_links(more, &uri, &[("offset", (offset + returned).to_string())]);
+    Ok(links.with_total(total).wrap(Json(FleetHealthResponse {
         apps,
         summary,
         total,
-        has_more: has_more(q.offset.unwrap_or(0), rows.len() as u64, total),
+        has_more: more,
         evaluated_at: chrono::Utc::now().to_rfc3339(),
         observability_configured: oxy_observability::global::get_global().is_some(),
-    }))
+    })))
 }
 
 /// Which builds each app's recent sessions run, from one grouped ClickHouse

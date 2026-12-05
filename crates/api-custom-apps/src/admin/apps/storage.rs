@@ -15,9 +15,10 @@
 //! so they classify **`FleetOk`** — any replica can serve them.
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use oxy_app_core::pagination::cursor_links;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -404,8 +405,11 @@ async fn app_retention(
 }
 
 /// `GET /api/customer-apps/{id}/storage/objects` — one page of an app's silo.
+/// The body keeps `{objects, cursor, has_more}`; the next page's `Link` rides
+/// beside it, as on every admin list.
 pub async fn browse(
     Path(app_id): Path<Uuid>,
+    OriginalUri(uri): OriginalUri,
     Query(q): Query<BrowseQuery>,
 ) -> axum::response::Response {
     let Ok(db) = establish_connection().await else {
@@ -459,13 +463,14 @@ pub async fn browse(
         })
         .collect();
 
-    Json(BrowseResponse {
+    let next = [("cursor", page.cursor.clone().unwrap_or_default())];
+    let more = page.has_more && page.cursor.is_some();
+    cursor_links(more, &uri, &next, "cursor").wrap(Json(BrowseResponse {
         objects,
         cursor: page.cursor,
         has_more: page.has_more,
         retention_rules,
-    })
-    .into_response()
+    }))
 }
 
 /// `POST /api/customer-apps/{id}/storage/delete` — remove selected objects.

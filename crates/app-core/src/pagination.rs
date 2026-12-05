@@ -99,8 +99,7 @@ pub fn trim_overfetch<T>(rows: &mut Vec<T>, limit: u64) -> bool {
 /// non-event for existing callers.
 pub struct Paged<T> {
     items: Vec<T>,
-    link: Option<HeaderValue>,
-    total: Option<u64>,
+    links: PageLinks,
 }
 
 /// The header carrying how many rows match before paging, where the server counts:
@@ -112,7 +111,7 @@ impl<T> Paged<T> {
     /// knows the count (a `COUNT(*) OVER()` or a count it runs anyway); a list that
     /// does not count leaves it out, and the client shows no total.
     pub fn with_total(mut self, total: u64) -> Self {
-        self.total = Some(total);
+        self.links = self.links.with_total(total);
         self
     }
 }
@@ -124,21 +123,78 @@ impl<T> Paged<T> {
 /// in `uri`'s query is carried over untouched, and `rel="first"` is the same URL
 /// with those parameters removed (absent means the first page in every adopter).
 pub fn page<T>(items: Vec<T>, more: bool, uri: &Uri, params: &[(&str, String)]) -> Paged<T> {
-    let mut links = Vec::with_capacity(2);
-    // A `rel="next"` that does not move the cursor is a link to the response
-    // holding it. Following it is an infinite loop, so it is never emitted —
-    // see the module docs on a zero page size.
-    if more && advances(uri, params) {
-        links.push(format!("{}; rel=\"next\"", reference(uri, params, &[])));
-    }
-    let cursor_keys: Vec<&str> = params.iter().map(|(k, _)| *k).collect();
-    links.push(format!(
-        "{}; rel=\"first\"",
-        reference(uri, &[], &cursor_keys)
-    ));
-
     Paged {
         items,
+        links: page_links(more, uri, params),
+    }
+}
+
+/// The paging headers alone: `Link`, and `x-total-count` where the server counts.
+///
+/// For a list whose body is an envelope its clients already parse
+/// (`{items, next_offset}`, `{failures, next_cursor}`). Turning that body into a
+/// bare array would break every released client that reads the envelope, which is
+/// the cost this module exists to avoid; so the body stays and gains the same
+/// headers [`Paged`] sends, and anything that follows `Link` (`oxyc --paginate`
+/// reads it before any body heuristic) walks it the way it walks every other list.
+/// Build one with [`page_links`] or [`cursor_links`]; [`PageLinks::wrap`] puts it
+/// on a response.
+#[derive(Debug, Clone, Default)]
+pub struct PageLinks {
+    link: Option<HeaderValue>,
+    total: Option<u64>,
+}
+
+impl PageLinks {
+    /// Answer `x-total-count` beside the links; see [`Paged::with_total`].
+    pub fn with_total(mut self, total: u64) -> Self {
+        self.total = Some(total);
+        self
+    }
+
+    /// `body`'s response, carrying these headers.
+    pub fn wrap(self, body: impl IntoResponse) -> Response {
+        let mut response = body.into_response();
+        let headers = response.headers_mut();
+        if let Some(link) = self.link {
+            headers.insert(header::LINK, link);
+        }
+        if let Some(total) = self.total {
+            headers.insert(
+                axum::http::HeaderName::from_static(TOTAL_COUNT_HEADER),
+                HeaderValue::from(total),
+            );
+        }
+        response
+    }
+}
+
+/// The links of one page, as [`page`] sends them: `rel="next"` when `more`, and
+/// `rel="first"` without any of `next`'s parameters.
+pub fn page_links(more: bool, uri: &Uri, next: &[(&str, String)]) -> PageLinks {
+    let cursor_keys: Vec<&str> = next.iter().map(|(k, _)| *k).collect();
+    links(more, uri, next, &cursor_keys)
+}
+
+/// The links of one page of a cursor list whose next request must also pin values
+/// the caller may have left to a default, such as a time window that defaults to
+/// "the last 24 hours": a next page asked without them would read a window that
+/// moved. `next` carries the cursor and the pinned values; `rel="first"` drops only
+/// `cursor_key`, so it stays the first page of the query the caller asked.
+pub fn cursor_links(more: bool, uri: &Uri, next: &[(&str, String)], cursor_key: &str) -> PageLinks {
+    links(more, uri, next, &[cursor_key])
+}
+
+fn links(more: bool, uri: &Uri, next: &[(&str, String)], cursor_keys: &[&str]) -> PageLinks {
+    let mut links = Vec::with_capacity(2);
+    if more && advances(uri, next) {
+        links.push(format!("{}; rel=\"next\"", reference(uri, next, &[])));
+    }
+    links.push(format!(
+        "{}; rel=\"first\"",
+        reference(uri, &[], cursor_keys)
+    ));
+    PageLinks {
         link: HeaderValue::from_str(&links.join(", ")).ok(),
         total: None,
     }
@@ -199,17 +255,7 @@ fn query_pairs(uri: &Uri) -> Vec<(String, String)> {
 
 impl<T: Serialize> IntoResponse for Paged<T> {
     fn into_response(self) -> Response {
-        let mut response = Json(self.items).into_response();
-        if let Some(link) = self.link {
-            response.headers_mut().insert(header::LINK, link);
-        }
-        if let Some(total) = self.total {
-            response.headers_mut().insert(
-                axum::http::HeaderName::from_static(TOTAL_COUNT_HEADER),
-                HeaderValue::from(total),
-            );
-        }
-        response
+        self.links.wrap(Json(self.items))
     }
 }
 
@@ -218,7 +264,7 @@ mod tests {
     use super::*;
 
     fn link_of<T: Serialize>(paged: &Paged<T>) -> &str {
-        paged.link.as_ref().unwrap().to_str().unwrap()
+        paged.links.link.as_ref().unwrap().to_str().unwrap()
     }
 
     fn uri(s: &str) -> Uri {
@@ -347,5 +393,62 @@ mod tests {
 
         let uncounted = page(vec![1], false, &uri, &[("page", "2".to_string())]).into_response();
         assert!(!uncounted.headers().contains_key(TOTAL_COUNT_HEADER));
+    }
+
+    /// An envelope keeps its body byte for byte: the headers are the only change a
+    /// client that reads `{items, next_offset}` could notice, and it does not look.
+    #[tokio::test]
+    async fn an_envelope_keeps_its_body_and_gains_the_headers() {
+        let uri = uri("/api/customer-apps?limit=2");
+        let body = serde_json::json!({"items": [1, 2], "next_offset": 2});
+        let response = page_links(true, &uri, &[("offset", "2".to_string())])
+            .with_total(5)
+            .wrap(Json(body.clone()));
+
+        let link = response.headers()[header::LINK]
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            link.contains("offset=2") && link.contains("limit=2"),
+            "{link}"
+        );
+        assert!(link.contains("rel=\"next\""), "{link}");
+        assert_eq!(response.headers()[TOTAL_COUNT_HEADER], "5");
+
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let served: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(served, body);
+    }
+
+    /// The next page of a defaulted window pins the window it read, and the first
+    /// link drops only the cursor: dropping the window too would make "first" a
+    /// different query whenever the caller named one.
+    #[test]
+    fn a_cursor_list_pins_its_window_on_next_and_keeps_it_on_first() {
+        let uri = uri("/api/customer-apps/function-failures?org_id=o&since=s0&cursor=c1");
+        let next = [
+            ("cursor", "c2".to_string()),
+            ("since", "s0".to_string()),
+            ("until", "u0".to_string()),
+        ];
+        let response = cursor_links(true, &uri, &next, "cursor").wrap(());
+        let link = response.headers()[header::LINK].to_str().unwrap();
+        let (next_link, first_link) = link.split_once(", ").unwrap();
+
+        for want in ["cursor=c2", "since=s0", "until=u0", "org_id=o"] {
+            assert!(next_link.contains(want), "{next_link} lacks {want}");
+        }
+        assert!(
+            first_link.contains("since=s0") && first_link.contains("org_id=o"),
+            "{first_link}"
+        );
+        assert!(!first_link.contains("cursor="), "{first_link}");
+        assert!(
+            !first_link.contains("until="),
+            "the caller named no until: {first_link}"
+        );
     }
 }

@@ -37,8 +37,10 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::extract::{OriginalUri, Query, State};
+use axum::http::{StatusCode, Uri};
+use axum::response::Response;
+use oxy_app_core::pagination::{PageLinks, page_links};
 use oxy_observability::fleet_health::AppHealth;
 use oxy_observability::types::AppAvailabilityWindow;
 use oxy_server_authz::staff::admin_scope::AdminScope;
@@ -229,12 +231,15 @@ fn remember(measured: &HashMap<Uuid, Measured>) {
 /// and, for a published app that was measured, its `availability`.
 ///
 /// The list handler itself is unchanged; this wraps it, so both are added by
-/// batched reads to a response that already makes four.
+/// batched reads to a response that already makes four. The body keeps its
+/// `{items, next_offset, total}` envelope, which every released `oxyc` pages by,
+/// and gains the admin list contract's `Link` and `x-total-count` beside it.
 pub async fn list_apps_with_verdict(
     sink: State<std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>>,
     scope: AdminScope,
+    OriginalUri(uri): OriginalUri,
     query: Query<ListAppsQuery>,
-) -> Result<Json<ListAppsResponse>, StatusCode> {
+) -> Result<Response, StatusCode> {
     let Json(mut page) = handlers::list_apps(sink, scope, query).await?;
     let refs: Vec<AppRef> = page
         .items
@@ -252,7 +257,18 @@ pub async fn list_apps_with_verdict(
             item.availability = availability.clone();
         }
     }
-    Ok(Json(page))
+    Ok(registry_links(&page, &uri).wrap(Json(page)))
+}
+
+/// The registry page's headers, read off its own envelope so the two cannot
+/// disagree: `rel="next"` exactly when `next_offset` names one.
+fn registry_links(page: &ListAppsResponse, uri: &Uri) -> PageLinks {
+    let next = page.next_offset.unwrap_or_default().to_string();
+    let links = page_links(page.next_offset.is_some(), uri, &[("offset", next)]);
+    match page.total {
+        Some(total) => links.with_total(total),
+        None => links,
+    }
 }
 
 #[cfg(test)]
@@ -265,6 +281,42 @@ mod tests {
             org_id: Uuid::new_v4(),
             published,
         }
+    }
+
+    fn link_of(response: &Response) -> String {
+        response.headers()[axum::http::header::LINK]
+            .to_str()
+            .unwrap()
+            .to_string()
+    }
+
+    /// The `Link` header is read off the envelope's own `next_offset`, so a client
+    /// following either one walks the same pages.
+    #[test]
+    fn the_registry_links_follow_its_own_next_offset() {
+        let uri: Uri = "/api/customer-apps?limit=50&offset=50".parse().unwrap();
+        let page = |next_offset| ListAppsResponse {
+            items: Vec::new(),
+            next_offset,
+            total: Some(120),
+        };
+
+        let more = registry_links(&page(Some(100)), &uri).wrap(());
+        let link = link_of(&more);
+        assert!(
+            link.contains("offset=100") && link.contains("limit=50"),
+            "{link}"
+        );
+        assert!(link.contains("rel=\"next\""), "{link}");
+        assert_eq!(more.headers()["x-total-count"], "120");
+
+        let last = registry_links(&page(None), &uri).wrap(());
+        let link = link_of(&last);
+        assert!(!link.contains("rel=\"next\""), "{link}");
+        assert!(
+            link.contains("rel=\"first\"") && !link.contains("offset="),
+            "{link}"
+        );
     }
 
     #[test]
