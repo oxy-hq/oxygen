@@ -182,6 +182,15 @@ pub fn web_manifest_json(
 /// deployment step that can leave the binary and the scripts out of sync.
 const SERVICE_WORKER_SRC: &str = include_str!("client/sw.js");
 const RUNTIME_SRC: &str = include_str!("client/runtime.js");
+/// The boot kick (`window.__OXY_BOOT__`). Its own file so `runtime.js` does not
+/// grow; it ships in the same inline `<script>`, ahead of the runtime.
+const BOOT_SRC: &str = include_str!("client/boot.js");
+
+/// The inline script body: the boot kick first, then `runtime` (already
+/// comment-stripped). Both are self-contained IIFEs.
+fn inline_script(runtime: &str) -> String {
+    format!("<script>{}{}</script>", strip_comments(BOOT_SRC), runtime)
+}
 
 /// The service-worker source, comment-stripped.
 pub fn service_worker_js() -> &'static str {
@@ -195,7 +204,7 @@ pub fn service_worker_js() -> &'static str {
 /// accidentally splice it somewhere that needs different framing.
 pub fn runtime_script_tag() -> &'static str {
     static TAG: OnceLock<String> = OnceLock::new();
-    TAG.get_or_init(|| format!("<script>{}</script>", strip_comments(RUNTIME_SRC)))
+    TAG.get_or_init(|| inline_script(&strip_comments(RUNTIME_SRC)))
 }
 
 /// The runtime `<script>` for a document whose update mode is `updates`
@@ -208,12 +217,7 @@ pub fn runtime_script_tag_for(updates: &str) -> &'static str {
     if updates != "off" {
         return runtime_script_tag();
     }
-    TAG.get_or_init(|| {
-        format!(
-            "<script>{}</script>",
-            strip_comments(&without_update_agent(RUNTIME_SRC))
-        )
-    })
+    TAG.get_or_init(|| inline_script(&strip_comments(&without_update_agent(RUNTIME_SRC))))
 }
 
 const UPDATES_BEGIN: &str = "// @oxy-updates:begin";
@@ -583,7 +587,11 @@ mod client_artifact_tests {
             let count = |c: char| src.matches(c).count() as isize;
             count('{') - count('}')
         }
-        for (name, raw) in [("sw.js", SERVICE_WORKER_SRC), ("runtime.js", RUNTIME_SRC)] {
+        for (name, raw) in [
+            ("sw.js", SERVICE_WORKER_SRC),
+            ("runtime.js", RUNTIME_SRC),
+            ("boot.js", BOOT_SRC),
+        ] {
             let stripped = strip_comments(raw);
             assert_eq!(
                 delta(raw),
@@ -621,6 +629,21 @@ mod client_artifact_tests {
             off.len(),
             full.len()
         );
+    }
+
+    /// The boot kick must run before the app's module script, and in both
+    /// update modes: it is one inline `<script>`, kick first, runtime after.
+    #[test]
+    fn boot_kick_ships_ahead_of_the_runtime_in_every_mode() {
+        for tag in [
+            runtime_script_tag_for("observe"),
+            runtime_script_tag_for("off"),
+        ] {
+            let boot = tag.find("__OXY_BOOT__").expect("boot kick shipped");
+            let runtime = tag.find("__oxy/beacon").expect("runtime shipped");
+            assert!(boot < runtime);
+            assert_eq!(tag.matches("<script>").count(), 1);
+        }
     }
 
     #[test]
