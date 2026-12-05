@@ -8,7 +8,19 @@
 //! (and `WorkspaceContext`'s three) and gets `ProjectContext` from the
 //! facade's forwarding blanket impl, so it never depends on the facade. A test
 //! fake implements `ProjectContext` directly instead, and then must not
-//! implement the pieces. The defaults are `ProjectContext`'s, unchanged.
+//! implement the pieces.
+//!
+//! **Eight methods have no default here (audit B16, 2026-12-05):**
+//! `resolve_agent`, `resolve_context_documents`, `workspace_id`, `requester`,
+//! `preview_scope`, `is_workspace_preview`, `staging_app_id` and
+//! `sandbox_environment`. Each default failed open: a host that forgot one
+//! read production's files, stamped runs under the nil workspace, resumed a
+//! member's run as the driver, or ran a preview's writes for real. Every
+//! production host comes through this piece, so the compiler makes it state
+//! them. `ProjectContext` keeps its defaults for the test fakes, and
+//! `oxy-guards`' `project_context_impls` fails the build if a non-test type
+//! implements `ProjectContext` directly. The defaults left here are the ones
+//! that fail closed (a missing capability, a feature off).
 
 use std::sync::Arc;
 
@@ -50,9 +62,9 @@ pub trait ProjectHost: Send + Sync {
     /// serves the workspace. Same three-way shape as
     /// [`Self::resolve_context_documents`]:
     ///
-    /// - `Ok(None)` — this host does not answer (the default: the CLI, test
-    ///   fakes, a host with no compile boundary). The pipeline then reads the
-    ///   working copy under the context root.
+    /// - `Ok(None)` — this host does not answer (`ProjectContext`'s default
+    ///   for test fakes, a host with no compile boundary). The pipeline then
+    ///   reads the working copy under the context root.
     /// - `Ok(Some(yaml))` — the definition.
     /// - `Err` — `Missing` when the host looked and has no such agent (the
     ///   caller's `404`), `Unavailable` when it could not look (retry, `503`),
@@ -62,18 +74,20 @@ pub trait ProjectHost: Send + Sync {
     /// `agent_ref` is whatever the caller passed: a workspace-relative path
     /// (`agents/foo.agentic.yml`), the path without its extension, or a bare
     /// compile key. The host resolves it against what its compiler keyed.
-    async fn resolve_agent(&self, _agent_ref: &str) -> Result<Option<String>, WorkspaceReadError> {
-        Ok(None)
-    }
+    ///
+    /// No default (B16): `Ok(None)` sends the read to the disk, which on a
+    /// preview-shaped host is production's working copy under the preview's
+    /// name, and on an IDE node unpromoted edits.
+    async fn resolve_agent(&self, agent_ref: &str) -> Result<Option<String>, WorkspaceReadError>;
 
     /// The `.md` documents an analytics agent's `context:` patterns reach,
     /// read from wherever the host serves the workspace: the compiled revision
     /// the agent's own definition came from, or the working copy on a node
     /// that is reading one.
     ///
-    /// - `Ok(None)` — this host does not answer (the default: test fakes, a
-    ///   host with no compile boundary). The solver then globs the context
-    ///   root for them, as it did before this port existed.
+    /// - `Ok(None)` — this host does not answer (`ProjectContext`'s default
+    ///   for test fakes, a host with no compile boundary). The solver then
+    ///   globs the context root for them, as it did before this port existed.
     /// - `Ok(Some(documents))` — the answer, in the agent's pattern order. An
     ///   empty list is an answer too: this agent reads no documents.
     /// - `Err` — the host could not find out. `Unavailable` means come back;
@@ -84,12 +98,13 @@ pub trait ProjectHost: Send + Sync {
     /// `patterns` are the agent's `context:` entries verbatim. Which of them
     /// name markdown, and what they match, is the host's to decide in one
     /// place for the compiler and the reader alike.
+    ///
+    /// No default (B16): `Ok(None)` globs the disk, with the same hazard as
+    /// [`Self::resolve_agent`].
     async fn resolve_context_documents(
         &self,
-        _patterns: &[String],
-    ) -> Result<Option<Vec<String>>, WorkspaceReadError> {
-        Ok(None)
-    }
+        patterns: &[String],
+    ) -> Result<Option<Vec<String>>, WorkspaceReadError>;
 
     async fn resolve_secret(&self, var_name: &str) -> Option<String>;
 
@@ -109,23 +124,24 @@ pub trait ProjectHost: Send + Sync {
     /// loop, latency worker) can look the cached `PlatformContext` back
     /// up by id when they pick up a queued row.
     ///
-    /// Defaults to the nil UUID so test fakes + the local single-workspace
-    /// mode (where nil == `LOCAL_WORKSPACE_ID`) compile unchanged.
-    fn workspace_id(&self) -> uuid::Uuid {
-        uuid::Uuid::nil()
-    }
+    /// No default (B16): no answer is safe. The nil UUID is a real id (the
+    /// local single workspace, `LOCAL_WORKSPACE_ID`), so a cloud host that
+    /// left it to a default would stamp runs, backfill ranges and automation
+    /// runs into the wrong workspace, and recovery would look them up there.
+    fn workspace_id(&self) -> uuid::Uuid;
 
     /// Who this context acts for, when a request built it: the authenticated
     /// user and the workspace role the request resolved. `None` for a context
-    /// nothing requested — a driver tick, the CLI, a test fake — which is the
-    /// default.
+    /// nothing requested — a driver tick, the CLI, a test fake.
     ///
     /// Recorded on a run its request starts ([`Requester::KEY`]), so a driver
     /// in another process can rebuild the same identity rather than run the
     /// root on its own subject-less context.
-    fn requester(&self) -> Option<Requester> {
-        None
-    }
+    ///
+    /// No default (B16): a request-built host that answered `None` would have
+    /// its member's run resumed after a restart on the driver's own,
+    /// org-owner-shaped identity.
+    fn requester(&self) -> Option<Requester>;
 
     /// IANA timezone the host project resolves relative dates in, sourced
     /// from `config.yml` `timezone:`. Threaded into the solvers' "Today is …"
@@ -149,40 +165,49 @@ pub trait ProjectHost: Send + Sync {
         None
     }
 
-    /// The workspace preview this platform drives, if it is one. `None` — the
-    /// default, and every production host's answer — means "not a preview".
-    /// With `Some`, the executor holds work the preview platform cannot see
-    /// into (an `airway` step) instead of running it. See `agentic_pipeline::platform::preview`.
-    fn preview_scope(&self) -> Option<PreviewScope> {
-        None
-    }
+    /// The workspace preview this platform drives, if it is one. `None` means
+    /// "not a staff dry run". With `Some`, the executor holds work the preview
+    /// platform cannot see into (an `airway` step) instead of running it. See
+    /// `agentic_pipeline::platform::preview`.
+    ///
+    /// No default (B16): a dry-run host that forgot it would run Airway
+    /// against production.
+    fn preview_scope(&self) -> Option<PreviewScope>;
 
     /// Whether this platform serves a workspace preview of any kind: a staff
     /// dry run (it has a [`Self::preview_scope`]) or a request pinned to a
-    /// preview, which reads a branch and writes nothing. `false` — every
-    /// production host — means "not a preview". With `true` the pipeline builds
-    /// no automation runner and runs no Airway
-    /// step, whatever else the platform answers. See `agentic_pipeline::platform::preview`.
-    fn is_workspace_preview(&self) -> bool {
-        self.preview_scope().is_some()
-    }
+    /// preview, which reads a branch and writes nothing. `false` means "not a
+    /// preview". With `true` the pipeline builds no automation runner and runs
+    /// no Airway step, whatever else the platform answers. See
+    /// `agentic_pipeline::platform::preview`.
+    ///
+    /// No default (B16): the old one derived it from [`Self::preview_scope`],
+    /// which a request held for a preview pin, a staging ask or a sandbox ask
+    /// does not have. Such a host would get an automation runner, run Airway,
+    /// write react memory, and leave its run unstamped, in the production run
+    /// feed and firing notifications.
+    fn is_workspace_preview(&self) -> bool;
 
     /// The custom app whose staging environment this platform holds writes
     /// for — a workspace preview that is a custom app's staging ask. `None`
-    /// (the default) everywhere else. It only names the app in the run's
-    /// stamp (`agentic_pipeline::platform::preview_stamp`); [`Self::is_workspace_preview`] decides.
-    fn staging_app_id(&self) -> Option<uuid::Uuid> {
-        None
-    }
+    /// everywhere else. It only names the app in the run's stamp
+    /// (`agentic_pipeline::platform::preview_stamp`); [`Self::is_workspace_preview`] decides.
+    ///
+    /// No default (B16): it fails closed (an unnamed app makes cancel answer
+    /// 404), but it is the pair of [`Self::sandbox_environment`], and a host
+    /// should state both.
+    fn staging_app_id(&self) -> Option<uuid::Uuid>;
 
     /// The name of the sandbox (`dev-<handle>`) whose ask this platform holds
     /// writes for, when [`Self::staging_app_id`] names an app and the ask is
     /// not staging's. `None` for staging's own ask and everywhere else. It
     /// only scopes the run's stamp (`agentic_pipeline::platform::preview_stamp`) so a sandbox's run is
     /// never taken for staging's.
-    fn sandbox_environment(&self) -> Option<String> {
-        None
-    }
+    ///
+    /// No default (B16): a sandbox host that answered `None` would stamp its
+    /// runs as staging's, so staging's ask could cancel them and the sandbox's
+    /// own could not.
+    fn sandbox_environment(&self) -> Option<String>;
 
     /// Whether the per-org `react_runtime` flag is on for this workspace's
     /// org. With it on, a served chat runs on the react runtime, whatever the

@@ -461,8 +461,9 @@ fn every_trait_method_is_overridden() {
 }
 
 /// The request context states every method of `ProjectContext`'s four pieces
-/// too (depth E6, F3): the pieces keep the trait's defaults for the test fakes,
-/// so a default left in place here would be one nobody chose.
+/// too (depth E6, F3). The fail-open ones have no default since B16, so the
+/// compiler holds those; this scan holds the rest, where a default left in
+/// place would be one nobody chose.
 #[test]
 fn the_request_context_states_every_project_piece_method() {
     assert_pieces_stated(
