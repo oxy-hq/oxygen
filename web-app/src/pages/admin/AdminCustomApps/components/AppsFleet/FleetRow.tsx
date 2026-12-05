@@ -1,15 +1,9 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/libs/shadcn/utils";
-import { AdminCount } from "@/pages/admin/components/AdminCount";
-import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { AppHealthRow, AppStorageUsageRow, CustomApp } from "@/types/apps";
 import { lifecycleVerdict } from "../../appStatus";
 import type { FleetColumn } from "../../fleetColumns";
-import { relativeTime } from "../AppDetail/components/Activity/relativeTime";
-import { AppIdentity } from "../AppIdentity";
-import { LifecycleVerdictPill } from "../AppLifecycle";
-import { formatBytes } from "../StorageTab/utils";
-import { NotFromCiBadge } from "./NotFromCiBadge";
+import { FleetCell } from "./FleetCells";
 
 /**
  * One app in the fleet.
@@ -46,66 +40,7 @@ export const FleetRow = ({
     health: health?.health
   });
 
-  const cell = (column: FleetColumn) => {
-    switch (column.id) {
-      case "status":
-        return (
-          <LifecycleVerdictPill
-            verdict={verdict}
-            compact
-            data-testid={`admin-apps-fleet-verdict-${app.org_slug}-${app.slug}`}
-          />
-        );
-      case "app":
-        return <AppIdentity app={app} />;
-      case "published":
-        return app.published_at ? (
-          <span className='flex items-center gap-2'>
-            <span className='text-muted-foreground'>{relativeTime(app.published_at)}</span>
-            <NotFromCiBadge app={app} />
-          </span>
-        ) : (
-          <span className='text-subtle-foreground'>Draft</span>
-        );
-      case "lastActive":
-        return app.last_active_at ? (
-          <span className='text-muted-foreground'>{relativeTime(app.last_active_at)}</span>
-        ) : (
-          <span className='text-subtle-foreground'>—</span>
-        );
-      case "requests":
-        // Only rendered when capture is on, so these numbers mean something.
-        // No health row means this app fell past the fleet endpoint's page cap, not
-        // that it served nothing. `0` there would contradict the Status cell on the
-        // same row, which correctly reads "Unknown".
-        return health ? (
-          <span className='tabular-nums'>
-            <AdminCount value={health.requests} />
-            {health.failed > 0 ? (
-              <span className={cn("ml-1", ADMIN_TONE.danger.text)}>{health.failed} failed</span>
-            ) : null}
-          </span>
-        ) : (
-          <span className='text-subtle-foreground'>—</span>
-        );
-      case "storage":
-        return storage ? (
-          <span className='tabular-nums'>
-            <AdminCount value={storage.bytes} format={formatBytes} />
-            {storage.measureStatus !== "ok" ? (
-              <span
-                className={cn("ml-1", ADMIN_TONE.warn.text)}
-                title={storage.measureDetail ?? ""}
-              >
-                floor
-              </span>
-            ) : null}
-          </span>
-        ) : (
-          <span className='text-subtle-foreground'>—</span>
-        );
-    }
-  };
+  const data = { app, verdict, health, storage };
 
   return (
     <Link
@@ -115,7 +50,7 @@ export const FleetRow = ({
     >
       {columns.map((c) => (
         <span key={c.id} className={cn("min-w-0", c.numeric && "text-right")}>
-          {cell(c)}
+          <FleetCell column={c} data={data} />
         </span>
       ))}
     </Link>

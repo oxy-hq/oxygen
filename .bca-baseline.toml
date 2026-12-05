@@ -14223,24 +14223,6 @@ metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminAppAdmins/components/GrantForm.tsx"
-qualified = "GrantForm"
-metric = "abc"
-value = 84.40379138403677
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminAppAdmins/components/GrantForm.tsx"
-qualified = "GrantForm"
-metric = "cognitive"
-value = 29.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminAppAdmins/components/GrantForm.tsx"
-qualified = "GrantForm"
-metric = "cyclomatic"
-value = 31.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminAppAdmins/index.tsx"
 qualified = "AdminAppAdmins::<anon@L126>::<anon@L142>"
 metric = "cognitive"
@@ -14469,24 +14451,6 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Functions/functionSchema.ts"
-qualified = "check"
-metric = "abc"
-value = 87.80660567406076
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Functions/functionSchema.ts"
-qualified = "check"
-metric = "cognitive"
-value = 101.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Functions/functionSchema.ts"
-qualified = "check"
-metric = "cyclomatic"
-value = 59.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Functions/invocationBrief.ts"
 qualified = "invocationBrief"
 metric = "cognitive"
@@ -14559,24 +14523,6 @@ metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Secrets/SecretRow.tsx"
-qualified = "SecretRow"
-metric = "abc"
-value = 51.64300533470143
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Secrets/SecretRow.tsx"
-qualified = "SecretRow"
-metric = "cognitive"
-value = 27.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Secrets/SecretRow.tsx"
-qualified = "SecretRow"
-metric = "cyclomatic"
-value = 23.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminCustomApps/components/AppDetail/components/Secrets/SetSecretDialog.tsx"
 qualified = "SetSecretDialog"
 metric = "abc"
@@ -14607,34 +14553,10 @@ metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppLifecycle/LifecycleCard.tsx"
-qualified = "LifecycleCard"
-metric = "abc"
-value = 75.1065909225016
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppLifecycle/LifecycleCard.tsx"
-qualified = "LifecycleCard"
-metric = "cognitive"
-value = 31.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppLifecycle/LifecycleCard.tsx"
-qualified = "LifecycleCard"
-metric = "cyclomatic"
-value = 33.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminCustomApps/components/AppLifecycle/MovePlanSummary.tsx"
 qualified = "planLines"
 metric = "cyclomatic"
 value = 16.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppsFleet/FleetRow.tsx"
-qualified = "FleetRow::cell"
-metric = "cognitive"
-value = 29.0
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminCustomApps/components/AppsFleet/FleetSummary.tsx"
@@ -14763,30 +14685,6 @@ metric = "cognitive"
 value = 23.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminObservability/components/FleetOverview.tsx"
-qualified = "FleetOverview"
-metric = "abc"
-value = 52.99056519796708
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminObservability/components/FleetOverview.tsx"
-qualified = "FleetOverview"
-metric = "cognitive"
-value = 36.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminObservability/components/FleetOverview.tsx"
-qualified = "FleetOverview"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminObservability/components/FleetOverview.tsx"
-qualified = "FleetSentence"
-metric = "cognitive"
-value = 33.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminObservability/components/OrgStanding.tsx"
 qualified = "OrgStanding"
 metric = "cognitive"
@@ -14835,24 +14733,6 @@ metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminOrgs/AdminOrgDetail/index.tsx"
-qualified = "AdminOrgDetail"
-metric = "abc"
-value = 158.9622596719108
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminOrgs/AdminOrgDetail/index.tsx"
-qualified = "AdminOrgDetail"
-metric = "cognitive"
-value = 24.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminOrgs/AdminOrgDetail/index.tsx"
-qualified = "AdminOrgDetail"
-metric = "cyclomatic"
-value = 32.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminTenantsCockpit/components/GrantPartnershipDialog.tsx"
 qualified = "GrantPartnershipDialog::submit"
 metric = "cognitive"
@@ -14889,64 +14769,10 @@ metric = "abc"
 value = 56.43580423808985
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminUsers/AdminUserDetail/components/PlatformAccessCard/components/GrantDialog.tsx"
-qualified = "GrantDialog"
-metric = "abc"
-value = 57.28874234961002
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminUsers/AdminUserDetail/components/PlatformAccessCard/components/GrantDialog.tsx"
-qualified = "GrantDialog"
-metric = "cognitive"
-value = 23.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminUsers/AdminUserDetail/components/PlatformAccessCard/components/GrantDialog.tsx"
-qualified = "GrantDialog"
-metric = "cyclomatic"
-value = 24.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminUsers/AdminUserDetail/index.tsx"
-qualified = "AdminUserDetail"
-metric = "abc"
-value = 102.4792661956554
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminUsers/AdminUserDetail/index.tsx"
-qualified = "AdminUserDetail"
-metric = "cognitive"
-value = 30.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminUsers/AdminUserDetail/index.tsx"
-qualified = "AdminUserDetail"
-metric = "cyclomatic"
-value = 28.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminWorkspaceHealth/groupByCause.ts"
 qualified = "groupByCause"
 metric = "cognitive"
 value = 21.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminWorkspaces/AdminWorkspaceDetail/index.tsx"
-qualified = "AdminWorkspaceDetail"
-metric = "abc"
-value = 143.6975991448709
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminWorkspaces/AdminWorkspaceDetail/index.tsx"
-qualified = "AdminWorkspaceDetail"
-metric = "cognitive"
-value = 39.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminWorkspaces/AdminWorkspaceDetail/index.tsx"
-qualified = "AdminWorkspaceDetail"
-metric = "cyclomatic"
-value = 34.0
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminWorkspaces/index.tsx"

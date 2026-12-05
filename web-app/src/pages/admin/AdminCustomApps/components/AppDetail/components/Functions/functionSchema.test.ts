@@ -181,3 +181,141 @@ describe("checkRunInput", () => {
     expect(checkRunInput("[1, 2]", undefined)).toEqual({ ok: true, input: [1, 2] });
   });
 });
+
+describe("validateAgainstSchema keyword by keyword", () => {
+  const errs = (schema: Record<string, unknown>, value: unknown) =>
+    validateAgainstSchema(schema, value);
+
+  it("stops at a type mismatch, naming every allowed type", () => {
+    expect(errs({ type: "string", enum: ["a"] }, 1)).toEqual(["the input must be string"]);
+    expect(errs({ type: ["string", "integer"] }, true)).toEqual([
+      "the input must be string or an integer"
+    ]);
+    expect(errs({ type: ["string", "null"] }, null)).toEqual([]);
+    expect(errs({ type: "number" }, Number.POSITIVE_INFINITY)).toEqual([
+      "the input must be number"
+    ]);
+    expect(errs({ type: "boolean" }, false)).toEqual([]);
+    expect(errs({ type: "mystery" }, 1)).toEqual([]);
+    expect(errs({ type: 3 }, "x")).toEqual([]);
+  });
+
+  it("compares enum and const structurally, and stops after either", () => {
+    expect(errs({ enum: [{ a: 1, b: [2] }, "x"] }, { b: [2], a: 1 })).toEqual([]);
+    expect(errs({ enum: [1, "x"], minimum: 5 }, 2)).toEqual(['the input must be one of 1, "x"']);
+    expect(errs({ const: { a: [1] } }, { a: [1] })).toEqual([]);
+    expect(errs({ const: { a: [1] }, minimum: 5 }, { a: [2] })).toEqual([
+      'the input must be {"a":[1]}'
+    ]);
+    expect(errs({ const: null }, null)).toEqual([]);
+    expect(errs({ const: 1 }, undefined)).toEqual(["the input must be 1"]);
+  });
+
+  it("reads anyOf as at least one and oneOf as exactly one", () => {
+    const any = { anyOf: [{ type: "string" }, { type: "integer" }] };
+    expect(errs(any, "a")).toEqual([]);
+    expect(errs(any, 2)).toEqual([]);
+    expect(errs(any, true)).toEqual(["the input does not match any of the allowed shapes"]);
+    const one = { oneOf: [{ type: "string" }, { type: "integer" }] };
+    expect(errs(one, "a")).toEqual([]);
+    expect(errs(one, true)).toEqual(["the input does not match any of the allowed shapes"]);
+    expect(errs({ anyOf: [3, { type: "string" }] }, 1)).toEqual([]);
+    expect(errs({ anyOf: "no" }, 1)).toEqual([]);
+    expect(errs({ x: 1 }, { anyOf: [] })).toEqual([]);
+    expect(errs({ anyOf: [] }, 1)).toEqual(["the input does not match any of the allowed shapes"]);
+    expect(errs({ oneOf: [] }, 1)).toEqual(["the input does not match any of the allowed shapes"]);
+  });
+
+  it("checks string length in code points and a pattern, ignoring a bad pattern", () => {
+    expect(errs({ minLength: 2 }, "a")).toEqual(["the input must be at least 2 characters"]);
+    expect(errs({ maxLength: 1 }, "ab")).toEqual(["the input must be at most 1 characters"]);
+    expect(errs({ maxLength: 1 }, "😀")).toEqual([]);
+    expect(errs({ minLength: 2, maxLength: 3 }, "abc")).toEqual([]);
+    expect(errs({ minLength: "2" }, "")).toEqual([]);
+    expect(errs({ pattern: "^a" }, "ba")).toEqual(["the input must match ^a"]);
+    expect(errs({ pattern: "^a" }, "ab")).toEqual([]);
+    expect(errs({ pattern: "(" }, "ab")).toEqual([]);
+    expect(errs({ pattern: 3 }, "ab")).toEqual([]);
+  });
+
+  it("checks every numeric bound", () => {
+    expect(errs({ minimum: 2 }, 1)).toEqual(["the input must be at least 2"]);
+    expect(errs({ minimum: 2 }, 2)).toEqual([]);
+    expect(errs({ maximum: 2 }, 3)).toEqual(["the input must be at most 2"]);
+    expect(errs({ maximum: 2 }, 2)).toEqual([]);
+    expect(errs({ exclusiveMinimum: 2 }, 2)).toEqual(["the input must be greater than 2"]);
+    expect(errs({ exclusiveMinimum: 2 }, 3)).toEqual([]);
+    expect(errs({ exclusiveMaximum: 2 }, 2)).toEqual(["the input must be less than 2"]);
+    expect(errs({ exclusiveMaximum: 2 }, 1)).toEqual([]);
+  });
+
+  it("checks multipleOf, ignoring a step that is not positive", () => {
+    expect(errs({ multipleOf: 3 }, 7)).toEqual(["the input must be a multiple of 3"]);
+    expect(errs({ multipleOf: 0.1 }, 0.3)).toEqual([]);
+    expect(errs({ multipleOf: 0 }, 7)).toEqual([]);
+    expect(errs({ multipleOf: -2 }, 7)).toEqual([]);
+    expect(errs({ minimum: "2" }, 1)).toEqual([]);
+    expect(errs({ minimum: 1, maximum: 0 }, 5)).toEqual(["the input must be at most 0"]);
+  });
+
+  it("checks array size, uniqueness and items, ignoring non-schema items", () => {
+    expect(errs({ minItems: 2 }, [1])).toEqual(["the input must have at least 2 items"]);
+    expect(errs({ maxItems: 1 }, [1, 2])).toEqual(["the input must have at most 1 items"]);
+    expect(
+      errs({ uniqueItems: true }, [
+        { a: 1, b: 2 },
+        { b: 2, a: 1 }
+      ])
+    ).toEqual(["the input must not repeat an item"]);
+    expect(errs({ uniqueItems: true }, [1, "1"])).toEqual([]);
+    expect(errs({ uniqueItems: false }, [1, 1])).toEqual([]);
+    expect(errs({ items: { type: "string" } }, ["a", 2])).toEqual(["[1] must be string"]);
+    expect(errs({ items: [{ type: "string" }] }, [2])).toEqual([]);
+    expect(errs({}, [undefined, undefined])).toEqual([]);
+  });
+
+  it("checks object members against properties, extras and required", () => {
+    const schema = {
+      properties: { a: { type: "string" }, n: { properties: { b: { type: "integer" } } } },
+      required: ["a", 7, "n"]
+    };
+    expect(errs(schema, { a: "x", n: { b: 1 } })).toEqual([]);
+    expect(errs(schema, { n: { b: "q" } })).toEqual(["a is required", "n.b must be an integer"]);
+    expect(errs(schema, { a: undefined, n: {} })).toEqual(["a is required", "a must be string"]);
+    expect(errs({ properties: { a: 3 } }, { a: 1 })).toEqual([]);
+    expect(errs({ additionalProperties: true }, { z: 1 })).toEqual([]);
+    expect(errs({ additionalProperties: false, properties: { a: {} } }, { a: 1, z: 1 })).toEqual([
+      "z is not a field this function takes"
+    ]);
+    expect(errs({ properties: { o: { additionalProperties: false } } }, { o: { z: 1 } })).toEqual([
+      "o.z is not a field this function takes"
+    ]);
+    expect(errs({ properties: { o: { required: ["q"] } } }, { o: {} })).toEqual([
+      "o.q is required"
+    ]);
+    expect(errs({ required: "a" }, {})).toEqual([]);
+    expect(errs({ properties: "x" }, { a: 1 })).toEqual([]);
+  });
+
+  it("stops descending past 32 levels", () => {
+    const schema: Record<string, unknown> = {
+      type: "object",
+      properties: {},
+      additionalProperties: false
+    };
+    let deep: Record<string, unknown> = { z: 1 };
+    let node: Record<string, unknown> = schema;
+    for (let i = 0; i < 40; i++) {
+      const child: Record<string, unknown> = {
+        type: "object",
+        properties: {},
+        additionalProperties: false
+      };
+      (node.properties as Record<string, unknown>).k = child;
+      node = child;
+      deep = { k: deep };
+    }
+    expect(errs(schema, deep)).toEqual([]);
+    expect(errs({ items: { type: "string" } }, [[]])).toEqual(["[0] must be string"]);
+  });
+});

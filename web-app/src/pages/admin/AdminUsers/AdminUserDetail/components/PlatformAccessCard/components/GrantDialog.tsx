@@ -1,7 +1,5 @@
 import { CircleNotchIcon, ShieldCheckIcon } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
-import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -18,16 +16,74 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/shadcn/select";
-import { ROLE_LABELS, useCreateAppAdmin } from "@/hooks/api/access/useAppAdmins";
+import { ROLE_LABELS } from "@/hooks/api/access/useAppAdmins";
 import type { DelegationBound } from "@/hooks/api/access/useDelegationBound";
-import { useDrainedAdminOrgs } from "@/hooks/api/adminTenants";
-import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import type { AppAdmin, PlatformRoleId } from "@/types/access";
+import { GrantDialogOrgScope } from "./GrantDialogOrgScope";
+import { type GrantDialogState, useGrantDialog } from "./useGrantDialog";
 
 const ROLE_BLURB: Record<PlatformRoleId, string> = {
   global_admin: "Reaches the whole admin console — including deleting organizations.",
   app_operator: "Ships and develops custom apps. No org deletion, members or settings."
 };
+
+const RoleField = ({ state, bound }: { state: GrantDialogState; bound: DelegationBound }) => (
+  <div>
+    <Label htmlFor='platform-grant-role' className='text-xs'>
+      Role
+    </Label>
+    <Select value={state.role} onValueChange={(v) => state.setRole(v as PlatformRoleId)}>
+      <SelectTrigger
+        id='platform-grant-role'
+        className='mt-1'
+        data-testid='admin-user-platform-role-select'
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {bound.issuableRoles.map((r) => (
+          <SelectItem key={r} value={r}>
+            {ROLE_LABELS[r]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+    <p className='mt-1 text-muted-foreground text-xs'>{ROLE_BLURB[state.role]}</p>
+  </div>
+);
+
+/** Replacing is the destructive case and the one an operator can walk into
+ *  without noticing — say what is there now, before the click. */
+const ReplacingNote = ({ existing }: { existing: AppAdmin | undefined }) => {
+  if (!existing) return null;
+  const orgCount = existing.scope_org_ids.length;
+  return (
+    <div
+      className=' border border-border bg-muted/40 p-2 text-xs'
+      data-testid='admin-user-platform-replacing'
+    >
+      Currently <span className='font-medium'>{ROLE_LABELS[existing.role] ?? existing.role}</span>{" "}
+      over{" "}
+      {existing.scope_all
+        ? "all organizations"
+        : `${orgCount} organization${orgCount === 1 ? "" : "s"}`}
+      . Saving replaces it.
+    </div>
+  );
+};
+
+const SubmitLabel = ({ pending, replacing }: { pending: boolean; replacing: boolean }) =>
+  pending ? (
+    <>
+      <CircleNotchIcon className='size-3.5 animate-spin' />
+      Saving…
+    </>
+  ) : (
+    <>
+      <ShieldCheckIcon className='size-3.5' />
+      {replacing ? "Replace grant" : "Grant access"}
+    </>
+  );
 
 /**
  * Issue or change one person's platform grant.
@@ -54,37 +110,8 @@ export function GrantDialog({
   bound: DelegationBound;
   onClose: () => void;
 }) {
-  const create = useCreateAppAdmin();
-  const [role, setRole] = useState<PlatformRoleId>(
-    existing?.role ?? bound.issuableRoles[0] ?? "app_operator"
-  );
-  const [bounded, setBounded] = useState(existing ? !existing.scope_all : false);
-  const [orgIds, setOrgIds] = useState<string[]>(existing?.scope_org_ids ?? []);
-
-  // Only once the operator chooses to bound the grant — most are unbounded, and opening
-  // this dialog should not pull the org directory. Drained: a picker capped at 50
-  // silently cannot reach the 51st org.
-  const {
-    orgs: allOrgs,
-    isLoading,
-    isDraining,
-    isIncomplete,
-    error,
-    refetch
-  } = useDrainedAdminOrgs({ enabled: bounded });
-  const orgsLoading = isLoading || isDraining;
-  // A bounded operator can only bound a grant to orgs inside their own reach; the server
-  // refuses anything wider, so offering the rest would be offering a 403.
-  const orgs = useMemo(
-    () => (bound.scopeAll ? allOrgs : allOrgs.filter((o) => bound.scopeOrgIds.includes(o.id))),
-    [allOrgs, bound.scopeAll, bound.scopeOrgIds]
-  );
-
-  const submit = () =>
-    create.mutate(
-      { email: userEmail, role, ...(bounded ? { scope_org_ids: orgIds } : {}) },
-      { onSuccess: onClose }
-    );
+  const state = useGrantDialog({ userEmail, existing, bound, onClose });
+  const { create } = state;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !create.isPending && onClose()}>
@@ -100,123 +127,9 @@ export function GrantDialog({
         </DialogHeader>
 
         <div className='flex flex-col gap-3'>
-          <div>
-            <Label htmlFor='platform-grant-role' className='text-xs'>
-              Role
-            </Label>
-            <Select value={role} onValueChange={(v) => setRole(v as PlatformRoleId)}>
-              <SelectTrigger
-                id='platform-grant-role'
-                className='mt-1'
-                data-testid='admin-user-platform-role-select'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {bound.issuableRoles.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className='mt-1 text-muted-foreground text-xs'>{ROLE_BLURB[role]}</p>
-          </div>
-
-          {/* Replacing is the destructive case and the one an operator can walk into
-              without noticing — say what is there now, before the click. */}
-          {existing && (
-            <div
-              className=' border border-border bg-muted/40 p-2 text-xs'
-              data-testid='admin-user-platform-replacing'
-            >
-              Currently{" "}
-              <span className='font-medium'>{ROLE_LABELS[existing.role] ?? existing.role}</span>{" "}
-              over{" "}
-              {existing.scope_all
-                ? "all organizations"
-                : `${existing.scope_org_ids.length} organization${existing.scope_org_ids.length === 1 ? "" : "s"}`}
-              . Saving replaces it.
-            </div>
-          )}
-
-          <div className='flex flex-col gap-2 border-border border-t pt-3'>
-            <div className='flex items-center gap-2'>
-              <Checkbox
-                id='platform-grant-bounded'
-                checked={bounded}
-                onCheckedChange={(v) => setBounded(v === true)}
-                data-testid='admin-user-platform-scope-toggle'
-              />
-              <Label htmlFor='platform-grant-bounded' className='font-normal text-xs'>
-                Limit to specific organizations
-              </Label>
-            </div>
-
-            {bounded && (
-              <div
-                className='max-h-48 overflow-auto border border-border p-2'
-                data-testid='admin-user-platform-scope-orgs'
-              >
-                {/* A failed drain is a THIRD outcome, not an empty directory. `isDraining` goes
-                    false when the drain stops, so without the `isIncomplete` branch below a page-2
-                    failure renders the "no organizations" copy — telling an operator the org they
-                    want does not exist. Same rule and same renderer as the rest of the admin panel:
-                    the server's own message, and a Retry. */}
-                {orgsLoading ? (
-                  <p className='p-2 text-muted-foreground text-xs'>Loading organizations…</p>
-                ) : isIncomplete ? (
-                  <AdminAsync
-                    className='m-2'
-                    query={{ isError: true, data: undefined, error, refetch }}
-                    noun='organizations'
-                  >
-                    {() => null}
-                  </AdminAsync>
-                ) : orgs.length === 0 ? (
-                  <p className='p-2 text-muted-foreground text-xs'>
-                    {bound.scopeAll
-                      ? "No organizations found."
-                      : "Your own grant reaches no organizations, so there is nothing to bound this one to."}
-                  </p>
-                ) : (
-                  orgs.map((org) => (
-                    // `Checkbox` renders a button, not an input, so the label associates
-                    // by id — wrapping it does not count.
-                    <Label
-                      key={org.id}
-                      htmlFor={`platform-grant-org-${org.id}`}
-                      className='flex cursor-pointer items-center gap-2 px-1 py-1 font-normal hover:bg-muted/40'
-                    >
-                      <Checkbox
-                        id={`platform-grant-org-${org.id}`}
-                        checked={orgIds.includes(org.id)}
-                        onCheckedChange={() =>
-                          setOrgIds((prev) =>
-                            prev.includes(org.id)
-                              ? prev.filter((o) => o !== org.id)
-                              : [...prev, org.id]
-                          )
-                        }
-                      />
-                      <span className='truncate text-xs'>{org.name}</span>
-                      <span className='truncate font-mono text-3xs text-muted-foreground'>
-                        {org.slug}
-                      </span>
-                    </Label>
-                  ))
-                )}
-              </div>
-            )}
-
-            {/* A bounded grant with nothing selected is valid and reaches nothing.
-                Saying so beats a validation error for a state that is legal. */}
-            {bounded && orgIds.length === 0 && !orgsLoading && (
-              <p className='text-muted-foreground text-xs'>
-                No organizations selected — this grant will reach none.
-              </p>
-            )}
-          </div>
+          <RoleField state={state} bound={bound} />
+          <ReplacingNote existing={existing} />
+          <GrantDialogOrgScope state={state} bound={bound} />
         </div>
 
         <DialogFooter>
@@ -224,21 +137,11 @@ export function GrantDialog({
             Cancel
           </Button>
           <Button
-            onClick={submit}
+            onClick={state.submit}
             disabled={create.isPending || bound.issuableRoles.length === 0}
             data-testid='admin-user-platform-grant-submit'
           >
-            {create.isPending ? (
-              <>
-                <CircleNotchIcon className='size-3.5 animate-spin' />
-                Saving…
-              </>
-            ) : (
-              <>
-                <ShieldCheckIcon className='size-3.5' />
-                {existing ? "Replace grant" : "Grant access"}
-              </>
-            )}
+            <SubmitLabel pending={create.isPending} replacing={!!existing} />
           </Button>
         </DialogFooter>
       </DialogContent>

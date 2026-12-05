@@ -1,13 +1,15 @@
 import {
   ArrowCircleUpIcon,
   CircleNotchIcon,
-  ClockCounterClockwiseIcon
+  ClockCounterClockwiseIcon,
+  EyeSlashIcon,
+  PaperPlaneRightIcon
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { AppBuild } from "@/types/apps";
 import { shortBuildId } from "./lifecycleCopy";
 
-/** The two of the card's verbs that the promote-checks gate shapes. */
+/** The card's verb buttons. */
 
 /**
  * "Promote to production". While a check the app requires is still open it waits:
@@ -65,5 +67,45 @@ export const RollbackBeforeButton = ({
   >
     <ClockCounterClockwiseIcon className='size-3.5' />
     Roll back to {shortBuildId(build.build_id)}
+  </Button>
+);
+
+/** "Publish": the first move to production, enabled by whatever draft there is. */
+export const PublishButton = ({
+  disabled,
+  onClick
+}: {
+  disabled: boolean;
+  onClick: () => void;
+}) => (
+  <Button
+    size='sm'
+    className='h-7 gap-1.5 text-xs'
+    disabled={disabled}
+    onClick={onClick}
+    data-testid='app-lifecycle-publish'
+  >
+    <PaperPlaneRightIcon className='size-3.5' />
+    Publish
+  </Button>
+);
+
+export const UnpublishButton = ({
+  disabled,
+  onClick
+}: {
+  disabled: boolean;
+  onClick: () => void;
+}) => (
+  <Button
+    size='sm'
+    variant='ghost'
+    className='h-7 gap-1.5 text-muted-foreground text-xs'
+    disabled={disabled}
+    onClick={onClick}
+    data-testid='app-lifecycle-unpublish'
+  >
+    <EyeSlashIcon className='size-3.5' />
+    Unpublish
   </Button>
 );

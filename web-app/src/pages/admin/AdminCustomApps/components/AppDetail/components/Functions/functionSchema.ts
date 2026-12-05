@@ -171,6 +171,180 @@ export function validateAgainstSchema(schema: JsonSchema, value: unknown): Schem
   return errors.slice(0, MAX_ERRORS);
 }
 
+/** What every keyword check reads: the value, where it is, and where errors go. */
+interface CheckCtx {
+  schema: JsonSchema;
+  value: unknown;
+  path: string;
+  depth: number;
+  out: SchemaError[];
+  push: (message: string) => void;
+}
+
+/** A keyword check that returns true when nothing else about the value is worth saying. */
+type Gate = (ctx: CheckCtx) => boolean;
+
+/** A numeric limit: its keyword, when `actual` breaches `limit`, and what to say. */
+type Bound = [
+  keyword: string,
+  breached: (actual: number, limit: number) => boolean,
+  message: (limit: number) => string
+];
+
+const LENGTH_BOUNDS: Bound[] = [
+  ["minLength", (n, l) => n < l, (l) => `must be at least ${l} characters`],
+  ["maxLength", (n, l) => n > l, (l) => `must be at most ${l} characters`]
+];
+
+const VALUE_BOUNDS: Bound[] = [
+  ["minimum", (n, l) => n < l, (l) => `must be at least ${l}`],
+  ["maximum", (n, l) => n > l, (l) => `must be at most ${l}`],
+  ["exclusiveMinimum", (n, l) => n <= l, (l) => `must be greater than ${l}`],
+  ["exclusiveMaximum", (n, l) => n >= l, (l) => `must be less than ${l}`]
+];
+
+const ITEM_BOUNDS: Bound[] = [
+  ["minItems", (n, l) => n < l, (l) => `must have at least ${l} items`],
+  ["maxItems", (n, l) => n > l, (l) => `must have at most ${l} items`]
+];
+
+function applyBounds(ctx: CheckCtx, actual: number, bounds: Bound[]) {
+  for (const [keyword, breached, message] of bounds) {
+    const limit = num(ctx.schema[keyword]);
+    if (limit !== undefined && breached(actual, limit)) ctx.push(message(limit));
+  }
+}
+
+const typesOf = (schema: JsonSchema): string[] | undefined => {
+  if (Array.isArray(schema.type)) return schema.type as string[];
+  return typeof schema.type === "string" ? [schema.type] : undefined;
+};
+
+const gateType: Gate = ({ schema, value, push }) => {
+  const types = typesOf(schema);
+  if (!types || types.some((t) => hasType(t, value))) return false;
+  push(`must be ${types.map((t) => (t === "integer" ? "an integer" : t)).join(" or ")}`);
+  return true;
+};
+
+const gateEnum: Gate = ({ schema, value, push }) => {
+  if (!Array.isArray(schema.enum) || schema.enum.some((v) => canonical(v) === canonical(value))) {
+    return false;
+  }
+  push(`must be one of ${schema.enum.map((v) => JSON.stringify(v)).join(", ")}`);
+  return true;
+};
+
+const gateConst: Gate = ({ schema, value, push }) => {
+  if (!("const" in schema) || canonical(schema.const) === canonical(value)) return false;
+  push(`must be ${JSON.stringify(schema.const)}`);
+  return true;
+};
+
+const NO_SHAPE = "does not match any of the allowed shapes";
+
+/** What each combinator says about how many branches fit, if it objects. */
+const COMBINATORS: Array<
+  [key: "anyOf" | "oneOf", objection: (fits: number) => string | undefined]
+> = [
+  ["anyOf", (fits) => (fits === 0 ? NO_SHAPE : undefined)],
+  [
+    "oneOf",
+    (fits) => {
+      if (fits === 0) return NO_SHAPE;
+      return fits === 1 ? undefined : "matches more than one allowed shape";
+    }
+  ]
+];
+
+function checkCombinators(ctx: CheckCtx) {
+  for (const [key, objection] of COMBINATORS) {
+    const branches = ctx.schema[key];
+    if (!Array.isArray(branches)) continue;
+    const fits = branches.filter((b) => {
+      const scratch: SchemaError[] = [];
+      check(schemaOf(b) ?? {}, ctx.value, ctx.path, ctx.depth + 1, scratch);
+      return scratch.length === 0;
+    }).length;
+    const message = objection(fits);
+    if (message) ctx.push(message);
+  }
+}
+
+/** The pattern, or nothing when it does not compile: publish checks it, not this. */
+function compilePattern(pattern: string): RegExp | undefined {
+  try {
+    return new RegExp(pattern, "u");
+  } catch {
+    return undefined;
+  }
+}
+
+function checkString(ctx: CheckCtx, value: string) {
+  // JSON Schema counts a string's length in code points, which is exactly what
+  // spreading a string yields — not graphemes, and not UTF-16 units.
+  // oxlint-disable-next-line typescript/no-misused-spread -- code points are the spec's unit here
+  applyBounds(ctx, [...value].length, LENGTH_BOUNDS);
+  const { pattern } = ctx.schema;
+  if (typeof pattern === "string" && compilePattern(pattern)?.test(value) === false) {
+    ctx.push(`must match ${pattern}`);
+  }
+}
+
+function checkNumber(ctx: CheckCtx, value: number) {
+  applyBounds(ctx, value, VALUE_BOUNDS);
+  const step = num(ctx.schema.multipleOf);
+  if (step === undefined || step <= 0) return;
+  const ratio = value / step;
+  if (Math.abs(ratio - Math.round(ratio)) > 1e-9) ctx.push(`must be a multiple of ${step}`);
+}
+
+function checkArray(ctx: CheckCtx, value: unknown[]) {
+  applyBounds(ctx, value.length, ITEM_BOUNDS);
+  if (ctx.schema.uniqueItems === true && new Set(value.map(canonical)).size !== value.length) {
+    ctx.push("must not repeat an item");
+  }
+  const items = schemaOf(ctx.schema.items);
+  if (!items) return;
+  for (const [i, item] of value.entries()) {
+    check(items, item, `${ctx.path}[${i}]`, ctx.depth + 1, ctx.out);
+  }
+}
+
+function checkMember(ctx: CheckCtx, prefix: string, name: string, member: unknown) {
+  const { schema, depth, out } = ctx;
+  const properties = isRecord(schema.properties) ? schema.properties : {};
+  const declared = schemaOf(properties[name]);
+  if (declared) return check(declared, member, `${prefix}${name}`, depth + 1, out);
+  if (schema.additionalProperties === false) {
+    return void out.push(`${prefix}${name} is not a field this function takes`);
+  }
+  const extra = schemaOf(schema.additionalProperties);
+  if (extra) check(extra, member, `${prefix}${name}`, depth + 1, out);
+}
+
+function checkObject(ctx: CheckCtx, value: Record<string, unknown>) {
+  const prefix = ctx.path === "" ? "" : `${ctx.path}.`;
+  const required = Array.isArray(ctx.schema.required) ? ctx.schema.required : [];
+  for (const name of required) {
+    if (typeof name === "string" && value[name] === undefined) {
+      ctx.out.push(`${prefix}${name} is required`);
+    }
+  }
+  for (const [name, member] of Object.entries(value)) checkMember(ctx, prefix, name, member);
+}
+
+/** Keyword checks that decide whether the rest of the schema applies, in order. */
+const GATES: Gate[] = [gateType, gateEnum, gateConst];
+
+function checkByKind(ctx: CheckCtx) {
+  const { value } = ctx;
+  if (typeof value === "string") checkString(ctx, value);
+  else if (typeof value === "number") checkNumber(ctx, value);
+  else if (Array.isArray(value)) checkArray(ctx, value);
+  else if (isRecord(value)) checkObject(ctx, value);
+}
+
 function check(
   schema: JsonSchema,
   value: unknown,
@@ -180,110 +354,10 @@ function check(
 ) {
   if (out.length >= MAX_ERRORS || depth > MAX_DEPTH) return;
   const at = where(path);
-  const push = (message: string) => out.push(`${at} ${message}`);
-
-  const types = Array.isArray(schema.type)
-    ? (schema.type as string[])
-    : typeof schema.type === "string"
-      ? [schema.type]
-      : undefined;
-  if (types && !types.some((t) => hasType(t, value))) {
-    push(`must be ${types.map((t) => (t === "integer" ? "an integer" : t)).join(" or ")}`);
-    return;
-  }
-  if (Array.isArray(schema.enum) && !schema.enum.some((v) => canonical(v) === canonical(value))) {
-    push(`must be one of ${schema.enum.map((v) => JSON.stringify(v)).join(", ")}`);
-    return;
-  }
-  if ("const" in schema && canonical(schema.const) !== canonical(value)) {
-    push(`must be ${JSON.stringify(schema.const)}`);
-    return;
-  }
-  for (const key of ["anyOf", "oneOf"] as const) {
-    const branches = schema[key];
-    if (!Array.isArray(branches)) continue;
-    const fits = branches.filter((b) => {
-      const scratch: SchemaError[] = [];
-      check(schemaOf(b) ?? {}, value, path, depth + 1, scratch);
-      return scratch.length === 0;
-    }).length;
-    if (key === "anyOf" && fits === 0) push("does not match any of the allowed shapes");
-    if (key === "oneOf" && fits !== 1) {
-      push(
-        fits === 0
-          ? "does not match any of the allowed shapes"
-          : "matches more than one allowed shape"
-      );
-    }
-  }
-
-  if (typeof value === "string") {
-    // JSON Schema counts a string's length in code points, which is exactly what
-    // spreading a string yields — not graphemes, and not UTF-16 units.
-    // oxlint-disable-next-line typescript/no-misused-spread -- code points are the spec's unit here
-    const length = [...value].length;
-    const min = num(schema.minLength);
-    const max = num(schema.maxLength);
-    if (min !== undefined && length < min) push(`must be at least ${min} characters`);
-    if (max !== undefined && length > max) push(`must be at most ${max} characters`);
-    if (typeof schema.pattern === "string") {
-      let re: RegExp | undefined;
-      try {
-        re = new RegExp(schema.pattern, "u");
-      } catch {
-        re = undefined; // publish checks the pattern; nothing to assert against here
-      }
-      if (re && !re.test(value)) push(`must match ${schema.pattern}`);
-    }
-  } else if (typeof value === "number") {
-    const min = num(schema.minimum);
-    const max = num(schema.maximum);
-    const xmin = num(schema.exclusiveMinimum);
-    const xmax = num(schema.exclusiveMaximum);
-    const step = num(schema.multipleOf);
-    if (min !== undefined && value < min) push(`must be at least ${min}`);
-    if (max !== undefined && value > max) push(`must be at most ${max}`);
-    if (xmin !== undefined && value <= xmin) push(`must be greater than ${xmin}`);
-    if (xmax !== undefined && value >= xmax) push(`must be less than ${xmax}`);
-    if (step !== undefined && step > 0) {
-      const ratio = value / step;
-      if (Math.abs(ratio - Math.round(ratio)) > 1e-9) push(`must be a multiple of ${step}`);
-    }
-  } else if (Array.isArray(value)) {
-    const min = num(schema.minItems);
-    const max = num(schema.maxItems);
-    if (min !== undefined && value.length < min) push(`must have at least ${min} items`);
-    if (max !== undefined && value.length > max) push(`must have at most ${max} items`);
-    if (schema.uniqueItems === true) {
-      const seen = new Set(value.map(canonical));
-      if (seen.size !== value.length) push("must not repeat an item");
-    }
-    const items = schemaOf(schema.items);
-    if (items) {
-      for (const [i, item] of value.entries()) check(items, item, `${path}[${i}]`, depth + 1, out);
-    }
-  } else if (isRecord(value)) {
-    const properties = isRecord(schema.properties) ? schema.properties : {};
-    const prefix = path === "" ? "" : `${path}.`;
-    if (Array.isArray(schema.required)) {
-      for (const name of schema.required) {
-        if (typeof name === "string" && value[name] === undefined) {
-          out.push(`${prefix}${name} is required`);
-        }
-      }
-    }
-    for (const [name, member] of Object.entries(value)) {
-      const declared = schemaOf(properties[name]);
-      if (declared) {
-        check(declared, member, `${prefix}${name}`, depth + 1, out);
-      } else if (schema.additionalProperties === false) {
-        out.push(`${prefix}${name} is not a field this function takes`);
-      } else {
-        const extra = schemaOf(schema.additionalProperties);
-        if (extra) check(extra, member, `${prefix}${name}`, depth + 1, out);
-      }
-    }
-  }
+  const ctx: CheckCtx = { schema, value, path, depth, out, push: (m) => out.push(`${at} ${m}`) };
+  if (GATES.some((gate) => gate(ctx))) return;
+  checkCombinators(ctx);
+  checkByKind(ctx);
 }
 
 /**
