@@ -9,18 +9,19 @@ use std::sync::{Arc, Mutex};
 use agentic_connector::{
     ConnectorError, DatabaseConnector, ExecutionResult, ResultSummary, SqlDialect,
 };
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskAssignment;
 use agentic_core::react::{
     Decision, Engine, EngineError, EventSink, ToolCallReq, Transcript, Turn, TurnUsage,
 };
 use agentic_core::result::{CellValue, QueryResult, QueryRow};
+use agentic_core::task_executor::{CustomTaskRegistry, TaskExecutor};
 use agentic_core::tools::ToolDef;
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext};
 use agentic_pipeline::queued_run::{CHAT_RUN_KIND, ChatStart};
 use agentic_pipeline::recovery::DrivePolicy;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{CustomTaskRegistry, ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};

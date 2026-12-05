@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use agentic_analytics::AnalyticsEvent;
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::events::Event;
 use agentic_runtime::drivers::{
     AnalyticsRunRecord, AnalyticsRuns, DriveArgs, EventRow, HeadlessMode, HeadlessRequest,
@@ -16,7 +17,6 @@ use agentic_runtime::queued_run::{ChatStart, ExecutionStamp, QueueChatError, Que
 use agentic_runtime::react::MergeReport;
 use agentic_runtime::retry::RetryError;
 use agentic_runtime::usage::LlmUsageReport;
-use agentic_runtime::worker::ExecutingTask;
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use sea_orm::DbErr;

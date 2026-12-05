@@ -188,7 +188,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
             )),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
-            agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+            agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
             agentic_pipeline::recovery::DrivePolicy::ALL,
         )
         .await;

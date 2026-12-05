@@ -133,7 +133,7 @@ async fn seed_queue_row(db: &DatabaseConnection, task_id: &str, run_id: &str) {
             pending_child_answer: None,
         },
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("enqueue decision task");

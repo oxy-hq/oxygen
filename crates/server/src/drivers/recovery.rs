@@ -269,9 +269,9 @@ pub(super) fn build_custom_task_registry(
     db: &sea_orm::DatabaseConnection,
     preagg: &PreaggCacheCtx,
     tasks: &CustomTasks,
-) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
+) -> Arc<agentic_core::task_executor::CustomTaskRegistry> {
     use oxy_api_semantic::preagg_executor::PreaggTaskExecutor;
-    let mut reg = agentic_runtime::worker::CustomTaskRegistry::new();
+    let mut reg = agentic_core::task_executor::CustomTaskRegistry::new();
     // Insights delivery (`anomaly_notify`, queued after a monitor scan whose
     // `.monitor.yml` has a `notify:` block) is `oxy-api-metric-monitoring`'s
     // since 2026-11-21 and arrives through `tasks` below; a process whose seams
@@ -349,7 +349,7 @@ async fn drive_pending(
     db: &sea_orm::DatabaseConnection,
     runtime: &Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
-    router: &Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: &Arc<dyn agentic_core::task_router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
     preagg: &PreaggCacheCtx,
     custom_tasks: &CustomTasks,

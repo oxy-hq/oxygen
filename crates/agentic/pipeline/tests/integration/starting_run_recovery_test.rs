@@ -155,7 +155,7 @@ async fn the_startup_pass_leaves_a_run_that_is_still_starting_alone() {
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

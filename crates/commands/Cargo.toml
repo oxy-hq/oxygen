@@ -25,6 +25,8 @@ dev-tools = ["dep:oxy-authz", "dep:clap"]
 [dependencies]
 # `drivers`: the global driver's loops, the startup pass and the shutdown hooks.
 agentic-runtime = { workspace = true }
+# The task vocabulary the drivers name (`TaskRouter`, the `*_SOURCE_TYPE` constants).
+agentic-core = { workspace = true }
 # The workspace surface a scheduled automation reads (`WorkspaceContext`), one
 # face of the driver context the host hands the loops (domain S3-4).
 agentic-automation = { workspace = true }

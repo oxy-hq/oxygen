@@ -14,15 +14,16 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::human_input::SuspendedRunData;
+use agentic_core::task_executor::{CustomTaskRegistry, TaskExecutor};
 use agentic_pipeline::platform::IdentityResolver;
 use agentic_pipeline::queued_answer::QueuedAnswer;
 use agentic_pipeline::queued_run::{QueuedAnalyticsRun, seed_queued_analytics_run};
 use agentic_pipeline::recovery::DrivePolicy;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{CustomTaskRegistry, ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use serde_json::json;

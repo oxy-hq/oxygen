@@ -1,8 +1,9 @@
 //! `build_custom_task_registry` and the task kinds the composition root hands in
 //! (`SurfaceSeams::tasks`).
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskAssignment;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use oxy_app_core::seams::TaskSeam;
 
 use super::*;
@@ -30,13 +31,13 @@ fn tasks(seams: &[TaskSeam]) -> crate::agentic_surface::CustomTasks {
     )
 }
 
-fn registry(seams: &[TaskSeam]) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
+fn registry(seams: &[TaskSeam]) -> Arc<agentic_core::task_executor::CustomTaskRegistry> {
     registry_with(tasks(seams))
 }
 
 fn registry_with(
     seams: crate::agentic_surface::CustomTasks,
-) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
+) -> Arc<agentic_core::task_executor::CustomTaskRegistry> {
     build_custom_task_registry(
         &sea_orm::DatabaseConnection::default(),
         &PreaggCacheCtx::default(),

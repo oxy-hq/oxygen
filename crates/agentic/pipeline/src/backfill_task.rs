@@ -6,7 +6,7 @@
 //! pinned both routes to the Factory (`OXY_ROLE=ide`): a `serve` replica runs
 //! no workers, and a drive there would die with the pod. Now the request
 //! records the range (or reads its coverage) and enqueues this task at
-//! [`TaskScope::Global`](agentic_runtime::crud::TaskScope::Global); the worker fleet claims it,
+//! [`TaskScope::Global`](agentic_core::airconductor::TaskScope::Global); the worker fleet claims it,
 //! rebuilds the workspace's `PlatformContext` from the run's `workspace_id`,
 //! and drives the range there.
 //!
@@ -21,8 +21,8 @@
 //! fails the task with "no registered executor"; the range stays resumable, and
 //! a Resume once the fleet has rolled drives it.
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
-use agentic_runtime::worker::ExecutingTask;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;

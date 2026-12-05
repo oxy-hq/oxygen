@@ -15,16 +15,17 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy,
 };
+use agentic_core::task_executor::{CustomTaskRegistry, TaskExecutor};
 use agentic_pipeline::app_function_task::APP_FUNCTION_KIND;
 use agentic_pipeline::platform::IdentityResolver;
 use agentic_pipeline::recovery::DrivePolicy;
 use agentic_pipeline::scheduler::{ScheduleInput, create_schedule, run_schedule_now};
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{CustomTaskRegistry, ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;

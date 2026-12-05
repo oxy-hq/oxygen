@@ -27,9 +27,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use agentic_core::task_router::TaskRouter;
 use agentic_runtime::drive_policy::DrivePolicy;
 use agentic_runtime::platform::PlatformContext;
-use agentic_runtime::router::TaskRouter;
 use agentic_runtime::state::RuntimeState;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use sea_orm::DatabaseConnection;

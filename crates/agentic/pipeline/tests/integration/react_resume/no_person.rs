@@ -3,10 +3,11 @@
 //! so it never parks, and stays so when it is re-driven or recovered, though
 //! neither path is handed a human-input provider that says so.
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::react::ToolCallReq;
+use agentic_core::task_executor::TaskExecutor;
 use agentic_pipeline::executor::PipelineTaskExecutor;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 
 use super::*;
 

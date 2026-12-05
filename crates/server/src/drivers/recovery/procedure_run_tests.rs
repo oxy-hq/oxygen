@@ -20,8 +20,9 @@ use std::time::{Duration, Instant};
 use agentic_pipeline::recovery::{DrivePolicy, STRANDED_GRACE_SECS, may_drive};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use oxy_workspace_runtime::driver_ctx::build_cloud_project_ctx_inner;
 use sea_orm::{ActiveModelTrait, ActiveValue, TransactionTrait};
 
@@ -298,7 +299,7 @@ async fn submit_run(db: &sea_orm::DatabaseConnection, workspace_id: uuid::Uuid) 
         None,
         &spec,
         None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("queue the run");

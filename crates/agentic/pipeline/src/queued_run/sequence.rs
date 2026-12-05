@@ -9,10 +9,10 @@
 use std::future::Future;
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_runtime::entity::run;
 use agentic_runtime::queued_run::{Settled, heartbeat};
-use agentic_runtime::worker::ExecutingTask;
 use sea_orm::DatabaseConnection;
 
 use super::AnalyticsExecutionStamp;

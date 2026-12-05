@@ -81,7 +81,7 @@ pub trait InlineAgentRunner: Send + Sync {
 pub async fn start_automation_run(
     db: &DatabaseConnection,
     request: StartAutomationRequest,
-    scope: crud::TaskScope,
+    scope: agentic_core::airconductor::TaskScope,
     workspace_id: Uuid,
 ) -> Result<String, AutomationRunError> {
     start_automation_run_as(db, request, scope, workspace_id, None).await
@@ -94,7 +94,7 @@ pub async fn start_automation_run(
 pub async fn start_automation_run_as(
     db: &DatabaseConnection,
     request: StartAutomationRequest,
-    scope: crud::TaskScope,
+    scope: agentic_core::airconductor::TaskScope,
     workspace_id: Uuid,
     requester: Option<crate::platform::Requester>,
 ) -> Result<String, AutomationRunError> {
@@ -170,7 +170,7 @@ pub fn spawn_automation_run_drive(
     run_id: String,
     platform: Arc<dyn PlatformContext>,
     mut cancel_rx: tokio::sync::watch::Receiver<bool>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
 ) {
     // Dispatched by kind (domain AC0a). No host kinds here, as before: a
     // `custom` task under an automation run still fails as unregistered.

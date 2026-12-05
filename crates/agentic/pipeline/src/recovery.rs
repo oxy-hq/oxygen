@@ -134,9 +134,9 @@ pub async fn recover_active_runs(
     state: Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
     run_platform: Arc<dyn RunPlatformResolver>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
-    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
+    custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
     policy: DrivePolicy,
 ) -> usize {
     // Pre-pass: clean up stale queue entries from the previous server lifetime.
@@ -322,9 +322,9 @@ pub async fn recover_stranded_runs(
     state: Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
     run_platform: Arc<dyn RunPlatformResolver>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
-    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
+    custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
     policy: DrivePolicy,
 ) -> usize {
     // Free entries claimed by workers that died — turns a crashed
@@ -446,9 +446,9 @@ pub async fn recover_pending_global_runs(
     state: Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
     run_platform: Arc<dyn RunPlatformResolver>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
-    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
+    custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
     policy: DrivePolicy,
 ) -> usize {
     let pending = match agentic_runtime::crud::find_pending_global_runs(&db, workspace_id).await {
@@ -527,8 +527,8 @@ async fn recover_single_run(
     db: DatabaseConnection,
     state: Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
-    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
+    custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
     origin: RecoveryOrigin,
 ) -> Result<RecoveryOutcome, String> {
     // Acquire the driver lease before touching the run. If a *live* driver
@@ -764,8 +764,8 @@ async fn recover_single_run_owned(
     db: DatabaseConnection,
     state: Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
-    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
+    custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
     // The lease this frame owns — the heartbeat ticker downstream renews it.
     driver_id: String,
     // The root's entry continues it from its checkpoint: nothing was
@@ -788,7 +788,7 @@ async fn recover_single_run_owned(
     if matches!(
         root.source_type.as_deref(),
         Some(crate::app_function_task::APP_FUNCTION_KIND)
-            | Some(agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE)
+            | Some(agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE)
     ) {
         transport.retry_failed_root();
     }
@@ -1328,8 +1328,8 @@ async fn re_launch_task(
     transport: &Arc<DurableTransport>,
     task_run: &agentic_runtime::entity::run::Model,
 ) -> Result<(), String> {
+    use agentic_core::task_executor::TaskExecutor;
     use agentic_core::transport::WorkerTransport;
-    use agentic_runtime::worker::TaskExecutor;
 
     let suspend_data = agentic_runtime::crud::get_suspension(db, &task_run.id)
         .await
@@ -1435,7 +1435,7 @@ async fn reenqueue_child(
 fn spawn_virtual_worker(
     transport: Arc<dyn agentic_core::transport::WorkerTransport>,
     task_id: &str,
-    executing: agentic_runtime::worker::ExecutingTask,
+    executing: agentic_core::airconductor::ExecutingTask,
 ) {
     use agentic_core::delegation::TaskOutcome;
     use agentic_core::transport::WorkerMessage;
@@ -1448,7 +1448,7 @@ fn spawn_virtual_worker(
     let heartbeat_cancel = transport.spawn_heartbeat(
         &task_id,
         agentic_core::NO_CLAIM,
-        agentic_runtime::orchestrator::worker::HEARTBEAT_INTERVAL,
+        agentic_core::airconductor::HEARTBEAT_INTERVAL,
     );
 
     spawn_with_hub(async move {

@@ -22,15 +22,16 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
 use agentic_core::human_input::SuspendedRunData;
+use agentic_core::task_executor::{CustomTaskRegistry, TaskExecutor};
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext};
 use agentic_pipeline::recovery::recover_pending_global_runs;
 use agentic_pipeline::run_execution::{begin_execution, get_run_execution};
 use agentic_runtime::crud;
 use agentic_runtime::router::noop_router;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{CustomTaskRegistry, ExecutingTask, TaskExecutor};
 use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
 use oxy_api_custom_apps_agent::agent_ask::executor::{
     AgentAskExecutor, INTERRUPTED_MESSAGE, prepare,
@@ -89,7 +90,7 @@ async fn queued_ask(f: &Fixture, caller: Option<&RunCaller>) -> String {
         None,
         &task::spec(),
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("queue the ask");

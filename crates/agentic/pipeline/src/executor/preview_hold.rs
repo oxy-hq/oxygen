@@ -7,8 +7,8 @@
 //! records the pipeline it would have run, in the same `preview` note a held
 //! `execute_sql` step carries.
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
-use agentic_runtime::worker::ExecutingTask;
 use serde_json::{Value, json};
 
 use crate::platform::{AirwayStepMode, PreviewScope};

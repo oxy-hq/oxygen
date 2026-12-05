@@ -573,7 +573,7 @@ pub fn spawn_recovery(
 pub(super) async fn run_recovery(
     db: &DatabaseConnection,
     runtime: Arc<RuntimeState>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     mode: ServeMode,
     // `true` = periodic global-driver tick (drive stranded runs only);
     // `false` = one-shot startup recovery (drive all resumable runs).
@@ -610,7 +610,7 @@ pub(super) async fn run_recovery(
 async fn recover_local(
     db: &DatabaseConnection,
     runtime: Arc<RuntimeState>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     periodic: bool,
     preagg: PreaggCacheCtx,
     host: Arc<dyn DriverHost>,
@@ -708,7 +708,7 @@ async fn recover_local(
 async fn recover_all_workspaces(
     db: &DatabaseConnection,
     runtime: Arc<RuntimeState>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     preagg: PreaggCacheCtx,
     host: Arc<dyn DriverHost>,
     policy: DrivePolicy,
@@ -815,7 +815,7 @@ fn spawn_airhouse_tenant_sweeper(
 fn spawn_latency_worker(
     db: sea_orm::DatabaseConnection,
     runtime: Arc<RuntimeState>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     mode: ServeMode,
     shutdown: tokio_util::sync::CancellationToken,
     preagg: PreaggCacheCtx,
@@ -923,7 +923,7 @@ fn spawn_latency_worker(
 async fn tick_local(
     db: &sea_orm::DatabaseConnection,
     runtime: &Arc<RuntimeState>,
-    router: &Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: &Arc<dyn agentic_core::task_router::TaskRouter>,
     preagg: &PreaggCacheCtx,
     host: &Arc<dyn DriverHost>,
     policy: DrivePolicy,
@@ -965,7 +965,7 @@ async fn tick_local(
 async fn tick_cloud(
     db: &sea_orm::DatabaseConnection,
     runtime: &Arc<RuntimeState>,
-    router: &Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: &Arc<dyn agentic_core::task_router::TaskRouter>,
     preagg: &PreaggCacheCtx,
     host: &Arc<dyn DriverHost>,
     policy: DrivePolicy,
@@ -1131,7 +1131,7 @@ async fn tick_cloud(
 
 /// The only kind driven for a workspace with nothing compiled.
 const COMMIT_COMPILES_ONLY: DrivePolicy =
-    DrivePolicy::Exactly(&[agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE]);
+    DrivePolicy::Exactly(&[agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE]);
 
 /// Whether `workspace_id` has a pending commit compile this node may drive.
 /// `pending` is already filtered by the node's own policy.
@@ -1141,8 +1141,7 @@ fn has_commit_compile(
 ) -> bool {
     pending.iter().any(|r| {
         r.workspace_id == workspace_id
-            && r.source_type.as_deref()
-                == Some(agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE)
+            && r.source_type.as_deref() == Some(agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE)
     })
 }
 

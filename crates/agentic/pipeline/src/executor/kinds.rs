@@ -5,7 +5,7 @@
 //! domain whose work it starts. Each route runs one arm of what used to be
 //! `PipelineTaskExecutor::execute`'s single `match`, unchanged, so the worker
 //! dispatches by kind and a kind with no route fails the task
-//! (`agentic_runtime::worker::unregistered_kind`).
+//! (`agentic_core::task_executor::unregistered_kind`).
 //!
 //! Every route shares one [`PipelineTaskExecutor`], because the platform is
 //! chosen per run (`with_platform`, the run resolver): a registry is built
@@ -16,9 +16,10 @@
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
+use agentic_core::task_executor::{TaskExecutor, TaskRegistry};
 use agentic_core::task_kind::TaskKind;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, TaskRegistry};
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 
@@ -313,7 +314,7 @@ fn custom(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
         if let Some(handler) = handler {
             return handler.execute(a).await;
         }
-        Err(agentic_runtime::worker::no_custom_executor(kind))
+        Err(agentic_core::task_executor::no_custom_executor(kind))
     })
 }
 

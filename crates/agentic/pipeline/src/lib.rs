@@ -90,14 +90,14 @@ pub use agentic_automation::{
     AutomationMigrator, SOURCE_TYPE as WORKFLOW_SOURCE_TYPE,
     WorkspaceContext as WorkflowWorkspaceContext, WorkspaceReadError,
 };
+/// The seed-function ownership arg, re-exported for older callers. A host
+/// names it at `agentic_core::airconductor::TaskScope` (`crates/agentic/CLAUDE.md`).
+pub use agentic_core::airconductor::TaskScope;
 pub use agentic_core::human_input::{
     AutoAcceptInputProvider, HumanInputHandle, HumanInputProvider,
 };
 pub use agentic_llm::LlmClient;
 pub use agentic_llm::{AnthropicProvider, OpenAiProvider};
-/// The seed-function ownership arg, re-exported for older callers. A host
-/// names it at `agentic_runtime::crud::TaskScope` (`crates/agentic/CLAUDE.md`).
-pub use agentic_runtime::crud::TaskScope;
 
 // Thinking mode preset for a run: `agentic-core`'s, re-exported by `agentic-runtime`
 // (out of `agentic-ports`, depth agentic-4 A2, and into the kernel in domain R5).
@@ -770,7 +770,7 @@ impl StartedPipeline {
     pub fn into_executing_task(
         self,
     ) -> (
-        agentic_runtime::worker::ExecutingTask,
+        agentic_core::airconductor::ExecutingTask,
         tokio::task::JoinHandle<()>,
     ) {
         use agentic_core::delegation::TaskOutcome;
@@ -792,7 +792,7 @@ impl StartedPipeline {
         };
 
         (
-            agentic_runtime::worker::ExecutingTask {
+            agentic_core::airconductor::ExecutingTask {
                 events: event_rx,
                 outcomes: outcome_rx,
                 cancel,
@@ -927,7 +927,7 @@ pub async fn drive_with_coordinator(
     answer_rx: mpsc::Receiver<String>,
     mut cancel_rx: tokio::sync::watch::Receiver<bool>,
     platform: Arc<dyn PlatformContext>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
 ) {
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::coordinator::Coordinator;
@@ -1068,7 +1068,7 @@ pub async fn drive_with_coordinator(
                 &task_id,
                 // A virtual worker drives a root with no queue claim of its own.
                 agentic_core::NO_CLAIM,
-                agentic_runtime::orchestrator::worker::HEARTBEAT_INTERVAL,
+                agentic_core::airconductor::HEARTBEAT_INTERVAL,
             );
 
             let mut events = executing_task.events;

@@ -73,7 +73,10 @@ pub struct CustomTasks {
     /// Test only: executors swapped in for production kinds once the registry
     /// is built ([`Self::replacing`]).
     #[cfg(test)]
-    replacements: Vec<(&'static str, Arc<dyn agentic_runtime::worker::TaskExecutor>)>,
+    replacements: Vec<(
+        &'static str,
+        Arc<dyn agentic_core::task_executor::TaskExecutor>,
+    )>,
 }
 
 impl CustomTasks {
@@ -97,7 +100,7 @@ impl CustomTasks {
     pub fn replacing(
         mut self,
         kind: &'static str,
-        exec: Arc<dyn agentic_runtime::worker::TaskExecutor>,
+        exec: Arc<dyn agentic_core::task_executor::TaskExecutor>,
     ) -> Self {
         self.replacements.push((kind, exec));
         self
@@ -108,7 +111,7 @@ impl CustomTasks {
     #[cfg(test)]
     pub(crate) fn apply_test_replacements(
         &self,
-        registry: &mut agentic_runtime::worker::CustomTaskRegistry,
+        registry: &mut agentic_core::task_executor::CustomTaskRegistry,
     ) {
         for (kind, exec) in &self.replacements {
             assert!(

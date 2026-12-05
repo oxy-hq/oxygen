@@ -98,14 +98,14 @@ fn validate_agent_id(agent_id: &str) -> Result<(), AgentRunError> {
 /// enqueue a [`TaskSpec::Agent`] for the coordinator to drive.
 ///
 /// Returns the freshly minted `run_id`. `scope` should be
-/// [`TaskScope::Global`](crud::TaskScope::Global) for scheduler-driven
+/// [`TaskScope::Global`](agentic_core::airconductor::TaskScope::Global) for scheduler-driven
 /// runs (so the standalone consumer picks them up); the scoped variant
 /// exists for symmetry with the automation / airway seed helpers but is
 /// not exercised today.
 pub async fn start_agent_run(
     db: &DatabaseConnection,
     request: StartAgentRequest,
-    scope: crud::TaskScope,
+    scope: agentic_core::airconductor::TaskScope,
     workspace_id: Uuid,
 ) -> Result<String, AgentRunError> {
     request.validate()?;

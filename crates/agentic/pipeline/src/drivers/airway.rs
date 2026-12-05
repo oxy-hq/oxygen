@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use agentic_airway::preview::{PreviewSample, SampleWindow};
 use agentic_airway::reset::CursorResetRefusal;
+use agentic_core::airconductor::ExecutingTask;
 use agentic_runtime::airway::backfill::{BackfillRangeInfo, CoverageReport};
 use agentic_runtime::airway::preview::PreviewSampleRequest;
 use agentic_runtime::airway::reset::{
@@ -14,7 +15,6 @@ use agentic_runtime::airway::reset::{
 use agentic_runtime::airway::{AirwayLease, AirwayRunError, AirwayRunSummary};
 use agentic_runtime::airway_request::StartAirwayRequest;
 use agentic_runtime::drivers::{AirwayRuns, CreateBackfillRange, StartAirway};
-use agentic_runtime::worker::ExecutingTask;
 use async_trait::async_trait;
 use sea_orm::DbErr;
 use uuid::Uuid;

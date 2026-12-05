@@ -10436,6 +10436,7 @@ version = "0.5.163"
 dependencies = [
  "agentic-analytics",
  "agentic-automation",
+ "agentic-core",
  "agentic-runtime",
  "airhouse",
  "async-trait",

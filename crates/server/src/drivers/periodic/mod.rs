@@ -91,7 +91,7 @@ fn tick_batch_from(value: Option<&str>) -> i64 {
 pub(super) struct TickDeps {
     pub db: DatabaseConnection,
     pub runtime: Arc<RuntimeState>,
-    pub router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    pub router: Arc<dyn agentic_core::task_router::TaskRouter>,
     pub ws_cache: Arc<WorkspaceContextCache>,
     pub preagg: PreaggCacheCtx,
     pub custom_tasks: CustomTasks,

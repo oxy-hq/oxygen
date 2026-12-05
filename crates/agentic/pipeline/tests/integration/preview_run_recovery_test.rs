@@ -49,9 +49,14 @@ struct Seeded {
 async fn seed(db: &DatabaseConnection, tag: &str) -> Seeded {
     let ws = Uuid::new_v4();
     let run = |r: String| async move {
-        start_automation_run(db, request(&r), crud::TaskScope::Global, ws)
-            .await
-            .expect("seed run")
+        start_automation_run(
+            db,
+            request(&r),
+            agentic_core::airconductor::TaskScope::Global,
+            ws,
+        )
+        .await
+        .expect("seed run")
     };
     let stamped = run(format!("{tag}_stamped.procedure.yml")).await;
     let plain = run(format!("{tag}_plain.procedure.yml")).await;
@@ -105,7 +110,7 @@ fn resolver(m: &Arc<Marked>) -> Arc<dyn RunPlatformResolver> {
     Arc::new(Hand(m.clone()))
 }
 
-fn router() -> Arc<dyn agentic_runtime::router::TaskRouter> {
+fn router() -> Arc<dyn agentic_core::task_router::TaskRouter> {
     Arc::new(agentic_runtime::router::NoopTaskRouter)
 }
 
@@ -129,7 +134,7 @@ async fn every_recovery_entry_point_retires_a_preview_run() {
         resolver(&m),
         router(),
         Some(s.ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -151,7 +156,7 @@ async fn every_recovery_entry_point_retires_a_preview_run() {
         resolver(&m),
         router(),
         Some(s.ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -166,7 +171,7 @@ async fn every_recovery_entry_point_retires_a_preview_run() {
         resolver(&m),
         router(),
         Some(s.ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

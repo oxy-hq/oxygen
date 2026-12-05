@@ -1,8 +1,8 @@
 //! Automation-related executor methods + the automation decision runner.
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskOutcome, TaskSpec};
 use agentic_core::hub_task::spawn_with_hub;
-use agentic_runtime::worker::ExecutingTask;
 use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;

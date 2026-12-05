@@ -9,8 +9,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use agentic_core::airconductor::RunEventWaker;
 use agentic_runtime::event_registry::EventRegistry;
-use agentic_runtime::lifecycle::remote_wake::{RemoteWakes, RunEventWaker};
+use agentic_runtime::lifecycle::remote_wake::RemoteWakes;
 use futures::{Stream, StreamExt};
 use oxy_api_custom_apps_agent::agent_run_stream::{StreamItem, run_events};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};

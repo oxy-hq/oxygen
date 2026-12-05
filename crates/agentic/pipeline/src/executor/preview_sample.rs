@@ -21,7 +21,7 @@
 //! are never read or written.
 
 use agentic_airway::preview::{PreviewSample, scoped_pipeline_name};
-use agentic_runtime::worker::ExecutingTask;
+use agentic_core::airconductor::ExecutingTask;
 
 use super::{LoadFailureAction, PipelineTaskExecutor, action_for_load_failure, deferred_task};
 

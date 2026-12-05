@@ -21,8 +21,8 @@ mod schedules;
 
 use std::sync::Arc;
 
+use agentic_core::task_router::TaskRouter;
 use agentic_runtime::drivers::AgenticDrivers;
-use agentic_runtime::router::TaskRouter;
 use agentic_runtime::state::RuntimeState;
 use sea_orm::DatabaseConnection;
 

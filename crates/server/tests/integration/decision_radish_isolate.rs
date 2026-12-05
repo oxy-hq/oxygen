@@ -18,7 +18,7 @@ mod seed;
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use entity::{decision_control_schemas, decision_definitions};
 use oxy_api_custom_apps::custom_apps_functions::decision::{DecisionIsolate, IsolateOpts};
 use oxy_api_decision::decision::detail::NoDetailSink;

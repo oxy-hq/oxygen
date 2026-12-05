@@ -53,7 +53,7 @@ async fn a_queued_builder_task_fails_the_run_with_a_terminal_builder_removed_err
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         DrivePolicy::ALL,
     )
     .await;

@@ -7,8 +7,9 @@
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskAssignment;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 
@@ -17,7 +18,7 @@ use crate::{PipelineBuilder, ThinkingMode};
 
 // ── PipelineTaskExecutor ─────────────────────────────────────────────────────
 
-pub use agentic_runtime::worker::no_custom_executor;
+pub use agentic_core::task_executor::no_custom_executor;
 
 /// Knows how to start analytics pipelines and automation executions.
 ///
@@ -36,7 +37,7 @@ pub struct PipelineTaskExecutor {
     /// need not import the host. Required (domain AC0a part 2): an executor no
     /// host hands one to takes `CustomTaskRegistry::without_host_kinds()`, and
     /// a kind missing from it fails its task as unregistered.
-    pub custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
+    pub custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
 }
 
 // `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1).
@@ -337,7 +338,7 @@ impl PipelineTaskExecutor {
             platform,
             db,
             state: Some(state),
-            custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+            custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         }
     }
 }
@@ -352,7 +353,7 @@ impl PipelineTaskExecutor {
             platform,
             db,
             state: None,
-            custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+            custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         }
     }
 
@@ -2072,7 +2073,7 @@ mod tests {
             // future DB read here fails the test rather than passing quietly.
             db: DatabaseConnection::default(),
             state: None,
-            custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+            custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         }
     }
 
@@ -2380,7 +2381,7 @@ mod tests {
     #[tokio::test]
     async fn airway_step_in_a_preview_run_holds_instead_of_leasing() {
         use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-        use agentic_runtime::worker::TaskExecutor;
+        use agentic_core::task_executor::TaskExecutor;
         use preview_hold_fake::{PIPELINE, PreviewAirwayPlatform, ROOT, executor, preview_scope};
         use std::sync::atomic::Ordering;
 
@@ -2445,7 +2446,7 @@ mod tests {
     #[tokio::test]
     async fn airway_step_in_a_preview_request_is_refused_before_it_loads() {
         use agentic_core::delegation::{TaskAssignment, TaskSpec};
-        use agentic_runtime::worker::TaskExecutor;
+        use agentic_core::task_executor::TaskExecutor;
         use preview_hold_fake::{PIPELINE, PreviewAirwayPlatform, ROOT, executor};
         use std::sync::atomic::Ordering;
 
@@ -2486,7 +2487,7 @@ mod tests {
     #[tokio::test]
     async fn a_builder_task_is_refused_at_claim_before_any_agent_read() {
         use agentic_core::delegation::{TaskAssignment, TaskSpec};
-        use agentic_runtime::worker::TaskExecutor;
+        use agentic_core::task_executor::TaskExecutor;
         use std::sync::atomic::Ordering;
 
         let platform = Arc::new(OneSecretPlatform {

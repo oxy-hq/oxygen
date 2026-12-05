@@ -15,8 +15,9 @@
 //!
 //! The payload and the run row hold ids and counts only, never note text.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud::{TaskScope, enqueue_task};
+use agentic_runtime::crud::enqueue_task;
 use agentic_runtime::lifecycle::crud::runs::insert_run;
 use agentic_runtime::react::{
     DbMemoryStore, MemoryStore, MergeError, NoteOwner, fits, latest, merge_notes,

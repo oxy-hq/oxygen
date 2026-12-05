@@ -83,13 +83,11 @@ allowed = [
   # the runtime took the types (agentic-4 C1, stage B). Remove: callers import from
   # agentic-runtime.
   "agentic-pipeline <- agentic_runtime::app_function_task",
-  "agentic-pipeline <- agentic_runtime::crud::TaskScope",
   "agentic-pipeline <- agentic_runtime::queued_answer",
   "agentic-pipeline::airway_run <- agentic_runtime::airway_request::StartAirwayRequest",
   "agentic-pipeline::automation_run <- agentic_runtime::automation_request::StartAutomationRequest",
   "agentic-pipeline::automation_run <- agentic_runtime::automation_run::AutomationRunError",
   "agentic-pipeline::backfill_task <- agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND",
-  "agentic-pipeline::executor <- agentic_runtime::worker::no_custom_executor",
   "agentic-pipeline::headless <- agentic_runtime::errors::CLARIFYING_QUESTION_PREFIX",
   "agentic-pipeline::headless <- agentic_runtime::errors::HeadlessError",
   "agentic-pipeline::platform <- agentic_runtime::platform::CompileDispatcher",

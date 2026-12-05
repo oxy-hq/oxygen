@@ -7,8 +7,8 @@
 //! two cannot filter on different rules. The predicate itself is
 //! `agentic_pipeline::recovery::may_drive`.
 
+use agentic_core::task_kind::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
-use agentic_runtime::coordinator::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_runtime::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS};
 
 use oxy_app_core::pods::role_manifest::{Role, current_process_role};
@@ -135,7 +135,7 @@ pub fn drive_policy() -> DrivePolicy {
 /// - **`compile` on `worker` / `serve`** — a node that *cannot* run it. Absolute
 ///   ([`DrivePolicy::Except`]): waiting does not produce a working copy. This
 ///   names the working-copy kind only. A commit compile is `compile_git`
-///   (`agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE`), which every
+///   (`agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE`), which every
 ///   role may drive, so it falls through each arm below as an ordinary kind.
 /// - **`airway` on a deferring `ide`** — the one node that *can*, declining as
 ///   a placement preference. Airway submit routes are `IdeOnly`, so every

@@ -54,7 +54,7 @@ async fn seed_global(db: &DatabaseConnection, ws: Uuid, source_type: &str) -> St
             payload: serde_json::json!({}),
         },
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("enqueue");
@@ -116,7 +116,7 @@ async fn drive_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) {
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         policy,
     )
     .await;
@@ -156,7 +156,7 @@ async fn a_deferring_node_takes_unclaimed_work_after_the_grace() {
     let automation = start_automation_run(
         &db,
         request("defer.procedure.yml"),
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
         ws,
     )
     .await
@@ -318,7 +318,7 @@ async fn stranded_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) {
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         policy,
     )
     .await;
@@ -474,7 +474,7 @@ async fn startup_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) ->
         would.clone(),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         policy,
     )
     .await;

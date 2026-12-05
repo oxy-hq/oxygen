@@ -5,8 +5,8 @@
 use std::sync::Mutex;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_llm::{ImageInput, ImageLimits};
-use agentic_runtime::worker::TaskExecutor;
 use async_trait::async_trait;
 use entity::app_builds;
 use oxy_api_custom_apps::custom_apps_promote::checks_gate;

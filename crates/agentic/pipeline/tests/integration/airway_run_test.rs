@@ -552,13 +552,11 @@ async fn airway_dispatch_failure_releases_the_lease() {
     };
 
     // `ExecutingTask` is not `Debug`, so match rather than `expect_err`.
-    let err =
-        match agentic_runtime::orchestrator::worker::TaskExecutor::execute(&executor, assignment)
-            .await
-        {
-            Ok(_) => panic!("dispatch must fail for a missing pipeline_ref"),
-            Err(e) => e,
-        };
+    let err = match agentic_core::task_executor::TaskExecutor::execute(&executor, assignment).await
+    {
+        Ok(_) => panic!("dispatch must fail for a missing pipeline_ref"),
+        Err(e) => e,
+    };
     assert!(
         err.contains("no-such-pipeline.airway.yml"),
         "error should name the unresolvable ref, got: {err}"
@@ -719,7 +717,7 @@ resources:
         Arc::new(agentic_pipeline::platform::IdentityResolver),
         Arc::new(agentic_runtime::orchestrator::router::NoopTaskRouter),
         Some(workspace_id),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

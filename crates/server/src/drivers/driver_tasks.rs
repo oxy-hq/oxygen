@@ -17,8 +17,8 @@
 
 use std::sync::Arc;
 
+use agentic_core::task_executor::CustomTaskRegistry;
 use agentic_runtime::drivers::AgenticDrivers;
-use agentic_runtime::worker::CustomTaskRegistry;
 use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_app_core::seams::{SurfaceSeams, TaskDeps, TaskSeam};
 use oxy_workspace_runtime::runtime_host::RuntimeHost;

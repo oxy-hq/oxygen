@@ -9,10 +9,10 @@
 
 use std::sync::Arc;
 
+use agentic_core::task_router::TaskRouter;
 use agentic_runtime::coordinator::CoordinatorPorts;
 use agentic_runtime::crud::{DeadLetterPorts, RetirePorts};
 use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
-use agentic_runtime::router::TaskRouter;
 use agentic_runtime::run_ledger::{DurableRunLedger, DurableRunWakes};
 use agentic_runtime::state::{RunObservers, RuntimeState};
 use agentic_runtime::transport::DurableTransport;

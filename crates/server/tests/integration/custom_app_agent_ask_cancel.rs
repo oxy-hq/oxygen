@@ -14,9 +14,9 @@
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_http::AgenticState;
-use agentic_runtime::crud::TaskScope;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};

@@ -618,7 +618,7 @@ async fn new_agentic_state(
     // Kept concrete for one more call below: the run-events fan-out is bound
     // to the state this function is about to build.
     let stream_waker_router = Arc::clone(&router_handle);
-    let router: Arc<dyn agentic_runtime::router::TaskRouter> = router_handle;
+    let router: Arc<dyn agentic_core::task_router::TaskRouter> = router_handle;
     // Tie the listener's lifetime to the same shutdown token as the
     // rest of the agentic state. Dropped CancellationToken would
     // auto-cancel only on the last clone going away; explicit
@@ -679,7 +679,7 @@ async fn new_agentic_state(
     // state did not exist when the router started, hence the late bind; the
     // stream's safety-net timer covers the moments in between. The `oxy
     // worker` process serves no streams, so `WorkerRuntime` does not bind.
-    let stream_waker: Arc<dyn agentic_runtime::router::RunEventWaker> =
+    let stream_waker: Arc<dyn agentic_core::airconductor::RunEventWaker> =
         state.runtime.remote_wakes.clone();
     stream_waker_router.bind_run_event_waker(stream_waker);
     // The driver ports, over this state's database, runtime state and router.

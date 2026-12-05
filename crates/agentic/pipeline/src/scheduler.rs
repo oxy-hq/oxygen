@@ -707,7 +707,7 @@ async fn fire_schedule(
             start_automation_run(
                 db,
                 req,
-                agentic_runtime::crud::TaskScope::Global,
+                agentic_core::airconductor::TaskScope::Global,
                 s.workspace_id,
             )
             .await
@@ -731,7 +731,7 @@ async fn fire_schedule(
                 db,
                 workspace,
                 req,
-                agentic_runtime::crud::TaskScope::Global,
+                agentic_core::airconductor::TaskScope::Global,
                 s.workspace_id,
             )
             .await
@@ -784,7 +784,7 @@ async fn fire_schedule(
             start_agent_run(
                 db,
                 req,
-                agentic_runtime::crud::TaskScope::Global,
+                agentic_core::airconductor::TaskScope::Global,
                 s.workspace_id,
             )
             .await
@@ -1008,7 +1008,7 @@ async fn seed_backfill_occurrence(
             start_automation_run(
                 db,
                 req,
-                agentic_runtime::crud::TaskScope::Global,
+                agentic_core::airconductor::TaskScope::Global,
                 s.workspace_id,
             )
             .await
@@ -1033,7 +1033,7 @@ async fn seed_backfill_occurrence(
                 db,
                 workspace,
                 req,
-                agentic_runtime::crud::TaskScope::Global,
+                agentic_core::airconductor::TaskScope::Global,
                 s.workspace_id,
             )
             .await
@@ -1055,7 +1055,7 @@ async fn seed_backfill_occurrence(
             start_agent_run(
                 db,
                 req,
-                agentic_runtime::crud::TaskScope::Global,
+                agentic_core::airconductor::TaskScope::Global,
                 s.workspace_id,
             )
             .await

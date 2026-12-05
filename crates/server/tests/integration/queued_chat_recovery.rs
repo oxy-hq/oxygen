@@ -13,12 +13,12 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use agentic_core::task_executor::CustomTaskRegistry;
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext};
 use agentic_pipeline::queued_run::{CHAT_RUN_KIND, INTERRUPTED_MESSAGE};
 use agentic_runtime::crud;
 use agentic_runtime::requester::Requester;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::CustomTaskRegistry;
 use oxy_api_custom_apps_agent::agent_ask::caller::CallerRunResolver;
 use serde_json::json;
 

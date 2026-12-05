@@ -14,14 +14,16 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::transport::DurableTransport;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
+use agentic_runtime::worker::Worker;
 use async_trait::async_trait;
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::json;
@@ -132,7 +134,7 @@ async fn test_automation_decision_executor_arm_returns_done() {
         platform,
         db: db.clone(),
         state: None,
-        custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
     };
 
     let assignment = TaskAssignment {
@@ -188,7 +190,7 @@ async fn custom_kind_delegates_to_registry() {
         return;
     };
 
-    let mut reg = agentic_runtime::worker::CustomTaskRegistry::new();
+    let mut reg = agentic_core::task_executor::CustomTaskRegistry::new();
     reg.register("health_eval_workspace", Arc::new(Echo));
 
     let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> =
@@ -1424,7 +1426,7 @@ async fn test_recovery_processes_stuck_needs_resume_analytics_run() {
         Arc::new(agentic_pipeline::platform::IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         None,
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

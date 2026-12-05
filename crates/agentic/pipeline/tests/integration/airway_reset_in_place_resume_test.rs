@@ -190,7 +190,7 @@ async fn seed_crashed_backfill(db: &Arc<DatabaseConnection>) -> String {
             extra: None,
         },
         None,
-        crud::TaskScope::Scoped,
+        agentic_core::airconductor::TaskScope::Scoped,
     )
     .await
     .unwrap();

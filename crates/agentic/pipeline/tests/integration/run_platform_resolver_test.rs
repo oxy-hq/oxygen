@@ -130,9 +130,14 @@ pub(crate) fn request(workflow_ref: &str) -> StartAutomationRequest {
 async fn two_runs(db: &DatabaseConnection, tag: &str) -> (Uuid, String, String, Arc<Recording>) {
     let ws = Uuid::new_v4();
     let seed = |r: String| async move {
-        start_automation_run(db, request(&r), crud::TaskScope::Global, ws)
-            .await
-            .expect("seed run")
+        start_automation_run(
+            db,
+            request(&r),
+            agentic_core::airconductor::TaskScope::Global,
+            ws,
+        )
+        .await
+        .expect("seed run")
     };
     let served = seed(format!("{tag}_served.procedure.yml")).await;
     let refused = seed(format!("{tag}_refused.procedure.yml")).await;
@@ -197,7 +202,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
         return;
     };
     let base: Arc<dyn PlatformContext> = Arc::new(FakePlatform);
-    let router = || -> Arc<dyn agentic_runtime::router::TaskRouter> {
+    let router = || -> Arc<dyn agentic_core::task_router::TaskRouter> {
         Arc::new(agentic_runtime::router::NoopTaskRouter)
     };
     let state = || Arc::new(RuntimeState::telling_nobody());
@@ -211,7 +216,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
         r.clone(),
         router(),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -234,7 +239,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
         r.clone(),
         router(),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -249,7 +254,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
         r.clone(),
         router(),
         Some(ws),
-        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

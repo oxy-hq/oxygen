@@ -22,7 +22,7 @@
 
 use crate::publishing::publish;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{Path, Query};

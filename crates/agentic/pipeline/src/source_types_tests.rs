@@ -6,7 +6,7 @@
 #[test]
 fn the_runtime_source_types_are_the_domains() {
     assert_eq!(
-        agentic_runtime::coordinator::AIRWAY_SOURCE_TYPE,
+        agentic_core::task_kind::AIRWAY_SOURCE_TYPE,
         agentic_airway::SOURCE_TYPE
     );
     assert_eq!(
@@ -14,7 +14,7 @@ fn the_runtime_source_types_are_the_domains() {
         agentic_automation::SOURCE_TYPE
     );
     assert_eq!(
-        agentic_runtime::coordinator::AIRWAY_SOURCE_TYPE,
+        agentic_core::task_kind::AIRWAY_SOURCE_TYPE,
         crate::AIRWAY_SOURCE_TYPE
     );
     assert_eq!(

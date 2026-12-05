@@ -19,9 +19,10 @@
 use std::sync::Arc;
 
 use crate::listener::{listener_factory_from_env, listener_tls_verification_from_env};
+use agentic_core::task_router::TaskRouter;
 use agentic_runtime::background;
 use agentic_runtime::router::{
-    DEFAULT_LISTENER_KEEPALIVE_INTERVAL, PostgresTaskRouter, PostgresTaskRouterOptions, TaskRouter,
+    DEFAULT_LISTENER_KEEPALIVE_INTERVAL, PostgresTaskRouter, PostgresTaskRouterOptions,
 };
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;

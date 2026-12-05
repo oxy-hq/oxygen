@@ -59,7 +59,7 @@ pub async fn start_airway_run(
     db: &DatabaseConnection,
     workspace: &dyn WorkspaceContext,
     request: StartAirwayRequest,
-    scope: crud::TaskScope,
+    scope: agentic_core::airconductor::TaskScope,
     workspace_id: Uuid,
 ) -> Result<String, AirwayRunError> {
     if request.pipeline_ref.trim().is_empty() {
@@ -229,7 +229,7 @@ async fn seed_airway_run_rows(
     run_id: &str,
     spec: &AirwayPipelineSpec,
     inputs: &SeedInputs,
-    scope: crud::TaskScope,
+    scope: agentic_core::airconductor::TaskScope,
     workspace_id: Uuid,
     // Resolved once by the caller, before any row exists, and passed in rather
     // than re-resolved here: both writes below must record the same admission,
@@ -425,7 +425,7 @@ pub fn spawn_airway_run_drive(
     run_id: String,
     platform: Arc<dyn PlatformContext>,
     mut cancel_rx: tokio::sync::watch::Receiver<bool>,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
 ) {
     // Dispatched by kind (domain AC0a).
     let executor = crate::executor::task_registry_for(PipelineTaskExecutor::request_scoped(
@@ -688,7 +688,7 @@ mod timeout_ordering_tests {
     /// cannot stop.
     #[test]
     fn suspend_timeout_expires_before_the_airway_lease() {
-        let suspend = agentic_runtime::orchestrator::coordinator::DEFAULT_SUSPEND_TIMEOUT;
+        let suspend = agentic_core::airconductor::DEFAULT_SUSPEND_TIMEOUT;
         let lease = std::time::Duration::from_secs(
             agentic_airway::extension::pipeline_lease::LEASE_TTL_SECS as u64,
         );
@@ -707,7 +707,7 @@ mod timeout_ordering_tests {
     /// an operator could not tell which bound fired.
     #[test]
     fn suspend_timeout_leaves_real_margin_under_the_lease() {
-        let suspend = agentic_runtime::orchestrator::coordinator::DEFAULT_SUSPEND_TIMEOUT;
+        let suspend = agentic_core::airconductor::DEFAULT_SUSPEND_TIMEOUT;
         let lease = std::time::Duration::from_secs(
             agentic_airway::extension::pipeline_lease::LEASE_TTL_SECS as u64,
         );

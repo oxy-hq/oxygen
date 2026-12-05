@@ -13,9 +13,9 @@
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_pipeline::platform::CompileDispatcher;
 use agentic_runtime::compile_dispatch::TaskAssignment;
-use agentic_runtime::worker::ExecutingTask;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;

@@ -95,7 +95,7 @@ pub async fn seed_queued_analytics_run(
         None,
         &run.spec,
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await?;
     txn.commit().await

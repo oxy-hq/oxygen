@@ -780,7 +780,7 @@ async fn release_queue_claims(db: &sea_orm::DatabaseConnection) {
 #[tracing::instrument(skip_all, fields(interval_secs = interval.as_secs()))]
 async fn run_recovery_loop(
     db: sea_orm::DatabaseConnection,
-    router: Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: Arc<dyn agentic_core::task_router::TaskRouter>,
     shutdown: CancellationToken,
     interval: Duration,
 ) {
@@ -832,7 +832,7 @@ async fn run_recovery_loop(
 /// than "skip the reaper pre-pass".
 async fn tick_once(
     db: &sea_orm::DatabaseConnection,
-    router: &Arc<dyn agentic_runtime::router::TaskRouter>,
+    router: &Arc<dyn agentic_core::task_router::TaskRouter>,
     interval: Duration,
 ) {
     if interval >= agentic_runtime::background::REAPER_INTERVAL {

@@ -16,7 +16,8 @@
 
 use sea_orm::DatabaseConnection;
 
-use agentic_runtime::crud::{TaskScope, get_run_in_workspace};
+use agentic_core::airconductor::TaskScope;
+use agentic_runtime::crud::get_run_in_workspace;
 use agentic_runtime::entity::run;
 
 use crate::airway_run::StartAirwayRequest;

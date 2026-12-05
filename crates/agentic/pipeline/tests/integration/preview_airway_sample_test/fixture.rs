@@ -7,13 +7,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_pipeline::airway_preview::PreviewSample;
 use agentic_pipeline::executor::PipelineTaskExecutor;
 use agentic_pipeline::platform::{
     AirwayStepMode, PlatformContext, PreviewScope, ProjectContext, ResolvedPipelineDestination,
 };
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::Value;

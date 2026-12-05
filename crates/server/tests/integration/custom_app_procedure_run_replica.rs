@@ -11,11 +11,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agentic_core::task_executor::CustomTaskRegistry;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_pipeline::recovery::recover_pending_global_runs;
 use agentic_runtime::router::noop_router;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::CustomTaskRegistry;
 use axum::Router;
 use axum::routing::{get, post};
 use oxy_api_custom_apps_agent::automation_run::executor::{ProcedureRunExecutor, STARTED_EVENT};

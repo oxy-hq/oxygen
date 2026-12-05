@@ -5,7 +5,8 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use agentic_runtime::lifecycle::remote_wake::{RemoteWakes, RunEventWaker};
+use agentic_core::airconductor::RunEventWaker;
+use agentic_runtime::lifecycle::remote_wake::RemoteWakes;
 use oxy_api_custom_apps_agent::agent_ask::wait::{Settled, wait_for_settle};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
