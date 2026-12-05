@@ -561,7 +561,7 @@ fn the_revision_pin_scope_still_exists() {
 }
 
 /// The servability check's validity cache is one instance, in
-/// `oxy_compile::servability` (since depth G0b; the `oxy::config::servability`
+/// `oxy_compile::servability` (since depth G0b; the `oxy_config_loader::config::servability`
 /// wrappers over it are gone), and the resolver here reads it through
 /// `revision_config_loads`, over `oxy_config`'s `Config` (since depth G4c,
 /// when `oxy-surface-core` stopped depending on `oxy`). A second memo in `compiled_reader` would let the

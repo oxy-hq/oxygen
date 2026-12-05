@@ -56,7 +56,7 @@ oxy-workspace-runtime = { workspace = true }
 oxy-tenancy = { workspace = true }
 # The in-source tests include oxy-server's `workspace_ports.rs` (`#[path]`),
 # which names `oxy`'s workspace opener and connector; the crate itself does not.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 # The tests' hosts and states carry oxy-server's real workspace ports,
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.

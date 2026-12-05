@@ -35,7 +35,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 # The tests build a real `ConfigManager` and `SecretsManager` to pass as the ports.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 oxy-platform = { workspace = true }
 tempfile = { workspace = true }
 

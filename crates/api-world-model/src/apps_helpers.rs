@@ -9,7 +9,7 @@
 //! integration is declared but its `*_var` secret cannot be resolved,
 //! and (b) the secrets storage itself errors.
 //!
-//! Moved here from `oxy::config` in domain S7: the world-model routes are
+//! Moved here from `oxy_config_loader::config` in domain S7: the world-model routes are
 //! their only callers.
 
 use oxy_shared::errors::OxyError;

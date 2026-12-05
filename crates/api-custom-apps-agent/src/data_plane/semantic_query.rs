@@ -291,7 +291,7 @@ pub async fn run_semantic_query(
     // When the compile boundary is enabled, scan the promoted revision's
     // semantic_views / semantic_topics rows instead of the workspace dir. They
     // are materialised into a tempdir once per revision per process and cached
-    // (`oxy::config::scan`); this handle keeps that tempdir alive until the
+    // (`oxy_config_loader::config::scan`); this handle keeps that tempdir alive until the
     // request is done.
     let materialised = match proj_ctx.source().scan_dir().await {
         Ok(scan) => Some(scan),

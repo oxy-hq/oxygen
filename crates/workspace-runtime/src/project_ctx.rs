@@ -2,7 +2,7 @@
 //! the `oxy_config::workspace_source` ports (depth G5b): this crate names no
 //! `oxy` type.
 //!
-//! All `oxy::*` imports for connector/model resolution live in this file.
+//! All `oxy_config_loader::*` imports for connector/model resolution live in this file.
 //! This is the concrete adapter — the agentic stack sees only the trait.
 
 use std::collections::HashMap;
@@ -579,7 +579,7 @@ mod tests {
     #[tokio::test]
     async fn compile_dispatcher_resolves_only_when_db_is_wired() {
         use agentic_pipeline::platform::ProjectContext;
-        use oxy::adapters::workspace::builder::WorkspaceBuilder;
+        use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
         use oxy_test_utils::fixtures::TestFixture;
         use std::sync::Arc;
 
@@ -587,7 +587,11 @@ mod tests {
         // Same builder path the global driver uses — falls back to a default
         // config, so an empty workspace dir is enough for this unit test.
         let wm = WorkspaceBuilder::new(uuid::Uuid::new_v4())
-            .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Empty)
+            .with_working_copy(
+                fixture.path(),
+                None,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .expect("config builder")
             .build()
@@ -628,7 +632,7 @@ mod tests {
     #[tokio::test]
     async fn non_airhouse_db_is_configured_but_not_pre_built() {
         use agentic_pipeline::platform::ProjectContext;
-        use oxy::adapters::workspace::builder::WorkspaceBuilder;
+        use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
         use oxy_test_utils::fixtures::TestFixture;
 
         let fixture = TestFixture::new().expect("tempdir");
@@ -642,7 +646,11 @@ mod tests {
             )
             .expect("write config.yml");
         let wm = WorkspaceBuilder::new(uuid::Uuid::new_v4())
-            .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Fail)
+            .with_working_copy(
+                fixture.path(),
+                None,
+                oxy_config_loader::config::OnMissing::Fail,
+            )
             .await
             .expect("config builder")
             .build()
@@ -830,13 +838,19 @@ mod read_error_shape_tests {
         .await
         .expect("automation");
 
-        let manager = oxy::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::nil())
-            .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
-            .await
-            .expect("builder")
-            .build()
-            .await
-            .expect("workspace manager");
+        let manager = oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder::new(
+            uuid::Uuid::nil(),
+        )
+        .with_working_copy(
+            dir.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
+        .await
+        .expect("builder")
+        .build()
+        .await
+        .expect("workspace manager");
 
         let ctx = super::OxyProjectContext::new(manager, &crate::test_support::host());
 

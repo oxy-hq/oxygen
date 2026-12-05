@@ -18,9 +18,9 @@ use std::path::Path;
 
 use agentic_pipeline::pipeline_ref::{PipelineRefError, load_pipeline_yaml};
 use agentic_runtime::workspace_host::{WorkspaceHost, WorkspaceReadError};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::manager::WorkspaceManager;
+use oxy_config_loader::config::WorkingCopy;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
@@ -92,7 +92,11 @@ async fn context_over(
     revision_id: Option<Uuid>,
 ) -> (OxyProjectContext, WorkspaceManager<WorkingCopy>) {
     let manager = WorkspaceBuilder::new(workspace_id)
-        .with_working_copy(root, revision_id, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            root,
+            revision_id,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("workspace builder")
         .build()

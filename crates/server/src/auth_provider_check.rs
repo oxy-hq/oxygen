@@ -18,7 +18,7 @@ use oxy_surface_core::process_role::Role;
 /// Whether at least one sign-in provider (Google, Okta or magic link) is
 /// configured, read the same way the authenticator's flag is set in `serve`.
 pub fn provider_configured() -> bool {
-    oxy::config::oxy::get_oxy_config()
+    oxy_config_loader::config::oxy::get_oxy_config()
         .ok()
         .and_then(|c| c.authentication)
         .map(|a| a.google.is_some() || a.okta.is_some() || a.magic_link.is_some())

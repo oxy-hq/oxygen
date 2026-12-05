@@ -3,7 +3,7 @@
 //! Extracted from `oxy` core so leaf crates (`airhouse`, future integrations)
 //! can use these primitives without depending on the full `oxy` crate.
 //! Callers name them here: `oxy`'s re-export shims (`oxy::database::client`,
-//! `oxy::adapters::secrets`, `oxy::service::secret_manager`) went in domain
+//! `oxy_config_loader::adapters::secrets`, `oxy::service::secret_manager`) went in domain
 //! S7-6.
 
 pub mod db;

@@ -67,7 +67,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # Detached driver ports for the executor tests (`PipelineDrivers::detached`).
 agentic-pipeline = { workspace = true }
 # The automation run's tests build a workspace manager over a temp dir.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 tempfile = { workspace = true }
 # The in-source DB tests' harness (`oxy_test_utils::db`).
 oxy-test-utils = { workspace = true }

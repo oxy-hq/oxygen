@@ -229,7 +229,7 @@ pub async fn list_worktrees(workspace_root: &Path) -> Result<Vec<WorktreeEntry>,
 ///
 /// The single source of truth for "where does this branch actually live on
 /// disk" — shared by [`get_or_create_worktree`] (to skip a doomed `add`) and
-/// `oxy::adapters::workspace::effective_workspace_path` (so reads of the
+/// `oxy_config_loader::adapters::workspace::effective_workspace_path` (so reads of the
 /// branch land on the same checkout), so the two can never disagree.
 pub async fn find_branch_checkout(
     workspace_root: &Path,

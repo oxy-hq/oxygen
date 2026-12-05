@@ -8,7 +8,7 @@
 //! plain parts and the load to compat, and `oxy-shared` in V3-d6), so every
 //! domain can name the config types without depending on `oxy`, which keeps
 //! the loading (the `ConfigManager`, the workspace manager, secrets) and is
-//! re-tiered above the domains in depth G6. Moved out of `oxy::config` (and `oxy-llm`, now deleted)
+//! re-tiered above the domains in depth G6. Moved out of `oxy_config_loader::config` (and `oxy-llm`, now deleted)
 //! in depth G1 (wave G, `G-DESIGN.md` §3).
 //!
 //! Secrets are named, not held: a field that reads one takes the kernel

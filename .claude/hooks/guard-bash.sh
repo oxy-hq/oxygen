@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # .claude/hooks/guard-bash.sh — PreToolUse(Bash) guard for CLAUDE.md's build discipline.
 # Permission rules match a command PREFIX only, so they cannot see a flag in the middle
-# of a command (`cargo build -p oxy --release`). Those rules live here; the prefix-shaped
+# of a command (`cargo build -p oxy-config-loader --release`). Those rules live here; the prefix-shaped
 # ones (npm/npx/yarn/cargo test) stay in permissions.deny where they cost no subprocess.
 #
 # Every rule anchors to a COMMAND POSITION — a segment's first word, after env assignments.

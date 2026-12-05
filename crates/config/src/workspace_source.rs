@@ -68,7 +68,7 @@ pub trait WorkspaceIdentity: Send + Sync {
 pub trait WorkspaceConfig {
     fn config(&self) -> &Config;
 
-    // The lookups below moved here from `oxy::config::ConfigManager` (depth
+    // The lookups below moved here from `oxy_config_loader::config::ConfigManager` (depth
     // G4a), which still answers each one by delegating here.
 
     fn models(&self) -> &[Model] {
@@ -240,7 +240,7 @@ pub trait CompiledDefinitions: Send + Sync {
 }
 
 /// The semantic model's source and the materialised contexts, as
-/// `oxy::config::scan`'s free functions of the same names answer them.
+/// `oxy_config_loader::config::scan`'s free functions of the same names answer them.
 #[async_trait]
 pub trait WorkspaceScan: Send + Sync {
     /// The scan for whichever source this workspace reads.

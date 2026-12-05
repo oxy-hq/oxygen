@@ -63,7 +63,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 # Tests only: `#[path]`-included oxy-server `workspace_ports.rs` names oxy's opener.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 # `crates/server/src/surface_contexts/threads.rs`, `#[path]`-included by the
 # integration group: the real requester-context adapter over the workspace
 # runtime (domain S3-3), and the runtime host its fixtures build.

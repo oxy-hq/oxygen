@@ -593,7 +593,7 @@ def cargo_package(root: Path, path: str) -> str | None:
 
     Walks up to the nearest `Cargo.toml` with a `[package]` name, which is how
     cargo itself resolves it. Needed because the directory is not the package:
-    `crates/server/` is `oxy-server`, `crates/core/` is plain `oxy`, and the test
+    `crates/server/` is `oxy-server`, `crates/core/` is `oxy-config-loader`, and the test
     table in `CLAUDE.md` is explicit that a run must be scoped to the package —
     a bare `cargo nextest run` links every test target in 84 crates.
     """

@@ -54,7 +54,7 @@
 //! working-copy routes, and expiry is lazy — so a retired revision's entry is
 //! never looked up again and an unbounded map would pin one parsed layer per
 //! (workspace, revision) a long-lived `oxy serve` ever touched. An LRU bounds
-//! it, exactly as in `engine_cache` and `oxy::config::scan`.
+//! it, exactly as in `engine_cache` and `oxy_config_loader::config::scan`.
 //!
 //! Note there is deliberately no eager sweep of a workspace's superseded
 //! revisions on insert: across a promote window requests pinned to the old and

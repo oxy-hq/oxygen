@@ -414,7 +414,7 @@ def _self_test_affected() -> int:
     root = repo_root(Path.cwd())
     cases = [
         ("crates/server is oxy-server", cargo_package(root, "crates/server/src/main.rs") == "oxy-server"),
-        ("crates/core is plain oxy", cargo_package(root, "crates/core/src/lib.rs") == "oxy"),
+        ("crates/core is oxy-config-loader", cargo_package(root, "crates/core/src/lib.rs") == "oxy-config-loader"),
         ("a nested module resolves to its crate", cargo_package(root, "crates/authz/src/lib.rs") == "oxy-authz"),
         ("a non-crate path has no package", cargo_package(root, "internal-docs/README.md") is None),
         (
@@ -424,7 +424,7 @@ def _self_test_affected() -> int:
         (
             "two crates earn two runs, never --workspace",
             affected(root, ["crates/authz/src/lib.rs", "crates/core/src/lib.rs"])
-            == ["cargo-package oxy", "cargo-package oxy-authz"],
+            == ["cargo-package oxy-authz", "cargo-package oxy-config-loader"],
         ),
         (
             "a web-app diff earns the web suite",

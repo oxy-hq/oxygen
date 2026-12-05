@@ -1,7 +1,7 @@
 //! A compiled semantic file and the order the reader parses them in: one
-//! definition shared by the workspace scan (`oxy::config::scan`) and the
+//! definition shared by the workspace scan (`oxy_config_loader::config::scan`) and the
 //! compile-time semantic gate (`oxy_compile_runtime::semantic_check`), so the
-//! two build the same model. Moved here from `oxy::config::scan` in depth G3
+//! two build the same model. Moved here from `oxy_config_loader::config::scan` in depth G3
 //! (wave G).
 
 use std::collections::BTreeMap;

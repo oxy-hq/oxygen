@@ -8,9 +8,11 @@ async fn env_manager(
     databases_yaml: &str,
 ) -> (
     oxy_test_utils::fixtures::TestFixture,
-    oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy>,
+    oxy_config_loader::adapters::workspace::manager::WorkspaceManager<
+        oxy_config_loader::config::WorkingCopy,
+    >,
 ) {
-    use oxy::adapters::workspace::builder::WorkspaceBuilder;
+    use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
     let fixture = oxy_test_utils::fixtures::TestFixture::new().expect("tempdir");
     fixture
         .create_file(
@@ -19,7 +21,11 @@ async fn env_manager(
         )
         .expect("write config.yml");
     let wm = WorkspaceBuilder::new(uuid::Uuid::new_v4())
-        .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Fail)
+        .with_working_copy(
+            fixture.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Fail,
+        )
         .await
         .expect("config builder")
         .with_secrets_manager(
@@ -32,7 +38,9 @@ async fn env_manager(
 }
 
 async fn translate(
-    wm: &oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy>,
+    wm: &oxy_config_loader::adapters::workspace::manager::WorkspaceManager<
+        oxy_config_loader::config::WorkingCopy,
+    >,
     name: &str,
 ) -> Result<Option<agentic_connector::ConnectorConfig>, oxy_shared::errors::OxyError> {
     let db = wm

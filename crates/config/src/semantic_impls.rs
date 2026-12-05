@@ -1,6 +1,6 @@
 //! Trait impls on config types that must live in the types' crate (the orphan
 //! rule): a semantic `Dimension` as a JSON-schema object, and a model's
-//! `Variables` as a template object. Moved here from `oxy::semantic::contexts`
+//! `Variables` as a template object. Moved here from `oxy_config_loader::semantic::contexts`
 //! in depth G1 (wave G).
 
 use std::sync::Arc;

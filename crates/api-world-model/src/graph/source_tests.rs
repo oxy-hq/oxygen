@@ -75,7 +75,7 @@ fn the_scan_sees_code_and_not_comments() {
 
 use axum::extract::{Json, Path};
 use axum::http::StatusCode;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use uuid::Uuid;
 
 use oxy_shared::request_path::WorkspacePath;

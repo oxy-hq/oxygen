@@ -50,7 +50,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # Tests only, since domain S7-3b(vi): the details read the protected branches
 # through the `oxy_config` `WorkspaceOpener` port oxy-server wires, and the
 # `#[path]`-included `workspace_ports.rs` names `oxy`'s opener.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

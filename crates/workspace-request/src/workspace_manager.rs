@@ -2,7 +2,7 @@
 //! `oxy_config::workspace_source` rather than `oxy`'s `WorkspaceManager<S>`,
 //! so a surface takes them without naming `oxy`. Since domain S7-5 they are
 //! the only ones: oxy's concrete twins of the same names
-//! (`oxy::adapters::workspace::extract`) were deleted once every surface had
+//! (`oxy_config_loader::adapters::workspace::extract`) were deleted once every surface had
 //! moved here (S7-3b).
 //!
 //! Each reads the value its publisher left through

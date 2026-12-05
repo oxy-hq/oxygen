@@ -56,7 +56,7 @@ oxy-tenancy = { workspace = true }
 agentic-connector = { workspace = true, features = ["duckdb"] }
 # `oxy` itself, for that opener and pool: a dev-dependency only since domain
 # S7-2 (src names nothing of it).
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

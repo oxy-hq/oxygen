@@ -5,7 +5,7 @@
 //! `SecretResolver`, since depth G5a). Used by the agentic
 //! wiring to resolve a model's `headers:` block. (Previously lived in the
 //! now-removed `adapters::openai`, alongside the OpenAI client factory that
-//! moved to the agentic LLM stack.) Moved from `oxy::adapters::header_value`
+//! moved to the agentic LLM stack.) Moved from `oxy_config_loader::adapters::header_value`
 //! in depth G5b; `oxy` re-exports it at the old path.
 
 use crate::ConfigError;

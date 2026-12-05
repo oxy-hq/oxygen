@@ -17,7 +17,6 @@ use std::sync::{Arc, Mutex};
 use agentic_connector::{DatabaseConnector, DuckDbConnector};
 use airhouse::preview_sql::{ShadowState, registry};
 use chrono::{TimeZone, Utc};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::airhouse_overlay::overlay_key;
 use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
@@ -27,6 +26,7 @@ use oxy_api_custom_apps::custom_apps_sandboxes::airhouse_overlay::{
     airhouse_diff_over, reset_airhouse_overlay, reset_airhouse_overlay_over,
 };
 use oxy_config::workspace_origin::OnMissing;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_custom_apps::planes::{AirhouseMode, PlaneSpec};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;

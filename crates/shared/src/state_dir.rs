@@ -60,7 +60,7 @@ pub fn get_state_dir() -> &'static Path {
 ///
 /// Single generation point for a workspace's filesystem location. The value is
 /// stored in `workspaces.path` at registration time; no other code should
-/// synthesize this path. (Out of `oxy::adapters::workspace` in domain S7-2,
+/// synthesize this path. (Out of `oxy_config_loader::adapters::workspace` in domain S7-2,
 /// re-exported there.)
 pub fn workspace_root_path(workspace_id: uuid::Uuid) -> PathBuf {
     get_state_dir()

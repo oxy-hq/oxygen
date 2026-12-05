@@ -63,7 +63,7 @@
 //! working-copy routes (they are all IdeOnly). An unbounded map would therefore
 //! pin one whole engine per (workspace, revision) a long-lived `oxy serve` or
 //! `oxy worker` ever touched. It is an LRU for that reason — the same reason
-//! and the same shape as `oxy::config::scan`'s materialised-context cache,
+//! and the same shape as `oxy_config_loader::config::scan`'s materialised-context cache,
 //! which bounds exactly this key space.
 
 use std::collections::hash_map::DefaultHasher;
@@ -133,7 +133,7 @@ impl EngineKey {
 
     /// `Some(revision)` reads that revision; `None` reads the working copy.
     ///
-    /// For the callers that resolve their scan through `oxy::config::scan`,
+    /// For the callers that resolve their scan through `oxy_config_loader::config::scan`,
     /// which answers exactly this question per request.
     pub fn for_source(
         workspace_id: Uuid,

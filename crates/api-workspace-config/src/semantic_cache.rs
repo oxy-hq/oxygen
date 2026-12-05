@@ -1,5 +1,5 @@
 //! What a database sync left in the working copy's `.databases/`: the cached
-//! datasets the database listing shows. Out of `oxy::semantic`
+//! datasets the database listing shows. Out of `oxy_config_loader::semantic`
 //! (`SemanticManager` and its file storage) in domain S7-3b(v), F8 iii: this
 //! crate was its only reader, and it now reads over the working-copy port
 //! (`DiskProbe::working_copy`) instead of oxy's `ConfigManager<WorkingCopy>`.

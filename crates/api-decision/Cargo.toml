@@ -79,7 +79,7 @@ tempfile = { workspace = true }
 oxy-test-utils = { workspace = true }
 oxy-compile-runtime = { workspace = true }  # `no_runtime`: the compile ports a test host takes
 # `oxy-server`'s port modules (`#[path]`) name the config adapter; dev-only.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 oxy-cameras = { workspace = true }          # the shared harness names it
 serial_test = { workspace = true }
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }

@@ -1,5 +1,5 @@
 //! Which working copy a `(workspace, branch)` pair names: the workspace's root,
-//! or the branch's worktree. Moved here from `oxy::adapters::workspace` in
+//! or the branch's worktree. Moved here from `oxy_config_loader::adapters::workspace` in
 //! depth G3a (wave G), beside the git operations it is made of, so the crates
 //! below `oxy` resolve it without depending on `oxy`; `oxy` re-exports it.
 

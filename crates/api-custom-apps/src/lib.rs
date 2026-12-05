@@ -219,7 +219,7 @@ pub mod custom_apps_staging_pin {
 
     /// [`oxy_compile::servability::check_pinnable`] over this binary's config
     /// type, the non-generic form this module has always exported (depth G2d).
-    /// It reads the one validity cache `oxy::config::servability`'s wrappers
+    /// It reads the one validity cache `oxy_config_loader::config::servability`'s wrappers
     /// read, since the cache is keyed by the config type and both name
     /// `oxy_config::model::Config`.
     pub async fn check_pinnable(

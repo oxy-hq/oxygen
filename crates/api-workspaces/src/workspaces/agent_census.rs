@@ -10,7 +10,7 @@
 //! a manager: a listing has no request revision to pin, and building a manager
 //! per workspace to count rows would cost a config load each.
 //!
-//! Moved here from `oxy::config` in domain S7: the workspace card is its only
+//! Moved here from `oxy_config_loader::config` in domain S7: the workspace card is its only
 //! reader.
 
 use std::collections::HashMap;

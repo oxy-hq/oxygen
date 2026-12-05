@@ -3,7 +3,7 @@
 //! The scan these handlers read (the compiled-vs-disk decision for the
 //! semantic scan) and the revision reads come through the workspace port
 //! (`oxy_config::workspace_source`), which `oxy` implements over
-//! `oxy::config::scan` and `ConfigManager`, where that decision lives.
+//! `oxy_config_loader::config::scan` and `ConfigManager`, where that decision lives.
 
 use oxy_config::scan_dir::ScanDir;
 

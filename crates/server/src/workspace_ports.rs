@@ -17,8 +17,8 @@ use std::sync::Arc;
 
 /// `oxy`'s opener: builds the workspace manager the workspace middleware, the
 /// background drivers, the custom-app gates and the workspace preview build.
-pub fn workspace_opener() -> Arc<oxy::adapters::workspace::OxyWorkspaceOpener> {
-    Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener)
+pub fn workspace_opener() -> Arc<oxy_config_loader::adapters::workspace::OxyWorkspaceOpener> {
+    Arc::new(oxy_config_loader::adapters::workspace::OxyWorkspaceOpener)
 }
 
 /// `oxy`'s opener for a fleet surface state (domain S7-3a-2). The state's
@@ -26,8 +26,9 @@ pub fn workspace_opener() -> Arc<oxy::adapters::workspace::OxyWorkspaceOpener> {
 /// workspace but never a working copy; the concrete type is returned here only
 /// because test crates `#[path]`-include this file without naming
 /// `oxy-config`.
-pub fn read_only_workspace_opener() -> Arc<oxy::adapters::workspace::OxyWorkspaceOpener> {
-    Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener)
+pub fn read_only_workspace_opener()
+-> Arc<oxy_config_loader::adapters::workspace::OxyWorkspaceOpener> {
+    Arc::new(oxy_config_loader::adapters::workspace::OxyWorkspaceOpener)
 }
 
 /// The local-directory DuckDB pool, over the process-wide one in

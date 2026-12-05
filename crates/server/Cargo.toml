@@ -170,7 +170,7 @@ oxy-api-eval = { path = "../api-eval" }
 # sections, chained onto the admin seam in `surface_seams`.
 oxy-api-data-plane = { path = "../api-data-plane" }
 oxy-cli-shim = { path = "../cli-shim" }
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 oxy-observability = { workspace = true }
 oxy-telemetry = { workspace = true }
 # `ide_proxy`, the relay to the Factory (domain S2-j, out of `oxy-surface-core`):

@@ -1,6 +1,6 @@
 import { apiClient } from "./axios";
 
-/** What a compiled file is (`oxy::config::RevisionFileKind`). */
+/** What a compiled file is (`oxy_config_loader::config::RevisionFileKind`). */
 type RevisionFileKind =
   | "config"
   | "agent"
@@ -26,7 +26,7 @@ export interface RevisionFile extends RevisionFileEntry {
   content: string;
 }
 
-/** The revision a request reads and its commit (`oxy::config::ServedRevision`). */
+/** The revision a request reads and its commit (`oxy_config_loader::config::ServedRevision`). */
 export interface ServedRevision {
   revision_id: string;
   git_sha: string;

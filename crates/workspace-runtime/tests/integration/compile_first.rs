@@ -29,9 +29,9 @@ use agentic_pipeline::recovery::{DrivePolicy, recover_pending_global_runs};
 use agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE;
 use agentic_runtime::state::RuntimeState;
 use entity::{workspace_compile_checks, workspaces};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile;
 use oxy_compile_runtime::reconcile::{request_check, tick};
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement};
 use uuid::Uuid;
@@ -258,7 +258,11 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
         .unwrap();
     assert!(!std::path::Path::new(&path).exists());
     let manager = WorkspaceBuilder::new(fx.ws)
-        .with_working_copy(path.as_str(), None, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            path.as_str(),
+            None,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("a context for a path that is not here")
         .build()

@@ -22,9 +22,9 @@
 
 use agentic_connector::ConnectorConfig;
 use entity::{users, workspace_compiled_configs};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::ReadOnly;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::manager::WorkspaceManager;
+use oxy_config_loader::config::ReadOnly;
 use oxy_platform::secrets::secret_manager::{CreateSecretParams, SecretManagerService};
 use oxy_platform::secrets::store::SecretsManager;
 use oxy_workspace_runtime::project_ctx::try_database_to_connector_config;
@@ -121,7 +121,11 @@ async fn fleet_manager(workspace_id: Uuid, revision_id: Uuid) -> WorkspaceManage
         "precondition: this process holds no working copy"
     );
     WorkspaceBuilder::new(workspace_id)
-        .without_working_copy(&missing, Some(revision_id), oxy::config::OnMissing::Empty)
+        .without_working_copy(
+            &missing,
+            Some(revision_id),
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("workspace builder")
         .with_secrets_manager(

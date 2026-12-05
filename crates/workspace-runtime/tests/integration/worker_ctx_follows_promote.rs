@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use agentic_pipeline::pipeline_ref::{PipelineRefError, load_pipeline_yaml};
 use agentic_pipeline::platform::ProjectContext;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_workspace_runtime::driver_ctx::worker_ctx::worker_project_ctx;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::workspace_cache::{WorkspaceContextCache, new_workspace_context_cache};
@@ -219,7 +219,11 @@ async fn a_request_context_does_not_re_resolve() {
     let db = setup_db().await;
     let (dir, ws_id, r1) = promoted_without_pipeline(&db).await;
     let manager = WorkspaceBuilder::new(ws_id)
-        .with_working_copy(dir.path(), Some(r1), oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            dir.path(),
+            Some(r1),
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("workspace builder")
         .build()

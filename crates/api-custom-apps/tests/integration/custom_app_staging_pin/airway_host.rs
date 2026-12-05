@@ -6,7 +6,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy;
 use oxy_api_custom_apps::custom_apps_functions::host::{
@@ -17,6 +16,7 @@ use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
 use oxy_config::workspace_origin::OnMissing;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;

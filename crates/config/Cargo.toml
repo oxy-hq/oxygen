@@ -9,7 +9,7 @@ publish.workspace = true
 
 # The workspace configuration language: the `config.yml` model, the file types
 # it names, their parsing and validation, and the LLM model config schema.
-# Depth G1 (wave G): out of `oxy::config` and `oxy-llm`. A kernel (T0) contract
+# Depth G1 (wave G): out of `oxy_config_loader::config` and `oxy-llm`. A kernel (T0) contract
 # since domain T0: its third-party dependencies are kernel base or its named
 # exceptions (`scripts/ci/crate-layers.toml` `[kernel.exceptions.oxy-config]`).
 

@@ -4,7 +4,7 @@
 //!
 //! There is no branch. Reads and saves treat the `HEAD@<sha>` label as the
 //! workspace root as it is; that is decided once, in
-//! `oxy::adapters::workspace::effective_workspace_path`, and nothing here
+//! `oxy_config_loader::adapters::workspace::effective_workspace_path`, and nothing here
 //! repeats it. What lives here is the other half: operations that need a real
 //! branch — commit/push, force-push, pull, fetch, restore, switching *to* the
 //! label, staging — answer `409 {"code":"detached_head"}` with the reason,

@@ -48,7 +48,7 @@ const ALLOWED: &[(&str, &str)] = &[
          when no revision holds one, and it errors where there is none.",
     ),
     (
-        // Domain S7-3b(v), F8 iii: the sync-cache reader, out of `oxy::semantic`
+        // Domain S7-3b(v), F8 iii: the sync-cache reader, out of `oxy_config_loader::semantic`
         // (where `ConfigManager::database_semantic_path()` made the same escape
         // unscanned).
         "../api-workspace-config/src/semantic_cache.rs",

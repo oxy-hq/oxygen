@@ -16,7 +16,7 @@
 //! A `models/` directory belongs to the sync wholly (a stale model in it is
 //! removed by an overwriting sync); the database directory does not.
 //!
-//! Moved here from `oxy::semantic::render` in domain S7 (F8).
+//! Moved here from `oxy_config_loader::semantic::render` in domain S7 (F8).
 
 use std::collections::HashMap;
 

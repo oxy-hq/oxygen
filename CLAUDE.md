@@ -38,9 +38,9 @@ crates/
                             #   request state, authz plumbing, audit, seams. Scoped (S9)
   tenancy/                  # (oxy-tenancy) Tenancy domain logic shared across contexts: org teams +
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
-  core/                     # (oxy) Config adapter: implements the oxy-config ports (the loader)
+  core/                     # (oxy-config-loader) Config adapter: implements the oxy-config ports (the loader)
                             #   and publishes the workspace to requests. T2, named by oxy-server
-                            #   only; package name "oxy", internal, not published
+                            #   only; internal, not published
   config/                   # (oxy-config) The config language: config.yml model, parsing,
                             #   validation, LLM config schema, and the workspace ports
                             #   (workspace_source, which oxy implements). T0, names no internal crate
@@ -83,7 +83,7 @@ Many crates carry their own `CLAUDE.md` — all `agentic/*`, `authz`, `cameras`,
 
 - **Never `--release`** locally or in CI checks — debug only.
 - **`cargo nextest run`**, never `cargo test`.
-- **Check every affected package.** A change usually lands in two: `cargo check -p oxy`
+- **Check every affected package.** A change usually lands in two: `cargo check -p oxy-config-loader`
   *and* `-p oxy-server` (or the `crates/api-*` surface you touched), or `--workspace`.
 - After CLI changes, exercise the binary: `cargo build && ./target/debug/oxy <command>`.
 - **After any dependency or feature change, run `just hakari`** (regenerates
@@ -222,7 +222,7 @@ moved** (`git log -1 --oneline`) rather than trusting the command's exit.
 
 **Rust** — errors via `thiserror`/`OxyError` (`oxy_shared::errors`); logging via `tracing`,
 **never `println!` in library crates**; CLI output via the `StyledText` trait from
-`oxy_shared::theme` (re-exported at `oxy::theme`).
+`oxy_shared::theme` (re-exported at `oxy_config_loader::theme`).
 
 **Frontend** — **pnpm only**, and `pnpm exec <tool>` never `npx`; format with Biome
 (`pnpm exec biome check --write <file>`), not Prettier. Full conventions in

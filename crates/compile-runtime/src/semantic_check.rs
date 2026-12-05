@@ -1,12 +1,12 @@
 //! Build a semantic model at compile time, the way a serving pod will.
-//! Moved here from `oxy::config::semantic_check` in depth G3 (wave G): the
+//! Moved here from `oxy_config_loader::config::semantic_check` in depth G3 (wave G): the
 //! compile gate (`config_gate`) is its one caller.
 //!
 //! `oxy_compile` hands the gate each view's and topic's pushed text
 //! (`oxy_compile::ConfigGate::check_semantic_model`); this builds the model
 //! from it with the reader's own pieces, in the reader's own order:
 //! [`oxy_config::semantic_files::reader_order`] for the order (shared with
-//! `oxy::config::scan`), `build_layer_from_yaml` for the
+//! `oxy_config_loader::config::scan`), `build_layer_from_yaml` for the
 //! layer, and `build_engine` over the compiled `config.yml`'s databases for
 //! the engine (the dialect mapping `database_configs` uses at request time).
 //! A model that passes here is one the reader can build; a model that fails

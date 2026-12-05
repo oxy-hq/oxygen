@@ -18,8 +18,8 @@
 use std::fs;
 use std::path::Path;
 
-use oxy::config::ConfigBuilder;
 use oxy_compile::walker::{FileKind, discover};
+use oxy_config_loader::config::ConfigBuilder;
 use tempfile::TempDir;
 
 fn write(root: &Path, rel: &str, body: &str) {
@@ -78,11 +78,16 @@ fn walked_any_automation(root: &Path) -> Vec<String> {
     found
 }
 
-async fn manager(root: &Path) -> oxy::config::ConfigManager<oxy::config::WorkingCopy> {
+async fn manager(
+    root: &Path,
+) -> oxy_config_loader::config::ConfigManager<oxy_config_loader::config::WorkingCopy> {
     ConfigBuilder::new()
         .with_workspace_path(root)
         .unwrap()
-        .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+        .build_with_working_copy(
+            oxy_config_loader::config::Origin::Disk,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .unwrap()
 }
@@ -92,8 +97,8 @@ async fn manager(root: &Path) -> oxy::config::ConfigManager<oxy::config::Working
 /// are separate axes, and this is the case that proves it.
 #[tokio::test]
 async fn the_ide_holds_a_working_copy_and_a_compiled_origin_at_once() {
-    use oxy::adapters::workspace::builder::WorkspaceBuilder;
-    use oxy::config::Origin;
+    use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+    use oxy_config_loader::config::Origin;
 
     let dir = fixture();
     let root = dir.path();
@@ -450,7 +455,10 @@ async fn an_absent_workspace_root_is_an_error_not_an_empty_workspace() {
     let manager = ConfigBuilder::new()
         .with_workspace_path(&root)
         .unwrap()
-        .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+        .build_with_working_copy(
+            oxy_config_loader::config::Origin::Disk,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .unwrap();
 
@@ -508,7 +516,10 @@ async fn building_a_manager_creates_no_workspace_on_disk() {
     let _manager = ConfigBuilder::new()
         .with_workspace_path(&root)
         .unwrap()
-        .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+        .build_with_working_copy(
+            oxy_config_loader::config::Origin::Disk,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .unwrap();
 
@@ -533,7 +544,10 @@ async fn resolving_the_state_dir_creates_no_workspace_on_disk() {
     let manager = ConfigBuilder::new()
         .with_workspace_path(&root)
         .unwrap()
-        .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+        .build_with_working_copy(
+            oxy_config_loader::config::Origin::Disk,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .unwrap();
 

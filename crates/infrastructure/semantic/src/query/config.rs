@@ -43,7 +43,7 @@ pub struct SemanticFilter {
     pub filter_type: SemanticFilterType,
 }
 
-/// Filter operators for semantic queries. Mirrors `oxy::config::model::SemanticFilterType`.
+/// Filter operators for semantic queries. Mirrors `oxy_config_loader::config::model::SemanticFilterType`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op")]
 pub enum SemanticFilterType {

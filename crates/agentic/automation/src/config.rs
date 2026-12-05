@@ -1,6 +1,6 @@
 //! Automation configuration types.
 //!
-//! These types parse the same YAML format as `oxy::config::model` but are
+//! These types parse the same YAML format as `oxy_config_loader::config::model` but are
 //! self-contained — no dependency on the oxy core crate. Task types that the
 //! orchestrator doesn't inspect (ExecuteSQL, OmniQuery, etc.) are represented
 //! as opaque `serde_json::Value`.

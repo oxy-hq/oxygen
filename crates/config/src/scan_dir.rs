@@ -1,10 +1,10 @@
 //! What a workspace scan hands back: the semantic model's source
 //! ([`ScanDir`]: the working copy's directory, or a compiled revision's files
 //! in memory) and the materialised tempdirs an agent's `context:` globs and a
-//! monitor scan read. Moved here from `oxy::config::scan` in depth G4a (wave G)
+//! monitor scan read. Moved here from `oxy_config_loader::config::scan` in depth G4a (wave G)
 //! so the workspace ports ([`crate::workspace_source::WorkspaceScan`]) can name
 //! them; `oxy` re-exports them at their old paths. Parsing with `oxy_semantic`
-//! stays in `oxy` (`oxy::config::scan::ScanDirParse`).
+//! stays in `oxy` (`oxy_config_loader::config::scan::ScanDirParse`).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -119,7 +119,7 @@ pub enum SemanticEntity {
 
 /// One requested view or topic, in whichever form its source has it: what
 /// [`crate::workspace_source::WorkspaceScan::read_semantic_entity`] hands back
-/// beside its scan. Moved here from `oxy::config::scan` in domain S7-3b(iii).
+/// beside its scan. Moved here from `oxy_config_loader::config::scan` in domain S7-3b(iii).
 #[derive(Debug, Clone)]
 pub enum SemanticTarget {
     /// The file in the working copy.

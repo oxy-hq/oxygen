@@ -2,7 +2,7 @@
 //! environment, the database store ([`SecretsDatabaseStorage`] over
 //! `SecretManagerService`), or the database with an environment fallback.
 //!
-//! Moved here from `oxy::adapters::secrets` in depth G0c (wave G, G-DESIGN F4)
+//! Moved here from `oxy_config_loader::adapters::secrets` in depth G0c (wave G, G-DESIGN F4)
 //! so the crates below `oxy` that resolve a workspace's secrets can name it;
 //! `oxy` re-exports it at the old path for one release.
 

@@ -9,12 +9,12 @@
 use std::sync::Arc;
 
 use agentic_runtime::platform::ProjectContext;
-use oxy::adapters::workspace::background::build_workspace_manager;
 use oxy_airlayer_compat::MetricTreeRunner;
 use oxy_api_experiment::ports::{
     CompiledWorkspace, ExperimentWorkspaces, NoSystemRunner, OpenRefusal,
 };
 use oxy_config::workspace_source::WorkspaceIdentity;
+use oxy_config_loader::adapters::workspace::background::build_workspace_manager;
 use oxy_workspace_request::MetricScan;
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 use sea_orm::DatabaseConnection;

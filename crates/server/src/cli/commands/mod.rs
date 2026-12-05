@@ -13,8 +13,8 @@ pub use compile::{CompileArgs, run_compile};
 
 use crate::cli::commands::migrate::migrate;
 use crate::cli::commands::migrate_agents::{MigrateAgentsArgs, migrate_agents};
-use ::oxy::config::*;
-use ::oxy::theme::StyledText;
+use ::oxy_config_loader::config::*;
+use ::oxy_config_loader::theme::StyledText;
 use ::oxy_telemetry::sentry_config;
 use oxy_config::model::{Automation, Config};
 use oxy_config::test_config::TestFileConfig;

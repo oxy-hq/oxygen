@@ -25,11 +25,11 @@ use axum::{
 };
 use chrono::Utc;
 use entity::workspaces::{Model as WorkspaceModel, WorkspaceStatus};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::resolve_local_workspace_path;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_authz::EffectiveWorkspaceRole;
 use oxy_authz::WorkspaceRole;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::config::resolve_local_workspace_path;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
@@ -160,7 +160,11 @@ async fn attach_workspace_manager(
     })?;
 
     let mut builder = match WorkspaceBuilder::new(LOCAL_WORKSPACE_ID)
-        .with_working_copy(effective_path, None, oxy::config::OnMissing::Fail)
+        .with_working_copy(
+            effective_path,
+            None,
+            oxy_config_loader::config::OnMissing::Fail,
+        )
         .await
     {
         Ok(b) => b,
@@ -232,7 +236,11 @@ async fn attach_workspace_manager(
     // extractors (`oxy_workspace_request`'s, over the port values) resolve
     // here exactly as they do behind `workspace_middleware`. `true`: local
     // mode owns its files.
-    oxy::adapters::workspace::publish_manager(request.extensions_mut(), workspace_manager, true);
+    oxy_config_loader::adapters::workspace::publish_manager(
+        request.extensions_mut(),
+        workspace_manager,
+        true,
+    );
     request.extensions_mut().insert(platform);
     request.extensions_mut().insert(project_ctx);
     Ok(())

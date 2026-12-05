@@ -11,7 +11,7 @@
 //!
 //! ```compile_fail
 //! fn needs<T: oxy_config::workspace_source::WorkingCopySource>() {}
-//! needs::<oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::ReadOnly>>();
+//! needs::<oxy_config_loader::adapters::workspace::manager::WorkspaceManager<oxy_config_loader::config::ReadOnly>>();
 //! ```
 
 use std::path::{Path, PathBuf};

@@ -11,9 +11,11 @@ use agentic_pipeline::platform::ProjectContext;
 /// files.
 async fn manager_at(
     root: &std::path::Path,
-) -> oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy> {
-    oxy::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::nil())
-        .with_working_copy(root, None, oxy::config::OnMissing::Empty)
+) -> oxy_config_loader::adapters::workspace::manager::WorkspaceManager<
+    oxy_config_loader::config::WorkingCopy,
+> {
+    oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::nil())
+        .with_working_copy(root, None, oxy_config_loader::config::OnMissing::Empty)
         .await
         .expect("a manager builds from the database column, unstat-ed")
         .build()

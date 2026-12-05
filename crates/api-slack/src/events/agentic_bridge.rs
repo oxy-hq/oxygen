@@ -568,7 +568,7 @@ mod chart_translator_tests;
 fn test_charts() -> chart_render::ChartWorkspace {
     chart_render::ChartWorkspace {
         workspace_id: Uuid::new_v4(),
-        opener: Arc::new(oxy::adapters::workspace::OxyWorkspaceOpener),
+        opener: Arc::new(oxy_config_loader::adapters::workspace::OxyWorkspaceOpener),
     }
 }
 

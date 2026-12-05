@@ -107,7 +107,7 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     ("api-documents/src/ports.rs", "WorkingCopySource"),
     // `GET …/databases` (api-workspace-config, mounted undeclared, so FleetOk)
     // shows whether each database is synced from the `.databases/` cache in the
-    // working copy (domain S7-3b(v), F8 iii: out of `oxy::semantic`, where no
+    // working copy (domain S7-3b(v), F8 iii: out of `oxy_config_loader::semantic`, where no
     // scan saw it). The reader is reached only through `DiskProbe::working_copy`,
     // `None` unless the process owns its files, so a replica answers "could not
     // look" and never reads a disk. The other needles still apply to the file.

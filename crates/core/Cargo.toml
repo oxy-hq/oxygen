@@ -1,5 +1,5 @@
 [package]
-name = "oxy"
+name = "oxy-config-loader"
 version.workspace = true
 authors.workspace = true
 description.workspace = true
@@ -140,7 +140,7 @@ oxy-test-utils = { workspace = true }
 tracing-subscriber = { workspace = true }
 
 [lib]
-name = "oxy"
+name = "oxy_config_loader"
 # rlib only. The cdylib this used to also build dated from the Python bindings
 # (removed in #1490); nothing loads it, every build linked it, and sccache
 # cannot cache a crate that emits one, so everything above `oxy` missed.

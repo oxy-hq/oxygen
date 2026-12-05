@@ -13,12 +13,12 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use oxy::config::resolve_local_workspace_path;
-use oxy::theme::StyledText;
 use oxy_compile::{
     CompileError, CompileOutcome, CompileRequest, FailureKind, RevisionKind, RevisionStatus,
     compile_workspace, compiler_version,
 };
+use oxy_config_loader::config::resolve_local_workspace_path;
+use oxy_config_loader::theme::StyledText;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;

@@ -11,12 +11,12 @@
 //! `sdk/cli/src/commands/sync.test.ts`. Nothing here touches the fixture's disk,
 //! so these no longer race each other on `.databases/`.
 
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy_api_workspace_config::render::{RenderedFile, render_databases, select_databases};
 use oxy_api_workspace_config::sync_filter::SyncFilter;
 use oxy_config::workspace_origin::OnMissing;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::manager::WorkspaceManager;
+use oxy_config_loader::config::WorkingCopy;
 use oxy_platform::secrets::store::SecretsManager;
 use oxy_workspace_request::SqlCaller;
 

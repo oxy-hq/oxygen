@@ -17,7 +17,7 @@ use entity::workspaces::WorkspaceStatus;
 use entity::{git_namespaces, users, workspaces};
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_shared::workspace_fs_probe::reset_leaks;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
@@ -137,7 +137,11 @@ pub(crate) async fn bound_platform(
     let root = tempfile::tempdir().expect("tempdir");
     std::fs::write(root.path().join("config.yml"), CONFIG).expect("stub config");
     let manager = WorkspaceBuilder::new(Uuid::new_v4())
-        .with_working_copy(root.path(), None, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            root.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("bound config")
         .build()

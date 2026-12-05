@@ -2,7 +2,7 @@
 //! `INFORMATION_SCHEMA` queries a sync renders models from, and DOMO's
 //! dataset API.
 //!
-//! Moved here from `oxy::semantic::loader` in domain S7 (F8): it connects
+//! Moved here from `oxy_config_loader::semantic::loader` in domain S7 (F8): it connects
 //! through the workspace SQL port (`oxy_workspace_request::WorkspaceSql`)
 //! instead of `oxy`'s legacy connector, and reads typed rows by column name.
 

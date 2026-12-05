@@ -57,7 +57,7 @@ def check(
 
     # ── Rule 1 ──────────────────────────────────────────────────────────────────
     # Platform crates must not depend on any agentic-* crate.
-    platform_crates = {"oxy", "oxy-agent", "oxy-workflow", "oxy-shared"}
+    platform_crates = {"oxy-config-loader", "oxy-agent", "oxy-workflow", "oxy-shared"}
     for crate in platform_crates:
         if crate not in crates:
             continue
@@ -104,7 +104,7 @@ def check(
 
     # ── Rule 5 ──────────────────────────────────────────────────────────────────
     # Only agentic-pipeline and agentic-http may import platform crates.
-    platform_names = {"oxy", "oxy-agent", "oxy-workflow", "oxy-shared"}
+    platform_names = {"oxy-config-loader", "oxy-agent", "oxy-workflow", "oxy-shared"}
     allowed_upward = {"agentic-pipeline", "agentic-http"}
     for crate, buckets in crates.items():
         if not crate.startswith("agentic-") or crate in allowed_upward:

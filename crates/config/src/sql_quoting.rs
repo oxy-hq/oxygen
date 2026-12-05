@@ -1,6 +1,6 @@
 //! How the schema inspector writes a name into the SQL it sends.
 //!
-//! Down from `oxy::semantic::inspector::quoting` in domain S7 (F8): the
+//! Down from `oxy_config_loader::semantic::inspector::quoting` in domain S7 (F8): the
 //! inspector moved to `oxy-api-workspace-config`, and these rules are pure
 //! functions over this crate's `DatabaseType`, so the kernel holds them.
 //!

@@ -19,7 +19,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agentic_connector::DatabaseConnector;
 use agentic_core::result::CellValue;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy;
 use oxy_api_custom_apps::custom_apps_functions::host::{
@@ -30,6 +29,7 @@ use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
 use oxy_config::workspace_origin::OnMissing;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use serde_json::json;
@@ -287,7 +287,9 @@ async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bo
 
 async fn manager(
     root: &Path,
-) -> oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy> {
+) -> oxy_config_loader::adapters::workspace::manager::WorkspaceManager<
+    oxy_config_loader::config::WorkingCopy,
+> {
     WorkspaceBuilder::new(Uuid::new_v4())
         .with_working_copy(root, None, OnMissing::Fail)
         .await

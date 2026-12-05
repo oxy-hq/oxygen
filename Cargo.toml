@@ -129,7 +129,7 @@ airhouse = { path = "crates/airhouse" }
 entity = { path = "crates/entity" }
 migration = { path = "crates/migration" }
 omni = { path = "crates/integration/omni" }
-oxy = { path = "crates/core" }
+oxy-config-loader = { path = "crates/core" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-authn = { path = "crates/auth" }
 oxy-surface-core = { path = "crates/app-core" }

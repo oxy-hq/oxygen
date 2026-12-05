@@ -15,7 +15,7 @@
 //! its HTTP status, Sentry category and level, `Display`, and every
 //! `match` on it are unchanged. Neither kernel crate names the other: there is
 //! no `From` impl, and the round trip is pinned exhaustively by
-//! `oxy::config::config_error_round_trip_tests`, which sits above both.
+//! `oxy_config_loader::config::config_error_round_trip_tests`, which sits above both.
 //!
 //! **`Display` is the payload**, for every variant, so `to_string()` is what
 //! `from_kind` rebuilds the `OxyError` from. For the string variants that is

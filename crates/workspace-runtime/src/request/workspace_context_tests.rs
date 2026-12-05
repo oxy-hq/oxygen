@@ -5,7 +5,7 @@ use axum::response::IntoResponse;
 // The extractors are `oxy_workspace_request`'s (over the ports) since domain
 // S7-3a, and the only ones since S7-5; their resolution tests stay here,
 // beside the middleware that publishes the values they read.
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_workspace_request::workspace_manager::{
     WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy, WorkspaceSecretWriter,
 };
@@ -46,7 +46,7 @@ fn only_a_well_formed_label_is_a_conflict() {
 /// here that can see "this file publishes one and not the other".
 ///
 /// Since depth G5b `workspace_middleware` publishes through the opener's
-/// `OpenedWorkspace::install` (`oxy::adapters::workspace::source`), so that is
+/// `OpenedWorkspace::install` (`oxy_config_loader::adapters::workspace::source`), so that is
 /// the source read for it, and the middleware must call it.
 #[test]
 fn every_context_middleware_publishes_both_managers() {
@@ -57,7 +57,7 @@ fn every_context_middleware_publishes_both_managers() {
         "workspace_context.rs must publish the managers through the opener's install"
     );
     // Since domain S7-3a both publishers go through one function,
-    // `oxy::adapters::workspace::publish_manager`: the opener's `install`
+    // `oxy_config_loader::adapters::workspace::publish_manager`: the opener's `install`
     // calls it with the process's file ownership, `local_context` with `true`
     // (local mode owns its files). What it publishes is driven at runtime by
     // `publish_manager_resolves_every_port_extractor`; this keeps both
@@ -72,8 +72,10 @@ fn every_context_middleware_publishes_both_managers() {
     );
     let local = include_str!("../../../server/src/router/middlewares/local_context.rs");
     let local = &local[..local.find("#[cfg(test)]").unwrap_or(local.len())];
+    // Whitespace-insensitive: rustfmt wraps the call by the length of the path.
+    let local_flat: String = local.split_whitespace().collect();
     assert!(
-        local.contains("publish_manager(request.extensions_mut(), workspace_manager, true)"),
+        local_flat.contains("publish_manager(request.extensions_mut(),workspace_manager,true"),
         "local_context.rs must publish through `publish_manager`, owning its files"
     );
     // `publish_manager` sits in `extract.rs`. Since domain S7-5 it publishes
@@ -118,7 +120,11 @@ async fn publish_manager_resolves_every_port_extractor() {
         .expect("write config");
     let workspace_id = Uuid::new_v4();
     let manager = WorkspaceBuilder::new(workspace_id)
-        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            dir.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("builder")
         .build()
@@ -130,7 +136,7 @@ async fn publish_manager_resolves_every_port_extractor() {
             .expect("request")
             .into_parts()
             .0;
-        oxy::adapters::workspace::publish_manager(
+        oxy_config_loader::adapters::workspace::publish_manager(
             &mut parts.extensions,
             manager.clone(),
             owns_files,
@@ -193,7 +199,11 @@ async fn a_diskless_process_publishes_no_working_copy_extension() {
         .await
         .expect("write config");
     let manager = WorkspaceBuilder::new(Uuid::new_v4())
-        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            dir.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("builder")
         .build()
@@ -205,7 +215,7 @@ async fn a_diskless_process_publishes_no_working_copy_extension() {
             .expect("request")
             .into_parts()
             .0;
-        oxy::adapters::workspace::publish_manager(
+        oxy_config_loader::adapters::workspace::publish_manager(
             &mut parts.extensions,
             manager.clone(),
             owns_files,
@@ -248,7 +258,11 @@ async fn read_only_resolves_without_the_disk_manager() {
         .await
         .expect("write config");
     let manager = WorkspaceBuilder::new(Uuid::new_v4())
-        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            dir.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("builder")
         .build()
@@ -260,7 +274,7 @@ async fn read_only_resolves_without_the_disk_manager() {
         .expect("request")
         .into_parts()
         .0;
-    oxy::adapters::workspace::publish_manager(&mut parts.extensions, manager, false);
+    oxy_config_loader::adapters::workspace::publish_manager(&mut parts.extensions, manager, false);
 
     assert!(
         WorkspaceManagerReadOnly::from_request_parts(&mut parts, &())

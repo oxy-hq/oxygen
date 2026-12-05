@@ -68,7 +68,7 @@ pub mod ports;
 pub mod preagg_promote;
 pub mod reconcile;
 pub mod request;
-/// The compile-time semantic gate (from `oxy::config`, depth G3).
+/// The compile-time semantic gate (from `oxy_config_loader::config`, depth G3).
 pub mod semantic_check;
 /// [`task::CompileTask`], the compile kind's payload: what a queued compile
 /// carries, stored through `TaskSpec::Compile`'s shim (domain AC0a part 2).

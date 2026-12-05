@@ -11,20 +11,23 @@ use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
 use crate::test_support::host;
 
-async fn manager() -> oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy>
-{
+async fn manager() -> oxy_config_loader::adapters::workspace::manager::WorkspaceManager<
+    oxy_config_loader::config::WorkingCopy,
+> {
     let dir = tempfile::tempdir().expect("tempdir");
-    oxy::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::from_u128(1239))
-        .with_working_copy(
-            &dir.path().join("absent"),
-            None,
-            oxy::config::OnMissing::Empty,
-        )
-        .await
-        .expect("a manager builds from the database column, unstat-ed")
-        .build()
-        .await
-        .expect("workspace manager")
+    oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::from_u128(
+        1239,
+    ))
+    .with_working_copy(
+        &dir.path().join("absent"),
+        None,
+        oxy_config_loader::config::OnMissing::Empty,
+    )
+    .await
+    .expect("a manager builds from the database column, unstat-ed")
+    .build()
+    .await
+    .expect("workspace manager")
 }
 
 #[tokio::test]

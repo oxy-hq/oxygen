@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use entity::workspaces::WorkspaceStatus;
 use entity::{context_document_definitions, organizations, workspaces};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
@@ -138,7 +138,7 @@ pub(super) async fn compile(db: &DatabaseConnection, ws_id: Uuid, root: &Path) -
 /// request middleware pins it. `None` is `Origin::Disk`.
 pub(super) async fn context(ws_id: Uuid, root: &Path, revision: Option<Uuid>) -> OxyProjectContext {
     let manager = WorkspaceBuilder::new(ws_id)
-        .with_working_copy(root, revision, oxy::config::OnMissing::Empty)
+        .with_working_copy(root, revision, oxy_config_loader::config::OnMissing::Empty)
         .await
         .expect("workspace builder")
         .build()

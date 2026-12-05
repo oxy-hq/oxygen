@@ -50,7 +50,7 @@ oxy-observability = { workspace = true }  # the real adapter for the `MetricUsag
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 agentic-connector = { workspace = true, features = ["duckdb"] }
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

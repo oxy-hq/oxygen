@@ -12,11 +12,11 @@ use std::sync::Arc;
 
 use agentic_connector::rollup::RollupSource;
 use async_trait::async_trait;
-use oxy::adapters::workspace::background::build_workspace_manager;
 use oxy_airlayer_compat::query::compile::{PreaggContext, PreaggSource};
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_api_semantic::ports::{CycleWorkspaceOpened, RefreshKeyCacheHandle, SemanticRuntime};
+use oxy_config_loader::adapters::workspace::background::build_workspace_manager;
 use oxy_preagg::cycle::{CycleHost, CycleWorkspace};
 use oxy_workspace_runtime::preagg_context;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;

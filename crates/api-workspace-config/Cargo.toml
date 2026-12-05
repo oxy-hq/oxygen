@@ -59,7 +59,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 # Tests only: `#[path]`-included oxy-server `workspace_ports.rs` names oxy's opener.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 # The sync render test (`tests/integration/sync_render.rs`) renders BigQuery
 # in process, which needs a crypto provider installed.
 rustls = { workspace = true, features = ["aws_lc_rs"] }

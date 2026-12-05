@@ -47,7 +47,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use once_cell::sync::OnceCell;
-use oxy::theme::StyledText;
+use oxy_config_loader::theme::StyledText;
 use oxy_observability::backends::clickhouse::ClickHouseObservabilityStorage;
 use oxy_observability::{ObservabilityStore, SpanRecord};
 use tokio::sync::mpsc::UnboundedReceiver;

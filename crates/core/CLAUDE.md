@@ -1,6 +1,6 @@
-# `oxy` — the config adapter (`crates/core`)
+# `oxy-config-loader` — the config adapter (`crates/core`)
 
-The published library crate **`oxy`** (path `crates/core`, ~18k lines). Since wave G it is
+The library crate **`oxy-config-loader`** (lib `oxy_config_loader`; named `oxy` until 2026-12-05) (path `crates/core`, ~18k lines). Since wave G it is
 the **config adapter**: it implements the `oxy-config` ports (`oxy_config::workspace_source`,
 in `adapters::workspace::source`) over its loader (`ConfigManager`, `WorkspaceManager`, the
 secrets manager, warehouse connectors, the semantic loader), and publishes a workspace
@@ -32,7 +32,7 @@ oxy-server  ── may import →  oxy (T2)  ── imports →  oxy-compile, ox
   directly (the `oxy::shared` re-export is gone). Prefer extending `oxy-shared` over adding another leaf crate.
 - Use `OxyError` (`oxy_shared::errors`) + `thiserror`; `tracing` (`info!`/`warn!`/`debug!`),
   never `println!`; CLI-facing strings via the `StyledText` trait from `oxy_shared::theme`
-  (re-exported as `oxy::theme`).
+  (re-exported as `oxy_config_loader::theme`).
 
 ## Module map (`src/`, declared in `lib.rs`)
 
@@ -46,7 +46,7 @@ oxy-server  ── may import →  oxy (T2)  ── imports →  oxy-compile, ox
 
 ## Key entry points
 
-- `oxy::config::ConfigManager` — resolve project files/paths, read `default_model`, mode detection.
+- `oxy_config_loader::config::ConfigManager` — resolve project files/paths, read `default_model`, mode detection.
 - `oxy_platform::secrets::secret_manager` (not in `oxy` since domain S7-6) — project-scoped secret lookups (must filter by project — tenant isolation invariant).
 - The run-output vocabulary (`exec_types`, `exec_runtime`, `types`, `render_stream` / `ClientRenderer`) is `oxy_exec_types`'s (`crates/exec-types`, T1) since domain S7; `oxy` does not name it. Its dead core-observability events (`oxy::observability`) were deleted then.
 
@@ -57,4 +57,4 @@ oxy-server  ── may import →  oxy (T2)  ── imports →  oxy-compile, ox
   new module.
 - Warehouse code paths must respect the DuckDB pool's serialized init (concurrent open →
   SIGSEGV) and each connector must short-circuit its empty-result shape.
-- Run `cargo check -p oxy` after edits; the `oxy` binary (CLI and server) is `cargo check -p oxy-server`.
+- Run `cargo check -p oxy-config-loader` after edits; the `oxy` binary (CLI and server) is `cargo check -p oxy-server`.

@@ -185,7 +185,7 @@ t2 = [
   # deleted its last three `# S7` `[domain_edges]` lines. As an adapter the
   # tiers no longer refuse it a domain core (T1); rule
   # `config-adapter-names-no-domain` does.
-  "oxy",
+  "oxy-config-loader",
   "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
   "oxy-api-admin", "oxy-api-airway", "oxy-api-automations", "oxy-commands",
   # oxy-api-custom-apps-agent sits here since domain CA3 (2026-12-02): the
@@ -374,7 +374,7 @@ why = "It is the single door to airlayer (backend-architecture.md, `airlayer` ->
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and
 # everything may depend on it.
-platform = ["oxy", "oxy-config", "oxy-shared"]
+platform = ["oxy-config-loader", "oxy-config", "oxy-shared"]
 
 # There is no name rule for who may name `oxy` any more (the old
 # "one-upward-dependency" rule, retired in depth G6, user decision 2026-12-01).
@@ -423,7 +423,7 @@ airlayer_owner = ["oxy-airlayer-compat"]
 workspace_runtime = ["oxy-workspace-runtime"]
 
 # The config adapter, alone (rule config-adapter-names-no-domain).
-config_adapter = ["oxy"]
+config_adapter = ["oxy-config-loader"]
 
 # The domain cores and the infrastructure, the two halves of the `t1` tier
 # since the domain flip (2026-12-05; until then domain_cores was the `t2`
@@ -494,7 +494,7 @@ why = "crates/infrastructure/semantic (oxy-airlayer-compat) is the sole member t
 [[rules]]
 name = "workspace-runtime-names-no-oxy"
 from = "workspace_runtime"
-forbid_crates = ["oxy"]
+forbid_crates = ["oxy-config-loader"]
 why = "The workspace runtime reads a workspace through the oxy_config::workspace_source ports and opens one through the host's WorkspaceOpener (depth G5b); oxy, the adapter behind those ports, is a dev-dependency for its tests only (crates/workspace-runtime/CLAUDE.md)."
 
 [[rules]]

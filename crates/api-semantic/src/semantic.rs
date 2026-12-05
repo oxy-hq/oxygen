@@ -313,7 +313,7 @@ fn database_configs(workspace: &dyn WorkspaceSource) -> Vec<oxy_airlayer_compat:
 }
 
 /// Parse (and so validate) the whole semantic model a scan holds, with the
-/// `oxy_semantic` parser. `oxy::config::scan::ScanDirParse` as it was, here so
+/// `oxy_semantic` parser. `oxy_config_loader::config::scan::ScanDirParse` as it was, here so
 /// this surface does not name `oxy` (domain S7-3b(iii)); `oxy-config` cannot
 /// hold it, since a kernel crate does not depend on `oxy-semantic`. Blocking,
 /// like loading the layer (`LayerSource::load_layer`).

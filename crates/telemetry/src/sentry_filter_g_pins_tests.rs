@@ -3,30 +3,30 @@
 //! Beside `sentry_filter.rs` rather than inside it: that file is over its size
 //! budget, and these tests read only its public API.
 //!
-//! - G0b: the servability check's validity cache, `oxy::config::servability`
+//! - G0b: the servability check's validity cache, `oxy_config_loader::config::servability`
 //!   → `oxy_compile::servability`;
 //! - G0c: the workspace secret store and `SecretsManager`,
-//!   `oxy::service::secret_manager` / `oxy::adapters::secrets::*` →
+//!   `oxy::service::secret_manager` / `oxy_config_loader::adapters::secrets::*` →
 //!   `oxy_platform::secrets::{secret_manager, store::*}`;
 //! - G0d and G3: the GitHub client and a workspace's token, `oxy::github::*` →
 //!   `oxy_git::github::*`, and a workspace's working copy for a branch,
-//!   `oxy::adapters::workspace` → `oxy_git::workspace_path`;
-//! - G1: the config model's one logging module, `oxy::config::auth` →
+//!   `oxy_config_loader::adapters::workspace` → `oxy_git::workspace_path`;
+//! - G1: the config model's one logging module, `oxy_config_loader::config::auth` →
 //!   `oxy_config::auth`; G3: the compile-time semantic gate,
-//!   `oxy::config::semantic_check` → `oxy_compile_runtime::semantic_check`,
-//!   and the scan's reader-order helpers, `oxy::config::scan` →
+//!   `oxy_config_loader::config::semantic_check` → `oxy_compile_runtime::semantic_check`,
+//!   and the scan's reader-order helpers, `oxy_config_loader::config::scan` →
 //!   `oxy_config::semantic_files`;
 //! - G4a: the background workspace manager,
 //!   `oxy_workspace_runtime::preagg_workspace` →
-//!   `oxy::adapters::workspace::background`, and the scan vocabulary and the
-//!   artifact types, `oxy::config::{scan, artifacts}` →
+//!   `oxy_config_loader::adapters::workspace::background`, and the scan vocabulary and the
+//!   artifact types, `oxy_config_loader::config::{scan, artifacts}` →
 //!   `oxy_config::{scan_dir, artifacts}`. None of them logs today; they are
 //!   pinned so one that starts to classifies as it would have at the old path.
 //! - G5b: the session filters (which log), the header-value resolver and the
-//!   local workspace lookup, `oxy::adapters::{session_filters, header_value}`
-//!   and `oxy::config` → `oxy_config::{session_filters, header_value,
+//!   local workspace lookup, `oxy_config_loader::adapters::{session_filters, header_value}`
+//!   and `oxy_config_loader::config` → `oxy_config::{session_filters, header_value,
 //!   local_workspace}`; and `ScanInputs`, `oxy_workspace_runtime::request::
-//!   host_state` → `oxy::adapters::workspace::extract`, beside the extractor it
+//!   host_state` → `oxy_config_loader::adapters::workspace::extract`, beside the extractor it
 //!   wraps.
 //!
 //! The fs-leak probe (`oxy_shared::workspace_fs_probe`, G0a) pins its target to

@@ -1,7 +1,7 @@
 //! The names of the environment variables the Slack app is configured by
 //! (`oxy_slack::config::SlackConfig` reads them). Moved here from
-//! `oxy::constants` in depth G2b (wave G) so `oxy-slack` names them without
-//! depending on `oxy`; `oxy::constants` re-exports them. Names only: the read
+//! `oxy_config_loader::constants` in depth G2b (wave G) so `oxy-slack` names them without
+//! depending on `oxy`; `oxy_config_loader::constants` re-exports them. Names only: the read
 //! itself stays in `oxy-slack`.
 
 pub const OXY_SLACK_CLIENT_ID_VAR: &str = "OXY_SLACK_CLIENT_ID";

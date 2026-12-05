@@ -1,8 +1,8 @@
 //! Auth-related string constants.
 //!
-//! Header names and JWT secret keys lifted out of `oxy::config::constants` so
+//! Header names and JWT secret keys lifted out of `oxy_config_loader::config::constants` so
 //! that `oxy-authn` no longer needs to import from `oxy`. The `oxy` crate
-//! re-exports these from `oxy::config::constants` for source compatibility.
+//! re-exports these from `oxy_config_loader::config::constants` for source compatibility.
 
 /// The API-key header and the bearer header. Defined in
 /// `oxy_shared::token_shape` with the prefix tests that read them; re-exported

@@ -849,7 +849,7 @@ async fn try_attach_workspace_manager(
     // `undeclared_mounts_stay_diskless`). The read-only extension is NOT gated:
     // the flag is a declaration, the filesystem is the fact, and `disk()`
     // checks `is_dir()` on the way through
-    // (`oxy::adapters::workspace::source`'s `OpenedWorkspace::install`).
+    // (`oxy_config_loader::adapters::workspace::source`'s `OpenedWorkspace::install`).
     opened.install(request.extensions_mut());
     // The facade's `Arc<dyn PlatformContext>`, through the composition root's
     // port (depth E6, 5/5): this crate does not name the facade.

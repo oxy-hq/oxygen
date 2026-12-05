@@ -67,8 +67,8 @@ fn input(target_ref: String) -> ScheduleInput {
 /// The driver's `PlatformContext` run-now and backfill take, over an empty
 /// workspace. Neither reaches it here: an environment's row is refused first.
 async fn platform() -> (Arc<dyn PlatformContext>, tempfile::TempDir) {
-    use oxy::adapters::workspace::builder::WorkspaceBuilder;
     use oxy_config::workspace_origin::OnMissing;
+    use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
     let root = tempfile::tempdir().expect("platform dir");
     std::fs::write(
         root.path().join("config.yml"),

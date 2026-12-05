@@ -4,7 +4,7 @@
 //! - **Servability:** [`revision_is_servable`] / [`revision_config_loads`] ask
 //!   whether a revision's compiled `config.yml` ([`load_config_value`])
 //!   deserialises into the binary's config type `C` (in production
-//!   `oxy::config::model::Config`, named by the caller). It is evaluated per
+//!   `oxy_config_loader::config::model::Config`, named by the caller). It is evaluated per
 //!   server version, so it cannot be stamped at compile time. The answer is
 //!   memoised in one process-wide cache, keyed by the config type and the
 //!   revision, which every caller shares: the pin check below, and
@@ -19,7 +19,7 @@
 //! rule (a custom app's publish and a workspace preview's header) and neither
 //! may depend on the other, nor on `oxy-surface-core` or `oxy` for it
 //! (`internal-docs/crate-tiers.md`). It moved down from
-//! `oxy::config::servability` in depth G0a/G0b (wave G, G-DESIGN F12).
+//! `oxy_config_loader::config::servability` in depth G0a/G0b (wave G, G-DESIGN F12).
 //! It picks a revision; it reads no artifact.
 
 use std::any::TypeId;
@@ -131,7 +131,7 @@ pub async fn revision_is_servable<C: DeserializeOwned + 'static>(
 
 /// Process-local memo of "revision R's compiled config deserialises into
 /// `C`", keyed by `(TypeId::of::<C>(), R)` so two config types can never read
-/// each other's answer (production names one: `oxy::config::model::Config`). Revision IDs are immutable, so the answer is stable for a
+/// each other's answer (production names one: `oxy_config_loader::config::model::Config`). Revision IDs are immutable, so the answer is stable for a
 /// revision's lifetime; this keeps the happy path O(1) after the first check.
 ///
 /// One instance per process: the pin check here and the app-core resolver's

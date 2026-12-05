@@ -1,5 +1,5 @@
 //! Where a local (single-workspace) run's workspace is: the nearest ancestor
-//! of the working directory holding a `config.yml`. Moved from `oxy::config`
+//! of the working directory holding a `config.yml`. Moved from `oxy_config_loader::config`
 //! in depth G5b, so the crates below `oxy` find it at its home; `oxy`
 //! re-exports it at the old path.
 

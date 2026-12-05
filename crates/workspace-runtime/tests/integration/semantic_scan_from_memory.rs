@@ -14,10 +14,10 @@
 //! changing `TMPDIR` here safe.
 
 use entity::{semantic_topics, semantic_views};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::scan::{ScanDirParse, read_semantic_entity, scan_dir};
 use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_config::scan_dir::{SemanticEntity, SemanticTarget};
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::config::scan::{ScanDirParse, read_semantic_entity, scan_dir};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
 use uuid::Uuid;
@@ -88,7 +88,11 @@ async fn a_compiled_model_is_read_and_parsed_without_writing_a_directory() {
     // The pod: pinned to the revision, the working copy's directory absent.
     let absent = std::path::PathBuf::from(format!("/nonexistent-oxy-workspace/{}", Uuid::new_v4()));
     let manager = WorkspaceBuilder::new(workspace_id)
-        .with_working_copy(&absent, Some(revision_id), oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            &absent,
+            Some(revision_id),
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("workspace builder")
         .build()

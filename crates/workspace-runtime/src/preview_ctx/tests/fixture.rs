@@ -155,13 +155,18 @@ pub(super) async fn offline_ctx(withheld: HashSet<String>) -> PreviewPlatformCon
         "databases: []\nmodels: []\n",
     )
     .unwrap();
-    let manager = oxy::adapters::workspace::builder::WorkspaceBuilder::new(Uuid::new_v4())
-        .with_working_copy(root.path(), None, oxy::config::OnMissing::Fail)
-        .await
-        .expect("config")
-        .build()
-        .await
-        .expect("manager");
+    let manager =
+        oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder::new(Uuid::new_v4())
+            .with_working_copy(
+                root.path(),
+                None,
+                oxy_config_loader::config::OnMissing::Fail,
+            )
+            .await
+            .expect("config")
+            .build()
+            .await
+            .expect("manager");
     let scope = PreviewScope {
         run_id: RUN.into(),
         preview_key: "k".into(),

@@ -1,6 +1,6 @@
 //! The compiled decision rows: one decision model by name at a revision, with
 //! the control schema its `parameters.schema:` names. Moved here from
-//! `oxy::config::compiled` in domain S7, as this crate is its only reader.
+//! `oxy_config_loader::config::compiled` in domain S7, as this crate is its only reader.
 
 use oxy_config::artifacts::ArtifactError;
 use sea_orm::EntityTrait;

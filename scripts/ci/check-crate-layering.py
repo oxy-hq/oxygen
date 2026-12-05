@@ -320,7 +320,7 @@ def _forbids(
 # would prove nothing about the rules.
 
 _LAYERS = {
-    "platform": frozenset({"oxy", "oxy-shared"}),
+    "platform": frozenset({"oxy-config-loader", "oxy-shared"}),
     "agentic_core": frozenset({"agentic-core"}),
     "agentic_runtime": frozenset({"agentic-runtime"}),
     "agentic_infra": frozenset({"agentic-connector", "agentic-llm"}),
@@ -329,7 +329,7 @@ _LAYERS = {
     "agentic_transport": frozenset({"agentic-http"}),
     "airlayer_owner": frozenset({"oxy-airlayer-compat"}),
     "workspace_runtime": frozenset({"oxy-workspace-runtime"}),
-    "config_adapter": frozenset({"oxy"}),
+    "config_adapter": frozenset({"oxy-config-loader"}),
     "domain_cores": frozenset({"oxy-tenancy", "oxy-surface-core", "agentic-analytics"}),
 }
 
@@ -381,7 +381,7 @@ def _self_test_rules() -> int:
          _edge("agentic-connector", "agentic-runtime"), "infra-never-upward")
     case("runtime importing a domain",
          _edge("agentic-runtime", "agentic-analytics"), "runtime-above-core-only")
-    case("airlayer outside its owner", _edge("oxy", "airlayer"),
+    case("airlayer outside its owner", _edge("oxy-config-loader", "airlayer"),
          "airlayer-has-one-owner")
     # No name rule covers `oxy` any more (depth G6): the tiers
     # refuse it to core, runtime, infrastructure and the domains, which
@@ -391,8 +391,8 @@ def _self_test_rules() -> int:
     # rule that flags one would fail the build on correct code.
     case("facade importing a domain",
          _edge("agentic-pipeline", "agentic-analytics"), None)
-    case("facade importing the platform", _edge("agentic-pipeline", "oxy"), None)
-    case("transport importing the platform", _edge("agentic-http", "oxy"), None)
+    case("facade importing the platform", _edge("agentic-pipeline", "oxy-config-loader"), None)
+    case("transport importing the platform", _edge("agentic-http", "oxy-config-loader"), None)
     # oxy-shared is below everything, so no layer may be stopped from taking it.
     case("core importing oxy-shared", _edge("agentic-core", "oxy-shared"), None)
     case("a domain importing oxy-shared",
@@ -407,14 +407,14 @@ def _self_test_rules() -> int:
          _edge("agentic-analytics", "agentic-connector"), None)
     case("airlayer in its owner", _edge("oxy-airlayer-compat", "airlayer"), None)
     case("an unmapped crate", _edge("oxy-cameras", "oxy-shared"), None)
-    case("the workspace runtime naming oxy", _edge("oxy-workspace-runtime", "oxy"),
+    case("the workspace runtime naming oxy", _edge("oxy-workspace-runtime", "oxy-config-loader"),
          "workspace-runtime-names-no-oxy")
     case("the workspace runtime naming the config ports",
          _edge("oxy-workspace-runtime", "oxy-config"), None)
-    case("the config adapter naming a domain core", _edge("oxy", "oxy-tenancy"),
+    case("the config adapter naming a domain core", _edge("oxy-config-loader", "oxy-tenancy"),
          "config-adapter-names-no-domain")
-    case("the config adapter naming its ports", _edge("oxy", "oxy-config"), None)
-    case("the config adapter naming infrastructure", _edge("oxy", "oxy-compile"), None)
+    case("the config adapter naming its ports", _edge("oxy-config-loader", "oxy-config"), None)
+    case("the config adapter naming infrastructure", _edge("oxy-config-loader", "oxy-compile"), None)
     case("the binary naming a domain core", _edge("oxy-server", "oxy-tenancy"), None)
     return passed
 
@@ -438,17 +438,17 @@ def _self_test_shipped_tiers() -> int:
     config = crate_tiers.load_tiers(raw)
     passed = 0
     refused = [
-        ("agentic-core", "oxy"),  # core importing oxy
-        ("agentic-runtime", "oxy"),  # runtime importing oxy (was oxy-project, deleted in S7-1)
-        ("agentic-analytics", "oxy"),  # a domain importing oxy, up a tier
-        ("agentic-automation", "oxy"),  # a domain importing oxy (was oxy-project)
-        ("agentic-llm", "oxy"),  # infrastructure importing oxy
-        ("oxy-config", "oxy"),  # the port importing its adapter
-        ("agentic-pipeline", "oxy"),  # the composition, sideways since S7-5
-        ("agentic-http", "oxy"),  # the transport, sideways since S7-5
-        ("oxy-api-tenancy", "oxy"),  # a surface, sideways since S7-5
-        ("oxy-workspace-runtime", "oxy"),  # the workspace runtime, sideways
-        ("oxy", "oxy-api-tenancy"),  # the adapter naming a surface, sideways
+        ("agentic-core", "oxy-config-loader"),  # core importing oxy
+        ("agentic-runtime", "oxy-config-loader"),  # runtime importing oxy (was oxy-project, deleted in S7-1)
+        ("agentic-analytics", "oxy-config-loader"),  # a domain importing oxy, up a tier
+        ("agentic-automation", "oxy-config-loader"),  # a domain importing oxy (was oxy-project)
+        ("agentic-llm", "oxy-config-loader"),  # infrastructure importing oxy
+        ("oxy-config", "oxy-config-loader"),  # the port importing its adapter
+        ("agentic-pipeline", "oxy-config-loader"),  # the composition, sideways since S7-5
+        ("agentic-http", "oxy-config-loader"),  # the transport, sideways since S7-5
+        ("oxy-api-tenancy", "oxy-config-loader"),  # a surface, sideways since S7-5
+        ("oxy-workspace-runtime", "oxy-config-loader"),  # the workspace runtime, sideways
+        ("oxy-config-loader", "oxy-api-tenancy"),  # the adapter naming a surface, sideways
     ]
     for source, target in refused:
         found = crate_tiers.tier_violations(config, _edge(source, target))
@@ -456,7 +456,7 @@ def _self_test_shipped_tiers() -> int:
         assert (source, target) not in config.allowed, (source, target)
         passed += 1
     # The binary sits above `oxy`, so it may take it.
-    found = crate_tiers.tier_violations(config, _edge("oxy-server", "oxy"))
+    found = crate_tiers.tier_violations(config, _edge("oxy-server", "oxy-config-loader"))
     assert found == [], f"oxy-server -> oxy: {found}"
     passed += 1
     # `config-adapter-names-no-domain` forbids a hand-listed layer. Since the
@@ -626,7 +626,7 @@ def _self_test_config() -> int:
 
     # A layer entry naming a crate that no longer exists is a stale map.
     problems = validate_membership(
-        {"platform": frozenset({"oxy-gone"})}, frozenset({"oxy"}), frozenset()
+        {"platform": frozenset({"oxy-gone"})}, frozenset({"oxy-config-loader"}), frozenset()
     )
     assert problems and "not a workspace member" in problems[0], problems
     passed += 1
@@ -634,8 +634,8 @@ def _self_test_config() -> int:
     # An agentic crate in no layer is unchecked, which is the failure the rule
     # exists to prevent.
     problems = validate_membership(
-        {"platform": frozenset({"oxy"})},
-        frozenset({"oxy", "agentic-new"}),
+        {"platform": frozenset({"oxy-config-loader"})},
+        frozenset({"oxy-config-loader", "agentic-new"}),
         frozenset({"agentic-new"}),
     )
     assert problems and "is in no layer" in problems[0], problems

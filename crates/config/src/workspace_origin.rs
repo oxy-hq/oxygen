@@ -1,7 +1,7 @@
 //! Where a workspace's config was read from, and what a missing `config.yml`
 //! means to the caller that asked: vocabulary the workspace manager (`oxy`) and
 //! the workspace ports ([`crate::workspace_source`]) share. Moved here from
-//! `oxy::config::{manager, builder}` in depth G4a (wave G); `oxy` re-exports
+//! `oxy_config_loader::config::{manager, builder}` in depth G4a (wave G); `oxy` re-exports
 //! both at their old paths.
 
 use uuid::Uuid;

@@ -242,13 +242,15 @@ mod scan_source_tests {
         let parent = tempfile::tempdir().expect("tempdir");
         let absent = parent.path().join("never-cloned");
 
-        let manager = oxy::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::nil())
-            .with_working_copy(&absent, None, oxy::config::OnMissing::Empty)
-            .await
-            .expect("a manager builds from the database column, unstat-ed")
-            .build()
-            .await
-            .expect("workspace manager");
+        let manager = oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder::new(
+            uuid::Uuid::nil(),
+        )
+        .with_working_copy(&absent, None, oxy_config_loader::config::OnMissing::Empty)
+        .await
+        .expect("a manager builds from the database column, unstat-ed")
+        .build()
+        .await
+        .expect("workspace manager");
 
         assert!(
             manager.config_manager.working_copy().is_some(),

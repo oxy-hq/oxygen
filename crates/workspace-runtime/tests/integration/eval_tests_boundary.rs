@@ -15,9 +15,9 @@ use std::path::{Path, PathBuf};
 
 use entity::workspaces::WorkspaceStatus;
 use entity::{eval_test_definitions, organizations, workspaces};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::ReadOnly;
 use oxy_config::artifacts::{EvalTest, EvalTests};
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::config::ReadOnly;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,
@@ -110,9 +110,17 @@ async fn compile(db: &DatabaseConnection, ws_id: Uuid, root: &Path) -> Uuid {
 }
 
 /// The config manager a request pinned to `revision` gets, over `root`.
-async fn manager(ws_id: Uuid, root: &Path, revision: Uuid) -> oxy::config::ConfigManager<ReadOnly> {
+async fn manager(
+    ws_id: Uuid,
+    root: &Path,
+    revision: Uuid,
+) -> oxy_config_loader::config::ConfigManager<ReadOnly> {
     WorkspaceBuilder::new(ws_id)
-        .with_working_copy(root, Some(revision), oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            root,
+            Some(revision),
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("workspace builder")
         .build()

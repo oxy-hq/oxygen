@@ -156,7 +156,7 @@ impl SemanticEngineCacheCtx {
         oxy_airlayer_compat::EngineKey::working_copy(self.workspace_id, databases)
     }
 
-    /// Key for a caller that resolved its scan through `oxy::config::scan`.
+    /// Key for a caller that resolved its scan through `oxy_config_loader::config::scan`.
     ///
     /// `source_revision` is what that scan actually read — `Some` only when it
     /// materialised the compiled revision. Get it from

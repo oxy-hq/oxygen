@@ -6,9 +6,9 @@ use agentic_connector::ConnectorProvider;
 use agentic_pipeline::platform::ProjectContext;
 use agentic_runtime::step_review::HttpReview;
 use agentic_runtime::workspace_host::WorkspaceHost;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::manager::WorkspaceManager;
+use oxy_config_loader::config::WorkingCopy;
 use oxy_test_utils::fixtures::TestFixture;
 
 use super::OxyProjectContext;
@@ -23,7 +23,11 @@ async fn manager(fixture: &TestFixture) -> WorkspaceManager<WorkingCopy> {
         .create_file("config.yml", CONFIG)
         .expect("write config.yml");
     WorkspaceBuilder::new(uuid::Uuid::new_v4())
-        .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Fail)
+        .with_working_copy(
+            fixture.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Fail,
+        )
         .await
         .expect("config builder")
         .build()

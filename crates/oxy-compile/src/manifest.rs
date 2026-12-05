@@ -20,7 +20,7 @@ use sha2::{Digest, Sha256};
 use crate::walker::FileKind;
 
 /// The kinds whose TEXT is stored, not only hashed: the semantic views and
-/// topics, which `oxy::config::scan` parses from the pushed text. Every other
+/// topics, which `oxy_config_loader::config::scan` parses from the pushed text. Every other
 /// kind is read from its parsed row, so storing its text would only add a copy
 /// — and for `config.yml` it would undo secret redaction.
 const TEXT_KINDS: &[&str] = &["view", "topic"];

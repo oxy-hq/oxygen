@@ -1,6 +1,6 @@
 //! Per-workspace context construction for the pre-aggregation cycle.
 //!
-//! `build_workspace_manager` moved to `oxy::adapters::workspace::background`
+//! `build_workspace_manager` moved to `oxy_config_loader::adapters::workspace::background`
 //! in depth G4a (wave G); its one-release re-export here went in depth G5b,
 //! when this crate stopped naming `oxy`. Its DB test stays here, since it
 //! needs the runtime migrator and app-core's revision resolver, neither of
@@ -15,7 +15,7 @@ mod tests {
     use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
     use uuid::Uuid;
 
-    use oxy::adapters::workspace::background::build_workspace_manager;
+    use oxy_config_loader::adapters::workspace::background::build_workspace_manager;
     use oxy_test_utils::db::SKIP_MSG;
 
     /// [`oxy_test_utils::db::test_db`] with the runtime migrator, as `oxy-app`'s

@@ -680,8 +680,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_unsupported_db_type_returns_error() {
-        use oxy::config::ConfigBuilder;
         use oxy_config::model::DOMO;
+        use oxy_config_loader::config::ConfigBuilder;
         let db = Database {
             name: "test".to_string(),
             database_type: DatabaseType::DOMO(DOMO {
@@ -694,7 +694,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path("/tmp")
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "public").await;
@@ -707,7 +710,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_duckdb_local() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use tempfile::TempDir;
         let dir = TempDir::new().unwrap();
         let db = Database {
@@ -723,7 +726,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "main").await;
@@ -740,7 +746,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_snowflake_routes_correctly() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use tempfile::TempDir;
         let dir = TempDir::new().unwrap();
         let db = Database {
@@ -763,7 +769,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "dbt_dev").await;
@@ -778,7 +787,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_mysql() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use tempfile::TempDir;
         let dir = TempDir::new().unwrap();
         let db = Database {
@@ -796,7 +805,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "dbt_dev").await;
@@ -805,7 +817,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_clickhouse() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use tempfile::TempDir;
         let dir = TempDir::new().unwrap();
         let db = Database {
@@ -822,7 +834,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "dbt_dev").await;
@@ -835,7 +850,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_motherduck_routes_correctly() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use tempfile::TempDir;
         let dir = TempDir::new().unwrap();
         let db = Database {
@@ -851,7 +866,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "dbt_dev").await;
@@ -866,7 +884,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_postgres_routes_correctly() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use tempfile::TempDir;
         let dir = TempDir::new().unwrap();
         let db = Database {
@@ -884,7 +902,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "public").await;
@@ -899,7 +920,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_redshift_routes_correctly() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use tempfile::TempDir;
         let dir = TempDir::new().unwrap();
         let db = Database {
@@ -917,7 +938,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "public").await;
@@ -932,7 +956,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_build_adapter_from_db_bigquery_routes_correctly() {
-        use oxy::config::ConfigBuilder;
+        use oxy_config_loader::config::ConfigBuilder;
         use std::io::Write;
         use tempfile::{NamedTempFile, TempDir};
         let dir = TempDir::new().unwrap();
@@ -957,7 +981,10 @@ mod tests {
         let config = ConfigBuilder::new()
             .with_workspace_path(dir.path())
             .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+            .build_with_working_copy(
+                oxy_config_loader::config::Origin::Disk,
+                oxy_config_loader::config::OnMissing::Empty,
+            )
             .await
             .unwrap();
         let result = build_adapter_from_db(&db, &config, &secrets, "dbt_dev").await;

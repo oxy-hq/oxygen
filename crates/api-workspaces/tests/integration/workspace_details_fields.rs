@@ -17,7 +17,7 @@ use uuid::Uuid;
 /// `oxy`'s workspace opener, the one `oxy-server` wires, which reads the
 /// protected branches.
 fn opener() -> &'static dyn oxy_config::workspace_source::WorkspaceOpener {
-    &oxy::adapters::workspace::OxyWorkspaceOpener
+    &oxy_config_loader::adapters::workspace::OxyWorkspaceOpener
 }
 
 /// Initialise a real git repository in `dir` via the system `git` binary.

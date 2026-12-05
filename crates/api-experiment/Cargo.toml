@@ -91,7 +91,7 @@ serial_test = { workspace = true }
 agentic-automation = { workspace = true }
 # The tests `#[path]`-include oxy-server's real workspace ports (depth G5b),
 # which name oxy's opener.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true, features = ["test-util"] }
 # `simulation_router` builds the real router (`oxy_server::router::api_router`,

@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use ::oxy::theme::StyledText;
+use ::oxy_config_loader::theme::StyledText;
 
 use super::refs::{BlockedRef, RefRewrite};
 

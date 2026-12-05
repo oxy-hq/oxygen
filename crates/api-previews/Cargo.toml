@@ -79,7 +79,7 @@ oxy-compile-runtime = { workspace = true }
 oxy-tenancy = { workspace = true }
 # The previews e2e fixtures build workspace managers (`WorkspaceBuilder`); the
 # crate itself no longer names `oxy`.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 # The workspace-manager and workspace-role extractors the e2e stand-in handlers take
 # (oxy's twin was deleted in domain S7-5).
 oxy-workspace-request = { workspace = true }

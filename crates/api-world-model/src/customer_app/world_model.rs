@@ -313,7 +313,7 @@ async fn attach_places(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy::adapters::workspace::builder::WorkspaceBuilder;
+    use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 
     /// The refusal is on the public custom-app router. It carries the code a
     /// bundle matches on, its own words rather than the read error's (which

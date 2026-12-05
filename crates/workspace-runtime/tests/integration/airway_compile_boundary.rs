@@ -25,7 +25,7 @@ use std::path::PathBuf;
 
 use entity::workspaces::WorkspaceStatus;
 use entity::{airway_pipelines, organizations, revisions, workspace_compiled_configs, workspaces};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -219,7 +219,11 @@ pub(super) async fn worker_context_without_working_copy(
     // `disk()` turns the absent directory into a retryable error rather than
     // an empty answer. Same shape a durable worker sees.
     let wm = WorkspaceBuilder::new(ws_id)
-        .with_working_copy(&absent, revision_id, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            &absent,
+            revision_id,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
         .await
         .expect("workspace builder")
         .build()

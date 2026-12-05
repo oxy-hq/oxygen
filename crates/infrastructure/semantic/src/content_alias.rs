@@ -14,7 +14,7 @@
 //!
 //! An alias is only ever recorded from a **digest of the exact text** the layer
 //! is parsed from, in the order it is parsed in, by the reader that parses it
-//! (`oxy::config::scan`). The layer is a pure function of that text
+//! (`oxy_config_loader::config::scan`). The layer is a pure function of that text
 //! (`build_layer_from_yaml`), and an engine is a pure function of the layer and
 //! the dialect map (`build_engine`), which stays in [`crate::EngineKey`]. So
 //! two revisions mapped to one canonical revision were going to build identical

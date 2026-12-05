@@ -60,7 +60,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `oxy_config` `WorkspaceOpener` port, which oxy-server wires. The unit tests'
 # renderer and translator and the `#[path]`-included `workspace_ports.rs`
 # name `oxy`'s opener.
-oxy = { workspace = true }
+oxy-config-loader = { workspace = true }
 # `crates/server/src/surface_contexts/slack.rs`, `#[path]`-included by the
 # integration group: the real context adapter over the workspace runtime
 # (domain S3-3), and the runtime host its run host is built with.

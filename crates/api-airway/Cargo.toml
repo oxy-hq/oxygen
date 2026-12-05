@@ -48,7 +48,7 @@ oxy-platform = { workspace = true } # establish_connection
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-oxy = { workspace = true }               # tests #[path]-include oxy-server's workspace_ports (the real opener)
+oxy-config-loader = { workspace = true }               # tests #[path]-include oxy-server's workspace_ports (the real opener)
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

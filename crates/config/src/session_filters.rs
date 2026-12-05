@@ -1,5 +1,5 @@
 //! Session filters: the validated filter values a request carries. Moved from
-//! `oxy::adapters::session_filters` in depth G5b; `oxy` re-exports it at the
+//! `oxy_config_loader::adapters::session_filters` in depth G5b; `oxy` re-exports it at the
 //! old path. The JSON-schema `FilterProcessor` that sat here lost its last
 //! caller with the legacy connector (#4897) and was deleted in domain V3-d2.
 

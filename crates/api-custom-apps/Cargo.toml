@@ -142,8 +142,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # the server's function seams over them; the crate itself names none since
 # domain S3-7 (CA-c).
 oxy-workspace-runtime = { workspace = true }
-# The tests build workspace managers (`oxy::adapters::workspace`); src names no `oxy` (domain S7-2).
-oxy = { workspace = true }
+# The tests build workspace managers (`oxy_config_loader::adapters::workspace`); src names no `oxy` (domain S7-2).
+oxy-config-loader = { workspace = true }
 # The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
 # takes. Tests only since domain wave S6: `src/` asks through the host's ports
 # (`oxy_compile::CompileHost`), which oxy-server wires.

@@ -11,7 +11,7 @@
 //! `INFORMATION_SCHEMA.COLUMNS` queries (capped at concurrency 10), which
 //! takes 5+ minutes. With this module it's a single query.
 //!
-//! Moved here from `oxy::semantic::inspector` in domain S7 (F8): it connects
+//! Moved here from `oxy_config_loader::semantic::inspector` in domain S7 (F8): it connects
 //! through the workspace SQL port (`oxy_workspace_request::WorkspaceSql`)
 //! instead of `oxy`'s legacy connector, and reads typed rows by column name.
 //! Its quoting rules are `oxy_config::sql_quoting`'s.

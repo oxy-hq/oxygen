@@ -7,7 +7,7 @@
 //! the Layer-1 cache, the manifest write lock) is built fresh per task from
 //! `workspace_id` in the payload, so the SAME executor instance correctly
 //! serves however many workspaces' cycles the fleet schedules onto this node —
-//! see `oxy::adapters::workspace::background::build_workspace_manager`.
+//! see `oxy_config_loader::adapters::workspace::background::build_workspace_manager`.
 //!
 //! Out of `oxy-workspace-runtime` in depth step E2, so that crate no longer
 //! takes `oxy-preagg`. Since domain S3-3 it opens each workspace through

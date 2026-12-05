@@ -138,7 +138,7 @@ impl OxyProjectContext {
 #[cfg(test)]
 mod tests {
     use agentic_pipeline::platform::ProjectContext;
-    use oxy::adapters::workspace::builder::WorkspaceBuilder;
+    use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
     use oxy_test_utils::fixtures::TestFixture;
 
     use oxy_shared::feature_flags::{FeatureFlags, FlagScope, REACT_RUNTIME};
@@ -155,7 +155,11 @@ mod tests {
             .create_file("config.yml", "models: []\ndatabases: []\n")
             .expect("write config.yml");
         let wm = WorkspaceBuilder::new(uuid::Uuid::new_v4())
-            .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Fail)
+            .with_working_copy(
+                fixture.path(),
+                None,
+                oxy_config_loader::config::OnMissing::Fail,
+            )
             .await
             .expect("config builder")
             .build()
@@ -178,7 +182,11 @@ mod tests {
             .expect("write config.yml");
         let workspace_id = uuid::Uuid::new_v4();
         let wm = WorkspaceBuilder::new(workspace_id)
-            .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Fail)
+            .with_working_copy(
+                fixture.path(),
+                None,
+                oxy_config_loader::config::OnMissing::Fail,
+            )
             .await
             .expect("config builder")
             .build()

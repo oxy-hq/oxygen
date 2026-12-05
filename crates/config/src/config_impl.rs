@@ -1,5 +1,5 @@
 //! `Config`'s own helpers: validation against its workspace and model/database
-//! lookups. Moved here from `oxy::config` in depth G1 (wave G) with the type
+//! lookups. Moved here from `oxy_config_loader::config` in depth G1 (wave G) with the type
 //! itself: an inherent impl must live in the type's crate. The file readers
 //! that sat here (listing and loading automations and semantic models from a
 //! directory) had no callers and went in domain T0's kernel I/O follow-up: a
