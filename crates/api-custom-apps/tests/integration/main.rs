@@ -182,6 +182,7 @@ mod custom_app_functions_forwarded;
 mod custom_app_functions_host_failures;
 mod custom_app_functions_manual_run;
 mod custom_app_functions_manual_run_guards;
+mod custom_app_functions_oltp_reuse;
 mod custom_app_functions_semantic_revision;
 mod custom_app_functions_shape_zoo;
 mod custom_app_functions_shape_zoo_oltp;

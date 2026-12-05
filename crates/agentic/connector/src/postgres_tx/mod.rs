@@ -13,6 +13,10 @@
 //! queries, and the alternative couples an app's control flow to every other
 //! reader of the same database.
 //!
+//! A one-shot `ctx.oltp` statement is the exception: its invocation keeps the
+//! connection across its statements, each still in its own transaction here,
+//! and resets the session between them ([`sessions`]).
+//!
 //! ## Why `Drop` cannot commit
 //!
 //! An abandoned transaction must roll back. The isolate can be terminated
@@ -28,8 +32,8 @@
 //! [`SqlTransaction`]: crate::transaction::SqlTransaction
 
 mod convert;
+pub mod sessions;
 
-use agentic_core::hub_task::spawn_with_hub;
 use async_trait::async_trait;
 use tokio_postgres::Client;
 use tokio_postgres::types::ToSql;
@@ -39,6 +43,8 @@ use crate::pg_error::pg_query_failed;
 use crate::transaction::{SqlTransaction, TxParams};
 
 use convert::{OwnedParam, check_decodable, json_to_param, row_to_json};
+use sessions::{Ended, Home, PgSession};
+pub use sessions::{SessionTarget, TxSessionCache};
 
 /// Ceiling on statements issued through one transaction handle.
 ///
@@ -77,10 +83,10 @@ const CANCEL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// A pinned Postgres session with an open `BEGIN`.
 pub struct PgTransaction {
-    client: Option<Client>,
-    /// Driver task for the dedicated connection. Aborted on drop so the socket
-    /// closes and the server rolls back — see the module docs.
-    driver: tokio::task::JoinHandle<()>,
+    /// The connection and its driver task, `None` once the transaction has
+    /// ended. Dropping it aborts the driver, so the socket closes and the
+    /// server rolls back — see the module docs.
+    session: Option<PgSession>,
     statements: u64,
     /// Set when the block can no longer be committed. See
     /// [`PgTransaction::commit`] for why this has to be tracked rather than
@@ -94,6 +100,9 @@ pub struct PgTransaction {
     /// `sslmode` in the config, or a managed tenant's cancel would connect
     /// plaintext against an `sslmode=require` server and fail.
     verify_tls: bool,
+    /// Where the connection goes when the transaction ends clean, for one a
+    /// [`TxSessionCache`] began; without one it is closed (`sessions`).
+    home: Option<Home>,
 }
 
 /// Why a transaction can no longer be committed.
@@ -137,45 +146,55 @@ impl PgTransaction {
         config: &tokio_postgres::Config,
         verify_tls: bool,
     ) -> Result<Self, ConnectorError> {
-        // `pg_connect`, not `config.connect`: tokio-postgres keeps only the
-        // last address's error, which hid a server refusal behind an IPv6
-        // `Network is unreachable`. The `connect failed:` prefix is pinned.
-        let (client, connection) =
-            crate::pg_connect::connect(config, crate::postgres::tls_connector(verify_tls))
-                .await
-                .map_err(|message| {
-                    ConnectorError::ConnectionError(format!("connect failed: {message}"))
-                })?;
-        let driver = spawn_with_hub(async move {
-            if let Err(e) = connection.await {
-                tracing::debug!("transaction connection closed: {e}");
-            }
-        });
-        let tx = Self {
-            client: Some(client),
-            driver,
+        Self::open(
+            PgSession::connect(config, verify_tls).await?,
+            verify_tls,
+            None,
+        )
+        .await
+    }
+
+    /// Issue `BEGIN` on `session` and return the handle; `home` is where the
+    /// connection goes back to when the transaction ends clean.
+    async fn open(
+        session: PgSession,
+        verify_tls: bool,
+        home: Option<Home>,
+    ) -> Result<Self, ConnectorError> {
+        let mut tx = Self {
+            session: Some(session),
             statements: 0,
             poisoned: None,
             abandoned: false,
             verify_tls,
+            home,
         };
         // One round trip: the guards must be in force before the author's first
         // statement, and `SET` inside the block scopes them to this transaction.
-        tx.simple(&format!(
-            "BEGIN; SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}; \
-             SET LOCAL idle_in_transaction_session_timeout = {IDLE_IN_TRANSACTION_TIMEOUT_MS};"
-        ))
-        .await?;
-        Ok(tx)
+        let begun = tx
+            .simple(&format!(
+                "BEGIN; SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}; \
+                 SET LOCAL idle_in_transaction_session_timeout = {IDLE_IN_TRANSACTION_TIMEOUT_MS};"
+            ))
+            .await;
+        if begun.is_err() {
+            // Close it here: no transaction was begun for `Drop` to warn about.
+            tx.session = None;
+        }
+        begun.map(|()| tx)
+    }
+
+    /// The open connection's client.
+    fn client(&self) -> Result<&Client, ConnectorError> {
+        self.session
+            .as_ref()
+            .map(|session| &session.client)
+            .ok_or_else(|| ConnectorError::Other("transaction already closed".into()))
     }
 
     /// Run a statement with no parameters and no result (`BEGIN`/`COMMIT`/`ROLLBACK`).
     async fn simple(&self, sql: &str) -> Result<(), ConnectorError> {
-        let client = self
-            .client
-            .as_ref()
-            .ok_or_else(|| ConnectorError::Other("transaction already closed".into()))?;
-        client
+        self.client()?
             .batch_execute(sql)
             .await
             .map_err(|e| ConnectorError::QueryFailed(pg_query_failed(sql, &e)))
@@ -207,10 +226,7 @@ impl PgTransaction {
         // conservatively poisons a block that might have been fine.
         let armed = self.arm(sql);
 
-        let client = self
-            .client
-            .as_ref()
-            .ok_or_else(|| ConnectorError::Other("transaction already closed".into()))?;
+        let client = self.client()?;
         // `prepare` is a server round trip, so a rejection here (syntax error,
         // unknown relation) aborts the transaction block just as a failed
         // execute does — leave it armed.
@@ -249,13 +265,15 @@ impl PgTransaction {
         Ok((stmt, owned, armed))
     }
 
-    /// Close out the transaction with `sql`, then release the connection.
-    async fn finish(mut self: Box<Self>, sql: &str) -> Result<(), ConnectorError> {
-        // A handle whose client is already gone has nothing to close; make the
-        // caller's unconditional-cleanup path safe.
-        if self.client.is_none() {
+    /// Close out the transaction with `sql`, then release the connection: back
+    /// to its [`TxSessionCache`] when `reusable` and the end and the session's
+    /// reset both succeed (`sessions::end_and_reset`), else closed.
+    async fn finish(mut self: Box<Self>, sql: &str, reusable: bool) -> Result<(), ConnectorError> {
+        // A handle whose connection is already gone has nothing to close; make
+        // the caller's unconditional-cleanup path safe.
+        let Some(mut session) = self.session.take() else {
             return Ok(());
-        }
+        };
         if self.abandoned {
             // A cancel request is processed asynchronously and Postgres
             // documents that it may arrive after its target has finished — in
@@ -263,15 +281,25 @@ impl PgTransaction {
             // ROLLBACK here is exactly that next statement, so it could come
             // back as a bare 57014 nobody caused. Drop instead: closing the
             // socket rolls the block back at the server just as reliably (see
-            // the module docs) and cannot be cancelled out from under us.
-            self.client = None;
-            self.driver.abort();
+            // the module docs) and cannot be cancelled out from under us. For
+            // the same reason the connection is never reused.
             return Ok(());
         }
-        let result = self.simple(sql).await;
-        self.client = None;
-        self.driver.abort();
-        result
+        match self.home.take() {
+            Some(home) if reusable => match sessions::end_and_reset(&mut session, sql).await {
+                Ended::Clean => {
+                    home.put_back(session);
+                    Ok(())
+                }
+                Ended::Dirty => Ok(()),
+                Ended::Failed(e) => Err(e),
+            },
+            _ => session
+                .client
+                .batch_execute(sql)
+                .await
+                .map_err(|e| ConnectorError::QueryFailed(pg_query_failed(sql, &e))),
+        }
     }
 
     /// Provisionally mark `sql` as having poisoned the block.
@@ -317,13 +345,12 @@ fn as_refs(owned: &[OwnedParam]) -> Vec<&(dyn ToSql + Sync)> {
 
 impl Drop for PgTransaction {
     fn drop(&mut self) {
-        if self.client.is_some() {
+        if self.session.is_some() {
             tracing::warn!(
                 "transaction handle dropped without commit/rollback; \
                  closing the connection so Postgres rolls it back"
             );
         }
-        self.driver.abort();
     }
 }
 
@@ -337,10 +364,7 @@ impl SqlTransaction for PgTransaction {
         use futures::TryStreamExt;
 
         let (stmt, owned, armed) = self.bind(sql, params).await?;
-        let client = self
-            .client
-            .as_ref()
-            .ok_or_else(|| ConnectorError::Other("transaction already closed".into()))?;
+        let client = self.client()?;
 
         // `query_raw`, not `query`: the latter collects every row before we
         // could check the cap, so a `SELECT *` over a large table spikes pod
@@ -438,10 +462,7 @@ impl SqlTransaction for PgTransaction {
 
     async fn exec(&mut self, sql: &str, params: &TxParams) -> Result<u64, ConnectorError> {
         let (stmt, owned, armed) = self.bind(sql, params).await?;
-        let client = self
-            .client
-            .as_ref()
-            .ok_or_else(|| ConnectorError::Other("transaction already closed".into()))?;
+        let client = self.client()?;
         let outcome = client
             .execute(&stmt, &as_refs(&owned))
             .await
@@ -466,7 +487,7 @@ impl SqlTransaction for PgTransaction {
     /// deliberately.
     async fn commit(mut self: Box<Self>) -> Result<(), ConnectorError> {
         if let Some(p) = self.poisoned.take() {
-            let _ = self.finish("ROLLBACK").await;
+            let _ = self.finish("ROLLBACK", false).await;
             let explanation = match p.cause {
                 PoisonCause::ServerRejected => {
                     "an earlier statement failed and aborted this transaction, so committing \
@@ -488,10 +509,13 @@ impl SqlTransaction for PgTransaction {
             };
             return Err(ConnectorError::query_failed(p.sql, explanation.to_string()));
         }
-        self.finish("COMMIT").await
+        self.finish("COMMIT", true).await
     }
 
+    /// A transaction a statement poisoned is rolled back on a connection that
+    /// is then closed, never reused.
     async fn rollback(self: Box<Self>) -> Result<(), ConnectorError> {
-        self.finish("ROLLBACK").await
+        let reusable = self.poisoned.is_none();
+        self.finish("ROLLBACK", reusable).await
     }
 }

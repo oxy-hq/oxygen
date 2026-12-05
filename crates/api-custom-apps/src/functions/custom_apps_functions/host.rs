@@ -144,10 +144,11 @@ pub struct ProjectFunctionHost {
     connectors: connector_cache::BuildOnce<Arc<dyn DatabaseConnector>>,
     /// Resolved `ctx.oltp` writer connection, cached for this invocation so N
     /// calls cost one control-plane resolve (a query + decrypt) rather than N.
-    /// The per-call TCP+TLS connect to the tenant still happens (each call is a
-    /// one-shot transaction on its own connection — see `oltp`); this only saves
-    /// the resolve. Filled lazily on the first `ctx.oltp` call.
+    /// Filled lazily on the first `ctx.oltp` call.
     oltp_conn: tokio::sync::Mutex<Option<oxy_oltp::resolver::WriterConnection>>,
+    /// The tenant connections `ctx.oltp.{query,exec}` reuse across their
+    /// one-shot transactions (`oltp_ops`); closed by `end_of_invocation`.
+    oltp_sessions: Arc<agentic_connector::postgres_tx::TxSessionCache>,
     /// The app's own Airhouse connections for `ctx.airhouse`, by the schema
     /// each is scoped to, filled on first use: production's `app_<writer>`,
     /// and outside production its sibling too. The connections behind them
@@ -553,6 +554,7 @@ impl ProjectFunctionHost {
             transactions: super::tx::TxRegistry::default(),
             connectors: Default::default(),
             oltp_conn: tokio::sync::Mutex::new(None),
+            oltp_sessions: Default::default(),
             airhouse_conn: tokio::sync::Mutex::new(std::collections::HashMap::new()),
             host_call_failure: std::sync::Mutex::new(None),
             http: fetch_client(),
@@ -857,37 +859,6 @@ impl ProjectFunctionHost {
             _ => Err(gate_bypassed(op)),
         }
     }
-
-    /// Resolve the app's OLTP writer once per invocation, then reuse it: N
-    /// `ctx.oltp` calls and `ctx.oltp.tx` handles cost one control-plane resolve
-    /// (a query + decrypt), not N. The isolate drives calls sequentially, so
-    /// holding this lock across the first resolve serialises nothing real. The
-    /// tenant's status is checked on that first resolve — an invocation is short
-    /// enough that a mid-run status change need not be observed. The cached
-    /// `WriterConnection` holds the DECRYPTED writer DSN for the rest of the
-    /// invocation; that is the same lifetime as the isolate that already drives
-    /// this credential, and the host is dropped when the invocation ends, so the
-    /// secret's window is not widened.
-    ///
-    /// Which database is the policy's, decided at admission
-    /// (`EnvPolicy::oltp_home`): production's, or the org's staging branch.
-    async fn oltp_connection(
-        &self,
-        writer_name: &str,
-    ) -> Result<oxy_oltp::resolver::WriterConnection, String> {
-        let mut cached = self.oltp_conn.lock().await;
-        if let Some(conn) = cached.as_ref() {
-            return Ok(conn.clone());
-        }
-        let home = self.policy.oltp_home();
-        let conn = with_db_timeout(
-            "resolve",
-            writer_connection(&self.db, self.org_id, writer_name, home),
-        )
-        .await?;
-        *cached = Some(conn.clone());
-        Ok(conn)
-    }
 }
 
 #[async_trait::async_trait]
@@ -898,6 +869,7 @@ impl FunctionHost for ProjectFunctionHost {
     /// has finished, off the hot path; `ctx.tx()` commits were recorded as
     /// they happened.
     async fn end_of_invocation(&self) {
+        self.oltp_sessions.close();
         let (trace_id, _) = Self::trace_context();
         // The held-write log first: one `app.staging.held` row, written from a
         // task of its own, then closed so a held call racing this records

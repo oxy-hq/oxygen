@@ -259,21 +259,8 @@ impl PostgresConnector {
     /// peer (Neon, public cert) must still be authenticated, so the caller
     /// passes `true` there.
     pub fn from_dsn(dsn: &str, verify_tls: bool) -> Result<Self, ConnectorError> {
-        let config: tokio_postgres::Config = dsn.parse().map_err(|e| {
-            ConnectorError::ConnectionError(format!("invalid OLTP writer DSN: {e}"))
-        })?;
-        // If we intend to verify, the DSN must have carried `sslmode=require`
-        // (→ `SslMode::Require`). Landing on `Prefer` means the DSN lost its
-        // sslmode and would connect plaintext despite `verify_tls` — the exact
-        // pairing this constructor exists to keep, so pin it in debug builds.
-        debug_assert!(
-            !verify_tls || config.get_ssl_mode() == tokio_postgres::config::SslMode::Require,
-            "from_dsn: verify_tls=true but sslmode resolved to {:?}, not Require — \
-             the DSN lost its sslmode",
-            config.get_ssl_mode()
-        );
         Ok(Self {
-            config,
+            config: crate::postgres_tx::sessions::parse_dsn(dsn, verify_tls)?,
             verify_tls,
             client: tokio::sync::Mutex::new(None),
             schema: crate::lazy_schema::LazySchema::default(),
@@ -526,7 +513,8 @@ impl DatabaseConnector for PostgresConnector {
         // connection uses the SAME TLS posture as the query path — without it
         // `begin` connected with `NoTls`, which against a managed tenant
         // (`sslmode=require`) cannot negotiate at all, and locally would be
-        // silent plaintext. This is the path `ctx.oltp` takes.
+        // silent plaintext. `ctx.oltp.tx` takes this path; a one-shot
+        // `ctx.oltp` statement takes `postgres_tx::TxSessionCache`.
         let tx = crate::postgres_tx::PgTransaction::begin(&self.config, self.verify_tls).await?;
         Ok(Box::new(tx))
     }

@@ -25,10 +25,21 @@
 //! statement reaching outside that database is refused; with none, it is sent
 //! only when it is a single read (`env_guard`). Either is decided before any
 //! tenant connection is opened.
+//!
+//! The one-shot transactions of one invocation reuse a tenant connection
+//! (`ProjectFunctionHost::oltp_sessions`): the first statement to a target
+//! connects, a later one to the byte-identical DSN takes that connection when
+//! it is idle, and a concurrent one opens its own. Each statement still gets
+//! its own `BEGIN` … `COMMIT`/`ROLLBACK`, prologue and signature; the session
+//! is reset in the round trip that ends it; a connection a statement failed,
+//! timed out or was cancelled on is closed, never reused; and every one is
+//! closed when the invocation ends (`agentic_connector::postgres_tx::sessions`).
+//! A publish and `ctx.oltp.tx` still connect for each transaction.
 
 use super::super::env_policy::HostOp;
 use super::super::host_call_attrs::QuerySummary;
 use super::*;
+use agentic_connector::postgres_tx::SessionTarget;
 
 /// What one statement returned, and the rows it reported.
 type StatementOutcome = Result<(serde_json::Value, u64), String>;
@@ -87,14 +98,7 @@ impl ProjectFunctionHost {
         conn: &oxy_oltp::resolver::WriterConnection,
         summary: &QuerySummary,
     ) -> Result<Box<dyn SqlTransaction>, String> {
-        let connector = self.oltp_connector(op, conn)?;
-        let mut tx = with_db_timeout("begin", async {
-            connector
-                .begin_transaction()
-                .await
-                .map_err(|e| format!("could not open a transaction: {e}"))
-        })
-        .await?;
+        let mut tx = with_db_timeout("begin", self.begin_statement_tx(op, conn)).await?;
         data_audit::record_db_span(summary, Some(&conn.schema), None);
         let (trace_id, _) = Self::trace_context();
         // On error `tx` drops here, which closes the connection and rolls the
@@ -103,6 +107,24 @@ impl ProjectFunctionHost {
         self.name_session(&mut *tx, trace_id.as_deref()).await?;
         self.sign_oltp_tx(&mut *tx, &conn.schema).await?;
         Ok(tx)
+    }
+
+    /// Begin `op`'s transaction: a `ctx.oltp.{query,exec}` statement's on the
+    /// connection this invocation keeps for its exact target when that one is
+    /// idle, else on a new one; a publish's on its own.
+    async fn begin_statement_tx(
+        &self,
+        op: HostOp,
+        conn: &oxy_oltp::resolver::WriterConnection,
+    ) -> Result<Box<dyn SqlTransaction>, String> {
+        let begun = if matches!(op, HostOp::OltpQuery | HostOp::OltpExec) {
+            let target = SessionTarget::from_dsn(&self.oltp_dsn(op, &conn.dsn), conn.verify_tls)
+                .map_err(|e| format!("could not build a connection to '{}': {e}", conn.schema))?;
+            self.oltp_sessions.begin(&target).await
+        } else {
+            self.oltp_connector(op, conn)?.begin_transaction().await
+        };
+        begun.map_err(|e| format!("could not open a transaction: {e}"))
     }
 
     async fn run_statement(
@@ -149,6 +171,38 @@ impl ProjectFunctionHost {
             sent: None,
         })
         .await;
+    }
+
+    /// Resolve the app's OLTP writer once per invocation, then reuse it: N
+    /// `ctx.oltp` calls and `ctx.oltp.tx` handles cost one control-plane resolve
+    /// (a query + decrypt), not N. The isolate drives calls sequentially, so
+    /// holding this lock across the first resolve serialises nothing real. The
+    /// tenant's status is checked on that first resolve — an invocation is short
+    /// enough that a mid-run status change need not be observed. The cached
+    /// `WriterConnection` holds the DECRYPTED writer DSN for the rest of the
+    /// invocation; that is the same lifetime as the isolate that already drives
+    /// this credential, and the host is dropped when the invocation ends, so the
+    /// secret's window is not widened. The connections `oltp_sessions` keeps
+    /// authenticated with it close by then too.
+    ///
+    /// Which database is the policy's, decided at admission
+    /// (`EnvPolicy::oltp_home`): production's, or the org's staging branch.
+    pub(super) async fn oltp_connection(
+        &self,
+        writer_name: &str,
+    ) -> Result<oxy_oltp::resolver::WriterConnection, String> {
+        let mut cached = self.oltp_conn.lock().await;
+        if let Some(conn) = cached.as_ref() {
+            return Ok(conn.clone());
+        }
+        let home = self.policy.oltp_home();
+        let conn = with_db_timeout(
+            "resolve",
+            writer_connection(&self.db, self.org_id, writer_name, home),
+        )
+        .await?;
+        *cached = Some(conn.clone());
+        Ok(conn)
     }
 
     /// A connector for the resolved writer, opening a read-only session when
