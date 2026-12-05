@@ -272,32 +272,6 @@ allowed = [
   "oxy-api-identity::authz <- oxy_server_authz::*",
   "oxy-api-identity::authz <- oxy_server_authz::globals",
   "oxy-api-identity::authz <- oxy_server_authz::loader",
-  # oxy-api-previews -> agentic-runtime (1): the surface over a lower crate: old paths
-  # kept when the code moved down to agentic-runtime. Remove: callers import from
-  # agentic-runtime.
-  "oxy-api-previews::sample <- agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND",
-  # oxy-api-previews -> oxy-previews (19): the surface over a lower crate: old paths
-  # kept when the code moved down to oxy-previews. Remove: callers import from oxy-
-  # previews.
-  "oxy-api-previews::analyze <- oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND",
-  "oxy-api-previews::analyze <- oxy_previews::queue::analyze::enqueue_after_staging_compile",
-  "oxy-api-previews::analyze <- oxy_previews::queue::analyze::ensure_enqueued",
-  "oxy-api-previews::compare <- oxy_previews::queue::compare::PREVIEW_COMPARE_KIND",
-  "oxy-api-previews::compare <- oxy_previews::queue::compare::enqueue_compares",
-  "oxy-api-previews::runs <- oxy_previews::queue::ceiling::MAX_MINUTES_ENV",
-  "oxy-api-previews::runs <- oxy_previews::queue::ceiling::max_minutes",
-  "oxy-api-previews::runs <- oxy_previews::queue::ceiling::retire_overdue",
-  "oxy-api-previews::runs <- oxy_previews::queue::lifecycle::TERMINAL_RUN_STATUSES",
-  "oxy-api-previews::runs <- oxy_previews::queue::lifecycle::cancel_queued",
-  "oxy-api-previews::runs <- oxy_previews::queue::lifecycle::cancel_queued_at",
-  "oxy-api-previews::runs <- oxy_previews::queue::run::RUNS_FLAG_ENV",
-  "oxy-api-previews::runs <- oxy_previews::queue::run::advance",
-  "oxy-api-previews::runs <- oxy_previews::queue::run::runs_enabled",
-  "oxy-api-previews::runs <- oxy_previews::queue::sweep::mark_finished",
-  "oxy-api-previews::runs <- oxy_previews::queue::sweep::sweep",
-  "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::RUN_KIND",
-  "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::SampleSeed",
-  "oxy-api-previews::sample <- oxy_previews::queue::sample_seed::seed",
   # oxy-api-workspaces -> oxy-server-authz (1): the surface's `authz` shim over oxy-
   # server-authz. Remove: import from oxy-server-authz.
   "oxy-api-workspaces::authz <- oxy_server_authz::*",

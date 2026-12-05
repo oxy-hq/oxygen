@@ -12,8 +12,9 @@ use agentic_pipeline::platform::PlatformContext;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::CustomTaskRegistry;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy_api_previews::analyze::{PREVIEW_ANALYZE_KIND, PreviewAnalyzeExecutor};
+use oxy_api_previews::analyze::PreviewAnalyzeExecutor;
 use oxy_api_previews::preview_runtime::PreviewRunResolver;
+use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use tokio::task::JoinHandle;
 
@@ -84,7 +85,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
                 agentic_pipeline::recovery::DrivePolicy::ALL,
             )
             .await;
-            oxy_api_previews::runs::sweep(&db, &crate::preview_runs_ports()).await;
+            oxy_previews::queue::sweep::sweep(&db, &crate::preview_runs_ports()).await;
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
     }))

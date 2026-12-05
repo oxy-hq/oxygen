@@ -129,7 +129,7 @@ pub(super) fn register(
     // the preview's schemas on a confined Writer. Started on the airway port
     // (B4; a `TaskSeam` in `oxy-api-previews` before).
     reg.register(
-        oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
+        agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE,
         Arc::new(
             oxy_api_previews::sample::PreviewAirwaySampleExecutor::airhouse(
                 deps.db.clone(),
@@ -144,7 +144,7 @@ pub(super) fn register(
     // context port, which a seam cannot carry (domain S3-7; `TaskSeam`s in
     // `oxy-api-previews` before).
     reg.register(
-        oxy_api_previews::analyze::PREVIEW_ANALYZE_KIND,
+        oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND,
         Arc::new(oxy_api_previews::analyze::PreviewAnalyzeExecutor::airhouse(
             deps.db.clone(),
             Arc::clone(deps.run_queue),
@@ -152,7 +152,7 @@ pub(super) fn register(
         )),
     );
     reg.register(
-        oxy_api_previews::compare::PREVIEW_COMPARE_KIND,
+        oxy_previews::queue::compare::PREVIEW_COMPARE_KIND,
         Arc::new(oxy_api_previews::compare::PreviewCompareExecutor::airhouse(
             deps.db.clone(),
             preview_contexts(),
@@ -254,10 +254,10 @@ mod tests {
                 agentic_runtime::queued_run::memory_merge::MEMORY_MERGE_KIND,
                 oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND,
                 oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND,
-                oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
+                agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE,
                 oxy_api_custom_apps::app_function_executor::APP_FUNCTION_KIND,
-                oxy_api_previews::analyze::PREVIEW_ANALYZE_KIND,
-                oxy_api_previews::compare::PREVIEW_COMPARE_KIND,
+                oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND,
+                oxy_previews::queue::compare::PREVIEW_COMPARE_KIND,
             ]
         );
     }

@@ -12,12 +12,11 @@ mod fences;
 use std::sync::{Arc, Mutex};
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
+use agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND;
 use agentic_runtime::worker::TaskExecutor;
 use axum::http::StatusCode;
 use oxy_api_previews::airhouse_duckdb::DuckDbAirhouse;
-use oxy_api_previews::sample::{
-    PREVIEW_AIRWAY_SAMPLE_KIND, PreviewAirwaySampleExecutor, Recorded, record_sample,
-};
+use oxy_api_previews::sample::{PreviewAirwaySampleExecutor, Recorded, record_sample};
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::{Value, json};
 

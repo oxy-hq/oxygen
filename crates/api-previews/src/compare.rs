@@ -40,7 +40,7 @@ use serde_json::Value;
 
 pub use executor::PreviewCompareExecutor;
 use oxy_previews::queue::compare as enqueue;
-pub use oxy_previews::queue::compare::{PREVIEW_COMPARE_KIND, enqueue_compares};
+pub(crate) use oxy_previews::queue::compare::PREVIEW_COMPARE_KIND;
 pub use table::{
     DEFAULT_DIFF_MAX_ROWS, DIFF_MAX_ROWS_VAR, Limits, ReadFailed, Retyped, Sides, TableCompare,
     compare_table, diff_max_rows,

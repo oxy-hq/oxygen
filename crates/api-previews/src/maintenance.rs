@@ -46,9 +46,9 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-pub use crate::compare::enqueue_compares;
 use crate::drop::{DropPayload, PREVIEW_SCHEMA_DROP_KIND};
 use crate::runs::TERMINAL_RUN_STATUSES;
+use oxy_previews::queue::compare::enqueue_compares;
 
 pub const INTERVAL_ENV: &str = "OXY_PREVIEW_MAINTENANCE_INTERVAL_SECS";
 const DEFAULT_INTERVAL_SECS: u64 = 300;

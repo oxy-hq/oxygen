@@ -11,10 +11,12 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use axum::http::StatusCode;
 use oxy_api_previews::airhouse_duckdb::DuckDbAirhouse;
-use oxy_api_previews::analyze::{PREVIEW_ANALYZE_KIND, PreviewAnalyzeExecutor};
-use oxy_api_previews::compare::{PREVIEW_COMPARE_KIND, PreviewCompareExecutor};
+use oxy_api_previews::analyze::PreviewAnalyzeExecutor;
+use oxy_api_previews::compare::PreviewCompareExecutor;
 use oxy_api_previews::preview_runtime::PreviewRunResolver;
 use oxy_previews::namespace::preview_key;
+use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
+use oxy_previews::queue::compare::PREVIEW_COMPARE_KIND;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 
@@ -95,7 +97,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     .await;
 
     // The check lists the transform and queues its build.
-    let check = oxy_api_previews::analyze::ensure_enqueued(
+    let check = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
         &agentic_runtime::run_queue::DurableRunQueue,
         fx.ws,
@@ -133,7 +135,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     // The build runs in the preview; its compare is queued once.
     let resolver = airhouse_resolver(&fx.db, ports());
     assert_eq!(drive_with(&fx, &build, resolver).await, "done");
-    let queued = oxy_api_previews::maintenance::enqueue_compares(
+    let queued = oxy_previews::queue::compare::enqueue_compares(
         &fx.db,
         &agentic_runtime::run_queue::DurableRunQueue,
     )
@@ -141,7 +143,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     .unwrap();
     assert_eq!(queued.len(), 1, "one compare per build");
     assert!(
-        oxy_api_previews::maintenance::enqueue_compares(
+        oxy_previews::queue::compare::enqueue_compares(
             &fx.db,
             &agentic_runtime::run_queue::DurableRunQueue
         )

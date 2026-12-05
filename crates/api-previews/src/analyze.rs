@@ -69,7 +69,7 @@ pub use changes::{Change, ChangedPipeline, changed_pipelines};
 pub(crate) use evaluate::offline_connector;
 pub use live::{AirhouseLiveTables, LiveTables};
 use oxy_previews::queue::analyze as enqueue;
-pub use oxy_previews::queue::analyze::{enqueue_after_staging_compile, ensure_enqueued};
+pub(crate) use oxy_previews::queue::analyze::ensure_enqueued;
 pub use report::{AnalyzeReport, FindingView, PipelineReport};
 pub use transforms::{Build, TransformReport, classify, database_types, detect};
 
@@ -79,7 +79,7 @@ use evaluate::{LiveRead, Prepared};
 use crate::airhouse_ports::WorkspaceAirhouse;
 use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 
-pub use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
+pub(crate) use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
 
 /// Check the staging revision `run` names against the workspace's promoted
 /// revision. `live` answers the live-column reads.

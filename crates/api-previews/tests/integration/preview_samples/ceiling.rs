@@ -4,7 +4,7 @@
 //! still loads — and is retired once the lease drops, or past the wind-down.
 
 use agentic_airway::extension::pipeline_lease::{self, LeaseAcquisition};
-use oxy_api_previews::runs::retire_overdue;
+use oxy_previews::queue::ceiling::retire_overdue;
 use serde_json::json;
 
 use super::{ORDERS, count, submit, world};

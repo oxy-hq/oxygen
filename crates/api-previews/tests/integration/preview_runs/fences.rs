@@ -156,7 +156,7 @@ async fn an_overdue_run_is_retired_and_the_queue_moves_on() {
     let fx = world::world(json!([])).await;
     enable_runs(true);
     // SAFETY: nextest runs each test in its own process.
-    unsafe { std::env::remove_var(oxy_api_previews::runs::MAX_MINUTES_ENV) };
+    unsafe { std::env::remove_var(oxy_previews::queue::ceiling::MAX_MINUTES_ENV) };
     let (_, first) = submit(&fx, BRANCH, PROCEDURE).await;
     let (_, second) = submit(&fx, BRANCH, PROCEDURE).await;
     let (a, b) = (
@@ -168,7 +168,7 @@ async fn an_overdue_run_is_retired_and_the_queue_moves_on() {
         (Some("running"), Some("queued"))
     );
 
-    oxy_api_previews::runs::sweep(&fx.db, &crate::preview_runs_ports()).await;
+    oxy_previews::queue::sweep::sweep(&fx.db, &crate::preview_runs_ports()).await;
     assert_eq!(
         run_row(&fx, a).await.task_status.as_deref(),
         Some("running"),
@@ -181,7 +181,7 @@ async fn an_overdue_run_is_retired_and_the_queue_moves_on() {
         vec![a.into()],
     )
     .await;
-    oxy_api_previews::runs::sweep(&fx.db, &crate::preview_runs_ports()).await;
+    oxy_previews::queue::sweep::sweep(&fx.db, &crate::preview_runs_ports()).await;
 
     let retired = run_row(&fx, a).await;
     assert_eq!(retired.task_status.as_deref(), Some("failed"));

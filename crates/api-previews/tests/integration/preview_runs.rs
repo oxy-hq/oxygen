@@ -18,7 +18,7 @@ use agentic_automation::WorkspaceContext;
 use agentic_automation::preview_names::scoped;
 use agentic_pipeline::platform::{PlatformContext, RunPlatformResolver};
 use axum::http::StatusCode;
-use oxy_api_previews::runs::advance;
+use oxy_previews::queue::run::advance;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -253,7 +253,7 @@ async fn a_second_run_queues_behind_the_first() {
     agentic_runtime::crud::update_run_done(&fx.db, a, "", None)
         .await
         .unwrap();
-    oxy_api_previews::runs::sweep(&fx.db, &crate::preview_runs_ports()).await;
+    oxy_previews::queue::sweep::sweep(&fx.db, &crate::preview_runs_ports()).await;
     let state = |id: &str| {
         let id = id.to_string();
         let db = fx.db.clone();
@@ -418,7 +418,7 @@ async fn only_registered_roots_get_the_preview_platform() {
     );
     assert_eq!(platform.compiled_revision(), base.compiled_revision());
 
-    let check = oxy_api_previews::analyze::ensure_enqueued(
+    let check = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
         &agentic_runtime::run_queue::DurableRunQueue,
         fx.ws,

@@ -12,6 +12,7 @@ use super::*;
 use crate::airhouse_duckdb::DuckDbAirhouse;
 use crate::runs;
 use crate::test_support::{SKIP_MSG, test_db};
+use oxy_previews::queue::run::RUNS_FLAG_ENV;
 
 #[test]
 fn an_airhouse_with_its_own_credentials_or_an_unknown_database_is_manual() {
@@ -264,7 +265,7 @@ async fn a_check_queues_each_auto_build_once() {
         DuckDbAirhouse::old(lake()).unwrap(),
     );
     // SAFETY: serialised; nextest runs each test in its own process anyway.
-    unsafe { std::env::remove_var(runs::RUNS_FLAG_ENV) };
+    unsafe { std::env::remove_var(RUNS_FLAG_ENV) };
     let mut off = transforms();
     queue_builds(
         &db,
@@ -284,7 +285,7 @@ async fn a_check_queues_each_auto_build_once() {
             .contains("OXY_PREVIEW_RUNS")
     );
 
-    unsafe { std::env::set_var(runs::RUNS_FLAG_ENV, "1") };
+    unsafe { std::env::set_var(RUNS_FLAG_ENV, "1") };
     // An Airhouse that cannot scope preview writers: nothing is built, and
     // the check says why.
     let mut skipped = transforms();
@@ -321,7 +322,7 @@ async fn a_check_queues_each_auto_build_once() {
     )
     .await
     .unwrap();
-    unsafe { std::env::remove_var(runs::RUNS_FLAG_ENV) };
+    unsafe { std::env::remove_var(RUNS_FLAG_ENV) };
     let build = first[0].build_run_id.clone().expect("queued");
     assert_eq!(
         again[0].build_run_id.as_deref(),

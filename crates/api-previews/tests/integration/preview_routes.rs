@@ -19,7 +19,8 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
 
 use fixture::{BRANCH, Fx, get_json, setup};
-use oxy_api_previews::analyze::{PREVIEW_ANALYZE_KIND, PreviewAnalyzeExecutor};
+use oxy_api_previews::analyze::PreviewAnalyzeExecutor;
+use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
 
 async fn checks(fx: &Fx) -> Value {
     let (status, body) = get_json(
@@ -87,7 +88,7 @@ async fn checks_returns_the_latest_outcome() {
         "no check for this revision yet"
     );
 
-    let run_id = oxy_api_previews::analyze::ensure_enqueued(
+    let run_id = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
         &agentic_runtime::run_queue::DurableRunQueue,
         fx.ws,
@@ -202,7 +203,7 @@ async fn a_preview_whose_compile_failed_reads_as_failed_with_the_compile_error()
 #[tokio::test]
 async fn a_failed_check_reads_as_failed_with_its_error() {
     let fx = setup().await;
-    let run_id = oxy_api_previews::analyze::ensure_enqueued(
+    let run_id = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
         &agentic_runtime::run_queue::DurableRunQueue,
         fx.ws,

@@ -5,10 +5,11 @@
 use std::sync::{Arc, Mutex};
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
+use agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND;
 use agentic_runtime::worker::TaskExecutor;
 use axum::http::StatusCode;
 use oxy_api_previews::airhouse_duckdb::DuckDbAirhouse;
-use oxy_api_previews::sample::{PREVIEW_AIRWAY_SAMPLE_KIND, PreviewAirwaySampleExecutor};
+use oxy_api_previews::sample::PreviewAirwaySampleExecutor;
 use serde_json::json;
 
 use super::{count, submit, world};
