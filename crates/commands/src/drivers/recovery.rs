@@ -37,7 +37,7 @@ use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 /// A process-lifetime registry rather than a value threaded through the
 /// router return type, deliberately: `api_router` already returns a tuple
 /// consumed at nine call sites (most of them tests), and
-/// `serve_application` (`oxy-server`'s `commands/serve.rs`) — the only place that
+/// `serve_application` (`serve/listen.rs`) — the only place that
 /// owns the shutdown wait — never sees the `AgenticState` the hook is built
 /// from. Threading a third element through would be six signature changes to
 /// move a value whose lifetime is the process anyway, which is exactly what

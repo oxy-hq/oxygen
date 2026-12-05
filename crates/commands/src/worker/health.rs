@@ -1,4 +1,6 @@
-//! Probe + metrics surface for `oxy worker`.
+//! Probe + metrics surface for `oxy worker`. `oxy-commands`' since domain
+//! G-root-a part 2 (audit B7; `oxy-server`'s `worker_health` before), with the
+//! `/metrics` route handed in by the composition root.
 //!
 //! Exposes `GET /healthz`, `GET /readyz` and — when the caller passes
 //! metrics state, which today is exactly when `--health-port` /
@@ -9,7 +11,7 @@
 //! reach an authenticated endpoint.
 //!
 //! It is NOT stateless. `/metrics` makes two DB round trips per scrape (see
-//! `worker_metrics::metrics`), so this listener is DB-touching and
+//! `oxy-server`'s `worker_metrics::metrics`), so this listener is DB-touching and
 //! unauthenticated. Keep it cluster-internal — never behind a Service or
 //! Ingress that faces anything else.
 //!
@@ -18,7 +20,7 @@
 //! IP the port is reachable by anything that can route to it. Enforce it with
 //! a NetworkPolicy or by not publishing the port. The exposure matters
 //! because the queue-depth query is a sequential scan over every retained row
-//! (`worker_metrics::read_queue_depth`), which is unbounded if either
+//! (`oxy-server`'s `worker_metrics::read_queue_depth`), which is unbounded if either
 //! retention TTL is disabled.
 //!
 //! The original "probe-only, so it can't hit stateful endpoints" guarantee
@@ -78,13 +80,15 @@ impl WorkerHealthState {
 
 /// Spawn the health + metrics server on `port`. Returns the join
 /// handle so the shutdown path can drain it. Bind errors propagate
-/// as `OxyError`. The `metrics_state` argument is optional: if
+/// as `OxyError`. The `metrics` argument is optional: if
 /// `None`, only `/healthz` + `/readyz` are mounted (handy for tests
-/// or local-mode where the queue-depth DB read isn't wanted).
+/// or local-mode where the queue-depth DB read isn't wanted). When given, it
+/// is the `/metrics` route the composition root built over its state
+/// (`oxy-server`'s `worker_metrics::metrics`, through `WorkerHost::metrics_router`).
 pub async fn spawn(
     port: u16,
     state: WorkerHealthState,
-    metrics_state: Option<crate::worker_metrics::MetricsState>,
+    metrics: Option<Router>,
     shutdown: CancellationToken,
 ) -> Result<JoinHandle<()>, OxyError> {
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
@@ -97,10 +101,7 @@ pub async fn spawn(
         .route("/readyz", get(readyz))
         .with_state(state);
 
-    let router = if let Some(ms) = metrics_state {
-        let metrics_router = Router::new()
-            .route("/metrics", get(crate::worker_metrics::metrics))
-            .with_state(ms);
+    let router = if let Some(metrics_router) = metrics {
         Router::new().merge(health_router).merge(metrics_router)
     } else {
         health_router

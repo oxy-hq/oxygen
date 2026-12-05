@@ -232,7 +232,11 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // `serve.rs` calls): outside `/api`, deliberately out of scope.
     "crates/server/src/custom_apps_seams.rs",
     // The `oxy worker --health-port` surface: /healthz, /readyz, /metrics.
-    "crates/server/src/worker_health.rs",
+    // `oxy-commands`' since domain G-root-a part 2 (audit B7; was
+    // `crates/server/src/worker_health.rs`), with the `/metrics` route built
+    // by `oxy-server`'s worker host (`WorkerComposition::metrics_router`).
+    "crates/commands/src/worker/health.rs",
+    "crates/server/src/commands/worker.rs",
     // The `OXY_METRICS_PORT` surface on serve/ide: `/metrics`, on its own
     // listener rather than the product router. Not an API route and
     // deliberately not in the catalog — it is scraped in-cluster, carries

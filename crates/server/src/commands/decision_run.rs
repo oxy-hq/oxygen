@@ -18,11 +18,11 @@ pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Re
     crate::role_manifest::init_process_role_from_env_with_default(
         crate::role_manifest::Role::Worker,
     );
-    super::worker::require_database_url()?;
+    oxy_commands::worker::require_database_url()?;
     crate::shared_state_check::load_master_key()
         .await
         .map_err(|e| fail("master key", e))?;
-    super::serve::init_feature_flags().await?;
+    oxy_commands::boot::init_feature_flags().await?;
     crate::observability_boot::finalize().await;
     oxy_app_core::seams::install_decision_runs(seams.decision_runs);
     let db = oxy_platform::db::establish_connection().await?;

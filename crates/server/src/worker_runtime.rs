@@ -118,7 +118,8 @@ impl WorkerRuntime {
 
     /// Build the `AgenticState` the run-driving loops in
     /// [`crate::drivers::recovery`] take, reusing the DB handle and
-    /// router this runtime already owns.
+    /// router this runtime already owns (`db` and `router`, as the worker body
+    /// hands them back through `oxy_commands::worker::RuntimeHandles`).
     ///
     /// This is `new_agentic_state`'s tail, and deliberately only its tail. The
     /// two halves that are NOT reproduced here are the two that would be wrong
@@ -138,18 +139,21 @@ impl WorkerRuntime {
     /// `shutdown` must be the same umbrella token passed to [`Self::start`], so
     /// the driver loops exit with the router and the reaper rather than
     /// outliving them.
-    pub fn agentic_state(&self, shutdown: CancellationToken) -> Arc<agentic_http::AgenticState> {
-        let thread_owner: Arc<dyn agentic_pipeline::platform::ThreadOwnerLookup> = Arc::new(
-            oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup::new(self.db.clone()),
-        );
+    pub fn agentic_state(
+        db: &DatabaseConnection,
+        router: &Arc<dyn TaskRouter>,
+        shutdown: CancellationToken,
+    ) -> Arc<agentic_http::AgenticState> {
+        let thread_owner: Arc<dyn agentic_pipeline::platform::ThreadOwnerLookup> =
+            Arc::new(oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup::new(db.clone()));
         Arc::new(
             agentic_pipeline::state::new_agentic_state(
                 shutdown,
-                self.db.clone(),
+                db.clone(),
                 thread_owner,
                 crate::runtime_host::run_observers(),
             )
-            .with_router(self.router.clone())
+            .with_router(router.clone())
             .with_queued_starts(true),
         )
     }

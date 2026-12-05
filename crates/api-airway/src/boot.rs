@@ -34,8 +34,8 @@
 //!
 //! | entry point | seam |
 //! |---|---|
-//! | `oxy serve`, and `oxy start` which delegates to it — every `OXY_ROLE` (`ide`, `serve`, `worker`, `all`) | `oxy-server`'s `commands::serve::start_server_and_web_app`, after migrations and before the router (and its in-process worker fleet) is built |
-//! | `oxy worker` — the standalone fleet worker | `oxy-server`'s `commands::worker::run_worker`, after migrations and before `WorkerRuntime::start` |
+//! | `oxy serve`, and `oxy start` which delegates to it — every `OXY_ROLE` (`ide`, `serve`, `worker`, `all`) | `oxy-commands`' `serve::start_server_and_web_app`, after migrations and before the router (and its in-process worker fleet) is built |
+//! | `oxy worker` — the standalone fleet worker | `oxy-commands`' `worker::run_worker`, after migrations and before the worker runtime starts |
 //!
 //! Deliberately absent, each for a reason that is checkable rather than a
 //! guess:

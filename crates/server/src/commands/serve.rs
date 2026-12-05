@@ -1,353 +1,226 @@
+//! `oxy serve`'s composition: the body (the boot checks, the migrations, the
+//! listeners and the graceful shutdown) is `oxy-commands`'
+//! (`oxy_commands::serve`) since domain G-root-a part 2 (audit B7). This
+//! module keeps what only this binary can name, as [`ServeComposition`], the
+//! `oxy_commands::serve::ServeHost` the body calls: the deployment config, the
+//! role manifest, the migrator, the notifications seam, and the router
+//! assembly (`create_web_application`, `create_internal_application`) over
+//! `SurfaceSeams`. `oxy start` runs the same body ([`start_server_and_web_app`]).
+
 use super::args::ServeArgs;
 use crate::outer_service::wrap_outer_service;
 use crate::static_assets::handle_static_files;
+use async_trait::async_trait;
 use axum::Router;
-use oxy::{config::resolve_local_workspace_path, theme::StyledText};
-use oxy_commands::docker;
+use oxy_commands::boot::BootHost;
+use oxy_commands::serve::{DevLogin, ListenHost, ServeApps, ServeBuild, ServeHost, ServeOptions};
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
-use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
-use oxy_shared::state_dir::get_state_dir;
-use std::future::IntoFuture;
-use std::net::SocketAddr;
-use tokio::signal;
+use oxy_shared::serve_mode::ServeMode;
 use tokio_util::sync::CancellationToken;
 use tower::service_fn;
 use utoipa_swagger_ui::SwaggerUi;
 
+/// `oxy serve` (and `oxy start`, after its containers): the body is
+/// `oxy_commands::serve::start_server_and_web_app`, over [`ServeComposition`].
 pub async fn start_server_and_web_app(
     args: ServeArgs,
     seams: crate::router::SurfaceSeams,
 ) -> Result<(), OxyError> {
-    // Every deployment variable the app layer reads, parsed once and validated:
-    // a value the process cannot use refuses the boot here, naming the variable,
-    // instead of being read as absent somewhere down the request path.
-    crate::boot_config::init().map_err(|e| OxyError::ConfigurationError(format!("serve: {e}")))?;
-    // OXY_ROLE → ide | serve | worker | all (default). Read once so the
-    // routing middleware can enforce the FS-routing boundary.
-    let role = crate::role_manifest::init_process_role_from_env();
-
-    // Any role but `all` shares state with other nodes, and these settings are
-    // what make the state shareable. Refuse here, before anything is built,
-    // rather than boot onto this node's disk.
-    crate::shared_state_check::check_process_env(role).map_err(OxyError::RuntimeError)?;
-    // Same reason for sign-in: a fleet process with no provider would serve
-    // every request as the guest user.
-    crate::auth_provider_check::check(
-        role,
-        args.local,
-        crate::auth_provider_check::provider_configured(),
-    )
-    .map_err(OxyError::RuntimeError)?;
-
-    // Before anything is built: a composition that dropped a custom-app task
-    // kind or background job would otherwise boot and fail later, as tasks
-    // that never run; one whose seam hands in a kind this root registers would
-    // panic a background loop. (The outer mount is built below, over the driver
-    // ports, and cannot be left out.)
-    crate::router::require_custom_apps(&seams).map_err(OxyError::RuntimeError)?;
-
-    if std::env::var("OXY_DATABASE_URL").is_err() {
-        return Err(OxyError::RuntimeError(
-            "OXY_DATABASE_URL environment variable is required.\n\n\
-            Options:\n\
-            1. Use 'oxy start' to automatically start PostgreSQL with Docker\n\
-            2. Set OXY_DATABASE_URL to your PostgreSQL connection string:\n\
-               export OXY_DATABASE_URL=postgresql://user:password@localhost:5432/oxy"
-                .to_string(),
-        ));
-    }
-
-    // The notifications surface's hooks (`SurfaceSeams::notifications`): the
-    // inline transport the write path delivers through, the run observers — a
-    // run this process drives to a terminal failure is announced to whoever
-    // started it (`oxy.run_failed`); an Ask run whose asker wanted to hear when
-    // it ended, done or failed, to them (`oxy.ask_finished`), and each time it
-    // stops to ask them something (`oxy.ask_waiting`) — and the push transports.
-    // Registered here rather than lazily so an operator learns at boot whether
-    // push is live — the whole point of `Push::name` is that "not configured"
-    // and "configured and silent" are distinguishable, and that is worth one
-    // log line at startup rather than being inferred from the absence of
-    // notifications.
-    let notifications = seams.notifications;
-    crate::router::require_notifications(notifications.as_ref()).map_err(OxyError::RuntimeError)?;
-    if let Some(hooks) = notifications
-        && !(hooks.install)(crate::runtime_host::run_queue())
-    {
-        tracing::info!(
-            "no push transport configured — notifications are inbox-only \
-             (web: OXY_VAPID_PRIVATE_KEY, OXY_VAPID_PUBLIC_KEY, OXY_VAPID_SUBJECT; \
-             iOS: OXY_APNS_KEY_P8, OXY_APNS_KEY_ID, OXY_APNS_TEAM_ID; \
-             Android: OXY_FCM_SERVICE_ACCOUNT_JSON)"
-        );
-    }
-
-    // In local mode, autodetect a running local Airhouse stack
-    // (docker-compose.airhouse.yml) and inject the well-known AIRHOUSE_*
-    // defaults so per-workspace provisioning works without manual env
-    // configuration. Must run before AirhouseConfig is read below.
-    if args.local {
-        airhouse::config::autodetect_local_airhouse().await;
-    }
-
-    // Fail fast if Airhouse vars are partially set.
-    {
-        use airhouse::{AirhouseConfig, REQUIRED_VARS};
-        match AirhouseConfig::from_env() {
-            AirhouseConfig::Enabled(cfg) => {
-                tracing::info!(
-                    base_url = %cfg.base_url,
-                    wire_host = %cfg.wire_host,
-                    wire_port = cfg.wire_port,
-                    "Airhouse integration enabled"
-                );
-            }
-            AirhouseConfig::Disabled => {
-                tracing::info!("Airhouse integration not configured");
-            }
-            AirhouseConfig::Misconfigured => {
-                return Err(OxyError::RuntimeError(format!(
-                    "Airhouse integration is partially configured — set ALL of the following or NONE:\n  {}",
-                    REQUIRED_VARS.join(", ")
-                )));
-            }
-        }
-    }
-
-    // Skip when a dedicated migrator already ran the schema (the Helm
-    // pre-upgrade migrate Job, or the canonical StatefulSet migrator). The chart
-    // sets `OXY_SKIP_MIGRATIONS=1` on the stateless serve fleet; honouring it
-    // here avoids every serve pod re-running (and, pre-advisory-lock, racing)
-    // the full migrator on boot. Unset → migrate as before (single-node / dev).
-    // In Kubernetes: the master key, from `server_keys` (sealed by KMS), before
-    // anything can seal a value. Again after migrations, for a database that had
-    // no `server_keys` yet.
-    crate::shared_state_check::load_master_key()
-        .await
-        .map_err(OxyError::RuntimeError)?;
-    if crate::cli::commands::migrate::skip_migrations_requested() {
-        println!("serve: OXY_SKIP_MIGRATIONS set — skipping migrations (run by the migrate Job)");
-    } else {
-        println!("serve: running database migrations");
-        crate::cli::commands::migrate::run_database_migrations(args.enterprise).await?;
-    }
-    // Every role, `all` included: refuse a key that cannot open what this
-    // database's secrets were sealed with. After migrations, because the check
-    // value lives in `server_keys`.
-    crate::shared_state_check::load_master_key()
-        .await
-        .map_err(OxyError::RuntimeError)?;
-    crate::shared_state_check::check_encryption_key()
-        .await
-        .map_err(OxyError::RuntimeError)?;
-    // Mutes made on a previous release while it was rolled back to reach the
-    // settings table (the notifications surface's `settings::reconcile`).
-    // Best-effort.
-    if let Some(hooks) = notifications {
-        (hooks.after_migrations)().await;
-    }
-    println!("serve: migrations done, initializing feature flags");
-    init_feature_flags().await?;
-    println!("serve: feature flags initialized, seeding app admins from env");
-    seed_app_admins_from_env().await?;
-    init_service_tokens().await?;
-    println!("serve: app admins seeded, installing airway deployment tier");
-
-    // airway's process-wide `GlobalConfig` (timeout / retries / user-agent /
-    // TLS), from the singleton `airway_deployment_config` row. Installed once
-    // here, at boot, rather than at the top of an airway run — because
-    // `HttpConfig::default` and `RetryConfig::default` read a process-wide
-    // `OnceLock`, so one install covers every connector this process builds,
-    // including the ones that never go through a run: `POST /sources/discover`
-    // (the create-pipeline wizard's table picker, which does connect to the
-    // vendor) and the admin policy preview. Must precede
-    // `create_web_application`, which mounts those routes and starts the
-    // in-process worker fleet. Never fails boot — see `oxy_api_airway::boot`.
-    oxy_api_airway::boot::install_deployment_tier_from_env().await;
-    println!("serve: airway deployment tier resolved, finding available port");
-
-    // Now that OXY_CLICKHOUSE_* is set (either externally for `oxy serve` or
-    // by `oxy start` once its ClickHouse container is ready), resolve the
-    // observability backend and spawn the bridge that drains the span channel
-    // into it. No-op when OXY_OBSERVABILITY_BACKEND is unset — the layer was
-    // never installed and there's no receiver to drain.
-    crate::observability_boot::finalize().await;
-
-    // Detect whether any cloud auth provider is configured — used only to
-    // surface an informational log when `--local` is requested with providers
-    // present (the providers are ignored in local mode).
-    let auth_configured = std::env::var("GOOGLE_CLIENT_ID").is_ok()
-        || std::env::var("OKTA_CLIENT_ID").is_ok()
-        || std::env::var("MAGIC_LINK_FROM_EMAIL").is_ok();
-
-    // Tell `oxy-auth`'s built-in authenticator whether at least one provider
-    // is configured in the parsed OxyConfig. Reads the YAML, not just the env
-    // vars above (the YAML check is what `BuiltInAuthenticator` historically
-    // used). Lifted here so `oxy-auth` can stay free of an `oxy` dep.
-    //
-    // In `--local` mode the authenticator must run guest-mode regardless of
-    // what providers are configured — the local-mode router pins all callers
-    // to the local guest user, and the customer-apps gates (which sit in the
-    // shared public router, not the local-only protected stack) call
-    // `BuiltInAuthenticator` directly without consulting `AuthState`. Without
-    // this override they'd reject the implicit local-guest session and the
-    // bundle's data hooks would 401 in `oxy start --local`.
-    {
-        let yaml_provider = !args.local && crate::auth_provider_check::provider_configured();
-        oxy_auth::built_in::set_auth_configured(yaml_provider);
-    }
-
-    // Ensure `$OXY_STATE_DIR/workspaces/` exists, migrating the legacy
-    // "projects" directory on first boot. The canonical on-disk layout is
-    // owned by `oxy_shared::state_dir::workspace_root_path`.
-    {
-        let state = get_state_dir();
-        let legacy = state.join("projects");
-        let root = state.join("workspaces");
-        if legacy.exists()
-            && !root.exists()
-            && let Err(e) = std::fs::rename(&legacy, &root)
-        {
-            tracing::warn!(
-                "Could not migrate workspaces directory {:?} → {:?}: {}",
-                legacy,
-                root,
-                e
-            );
-        }
-        std::fs::create_dir_all(&root).ok();
-    }
-
-    // Retrieve the global observability storage (if initialized) for the API handlers.
-    let observability = oxy_observability::global::get_global().cloned();
-
-    let _available_port = find_available_port(args.host.clone(), args.port).await?;
-    let mode = if args.local {
-        if auth_configured {
-            tracing::info!(
-                "--local: ignoring configured auth providers — all requests will run as the local guest user"
-            );
-        }
-        match resolve_local_workspace_path() {
-            Ok(path) => {
-                tracing::info!("Local mode: workspace resolved to {}", path.display());
-            }
-            Err(e) => {
-                tracing::info!(
-                    "local mode: no workspace found ({}), waiting for setup via web UI",
-                    e
-                );
-            }
-        }
-        // Seed the local-mode organization + guest membership so the per-org
-        // Airhouse provision flow works without a real org picker. Best-effort:
-        // failures are logged but don't block startup (Airhouse may not even
-        // be configured).
-        if let Err(e) = super::local_seed::ensure_local_org_seeded(LOCAL_WORKSPACE_ID).await {
-            tracing::warn!("local-mode org seeding failed: {e}");
-        }
-        ServeMode::Local
-    } else {
-        ServeMode::Cloud
+    let options = ServeOptions {
+        local: args.local,
+        enterprise: args.enterprise,
+        host: args.host.clone(),
+        port: args.port,
+        internal_host: args.internal_host.clone(),
+        internal_port: args.internal_port,
+        http2_only: args.http2_only,
+        tls_cert: args.tls_cert.clone(),
+        tls_key: args.tls_key.clone(),
     };
-    // Capture the mode process-wide so request-agnostic code (e.g. the app email
-    // sender, which defaults to a browser preview locally instead of SES) can
-    // read it without threading it through every call.
-    oxy_shared::serve_mode::set_process_mode(mode);
+    oxy_commands::serve::start_server_and_web_app(
+        options,
+        Box::new(ServeComposition { args, seams }),
+    )
+    .await
+}
 
-    // Slack's background work (Socket Mode, the stale-row sweep) starts with
-    // the other surface jobs, once the driver ports exist
-    // (`serve_background::ServeBoot::start_surface_jobs`, depth agentic-4 B2).
+/// The `oxy_commands::serve::ServeHost` this binary hands the serve body: the
+/// parsed arguments (for `--no-workers`, resolved against the role once it is
+/// declared) and the surface seams the router assembly consumes.
+pub struct ServeComposition {
+    args: ServeArgs,
+    seams: crate::router::SurfaceSeams,
+}
 
-    let shutdown_token = CancellationToken::new();
-    let startup_cwd = std::env::current_dir().map_err(|e| {
-        OxyError::RuntimeError(format!("Failed to resolve startup working directory: {e}"))
-    })?;
-
-    let disable_inprocess_workers = args.workers_disabled();
-    tracing::info!(
-        role = crate::role_manifest::current_process_role().as_str(),
-        in_process_workers = !disable_inprocess_workers,
-        "serve: fleet config derived from OXY_ROLE (workers + global driver run \
-         in-process for every role except `serve`; override with --no-workers / \
-         OXY_DISABLE_INPROCESS_WORKERS / OXY_INPROC_GLOBAL_WORKER)"
-    );
-    // Loud, impossible-to-miss signal for the single-instance footgun: a node that
-    // doesn't drain the queue leaves scheduled + manual jobs (and compiles)
-    // queued forever unless another node drains them. Correct for a stateless
-    // `serve` replica in a fleet; a mistake for a lone instance.
-    if disable_inprocess_workers {
-        tracing::warn!(
-            role = crate::role_manifest::current_process_role().as_str(),
-            "serve: this node will NOT drain the agentic_task_queue — scheduled \
-             and manual jobs, ELT, and compiles will NOT execute here. Correct \
-             for a stateless `serve` replica when another OXY_ROLE=all/ide/worker \
-             node drains the queue. For a SINGLE-instance deployment, run \
-             OXY_ROLE=all (the default) or set OXY_INPROC_GLOBAL_WORKER=1 — \
-             otherwise jobs sit queued forever."
-        );
+#[async_trait(?Send)]
+impl BootHost for ServeComposition {
+    fn init_config_and_role(&mut self) -> Result<crate::role_manifest::Role, OxyError> {
+        // Every deployment variable the app layer reads, parsed once and validated:
+        // a value the process cannot use refuses the boot here, naming the variable,
+        // instead of being read as absent somewhere down the request path.
+        crate::boot_config::init()
+            .map_err(|e| OxyError::ConfigurationError(format!("serve: {e}")))?;
+        // OXY_ROLE → ide | serve | worker | all (default). Read once so the
+        // routing middleware can enforce the FS-routing boundary.
+        Ok(crate::role_manifest::init_process_role_from_env())
     }
 
-    // The internal API server (auth-disabled :3001) is an internal-auth MIRROR of
-    // the main app — internal callers and the agentic browser tests drive it — so it
-    // must mount the SAME extracted surface crates. Clone the seams before the main
-    // app consumes them below; axum `Router` clones are cheap.
-    let internal_seams = seams.clone();
-
-    let app = create_web_application(
-        mode,
-        args.enterprise,
-        observability.clone(),
-        startup_cwd.clone(),
-        shutdown_token.clone(),
-        disable_inprocess_workers,
-        seams,
-    )
-    .await?;
-
-    let internal_app = if args.internal_port > 0 {
-        Some(
-            create_internal_application(
-                args.enterprise,
-                observability,
-                shutdown_token.clone(),
-                internal_seams,
-            )
-            .await?,
+    fn check_process_env(
+        &self,
+        role: crate::role_manifest::Role,
+        local: bool,
+    ) -> Result<(), OxyError> {
+        // Any role but `all` shares state with other nodes, and these settings are
+        // what make the state shareable. Refuse here, before anything is built,
+        // rather than boot onto this node's disk.
+        crate::shared_state_check::check_process_env(role).map_err(OxyError::RuntimeError)?;
+        // Same reason for sign-in: a fleet process with no provider would serve
+        // every request as the guest user.
+        crate::auth_provider_check::check(
+            role,
+            local,
+            crate::auth_provider_check::provider_configured(),
         )
-    } else {
-        println!("serve: internal port disabled (internal_port=0)");
-        None
-    };
+        .map_err(OxyError::RuntimeError)
+    }
 
-    println!("serve: starting application");
-    serve_application(app, internal_app, args, shutdown_token).await
+    fn install_notifications(&mut self) -> Result<bool, OxyError> {
+        let notifications = self.seams.notifications;
+        crate::router::require_notifications(notifications.as_ref())
+            .map_err(OxyError::RuntimeError)?;
+        Ok(matches!(
+            notifications,
+            Some(hooks) if !(hooks.install)(crate::runtime_host::run_queue())
+        ))
+    }
+
+    async fn load_master_key(&self) -> Result<(), OxyError> {
+        crate::shared_state_check::load_master_key()
+            .await
+            .map_err(OxyError::RuntimeError)
+    }
+
+    fn skip_migrations_requested(&self) -> bool {
+        crate::cli::commands::migrate::skip_migrations_requested()
+    }
+
+    async fn run_migrations(&self, enterprise: bool) -> Result<(), OxyError> {
+        crate::cli::commands::migrate::run_database_migrations(enterprise).await
+    }
+
+    async fn check_encryption_key(&self) -> Result<(), OxyError> {
+        crate::shared_state_check::check_encryption_key()
+            .await
+            .map_err(OxyError::RuntimeError)
+    }
+
+    async fn after_migrations(&self) {
+        if let Some(hooks) = self.seams.notifications {
+            (hooks.after_migrations)().await;
+        }
+    }
+
+    async fn install_airway_deployment_tier(&self) {
+        oxy_api_airway::boot::install_deployment_tier_from_env().await;
+    }
+
+    async fn finalize_observability(&self) {
+        crate::observability_boot::finalize().await;
+    }
 }
 
-/// Load the feature-flag cache and start its refresh. Shared with `oxy worker`,
-/// which runs the same flag-gated compile path (`compile_config_gate`) and
-/// would otherwise read every flag at its registry
-/// default — the rollout gates off — for the life of the pod.
-pub(super) async fn init_feature_flags() -> Result<(), OxyError> {
-    // `cache::init` opens its own connection (through `establish_connection`,
-    // its `FlagDb` port), starts the refresh, and does the first load. FAIL-FAST
-    // (`?`): an unloaded cache reads the registry default for every flag,
-    // whatever an operator stored, so serve must not take requests then.
-    oxy_feature_flags::cache::init(establish_connection).await
+#[async_trait(?Send)]
+impl ServeHost for ServeComposition {
+    fn require_composition(&self) -> Result<(), OxyError> {
+        crate::router::require_custom_apps(&self.seams).map_err(OxyError::RuntimeError)
+    }
+
+    async fn init_service_tokens(&self) -> Result<(), OxyError> {
+        init_service_tokens().await
+    }
+
+    fn auth_provider_configured(&self) -> bool {
+        crate::auth_provider_check::provider_configured()
+    }
+
+    fn workers_disabled(&self) -> bool {
+        self.args.workers_disabled()
+    }
+
+    async fn build_apps(
+        self: Box<Self>,
+        build: ServeBuild,
+    ) -> Result<(ServeApps, Box<dyn ListenHost>), OxyError> {
+        // The internal API server (auth-disabled :3001) is an internal-auth MIRROR of
+        // the main app — internal callers and the agentic browser tests drive it — so it
+        // must mount the SAME extracted surface crates. Clone the seams before the main
+        // app consumes them below; axum `Router` clones are cheap.
+        let internal_seams = self.seams.clone();
+        let app = create_web_application(
+            build.mode,
+            build.enterprise,
+            build.observability.clone(),
+            build.startup_cwd,
+            build.shutdown_token.clone(),
+            build.disable_inprocess_workers,
+            self.seams,
+        )
+        .await?;
+        let internal_app = if build.internal {
+            Some(
+                create_internal_application(
+                    build.enterprise,
+                    build.observability,
+                    build.shutdown_token,
+                    internal_seams,
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
+        Ok((ServeApps { app, internal_app }, Box::new(ServeListen)))
+    }
 }
 
-/// One-shot bootstrap: if `OXY_GLOBAL_ADMINS` is set, ensure each email is
-/// present in the `app_admins` table. After this point the env var is
-/// ignored — admins are managed through the OXY_OWNER admin UI. Safe to
-/// re-run on every startup; existing rows are left alone.
-async fn seed_app_admins_from_env() -> Result<(), OxyError> {
-    let db = establish_connection()
-        .await
-        .map_err(|e| OxyError::RuntimeError(format!("Failed to connect to database: {}", e)))?;
-    oxy_custom_apps::auth::bootstrap_app_admins_from_env(&db, &*oxy_server_authz::enforcer())
-        .await
-        .map_err(|e| OxyError::RuntimeError(format!("app admin seed failed: {}", e)))?;
-    Ok(())
+/// The `oxy_commands::serve::ListenHost` the serve body's listeners take: the
+/// reads that name tier-3 surfaces, and this binary's `/metrics` listener.
+pub struct ServeListen;
+
+#[async_trait(?Send)]
+impl ListenHost for ServeListen {
+    fn resolve_runtime_limits(&self) {
+        // A `let` binding, not a field expression: `tracing` evaluates a field
+        // only when the callsite is enabled, and this call publishes the gauge.
+        let bundle_cache_budget_bytes =
+            oxy_api_custom_apps::custom_apps_bundle_cache::resolve_budget();
+        tracing::info!(
+            target: "oxy.custom_app.bundle_cache",
+            budget_bytes = bundle_cache_budget_bytes,
+            "custom-app bundle cache budget"
+        );
+    }
+
+    async fn start_metrics_server(&self, shutdown: CancellationToken) {
+        if let Some(port) = crate::metrics_server::resolve_metrics_port(None) {
+            match crate::metrics_server::start(port, shutdown).await {
+                Ok(_handle) => {}
+                Err(e) => tracing::warn!(
+                    error = %e,
+                    port,
+                    "metrics server did not start; /metrics will not be served by this process"
+                ),
+            }
+        }
+    }
+
+    fn dev_login(&self) -> Option<DevLogin> {
+        oxy_api_identity::sign_in::is_dev_login_enabled().then(|| DevLogin {
+            source: oxy_api_identity::sign_in::dev_login_source().unwrap_or("OXY_DEV_LOGIN_EMAILS"),
+            loopback_only: oxy_api_identity::sign_in::dev_login_is_loopback_only(),
+        })
+    }
 }
 
 /// Install the services `OXY_SERVICE_TOKENS` configures and create the `users`
@@ -370,50 +243,6 @@ async fn init_service_tokens() -> Result<(), OxyError> {
         .map_err(|e| OxyError::RuntimeError(format!("service token principals: {e}")))?;
     tracing::info!(count, "service tokens configured");
     Ok(())
-}
-
-async fn find_available_port(host: String, port: u16) -> Result<u16, OxyError> {
-    let original_web_port = port;
-    let mut chosen_port = port;
-    let mut port_attempts = 0u16;
-    const MAX_PORT_ATTEMPTS: u16 = 100;
-
-    loop {
-        let trial = format!("{host}:{chosen_port}");
-        match trial.parse::<SocketAddr>() {
-            Ok(addr) => {
-                match tokio::net::TcpListener::bind(addr).await {
-                    Ok(listener) => {
-                        // Successfully bound to the port: close listener and use this port
-                        drop(listener);
-                        break;
-                    }
-                    Err(e) => {
-                        if chosen_port <= 1024 && e.kind() == std::io::ErrorKind::PermissionDenied {
-                            // Returned, not `exit(1)`-ed, so `main` still flushes the
-                            // platform-telemetry exporters — see the `Serve` arm in `mod.rs`.
-                            return Err(OxyError::RuntimeError(format!(
-                                "Permission denied binding to port {chosen_port}. Try running with sudo or use a port above 1024."
-                            )));
-                        }
-                        port_attempts += 1;
-                        if port_attempts > MAX_PORT_ATTEMPTS {
-                            return Err(OxyError::RuntimeError(format!(
-                                "Failed to bind to any port after trying {port_attempts} ports starting from {original_web_port}. Error: {e}"
-                            )));
-                        }
-                        println!("Port {chosen_port} is occupied. Trying next port...");
-                        chosen_port += 1;
-                    }
-                }
-            }
-            Err(_) => {
-                // If parse fails, fall back to binding to unspecified address
-                break;
-            }
-        }
-    }
-    Ok(chosen_port)
 }
 
 async fn create_web_application(
@@ -615,342 +444,6 @@ fn create_trace_layer() -> oxy_telemetry::http_trace::OxyTraceLayer {
     oxy_telemetry::http_trace::trace_layer(
         crate::router::middlewares::request_id::REQUEST_ID_HEADER,
     )
-}
-
-// How long in-flight requests get after the shutdown signal, and why:
-// `oxy_app_core::shutdown::GRACEFUL_DRAIN_DEADLINE`. It lives there because the
-// custom-app usage drain keeps flushing for the same window.
-use oxy_app_core::shutdown::GRACEFUL_DRAIN_DEADLINE;
-
-async fn serve_application(
-    app: Router,
-    internal_app: Option<Router>,
-    args: ServeArgs,
-    shutdown_token: CancellationToken,
-) -> Result<(), OxyError> {
-    // Both serve branches below consume `shutdown_token`; keep a handle so the
-    // shutdown-hook wait can tell a signalled shutdown from an error unwind.
-    let shutdown_observer = shutdown_token.clone();
-
-    // ── Resolve the runtime limits at boot ───────────────────────────────────
-    //
-    // Each of these is a `OnceLock` that also PUBLISHES a gauge as a side
-    // effect of being resolved. Left to be resolved by first use, each gauge
-    // reads 0 until then — and 0 is also what "this limit is disabled" looks
-    // like, so over the whole boot-to-first-request window the two are
-    // indistinguishable and the saturation ratios divide by zero.
-    //
-    // ⚠️ THE CALLS MUST BE `let` BINDINGS, NOT FIELD EXPRESSIONS.
-    // `tracing` evaluates a field's value expression only when the callsite is
-    // enabled — the macro wraps the value set in `if enabled { … }`. The
-    // default `OXY_LOG_LEVEL` is `warn` (see `logging.rs`), the OTel layer
-    // takes events only at <= WARN, and the OTLP log bridge is opt-in — so on
-    // a default serve an `info!` is disabled everywhere and anything called
-    // inside its field list NEVER RUNS. Written as
-    // `budget_bytes = resolve_budget()` this block silently did nothing and the
-    // gauges stayed lazy, which is the exact defect it was added to prevent.
-    // Prod happened to be covered only because it runs at `info`.
-    let bundle_cache_budget_bytes = oxy_api_custom_apps::custom_apps_bundle_cache::resolve_budget();
-    tracing::info!(
-        target: "oxy.custom_app.bundle_cache",
-        budget_bytes = bundle_cache_budget_bytes,
-        "custom-app bundle cache budget"
-    );
-
-    // The function concurrency ceilings are resolved at boot the same way, by the
-    // `custom_app_function_limits` background job the composition root hands in
-    // (`SurfaceSeams::background`), because they live with the runtime.
-
-    // `/metrics` on its own port, off unless OXY_METRICS_PORT says otherwise.
-    // A bind failure is logged and stepped over rather than propagated: losing
-    // observability is a degradation, and taking the serve fleet down over it
-    // would make the monitoring a source of outages instead of a witness to
-    // them.
-    if let Some(port) = crate::metrics_server::resolve_metrics_port(None) {
-        match crate::metrics_server::start(port, shutdown_token.clone()).await {
-            Ok(_handle) => {}
-            Err(e) => tracing::warn!(
-                error = %e,
-                port,
-                "metrics server did not start; /metrics will not be served by this process"
-            ),
-        }
-    }
-
-    let socket_addr = format!("{}:{}", args.host, args.port)
-        .parse()
-        .or_else(|_| Ok(SocketAddr::from(([0, 0, 0, 0], args.port))))
-        .map_err(|e: std::net::AddrParseError| {
-            OxyError::RuntimeError(format!("Invalid address: {}", e))
-        })?;
-
-    let display_host = if args.host == "0.0.0.0" {
-        "localhost"
-    } else {
-        &args.host
-    };
-
-    let protocol = if args.http2_only { "https" } else { "http" };
-    let protocol_info = if args.http2_only {
-        " (HTTP/2 only)"
-    } else {
-        " (HTTP/1.1+HTTP/2)"
-    };
-    println!(
-        "{} {}{}",
-        "Web app running at".text(),
-        format!("{}://{}:{}", protocol, display_host, args.port).secondary(),
-        protocol_info
-    );
-
-    // Auth bypass is opt-in and loud: if someone set it on a box that isn't
-    // theirs alone, the startup banner is where they find out. Print the API
-    // endpoint, not the SPA page — the page is served by the Vite dev server on
-    // its own port under `pnpm run dev`, and isn't mounted at all in local
-    // mode, so this URL is the one that's always right. DEVELOPMENT.md owns
-    // the browser flow.
-    if oxy_api_identity::sign_in::is_dev_login_enabled() {
-        // Name the variable that actually enabled it: on a debug build with no
-        // explicit opt-in that is OXY_GLOBAL_ADMINS, and someone reading
-        // "OXY_DEV_LOGIN_EMAILS" would go looking for a var they never set.
-        let source =
-            oxy_api_identity::sign_in::dev_login_source().unwrap_or("OXY_DEV_LOGIN_EMAILS");
-        // "anyone who can reach this server" is only true for an explicit
-        // allow-list; an inferred one is refused off-box, and saying otherwise
-        // would train readers to ignore the louder message.
-        let reach = if oxy_api_identity::sign_in::dev_login_is_loopback_only() {
-            "this machine only (loopback) — set OXY_DEV_LOGIN_EMAILS to serve other hosts"
-        } else {
-            "anyone who can reach this server"
-        };
-        println!(
-            "{} {}",
-            format!("Dev sign-in ENABLED ({source}) — {reach}, via").warning(),
-            format!(
-                "{}://{}:{}/api/auth/dev-login",
-                protocol, display_host, args.port
-            )
-            .secondary(),
-        );
-    }
-
-    // Start internal server if enabled
-    if let Some(internal_app) = internal_app {
-        let internal_addr: SocketAddr = format!("{}:{}", args.internal_host, args.internal_port)
-            .parse()
-            .map_err(|e: std::net::AddrParseError| {
-                OxyError::RuntimeError(format!("Invalid internal address: {}", e))
-            })?;
-
-        let internal_display_host = if args.internal_host == "0.0.0.0" {
-            "localhost"
-        } else {
-            &args.internal_host
-        };
-        println!(
-            "{} {}",
-            "Internal API running at".text(),
-            format!("http://{}:{}", internal_display_host, args.internal_port).secondary(),
-        );
-
-        let internal_listener =
-            tokio::net::TcpListener::bind(internal_addr)
-                .await
-                .map_err(|e| {
-                    OxyError::RuntimeError(format!(
-                        "Failed to bind internal server to {}: {}",
-                        internal_addr, e
-                    ))
-                })?;
-
-        tokio::spawn(async move {
-            // Connect-info, like both main-port branches: this router merges
-            // `build_public_routes`, so it serves `/auth/dev-login`, whose
-            // loopback check needs a peer address to be meaningful here.
-            if let Err(e) = axum::serve(
-                internal_listener,
-                internal_app.into_make_service_with_connect_info::<SocketAddr>(),
-            )
-            .await
-            {
-                tracing::error!("Internal server error: {}", e);
-            }
-        });
-    }
-
-    let result = if args.http2_only {
-        // If TLS cert/key files exist, use HTTPS+HTTP/2
-        let cert_exists = std::path::Path::new(&args.tls_cert).exists();
-        let key_exists = std::path::Path::new(&args.tls_key).exists();
-        let config = if cert_exists && key_exists {
-            tracing::info!("Using provided TLS cert/key files for HTTPS (TLS) and HTTP/2");
-            match axum_server::tls_rustls::RustlsConfig::from_pem_file(
-                &args.tls_cert,
-                &args.tls_key,
-            )
-            .await
-            {
-                Ok(cfg) => cfg,
-                Err(e) => {
-                    // Returned, not `exit(1)`-ed, so `main` still flushes the
-                    // platform-telemetry exporters — see the `Serve` arm in `mod.rs`.
-                    return Err(OxyError::RuntimeError(format!(
-                        "Failed to load TLS cert/key: {e}"
-                    )));
-                }
-            }
-        } else {
-            tracing::warn!("No TLS cert/key files found, using bundled default cert/key.");
-            let default_cert: &[u8] = include_bytes!("../../../../localhost+2.pem");
-            let default_key: &[u8] = include_bytes!("../../../../localhost+2-key.pem");
-            match axum_server::tls_rustls::RustlsConfig::from_pem(
-                default_cert.to_vec(),
-                default_key.to_vec(),
-            )
-            .await
-            {
-                Ok(cfg) => cfg,
-                Err(e) => {
-                    return Err(OxyError::RuntimeError(format!(
-                        "Failed to load bundled TLS cert/key: {e}"
-                    )));
-                }
-            }
-        };
-
-        // Create handle for graceful shutdown with axum_server
-        let handle = axum_server::Handle::new();
-
-        // Spawn shutdown signal handler
-        let shutdown_handle = handle.clone();
-        let token = shutdown_token;
-        tokio::spawn(async move {
-            create_shutdown_signal().await;
-            tracing::info!("Shutdown signal received, stopping server...");
-            // Set the shutdown flag at signal time — before any background
-            // loop does one more blocking DB poll — so `is_shutting_down()`
-            // gates catch immediately and in-flight polls race the shutdown
-            // signal. The shutdown hook also calls this (idempotent); doing it
-            // here is what makes the gates prompt. Mirrors `oxy worker`.
-            agentic_runtime::transport::begin_shutdown();
-            token.cancel();
-            // `axum_server`'s `handle.shutdown()` is immediate (it stops
-            // accepting and drops in-flight connections at once), so the TLS
-            // path needs no separate drain deadline — unlike the plain-HTTP
-            // `with_graceful_shutdown` path below.
-            shutdown_handle.shutdown();
-        });
-
-        // ConnectInfo<SocketAddr> for downstream extractors (e.g. the
-        // camera-fleet auth middleware uses it as the last-resort
-        // peer-IP source when behind no XFF-setting proxy, i.e. a
-        // Tailscale-native deploy where the edge dials Oxy directly).
-        axum_server::bind_rustls(socket_addr, config)
-            .handle(handle)
-            .serve(app.into_make_service_with_connect_info::<std::net::SocketAddr>())
-            .await
-            .map_err(|e| OxyError::RuntimeError(format!("Server error: {}", e)))
-    } else {
-        let listener = tokio::net::TcpListener::bind(socket_addr)
-            .await
-            .map_err(|e| OxyError::RuntimeError(format!("Failed to bind to address: {}", e)))?;
-
-        // A clone of the same token the shutdown future cancels below — the
-        // drain deadline arm watches it so the clock starts at signal time,
-        // not at server start.
-        let drain_observer = shutdown_observer.clone();
-        let shutdown = async move {
-            create_shutdown_signal().await;
-            // Set the shutdown flag at signal time (see the TLS branch note):
-            // gates catch immediately, in-flight polls race the signal.
-            agentic_runtime::transport::begin_shutdown();
-            shutdown_token.cancel();
-        };
-
-        // See the matching note above the TLS branch — same
-        // `ConnectInfo<SocketAddr>` plumbing for the plain HTTP path.
-        let serve_fut = axum::serve(
-            listener,
-            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-        )
-        .with_graceful_shutdown(shutdown)
-        .into_future();
-        tokio::pin!(serve_fut);
-
-        // Bound the in-flight-request drain: once the shutdown signal fires,
-        // give handlers at most `GRACEFUL_DRAIN_DEADLINE`, then drop the serve
-        // future and proceed to the (separately bounded) shutdown hooks. A
-        // clean drain that finishes first still wins the select.
-        tokio::select! {
-            r = &mut serve_fut => {
-                r.map_err(|e| OxyError::RuntimeError(format!("Server error: {}", e)))
-            }
-            _ = async {
-                drain_observer.cancelled().await;
-                tokio::time::sleep(GRACEFUL_DRAIN_DEADLINE).await;
-            } => {
-                tracing::warn!(
-                    drain_secs = GRACEFUL_DRAIN_DEADLINE.as_secs(),
-                    "graceful drain deadline reached; abandoning in-flight requests \
-                     so shutdown stays inside the grace period"
-                );
-                Ok(())
-            }
-        }
-    };
-
-    // Both branches above return only after the listener has drained, which
-    // is also after `shutdown_token` was cancelled — so the shutdown hooks
-    // are already running. Wait for them (bounded) rather than letting
-    // process exit race the claim release they perform.
-    crate::drivers::recovery::await_shutdown_hooks(&shutdown_observer).await;
-
-    result
-}
-
-async fn create_shutdown_signal() {
-    let ctrl_c = async {
-        signal::ctrl_c()
-            .await
-            .expect("failed to install Ctrl+C handler");
-    };
-
-    #[cfg(unix)]
-    let terminate = async {
-        signal::unix::signal(signal::unix::SignalKind::terminate())
-            .expect("failed to install signal handler")
-            .recv()
-            .await;
-    };
-
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-
-    tokio::select! {
-        _ = ctrl_c => {
-            tracing::info!("Received shutdown signal, cleaning up...");
-        },
-        _ = terminate => {
-            tracing::info!("Received termination signal, cleaning up...");
-        },
-    }
-
-    // If the user presses Ctrl+C again while graceful shutdown is in progress,
-    // force-exit immediately instead of showing ^C and hanging.
-    tokio::spawn(async {
-        signal::ctrl_c()
-            .await
-            .expect("failed to install second Ctrl+C handler");
-        tracing::warn!("Received second shutdown signal, forcing exit");
-        std::process::exit(1);
-    });
-
-    // Remove the database containers THIS process created through `oxy start`.
-    // A plain `oxy serve` created none, so this returns `NotOwned` without ever
-    // reaching Docker: the container names are fixed, and a by-name removal here
-    // once took down another server's Postgres and ClickHouse.
-    let cleanup = docker::cleanup_owned_containers().await;
-    tracing::debug!(?cleanup, "shutdown container cleanup");
 }
 
 #[cfg(test)]

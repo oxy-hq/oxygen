@@ -3,13 +3,14 @@
 //! owner, ahead of the one-shot commands (`crate::cli`). They run the same
 //! migrations as `oxy migrate` (`crate::cli::commands::migrate`). `oxy_app::host`,
 //! what they took from `oxy-app`, lists nothing since decompose BID (2026-11-25).
+//!
+//! The `serve` and `worker` bodies are `oxy-commands`' (`oxy_commands::serve`,
+//! `oxy_commands::worker`) since domain G-root-a part 2 (audit B7); `serve` and
+//! `worker` here keep the CLI arguments and the hosts those bodies call over
+//! what only this binary can name.
 
 pub mod args;
 mod decision_run;
-// The local-mode org/workspace/guest seed `serve` runs on boot (was
-// `airhouse::local_seed`, then this module's own until domain G-root-a moved
-// it to `oxy-commands`). Not under `dev`: that is `dev-tools`-only.
-use oxy_commands::local_seed;
 pub mod serve;
 pub(crate) mod serve_background;
 mod start;

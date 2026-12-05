@@ -164,9 +164,12 @@ t2 = [
   # oxy-commands sits here since domain G-root-a (2026-12-01): the bodies of
   # oxy-server's long-running work that need no AppState (the global driver's
   # loops, the local-mode and demo seeds), named by oxy-server alone. It names
-  # no tier-3 crate: what the driver calls in agentic-pipeline, the compile
+  # no other tier-2 crate: what the driver calls in agentic-pipeline, the compile
   # runtime and the surfaces comes in through its `DriverHost` port, which
-  # oxy-server implements.
+  # oxy-server implements. Since part 2 (audit B7) it also holds the `oxy serve`
+  # and `oxy worker` bodies, which reach the router assembly, the role manifest,
+  # the migrator and the worker runtime through its `BootHost`, `ServeHost` and
+  # `WorkerHost` ports, also implemented by oxy-server.
   # oxy-workspace-runtime sits here since domain S3-7 (2026-12-04): it is the
   # workspace runtime's adapter (what builds and runs an `OxyProjectContext`
   # over the connector, Airhouse, OLTP, the compile ports and authn), not a

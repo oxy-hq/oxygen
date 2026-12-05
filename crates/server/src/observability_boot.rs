@@ -10,11 +10,12 @@
 //!    `start`, `worker`). Stash the receiver in [`stash_receiver`].
 //! 2. Later, in each of those commands' boot, call [`finalize`] to resolve the
 //!    backend, spawn the bridge task, and register the global store:
-//!    - `oxy-server`'s `serve.rs` (`start_server_and_web_app`, which `oxy start` delegates
+//!    - `oxy-commands`' `serve.rs` (`start_server_and_web_app`, which `oxy start` delegates
 //!      to) — by which point `OXY_CLICKHOUSE_*` is set for both paths
 //!      (externally for `oxy serve`, by `oxy start` once its container is
 //!      ready);
-//!    - `oxy-server`'s `worker.rs` (`run_worker`), before the run drivers start.
+//!    - `oxy-commands`' `worker.rs` (`run_worker`), before the run drivers start;
+//!      both through their host's `finalize_observability`.
 //!
 //! Spans emitted between step 1 and step 2 accumulate in the unbounded channel
 //! and get flushed as soon as the bridge spawns.

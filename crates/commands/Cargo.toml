@@ -2,7 +2,7 @@
 name = "oxy-commands"
 version.workspace = true
 authors.workspace = true
-description = "The bodies of the oxy binary's long-running work that need no AppState: the global run driver, the local-mode seed and the dev demo seed"
+description = "The bodies of the oxy binary's long-running work: oxy serve and oxy worker, the global run driver, the local-mode seed and the dev demo seed"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -11,7 +11,8 @@ edition.workspace = true
 # was `oxy-server`'s own and so recompiled with every edit that reached the
 # composition root. It names nothing at tier 3, so what it needs from
 # `agentic-pipeline` and the surfaces comes in through `drivers::host`, which
-# `oxy-server` implements.
+# `oxy-server` implements. The serve and worker bodies (part 2, audit B7) take
+# theirs through `boot::BootHost`, `serve::ServeHost` and `worker::WorkerHost`.
 
 [features]
 # On by default so this crate built alone (`-p oxy-commands`, `just unit
@@ -73,11 +74,19 @@ clap = { workspace = true, features = ["derive"], optional = true }
 # (`oxy-server`) and the org seed. `axum` for its `StatusCode` error.
 include_dir = { workspace = true }
 axum = { workspace = true }
+# `serve` and `worker` (domain G-root-a part 2, audit B7): the feature-flag
+# cache and the app-admin seed both boots run, the observability store the
+# router is handed, the local workspace path, the TLS listener and the
+# worker's masked database URL.
+oxy-feature-flags = { workspace = true }
+oxy-server-authz = { workspace = true }
+oxy-observability = { workspace = true }
+oxy-config = { workspace = true }
+axum-server = { workspace = true }
+url = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# `workspace_creator`'s tests parse the copied `config.yml`.
-oxy-config = { workspace = true }
 # `drivers::run_retention::db_tests`: a fresh database per test, migrated the
 # way `oxy serve` starts.
 oxy-test-utils = { workspace = true }

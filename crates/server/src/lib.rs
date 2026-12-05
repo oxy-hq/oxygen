@@ -88,7 +88,6 @@ mod shared_state_check;
 pub mod state_seams;
 mod static_assets;
 pub mod surface_contexts;
-mod worker_health;
 mod worker_metrics;
 mod worker_runtime;
 pub mod workspace_metric_executors;

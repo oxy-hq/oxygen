@@ -18,6 +18,12 @@
 //! entry points need a database to run, and the property is "this call is on
 //! the boot path", which the source states directly.
 
+/// The bodies of `oxy serve` and `oxy worker`, `oxy-commands`' since domain
+/// G-root-a part 2 (audit B7). Each reaches `finalize` through its host's
+/// `finalize_observability`, which [`HOST_FINALIZES`] pins to the real call.
+const SERVE_BODY: &str = include_str!("../../../commands/src/serve.rs");
+const WORKER_BODY: &str = include_str!("../../../commands/src/worker.rs");
+
 /// The server commands, and where each one's boot reaches `finalize`.
 ///
 /// `start` has no call of its own: it boots Postgres (and ClickHouse) and then
@@ -26,9 +32,9 @@
 const DRAINS: &[(&str, &str, &str, &str)] = &[
     (
         "serve",
-        include_str!("serve.rs"),
-        "fn start_server_and_web_app(",
-        "observability_boot::finalize().await",
+        SERVE_BODY,
+        "pub async fn start_server_and_web_app(",
+        "host.finalize_observability().await",
     ),
     (
         "start",
@@ -38,9 +44,9 @@ const DRAINS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "worker",
-        include_str!("worker.rs"),
-        "fn run_worker(",
-        "observability_boot::finalize().await",
+        WORKER_BODY,
+        "pub async fn run_worker(",
+        "host.finalize_observability().await",
     ),
     (
         "decision-run",
@@ -51,6 +57,26 @@ const DRAINS: &[(&str, &str, &str, &str)] = &[
 ];
 
 const MAIN_RS: &str = include_str!("../main.rs");
+
+/// The hosts `oxy-server` hands the serve and worker bodies: each one's
+/// `finalize_observability` is the real `observability_boot::finalize` call.
+const HOST_FINALIZES: &[(&str, &str)] = &[
+    ("serve", include_str!("serve.rs")),
+    ("worker", include_str!("worker.rs")),
+];
+
+#[test]
+fn each_host_finalizes_for_real() {
+    for (command, src) in HOST_FINALIZES {
+        let body = method_body(src, "async fn finalize_observability(")
+            .unwrap_or_else(|| panic!("`oxy {command}`'s host has no `finalize_observability`"));
+        assert!(
+            body.contains("crate::observability_boot::finalize().await"),
+            "`oxy {command}`'s host answers `finalize_observability` without calling \
+             `observability_boot::finalize`, so its body's call drains nothing"
+        );
+    }
+}
 
 #[test]
 fn every_command_that_collects_spans_drains_them() {
@@ -86,15 +112,27 @@ fn every_command_that_collects_spans_drains_them() {
 /// its call is the point that must come after `finalize`.
 #[test]
 fn the_worker_drains_before_it_can_run_anything() {
-    let body = fn_body(include_str!("worker.rs"), "fn run_worker(")
-        .expect("worker.rs has no `fn run_worker(`");
+    let body = fn_body(WORKER_BODY, "pub async fn run_worker(")
+        .expect("oxy-commands' worker.rs has no `fn run_worker`");
     let at = |needle: &str| {
         body.find(needle)
             .unwrap_or_else(|| panic!("`{needle}` not in run_worker"))
     };
-    let finalize = at("observability_boot::finalize().await");
+    let finalize = at("host.finalize_observability().await");
+    // What those two host calls are: the runtime and the run drivers for real.
+    let host = include_str!("worker.rs");
     assert!(
-        finalize < at("WorkerRuntime::start(") && finalize < at("spawn_worker_run_drivers("),
+        method_body(host, "    async fn start_runtime(")
+            .is_some_and(|b| b.contains("WorkerRuntime::start(")),
+        "the worker host's `start_runtime` must start the `WorkerRuntime`"
+    );
+    assert!(
+        method_body(host, "    fn spawn_run_drivers(")
+            .is_some_and(|b| b.contains("spawn_worker_run_drivers(")),
+        "the worker host's `spawn_run_drivers` must spawn the run drivers"
+    );
+    assert!(
+        finalize < at(".start_runtime(") && finalize < at("host.spawn_run_drivers("),
         "`run_worker` must call `observability_boot::finalize` before it starts the \
          runtime and the run drivers, or the first invocations record nothing"
     );
@@ -108,25 +146,37 @@ fn the_worker_drains_before_it_can_run_anything() {
 /// hand them in.
 #[test]
 fn the_worker_requires_and_starts_the_fleet_jobs() {
-    let body = fn_body(include_str!("worker.rs"), "fn run_worker(")
-        .expect("worker.rs has no `fn run_worker(`");
+    let body = fn_body(WORKER_BODY, "pub async fn run_worker(")
+        .expect("oxy-commands' worker.rs has no `fn run_worker`");
     let at = |needle: &str| {
         body.find(needle)
             .unwrap_or_else(|| panic!("`{needle}` not in run_worker"))
     };
-    // The checks run in `WorkerSeams::require_and_install`, first thing in `run_worker`.
-    let checks = fn_body(include_str!("worker.rs"), "fn require_and_install(")
+    // The checks run in `WorkerSeams::require_and_install`, which the host's
+    // `require_and_install` calls first thing in `run_worker`.
+    let checks = method_body(include_str!("worker.rs"), "    fn require_and_install(")
         .expect("worker.rs has no `fn require_and_install(`");
     assert!(
         checks.contains("require_fleet_jobs(&self.fleet_jobs)"),
         "`require_and_install` must refuse a composition without the fleet jobs"
     );
+    let host = method_body(include_str!("worker.rs"), "    fn start_fleet_jobs(")
+        .expect("worker.rs has no host `fn start_fleet_jobs(`");
     assert!(
-        at("seams.require_and_install()") < at("WorkerRuntime::start("),
+        host.contains("drivers::fleet_jobs::start_fleet_jobs(")
+            && host.contains("&self.seams.fleet_jobs"),
+        "the worker host's `start_fleet_jobs` must start the composition's fleet jobs"
+    );
+    assert!(
+        strip_line_comments(include_str!("worker.rs")).contains("self.seams.require_and_install()"),
+        "the worker host's `require_and_install` must run the seams' checks"
+    );
+    assert!(
+        at("host.require_and_install()") < at(".start_runtime("),
         "`run_worker` must refuse a composition without the fleet jobs before it starts"
     );
     assert!(
-        at("WorkerRuntime::start(") < at("start_fleet_jobs("),
+        at(".start_runtime(") < at("host.start_fleet_jobs("),
         "`run_worker` must start the fleet jobs once the runtime's DB handle exists"
     );
     let dispatch = fn_body(include_str!("mod.rs"), "pub async fn run(")
@@ -241,6 +291,16 @@ fn fn_body(src: &str, signature: &str) -> Option<String> {
     Some(code[start..start + len].to_string())
 }
 
+/// The text of the indented `fn` (a method in an `impl`) whose signature
+/// contains `signature`, up to its closing brace at four spaces — comments
+/// stripped, like [`fn_body`].
+fn method_body(src: &str, signature: &str) -> Option<String> {
+    let code = strip_line_comments(src);
+    let start = code.find(signature)?;
+    let len = code[start..].find("\n    }").unwrap_or(code.len() - start);
+    Some(code[start..start + len].to_string())
+}
+
 /// Drop `//` comments. Crude — it does not understand strings or block
 /// comments — and the failure direction is safe: stripping too much can only
 /// make a guard stricter.
@@ -274,6 +334,14 @@ fn every_long_running_entry_point_declares_its_role() {
     // guard fail for a call that is MORE correct than the one it was written
     // against.
     const INIT: &str = "init_process_role_from_env";
+    // The bodies (`oxy-commands`, domain G-root-a part 2) declare it through
+    // their host, whose `init_config_and_role` is the call checked below.
+    for (command, body) in [("oxy serve", SERVE_BODY), ("oxy worker", WORKER_BODY)] {
+        assert!(
+            strip_line_comments(body).contains("host.init_config_and_role()?"),
+            "`{command}`'s body never asks its host to declare the process role"
+        );
+    }
     for (command, src) in [
         ("oxy serve", include_str!("serve.rs")),
         ("oxy worker", include_str!("worker.rs")),

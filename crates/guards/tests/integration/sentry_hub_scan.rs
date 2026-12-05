@@ -469,11 +469,18 @@ fn oxy_server_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
     // The global driver's loops and the drive policy, `oxy-commands`'
     // `drivers` since domain G-root-a (2026-12-01, out of the walk above).
     rust_files(&crate_root.join("../commands/src/drivers"), files);
+    // The serve and worker bodies and the worker's health listener,
+    // `oxy-commands`' since domain G-root-a part 2 (audit B7; the health
+    // listener was `worker_health.rs`, in the list below).
+    rust_files(&crate_root.join("../commands/src/serve"), files);
+    rust_files(&crate_root.join("../commands/src/worker"), files);
+    for file in ["boot.rs", "serve.rs", "worker.rs"] {
+        files.push(crate_root.join("../commands/src").join(file));
+    }
     rust_files(&crate_root.join("../server/src/router"), files);
     rust_files(&crate_root.join("../server/src/admin"), files);
     for file in [
         "worker_runtime.rs",
-        "worker_health.rs",
         "worker_metrics.rs",
         "shared_state_check.rs",
         "role_manifest.rs",

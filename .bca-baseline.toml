@@ -9447,37 +9447,37 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/server/src/commands/serve.rs"
+path = "crates/commands/src/serve/listen.rs"
 qualified = "serve_application"
 metric = "abc"
 value = 67.56478372643548
 
 [[entry]]
-path = "crates/server/src/commands/serve.rs"
+path = "crates/commands/src/serve/listen.rs"
 qualified = "serve_application"
 metric = "cognitive"
 value = 31.0
 
 [[entry]]
-path = "crates/server/src/commands/serve.rs"
+path = "crates/commands/src/serve/listen.rs"
 qualified = "serve_application"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/server/src/commands/serve.rs"
+path = "crates/commands/src/serve.rs"
 qualified = "start_server_and_web_app"
 metric = "abc"
 value = 95.60334722173695
 
 [[entry]]
-path = "crates/server/src/commands/serve.rs"
+path = "crates/commands/src/serve.rs"
 qualified = "start_server_and_web_app"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/server/src/commands/serve.rs"
+path = "crates/commands/src/serve.rs"
 qualified = "start_server_and_web_app"
 metric = "cyclomatic"
 value = 24.0
@@ -9489,7 +9489,7 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/server/src/commands/worker.rs"
+path = "crates/commands/src/worker.rs"
 qualified = "run_worker"
 metric = "abc"
 value = 93.1074647920348

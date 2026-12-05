@@ -44,7 +44,7 @@ pub(crate) use oxy_workspace_runtime::driver_ctx::worker_ctx;
 pub(super) use crate::agentic_surface::CustomTasks;
 
 pub use oxy_commands::drivers::recovery::{
-    StartupPass, await_shutdown_hooks, inproc_global_worker_enabled, inproc_global_worker_interval,
+    StartupPass, inproc_global_worker_enabled, inproc_global_worker_interval,
     register_shutdown_hook, spawn_shutdown_hook,
 };
 // `commands::worker_tests` reads the gate's name here.

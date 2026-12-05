@@ -5,7 +5,9 @@
 //! `serve.rs`, which is far past the file-size limit already.
 //!
 //! The database containers carry fixed names, and both `oxy serve` and
-//! `oxy start` shut down through `serve.rs`. It used to end with an
+//! `oxy start` shut down through the serve body — `oxy-commands`'
+//! `serve.rs` and `serve/listen.rs` since domain G-root-a part 2 (audit B7),
+//! with this crate's `serve.rs` as its host. It used to end with an
 //! unconditional `docker::cleanup_containers()`, so stopping a second local
 //! `oxy serve` removed the running `oxy start` stack's `oxy-postgres` and
 //! `oxy-clickhouse`. The behaviour itself is unit-tested next to the code, in
@@ -92,23 +94,39 @@ fn fn_body<'a>(src: &'a str, name: &str) -> &'a str {
 /// module-qualified so an unrelated `clean_all` elsewhere cannot trip it.
 const REMOVES_BY_NAME: [&str; 2] = ["cleanup_containers(", "docker::clean_all("];
 
+/// Every file `oxy serve` shuts down through: the host here, and the body
+/// and its listeners in `oxy-commands`.
+const SERVE_SOURCES: [(&str, &str); 3] = [
+    ("serve.rs", include_str!("serve.rs")),
+    (
+        "oxy-commands' serve.rs",
+        include_str!("../../../commands/src/serve.rs"),
+    ),
+    (
+        "oxy-commands' serve/listen.rs",
+        include_str!("../../../commands/src/serve/listen.rs"),
+    ),
+];
+
 #[test]
 fn serve_never_removes_containers_by_name() {
-    let serve = code(include_str!("serve.rs"));
-    for call in REMOVES_BY_NAME {
-        assert!(
-            !serve.contains(call),
-            "`serve.rs` calls `{call}…)` again. Every `oxy serve` shuts down through this \
+    for (file, src) in SERVE_SOURCES {
+        let serve = code(src);
+        for call in REMOVES_BY_NAME {
+            assert!(
+                !serve.contains(call),
+                "`{file}` calls `{call}…)` again. Every `oxy serve` shuts down through this \
              file, and that call removes `oxy-postgres` / `oxy-clickhouse` by their fixed \
              names — including a stack another process started. Shutdown must go through \
              `docker::cleanup_owned_containers()`, which removes only what this process created."
-        );
+            );
+        }
     }
 }
 
 #[test]
 fn shutdown_still_removes_the_containers_this_process_created() {
-    let serve = code(include_str!("serve.rs"));
+    let serve = code(include_str!("../../../commands/src/serve/listen.rs"));
     assert!(
         fn_body(&serve, "create_shutdown_signal")
             .contains("docker::cleanup_owned_containers().await"),

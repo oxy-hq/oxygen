@@ -179,7 +179,7 @@ impl ConcurrencyCaps {
 /// this emits.
 ///
 /// UNBOUNDED, and that is the thing to know before changing it. Nothing
-/// caps how long this runs: `worker_health::spawn` merges plain `Router`s
+/// caps how long this runs: `oxy_commands::worker::health::spawn` merges plain `Router`s
 /// with no `TimeoutLayer`, and there is no `tokio::time::timeout` around
 /// the two DB reads below — each can park on the pool waiter queue for
 /// `ACQUIRE_TIMEOUT` (30s). Against a starved pool the client abandons the

@@ -415,7 +415,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_HOST",
-        "crates/server/src/commands/worker.rs",
+        "crates/commands/src/worker.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (
@@ -435,7 +435,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_NAME",
-        "crates/server/src/commands/worker.rs",
+        "crates/commands/src/worker.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (
@@ -470,12 +470,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_URL",
-        "crates/server/src/commands/serve.rs",
+        "crates/commands/src/serve.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (
         "OXY_DATABASE_URL",
-        "crates/server/src/commands/worker.rs",
+        "crates/commands/src/worker.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (
@@ -1015,7 +1015,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_WORKER_HEALTH_PORT",
-        "crates/server/src/commands/worker.rs",
+        "crates/commands/src/worker.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (
@@ -1030,7 +1030,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_WORKER_RECOVERY_INTERVAL_SECS",
-        "crates/server/src/commands/worker.rs",
+        "crates/commands/src/worker.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
 ];

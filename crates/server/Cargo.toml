@@ -197,7 +197,6 @@ airhouse = { workspace = true, features = ["sql-rules", "preview-sql"] }
 # and provisioner, and oltp's sealed credentials, forward to (`ProcessPlatformDb::install`),
 # and the platform port every `oxy_auth::ports::AuthPlatform` is built on.
 oxy-platform = { workspace = true }
-axum-server = { workspace = true }
 clap = { workspace = true, features = ["derive", "env"] }
 include_dir = { workspace = true }
 mime_guess = { workspace = true }

@@ -2,7 +2,8 @@
 //! the bodies of `oxy-server`'s long-running work that need no `AppState` into
 //! `oxy-commands`: the global driver's loops (`drivers::recovery`), the drive
 //! policy, the run retention sweep and the preview step, the local-mode seed
-//! (`commands::local_seed`) and the demo seed (`dev::seed`). Beside
+//! (`commands::local_seed`) and the demo seed (`dev::seed`); part 2 (audit B7)
+//! the `oxy serve` and `oxy worker` bodies and the worker's health listener. Beside
 //! `sentry_filter.rs` rather than inside it: that file is over its size
 //! budget, and these tests read only its public API.
 //!
@@ -77,6 +78,14 @@ const PAIRS: &[(&str, &str)] = &[
         "oxy_server::dev::seed::seed_threads",
         "oxy_commands::dev::seed::seed_threads",
     ),
+    // Part 2 (audit B7): the serve and worker bodies, the serve listeners, the
+    // shared boot steps (new; pinned as platform code beside the bodies they
+    // came out of) and the worker's health listener.
+    ("oxy_server::commands::serve", "oxy_commands::serve"),
+    ("oxy_server::commands::serve", "oxy_commands::serve::listen"),
+    ("oxy_server::commands::serve", "oxy_commands::boot"),
+    ("oxy_server::commands::worker", "oxy_commands::worker"),
+    ("oxy_server::worker_health", "oxy_commands::worker::health"),
 ];
 
 /// Every level classifies the same at the new path as at the old one, and the

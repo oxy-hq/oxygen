@@ -35,12 +35,12 @@
 //!    role-routing and the request-id and trace layers. A scrape needs none of
 //!    it, and `oxy_http_server_request_duration_seconds` should not count its
 //!    own scrapes.
-//! 3. It is the shape `worker_health` already uses, so an operator configures
+//! 3. It is the shape `oxy-commands`' `worker::health` already uses, so an operator configures
 //!    one thing, not two.
 //!
 //! ## This port must not be exposed
 //!
-//! It binds `0.0.0.0`, matching `worker_health`. "In-cluster only" is therefore
+//! It binds `0.0.0.0`, matching `oxy-commands`' `worker::health`. "In-cluster only" is therefore
 //! a **network-policy property, not a code one** — nothing here authenticates a
 //! scrape. The body carries org and app UUIDs and per-route latency, so it is
 //! operational data about tenants even though it holds none of their content.

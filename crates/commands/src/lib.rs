@@ -1,4 +1,4 @@
-//! The bodies of the `oxy` binary's long-running work that need no `AppState`,
+//! The bodies of the `oxy` binary's long-running work,
 //! out of the composition root (`oxy-server`) so an ordinary edit there no
 //! longer recompiles them (domain G-root-a, 2026-12-01; the measurement is
 //! `DOMAIN-DESIGN.md` §14: these were among oxy-server's largest functions).
@@ -16,6 +16,14 @@
 //!   on boot.
 //! - `dev::seed` (`dev-tools` only): `oxy dev seed`, the demo workspace,
 //!   partners, tenants and platform grants.
+//! - [`boot`], [`serve`] and [`worker`]: the bodies of `oxy serve` (which
+//!   `oxy start` runs too) and `oxy worker`, with the worker's health listener
+//!   (domain G-root-a part 2, audit B7). What they need from the composition
+//!   (the deployment config, the role manifest, the migrator, the router
+//!   assembly, the worker runtime and the run drivers) comes in through
+//!   [`boot::BootHost`], [`serve::ServeHost`] and [`worker::WorkerHost`],
+//!   which `oxy-server` implements. `oxy-server` keeps `main`, the CLI parsing
+//!   and the dispatch.
 //! - [`workspace_creator`]: the embedded demo workspace (`demo_project`) and the
 //!   minimal `config.yml`, which local mode's `/setup` and the org seed write
 //!   (from the deleted `oxy-project`, domain S7-1).
@@ -23,9 +31,12 @@
 //! Tier 3, and only `oxy-server` depends on it: it names nothing at tier 3
 //! itself, which is what keeps the chain from `oxy-server` at four edges.
 
+pub mod boot;
 #[cfg(feature = "dev-tools")]
 pub mod dev;
 pub mod docker;
 pub mod drivers;
 pub mod local_seed;
+pub mod serve;
+pub mod worker;
 pub mod workspace_creator;

@@ -23,10 +23,11 @@ that once held almost all the code, was decomposed into those crates and deleted
 crates/
   server/                   # (oxy-server) the `oxy` BINARY — composition root (main.rs + router
                             #   assembly) that mounts the API surfaces, the CLI commands, the
-                            #   background drivers, and the long-lived commands serve/start/worker.
+                            #   background drivers, and the hosts of serve/start/worker.
                             #   Default member.
-  commands/                 # (oxy-commands) recovery drivers + local/dev seeding moved out of oxy-server;
-                            #   only oxy-server depends on it (T2)
+  commands/                 # (oxy-commands) the serve/worker bodies, recovery drivers + local/dev seeding,
+                            #   moved out of oxy-server behind host ports it implements; only oxy-server
+                            #   depends on it (T2)
   api-<context>/            # (oxy-api-*) HTTP surface crates oxy-server mounts — one bounded context
                             #   each (github, tenancy, documents, frontline, custom-apps, airway,
                             #   experiment, decision); no surface depends on another. Placement rules S1–S7 and the
