@@ -1,0 +1,305 @@
+# Table ownership for scripts/ci/crate_tables.py (REPORT-ONLY today).
+#
+# A domain owns the tables it creates and writes. This file says who that is, and
+# which tables are exempt from the report and why. The scanner reads every
+# `#[sea_orm(table_name = "..")]` in every crate's `src/`; a table in the `entity`
+# crate must be listed under [tables] below (an unlisted one fails the run, so the
+# map cannot rot), and a table declared in any other crate is owned by that
+# crate's domain unless [tables] says otherwise.
+#
+# Owners are domain names (the `[domains]` map of crate-layers.toml, plus [domains_extra] below) or a crate name, which
+# resolves to the crate's domain. Placements are opinions: a `# judgment:` line
+# marks one a reviewer should look at first. Design and counts:
+# internal-docs/crate-tiers.md, "Table ownership".
+
+# Exemption classes. A table in neither is owned plain: any touch from another domain is
+# reported.
+
+[read_shared]
+# Reads from any domain are fine; a write from outside the owner is reported.
+# The directory tables: every request resolves an org, a user or a workspace.
+directory = [
+  "workspaces", "organizations", "org_members", "users", "apps", "workspace_members",
+  "org_frontline_members", "org_teams", "org_team_members",
+]
+# The compiled-definition tables: the compile boundary says readers should use these
+# rows (skill `oxy-compile-boundary`).
+compiled = [
+  "revisions", "revision_fingerprints", "revision_manifest", "compiled_references",
+  "compiled_sources", "workspace_compiled_configs", "workspace_compile_checks",
+  "agent_definitions", "automation_definitions", "context_document_definitions",
+  "decision_definitions", "eval_test_definitions", "simulation_definitions",
+  "schema_migration_definitions", "semantic_views", "semantic_topics", "verified_queries",
+  "monitor_configs", "reconcile_configs", "world_model_configs", "airway_pipelines",
+]
+# Runtime rows that other domains read today; the writers outside the runtime should
+# become runtime driver-port calls, so a write stays reported.
+runtime = ["agentic_runs", "agentic_run_events", "agentic_schedules"]
+
+[contract]
+# Any crate may touch these through a documented schema: no touch is reported.
+# agentic_task_queue / agentic_task_outcomes: the Airconductor decision. The queue is a
+# published schema, `TaskSpec` the only write path, and the schema test holds the raw SQL.
+# audit_events: written by several surfaces until it is a single audit writer API.
+tables = ["agentic_task_queue", "agentic_task_outcomes", "audit_events"]
+
+[readers]
+# A crate that reads everything by design: its reads are exempt, its writes are not.
+# oxy-access loads the authority facts (crates/authz/CLAUDE.md: "the app owns fact-loading").
+crates = ["oxy-access"]
+
+[exempt]
+# Added to `[domains.exempt]` of crate-layers.toml (composition, the root, test tooling),
+# which is the list that matters: they wire domains and so touch all of them.
+crates = ["migration"]
+
+[judged]
+# In `[domains.exempt]` for the layering check (they name no domain core), but they do
+# read and write tables, so their touches are judged here: oxy-compile-runtime writes
+# `workspaces`, for one. Each needs a domain under [domains_extra] (or is its own).
+crates = ["oxy-compile-runtime", "oxy-config-loader", "agentic-http", "oxy-route-catalog"]
+
+[domains_extra]
+# Crates the `[domains]` map of crate-layers.toml does not cover (it holds T1 cores and
+# T2 crates only): infrastructure, shared cores and the domain-less tables' homes. Crate
+# -> domain, so a table they declare or touch has a domain. A crate here and in `[domains]`
+# fails the run. A crate in neither is its own domain.
+access = ["oxy-authz"]
+slack = ["oxy-slack-client"]
+decision = ["oxy-decision-wire"]
+compile = ["oxy-compile", "oxy-compile-runtime", "oxy-config-loader"]
+runtime = ["agentic-runtime", "agentic-http"]
+github = ["oxy-git"]
+platform = ["oxy-platform"]
+feature-flags = ["oxy-feature-flags"]
+cameras = ["oxy-unifi"]
+observability = ["oxy-observability"]
+surface-core = ["oxy-surface-core"]
+oltp = ["oxy-oltp"]
+airhouse = ["airhouse"]
+
+[tables]
+# Every table the `entity` crate declares. `eval` tables (`test_*`) sit in `analytics`
+# because the check-1 map puts oxy-api-eval there.
+# --- access
+admin_assume_sessions = "access"
+app_admin_scope_orgs = "access"
+app_admins = "access"
+# --- airway
+airway_deployment_config = "airway"
+airway_pipelines = "airway"
+airway_source_config = "airway"
+backfill_checkpoints = "airway"
+backfill_ranges = "airway"
+# --- analytics
+test_case_human_verdicts = "analytics"
+test_project_runs = "analytics"
+test_run_cases = "analytics"
+test_run_sequences = "analytics"
+test_runs = "analytics"
+# --- billing
+custom_app_usage_report_deliveries = "billing"
+custom_app_usage_reports = "billing"
+# judgment: staff notice preferences; billing by the sizing, `notifications` by name
+staff_notification_preferences = "billing"
+# --- compile
+agent_definitions = "compile"
+automation_definitions = "compile"
+compiled_references = "compile"
+compiled_sources = "compile"
+context_document_definitions = "compile"
+decision_definitions = "compile"
+eval_test_definitions = "compile"
+monitor_configs = "compile"
+reconcile_configs = "compile"
+revision_fingerprints = "compile"
+revision_manifest = "compile"
+revisions = "compile"
+schema_migration_definitions = "compile"
+semantic_topics = "compile"
+semantic_views = "compile"
+simulation_definitions = "compile"
+verified_queries = "compile"
+workspace_compile_checks = "compile"
+workspace_compiled_configs = "compile"
+world_model_configs = "compile"
+# --- custom-apps
+app_build_checks = "custom-apps"
+app_builds = "custom-apps"
+app_custom_domains = "custom-apps"
+app_email_sends = "custom-apps"
+app_environment_events = "custom-apps"
+app_environment_tails = "custom-apps"
+app_environments = "custom-apps"
+app_event_deliveries = "custom-apps"
+app_event_delivery_attempts = "custom-apps"
+app_event_outbox_marks = "custom-apps"
+app_event_schemas = "custom-apps"
+app_event_subscriptions = "custom-apps"
+app_event_table_cursors = "custom-apps"
+app_events = "custom-apps"
+app_function_invocation_calls = "custom-apps"
+app_function_invocations = "custom-apps"
+app_functions = "custom-apps"
+# judgment: written by oxy-tenancy (team grants) and api-frontline; an authority-model table that custom-apps only reads at serving time. `access` or `tenancy` may fit better; the sizing says re-owner, do not fix callers
+app_members = "custom-apps"
+# judgment: platform-wide grants of app powers; written by authn and identity, read by custom-apps. Owned by custom-apps by name; `access` or `identity` would also fit
+app_platform_grants = "custom-apps"
+app_publish_attempts = "custom-apps"
+# judgment: written by oxy-authn and api-tenancy (partner console); a credential, so `identity` may own it
+app_publish_tokens = "custom-apps"
+app_publishers = "custom-apps"
+app_secret_grants = "custom-apps"
+# judgment: written by oxy-authn; a credential, so `identity` may own it
+app_service_accounts = "custom-apps"
+app_storage_usage = "custom-apps"
+app_storage_usage_samples = "custom-apps"
+# judgment: same as app_members: written by oxy-tenancy
+app_team_grants = "custom-apps"
+apps = "custom-apps"
+catalog_apps = "custom-apps"
+catalog_install_state = "custom-apps"
+custom_app_event = "custom-apps"
+custom_app_migrations = "custom-apps"
+custom_app_usage_backfill = "custom-apps"
+custom_app_usage_purges = "custom-apps"
+custom_app_view_event = "custom-apps"
+customer_app_automation_runs = "custom-apps"
+# judgment: per-user home state; custom-apps by the sizing
+home_user_preferences = "custom-apps"
+# judgment: per-org billing record; custom-apps by usage, `billing` by name (no billing core owns it yet)
+org_billing = "custom-apps"
+# judgment: per-org home layout; custom-apps by the sizing
+org_home_layouts = "custom-apps"
+# judgment: a partner grant about publishing; custom-apps by its readers, `tenancy` by its name
+partner_publish_consent = "custom-apps"
+# judgment: per-user UI state read by the home surface; custom-apps by the sizing
+user_ui_preferences = "custom-apps"
+# judgment: a tenancy switch (per workspace) that only custom-app serving reads; custom-apps by the sizing, `tenancy` by shape
+workspace_oxy_lockdown = "custom-apps"
+# --- decision
+decision_builds = "decision"
+decision_control_schemas = "decision"
+decision_environments = "decision"
+decision_run_candidates = "decision"
+decision_run_scenario_metrics = "decision"
+decision_runs = "decision"
+# --- documents
+document_ask_sessions = "documents"
+document_ask_turns = "documents"
+document_categories = "documents"
+document_favorites = "documents"
+document_versions = "documents"
+documents = "documents"
+folders = "documents"
+# --- experiment
+experiment_designs = "experiment"
+experiment_flips = "experiment"
+experiment_interims = "experiment"
+experiment_proposals = "experiment"
+experiment_results = "experiment"
+experiment_runs = "experiment"
+experiments = "experiment"
+simulation_run_fits = "experiment"
+simulation_run_periods = "experiment"
+simulation_runs = "experiment"
+# --- feature-flags
+feature_flags = "feature-flags"
+# --- github
+git_namespaces = "github"
+github_accounts = "github"
+# --- identity
+api_keys = "identity"
+api_token_grants = "identity"
+api_token_usage_daily = "identity"
+api_tokens = "identity"
+cli_auth_codes = "identity"
+cli_device_requests = "identity"
+oidc_issuer_trust_policies = "identity"
+oidc_issuer_trust_policy_grants = "identity"
+oidc_issuers = "identity"
+oidc_trust_policies = "identity"
+oidc_trust_policy_grants = "identity"
+oidc_used_jti = "identity"
+org_frontline_members = "identity"
+org_kiosk_devices = "identity"
+org_token_policies = "identity"
+server_keys = "identity"
+service_accounts = "identity"
+user_credentials = "identity"
+users = "identity"
+# --- metric-monitoring
+metric_anomalies = "metric-monitoring"
+metric_monitor_coverage = "metric-monitoring"
+# --- notifications
+device_tokens = "notifications"
+notification_deliveries = "notifications"
+notification_mutes = "notifications"
+notification_node_settings = "notifications"
+notification_platform_mutes = "notifications"
+notification_scope_mutes = "notifications"
+notification_sends = "notifications"
+notification_user_settings = "notifications"
+notifications = "notifications"
+# --- platform
+org_secrets = "platform"
+secrets = "platform"
+# --- previews
+workspace_preview_runs = "previews"
+workspace_preview_schemas = "previews"
+workspace_preview_sources = "previews"
+workspace_preview_tables = "previews"
+workspace_previews = "previews"
+# --- runtime
+# judgment: a scheduling row; runtime by the sizing
+workspace_periodic_ticks = "runtime"
+# --- slack
+slack_channel_defaults = "slack"
+slack_installations = "slack"
+slack_oauth_states = "slack"
+slack_seen_events = "slack"
+slack_threads = "slack"
+slack_user_links = "slack"
+slack_user_preferences = "slack"
+# --- surface-core
+# judgment: one audit sink with several writers; a `contract` until it is a single writer API
+audit_events = "surface-core"
+# judgment: rate limiting state of the request layer; moves with surface-core
+rate_limit_windows = "surface-core"
+# --- tenancy
+location_external_ids = "tenancy"
+locations = "tenancy"
+org_invitations = "tenancy"
+org_members = "tenancy"
+org_role_members = "tenancy"
+org_roles = "tenancy"
+org_subdomains = "tenancy"
+org_team_members = "tenancy"
+org_teams = "tenancy"
+organizations = "tenancy"
+partner_capabilities = "tenancy"
+partner_grants = "tenancy"
+partner_orgs = "tenancy"
+partner_role_bindings = "tenancy"
+work_items = "tenancy"
+# judgment: tenancy by the sizing
+workspace_factory_grants = "tenancy"
+workspace_members = "tenancy"
+workspaces = "tenancy"
+# --- threads
+artifacts = "threads"
+chat_channel_members = "threads"
+chat_channels = "threads"
+chat_messages = "threads"
+logs = "threads"
+# judgment: chat rows; with `threads`, the chat domain, as one owner. Could be split from `threads` if a messages core appears
+messages = "threads"
+run_sequences = "threads"
+# judgment: the chat thread row; five outside crates read it, two write it
+threads = "threads"
+# --- workspace-config
+quickbooks_oauth_states = "workspace-config"
+# --- workspace-health
+workspace_health_state = "workspace-health"
+# --- world-model
+world_model_events = "world-model"

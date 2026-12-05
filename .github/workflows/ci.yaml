@@ -1033,6 +1033,33 @@ jobs:
           python3 scripts/ci/check-crate-layering.py --self-test
           python3 scripts/ci/check-crate-layering.py
 
+      # REPORT-ONLY: which domains touch tables they do not own
+      # (scripts/ci/crate_tables.py, the owners in scripts/ci/table-ownership.toml).
+      # It prints a summary, puts the full list in the step summary and the log, and
+      # exits 0 -- except on its own errors: an `entity` module with no owner in the
+      # map, a map entry for a table that is gone, an unreadable config. A later change
+      # makes the findings fail against a shrink-only backlog. This step has no `id`
+      # that `cargo-test` reads, so a finding can never fail the required status.
+      - name: Table ownership (report-only)
+        if: ${{ !cancelled() && (needs.changesets.outputs.oxy == 'true' || needs.changesets.outputs.crate-layering == 'true') }}
+        run: |
+          set -euo pipefail
+          command -v python3 >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3; }
+          python3 scripts/ci/crate_tables.py --self-test
+          python3 scripts/ci/crate_tables.py --out "$RUNNER_TEMP/table-ownership.txt" | tee "$RUNNER_TEMP/table-ownership-summary.txt"
+          echo "::group::Every outside touch"
+          cat "$RUNNER_TEMP/table-ownership.txt"
+          echo "::endgroup::"
+          {
+            echo "### Table ownership (report-only)"
+            echo
+            cat "$RUNNER_TEMP/table-ownership-summary.txt"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/table-ownership.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # THE METRICS STEPS (see the job's comment).
       # The installer's path is never interpolated into the shell: it prints it,
       # this reads it. It exits 1 on a digest mismatch, and bca exits 2 on a new
