@@ -59,6 +59,8 @@ use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_surface_core::sub_states::SemanticCaches;
 use sea_orm::DatabaseTransaction;
+use tower_http::compression::predicate::{And, DefaultPredicate, Predicate};
+use tower_http::compression::{CompressionLayer, CompressionLevel};
 
 const FLEET: RouteRole = RouteRole::FleetOk;
 
@@ -130,7 +132,44 @@ fn surface_routes(
         .merge(agent_routes(drivers, held))
 }
 
+/// Compress a response only when it succeeded.
+///
+/// An error body stays identity so the outer router's
+/// `oxy_telemetry::http_trace::record_error_body` can still read it: that
+/// middleware skips any body without an exact size, which is every compressed
+/// one, and the request span would lose `error.message`. Error bodies are
+/// small; nothing is lost by sending them raw.
+#[derive(Clone, Copy)]
+struct SuccessOnly;
+
+impl Predicate for SuccessOnly {
+    fn should_compress<B>(&self, response: &axum::http::Response<B>) -> bool
+    where
+        B: axum::body::HttpBody,
+    {
+        response.status().is_success()
+    }
+}
+
+/// The data plane's response compression: br + gzip over `DefaultPredicate`
+/// (no tiny bodies, no already-encoded ones, no `text/event-stream`), for
+/// successful responses only ([`SuccessOnly`]).
+///
+/// The columnar JSON of a 10k-row result compresses 5-10x, and these routes
+/// are mounted outside the `/customer-apps` layer, so they went out raw. The
+/// level is `Fastest` because this is per-request compression of a dynamic
+/// body, with no memoised copy to amortise it over: brotli's default quality
+/// would spend tens of ms of CPU per response for a few percent more ratio.
+/// The layer sets `Vary: accept-encoding` itself. Applied to
+/// [`data_plane_routes`] only: [`agent_routes`] carries SSE and must stay off it.
+fn data_plane_compression() -> CompressionLayer<And<DefaultPredicate, SuccessOnly>> {
+    CompressionLayer::new()
+        .quality(CompressionLevel::Fastest)
+        .compress_when(DefaultPredicate::new().and(SuccessOnly))
+}
+
 /// The data plane's query routes and the metric tree's twins (`data_plane`).
+/// Every one answers a complete JSON body, so the whole router is compressed.
 fn data_plane_routes() -> Router<CustomAppsAgentState> {
     Router::new()
         // The data plane's query routes (`data_plane`): SQL and semantic
@@ -189,6 +228,7 @@ fn data_plane_routes() -> Router<CustomAppsAgentState> {
             "/projects/{project_id}/semantic/metric-tree/projection",
             post(data_plane::metric_tree_projection::post_projection),
         )
+        .layer(data_plane_compression())
 }
 
 /// The one-shot ask, its cancel and run stream, the automation run and the
@@ -296,6 +336,85 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 
 // Last in the file on purpose: `oxy-route-catalog`'s build script reads a file only up to
 // its first `#[cfg(test)]`, and the route builders above must be in what it reads.
+
+#[cfg(test)]
+mod compression_tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use axum::routing::get;
+    use tower::ServiceExt;
+
+    /// A large JSON body is brotli-compressed on request, with `Vary`, and
+    /// goes out as identity without `Accept-Encoding`.
+    #[tokio::test]
+    async fn data_plane_json_is_compressed_with_vary() {
+        let body = format!("[{}]", "{\"a\":1,\"b\":\"row\"},".repeat(2000));
+        let app = Router::new()
+            .route(
+                "/q",
+                get(move || {
+                    let body = body.clone();
+                    async move { ([(header::CONTENT_TYPE, "application/json")], body) }
+                }),
+            )
+            .layer(data_plane_compression());
+        let get_with = |accept: Option<&'static str>| {
+            let app = app.clone();
+            async move {
+                let mut req = Request::get("/q");
+                if let Some(a) = accept {
+                    req = req.header(header::ACCEPT_ENCODING, a);
+                }
+                app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap()
+            }
+        };
+        let br = get_with(Some("br")).await;
+        assert_eq!(br.headers()[header::CONTENT_ENCODING], "br");
+        assert!(
+            br.headers()[header::VARY]
+                .to_str()
+                .unwrap()
+                .to_ascii_lowercase()
+                .contains("accept-encoding")
+        );
+        let plain = get_with(None).await;
+        assert!(plain.headers().get(header::CONTENT_ENCODING).is_none());
+    }
+
+    /// A failed query's body goes out identity, with its exact size, so the
+    /// outer `record_error_body` can still put its message on the request span.
+    #[tokio::test]
+    async fn data_plane_error_bodies_are_not_compressed() {
+        use axum::body::HttpBody as _;
+        use axum::http::StatusCode;
+
+        let body = format!("{{\"message\":\"{}\"}}", "x".repeat(4096));
+        let len = body.len() as u64;
+        let app = Router::new()
+            .route(
+                "/q",
+                get(move || {
+                    let body = body.clone();
+                    async move {
+                        (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            [(header::CONTENT_TYPE, "application/json")],
+                            body,
+                        )
+                    }
+                }),
+            )
+            .layer(data_plane_compression());
+        let req = Request::get("/q")
+            .header(header::ACCEPT_ENCODING, "br, gzip")
+            .body(Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert!(res.headers().get(header::CONTENT_ENCODING).is_none());
+        assert_eq!(res.body().size_hint().exact(), Some(len));
+    }
+}
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), for the automation run's
 /// executor and heartbeat tests (`test_db`: the central and runtime migrators

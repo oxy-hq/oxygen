@@ -9121,6 +9121,8 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "tower 0.5.3",
+ "tower-http 0.7.1",
  "tracing",
  "utoipa",
  "utoipa-axum",

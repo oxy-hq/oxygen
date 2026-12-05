@@ -63,6 +63,8 @@ thiserror = { workspace = true }
 regex = { workspace = true }
 sentry = { workspace = true }
 tokio-util = { workspace = true }
+# `data_plane_compression`: br + gzip on the JSON data routes.
+tower-http = { workspace = true, features = ["compression-br", "compression-gzip"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
@@ -71,6 +73,7 @@ agentic-pipeline = { workspace = true }
 # The automation run's tests build a workspace manager over a temp dir.
 oxy-config-loader = { workspace = true }
 tempfile = { workspace = true }
+tower = { workspace = true, features = ["util"] }
 # The in-source DB tests' harness (`oxy_test_utils::db`).
 oxy-test-utils = { workspace = true }
 

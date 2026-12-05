@@ -76,6 +76,12 @@ expensive to retrofit under load.
   bodies are `Bytes` (no per-response copy). `?refresh` skips the wait but still stores.
 - **Honor `?refresh`.** Every cached endpoint parses `?refresh` (or `refresh=`) and
   bypasses the cache so callers can force-run.
+- **Data-plane JSON is compressed per request** by `data_plane_compression()` on
+  `data_plane_routes()` (`api-custom-apps-agent/src/lib.rs`: br + gzip, `Fastest`,
+  `Vary` set by the layer). Streaming routes (`agent_routes`, the SSE run stream)
+  must stay off it; a new JSON route joins `data_plane_routes()`.
+  Successful responses only: an error body stays identity, because the outer
+  `record_error_body` skips a compressed one and the span loses `error.message`.
 
 ## Client plane — `custom_apps_asset_manifest`, `custom_apps_client`, `custom_apps_beacon`
 
