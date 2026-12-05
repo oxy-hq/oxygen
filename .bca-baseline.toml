@@ -133,12 +133,6 @@ metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/config/error.rs"
-qualified = "ConfigError::fmt"
-metric = "cyclomatic"
-value = 16.0
-
-[[entry]]
 path = "crates/agentic/analytics/src/config/mod.rs"
 qualified = "AgentConfig::build_solver_with_context"
 metric = "abc"
@@ -155,12 +149,6 @@ path = "crates/agentic/analytics/src/config/mod.rs"
 qualified = "AgentConfig::resolve_context"
 metric = "cognitive"
 value = 30.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/config/mod.rs"
-qualified = "AgentConfig::resolve_context"
-metric = "cyclomatic"
-value = 18.0
 
 [[entry]]
 path = "crates/agentic/analytics/src/engine/translate.rs"
@@ -553,12 +541,6 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/tools/defs.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 681.0
-
-[[entry]]
 path = "crates/agentic/analytics/src/tools/interpreting.rs"
 qualified = "execute_interpreting_tool_inner"
 metric = "abc"
@@ -794,24 +776,6 @@ value = 17.0
 
 [[entry]]
 path = "crates/agentic/automation/src/step_executor.rs"
-qualified = "execute_looker_query"
-metric = "abc"
-value = 42.42640687119285
-
-[[entry]]
-path = "crates/agentic/automation/src/step_executor.rs"
-qualified = "execute_omni_query"
-metric = "abc"
-value = 50.08991914547278
-
-[[entry]]
-path = "crates/agentic/automation/src/step_executor.rs"
-qualified = "execute_semantic_query"
-metric = "abc"
-value = 40.620192023179804
-
-[[entry]]
-path = "crates/agentic/automation/src/step_executor.rs"
 qualified = "validate_egress"
 metric = "cyclomatic"
 value = 16.0
@@ -893,12 +857,6 @@ path = "crates/agentic/connector/src/clickhouse.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 774.0
-
-[[entry]]
-path = "crates/agentic/connector/src/clickhouse.rs"
-qualified = "ClickHouseConnector::execute_query"
-metric = "abc"
-value = 66.11353870426238
 
 [[entry]]
 path = "crates/agentic/connector/src/clickhouse.rs"
@@ -1013,12 +971,6 @@ path = "crates/agentic/connector/src/mysql.rs"
 qualified = "MysqlConnector::execute_query"
 metric = "abc"
 value = 85.901105930017
-
-[[entry]]
-path = "crates/agentic/connector/src/mysql.rs"
-qualified = "MysqlConnector::execute_query_full"
-metric = "abc"
-value = 40.76763422127902
 
 [[entry]]
 path = "crates/agentic/connector/src/mysql.rs"
@@ -1347,12 +1299,6 @@ value = 74.2024258363566
 [[entry]]
 path = "crates/agentic/http/src/routes/run.rs"
 qualified = "answer_run_on"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "crates/agentic/http/src/routes/run.rs"
-qualified = "answer_run_on"
 metric = "cyclomatic"
 value = 25.0
 
@@ -1385,12 +1331,6 @@ path = "crates/agentic/http/src/routes/thread.rs"
 qualified = "list_runs_by_thread"
 metric = "cognitive"
 value = 21.0
-
-[[entry]]
-path = "crates/agentic/llm/src/anthropic.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 608.0
 
 [[entry]]
 path = "crates/agentic/llm/src/anthropic.rs"
@@ -1461,18 +1401,6 @@ value = 7.0
 [[entry]]
 path = "crates/agentic/llm/src/evaluator.rs"
 qualified = "MockProvider::stream"
-metric = "nargs"
-value = 7.0
-
-[[entry]]
-path = "crates/agentic/llm/src/genai.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 628.0
-
-[[entry]]
-path = "crates/agentic/llm/src/genai.rs"
-qualified = "FakeProvider::stream"
 metric = "nargs"
 value = 7.0
 
@@ -1748,18 +1676,6 @@ value = 108.0
 
 [[entry]]
 path = "crates/agentic/pipeline/src/executor/mod.rs"
-qualified = "PipelineTaskExecutor::execute"
-metric = "abc"
-value = 49.10193478876367
-
-[[entry]]
-path = "crates/agentic/pipeline/src/executor/mod.rs"
-qualified = "PipelineTaskExecutor::execute"
-metric = "cyclomatic"
-value = 18.0
-
-[[entry]]
-path = "crates/agentic/pipeline/src/executor/mod.rs"
 qualified = "PipelineTaskExecutor::execute_airway"
 metric = "nargs"
 value = 7.0
@@ -1811,12 +1727,6 @@ path = "crates/agentic/pipeline/src/lib.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1712.0
-
-[[entry]]
-path = "crates/agentic/pipeline/src/lib.rs"
-qualified = "PipelineBuilder"
-metric = "nom"
-value = 32.0
 
 [[entry]]
 path = "crates/agentic/pipeline/src/lib.rs"
@@ -1976,12 +1886,6 @@ value = 1553.0
 
 [[entry]]
 path = "crates/agentic/pipeline/src/scheduler.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 2144.0
-
-[[entry]]
-path = "crates/agentic/pipeline/src/scheduler.rs"
 qualified = "fire_schedule"
 metric = "abc"
 value = 45.18849411078001
@@ -2003,12 +1907,6 @@ path = "crates/agentic/pipeline/src/scheduler.rs"
 qualified = "tick_monitor_schedules"
 metric = "cyclomatic"
 value = 16.0
-
-[[entry]]
-path = "crates/agentic/pipeline/tests/integration/airway_run_test.rs"
-qualified = "recovery_failure_releases_the_airway_lease"
-metric = "abc"
-value = 50.22947341949744
 
 [[entry]]
 path = "crates/agentic/pipeline/tests/integration/automation_cache_resume_test.rs"
@@ -2035,40 +1933,10 @@ metric = "abc"
 value = 45.39823785126467
 
 [[entry]]
-path = "crates/agentic/pipeline/tests/integration/automation_recovery_test.rs"
-qualified = "test_happy_path_analytics_automation_step_done"
-metric = "abc"
-value = 58.27520913733386
-
-[[entry]]
 path = "crates/agentic/pipeline/tests/integration/preview_airway_sample_test/fences.rs"
 qualified = "quickbooks_sample_never_requests_a_production_var"
 metric = "abc"
 value = 48.47679857416329
-
-[[entry]]
-path = "crates/agentic/pipeline/tests/integration/starting_run_recovery_test.rs"
-qualified = "the_startup_pass_leaves_a_run_that_is_still_starting_alone"
-metric = "abc"
-value = 44.395945760846224
-
-[[entry]]
-path = "crates/agentic/runtime/src/app_function_queue.rs"
-qualified = "enqueue_app_function_job"
-metric = "nargs"
-value = 8.0
-
-[[entry]]
-path = "crates/agentic/runtime/src/app_function_queue.rs"
-qualified = "enqueue_app_function_job_in"
-metric = "nargs"
-value = 9.0
-
-[[entry]]
-path = "crates/agentic/runtime/src/automation_seed.rs"
-qualified = "seed_automation_run_as"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "crates/agentic/runtime/src/lifecycle/bridge.rs"
@@ -2245,12 +2113,6 @@ metric = "cyclomatic"
 value = 23.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/crud/outcomes.rs"
-qualified = "complete_child_failed_txn"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
 path = "crates/agentic/runtime/src/lifecycle/crud/task_tree.rs"
 qualified = "insert_child_run"
 metric = "nargs"
@@ -2341,12 +2203,6 @@ metric = "loc.ploc"
 value = 741.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/transport/durable.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1240.0
-
-[[entry]]
 path = "crates/agentic/runtime/src/orchestrator/worker.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -2391,12 +2247,6 @@ value = 6.0
 [[entry]]
 path = "crates/agentic/core/src/react/resume.rs"
 qualified = "resume_loop"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/agentic/runtime/src/schedules/mod.rs"
-qualified = "start_preagg_cycle_run"
 metric = "nargs"
 value = 6.0
 
@@ -2495,12 +2345,6 @@ path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
 qualified = "test_parallel_delegation_fail_fast"
 metric = "abc"
 value = 44.01136216933077
-
-[[entry]]
-path = "crates/agentic/runtime/tests/integration/task_end_reaches_run_test.rs"
-qualified = "the_claim_is_heartbeating_while_execute_is_still_starting"
-metric = "abc"
-value = 43.69210454990696
 
 [[entry]]
 path = "crates/infrastructure/semantic/src/query/compile.rs"
@@ -2660,12 +2504,6 @@ value = 45.0
 
 [[entry]]
 path = "crates/agentic/connector/src/airhouse/mod.rs"
-qualified = "AirhouseConnector"
-metric = "wmc"
-value = 64.0
-
-[[entry]]
-path = "crates/agentic/connector/src/airhouse/mod.rs"
 qualified = "AirhouseConnector::execute_query"
 metric = "abc"
 value = 67.23094525588644
@@ -2780,12 +2618,6 @@ value = 21.0
 
 [[entry]]
 path = "crates/api-admin/src/app_admins.rs"
-qualified = "create_app_admin"
-metric = "abc"
-value = 113.3181362359971
-
-[[entry]]
-path = "crates/api-admin/src/app_admins.rs"
 qualified = "delete_app_admin"
 metric = "abc"
 value = 49.457052075512955
@@ -2841,12 +2673,6 @@ value = 6.0
 [[entry]]
 path = "crates/api-airway/src/source_upload.rs"
 qualified = "zone_for_pipeline"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/api-automations/src/schedules.rs"
-qualified = "backfill"
 metric = "nargs"
 value = 6.0
 
@@ -2917,60 +2743,6 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1235.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1662.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "create_app_unscoped"
-metric = "abc"
-value = 78.75912645528771
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "list_apps_scoped"
-metric = "abc"
-value = 59.39696961966999
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "list_builds"
-metric = "abc"
-value = 41.701318923986086
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "run_function_job"
-metric = "abc"
-value = 47.80167361086848
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "update_app"
-metric = "abc"
-value = 81.79242018671412
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "update_app"
-metric = "cognitive"
-value = 22.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/handlers.rs"
-qualified = "update_app"
-metric = "cyclomatic"
-value = 20.0
-
-[[entry]]
 path = "crates/api-custom-apps/src/admin/apps/list_availability_tests.rs"
 qualified = "FakeStore::get_execution_list"
 metric = "nargs"
@@ -3014,12 +2786,6 @@ value = 18.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/admin/apps/storage.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 631.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/apps/storage.rs"
 qualified = "fleet"
 metric = "abc"
 value = 61.424750711744856
@@ -3053,12 +2819,6 @@ path = "crates/api-custom-apps-agent/src/agent_ask/mod.rs"
 qualified = "start_ask"
 metric = "cyclomatic"
 value = 31.0
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/agent_ask/pipeline.rs"
-qualified = "ask_pipeline"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "crates/api-custom-apps-agent/src/agent_ask/start.rs"
@@ -3284,12 +3044,6 @@ value = 17.0
 
 [[entry]]
 path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 606.0
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
 qualified = "cancel_automation_run"
 metric = "cyclomatic"
 value = 17.0
@@ -3433,18 +3187,6 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/env_policy/op_kinds.rs"
-qualified = "Capability::host_field"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/env_policy/op_kinds.rs"
-qualified = "Family::wire"
-metric = "cyclomatic"
-value = 19.0
-
-[[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/env_policy/plane_homes_tests.rs"
 qualified = "no_mode_of_any_plane_lets_a_write_reach_production"
 metric = "cognitive"
@@ -3485,12 +3227,6 @@ path = "crates/api-custom-apps/src/functions/custom_apps_functions/host.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2218.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/host.rs"
-qualified = "FunctionCapabilities::allows"
-metric = "cyclomatic"
-value = 18.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/host.rs"
@@ -3610,12 +3346,6 @@ value = 44.429719783046124
 
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/host_call_attrs.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 720.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/host_call_attrs.rs"
 qualified = "classify_host_error_for"
 metric = "cyclomatic"
 value = 19.0
@@ -3718,12 +3448,6 @@ value = 11.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/runtime/host_call.rs"
-qualified = "HostCall::family"
-metric = "cyclomatic"
-value = 19.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/runtime/host_call.rs"
 qualified = "dispatch_host_call"
 metric = "abc"
 value = 50.695167422546305
@@ -3739,18 +3463,6 @@ path = "crates/api-custom-apps/src/functions/custom_apps_functions/runtime/host_
 qualified = "span_for"
 metric = "cyclomatic"
 value = 23.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/runtime/test_calls.rs"
-qualified = "loaded"
-metric = "cyclomatic"
-value = 21.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/runtime/test_calls.rs"
-qualified = "sample"
-metric = "cyclomatic"
-value = 21.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/sdk_testing_drift.rs"
@@ -3865,12 +3577,6 @@ path = "crates/api-custom-apps/src/publish/custom_apps_publish.rs"
 qualified = "upsert_app"
 metric = "abc"
 value = 53.68426212587819
-
-[[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish/inflate.rs"
-qualified = "inflate"
-metric = "abc"
-value = 52.952809179494906
 
 [[entry]]
 path = "crates/api-custom-apps/src/publish/custom_apps_publish_form.rs"
@@ -4084,12 +3790,6 @@ value = 6.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/lib.rs"
-qualified = "public_route_roles"
-metric = "abc"
-value = 48.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/lib.rs"
 qualified = "public_routes"
 metric = "abc"
 value = 99.0
@@ -4105,12 +3805,6 @@ path = "crates/api-custom-apps/src/admin/seed_apps.rs"
 qualified = "ensure_app"
 metric = "abc"
 value = 43.3358973600409
-
-[[entry]]
-path = "crates/api-custom-apps/src/admin/seed_apps.rs"
-qualified = "upsert_build"
-metric = "abc"
-value = 42.05948168962618
 
 [[entry]]
 path = "crates/api-custom-apps/src/admin/seed_fixture/history.rs"
@@ -4159,18 +3853,6 @@ path = "crates/api-custom-apps/src/serve/mod.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1413.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/serve/mod.rs"
-qualified = "serve_dispatch"
-metric = "abc"
-value = 44.24929377967517
-
-[[entry]]
-path = "crates/api-custom-apps/src/serve/mod.rs"
-qualified = "serve_dispatch"
-metric = "cyclomatic"
-value = 16.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/serve/sources.rs"
@@ -4261,12 +3943,6 @@ path = "crates/api-custom-apps/tests/integration/app_events_gate.rs"
 qualified = "ship"
 metric = "nargs"
 value = 7.0
-
-[[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_publish.rs"
-qualified = "a_stale_grant_is_granted_again_and_the_publish_retried::<anon@L1397>"
-metric = "abc"
-value = 41.23105625617661
 
 [[entry]]
 path = "crates/api-custom-apps/tests/integration/app_events_relay.rs"
@@ -4564,12 +4240,6 @@ value = 70.61161377563892
 
 [[entry]]
 path = "crates/api-documents/src/ask.rs"
-qualified = "ask"
-metric = "abc"
-value = 41.43669871020132
-
-[[entry]]
-path = "crates/api-documents/src/ask.rs"
 qualified = "retrieve_and_answer"
 metric = "nargs"
 value = 7.0
@@ -4681,12 +4351,6 @@ path = "crates/api-documents/tests/integration/documents.rs"
 qualified = "trashing_a_folder_keeps_its_documents_and_keeps_their_filing"
 metric = "abc"
 value = 43.69210454990696
-
-[[entry]]
-path = "crates/api-eval/src/builders/generator.rs"
-qualified = "run_generator"
-metric = "abc"
-value = 41.255302689472536
 
 [[entry]]
 path = "crates/api-eval/src/builders/generator.rs"
@@ -5133,42 +4797,6 @@ metric = "abc"
 value = 48.093658625644196
 
 [[entry]]
-path = "crates/identity/api/src/admin/users_admin.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1104.0
-
-[[entry]]
-path = "crates/identity/api/src/admin/users_admin.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1439.0
-
-[[entry]]
-path = "crates/identity/api/src/admin/users_admin.rs"
-qualified = "insert_membership"
-metric = "abc"
-value = 44.294469180700204
-
-[[entry]]
-path = "crates/identity/api/src/admin/users_admin.rs"
-qualified = "list_users"
-metric = "abc"
-value = 112.27644454648535
-
-[[entry]]
-path = "crates/identity/api/src/admin/users_admin.rs"
-qualified = "remove_from_org"
-metric = "abc"
-value = 65.55913361233506
-
-[[entry]]
-path = "crates/identity/api/src/admin/users_admin.rs"
-qualified = "update_role"
-metric = "abc"
-value = 71.49825172687791
-
-[[entry]]
 path = "crates/identity/api/src/lib.rs"
 qualified = "org_api_access_routes"
 metric = "abc"
@@ -5361,12 +4989,6 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/scan.rs"
-qualified = "run_scan"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
 path = "crates/api-metric-monitoring/src/metric_anomalies/status.rs"
 qualified = "apply_status_bulk"
 metric = "nargs"
@@ -5419,12 +5041,6 @@ path = "crates/api-notifications/src/delivery.rs"
 qualified = "deliver"
 metric = "abc"
 value = 41.2189276910499
-
-[[entry]]
-path = "crates/api-notifications/src/platform/subjects.rs"
-qualified = "load"
-metric = "abc"
-value = 42.2965719651132
 
 [[entry]]
 path = "crates/api-notifications/src/preferences.rs"
@@ -5541,12 +5157,6 @@ metric = "abc"
 value = 47.18050444834179
 
 [[entry]]
-path = "crates/api-observability/src/admin/fleet.rs"
-qualified = "fold_fleet::<anon@L397>"
-metric = "abc"
-value = 41.773197148410844
-
-[[entry]]
 path = "crates/api-observability/src/admin/storage_rollup.rs"
 qualified = "fleet_storage"
 metric = "abc"
@@ -5619,12 +5229,6 @@ metric = "abc"
 value = 53.23532661682466
 
 [[entry]]
-path = "crates/api-previews/src/admin/compiles/crud.rs"
-qualified = "list_compiles"
-metric = "abc"
-value = 59.89156868875618
-
-[[entry]]
 path = "crates/api-previews/src/admin/compiles/source.rs"
 qualified = "enqueue"
 metric = "nargs"
@@ -5661,12 +5265,6 @@ metric = "abc"
 value = 41.0
 
 [[entry]]
-path = "crates/api-previews/src/sample/executor.rs"
-qualified = "PreviewAirwaySampleExecutor::execute"
-metric = "abc"
-value = 41.80908992073375
-
-[[entry]]
 path = "crates/api-previews/src/sample/validate.rs"
 qualified = "validate"
 metric = "nargs"
@@ -5683,12 +5281,6 @@ path = "crates/api-previews/tests/integration/preview_sources.rs"
 qualified = "seed_app"
 metric = "abc"
 value = 47.042533945356304
-
-[[entry]]
-path = "crates/api-previews/tests/integration/previews_e2e/fixture.rs"
-qualified = "app"
-metric = "abc"
-value = 40.311288741492746
 
 [[entry]]
 path = "crates/api-semantic/src/preagg.rs"
@@ -5889,52 +5481,10 @@ metric = "abc"
 value = 52.1344415909483
 
 [[entry]]
-path = "crates/tenancy/api/src/admin/orgs.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 976.0
-
-[[entry]]
-path = "crates/tenancy/api/src/admin/orgs.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1240.0
-
-[[entry]]
-path = "crates/tenancy/api/src/admin/orgs.rs"
-qualified = "create_org"
-metric = "abc"
-value = 115.6676272774712
-
-[[entry]]
-path = "crates/tenancy/api/src/admin/orgs.rs"
-qualified = "list_orgs_meta"
-metric = "abc"
-value = 67.21606950722423
-
-[[entry]]
-path = "crates/tenancy/api/src/admin/orgs.rs"
-qualified = "rename_org"
-metric = "abc"
-value = 56.18718715152058
-
-[[entry]]
-path = "crates/tenancy/api/src/admin/orgs.rs"
-qualified = "transfer_ownership"
-metric = "abc"
-value = 62.20128616033595
-
-[[entry]]
 path = "crates/tenancy/api/src/admin/partners/detail.rs"
 qualified = "load_detail"
 metric = "abc"
 value = 90.1443287178955
-
-[[entry]]
-path = "crates/tenancy/api/src/admin/partners/grant.rs"
-qualified = "grant_partnership"
-metric = "abc"
-value = 144.69968901141425
 
 [[entry]]
 path = "crates/tenancy/api/src/admin/partners/membership.rs"
@@ -6189,12 +5739,6 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-threads/src/result_files.rs"
-qualified = "get_result_file"
-metric = "abc"
-value = 42.391036788453285
-
-[[entry]]
 path = "crates/api-threads/src/thread.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -6211,12 +5755,6 @@ path = "crates/api-threads/tests/integration/chat_org_standing.rs"
 qualified = "seed"
 metric = "abc"
 value = 53.08483775994799
-
-[[entry]]
-path = "crates/server/tests/integration/queued_chat_recovery.rs"
-qualified = "a_latency_pass_drives_a_queued_chat_to_a_terminal_event"
-metric = "abc"
-value = 40.570925550201586
 
 [[entry]]
 path = "crates/server/tests/integration/queued_chat_recovery.rs"
@@ -6259,12 +5797,6 @@ path = "crates/api-workspace-config/tests/integration/tenant_secrets.rs"
 qualified = "tenant_project_secret_routes_never_reach_a_staging_row"
 metric = "abc"
 value = 41.7612260356422
-
-[[entry]]
-path = "crates/api-workspace-config/tests/integration/tenant_secrets.rs"
-qualified = "world"
-metric = "abc"
-value = 43.289721643826724
 
 [[entry]]
 path = "crates/api-workspace-health/src/reconcile_runner.rs"
@@ -6337,18 +5869,6 @@ path = "crates/tenancy/api-workspaces/src/workspace_members.rs"
 qualified = "set_workspace_role_override"
 metric = "abc"
 value = 59.447455790807396
-
-[[entry]]
-path = "crates/tenancy/api-workspaces/src/workspaces/handlers.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 606.0
-
-[[entry]]
-path = "crates/tenancy/api-workspaces/src/workspaces/handlers.rs"
-qualified = "build_workspace_details_response"
-metric = "nargs"
-value = 7.0
 
 [[entry]]
 path = "crates/tenancy/api-workspaces/src/workspaces/handlers.rs"
@@ -6531,12 +6051,6 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/app-core/src/audit.rs"
-qualified = "search_events"
-metric = "abc"
-value = 41.38840417314975
-
-[[entry]]
 path = "crates/app-core/src/audit/anchor.rs"
 qualified = "anchor_once"
 metric = "abc"
@@ -6565,12 +6079,6 @@ path = "crates/host-dispatch/src/custom_app_env_request.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 731.0
-
-[[entry]]
-path = "crates/host-dispatch/src/custom_apps_host_dispatch.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 657.0
 
 [[entry]]
 path = "crates/app-core/src/emails/app_emailer.rs"
@@ -6609,12 +6117,6 @@ metric = "abc"
 value = 59.91660871578097
 
 [[entry]]
-path = "crates/host-dispatch/src/org_host_dispatch.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 612.0
-
-[[entry]]
 path = "crates/server/src/ide_proxy.rs"
 qualified = "relay"
 metric = "abc"
@@ -6625,12 +6127,6 @@ path = "crates/app-core/src/rate_limit.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 766.0
-
-[[entry]]
-path = "crates/app-core/src/session/token_session.rs"
-qualified = "token_session_response"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "crates/notifications/src/widgets/layout/audience.rs"
@@ -6964,12 +6460,6 @@ value = 16.0
 
 [[entry]]
 path = "crates/cameras/src/service/fleet.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 617.0
-
-[[entry]]
-path = "crates/cameras/src/service/fleet.rs"
 qualified = "bind_existing"
 metric = "abc"
 value = 59.48949487094339
@@ -6991,12 +6481,6 @@ path = "crates/cameras/src/service/fleet.rs"
 qualified = "remove_member"
 metric = "abc"
 value = 73.68174807915459
-
-[[entry]]
-path = "crates/cameras/src/service/ingest_buffer.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 694.0
 
 [[entry]]
 path = "crates/cameras/src/service/ingest_buffer.rs"
@@ -7413,18 +6897,6 @@ metric = "wmc"
 value = 71.0
 
 [[entry]]
-path = "crates/agentic/connector/src/local_duckdb_pool/checkout.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 911.0
-
-[[entry]]
-path = "crates/agentic/connector/src/local_duckdb_pool/checkout.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1241.0
-
-[[entry]]
 path = "crates/commands/src/docker.rs"
 qualified = "wait_for_postgres_ready"
 metric = "cognitive"
@@ -7551,12 +7023,6 @@ metric = "loc.ploc"
 value = 674.0
 
 [[entry]]
-path = "crates/api-workspace-config/src/loader.rs"
-qualified = "SchemaLoader::load_schema"
-metric = "abc"
-value = 41.737273509418415
-
-[[entry]]
 path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService"
 metric = "nom"
@@ -7585,12 +7051,6 @@ path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService::set_app_secret_in"
 metric = "nargs"
 value = 6.0
-
-[[entry]]
-path = "crates/exec-types/src/types.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 689.0
 
 [[entry]]
 path = "crates/exec-types/src/types.rs"
@@ -7627,18 +7087,6 @@ path = "crates/custom-apps/src/bundles/asset_manifest.rs"
 qualified = "push_entry"
 metric = "cyclomatic"
 value = 16.0
-
-[[entry]]
-path = "crates/custom-apps/src/core/auth.rs"
-qualified = "user_can_access_app"
-metric = "cognitive"
-value = 18.0
-
-[[entry]]
-path = "crates/custom-apps/src/core/auth.rs"
-qualified = "user_can_access_app"
-metric = "cyclomatic"
-value = 17.0
 
 [[entry]]
 path = "crates/custom-apps/src/bundles/build_store.rs"
@@ -7833,18 +7281,6 @@ metric = "abc"
 value = 69.86415389883427
 
 [[entry]]
-path = "crates/custom-apps/src/usage/usage_queue.rs"
-qualified = "write_batch"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
-path = "crates/custom-apps/src/usage/usage_queue.rs"
-qualified = "write_batch"
-metric = "cyclomatic"
-value = 19.0
-
-[[entry]]
 path = "crates/custom-apps/src/usage/usage_reads/activity.rs"
 qualified = "airhouse_event_occurrences"
 metric = "nargs"
@@ -8029,12 +7465,6 @@ path = "crates/infrastructure/semantic/src/lib.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1026.0
-
-[[entry]]
-path = "crates/infrastructure/semantic/src/lib.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1401.0
 
 [[entry]]
 path = "crates/infrastructure/semantic/src/lib.rs"
@@ -8775,12 +8205,6 @@ metric = "abc"
 value = 59.447455790807396
 
 [[entry]]
-path = "crates/api-data-plane/src/oltp/admin.rs"
-qualified = "list_tenants"
-metric = "abc"
-value = 50.06995106848019
-
-[[entry]]
 path = "crates/api-data-plane/src/oltp/erd.rs"
 qualified = "introspect"
 metric = "abc"
@@ -8901,12 +8325,6 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oltp/src/schema.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 606.0
-
-[[entry]]
 path = "crates/oltp/tests/integration/neon_live.rs"
 qualified = "a_writer_reads_and_writes_its_own_schema_over_verified_tls"
 metric = "abc"
@@ -8938,12 +8356,6 @@ value = 2174.0
 
 [[entry]]
 path = "crates/oxy-compile/src/compile.rs"
-qualified = "compile_content"
-metric = "cyclomatic"
-value = 16.0
-
-[[entry]]
-path = "crates/oxy-compile/src/compile.rs"
 qualified = "compile_files"
 metric = "cognitive"
 value = 21.0
@@ -8965,18 +8377,6 @@ path = "crates/oxy-compile/src/compile.rs"
 qualified = "lookup_idempotent_revision"
 metric = "nargs"
 value = 6.0
-
-[[entry]]
-path = "crates/oxy-compile/src/compile.rs"
-qualified = "row_dedupe_key"
-metric = "cyclomatic"
-value = 16.0
-
-[[entry]]
-path = "crates/oxy-compile/src/manifest.rs"
-qualified = "kind_label"
-metric = "cyclomatic"
-value = 16.0
 
 [[entry]]
 path = "crates/oxy-compile/src/writer.rs"
@@ -9013,12 +8413,6 @@ path = "crates/oxy-compile/src/writer.rs"
 qualified = "write_compiled_rows"
 metric = "abc"
 value = 206.97825972792407
-
-[[entry]]
-path = "crates/oxy-compile/src/writer.rs"
-qualified = "write_compiled_rows"
-metric = "cognitive"
-value = 18.0
 
 [[entry]]
 path = "crates/oxy-compile/src/writer.rs"
@@ -9103,12 +8497,6 @@ path = "crates/preagg/src/rebuild.rs"
 qualified = "rebuild_rollup"
 metric = "nargs"
 value = 7.0
-
-[[entry]]
-path = "crates/preagg/src/retract.rs"
-qualified = "retract_rollup"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "crates/previews/src/registry/mod.rs"
@@ -9239,12 +8627,6 @@ value = 897.0
 [[entry]]
 path = "crates/semantic/src/parser.rs"
 qualified = "SemanticLayerParser"
-metric = "nom"
-value = 31.0
-
-[[entry]]
-path = "crates/semantic/src/parser.rs"
-qualified = "SemanticLayerParser"
 metric = "wmc"
 value = 112.0
 
@@ -9259,24 +8641,6 @@ path = "crates/semantic/src/parser.rs"
 qualified = "SemanticLayerParser::assemble"
 metric = "cyclomatic"
 value = 19.0
-
-[[entry]]
-path = "crates/semantic/src/parser.rs"
-qualified = "SemanticLayerParser::parse"
-metric = "abc"
-value = 40.43513323831146
-
-[[entry]]
-path = "crates/semantic/src/parser.rs"
-qualified = "SemanticLayerParser::parse"
-metric = "cognitive"
-value = 26.0
-
-[[entry]]
-path = "crates/semantic/src/parser.rs"
-qualified = "SemanticLayerParser::parse"
-metric = "cyclomatic"
-value = 17.0
 
 [[entry]]
 path = "crates/semantic/src/parser.rs"
@@ -9411,28 +8775,10 @@ metric = "abc"
 value = 40.162171256046406
 
 [[entry]]
-path = "crates/server-authz/src/role_guards.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 714.0
-
-[[entry]]
 path = "crates/server/src/cli/commands/compile.rs"
 qualified = "run_compile"
 metric = "abc"
 value = 40.36087214122113
-
-[[entry]]
-path = "crates/server/src/commands/serve.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 882.0
-
-[[entry]]
-path = "crates/server/src/commands/serve.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1302.0
 
 [[entry]]
 path = "crates/server/src/commands/serve.rs"
@@ -9474,12 +8820,6 @@ value = 95.60334722173695
 path = "crates/commands/src/serve.rs"
 qualified = "start_server_and_web_app"
 metric = "cognitive"
-value = 24.0
-
-[[entry]]
-path = "crates/commands/src/serve.rs"
-qualified = "start_server_and_web_app"
-metric = "cyclomatic"
 value = 24.0
 
 [[entry]]
@@ -9681,12 +9021,6 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/server/src/router/mod.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 621.0
-
-[[entry]]
 path = "crates/server/src/router/protected.rs"
 qualified = "build_protected_routes"
 metric = "nargs"
@@ -9724,12 +9058,6 @@ value = 101.83319694480774
 
 [[entry]]
 path = "crates/server/src/served_router_tests.rs"
-qualified = "the_admin_seam_mounts_the_billing_queue_behind_the_owner_guard"
-metric = "abc"
-value = 82.09141246196218
-
-[[entry]]
-path = "crates/server/src/served_router_tests.rs"
 qualified = "the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers"
 metric = "abc"
 value = 187.39530410338463
@@ -9751,12 +9079,6 @@ path = "crates/server/src/served_router_tests.rs"
 qualified = "the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers"
 metric = "abc"
 value = 156.4288975860918
-
-[[entry]]
-path = "crates/server/src/served_router_tests.rs"
-qualified = "the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers"
-metric = "cognitive"
-value = 19.0
 
 [[entry]]
 path = "crates/server/src/served_router_tests.rs"
@@ -9841,12 +9163,6 @@ path = "crates/server/tests/integration/token_auth/trusted_access.rs"
 qualified = "a_matching_run_gets_a_scoped_fifteen_minute_token"
 metric = "abc"
 value = 40.620192023179804
-
-[[entry]]
-path = "crates/shared/src/errors.rs"
-qualified = "OxyError"
-metric = "wmc"
-value = 69.0
 
 [[entry]]
 path = "crates/shared/src/errors.rs"
@@ -9999,12 +9315,6 @@ metric = "abc"
 value = 42.21374183841087
 
 [[entry]]
-path = "crates/workspace-health/src/eval_pass.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 814.0
-
-[[entry]]
 path = "crates/workspace-health/src/history.rs"
 qualified = "record"
 metric = "nargs"
@@ -10083,12 +9393,6 @@ metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/driver_ctx/worker_ctx.rs"
-qualified = "worker_project_ctx"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
 path = "crates/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -10163,12 +9467,6 @@ value = 40.47221268969612
 [[entry]]
 path = "crates/workspace-runtime/src/project_ctx.rs"
 qualified = "resolve_model_impl"
-metric = "abc"
-value = 40.24922359499622
-
-[[entry]]
-path = "crates/workspace-runtime/src/project_ctx.rs"
-qualified = "resolve_model_impl"
 metric = "cognitive"
 value = 22.0
 
@@ -10177,30 +9475,6 @@ path = "crates/workspace-runtime/src/project_ctx.rs"
 qualified = "resolve_model_impl"
 metric = "cyclomatic"
 value = 18.0
-
-[[entry]]
-path = "crates/workspace-runtime/src/project_ctx/project_context.rs"
-qualified = "OxyProjectContext"
-metric = "nom"
-value = 32.0
-
-[[entry]]
-path = "crates/workspace-runtime/src/project_ctx/workspace_context.rs"
-qualified = "OxyProjectContext"
-metric = "nom"
-value = 35.0
-
-[[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 810.0
-
-[[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1294.0
 
 [[entry]]
 path = "crates/workspace-runtime/src/request/workspace_context.rs"
@@ -10217,26 +9491,8 @@ value = 64.41273166075166
 [[entry]]
 path = "crates/workspace-runtime/src/request/workspace_context.rs"
 qualified = "try_attach_workspace_manager"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
-qualified = "try_attach_workspace_manager"
-metric = "cyclomatic"
-value = 19.0
-
-[[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
-qualified = "try_attach_workspace_manager"
 metric = "nargs"
 value = 10.0
-
-[[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
-qualified = "workspace_middleware"
-metric = "abc"
-value = 40.8656334834051
 
 [[entry]]
 path = "crates/workspace-runtime/src/request/workspace_context.rs"
@@ -10345,12 +9601,6 @@ path = "crates/workspace-runtime/tests/integration/authz_loader_differential.rs"
 qualified = "loader_separates_managed_orgs_from_the_develop_apps_data_plane"
 metric = "abc"
 value = 41.60528812542944
-
-[[entry]]
-path = "crates/workspace-runtime/tests/integration/compile_first.rs"
-qualified = "an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_files"
-metric = "abc"
-value = 46.33573135281238
 
 [[entry]]
 path = "crates/workspace-runtime/tests/integration/compile_push.rs"
@@ -11278,12 +10528,6 @@ value = 17.0
 
 [[entry]]
 path = "sdk/cli/src/bootstrap/read.ts"
-qualified = "billingReading"
-metric = "cyclomatic"
-value = 21.0
-
-[[entry]]
-path = "sdk/cli/src/bootstrap/read.ts"
 qualified = "readAll"
 metric = "abc"
 value = 48.010415536631214
@@ -11497,12 +10741,6 @@ path = "sdk/cli/src/commands/checks.test.ts"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 955.0
-
-[[entry]]
-path = "sdk/cli/src/commands/checks.ts"
-qualified = "runChecksCore"
-metric = "cognitive"
-value = 23.0
 
 [[entry]]
 path = "sdk/cli/src/commands/checks.ts"
@@ -11979,30 +11217,6 @@ metric = "abc"
 value = 702.0
 
 [[entry]]
-path = "sdk/cli/src/main.ts"
-qualified = "buildProgram::<anon@L344>"
-metric = "cognitive"
-value = 29.0
-
-[[entry]]
-path = "sdk/cli/src/main.ts"
-qualified = "buildProgram::<anon@L344>"
-metric = "cyclomatic"
-value = 20.0
-
-[[entry]]
-path = "sdk/cli/src/main.ts"
-qualified = "buildProgram::<anon@L885>"
-metric = "cognitive"
-value = 38.0
-
-[[entry]]
-path = "sdk/cli/src/main.ts"
-qualified = "buildProgram::<anon@L885>"
-metric = "cyclomatic"
-value = 27.0
-
-[[entry]]
 path = "sdk/cli/src/publish/event-schemas.ts"
 qualified = "embedEventSchemasIntoBundle"
 metric = "cognitive"
@@ -12388,12 +11602,6 @@ value = 16.0
 
 [[entry]]
 path = "sdk/typescript/src/custom-app/manifest-validate.ts"
-qualified = "eventsRule::<anon@L232>"
-metric = "cognitive"
-value = 20.0
-
-[[entry]]
-path = "sdk/typescript/src/custom-app/manifest-validate.ts"
 qualified = "walk"
 metric = "abc"
 value = 45.803929962395145
@@ -12688,18 +11896,6 @@ value = 21.0
 
 [[entry]]
 path = "sdk/typescript/src/testing/context.ts"
-qualified = "createTestContext::frontlineApi::create::<anon@L1004>"
-metric = "cognitive"
-value = 20.0
-
-[[entry]]
-path = "sdk/typescript/src/testing/context.ts"
-qualified = "createTestContext::notify::<anon@L822>"
-metric = "cognitive"
-value = 24.0
-
-[[entry]]
-path = "sdk/typescript/src/testing/context.ts"
 qualified = "createTestContext::op"
 metric = "cognitive"
 value = 24.0
@@ -12715,12 +11911,6 @@ path = "sdk/typescript/src/testing/context.ts"
 qualified = "createTestContext::runTx"
 metric = "cognitive"
 value = 21.0
-
-[[entry]]
-path = "sdk/typescript/src/testing/context.ts"
-qualified = "createTestContext::sourceUploadsApi::report::<anon@L1058>"
-metric = "cognitive"
-value = 26.0
 
 [[entry]]
 path = "sdk/typescript/src/testing/fetch-rules.ts"
@@ -12823,12 +12013,6 @@ path = "sdk/typescript/src/testing/stores.ts"
 qualified = "TableStore"
 metric = "wmc"
 value = 85.0
-
-[[entry]]
-path = "sdk/typescript/src/testing/themeGuard.ts"
-qualified = "scan"
-metric = "cognitive"
-value = 20.0
 
 [[entry]]
 path = "sdk/typescript/src/testing/zoo.ts"
@@ -13313,12 +12497,6 @@ value = 21.0
 [[entry]]
 path = "web-app/src/components/Markdown/components/Chart/index.tsx"
 qualified = "Chart"
-metric = "cyclomatic"
-value = 22.0
-
-[[entry]]
-path = "web-app/src/components/OrgGuard.tsx"
-qualified = "OrgGuard"
 metric = "cyclomatic"
 value = 22.0
 
@@ -14199,12 +13377,6 @@ metric = "cyclomatic"
 value = 23.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminAirhouse/components/AirhouseFleetRowDetail.tsx"
-qualified = "AirhouseFleetRowDetail"
-metric = "abc"
-value = 40.33608806019741
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminAirway/PolicyPreview/components/PreviewResults.tsx"
 qualified = "PreviewResults"
 metric = "abc"
@@ -14223,12 +13395,6 @@ metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminAppAdmins/index.tsx"
-qualified = "AdminAppAdmins::<anon@L126>::<anon@L142>"
-metric = "cognitive"
-value = 20.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminAudit/components/AuditRow.tsx"
 qualified = "AuditRow"
 metric = "abc"
@@ -14239,12 +13405,6 @@ path = "web-app/src/pages/admin/AdminAudit/components/AuditRow.tsx"
 qualified = "AuditRow"
 metric = "cyclomatic"
 value = 21.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminAudit/index.tsx"
-qualified = "AdminAudit"
-metric = "abc"
-value = 50.299105359837164
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminCompiles/components/BulkActionBar.tsx"
@@ -14273,20 +13433,8 @@ value = 52.38320341483518
 [[entry]]
 path = "web-app/src/pages/admin/AdminCompiles/components/WorkspaceRow.tsx"
 qualified = "WorkspaceRow"
-metric = "abc"
-value = 54.78138369920935
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCompiles/components/WorkspaceRow.tsx"
-qualified = "WorkspaceRow"
 metric = "cognitive"
 value = 23.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCompiles/index.tsx"
-qualified = "AdminCompilesPage"
-metric = "abc"
-value = 48.7134478352744
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminCustomApps/AppDossierWindow.tsx"
@@ -14305,12 +13453,6 @@ path = "web-app/src/pages/admin/AdminCustomApps/components/AppConsole/AppMap/app
 qualified = "placementOf"
 metric = "cyclomatic"
 value = 22.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminCustomApps/components/AppConsole/AppStoragePanel.tsx"
-qualified = "AppStoragePanel::<anon@L33>"
-metric = "cognitive"
-value = 16.0
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminCustomApps/components/AppConsole/Checks/CheckRow.tsx"
@@ -14613,18 +13755,6 @@ metric = "abc"
 value = 40.43513323831146
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminExplorer/index.tsx"
-qualified = "AdminExplorer"
-metric = "abc"
-value = 45.81484475582123
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminFeatureFlags/RulesDialog.tsx"
-qualified = "RulesDialog"
-metric = "abc"
-value = 49.72926703662542
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminHome/findings.ts"
 qualified = "tenantsReport"
 metric = "cyclomatic"
@@ -14641,12 +13771,6 @@ path = "web-app/src/pages/admin/AdminInternalJobs/components/JobsConsole/JobRow.
 qualified = "JobRow"
 metric = "cognitive"
 value = 17.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminInternalJobs/components/JobsConsole/index.tsx"
-qualified = "JobsConsole"
-metric = "abc"
-value = 43.3358973600409
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminInternalJobs/components/JobsConsole/index.tsx"
@@ -14679,12 +13803,6 @@ metric = "abc"
 value = 49.09175083453431
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminObservability/components/CostUsageMap.tsx"
-qualified = "CostUsageMap::<anon@L223>"
-metric = "cognitive"
-value = 23.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminObservability/components/OrgStanding.tsx"
 qualified = "OrgStanding"
 metric = "cognitive"
@@ -14695,12 +13813,6 @@ path = "web-app/src/pages/admin/AdminObservability/components/PerformancePanel.t
 qualified = "PerformancePanel"
 metric = "abc"
 value = 50.941142507800116
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminObservability/index.tsx"
-qualified = "OrgConsole"
-metric = "abc"
-value = 42.8485705712571
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminObservability/weekly/components/UsageByOrganization.tsx"
@@ -14727,12 +13839,6 @@ metric = "cognitive"
 value = 25.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminOrgs/AdminOrgDetail/components/OrgOverviewTab.tsx"
-qualified = "OrgOverviewTab"
-metric = "cyclomatic"
-value = 16.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminTenantsCockpit/components/GrantPartnershipDialog.tsx"
 qualified = "GrantPartnershipDialog::submit"
 metric = "cognitive"
@@ -14753,12 +13859,6 @@ value = 63.60031446463138
 [[entry]]
 path = "web-app/src/pages/admin/AdminTokens/index.tsx"
 qualified = "AdminTokens"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminTokens/index.tsx"
-qualified = "AdminTokens"
 metric = "cyclomatic"
 value = 23.0
 
@@ -14773,12 +13873,6 @@ path = "web-app/src/pages/admin/AdminWorkspaceHealth/groupByCause.ts"
 qualified = "groupByCause"
 metric = "cognitive"
 value = 21.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminWorkspaces/index.tsx"
-qualified = "AdminWorkspaces"
-metric = "abc"
-value = 49.21381919745713
 
 [[entry]]
 path = "web-app/src/pages/admin/components/AdminDetailTabs.tsx"
@@ -14809,12 +13903,6 @@ path = "web-app/src/pages/admin/components/AdminTrendBars.tsx"
 qualified = "AdminTrendBars::<anon@L70>"
 metric = "cognitive"
 value = 19.0
-
-[[entry]]
-path = "web-app/src/pages/admin/components/OltpSchemaStrip.tsx"
-qualified = "OltpSchemaStrip::<anon@L48>"
-metric = "cognitive"
-value = 20.0
 
 [[entry]]
 path = "web-app/src/pages/admin/components/OltpTenantPanel/components/OltpIdentityBar.tsx"
@@ -15063,12 +14151,6 @@ metric = "cyclomatic"
 value = 27.0
 
 [[entry]]
-path = "web-app/src/pages/ide/Experiments/ExperimentDetail/components/DefinitionView/index.tsx"
-qualified = "DefinitionView"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
 path = "web-app/src/pages/ide/Experiments/ExperimentDetail/components/OperationsView/OperationsView.test.tsx"
 qualified = "<anon@L119>::<anon@L120>"
 metric = "abc"
@@ -15079,12 +14161,6 @@ path = "web-app/src/pages/ide/Experiments/ExperimentDetail/components/Operations
 qualified = "<file>"
 metric = "loc.ploc"
 value = 608.0
-
-[[entry]]
-path = "web-app/src/pages/ide/Experiments/ExperimentDetail/components/OperationsView/components/AbortDialog/index.tsx"
-qualified = "AbortDialog"
-metric = "abc"
-value = 40.26164427839479
 
 [[entry]]
 path = "web-app/src/pages/ide/Experiments/ExperimentDetail/components/OperationsView/components/RunSummary.tsx"
@@ -15225,12 +14301,6 @@ metric = "abc"
 value = 78.54934754662193
 
 [[entry]]
-path = "web-app/src/pages/ide/Experiments/components/DesignDialog/components/OutcomeSection.tsx"
-qualified = "OutcomeSection"
-metric = "abc"
-value = 47.05316142407437
-
-[[entry]]
 path = "web-app/src/pages/ide/Experiments/components/DesignDialog/components/OwnerField.tsx"
 qualified = "ownerMatch"
 metric = "cognitive"
@@ -15259,18 +14329,6 @@ path = "web-app/src/pages/ide/Experiments/components/DesignDialog/toConfig.ts"
 qualified = "schedule"
 metric = "cognitive"
 value = 20.0
-
-[[entry]]
-path = "web-app/src/pages/ide/Experiments/components/DesignDialog/toConfig.ts"
-qualified = "toConfig"
-metric = "cognitive"
-value = 18.0
-
-[[entry]]
-path = "web-app/src/pages/ide/Experiments/components/DesignDialog/toConfig.ts"
-qualified = "toConfig"
-metric = "cyclomatic"
-value = 16.0
 
 [[entry]]
 path = "web-app/src/pages/ide/Header/components/WorkspaceSwitcher.tsx"
@@ -15453,24 +14511,6 @@ metric = "abc"
 value = 45.81484475582123
 
 [[entry]]
-path = "web-app/src/pages/ide/Sidebar/index.tsx"
-qualified = "Sidebar"
-metric = "abc"
-value = 63.773035054010094
-
-[[entry]]
-path = "web-app/src/pages/ide/Sidebar/index.tsx"
-qualified = "Sidebar"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
-path = "web-app/src/pages/ide/Sidebar/index.tsx"
-qualified = "getViewModeFromPath"
-metric = "cognitive"
-value = 18.0
-
-[[entry]]
 path = "web-app/src/pages/ide/WorldModel/components/SampleBrowserPopover.tsx"
 qualified = "SampleBrowserPopover"
 metric = "abc"
@@ -15493,12 +14533,6 @@ path = "web-app/src/pages/ide/WorldModel/components/WorldModelDetailPanel.tsx"
 qualified = "ComputedMeasureRow"
 metric = "abc"
 value = 46.93612681080534
-
-[[entry]]
-path = "web-app/src/pages/ide/WorldModel/components/WorldModelDetailPanel.tsx"
-qualified = "ComputedMeasureRow"
-metric = "cognitive"
-value = 16.0
 
 [[entry]]
 path = "web-app/src/pages/ide/WorldModel/components/WorldModelDetailPanel.tsx"
@@ -15711,27 +14745,9 @@ metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "web-app/src/pages/ide/coordinator/Jobs/index.tsx"
-qualified = "JobsPage::<anon@L34>::<anon@L36>"
-metric = "cognitive"
-value = 30.0
-
-[[entry]]
 path = "web-app/src/pages/ide/coordinator/Overview/components/AnomalyFeed.tsx"
 qualified = "AnomalyFeed::<anon@L52>"
 metric = "cognitive"
-value = 19.0
-
-[[entry]]
-path = "web-app/src/pages/ide/coordinator/Overview/useOverviewModel.ts"
-qualified = "useOverviewModel::<anon@L68>"
-metric = "cognitive"
-value = 35.0
-
-[[entry]]
-path = "web-app/src/pages/ide/coordinator/Overview/useOverviewModel.ts"
-qualified = "useOverviewModel::<anon@L68>"
-metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
@@ -16081,12 +15097,6 @@ path = "web-app/src/pages/ide/edge/DetectionsPage.tsx"
 qualified = "DetectionsPage::<anon@L151>::<anon@L152>"
 metric = "cognitive"
 value = 20.0
-
-[[entry]]
-path = "web-app/src/pages/ide/edge/EdgeBoxDetailPage/components/BudgetPanel.tsx"
-qualified = "BudgetPanel"
-metric = "abc"
-value = 40.024992192379
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/EdgeBoxDetailPage/components/BudgetPanel.tsx"
