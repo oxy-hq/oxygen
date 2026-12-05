@@ -37,8 +37,9 @@ use oxy_custom_apps::events::catalog::EventCatalog;
 use oxy_custom_apps::events::marks;
 use oxy_custom_apps::events::{event_id, jsonb_text_len, qualified_type};
 use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
-use oxy_oltp::events::{self as outbox, OutboxRow, OutboxTarget};
+use oxy_oltp::events::{self as outbox, OutboxRow};
 use oxy_oltp::resolver::resolve_writer_connection_for_org;
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait,
     QueryFilter, Statement,

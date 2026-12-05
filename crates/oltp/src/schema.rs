@@ -243,7 +243,7 @@ pub fn with_search_path(dsn: &str, writer: &WriterRef) -> String {
 
 /// `dsn` with `schema` as its one `search_path` entry. `schema` is a name
 /// this crate derived and validated — a writer's schema, or a sandbox's
-/// (`crate::sandbox_schema::SandboxSchema`) — never caller text.
+/// (`oxy_shared::oltp_writer::SandboxSchema`) — never caller text.
 pub(crate) fn with_search_path_to(dsn: &str, schema: &str) -> String {
     let sep = if dsn.contains('?') { '&' } else { '?' };
     // `=` must be percent-encoded inside a URI query parameter.

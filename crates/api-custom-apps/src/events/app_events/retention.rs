@@ -56,7 +56,8 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use entity::{app_builds, app_event_schemas, app_events};
 use oxy_custom_apps::events::catalog::EventCatalog;
-use oxy_oltp::events::{self as outbox, OutboxKey, OutboxTarget};
+use oxy_oltp::events::{self as outbox, OutboxKey};
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, Statement, TransactionTrait,

@@ -7,7 +7,8 @@ use agentic_core::delegation::{TaskOutcome, TaskSpec};
 use entity::app_event_delivery_attempts as attempts;
 use entity::{app_environments, app_event_deliveries as deliveries};
 use oxy_custom_apps::event_store::retire::retire_environment_events;
-use oxy_oltp::events::{self as outbox, OutboxKey, OutboxTarget};
+use oxy_oltp::events::{self as outbox, OutboxKey};
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait, QueryFilter, QueryOrder, Statement,
 };

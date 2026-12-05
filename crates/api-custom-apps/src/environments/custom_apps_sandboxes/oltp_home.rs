@@ -12,11 +12,12 @@ use std::time::Duration;
 
 use entity::app_environments;
 use oxy_oltp::OltpBranch;
-use oxy_oltp::branches::BranchCut;
 use oxy_oltp::entity::branches::BranchStatus;
+use oxy_oltp::sandbox_schema::exists_on_branch;
 use oxy_oltp::sandbox_schema::seed::{SeedCaps, SeedReport};
-use oxy_oltp::sandbox_schema::{SandboxSchema, exists_on_branch};
 use oxy_oltp::schema::WriterRef;
+use oxy_shared::oltp_writer::BranchCut;
+use oxy_shared::oltp_writer::SandboxSchema;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -124,7 +125,7 @@ async fn active_cut(db: &DatabaseConnection, org_id: Uuid) -> Result<Option<Bran
         .map_err(|e| format!("read the org's staging branch: {e}"))?;
     Ok(branch
         .filter(|row| row.status == BranchStatus::Active)
-        .map(|row| BranchCut::of(&row)))
+        .map(|row| oxy_oltp::branches::cut_of(&row)))
 }
 
 /// Mark the row `seeding`, create and seed the schema, and mark the row

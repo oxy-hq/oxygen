@@ -519,12 +519,12 @@ fn staging_oltp_on_a_branch_touches_a_different_database_than_production() {
 #[test]
 fn a_sandboxs_oltp_touches_its_own_schema_and_no_other_environments() {
     use super::{SandboxHome, SandboxUnready};
-    use oxy_oltp::sandbox_schema::SandboxSchema;
-    let cut = oxy_oltp::branches::BranchCut {
+    use oxy_shared::oltp_writer::SandboxSchema;
+    let cut = oxy_shared::oltp_writer::BranchCut {
         row_id: uuid::Uuid::from_u128(1),
         provider_branch_id: "br-staging".into(),
         cut_at: chrono::Utc::now().into(),
-        scope: oxy_oltp::branches::CutScope::OrgBranch,
+        scope: oxy_shared::oltp_writer::CutScope::OrgBranch,
     };
     let writer = oxy_oltp::WriterRef::app("store").expect("a writer");
     let on = |handle: &str| {

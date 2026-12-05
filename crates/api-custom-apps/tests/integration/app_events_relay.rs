@@ -38,9 +38,10 @@ use oxy_custom_apps::events::provenance::{Provenance, sign_hex};
 use oxy_custom_apps::events::{OxyEvent, event_id, jsonb_text_len, qualified_type};
 use oxy_oltp::WriterRef;
 use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
-use oxy_oltp::events::{self as outbox, OutboxTarget, PUBLISH_SQL};
+use oxy_oltp::events::{self as outbox, PUBLISH_SQL};
 use oxy_oltp::resolver::{WriterConnection, resolve_writer_connection_for_org};
 use oxy_oltp::schema::app_writer_name;
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait,

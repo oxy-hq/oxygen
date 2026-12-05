@@ -231,7 +231,7 @@ pub(super) struct Destination<'a> {
     pub session_setup: Option<&'a str>,
     /// For a branch, the cut `conn` reaches: each file is recorded only while
     /// the branch is still that cut (`oxy_oltp::branches::still_current`).
-    pub cut: Option<&'a oxy_oltp::branches::BranchCut>,
+    pub cut: Option<&'a oxy_shared::oltp_writer::BranchCut>,
     /// Production's signer for the change stream, when the build's changes
     /// are captured; `None` everywhere else.
     pub signing: Option<ChangeSigning<'a>>,
@@ -410,7 +410,7 @@ struct Recorder<'a> {
     app_id: Uuid,
     build_pk: Uuid,
     target: &'a MigrationTarget,
-    cut: Option<&'a oxy_oltp::branches::BranchCut>,
+    cut: Option<&'a oxy_shared::oltp_writer::BranchCut>,
 }
 
 impl Recorder<'_> {
@@ -435,7 +435,7 @@ impl Recorder<'_> {
     /// new one forever, so it is not recorded and the apply stops.
     async fn applied_on_branch(
         &self,
-        cut: &oxy_oltp::branches::BranchCut,
+        cut: &oxy_shared::oltp_writer::BranchCut,
         m: &DeclaredMigration,
     ) -> Result<(), MigrationError> {
         let not_recorded = |e: sea_orm::DbErr| ledger_write_failed(m, e);

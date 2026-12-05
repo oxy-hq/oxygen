@@ -4,11 +4,23 @@
 //! event outbox row. Pure, so a domain names an app's writer, keys its ledger and
 //! signs an outbox row without the store client (`oxy-oltp`), which re-exports
 //! all of it at its old paths.
+//!
+//! Since custom-apps split B2 prep it also holds what a domain needs to say
+//! where an environment's OLTP lives, again without the store client: a branch
+//! cut ([`BranchCut`], [`CutScope`]), a sandbox's schema name on the staging
+//! branch ([`SandboxSchema`]) and which store's outbox to read
+//! ([`OutboxTarget`]). These are imported from here, not through `oxy-oltp`.
 
 use std::fmt;
 
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
+
+mod branch_cut;
+pub mod sandbox_schema;
+
+pub use self::branch_cut::{BranchCut, CutScope};
+pub use self::sandbox_schema::{SandboxNameError, SandboxSchema};
 
 /// Postgres identifiers are capped at 63 bytes. Role names are the longest
 /// derived form (`<prefix>_<name>_rw`), so the raw name is bounded well below.
@@ -219,6 +231,22 @@ pub const LEDGER_PRODUCTION: &str = "production";
 /// production's (`provisioner::branch_ledger`); a delete clears them.
 pub fn ledger_target(provider_branch_id: &str) -> String {
     format!("branch:{provider_branch_id}")
+}
+
+/// Which store's outbox to read: each environment's events wait in that
+/// environment's OLTP store.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum OutboxTarget {
+    /// The org's production tenant database.
+    Production,
+    /// The OLTP branch hosting the named non-production environment's events:
+    /// the org's staging branch, for staging and for every sandbox on a
+    /// schema there (`oxy_oltp::events::branch`).
+    Branch(String),
+    /// The OLTP branch of its own that app `app_id`'s sandbox `environment`
+    /// runs `ctx.oltp` on (its planes' `oltp` is `branch` or `empty`): that
+    /// sandbox's events, and no one else's (`oxy_oltp::events::env_branch`).
+    EnvBranch { app_id: Uuid, environment: String },
 }
 
 /// One outbox row's key: a writer's ids are its own, so a row is named by

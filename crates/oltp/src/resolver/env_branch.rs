@@ -14,13 +14,13 @@ use uuid::Uuid;
 
 use super::branch::{BranchOwner, BranchWriter, guard};
 use super::{ResolveError, WriterConnection, open, split_host_port};
-use crate::branches::BranchCut;
 use crate::entity::env_branches::{self, EnvBranchStatus};
 use crate::entity::roles::{self as oltp_roles, Entity as OltpRoles};
 use crate::entity::tenants::{self as oltp_tenants, TenantStatus};
 use crate::env_branches::EnvBranchKey;
 use crate::provisioner::BranchSite;
 use crate::schema::{self, GrantLevel, WriterRef};
+use oxy_shared::oltp_writer::BranchCut;
 
 /// Which branch states a caller is served in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,7 +210,7 @@ fn servable(
     }
     // A row with a serving status but no cut (the provider has not answered)
     // is not ready — never production.
-    match (BranchSite::of_env(row), BranchCut::of_env(row)) {
+    match (BranchSite::of_env(row), crate::branches::cut_of_env(row)) {
         (Some(site), Some(cut)) => Ok((site, cut)),
         _ => Err(not_ready()),
     }
@@ -302,7 +302,7 @@ mod tests {
             .unwrap()
             .fixed_offset();
         let row = recorded_on(a);
-        let cut = |row: &env_branches::Model| BranchCut::of_env(row).expect("a cut");
+        let cut = |row: &env_branches::Model| crate::branches::cut_of_env(row).expect("a cut");
         assert_eq!(
             version_on_cut(&row, &cut(&row)),
             crate::platform::PLATFORM_SCHEMA_VERSION

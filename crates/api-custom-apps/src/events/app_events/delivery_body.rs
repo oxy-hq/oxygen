@@ -7,7 +7,8 @@
 use entity::app_events;
 use oxy_custom_apps::event_store::deliveries::{self, DeliveryStart, Opened};
 use oxy_custom_apps::event_store::envelope::BodyError;
-use oxy_oltp::events::{EventsError, OutboxTarget, read_body};
+use oxy_oltp::events::{EventsError, read_body};
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
 use uuid::Uuid;

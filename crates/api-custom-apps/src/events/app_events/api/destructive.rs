@@ -12,7 +12,8 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use oxy_oltp::events::{OutboxKey, OutboxTarget, delete_bodies};
+use oxy_oltp::events::{OutboxKey, delete_bodies};
+use oxy_shared::oltp_writer::OutboxTarget;
 use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,

@@ -12,7 +12,8 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_event_deliveries as deliveries, app_events};
-use oxy_oltp::events::{EventsError, OutboxKey, OutboxTarget, existing_bodies};
+use oxy_oltp::events::{EventsError, OutboxKey, existing_bodies};
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryResult, Statement, TransactionTrait,

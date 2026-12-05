@@ -38,7 +38,8 @@ use oxy_api_custom_apps::custom_apps_sandboxes::oltp_task::{
 };
 use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_oltp::OltpBranch::Staging;
-use oxy_oltp::sandbox_schema::{SandboxSchema, exists_on_branch};
+use oxy_oltp::sandbox_schema::exists_on_branch;
+use oxy_shared::oltp_writer::SandboxSchema;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

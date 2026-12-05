@@ -51,7 +51,7 @@ pub struct BranchWriter {
     /// The cut the connection reaches. Its provider id is what the branch's
     /// migration ledger is keyed by (`crate::branches::ledger_target`); the
     /// whole cut is what a recorder re-checks (`crate::branches::still_current`).
-    pub cut: crate::branches::BranchCut,
+    pub cut: oxy_shared::oltp_writer::BranchCut,
 }
 
 /// [`resolve_branch_writer_connection_for_org`], plus the branch's provider
@@ -116,7 +116,7 @@ pub(crate) async fn resolve_branch_writer_in_schema(
             dsn: schema::with_search_path_to(&base, schema),
             verify_tls: crate::provisioner::verify_tls_for(&tenant.provider),
         },
-        cut: crate::branches::BranchCut::of(&row),
+        cut: crate::branches::cut_of(&row),
     }))
 }
 
@@ -157,7 +157,7 @@ pub(crate) struct BranchOwner {
     pub dsn: String,
     pub owner_role: String,
     pub tenant: oltp_tenants::Model,
-    pub cut: crate::branches::BranchCut,
+    pub cut: oxy_shared::oltp_writer::BranchCut,
     /// The platform-schema version the branch's row records it carrying.
     pub platform_schema_version: i32,
 }
@@ -203,7 +203,7 @@ pub(crate) async fn resolve_branch_owner(
             &password,
         ),
         owner_role: row.owner_role.clone(),
-        cut: crate::branches::BranchCut::of(&row),
+        cut: crate::branches::cut_of(&row),
         platform_schema_version: row.platform_schema_version,
         tenant,
     }))

@@ -28,7 +28,7 @@ use std::collections::HashMap;
 
 use entity::{app_environments, apps};
 use oxy_custom_apps::planes::{OltpMode, planes_from_row};
-use oxy_oltp::events::OutboxTarget;
+use oxy_shared::oltp_writer::OutboxTarget;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr, EntityTrait};
 use uuid::Uuid;

@@ -10,6 +10,7 @@
 //! in a branch cut before the deletion, until someone resets it.
 
 use chrono::{DateTime, FixedOffset};
+use oxy_shared::oltp_writer::{BranchCut, CutScope};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde::Serialize;
 use uuid::Uuid;
@@ -137,52 +138,32 @@ pub(crate) fn match_affected(
     out
 }
 
-/// Which table a [`BranchCut`]'s row is in — and so which row
-/// [`still_current`] re-reads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CutScope {
-    /// `oltp_branches`: the org's shared staging branch.
-    OrgBranch,
-    /// `oltp_env_branches`: one custom-app environment's own branch.
-    Environment,
+// A cut and its scope are the kernel's since custom-apps split B2 prep;
+// building one from a row stays here, beside the row.
+
+/// The cut the org branch `row` describes now.
+pub fn cut_of(row: &oltp_branches::Model) -> BranchCut {
+    BranchCut {
+        row_id: row.id,
+        provider_branch_id: row.provider_branch_id.clone(),
+        cut_at: row.last_reset_at.unwrap_or(row.created_at),
+        scope: CutScope::OrgBranch,
+    }
 }
 
-/// One cut of a branch: the row, the provider's branch id, and when its data
-/// was copied (`last_reset_at`, else `created_at`). A reset changes the cut;
-/// a re-cut under a new id changes the id too.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BranchCut {
-    pub row_id: Uuid,
-    pub provider_branch_id: String,
-    pub cut_at: DateTime<FixedOffset>,
-    pub scope: CutScope,
-}
-
-impl BranchCut {
-    /// The cut `row` describes now.
-    pub fn of(row: &oltp_branches::Model) -> Self {
-        Self {
-            row_id: row.id,
-            provider_branch_id: row.provider_branch_id.clone(),
-            cut_at: row.last_reset_at.unwrap_or(row.created_at),
-            scope: CutScope::OrgBranch,
-        }
+/// The cut an environment's branch `row` describes now. `None` while the
+/// row only records an intent: the provider's branch (id, endpoint,
+/// database, owner) is not there yet, so there is nothing to have cut.
+pub fn cut_of_env(row: &env_branches::Model) -> Option<BranchCut> {
+    if row.host.is_none() || row.database_name.is_none() || row.owner_role.is_none() {
+        return None;
     }
-
-    /// The cut an environment's branch `row` describes now. `None` while the
-    /// row only records an intent: the provider's branch (id, endpoint,
-    /// database, owner) is not there yet, so there is nothing to have cut.
-    pub fn of_env(row: &env_branches::Model) -> Option<Self> {
-        if row.host.is_none() || row.database_name.is_none() || row.owner_role.is_none() {
-            return None;
-        }
-        Some(Self {
-            row_id: row.id,
-            provider_branch_id: row.provider_branch_id.clone()?,
-            cut_at: row.last_reset_at.unwrap_or(row.created_at),
-            scope: CutScope::Environment,
-        })
-    }
+    Some(BranchCut {
+        row_id: row.id,
+        provider_branch_id: row.provider_branch_id.clone()?,
+        cut_at: row.last_reset_at.unwrap_or(row.created_at),
+        scope: CutScope::Environment,
+    })
 }
 
 /// Whether the branch is still `cut`, and serving — read `FOR SHARE`, so a
@@ -203,7 +184,7 @@ pub async fn still_current<C: sea_orm::ConnectionTrait>(
                 .one(conn)
                 .await?;
             Ok(row.is_some_and(|row| {
-                row.status == oltp_branches::BranchStatus::Active && BranchCut::of(&row) == *cut
+                row.status == oltp_branches::BranchStatus::Active && cut_of(&row) == *cut
             }))
         }
         // `Migrating` serves the migration apply, which is what asks; a
@@ -217,7 +198,7 @@ pub async fn still_current<C: sea_orm::ConnectionTrait>(
                 matches!(
                     row.status,
                     env_branches::EnvBranchStatus::Ready | env_branches::EnvBranchStatus::Migrating
-                ) && BranchCut::of_env(&row).as_ref() == Some(cut)
+                ) && cut_of_env(&row).as_ref() == Some(cut)
             }))
         }
     }

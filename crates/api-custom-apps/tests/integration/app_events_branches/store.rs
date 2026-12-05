@@ -4,10 +4,11 @@
 use entity::app_event_outbox_marks;
 use oxy_oltp::OltpBranch;
 use oxy_oltp::entity::branches::{self as oltp_branches, Entity as OltpBranches};
-use oxy_oltp::events::{self as outbox, OutboxTarget};
+use oxy_oltp::events::{self as outbox};
 use oxy_oltp::grant_audit::{GrantScope, role_findings_sql};
 use oxy_oltp::platform::PLATFORM_SCHEMA_VERSION;
 use oxy_oltp::resolver::resolve_branch_writer_for_org;
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 

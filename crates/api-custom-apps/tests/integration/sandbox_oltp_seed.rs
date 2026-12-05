@@ -19,9 +19,10 @@ use oxy_oltp::OltpBranch::Staging;
 use oxy_oltp::WriterRef;
 use oxy_oltp::sandbox_schema::seed::{SeedCaps, seed};
 use oxy_oltp::sandbox_schema::{
-    Dropped, SandboxSchema, SandboxSchemaError, create_on_branch, drop_on_branch, exists_on_branch,
+    Dropped, SandboxSchemaError, create_on_branch, drop_on_branch, exists_on_branch,
     resolve_branch_sandbox_writer_for_org,
 };
+use oxy_shared::oltp_writer::SandboxSchema;
 use tokio_postgres::Client;
 
 use crate::staging_functions_oltp::{OltpApp, run_then_cleanup};

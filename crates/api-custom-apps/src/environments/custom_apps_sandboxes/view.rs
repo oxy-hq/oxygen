@@ -28,7 +28,7 @@ pub(super) struct View<'a> {
     ttl: chrono::Duration,
     /// The org's OLTP staging branch as it is cut now, when it is active:
     /// what a sandbox's recorded schema is fresh or stale against.
-    oltp_cut: Option<oxy_oltp::branches::BranchCut>,
+    oltp_cut: Option<oxy_shared::oltp_writer::BranchCut>,
     /// The app's environment branches by environment name.
     oltp_branches: HashMap<String, OltpBranchDto>,
     /// The overlay keys of the shown sandboxes whose Airhouse overlay still
@@ -220,7 +220,7 @@ async fn oltp_cut(
     db: &DatabaseConnection,
     app: &apps::Model,
     rows: &[app_environments::Model],
-) -> Result<Option<oxy_oltp::branches::BranchCut>, DbErr> {
+) -> Result<Option<oxy_shared::oltp_writer::BranchCut>, DbErr> {
     if rows.iter().all(|row| row.oltp_schema.is_none()) {
         return Ok(None);
     }
@@ -228,7 +228,7 @@ async fn oltp_cut(
         oxy_oltp::branches::find(db, app.org_id, oxy_oltp::OltpBranch::Staging).await?;
     Ok(branch
         .filter(|row| row.status == oxy_oltp::entity::branches::BranchStatus::Active)
-        .map(|row| oxy_oltp::branches::BranchCut::of(&row)))
+        .map(|row| oxy_oltp::branches::cut_of(&row)))
 }
 
 /// The app's environment branches, keyed by environment — looked up only when a

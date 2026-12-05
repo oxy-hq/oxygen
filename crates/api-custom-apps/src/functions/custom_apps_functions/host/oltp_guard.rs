@@ -427,7 +427,7 @@ impl ProjectFunctionHost {
         op: HostOp,
         decided: Decision,
         name: &str,
-    ) -> Result<oxy_oltp::events::OutboxTarget, String> {
+    ) -> Result<oxy_shared::oltp_writer::OutboxTarget, String> {
         let target: HeldTarget<'_> = ("oltp", PLATFORM_EVENTS_SCHEMA, "PUBLISH", name);
         let refuse = |fix| Decision::Refuse { fix };
         let decided = match decided {

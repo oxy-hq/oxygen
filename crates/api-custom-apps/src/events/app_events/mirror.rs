@@ -30,7 +30,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use entity::{app_events, apps};
 use oxy_custom_apps::events::table::TableRef;
-use oxy_oltp::events::{OutboxTarget, read_bodies};
+use oxy_oltp::events::read_bodies;
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder, QuerySelect, Statement,

@@ -25,9 +25,8 @@ use chrono::Utc;
 use entity::app_event_table_cursors as cursors;
 use oxy_custom_apps::events::table::{Changed, TableRef, backfill_data, change_data};
 use oxy_custom_apps::events::{OxyEvent, event_id, jsonb_text_len};
-use oxy_oltp::events::{
-    EventsError, OutboxTarget, PLATFORM_WRITER, PlatformBody, write_platform_body,
-};
+use oxy_oltp::events::{EventsError, PLATFORM_WRITER, PlatformBody, write_platform_body};
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
 use uuid::Uuid;

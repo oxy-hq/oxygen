@@ -4,7 +4,8 @@
 //! across them all (the module docs of `relay`).
 
 use chrono::{DateTime, Utc};
-use oxy_oltp::events::{self as outbox, EventsError, OutboxClaim, OutboxTarget};
+use oxy_oltp::events::{self as outbox, EventsError, OutboxClaim};
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

@@ -6,7 +6,8 @@
 use axum::http::{Method, StatusCode};
 use chrono::{Duration, Utc};
 use entity::{app_event_deliveries as deliveries, app_events};
-use oxy_oltp::events::{self as outbox, OutboxKey, OutboxTarget};
+use oxy_oltp::events::{self as outbox, OutboxKey};
+use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 

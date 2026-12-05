@@ -108,21 +108,8 @@ pub enum EventsError {
     NoBranch { org_id: Uuid, environment: String },
 }
 
-/// Which store's outbox to read: each environment's events wait in that
-/// environment's OLTP store.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum OutboxTarget {
-    /// The org's production tenant database.
-    Production,
-    /// The OLTP branch hosting the named non-production environment's events:
-    /// the org's staging branch, for staging and for every sandbox on a
-    /// schema there (`events::branch`).
-    Branch(String),
-    /// The OLTP branch of its own that app `app_id`'s sandbox `environment`
-    /// runs `ctx.oltp` on (its planes' `oltp` is `branch` or `empty`): that
-    /// sandbox's events, and no one else's (`events::env_branch`).
-    EnvBranch { app_id: Uuid, environment: String },
-}
+// Which store's outbox to read is the kernel's since custom-apps split B2 prep.
+use oxy_shared::oltp_writer::OutboxTarget;
 
 // An outbox row and its key are the kernel's since domain CA4.
 pub use oxy_shared::oltp_writer::{OutboxKey, OutboxRow};

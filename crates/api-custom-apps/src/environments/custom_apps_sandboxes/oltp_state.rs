@@ -14,9 +14,9 @@
 
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::app_environments;
-use oxy_oltp::branches::BranchCut;
-use oxy_oltp::sandbox_schema::SandboxSchema;
 use oxy_oltp::sandbox_schema::seed::SeedReport;
+use oxy_shared::oltp_writer::BranchCut;
+use oxy_shared::oltp_writer::SandboxSchema;
 use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use serde::{Deserialize, Serialize};
@@ -298,7 +298,7 @@ mod tests {
                 .with_ymd_and_hms(2026, 10, 2, 9, minute, 0)
                 .unwrap()
                 .into(),
-            scope: oxy_oltp::branches::CutScope::OrgBranch,
+            scope: oxy_shared::oltp_writer::CutScope::OrgBranch,
         }
     }
 

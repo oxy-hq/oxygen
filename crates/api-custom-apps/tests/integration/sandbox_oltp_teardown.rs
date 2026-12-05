@@ -101,7 +101,7 @@ async fn a_teardown_drops_that_sandboxs_oltp_schema_and_ledger_and_no_other() {
         publish(&app, "b2", "b-1", files).await;
         run_oltp_tasks_done(db, row.id).await;
         let (a1, b2) = (schema_of(&app, "a1"), schema_of(&app, "b2"));
-        let ledger = |schema: &oxy_oltp::sandbox_schema::SandboxSchema| {
+        let ledger = |schema: &oxy_shared::oltp_writer::SandboxSchema| {
             let target = MigrationTarget::Schema(schema.name().to_string());
             async move {
                 read_ledger(db, row.id, "oltp", &target)

@@ -43,7 +43,8 @@ async fn forge_send(
     actor: Uuid,
     invoker: Option<(Invoker, Mac)>,
 ) -> Uuid {
-    use oxy_oltp::events::{self as outbox, OutboxTarget, PUBLISH_WITH_INVOKER_SQL};
+    use oxy_oltp::events::{self as outbox, PUBLISH_WITH_INVOKER_SQL};
+    use oxy_shared::oltp_writer::OutboxTarget;
     let t = &fx.t;
     let writer =
         oxy_oltp::WriterRef::app(oxy_oltp::schema::app_writer_name(sender).expect("a writer name"))

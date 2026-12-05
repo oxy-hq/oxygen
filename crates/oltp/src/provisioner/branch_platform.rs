@@ -13,10 +13,10 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tracing::info;
 
 use super::ProvisionerError;
-use crate::branches::{BranchCut, CutScope};
 use crate::platform::PLATFORM_SCHEMA_VERSION;
 use crate::resolver::BranchOwner;
 use crate::sql::TenantSqlExecutor;
+use oxy_shared::oltp_writer::{BranchCut, CutScope};
 
 /// Apply the platform steps `owner`'s branch lacks, as its owner, then record
 /// it current. Nothing to do when it already is. Recorded only after the

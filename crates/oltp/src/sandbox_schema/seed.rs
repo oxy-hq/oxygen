@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use tokio_postgres::{Client, IsolationLevel, Transaction};
 
-use super::SandboxSchema;
+use oxy_shared::oltp_writer::SandboxSchema;
 
 pub const MAX_ROWS_ENV: &str = "OXY_APP_SANDBOX_OLTP_SEED_MAX_ROWS";
 pub const MAX_TABLE_BYTES_ENV: &str = "OXY_APP_SANDBOX_OLTP_SEED_MAX_TABLE_BYTES";

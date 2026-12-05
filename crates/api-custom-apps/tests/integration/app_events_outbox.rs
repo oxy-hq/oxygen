@@ -19,9 +19,10 @@ use uuid::Uuid;
 use oxy_custom_apps::events::jsonb_text_len;
 use oxy_oltp::GrantLevel;
 use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
-use oxy_oltp::events::{self, EventsError, OutboxTarget, PUBLISH_SQL};
+use oxy_oltp::events::{self, EventsError, PUBLISH_SQL};
 use oxy_oltp::grant_audit::{RoleFindings, tenant_findings};
 use oxy_oltp::provisioner::WriterCredentials;
+use oxy_shared::oltp_writer::OutboxTarget;
 use tokio_postgres::error::SqlState;
 
 use crate::oltp_fx::{Fx, with_fx};

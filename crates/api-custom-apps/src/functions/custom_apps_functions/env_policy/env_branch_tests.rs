@@ -11,11 +11,11 @@ use oxy_custom_apps::planes::Plane;
 
 fn own_branch() -> OltpHome {
     OltpHome::EnvironmentBranch(EnvBranchHome {
-        cut: oxy_oltp::branches::BranchCut {
+        cut: oxy_shared::oltp_writer::BranchCut {
             row_id: uuid::Uuid::from_u128(7),
             provider_branch_id: "br-env".into(),
             cut_at: chrono::Utc::now().into(),
-            scope: oxy_oltp::branches::CutScope::Environment,
+            scope: oxy_shared::oltp_writer::CutScope::Environment,
         },
         app_id: uuid::Uuid::from_u128(8),
         env_name: "dev-luong".into(),

@@ -534,13 +534,13 @@ fn production_and_a_preview_never_take_an_oltp_branch() {
 pub(super) fn sandbox_home() -> OltpHome {
     let writer = oxy_oltp::WriterRef::app("store").expect("a writer");
     OltpHome::SandboxSchema(SandboxHome {
-        cut: oxy_oltp::branches::BranchCut {
+        cut: oxy_shared::oltp_writer::BranchCut {
             row_id: uuid::Uuid::from_u128(1),
             provider_branch_id: "br-staging".into(),
             cut_at: chrono::Utc::now().into(),
-            scope: oxy_oltp::branches::CutScope::OrgBranch,
+            scope: oxy_shared::oltp_writer::CutScope::OrgBranch,
         },
-        schema: oxy_oltp::sandbox_schema::SandboxSchema::for_writer(&writer, "dev_a1")
+        schema: oxy_shared::oltp_writer::SandboxSchema::for_writer(&writer, "dev_a1")
             .expect("a schema"),
     })
 }

@@ -6,13 +6,14 @@
 
 use std::time::Duration;
 
-use oxy_oltp::branches::{BranchCut, CutScope, still_current};
+use oxy_oltp::branches::still_current;
 use oxy_oltp::entity::branch_roles::Entity as BranchRoles;
 use oxy_oltp::entity::branches::{self as oltp_branches, BranchStatus, Entity as OltpBranches};
 use oxy_oltp::entity::env_branches::{self, EnvBranchMode, EnvBranchStatus};
 use oxy_oltp::provider::{BranchRequest, OltpProvider};
 use oxy_oltp::resolver::ResolveError;
 use oxy_oltp::{OltpBranch, ProvisionerError};
+use oxy_shared::oltp_writer::{BranchCut, CutScope};
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, EntityTrait};
 
 use crate::oltp_branches::{Neon, STAGING, neon, neon_on};
@@ -296,7 +297,7 @@ async fn an_env_cut_is_not_current_once_its_row_is_re_cut() {
     .await
     .expect("seed env branch");
     assert!(
-        BranchCut::of_env(&row).is_none(),
+        oxy_oltp::branches::cut_of_env(&row).is_none(),
         "no cut before the provider has answered"
     );
 
@@ -307,7 +308,7 @@ async fn an_env_cut_is_not_current_once_its_row_is_re_cut() {
     cut_row.owner_role = ActiveValue::Set(Some("env_owner".into()));
     cut_row.status = ActiveValue::Set(EnvBranchStatus::Ready);
     let row = cut_row.update(&n.db).await.unwrap();
-    let cut = BranchCut::of_env(&row).expect("a cut once the provider answered");
+    let cut = oxy_oltp::branches::cut_of_env(&row).expect("a cut once the provider answered");
     assert_eq!(cut.scope, CutScope::Environment);
     assert!(still_current(&n.db, &cut).await.unwrap());
 

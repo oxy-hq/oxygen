@@ -589,7 +589,8 @@ async fn forge(
     actor: Option<&str>,
     invocation: Option<uuid::Uuid>,
 ) -> uuid::Uuid {
-    use oxy_oltp::events::{self as outbox, OutboxTarget, PUBLISH_SQL};
+    use oxy_oltp::events::{self as outbox, PUBLISH_SQL};
+    use oxy_shared::oltp_writer::OutboxTarget;
     let t = &fx.t;
     let writer =
         oxy_oltp::WriterRef::app(oxy_oltp::schema::app_writer_name(sender).expect("a writer name"))

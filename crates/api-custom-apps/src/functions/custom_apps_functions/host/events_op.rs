@@ -66,10 +66,9 @@ use oxy_custom_apps::events::{
     MAX_DELAY_SECS, MAX_DEPTH, MAX_KEY_LEN, MAX_PAYLOAD_BYTES, jsonb_text_len,
 };
 use oxy_oltp::entity::tenants::TenantStatus;
-use oxy_oltp::events::{
-    EventsError, OutboxTarget, PUBLISH_SQL, ensure_publishable, forget_publishable,
-};
+use oxy_oltp::events::{EventsError, PUBLISH_SQL, ensure_publishable, forget_publishable};
 use oxy_oltp::resolver::WriterConnection;
+use oxy_shared::oltp_writer::OutboxTarget;
 use serde_json::{Value, json};
 
 use super::super::env_policy::HostOp;

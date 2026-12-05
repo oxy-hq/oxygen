@@ -27,8 +27,8 @@
 //! that branch is not ready the sandbox's `ctx.oltp` is refused
 //! ([`OltpHome::EnvironmentBranchUnready`]), never run on another home.
 
-use oxy_oltp::branches::BranchCut;
-use oxy_oltp::sandbox_schema::SandboxSchema;
+use oxy_shared::oltp_writer::BranchCut;
+use oxy_shared::oltp_writer::SandboxSchema;
 use uuid::Uuid;
 
 use super::{Decision, EnvPolicy, Target};

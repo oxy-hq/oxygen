@@ -305,7 +305,7 @@ pub(crate) async fn with_oltp_home(
         oxy_oltp::branches::find(db, app.org_id, oxy_oltp::OltpBranch::Staging).await?;
     let home = match (oltp_home_for(branch.as_ref()), branch.as_ref()) {
         (OltpHome::StagingBranch(_), Some(row)) if is_sandbox(&admission) => {
-            let cut = oxy_oltp::branches::BranchCut::of(row);
+            let cut = oxy_oltp::branches::cut_of(row);
             sandbox_oltp_home(db, app, admission.policy.environment(), &cut).await?
         }
         (home, _) => home,
@@ -325,7 +325,7 @@ async fn sandbox_oltp_home(
     db: &sea_orm::DatabaseConnection,
     app: &entity::apps::Model,
     environment: &AppEnvironment,
-    cut: &oxy_oltp::branches::BranchCut,
+    cut: &oxy_shared::oltp_writer::BranchCut,
 ) -> Result<OltpHome, sea_orm::DbErr> {
     use crate::custom_apps_sandboxes::oltp_state;
     let Some(schema) = sandbox_schema_of(&app.slug, environment) else {
@@ -341,14 +341,14 @@ async fn sandbox_oltp_home(
 pub(crate) fn sandbox_schema_of(
     slug: &str,
     environment: &AppEnvironment,
-) -> Option<oxy_oltp::sandbox_schema::SandboxSchema> {
+) -> Option<oxy_shared::oltp_writer::SandboxSchema> {
     let label = match environment {
         AppEnvironment::Dev { .. } => environment.schema_label()?,
         _ => return None,
     };
     let writer = oxy_oltp::schema::app_writer_name(slug)
         .and_then(|name| oxy_oltp::WriterRef::app(name).ok())?;
-    oxy_oltp::sandbox_schema::SandboxSchema::for_writer(&writer, &label).ok()
+    oxy_shared::oltp_writer::SandboxSchema::for_writer(&writer, &label).ok()
 }
 
 /// The home a staging run's `ctx.oltp` gets from the org's branch row: the
