@@ -50,6 +50,7 @@ mod artifacts {
 mod agent_ref;
 mod builder;
 mod compiled;
+mod compiled_cache;
 #[cfg(test)]
 mod config_error_round_trip_tests;
 pub(crate) use oxy_config::constants;

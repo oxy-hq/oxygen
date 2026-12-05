@@ -3,7 +3,7 @@ use std::path::Path;
 use oxy_shared::errors::OxyError;
 
 use super::{
-    compiled,
+    compiled, compiled_cache,
     manager::{ConfigManager, Origin, ReadOnly, WorkingCopy},
     model::Config,
     storage::{ConfigStorage, FsStorage},
@@ -125,9 +125,17 @@ async fn load_config(
     on_missing: OnMissing,
 ) -> Result<(Config, Origin), OxyError> {
     if let Origin::Compiled { revision_id, .. } = origin {
+        if let Some(config) = compiled_cache::get(revision_id) {
+            return Ok((config, origin));
+        }
         match compiled::load_config_at(revision_id).await {
             Ok(Some(json)) => match serde_json::from_value::<Config>(json) {
-                Ok(config) => return Ok((config, origin)),
+                Ok(config) => {
+                    // Only a successful read AND parse is remembered; see the
+                    // module doc for why a revision's row never changes.
+                    compiled_cache::put(revision_id, &config);
+                    return Ok((config, origin));
+                }
                 Err(e) => tracing::warn!(
                     %revision_id,
                     error = %e,
