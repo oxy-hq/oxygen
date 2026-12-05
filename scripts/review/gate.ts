@@ -83,6 +83,7 @@ if (args.gate) {
       labels,
       draft: meta.draft,
       overrideLabel: config.OVERRIDE_LABEL,
+      passingVerdicts: config.GATE_VERDICTS_PASS,
       // Only a failed run for this very head: an older head's failure says nothing here.
       reviewJobFailed:
         args["review-conclusion"] === "failure" && args["review-head"] === meta.head.sha,

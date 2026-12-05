@@ -200,7 +200,7 @@ The bounds it comes with, which are not optional:
   a force-push, anything touching production — still gets confirmed first.
 - **Every PR gets an automated review** (`internal-docs/code-review.md`): act on its
   findings, or dispute one with a reason in its thread; the next push rechecks it.
-  **Never apply the `review-override` label** — overriding a Blocking verdict is a person's call.
+  **Never apply the `review-override` label** — overriding a verdict is a person's call.
 - **Every PR names its roadmap line.** A PR that adds or changes product behaviour ends
   its body with `Roadmap: <line-id>`, and that trailer is the whole link: **never cite the
   PR in `internal-docs/platform-roadmap.md`** (no `[#n]`; the status refuses one, because

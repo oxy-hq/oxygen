@@ -1,7 +1,7 @@
 // Every tunable of the PR review pipeline in one place. internal-docs/code-review.md
 // explains each choice; change the number there and here together.
 
-import type { Category, Effort, Lens, Severity } from "./src/types.ts";
+import type { Category, Effort, Lens, Severity, Verdict } from "./src/types.ts";
 
 export { CATEGORIES, SEVERITIES } from "./src/types.ts";
 
@@ -26,9 +26,25 @@ export const MARKER = "oxy-review";
 export const SUMMARY_MARKER = `<!-- ${MARKER}:summary -->`;
 export const STATE_VERSION = 2;
 
-// A human applies it to merge past a Blocking or unfinished review. Agents never do.
+// A human applies it to merge past a failing verdict or an unfinished review. Agents never do.
 export const OVERRIDE_LABEL = "review-override";
 export const GATE_CONTEXT = "review-gate";
+
+/**
+ * The verdicts `review-gate` passes. Everything else fails it, so a PR cannot merge while
+ * the review still has an open finding of any severity -- a nit included.
+ *
+ * It was `["LGTM", "LGTM with nits", "Needs changes"]` in effect until 2026-12-06: only
+ * `Blocking` failed, which meant the common verdicts changed no check and a reviewer's
+ * findings were advisory unless they were severe. Two ways out of a red gate, both already
+ * in the loop: fix the finding and push, or dispute it in its thread (the next push
+ * re-checks it and a withdrawn finding changes the verdict). A whole review a maintainer
+ * judges wrong is still the `review-override` label.
+ *
+ * Widening this list back is a policy change, so it belongs in a PR of its own with the
+ * reason, not in a patch that wants a green check.
+ */
+export const GATE_VERDICTS_PASS: readonly Verdict[] = ["LGTM"];
 export const RISK_CONTEXT = "high-risk-approval";
 export const ROADMAP_CONTEXT = "roadmap";
 

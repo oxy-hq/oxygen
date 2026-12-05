@@ -10167,18 +10167,6 @@ metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "scripts/review/src/gate.ts"
-qualified = "evaluateGate"
-metric = "cognitive"
-value = 20.0
-
-[[entry]]
-path = "scripts/review/src/gate.ts"
-qualified = "evaluateGate"
-metric = "cyclomatic"
-value = 18.0
-
-[[entry]]
 path = "scripts/review/src/globs.ts"
 qualified = "body"
 metric = "cognitive"

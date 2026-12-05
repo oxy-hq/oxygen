@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HIGH_RISK, OVERRIDE_LABEL, RELEASE_AUTOMATION, REVIEWER_LOGINS } from "../config.ts";
+import {
+  GATE_VERDICTS_PASS,
+  HIGH_RISK,
+  OVERRIDE_LABEL,
+  RELEASE_AUTOMATION,
+  REVIEWER_LOGINS
+} from "../config.ts";
 import { ownersFor, parseCodeowners } from "./codeowners.ts";
 import { discussion, threadReplies } from "./feedback.ts";
 import { finding, must, prMeta, reviewState } from "./fixtures.ts";
@@ -25,6 +31,7 @@ const gate = (s: ReviewState | null, labels: string[] = [], extra: Partial<GateI
     labels,
     draft: false,
     overrideLabel: OVERRIDE_LABEL,
+    passingVerdicts: GATE_VERDICTS_PASS,
     ...extra
   });
 
@@ -60,7 +67,6 @@ test("review-gate", () => {
   assert.match(gate(blocking).description, /F3/);
   assert.equal(gate(blocking, [OVERRIDE_LABEL]).state, "success");
   assert.equal(gate(state({ status: "incomplete" }), [OVERRIDE_LABEL]).state, "success");
-  assert.equal(gate(state({ verdict: "Needs changes" })).state, "success", "only Blocking gates");
   assert.equal(gate(null, [], { draft: true }).state, "success");
   assert.ok(gate(blocking).description.length <= 140);
   assert.equal(
@@ -72,6 +78,34 @@ test("review-gate", () => {
     gate(state(), [], { reviewJobFailed: true }).state,
     "success",
     "a posted state for the head wins"
+  );
+});
+
+// Every verdict but the ones in GATE_VERDICTS_PASS fails, nits included: a finding the
+// review still holds open stops the merge until it is fixed or disputed.
+test("review-gate passes only a passing verdict", () => {
+  const held = (verdict: "Needs changes" | "LGTM with nits") =>
+    state({ verdict, findings: [finding({ id: "F4", severity: "nit" })] });
+  for (const verdict of ["Needs changes", "LGTM with nits"] as const) {
+    assert.equal(gate(held(verdict)).state, "failure", verdict);
+    assert.match(gate(held(verdict)).description, /F4/, "it names the finding to act on");
+    assert.equal(gate(held(verdict), [OVERRIDE_LABEL]).state, "success", `${verdict} + override`);
+  }
+});
+
+test("review-gate: the passing set is the policy, and the states that bypass the verdict", () => {
+  const nits = state({ verdict: "LGTM with nits" });
+  const widened = { passingVerdicts: ["LGTM", "LGTM with nits"] } as const;
+  assert.equal(gate(nits, [], widened).state, "success", "passed in, not read in the function");
+  assert.equal(
+    gate(state({ status: "partial" })).state,
+    "success",
+    "a partial review that still reached a passing verdict is not gated on being partial"
+  );
+  assert.equal(
+    gate(state({ status: "skipped", verdict: "Not reviewed", reason: "no code files" })).state,
+    "success",
+    "a skipped review has no verdict to hold against the PR"
   );
 });
 

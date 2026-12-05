@@ -5,7 +5,7 @@ import type { RiskArea } from "../config.ts";
 import type { OwnerRule } from "./codeowners.ts";
 import { ownersFor } from "./codeowners.ts";
 import { matchesAny } from "./globs.ts";
-import type { CommitStatus, PrReview, ReviewState } from "./types.ts";
+import type { CommitStatus, PrReview, ReviewState, Verdict } from "./types.ts";
 
 const cap = (s: string): string => s.slice(0, 140); // GitHub truncates status descriptions
 
@@ -15,6 +15,8 @@ export interface GateInput {
   labels: readonly string[];
   draft: boolean;
   overrideLabel: string;
+  /** The verdicts that pass (config.GATE_VERDICTS_PASS). The policy lives there, not here. */
+  passingVerdicts: readonly Verdict[];
   reviewJobFailed?: boolean;
   /**
    * Set for the release app's own release PR (RELEASE_AUTOMATION): "bump" when its diff
@@ -25,78 +27,85 @@ export interface GateInput {
 }
 
 /**
- * `review-gate` for the PR's current head. `reviewJobFailed` is set when the review
- * workflow for this head ended in failure: with no state for the head, that means it
- * died before posting, which must not read as "still waiting".
+ * `review-gate` for the PR's current head, as four small decisions so the whole rule fits
+ * on a screen: nothing to gate yet (draft, release bump), no review of this head
+ * (`beforeReview`), a review that did not finish, and the verdict.
  */
-export function evaluateGate({
-  state,
-  headSha,
-  labels,
-  draft,
-  overrideLabel,
-  reviewJobFailed = false,
-  release
-}: GateInput): CommitStatus {
-  if (draft) return { state: "success", description: "Draft: not gated" };
-  if (release === "bump")
-    return { state: "success", description: "Not reviewed: a version bump the release app opened" };
-  const overridden = labels.includes(overrideLabel);
-  if (!state || state.head !== headSha) {
-    if (reviewJobFailed && !overridden)
-      return {
-        state: "failure",
-        description: "The review job failed before it posted a verdict. Re-run it"
-      };
-    if (release === "other" && !overridden)
-      return {
-        state: "failure",
-        description:
-          "Not a pure version bump, so it needs a review. If none is running, close and reopen the PR"
-      };
-    return overridden
-      ? {
-          state: "success",
-          description: cap(`Overridden by ${overrideLabel}; this push has no finished review`)
-        }
-      : { state: "pending", description: cap(`Waiting for the review of ${headSha.slice(0, 9)}`) };
-  }
-  if (state.status === "incomplete") {
-    return overridden
-      ? {
-          state: "success",
-          description: cap(`Overridden by ${overrideLabel}; the review did not finish`)
-        }
-      : {
-          state: "failure",
-          description:
-            "The review did not finish. Re-run it, or a maintainer applies review-override"
-        };
-  }
-  if (state.verdict === "Blocking") {
-    const ids = state.findings
-      .filter((f) => f.status === "open" && f.severity === "blocking")
-      .map((f) => f.id);
-    return overridden
-      ? {
-          state: "success",
-          description: cap(`Overridden by ${overrideLabel} (blocking: ${ids.join(", ")})`)
-        }
-      : {
-          state: "failure",
-          description: cap(
-            `Blocking: ${ids.join(", ")}. Fix, dispute in the thread, or review-override`
-          )
-        };
-  }
-  if (state.status === "skipped")
-    return { state: "success", description: cap(`Not reviewed: ${state.reason ?? "skipped"}`) };
-  return {
-    state: "success",
-    description: cap(
-      `${state.verdict ?? "LGTM"}${state.status === "partial" ? " (partial review)" : ""}`
-    )
+export function evaluateGate(input: GateInput): CommitStatus {
+  const { state, headSha, draft, release, passingVerdicts } = input;
+  if (draft) return passes("Draft: not gated");
+  if (release === "bump") return passes("Not reviewed: a version bump the release app opened");
+  const g: Override = {
+    applied: input.labels.includes(input.overrideLabel),
+    label: input.overrideLabel
   };
+  if (!state || state.head !== headSha) return beforeReview(input, g);
+  if (state.status === "incomplete")
+    return held(
+      g,
+      "The review did not finish",
+      "Re-run it, or a maintainer applies review-override"
+    );
+  // Before the verdict: a review that was skipped has no verdict to hold against the PR.
+  if (state.status === "skipped") return passes(`Not reviewed: ${state.reason ?? "skipped"}`);
+  const verdict = state.verdict ?? "LGTM";
+  if (!passingVerdicts.includes(verdict))
+    return held(g, summarize(verdict, state), "Fix, dispute in the thread, or review-override");
+  // A partial review reached a passing verdict with a pass missing, so it says less than a
+  // whole one; the comment names the failed pass. Not a gate: the verdict is what is gated.
+  return passes(`${verdict}${state.status === "partial" ? " (partial review)" : ""}`);
+}
+
+/** Whether the override label is on the PR, and its name for the description. */
+interface Override {
+  applied: boolean;
+  label: string;
+}
+
+const passes = (description: string): CommitStatus => ({
+  state: "success",
+  description: cap(description)
+});
+
+/**
+ * A reason the PR is held, which the override label turns into a pass. `summary` says what
+ * is wrong and `advice` what to do about it; only the failure carries the advice.
+ */
+const held = (g: Override, summary: string, advice: string): CommitStatus =>
+  g.applied
+    ? passes(`Overridden by ${g.label} (${summary})`)
+    : { state: "failure", description: cap(`${summary}. ${advice}`) };
+
+/**
+ * No review state for this head. Waiting is the normal answer, but not when the review
+ * already died before posting (`reviewJobFailed`), and not for a release PR that is not a
+ * pure bump: claude-review.yaml does not run for the app's pushes, so nothing is coming.
+ */
+function beforeReview(
+  { headSha, release, reviewJobFailed = false }: GateInput,
+  g: Override
+): CommitStatus {
+  if (reviewJobFailed)
+    return held(g, "The review job failed before it posted a verdict", "Re-run it");
+  if (release === "other")
+    return held(
+      g,
+      "Not a pure version bump, so it needs a review",
+      "If none is running, close and reopen the PR"
+    );
+  if (g.applied) return passes(`Overridden by ${g.label}; this push has no finished review`);
+  return { state: "pending", description: cap(`Waiting for the review of ${headSha.slice(0, 9)}`) };
+}
+
+/** The verdict plus the open findings to act on, worst severity first, at most 12 of them. */
+function summarize(verdict: Verdict, state: ReviewState): string {
+  const rank = (s: string) => (s === "blocking" ? 0 : s === "should_fix" ? 1 : 2);
+  const ids = state.findings
+    .filter((f) => f.status === "open")
+    .sort((a, b) => rank(a.severity) - rank(b.severity))
+    .map((f) => f.id)
+    .slice(0, 12);
+  return ids.length ? `${verdict}: ${ids.join(", ")}` : verdict;
 }
 
 /** The latest review state per reviewer, as GitHub counts approvals. */
