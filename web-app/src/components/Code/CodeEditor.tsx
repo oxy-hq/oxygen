@@ -1,7 +1,7 @@
 import type React from "react";
 import { useCallback } from "react";
 import EditorModule from "react-simple-code-editor";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import SyntaxHighlighter from "@/components/Code/PrismLight";
 import usePrismTheme from "@/hooks/usePrismTheme";
 import { cn } from "@/libs/shadcn/utils";
 import { prismLanguage } from "./language";

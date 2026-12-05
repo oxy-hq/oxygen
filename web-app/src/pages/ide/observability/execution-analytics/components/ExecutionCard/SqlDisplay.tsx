@@ -1,6 +1,6 @@
 import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useCopyTimeout } from "@/components/automation/output/useCopyTimeout";
+import SyntaxHighlighter from "@/components/Code/PrismLight";
 import { Button } from "@/components/ui/shadcn/button";
 import usePrismTheme from "@/hooks/usePrismTheme";
 

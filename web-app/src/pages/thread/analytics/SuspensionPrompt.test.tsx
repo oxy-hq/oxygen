@@ -5,10 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HumanInputQuestion } from "@/services/api/analytics";
 import SuspensionPrompt from "./SuspensionPrompt";
 
-// lottie-web paints a canvas at import time and jsdom has no canvas. Nothing here
-// renders the chart loader; it is only reachable through the prompt's import graph.
-vi.mock("@lottiefiles/react-lottie-player", () => ({ Player: "div" }));
-
 afterEach(() => {
   cleanup();
 });

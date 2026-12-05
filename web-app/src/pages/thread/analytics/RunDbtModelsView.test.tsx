@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { RunDbtModelsView } from "./AnalyticsArtifactViews";
-
-// lottie-web paints a canvas at import time and jsdom has no canvas.
-vi.mock("@lottiefiles/react-lottie-player", () => ({ Player: "div" }));
 
 const run = (statuses: string[]): ArtifactItem => ({
   kind: "artifact",

@@ -1,7 +1,7 @@
 import { cx } from "class-variance-authority";
 import type React from "react";
 import { isValidElement, type ReactNode } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import SyntaxHighlighter from "@/components/Code/PrismLight";
 import usePrismTheme from "@/hooks/usePrismTheme";
 
 type CodeBlockProps = {

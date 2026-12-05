@@ -66,9 +66,6 @@ const FACTORY_PREFIXES = [
 /** Exact customer routes under a Factory prefix above. */
 const CUSTOMER_EXCEPTIONS = ["GET /semantic/world-model"];
 
-// An animation library that wants a canvas jsdom does not have; not under test.
-vi.mock("@lottiefiles/react-lottie-player", () => ({ Player: () => null }));
-
 vi.mock("@/hooks/api/users/useCurrentUser", () => ({
   default: () => ({ data: { is_owner: false, is_app_admin: false, partner_memberships: [] } })
 }));

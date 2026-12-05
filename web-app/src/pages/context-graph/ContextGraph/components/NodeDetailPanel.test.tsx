@@ -13,8 +13,8 @@ vi.mock("@/hooks/useCurrentProjectBranch", () => ({
   default: () => ({ project: { id: "test-project" }, branchName: "main" })
 }));
 
-vi.mock("react-syntax-highlighter", () => ({
-  Prism: ({ children }: { children: string }) => (
+vi.mock("@/components/Code/PrismLight", () => ({
+  default: ({ children }: { children: string }) => (
     <pre data-testid='syntax-highlighter'>{children}</pre>
   )
 }));

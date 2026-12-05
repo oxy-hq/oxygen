@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import SyntaxHighlighter from "@/components/Code/PrismLight";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import usePrismTheme from "@/hooks/usePrismTheme";
 

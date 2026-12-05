@@ -1,11 +1,15 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { Spinner } from "@/components/ui/shadcn/spinner";
 import { cn } from "@/libs/shadcn/utils";
 import useAskDock from "@/stores/useAskDock";
 import { DockComposer } from "./DockComposer";
 import { DockHeader } from "./DockHeader";
 import { DockHistory } from "./DockHistory";
-import { DockThread } from "./DockThread";
 import { useDockWidth } from "./useDockWidth";
+
+// The thread renderer (and the chart and graph code it pulls in) loads when a thread opens in
+// the dock, not with the app shell that mounts this panel on every page.
+const DockThread = lazy(() => import("./DockThread").then((m) => ({ default: m.DockThread })));
 
 /**
  * The docked Ask panel — a right-side flex sibling of `<main>` that COMPACTS
@@ -68,7 +72,17 @@ export function AskDock() {
       <DockHeader />
       <div className='min-h-0 flex-1 overflow-auto'>
         {view === "composer" && <DockComposer />}
-        {view === "thread" && threadId && <DockThread threadId={threadId} />}
+        {view === "thread" && threadId && (
+          <Suspense
+            fallback={
+              <div className='flex h-full w-full items-center justify-center'>
+                <Spinner className='size-6' />
+              </div>
+            }
+          >
+            <DockThread threadId={threadId} />
+          </Suspense>
+        )}
         {view === "history" && <DockHistory />}
       </div>
     </aside>

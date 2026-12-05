@@ -1,4 +1,4 @@
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import SyntaxHighlighter from "@/components/Code/PrismLight";
 import usePrismTheme from "@/hooks/usePrismTheme";
 import type { TimelineSpan } from "@/services/api/traces";
 import { KeyValueGrid, type KeyValueRow } from "./InspectorKeyValue";

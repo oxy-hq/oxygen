@@ -53,9 +53,6 @@ vi.mock("@/hooks/useCurrentProjectBranch", () => ({
   default: () => ({ project: { id: "proj-1" }, branchName: "main" })
 }));
 
-// lottie-web paints a canvas at import time and jsdom has no canvas.
-vi.mock("@lottiefiles/react-lottie-player", () => ({ Player: "div" }));
-
 vi.mock("@/components/ui/shadcn/resizable", () => ({
   ResizablePanelGroup: ({ children }: { children: ReactNode }) => (
     <div data-testid='panel-group'>{children}</div>

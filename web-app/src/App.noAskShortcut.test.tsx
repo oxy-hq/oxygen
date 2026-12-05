@@ -19,8 +19,6 @@ import { WorkspaceLayout } from "./App";
 
 const workspace = { id: "ws-1", name: "Demo" };
 
-// An animation library that wants a canvas jsdom does not have; not under test.
-vi.mock("@lottiefiles/react-lottie-player", () => ({ Player: () => null }));
 // Vite's `define`s (vite.config.ts), which vitest does not apply; App.tsx's
 // imports read them at load.
 vi.hoisted(() => {

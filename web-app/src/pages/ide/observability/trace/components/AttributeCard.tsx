@@ -1,6 +1,6 @@
 import { ArrowsOutIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import SyntaxHighlighter from "@/components/Code/PrismLight";
 import { Button } from "@/components/ui/shadcn/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/shadcn/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";

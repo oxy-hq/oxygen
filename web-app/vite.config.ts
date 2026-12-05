@@ -79,8 +79,14 @@ const dependencies = {
     "@radix-ui/react-tooltip"
   ],
 
-  // Data visualization - large but specific use case
-  visualization: ["echarts", "@xyflow/react", "elkjs"],
+  // Data visualization - large but specific use case. One chunk each: a single
+  // shared chunk made any static xyflow import pull echarts (~2.4 MB) with it.
+  // The three do not import each other. xyflow imports react like any consumer
+  // chunk, through the separate react-vendor chunks above, so the load-order
+  // rule at the top of this object still holds.
+  echarts: ["echarts", "zrender"],
+  xyflow: ["@xyflow/react", "@xyflow/system"],
+  elk: ["elkjs"],
 
   // Content processing - markdown and syntax highlighting
   contentProcessing: [
@@ -114,7 +120,6 @@ const dependencies = {
 
   // Animations and interactions
   animations: [
-    "@lottiefiles/react-lottie-player",
     "@formkit/auto-animate",
     "react-day-picker" // Date picker has its own animations
   ],
@@ -154,7 +159,9 @@ const chunkEntries: [string, string[]][] = [
   ["react-dom-vendor", dependencies.reactDom],
   ["react-ui", dependencies.reactUI],
   ["radix-ui", dependencies.radixUI],
-  ["visualization", dependencies.visualization],
+  ["echarts", dependencies.echarts],
+  ["xyflow", dependencies.xyflow],
+  ["elk", dependencies.elk],
   ["content-processing", dependencies.contentProcessing],
   ["data-vendor", dependencies.dataVendor],
   ["ui-utils", dependencies.uiUtils],
@@ -174,6 +181,9 @@ for (const [chunkName, pkgs] of chunkEntries) {
 
 function manualChunks(id: string): string | undefined {
   if (!id.includes("/node_modules/")) return undefined;
+  // A package's stylesheet stays with the importer. Pinned to its package's chunk, an
+  // `import "@xyflow/react/dist/style.css"` in the entry made the entry import the whole xyflow chunk.
+  if (id.split("?")[0].endsWith(".css")) return undefined;
   for (const [pkg, chunk] of Object.entries(chunkNameMap)) {
     // Match /node_modules/pkg/ or /node_modules/@scope/pkg/
     if (id.includes(`/node_modules/${pkg}/`)) {

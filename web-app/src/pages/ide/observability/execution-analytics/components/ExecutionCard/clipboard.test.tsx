@@ -12,8 +12,8 @@ import SqlDisplay from "./SqlDisplay";
 // unhandled rejection. They must swallow it, and only show the check on a real copy.
 
 vi.mock("@/hooks/usePrismTheme", () => ({ default: () => ({}) }));
-vi.mock("react-syntax-highlighter", () => ({
-  Prism: ({ children }: { children: ReactNode }) => <pre>{children}</pre>
+vi.mock("@/components/Code/PrismLight", () => ({
+  default: ({ children }: { children: ReactNode }) => <pre>{children}</pre>
 }));
 
 const writeText = vi.fn<(text: string) => Promise<void>>();

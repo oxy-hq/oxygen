@@ -14,13 +14,7 @@ import { FactoryGuard } from "@/components/FactoryGuard";
 import { Button } from "@/components/ui/shadcn/button";
 import { SidebarProvider } from "@/components/ui/shadcn/sidebar";
 import { Toaster as ShadcnToaster } from "@/components/ui/shadcn/sonner";
-import AirwayPage from "@/pages/airway";
-import AutomationPage from "@/pages/automation";
-import AutomationsListPage from "@/pages/automation/AutomationsListPage";
-import ChatPage from "@/pages/chat";
 import CustomerHome from "@/pages/launcher/CustomerHome";
-import ThreadPage from "@/pages/thread";
-import CustomerWorldModelPage from "@/pages/world-model";
 import { AdminRedirect } from "./pages/admin/components/AdminRedirect";
 import "@xyflow/react/dist/style.css";
 import React, { Suspense, useEffect, useRef } from "react";
@@ -29,8 +23,6 @@ import { toast } from "sonner";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import ROUTES from "@/libs/utils/routes";
-import ContextGraphPage from "@/pages/context-graph";
-import WorldModelView from "@/pages/ide/WorldModel";
 import { ErrorBoundary } from "@/sentry";
 import { ActingShell } from "./components/admin/ActingShell";
 import OrgGuard from "./components/OrgGuard";
@@ -52,6 +44,19 @@ import { useWorkspace } from "./hooks/api/workspaces/useWorkspaces";
 import useAuthConfig from "./hooks/auth/useAuthConfig";
 import useOauthConnectReturn from "./hooks/useOauthConnectReturn";
 import useVersionCheck from "./hooks/useVersionCheck";
+import {
+  AirwayPage,
+  AutomationPage,
+  AutomationsListPage,
+  ChatPage,
+  ContextGraphPage,
+  CustomerWorldModelPage,
+  RouteFallback,
+  SettingsPage,
+  SettingsWorkspaceGate,
+  ThreadPage,
+  WorldModelView
+} from "./lazyPages";
 import { LOCAL_WORKSPACE_ID } from "./libs/utils/constants";
 import { setLastWorkspaceId } from "./libs/utils/lastWorkspace";
 import CliAuth from "./pages/auth/CliAuth";
@@ -72,8 +77,6 @@ import OrgWorkspace from "./pages/OrgWorkspace";
 import OnboardingPage from "./pages/onboarding";
 import PostLoginDispatcher from "./pages/PostLoginDispatcher";
 import QuickBooksConnected from "./pages/quickbooks/QuickBooksConnected";
-import SettingsPage from "./pages/settings/SettingsPage";
-import SettingsWorkspaceGate from "./pages/settings/SettingsWorkspaceGate";
 import WorkspaceEntry from "./pages/WorkspaceEntry";
 import useAskDock from "./stores/useAskDock";
 import useCurrentOrg from "./stores/useCurrentOrg";
@@ -174,12 +177,6 @@ const AdminObservability = React.lazy(() => import("./pages/admin/AdminObservabi
 const AdminSettings = React.lazy(() => import("./pages/admin/AdminSettings"));
 
 const OxygenAccessPage = React.lazy(() => import("./pages/oxygen-access"));
-
-const RouteFallback = () => (
-  <div className='flex h-full w-full items-center justify-center'>
-    <Spinner className='size-6' />
-  </div>
-);
 
 // Last workspace WorkspaceLayout rendered. Deliberately module-scoped rather
 // than a `useRef`: the chrome this guards (`useAskDock`,
@@ -802,7 +799,14 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
                   It sits at the org level, above the workspace catch-all, because an org
                   still being set up has no workspace and its "being set up" screen links
                   into Crew, Locations and App access — none of which need one. */}
-              <Route path='settings/*' element={<SettingsWorkspaceGate />} />
+              <Route
+                path='settings/*'
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <SettingsWorkspaceGate />
+                  </Suspense>
+                }
+              />
               <Route index element={<OrgDispatcher />} />
               {/* The org onboarding wizard is gone; old links land on the org root. */}
               <Route path='onboarding' element={<Navigate to='..' replace />} />

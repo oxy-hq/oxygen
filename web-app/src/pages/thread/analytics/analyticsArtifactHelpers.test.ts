@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@lottiefiles/react-lottie-player", () => ({ Player: "div" }));
+import { describe, expect, it } from "vitest";
 
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import type { AnalyticsDisplayBlock } from "@/hooks/useAnalyticsRun";
