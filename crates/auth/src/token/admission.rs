@@ -34,10 +34,11 @@ use oxy_authz::{RoleCeiling, TokenGrant};
 use uuid::Uuid;
 
 use super::credential::{
-    AccountLink, AccountStanding, AppPublishGrant, AppSandboxGrant, CredentialContext, StoredKind,
+    AccountLink, AccountStanding, AppPublishGrant, AppSandboxGrant, StoredKind,
 };
 use super::format::TokenFormat;
 use super::sandbox_admission;
+use oxy_authz::CredentialContext;
 
 /// Why a stored row was not admitted. Every variant answers 401; the variant
 /// exists for the log line.
@@ -335,7 +336,7 @@ pub fn admit(
         | StoredKind::Service
         | StoredKind::App => None,
     };
-    Ok(CredentialContext::from(crate::token::CredentialFields {
+    Ok(CredentialContext::from(oxy_authz::CredentialFields {
         token_id: row.id,
         kind,
         principal_user_id: row.principal_user_id,

@@ -1,7 +1,7 @@
 //! What an audit row says of an app publish token (`stamped`). The rows
 //! themselves are driven over the route in `tests/custom_apps/publish_audit.rs`.
 
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use uuid::Uuid;
 
 use super::*;

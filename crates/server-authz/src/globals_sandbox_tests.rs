@@ -5,8 +5,9 @@
 //! panics: so "this read the database" and "this did not" are both observable
 //! without one.
 
-use oxy_auth::token::{AppSandboxGrant, CredentialContext, StoredKind};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_auth::token::{AppSandboxGrant, StoredKind};
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::{RoleCeiling, TokenGrant};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -28,7 +29,7 @@ fn minter(email: &str) -> AuthenticatedUser {
 
 /// The minter on a sandbox agent token granted one app of [`ORG`].
 fn agent(email: &str) -> Caller {
-    let credential = CredentialContext::from(oxy_auth::token::CredentialFields {
+    let credential = CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::from_u128(2),
         kind: StoredKind::SandboxAgent,
         principal_user_id: Uuid::from_u128(1),

@@ -36,9 +36,8 @@ use entity::users::UserStatus;
 use entity::{api_tokens, users};
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_auth::token::browser_session::{self, SESSION_TTL_SECS, Session};
-use oxy_auth::token::{
-    CredentialContext, StoredKind, authenticate_browser_session, presents_api_token,
-};
+use oxy_auth::token::{StoredKind, authenticate_browser_session, presents_api_token};
+use oxy_authz::CredentialContext;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, EntityTrait};
@@ -218,11 +217,11 @@ async fn record_opened(
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
-    use oxy_auth::types::AuthenticatedUser;
+    use oxy_authz::AuthenticatedUser;
     use uuid::Uuid;
 
     fn credential(kind: StoredKind) -> CredentialContext {
-        CredentialContext::from(oxy_auth::token::CredentialFields {
+        CredentialContext::from(oxy_authz::CredentialFields {
             token_id: Uuid::from_u128(9),
             kind,
             principal_user_id: Uuid::from_u128(1),

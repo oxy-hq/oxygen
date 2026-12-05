@@ -2,7 +2,7 @@ use axum::http::{HeaderMap, StatusCode};
 use std::future::Future;
 
 use crate::token::Authenticated;
-use crate::types::Identity;
+use oxy_authz::Identity;
 
 pub trait Authenticator<TSource = HeaderMap> {
     type Error: std::error::Error + Into<StatusCode>;

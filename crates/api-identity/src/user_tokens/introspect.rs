@@ -20,7 +20,7 @@ use axum::http::StatusCode;
 use entity::api_tokens;
 use entity::prelude::ApiTokens;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::CredentialContext;
+use oxy_authz::CredentialContext;
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Serialize;
@@ -92,11 +92,11 @@ pub async fn revoke_calling_token(actor: RequestActor) -> Result<StatusCode, Tok
 mod tests {
     use super::*;
     use oxy_auth::token::StoredKind;
-    use oxy_auth::types::AuthenticatedUser;
+    use oxy_authz::AuthenticatedUser;
     use uuid::Uuid;
 
     fn credential(kind: StoredKind) -> CredentialContext {
-        CredentialContext::from(oxy_auth::token::CredentialFields {
+        CredentialContext::from(oxy_authz::CredentialFields {
             token_id: Uuid::from_u128(9),
             kind,
             principal_user_id: Uuid::from_u128(1),

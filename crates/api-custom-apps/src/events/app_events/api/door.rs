@@ -12,7 +12,7 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::authenticator::Authenticator;
 use oxy_auth::built_in::BuiltInAuthenticator;
 use oxy_auth::token::SandboxAgent;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::{Action, Resource};
 use oxy_custom_apps::authenticate::require_app_admin;
 use oxy_custom_apps::env_resolve::may_open_non_production;

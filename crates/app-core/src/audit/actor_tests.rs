@@ -17,7 +17,7 @@ fn user() -> AuthenticatedUser {
 }
 
 fn credential(user_id: Uuid) -> CredentialContext {
-    CredentialContext::from(oxy_auth::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::new_v4(),
         kind: StoredKind::Personal,
         principal_user_id: user_id,

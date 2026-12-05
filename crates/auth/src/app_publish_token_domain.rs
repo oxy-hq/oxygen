@@ -13,9 +13,9 @@
 //!   dump does not leak usable credentials.
 //! - Revoked tokens (`revoked_at IS NOT NULL`) never resolve.
 
-use crate::types::AuthenticatedUser;
 use entity::app_publish_tokens;
 use entity::prelude::{AppPublishTokens, Users};
+use oxy_authz::AuthenticatedUser;
 use oxy_shared::errors::OxyError;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,

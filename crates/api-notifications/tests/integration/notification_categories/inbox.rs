@@ -6,7 +6,7 @@ use oxy_api_notifications::filter::FilterParams;
 use oxy_api_notifications::handlers::read_all;
 use oxy_api_notifications::inbox::{InboxQuery, item as one_item, page};
 use oxy_api_notifications::inbox_view::Links;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_notifications::send::thread_key;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;

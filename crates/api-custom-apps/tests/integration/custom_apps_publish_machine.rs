@@ -22,7 +22,8 @@ use entity::{
 };
 use flate2::{Compression, write::GzEncoder};
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, Publisher};
-use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

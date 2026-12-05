@@ -150,8 +150,9 @@ fn delay_within_credential(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_auth::token::{CredentialContext, StoredKind};
-    use oxy_auth::types::AuthenticatedUser;
+    use oxy_auth::token::StoredKind;
+    use oxy_authz::AuthenticatedUser;
+    use oxy_authz::CredentialContext;
 
     const TOKEN: Uuid = Uuid::from_u128(0x70);
 
@@ -167,7 +168,7 @@ mod tests {
     }
 
     fn credential(kind: StoredKind) -> CredentialContext {
-        CredentialContext::from(oxy_auth::token::CredentialFields {
+        CredentialContext::from(oxy_authz::CredentialFields {
             token_id: TOKEN,
             kind,
             principal_user_id: Uuid::from_u128(1),

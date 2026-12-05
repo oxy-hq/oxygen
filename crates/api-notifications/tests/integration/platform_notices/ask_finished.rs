@@ -23,7 +23,7 @@ use entity::workspaces::WorkspaceStatus;
 use oxy_api_notifications::inbox_view;
 use oxy_api_notifications::platform::ask_finished::{COULD_NOT, READY, notify_ask_finished};
 use oxy_api_notifications::platform::run_failed::announce_failure;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_notifications::platform::kinds::{ASK_FAILED, ASK_FINISHED, RUN_FAILED};
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::ActiveValue::Set;

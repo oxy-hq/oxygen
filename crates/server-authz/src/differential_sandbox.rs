@@ -17,8 +17,9 @@
 //! [`CredentialContext`] of the kind, through [`Caller`], through
 //! [`Caller::narrow`](oxy_authz::Caller::narrow).
 
-use oxy_auth::token::{AppSandboxGrant, CredentialContext, StoredKind};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_auth::token::{AppSandboxGrant, StoredKind};
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::{
     Action, Cap, EnvFacet, PlatformRole, PlatformStanding, PrincipalFacts, Resource, RoleCeiling,
     Scope, TokenGrant, allows,
@@ -55,7 +56,7 @@ fn sibling_app() -> Uuid {
 /// token granted `app_id()`: its app, and the workspace grant the app stands
 /// for.
 fn sandbox_credential() -> CredentialContext {
-    CredentialContext::from(oxy_auth::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id: TOKEN,
         kind: StoredKind::SandboxAgent,
         principal_user_id: user(),

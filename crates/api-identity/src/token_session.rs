@@ -20,7 +20,7 @@ use axum::http::{HeaderMap, StatusCode, header::SET_COOKIE};
 use entity::prelude::Users;
 use entity::users::{self, UserStatus};
 use oxy_auth::ports::{AuthDb, AuthPlatform};
-use oxy_auth::token::CredentialContext;
+use oxy_authz::CredentialContext;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use oxy_app_core::session::{

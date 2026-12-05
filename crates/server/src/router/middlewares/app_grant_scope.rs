@@ -16,7 +16,7 @@
 use axum::http::{Request, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
-use oxy_auth::token::CredentialContext;
+use oxy_authz::CredentialContext;
 use oxy_custom_apps::sandbox_reach::sandbox_admits;
 
 /// The `/api` half. A no-op for every credential but a sandbox agent token.

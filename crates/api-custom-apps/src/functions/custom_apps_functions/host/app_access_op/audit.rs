@@ -5,9 +5,9 @@ use chrono::Utc;
 use entity::apps;
 use oxy_app_core::app_platform_seam::PlatformActionError;
 use oxy_app_core::audit;
-use oxy_auth::token::CredentialContext;
 use oxy_auth::token::usage::{self, UsageSample};
 use oxy_authz::Action;
+use oxy_authz::CredentialContext;
 use serde_json::{Value, json};
 
 use super::super::{HostOp, ProjectFunctionHost};

@@ -343,7 +343,7 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum::routing::get;
-    use oxy_auth::types::AuthenticatedUser;
+    use oxy_authz::AuthenticatedUser;
     use tower::ServiceExt;
     use uuid::Uuid;
 

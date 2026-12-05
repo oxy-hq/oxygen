@@ -19,8 +19,8 @@ use std::ops::Deref;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -134,7 +134,7 @@ impl oxy_authz::Principal for RequestActor {
     }
 
     fn caller_parts(&self, credential: Option<&CredentialContext>) -> oxy_authz::CallerParts {
-        oxy_auth::caller_parts(&self.user, credential)
+        oxy_authz::caller_parts(&self.user, credential)
     }
 }
 

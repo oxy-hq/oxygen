@@ -41,8 +41,8 @@ fn not_chosen_answers_null_and_a_choice_answers_its_name() {
     assert_eq!(answer(Some(ColorMode::Light)), json!({ "mode": "light" }));
 }
 
-fn user(email: Option<&str>) -> oxy_auth::types::AuthenticatedUser {
-    oxy_auth::types::AuthenticatedUser {
+fn user(email: Option<&str>) -> oxy_authz::AuthenticatedUser {
+    oxy_authz::AuthenticatedUser {
         id: uuid::Uuid::new_v4(),
         email: email.map(str::to_string),
         name: "Sam".into(),

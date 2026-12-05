@@ -502,7 +502,7 @@ async fn workflow_app(
         )
         .with_queued_starts(queued_starts),
     );
-    let user = oxy_auth::types::AuthenticatedUser {
+    let user = oxy_authz::AuthenticatedUser {
         id: f.user_id,
         email: Some("member@acme.test".into()),
         name: "Member".into(),

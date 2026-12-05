@@ -19,8 +19,8 @@ use oxy_api_decision::api::decision_run::{
     cancel_decision_run, list_decision_runs, poll_decision_run, read_decision_detail,
     start_decision_run, trace_decision_search,
 };
-use oxy_auth::types::Identity;
 use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authz::Identity;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait,
     IntoActiveModel, QueryFilter,

@@ -615,7 +615,7 @@ mod router_split_tests {
         let router = global::build_global_routes(&bare_app_state(), Vec::new(), vec![nest])
             .into_router()
             .with_state(bare_app_state());
-        let user = oxy_auth::types::AuthenticatedUser {
+        let user = oxy_authz::AuthenticatedUser {
             id: uuid::Uuid::new_v4(),
             email: Some("not-staff@example.com".to_string()),
             name: "not staff".to_string(),

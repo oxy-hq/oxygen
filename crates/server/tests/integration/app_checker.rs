@@ -37,7 +37,7 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::middleware::{AuthState, auth_middleware};
 use oxy_auth::token::service::{self, ServiceToken};
 use oxy_auth::token::{SandboxAgent, hash_token};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 use tower::ServiceExt;

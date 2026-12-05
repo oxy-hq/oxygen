@@ -36,7 +36,7 @@ fn policy() -> oidc_trust_policies::Model {
 
 #[test]
 fn the_audit_row_is_in_the_policys_org_and_names_the_policy() {
-    let actor = RequestActor::session(oxy_auth::types::AuthenticatedUser {
+    let actor = RequestActor::session(oxy_authz::AuthenticatedUser {
         id: Uuid::from_u128(1),
         email: Some("ada@acme.com".into()),
         name: "Ada".into(),

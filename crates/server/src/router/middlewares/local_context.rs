@@ -127,12 +127,12 @@ pub async fn local_context_middleware(
 
 /// Read the local-mode authenticated user's id from request extensions.
 /// `auth_middleware` runs before this middleware in guest-only mode and
-/// inserts an [`oxy_auth::types::AuthenticatedUser`] for the local seed user;
+/// inserts an [`oxy_authz::AuthenticatedUser`] for the local seed user;
 /// returns `None` if it didn't (e.g. a never-authenticated request path).
 fn local_user_id(request: &Request<axum::body::Body>) -> Option<Uuid> {
     request
         .extensions()
-        .get::<oxy_auth::types::AuthenticatedUser>()
+        .get::<oxy_authz::AuthenticatedUser>()
         .map(|u| u.id)
 }
 

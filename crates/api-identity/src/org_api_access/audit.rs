@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn the_row_names_the_account_in_its_orgs_chain() {
         let row = account(false);
-        let actor = RequestActor::session(oxy_auth::types::AuthenticatedUser {
+        let actor = RequestActor::session(oxy_authz::AuthenticatedUser {
             id: Uuid::from_u128(1),
             email: Some("ada@acme.com".into()),
             name: "Ada".into(),

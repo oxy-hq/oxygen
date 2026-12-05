@@ -10,7 +10,7 @@ use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{app_admin_scope_orgs, app_admins, org_members, organizations, users, workspaces};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseConnection};
 use serde_json::Value;
 use uuid::Uuid;

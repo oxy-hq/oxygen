@@ -100,7 +100,7 @@ pub async fn get_preferences(
 /// against a test database.
 pub async fn preferences_for(
     db: &DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
 ) -> Result<PreferencesResponse, DbErr> {
     let blocked: HashSet<Uuid> = user.blocked_orgs().iter().copied().collect();
     Ok(PreferencesResponse {
@@ -136,7 +136,7 @@ pub async fn set_preference(
 /// The kind form of [`set_preference`].
 async fn set_kind(
     db: &DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
     app_id: Option<Uuid>,
     kind: &str,
     channel: Channel,

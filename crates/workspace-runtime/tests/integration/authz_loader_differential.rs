@@ -935,7 +935,7 @@ async fn load_facts_as_token(
     email: &str,
     shape: TokenShape,
 ) -> oxy_authz::PrincipalFacts {
-    let credential = oxy_auth::token::CredentialContext::from(oxy_auth::token::CredentialFields {
+    let credential = oxy_authz::CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::new_v4(),
         kind: oxy_auth::token::StoredKind::Personal,
         principal_user_id: user_id,
@@ -952,7 +952,7 @@ async fn load_facts_as_token(
         app_sandbox: Vec::new(),
         app_access: None,
     });
-    let user = oxy_auth::types::AuthenticatedUser {
+    let user = oxy_authz::AuthenticatedUser {
         id: user_id,
         email: Some(email.to_string()),
         name: "Authz Differential".into(),

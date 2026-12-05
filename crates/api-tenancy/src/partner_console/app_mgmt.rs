@@ -103,7 +103,7 @@ async fn load_managed_app(
 async fn load_manageable_app(
     db: &sea_orm::DatabaseConnection,
     scope: &PartnerScope,
-    actor: &oxy_auth::types::AuthenticatedUser,
+    actor: &oxy_authz::AuthenticatedUser,
     app_id: Uuid,
 ) -> Result<apps::Model, StatusCode> {
     let app = Apps::find_by_id(app_id)
@@ -141,7 +141,7 @@ async fn load_manageable_app(
 /// fails closed on a DB error like the membership read below.
 async fn require_own_org_authority(
     db: &sea_orm::DatabaseConnection,
-    actor: &oxy_auth::types::AuthenticatedUser,
+    actor: &oxy_authz::AuthenticatedUser,
     org_id: Uuid,
 ) -> Result<(), StatusCode> {
     use entity::org_members;

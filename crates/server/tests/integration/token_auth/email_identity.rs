@@ -9,8 +9,8 @@
 use chrono::{Duration, Utc};
 use entity::prelude::Users;
 use entity::users::{self, UserStatus};
-use oxy_auth::types::Identity;
 use oxy_auth::user::UserService;
+use oxy_authz::Identity;
 use oxy_platform::filters::UserQueryFilterExt;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use uuid::Uuid;

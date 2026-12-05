@@ -1,7 +1,7 @@
 use super::*;
 
-fn user(id: Uuid) -> oxy_auth::types::AuthenticatedUser {
-    oxy_auth::types::AuthenticatedUser {
+fn user(id: Uuid) -> oxy_authz::AuthenticatedUser {
+    oxy_authz::AuthenticatedUser {
         id,
         email: None,
         name: "Crew".into(),

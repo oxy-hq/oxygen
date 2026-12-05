@@ -19,7 +19,7 @@ use axum::routing::{get, post};
 use axum::{Router, middleware};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, workspaces};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};

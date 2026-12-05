@@ -7,8 +7,8 @@ use axum::{
 use std::sync::Arc;
 
 use crate::ports::{AuthDb, AuthPlatform};
-use crate::token::CredentialContext;
 use crate::user::UserService;
+use oxy_authz::CredentialContext;
 
 use crate::{authenticator::Authenticator, built_in::BuiltInAuthenticator};
 use oxy_authz::UserStatus;
@@ -165,7 +165,7 @@ pub async fn auth_middleware<T: Authenticator>(
     // attach the local guest user. Reuses the existing LOCAL_GUEST_EMAIL
     // mechanism rather than inventing a new sentinel.
     if auth_state.guest_only {
-        let identity = crate::types::Identity {
+        let identity = oxy_authz::Identity {
             // Same reasoning as the built-in guest: this must be able to create.
             user_id: None,
             email: crate::user::LOCAL_GUEST_EMAIL.to_string(),
@@ -389,7 +389,7 @@ pub async fn internal_auth_middleware(
         return Ok(next.run(request).await);
     }
 
-    let internal_identity = crate::types::Identity {
+    let internal_identity = oxy_authz::Identity {
         user_id: None,
         email: "internal@localhost".to_string(),
         name: Some("Internal".to_string()),

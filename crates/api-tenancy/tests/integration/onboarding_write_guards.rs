@@ -29,8 +29,9 @@ use entity::{
     org_members, organizations, users, workspace_factory_grants, workspace_members, workspaces,
 };
 use oxy_api_tenancy::onboarding::workspace_routes;
-use oxy_auth::token::{CredentialContext, StoredKind};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_auth::token::StoredKind;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::{RoleCeiling, TokenGrant};
 use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_runtime::request::workspace_context::workspace_middleware;
@@ -154,7 +155,7 @@ async fn person(fx: &Fx, role: OrgRole) -> Who {
 /// workspace override can only raise the org-derived role.
 async fn viewer(fx: &Fx) -> Who {
     let who = person(fx, OrgRole::Member).await;
-    let credential = CredentialContext::from(oxy_auth::token::CredentialFields {
+    let credential = CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::new_v4(),
         kind: StoredKind::Personal,
         principal_user_id: who.user.id,

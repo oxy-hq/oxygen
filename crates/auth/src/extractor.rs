@@ -6,8 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use crate::token::CredentialContext;
-use crate::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 
 #[derive(Clone)]
 pub struct AuthenticatedUserExtractor(pub AuthenticatedUser);
@@ -164,7 +164,7 @@ mod session_only_tests {
         if let Some(kind) = kind {
             parts
                 .extensions
-                .insert(CredentialContext::from(crate::token::CredentialFields {
+                .insert(CredentialContext::from(oxy_authz::CredentialFields {
                     token_id: uuid::Uuid::new_v4(),
                     kind,
                     principal_user_id: uuid::Uuid::new_v4(),

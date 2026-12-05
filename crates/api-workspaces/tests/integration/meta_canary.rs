@@ -59,7 +59,7 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
             profile: oxy_app_core::sub_states::ServeProfile::cloud(),
             opener: crate::workspace_ports::workspace_opener(),
         }),
-        oxy_auth::extractor::AuthenticatedUserExtractor(oxy_auth::types::AuthenticatedUser {
+        oxy_auth::extractor::AuthenticatedUserExtractor(oxy_authz::AuthenticatedUser {
             id: uuid::Uuid::new_v4(),
             email: Some("canary@example.com".to_string()),
             name: "canary".to_string(),

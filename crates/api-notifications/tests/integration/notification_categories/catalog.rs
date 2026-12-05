@@ -173,7 +173,7 @@ async fn notification_categories_oxygens_tree_is_cut_to_who_each_person_is() {
             signal(db, ready(person.id)).await;
         }
 
-        let seen = |person: &'static str, user: &oxy_auth::types::AuthenticatedUser| {
+        let seen = |person: &'static str, user: &oxy_authz::AuthenticatedUser| {
             let user = user.clone();
             async move {
                 let catalog = catalog_for(db, &user).await.expect(person);

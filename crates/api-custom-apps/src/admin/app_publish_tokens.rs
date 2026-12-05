@@ -257,7 +257,7 @@ pub async fn create_token(
 /// operators audit the token estate; an app publisher manages their own credential.
 async fn sees_all_tokens(
     db: &sea_orm::DatabaseConnection,
-    actor: &oxy_auth::types::AuthenticatedUser,
+    actor: &oxy_authz::AuthenticatedUser,
 ) -> bool {
     let caller = oxy_server_authz::Caller::from_user(actor);
     oxy_server_authz::globals::platform_holds(db, &caller, oxy_authz::Cap::OperatePlatform).await
@@ -404,7 +404,7 @@ mod tests {
     #[test]
     fn the_audit_row_names_the_token_and_carries_no_secret() {
         let model = sample_model(false);
-        let actor = RequestActor::session(oxy_auth::types::AuthenticatedUser {
+        let actor = RequestActor::session(oxy_authz::AuthenticatedUser {
             id: Uuid::new_v4(),
             email: Some("staff@oxy.tech".to_string()),
             name: "Staff".to_string(),

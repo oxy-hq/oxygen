@@ -369,7 +369,7 @@ async fn guest_thread(t: &Tenant, source: &str) -> Uuid {
     // The guest the gates attach to a cookieless request.
     let user = oxy_auth::user::UserService::get_or_create_user(
         auth_db(&t.db),
-        &oxy_auth::types::Identity {
+        &oxy_authz::Identity {
             user_id: None,
             email: oxy_auth::user::LOCAL_GUEST_EMAIL.to_string(),
             name: Some("Local User".to_string()),

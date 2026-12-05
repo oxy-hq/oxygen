@@ -23,7 +23,7 @@ use oxy_api_identity::admin::users_admin::{
     AddToOrgBody, UpdateRoleBody, add_to_org, remove_from_org, update_role,
 };
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{

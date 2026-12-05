@@ -34,8 +34,8 @@ pub struct GateUser {
 
 impl GateUser {
     /// `row` with the credential the request arrived with: the caller parts
-    /// are the credential's (`oxy_auth::credential_parts`) with the row's id
-    /// and address, which is `oxy_auth::caller_parts` of the user with that
+    /// are the credential's (`oxy_authz::credential_parts`) with the row's id
+    /// and address, which is `oxy_authz::caller_parts` of the user with that
     /// credential attached (pinned by `oxy_auth`'s `caller_tests`).
     pub fn new(row: UserRow, credential: Option<CredentialView>) -> Self {
         let parts = CallerParts {

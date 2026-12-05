@@ -19,7 +19,7 @@ use axum::routing::post;
 use axum::{Router, middleware};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, revisions, users, workspaces};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
     EntityTrait, Statement,

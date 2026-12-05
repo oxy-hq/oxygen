@@ -18,7 +18,6 @@ oxy-decision-wire = { workspace = true }   # the backtest window `ctx.math` take
 agentic-core = { workspace = true }
 # The config model and the workspace ports (depth G4c: no `oxy`).
 oxy-config = { workspace = true }
-oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
 # The model, and its enforcement port (`decision_ports`) and the
@@ -83,6 +82,10 @@ tower = { workspace = true, features = ["util"] }
 # an emulator, so the attachment wire format is asserted against the real SDK serializer.
 aws-smithy-http-client = { workspace = true, features = ["test-util"] }
 aws-credential-types = { workspace = true, features = ["test-util"] }
+# `agent_body_tests` mints real token plaintexts (`oxy_auth::token::generate_*`).
+# Tests only since Q1 P5: shipped code names the user and credential types from
+# `oxy-authz`, and the domain backlog's last line (`oxy-app-core -> oxy-auth`) went.
+oxy-auth = { workspace = true }
 
 [lints]
 workspace = true

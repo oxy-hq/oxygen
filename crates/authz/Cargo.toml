@@ -19,7 +19,8 @@ uuid = { workspace = true }
 tracing = { workspace = true }
 
 # The enforcement port (`port`, the crate `contracts-authz` until V3-f):
-# `Caller::token_expires_at` and the synthesized membership's timestamps.
+# `Caller::token_expires_at` and the synthesized membership's timestamps, and
+# `CredentialContext::expires_at` (Q1 P5).
 chrono = { workspace = true }
 # `WorkspaceRole` and `UserStatus` serialize as the stored enums do (an eval
 # run's queued payload carries a role; domain V3-e1).
@@ -29,7 +30,7 @@ async-trait = { workspace = true }
 # `AuthzError`.
 thiserror = { workspace = true }
 # Types only: `AuthzEnforcer::request_facts` / `may_preview` read the request's
-# extensions.
+# extensions, and `AuthenticatedUser`'s refusals answer a `StatusCode` (Q1 P5).
 http = { workspace = true }
 
 [lints]

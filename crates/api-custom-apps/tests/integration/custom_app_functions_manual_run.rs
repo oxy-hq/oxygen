@@ -81,8 +81,8 @@ use oxy_api_custom_apps::admin::apps::{
 };
 use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_auth::middleware::{AuthState, auth_middleware};
-use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authz::AuthenticatedUser;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_server::router::middlewares::app_publish_token_scope::app_publish_token_scope_middleware;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;

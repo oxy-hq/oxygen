@@ -17,7 +17,7 @@ use oxy_api_notifications::settings::patch::apply;
 use oxy_api_notifications::settings::store;
 use oxy_api_notifications::settings::summary::{Summary, summarize, window_end};
 use oxy_api_notifications::settings::summary_task::run_id;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_notifications::send::{AppRef, Outgoing};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,

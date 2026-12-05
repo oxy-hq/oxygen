@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use entity::org_members::OrgRole;
 use entity::prelude::{OrgMembers, PartnerRoleBindings, Users};
 use entity::{org_members, partner_role_bindings, users};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::ActiveModelTrait;
 use sea_orm::{
     ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,

@@ -86,8 +86,8 @@ impl From<Uuid> for Reader {
     }
 }
 
-impl From<&oxy_auth::types::AuthenticatedUser> for Reader {
-    fn from(user: &oxy_auth::types::AuthenticatedUser) -> Self {
+impl From<&oxy_authz::AuthenticatedUser> for Reader {
+    fn from(user: &oxy_authz::AuthenticatedUser) -> Self {
         Reader::Caller(oxy_server_authz::Caller::from_user(user))
     }
 }

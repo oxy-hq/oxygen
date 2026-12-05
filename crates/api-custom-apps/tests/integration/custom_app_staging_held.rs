@@ -18,8 +18,8 @@ use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_staging_held::{HeldEntry, HeldQuery, list_held};
 use oxy_app_core::audit::{ActorType, AuditEntry};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authz::AuthenticatedUser;
 use serde_json::json;
 use uuid::Uuid;
 

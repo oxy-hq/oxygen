@@ -3,7 +3,7 @@
 
 use axum::{Json, http::StatusCode, response::Response};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::Scope;
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};

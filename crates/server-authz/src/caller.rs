@@ -72,7 +72,7 @@ impl Caller {
     /// site has it in hand; otherwise the one the user carries is used — they
     /// are the same value, set together by the auth entry points.
     ///
-    /// **The projection is authentication's** (`oxy_auth::caller_parts`, behind
+    /// **The projection is the kernel's** (`oxy_authz::caller_parts`, behind
     /// [`Principal::caller_parts`]);
     /// this is that projection made into the port's plain
     /// [`oxy_authz::Caller`], carrying this crate's enforcer

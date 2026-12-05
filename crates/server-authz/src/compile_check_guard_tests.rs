@@ -8,8 +8,9 @@ use crate::platform_db::test_support::no_database;
 use crate::role_guards::{ExperimentPricer, WorkspaceEditor};
 use axum::body::Body;
 use axum::http::Request;
-use oxy_auth::token::{AccountStanding, CredentialContext, StoredKind};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_auth::token::{AccountStanding, StoredKind};
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::{PrincipalFacts, RoleCeiling, ServiceAccountStanding, TokenGrant};
 use uuid::Uuid;
 
@@ -43,7 +44,7 @@ fn workspace(org_id: Option<Uuid>) -> entity::workspaces::Model {
 /// The org's member service account, through a token of `kind` holding `viewer`
 /// on `WS` — what a trust policy for the CI gate grants its run.
 fn account_credential(kind: StoredKind) -> CredentialContext {
-    CredentialContext::from(oxy_auth::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::from_u128(0x9),
         kind,
         principal_user_id: ACCOUNT,

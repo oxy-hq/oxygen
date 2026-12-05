@@ -15,7 +15,7 @@ use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::patch::{PatchError, apply};
 use oxy_api_notifications::settings::reconcile::{Reconciled, reconcile};
 use oxy_api_notifications::settings::store;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection,
     EntityTrait, PaginatorTrait, QueryFilter,

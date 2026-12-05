@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use super::credential::CredentialContext;
-use crate::types::Identity;
+use oxy_authz::CredentialContext;
+use oxy_authz::Identity;
 
 /// How long a resolved credential is trusted without a lookup.
 pub const TTL: Duration = Duration::from_secs(30);

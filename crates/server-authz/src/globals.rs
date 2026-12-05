@@ -590,8 +590,9 @@ mod tests {
 
     /// A caller on a new-format token with these flags and one org-wide grant.
     fn token(email: &str, all_access: bool, platform: bool) -> Caller {
-        use oxy_auth::token::{CredentialContext, StoredKind};
-        let user = oxy_auth::types::AuthenticatedUser {
+        use oxy_auth::token::StoredKind;
+        use oxy_authz::CredentialContext;
+        let user = oxy_authz::AuthenticatedUser {
             id: uuid::Uuid::from_u128(1),
             email: Some(email.to_string()),
             name: "t".into(),
@@ -599,7 +600,7 @@ mod tests {
             status: oxy_authz::UserStatus::Active,
             credential: None,
         };
-        let credential = CredentialContext::from(oxy_auth::token::CredentialFields {
+        let credential = CredentialContext::from(oxy_authz::CredentialFields {
             token_id: uuid::Uuid::from_u128(2),
             kind: StoredKind::Personal,
             principal_user_id: user.id,

@@ -8,7 +8,8 @@
 //! statement.
 
 use entity::apps;
-use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::non_production::may_read_non_production;
 
 /// Who asks: the caller, and the publish token the request rode in on when it

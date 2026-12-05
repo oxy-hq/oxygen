@@ -2,16 +2,25 @@
 //! plain facts about the token it arrived with.
 //!
 //! These are data plus pure methods. They moved here from `oxy-auth`
-//! (`oxy_auth::types` and `oxy_auth::token::credential`), which re-exports
-//! them for one release, so a contract crate can name them from the kernel.
+//! (`oxy_auth::types` and `oxy_auth::token::credential`) so a contract crate
+//! can name them from the kernel; the request's user ([`AuthenticatedUser`]),
+//! its credential ([`CredentialContext`]) and the projection
+//! ([`caller_parts`]) followed in Q1 P5, with no re-export left behind.
 //! What reads the database to build them stays in `oxy-auth`: the row
-//! mapping (`AccountLink::of`), the presented-format mapping
-//! (`credential::presented_as` / `credential::expected_for`, which need
-//! `TokenFormat`), and the request credential `CredentialContext`.
+//! mappings (`AccountLink::of`, `authenticated_user_from_row`), the
+//! presented-format mapping (`credential::presented_as` /
+//! `credential::expected_for`, which need `TokenFormat`), and attaching the
+//! user to a request (`attach_user`).
 
 use uuid::Uuid;
 
+mod authenticated_user;
+mod credential_context;
+mod projection;
 mod request_principal;
+pub use authenticated_user::AuthenticatedUser;
+pub use credential_context::{CredentialContext, CredentialFields};
+pub use projection::{caller_parts, credential_parts, with_user};
 pub use request_principal::{Principal, RequestPrincipal};
 
 // Simple identity structure for email-based identity linking

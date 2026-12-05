@@ -18,13 +18,12 @@ use sea_orm::{
     Statement,
 };
 
-use super::credential::{
-    AccountLink, CredentialContext, Links, StoredKind, admit, place_sandbox_apps,
-};
+use super::credential::{AccountLink, Links, StoredKind, admit, place_sandbox_apps};
 use super::format::{TokenFormat, hash_token};
 use super::{policy_store, sandbox};
 use crate::api_key_infra::{identity_for_key_owner, identity_for_service_account};
-use crate::types::Identity;
+use oxy_authz::CredentialContext;
+use oxy_authz::Identity;
 use uuid::Uuid;
 
 /// A credential resolved from the database.

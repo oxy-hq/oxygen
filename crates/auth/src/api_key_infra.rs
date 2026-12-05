@@ -9,7 +9,7 @@ use oxy_shared::errors::OxyError;
 use sea_orm::{ConnectionTrait, EntityTrait};
 use uuid::Uuid;
 
-use crate::types::Identity;
+use oxy_authz::Identity;
 
 /// The identity of the user a validated key or token belongs to.
 ///

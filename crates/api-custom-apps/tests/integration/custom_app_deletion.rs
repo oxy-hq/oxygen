@@ -25,7 +25,7 @@ use oxy_api_custom_apps::custom_apps_usage_purge::{
 };
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::usage_airhouse::{KIND_VIEW, UsageFact, UsageSink};
 use oxy_custom_apps::usage_fixtures::FakeAirhouse;
 use oxy_server_authz::staff::admin_scope::AdminScope;

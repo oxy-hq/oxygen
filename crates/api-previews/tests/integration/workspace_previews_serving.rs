@@ -17,7 +17,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router, middleware};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, revisions, semantic_views, users, workspaces};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_compile_runtime::compiled_reader::{branch_hints_dropped, resolve_semantic_view};
 use oxy_shared::pin_scope::with_staging_pin;
 use oxy_workspace_runtime::request::workspace_context::workspace_middleware;

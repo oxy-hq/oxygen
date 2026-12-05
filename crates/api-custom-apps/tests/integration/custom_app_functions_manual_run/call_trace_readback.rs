@@ -18,7 +18,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use oxy_api_custom_apps::admin::apps::invocation_calls;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::EntityTrait;
 use serde_json::Value;
 use uuid::Uuid;

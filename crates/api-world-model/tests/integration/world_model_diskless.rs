@@ -32,7 +32,7 @@ use oxy_api_world_model::graph::{
     get_world_model_measure_breakdown, post_world_model_filter_counts,
 };
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_shared::request_path::WorkspacePath;

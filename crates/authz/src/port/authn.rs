@@ -5,9 +5,9 @@
 //!
 //! The port hands back only what authorization is built from: the request's
 //! [`Identity`], and for a key or token its id and the [`CallerParts`] the
-//! credential projects to (`oxy_auth::credential_parts`), with the user's two
+//! credential projects to ([`crate::credential_parts`]), with the user's two
 //! fields left for the domain to fill once it has read the user
-//! (`oxy_auth::with_user`). No role, flag or standing is decided here: the
+//! ([`crate::with_user`]). No role, flag or standing is decided here: the
 //! domain builds a [`crate::Caller`] from the parts, and `oxy-authz` answers.
 
 use super::roles::UserStatus;

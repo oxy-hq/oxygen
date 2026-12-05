@@ -7,8 +7,8 @@ use sea_orm::{ActiveValue, DbErr, EntityTrait, Set, prelude::*};
 use uuid::Uuid;
 
 use crate::ports::AuthDb;
-use crate::types::{AuthenticatedUser, Identity};
 use entity::users::UserStatus;
+use oxy_authz::{AuthenticatedUser, Identity};
 
 /// Email address for the built-in local guest user (no-auth local mode).
 /// This user is always granted Owner role so local installs work out of the box.

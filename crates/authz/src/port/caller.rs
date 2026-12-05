@@ -18,8 +18,8 @@
 //! ([`Caller::account_standing`]), and the facts loader and the two role
 //! resolutions take their service-account branch from it (§3.3).
 //!
-//! **Built by authentication, never by hand.** The request's caller comes from
-//! `oxy_auth::caller_parts`, which projects `oxy_auth`'s `AuthenticatedUser`
+//! **Built from the projection, never by hand.** The request's caller comes from
+//! [`crate::caller_parts`], which projects the request's `AuthenticatedUser`
 //! and `CredentialContext` into [`CallerParts`] (`oxy_authz`'s, re-exported
 //! here), and [`Caller::from_parts`]; `oxy_server_authz::Caller::of` and its
 //! extractor do exactly that. `from_parts` is public only because that

@@ -6,13 +6,19 @@
 //! service's platform standing, and its grant memo holds the platform grant the
 //! request already read. So a caller built from invented parts, or a memo
 //! written with an invented grant, holds whatever standing it claims, and
-//! nothing would fail to compile. Both doors are public only because their one
+//! nothing would fail to compile. These doors are public only because their one
 //! honest writer is another crate:
 //!
-//! - `Caller::from_parts` is called with what authentication projected
-//!   (`oxy_auth::caller_parts`), never with hand-built parts;
+//! - `Caller::from_parts` is called with the kernel's projection of the
+//!   request's user and credential (`oxy_authz::caller_parts`), never with
+//!   hand-built parts;
 //! - the grant memo (`Caller::grant_memo`, `GrantMemo`) is reached only by the
-//!   platform-standing read in `oxy_server_authz::globals` and its tests.
+//!   platform-standing read in `oxy_server_authz::globals` and its tests;
+//! - a configured service's platform standing is attached to a credential
+//!   (`CredentialContext::with_service_standing`) only by the service-token
+//!   path in `oxy-auth`. It was crate-visible while the type lived there (Q1
+//!   P4a); the type moved to `oxy-authz` in Q1 P5, so the setter is public and
+//!   this guard is its seal.
 //!
 //! This guard pins the exact set of files on each door, so a new caller fails
 //! the build and has to be added here, where a reviewer sees it (C3a,
@@ -49,7 +55,7 @@ const DOORS: &[Door] = &[
             // enforcer (C3b-2, domain CA5).
             "../custom-apps/src/core/gate_user.rs",
             // `oxy_server_authz::Caller::of`: the request's caller, from
-            // `oxy_auth::caller_parts`.
+            // `oxy_authz::caller_parts`.
             "../server-authz/src/caller.rs",
             // `request_caller`, the workspace middleware's caller: the same
             // projection of the request's user and credential, carrying the
@@ -65,22 +71,24 @@ const DOORS: &[Door] = &[
             // `RequestActor` reads as its user to authorization: its
             // `Principal::caller_parts` is the projection of that user (S5).
             "../app-core/src/audit/actor.rs",
-            // The projection that fills them in.
-            "../auth/src/caller_parts.rs",
-            // Its oracle test: the split projection against its previous body
-            // (domain CA5).
+            // The projection's oracle test: the split projection against its
+            // previous body, which read the service registry and so stays in
+            // `oxy-auth` (domain CA5).
             "../auth/src/caller_tests.rs",
             // The enforcement port's root, which re-exports them (it was the
             // crate `contracts-authz` until V3-f folded it into `oxy-authz`).
             "../authz/src/port.rs",
             // The kernel authentication port, which carries a credential's
-            // projection (`oxy_auth::credential_parts`) to a domain that
+            // projection (`oxy_authz::credential_parts`) to a domain that
             // authenticates itself (domain CA5).
             "../authz/src/port/authn.rs",
             // `from_parts` and `without_credential`.
             "../authz/src/port/caller.rs",
             // Their definition.
             "../authz/src/port/caller_parts.rs",
+            // The projection that fills them in, and `AuthenticatedUser`'s
+            // `Principal` impl (`oxy-auth`'s `caller_parts.rs` until Q1 P5).
+            "../authz/src/principal/projection.rs",
             // The kernel `Principal` trait, whose `caller_parts` returns them,
             // and `RequestPrincipal`, which holds the projection
             // authentication attached (domain S5).
@@ -103,6 +111,17 @@ const DOORS: &[Door] = &[
             // credential the gate authenticated and the user row it read
             // (domain CA5).
             "../custom-apps/src/core/gate_user.rs",
+        ],
+    },
+    Door {
+        needle: "with_service_standing(",
+        what: "attaches a configured service's platform standing to a credential",
+        allowed: &[
+            // `ServiceToken::credential`: the standing its registry entry holds,
+            // copied once when the `oxysvc_` request authenticated. The one
+            // caller: the setter is public in `oxy-authz` only because this
+            // file is another crate (Q1 P5).
+            "../auth/src/token/service.rs",
         ],
     },
     Door {
@@ -217,8 +236,9 @@ fn each_caller_door_has_exactly_its_pinned_files() {
         "\nThe files on a caller door changed:\n\n{}\n\n\
          A caller built from invented parts, or a grant memo written by hand, holds \
          whatever standing it claims. Build the request's caller with \
-         `oxy_authz::Caller::from_parts(oxy_auth::caller_parts(..), authz)` (or \
-         `oxy_server_authz::Caller::of`), and leave the memo to `globals`. If the new \
+         `oxy_authz::Caller::from_parts(oxy_authz::caller_parts(..), authz)` (or \
+         `oxy_server_authz::Caller::of`), leave the memo to `globals` and a service's \
+         standing to `oxy-auth`'s service-token path. If the new \
          site is one of those, add it to DOORS in \
          crates/guards/tests/integration/caller_has_pinned_constructors.rs with the \
          reason; if a site went away, remove it.\n",
@@ -253,7 +273,7 @@ fn from_parts_takes_the_projection() {
     }
     assert!(
         bare.is_empty(),
-        "\n`{needle}` outside `oxy_authz::port` must take `oxy_auth::caller_parts(..)`:\n\n{}\n",
+        "\n`{needle}` outside `oxy_authz::port` must take `oxy_authz::caller_parts(..)`:\n\n{}\n",
         bare.join("\n")
     );
 }

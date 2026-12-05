@@ -1,8 +1,8 @@
 //! Test fixture: a request authenticated with a sandbox agent token.
 
 use crate::audit::RequestActor;
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::{AppSandboxGrant, RoleCeiling, StoredKind, TokenGrant};
 use uuid::Uuid;
 
@@ -14,7 +14,7 @@ pub fn credential(
     app_id: Uuid,
     workspace_id: Uuid,
 ) -> CredentialContext {
-    CredentialContext::from(oxy_auth::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id,
         kind: StoredKind::SandboxAgent,
         principal_user_id: Uuid::from_u128(0x5B00),

@@ -3,8 +3,8 @@ use axum::{
     response::Json,
 };
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::UserService;
+use oxy_authz::AuthenticatedUser;
 use serde::Serialize;
 
 use oxy_app_core::session::clear_session_cookie;

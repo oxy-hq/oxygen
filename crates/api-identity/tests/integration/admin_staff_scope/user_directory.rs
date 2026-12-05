@@ -13,7 +13,7 @@ use entity::users::{self, UserStatus};
 use oxy_api_identity::admin::users_admin::{
     ListUsersQuery, NO_ORG_FILTER, TOTAL_COUNT_HEADER, list_users,
 };
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::Value;
 use uuid::Uuid;

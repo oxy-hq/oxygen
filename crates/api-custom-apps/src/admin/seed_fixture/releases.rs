@@ -12,7 +12,7 @@
 
 use entity::{app_builds, organizations};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::publisher::Publisher;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;

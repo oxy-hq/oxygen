@@ -176,8 +176,8 @@ async fn a_publish_token_cannot_write_non_production_secrets_either() {
     use axum::{Extension, Json};
     use oxy_api_custom_apps::custom_apps_secrets::SetSecretRequest;
     use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
-    use oxy_auth::types::AuthenticatedUser;
     use oxy_auth::user::LOCAL_GUEST_EMAIL;
+    use oxy_authz::AuthenticatedUser;
 
     let t = seeded_tenant().await;
     let app = app_with_a_value_everywhere(&t).await;

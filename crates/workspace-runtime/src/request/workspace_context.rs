@@ -314,7 +314,7 @@ pub async fn workspace_access_middleware(
 /// query errors (INTERNAL_SERVER_ERROR).
 async fn authorize_workspace(
     workspace_id: Uuid,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
     authz: &std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     request: &mut Request<axum::body::Body>,
 ) -> Result<Option<entity::workspaces::Model>, WorkspaceAccessError> {

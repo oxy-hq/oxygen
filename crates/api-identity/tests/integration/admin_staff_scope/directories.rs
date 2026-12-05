@@ -12,7 +12,7 @@ use chrono::{Duration, Utc};
 use entity::org_invitations::{self, InviteStatus};
 use entity::org_members::OrgRole;
 use oxy_api_identity::admin::users_admin::revoke_user_invitation;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_server_authz::staff::scope::list_scope;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;

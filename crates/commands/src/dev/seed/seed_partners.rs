@@ -36,8 +36,8 @@ use entity::{
     org_team_members, org_teams, organizations, partner_capabilities, partner_grants, partner_orgs,
     partner_role_bindings,
 };
-use oxy_auth::types::Identity;
 use oxy_auth::user::UserService;
+use oxy_authz::Identity;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;

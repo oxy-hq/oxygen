@@ -9,7 +9,7 @@ use axum::routing::get;
 use axum::{Router, middleware};
 use entity::workspaces::WorkspaceStatus;
 use entity::{airway_pipelines, organizations, revisions, users, workspaces};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
 };

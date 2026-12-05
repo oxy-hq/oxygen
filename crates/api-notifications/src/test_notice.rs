@@ -21,7 +21,7 @@ use axum::body::Bytes;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde::Deserialize;

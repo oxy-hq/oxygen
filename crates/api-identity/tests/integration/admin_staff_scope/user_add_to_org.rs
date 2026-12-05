@@ -24,7 +24,7 @@ use oxy_api_identity::admin::users_admin::{
     AddToOrgBody, SetStatusBody, add_to_org, set_user_status,
 };
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

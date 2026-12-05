@@ -56,7 +56,7 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use oxy_auth::token::CredentialContext;
+use oxy_authz::CredentialContext;
 use serde_json::{Map, Value, json};
 
 /// The most of a refused response that is read back. A refusal is a sentence;

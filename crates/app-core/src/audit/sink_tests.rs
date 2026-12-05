@@ -3,7 +3,7 @@
 //! stored as is read back in `crates/server/tests/integration/token_auth/`.
 
 use entity::audit_sink::{AuditRow, TOKEN_TARGET_TYPE};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;

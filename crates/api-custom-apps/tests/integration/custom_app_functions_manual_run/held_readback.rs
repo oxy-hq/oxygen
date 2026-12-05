@@ -14,7 +14,7 @@ use axum::response::IntoResponse;
 use oxy_api_custom_apps::admin::apps::held_writes;
 use oxy_app_core::audit::{AuditEntry, record_best_effort};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use serde_json::{Value, json};
 use uuid::Uuid;
 

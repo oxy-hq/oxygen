@@ -28,8 +28,8 @@ use axum::extract::FromRequestParts;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 
 use crate::agent_body::Refusal;
 

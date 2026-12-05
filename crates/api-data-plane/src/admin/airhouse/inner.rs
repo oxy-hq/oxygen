@@ -233,7 +233,7 @@ fn internal<E: std::fmt::Display>(what: &'static str) -> impl Fn(E) -> StatusCod
 // one is a shape axum would reject anyway. It is here for the span field.
 #[instrument(skip(user, scope), fields(user_id = %user.id))]
 pub async fn list_fleet(
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
     scope: Option<&[Uuid]>,
 ) -> Result<Json<AirhouseFleet>, StatusCode> {
     use std::collections::HashMap;

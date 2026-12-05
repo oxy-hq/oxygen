@@ -1,12 +1,14 @@
-//! [`caller_parts`] split into [`credential_parts`] and [`with_user`] (domain
+//! `oxy_authz::caller_parts` split into `credential_parts` and `with_user` (domain
 //! CA5): the previous body, kept here verbatim as the oracle, against the
 //! split, over every combination of the inputs the projection reads.
 
 use chrono::{TimeZone, Utc};
-use oxy_authz::{AccountStanding, AppPublishGrant, AppSandboxGrant, RoleCeiling, TokenGrant};
+use oxy_authz::{
+    AccountStanding, AppPublishGrant, AppSandboxGrant, AuthenticatedUser, CallerAccount,
+    CallerParts, CallerToken, CredentialContext, RoleCeiling, StoredKind, TokenGrant, UnixTime,
+    caller_parts, credential_parts, with_user,
+};
 use uuid::Uuid;
-
-use super::*;
 
 /// The projection as it was before the split, unchanged.
 fn previous_caller_parts(
@@ -77,7 +79,7 @@ fn only_if<T>(on: bool, item: T) -> Vec<T> {
 /// blocked org and the account standing.
 fn credential(i: usize, kind: StoredKind, bits: u8) -> CredentialContext {
     let on = |bit: u8| bits & (1 << bit) != 0;
-    CredentialContext::from(crate::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::from_u128(0x7000 + (i as u128) * 64 + u128::from(bits)),
         kind,
         principal_user_id: Uuid::from_u128(0x99),

@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::future::BoxFuture;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::Caller;
 use oxy_shared::errors::OxyError;

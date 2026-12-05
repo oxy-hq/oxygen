@@ -298,7 +298,7 @@ pub(super) struct Owner {
 /// the capability admits.
 #[instrument(skip(user, scope), fields(user_id = %user.id))]
 pub async fn stats(
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
     scope: Option<&[Uuid]>,
 ) -> Result<Json<AirhouseStats>, StatusCode> {
     let now = chrono::Utc::now();

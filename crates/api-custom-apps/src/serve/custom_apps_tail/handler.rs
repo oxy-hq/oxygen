@@ -20,7 +20,8 @@ use axum::extract::{Path, Query};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authz::AuthenticatedUser;
 use serde::Deserialize;
 use uuid::Uuid;
 

@@ -11,8 +11,9 @@ use axum::Extension;
 use axum::extract::Query;
 use oxy_api_custom_apps::admin::apps::environment_scope::EnvironmentQuery;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+use oxy_auth::types::AppPublishTokenAuth;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authz::AuthenticatedUser;
 use uuid::Uuid;
 
 use crate::custom_app_functions_fixture::Tenant;

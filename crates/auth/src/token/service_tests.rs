@@ -129,10 +129,7 @@ fn the_credential_carries_the_standing_the_registry_holds() {
     let registered = standing_of(token.token_id());
     assert!(registered.is_some());
     assert_eq!(credential.service_standing(), registered);
-    assert_eq!(
-        crate::caller_parts::credential_parts(&credential).service,
-        registered
-    );
+    assert_eq!(oxy_authz::credential_parts(&credential).service, registered);
 }
 
 #[test]

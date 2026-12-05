@@ -25,9 +25,9 @@ use entity::audit_events;
 use oxy_api_workspace_config::secrets;
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::{AuthenticatedUser, Identity};
 use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::WorkspaceRole;
+use oxy_authz::{AuthenticatedUser, Identity};
 use oxy_platform::secrets::secret_manager::{CreateSecretParams, SecretManagerService};
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use sea_orm::{

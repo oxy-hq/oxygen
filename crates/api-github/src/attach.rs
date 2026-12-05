@@ -23,7 +23,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use entity::{git_namespaces, github_accounts};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::org_context::OrgContext;
 use oxy_git::github::app_auth::GitHubInstallation;
 use oxy_git::github::client::GitHubClient;

@@ -43,7 +43,6 @@ use oxy_shared::errors::OxyError;
 
 use super::browser_session;
 use super::cache;
-use super::credential::CredentialContext;
 use super::format::{TokenFormat, hash_token, is_removed_legacy_key, verify_checksum};
 use super::service;
 use super::store;
@@ -51,7 +50,8 @@ use crate::api_key_infra::require_active_owner;
 use crate::built_in::{auth_configured, extract_session_cookie, guest_identity, session_identity};
 use crate::constants::DEFAULT_API_KEY_HEADER;
 use crate::session_key::{self, Purpose};
-use crate::types::Identity;
+use oxy_authz::CredentialContext;
+use oxy_authz::Identity;
 use oxy_shared::token_shape::{api_key_header, bearer, new_prefix_token};
 /// The prefix tests a route fence and a usage count read before
 /// authentication runs, defined in the kernel (`oxy_shared::token_shape`).

@@ -6,8 +6,9 @@
 //!
 //! - [`format`] — mint `oxy_pat_` tokens, recognise every format, verify the
 //!   checksum offline, hash, display;
-//! - [`credential`] — the [`CredentialContext`] request marker and the
-//!   refuse-what-you-can't-enforce admission check;
+//! - [`credential`] — the row helpers behind the request marker
+//!   (`oxy_authz::CredentialContext`) and the refuse-what-you-can't-enforce
+//!   admission check;
 //! - [`store`] — the `api_tokens` lookup and `last_used_at`. One lookup: the
 //!   `api_keys` fallback and the mirror writes went with legacy keys on
 //!   2026-11-16;
@@ -108,10 +109,7 @@ pub mod trust_policy_access;
 pub mod trust_policy_mint;
 pub mod usage;
 
-pub use credential::{
-    AccountStanding, AppPublishGrant, AppSandboxGrant, CredentialContext, CredentialFields,
-    StoredKind,
-};
+pub use credential::{AccountStanding, AppPublishGrant, AppSandboxGrant, StoredKind};
 pub use dispatch::{
     AuthSurface, Authenticated, SandboxAgent, authenticate_browser_session, authenticate_request,
     presents_api_token, presents_app_checker, presents_sandbox_agent,

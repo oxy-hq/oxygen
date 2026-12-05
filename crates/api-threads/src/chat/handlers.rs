@@ -10,7 +10,7 @@ use chrono::{DateTime, FixedOffset};
 use entity::{chat_channel_members, chat_channels, chat_messages, users};
 use futures::stream::Stream;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use sea_orm::TransactionTrait;
 use sea_orm::{

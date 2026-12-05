@@ -28,7 +28,6 @@ agentic-airway = { workspace = true }
 # driver port (depth agentic-4 B4; no agentic-pipeline).
 agentic-runtime = { workspace = true }
 entity = { workspace = true }
-oxy-auth = { workspace = true }
 sea-orm = { workspace = true }
 
 axum = { workspace = true, features = ["multipart"] }

@@ -18,9 +18,10 @@ use oxy_app_core::audit::RequestActor;
 use oxy_auth::token::credential::source;
 use oxy_auth::token::personal::{self, NewToken};
 use oxy_auth::token::sandbox::{self, GrantedApp, NewSandboxToken};
-use oxy_auth::token::{AppSandboxGrant, CredentialContext, StoredKind};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_auth::token::{AppSandboxGrant, StoredKind};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::{PlatformRole, RoleCeiling, TokenGrant};
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection};
@@ -48,7 +49,7 @@ pub(crate) async fn app_model(db: &DatabaseConnection, id: Uuid) -> apps::Model 
 /// The credential admission builds for token `token_id`, minted by the guest
 /// and granted `app`.
 pub(crate) fn credential(t: &Tenant, token_id: Uuid, app: &apps::Model) -> CredentialContext {
-    CredentialContext::from(oxy_auth::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id,
         kind: StoredKind::SandboxAgent,
         principal_user_id: t.guest_id,

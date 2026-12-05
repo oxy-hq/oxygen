@@ -8,7 +8,7 @@ use axum::extract::{OriginalUri, Query};
 use axum::http::{StatusCode, Uri};
 use oxy_api_admin::audit::{AuditQuery, list_audit};
 use oxy_app_core::audit::{self, ActorType, AuditEntry};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

@@ -313,7 +313,7 @@ fn the_grant_changes_nothing_else_a_publish_may_name() {
 }
 
 /// The credential admission builds for the token, with or without staging.
-fn token_user(staging: bool) -> oxy_auth::types::AuthenticatedUser {
+fn token_user(staging: bool) -> oxy_authz::AuthenticatedUser {
     let mut credential = fixture::credential(Uuid::from_u128(0x70), ORG, APP, WORKSPACE);
     credential.app_sandbox[0].staging = staging;
     fixture::user(Some(credential))

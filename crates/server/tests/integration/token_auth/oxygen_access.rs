@@ -12,7 +12,7 @@
 use axum::http::StatusCode;
 use entity::org_members::OrgRole;
 use entity::{app_builds, apps};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::{Action, Resource};
 use oxy_server_authz::Caller;
 use sea_orm::{

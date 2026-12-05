@@ -22,7 +22,7 @@ use oxy_api_tenancy::workspace_provisioning::adopt::{self, ImportTarget};
 use oxy_api_tenancy::workspace_provisioning::{
     NewWorkspaceRow, ProvisionError, RepositoryOrigin, register_workspace,
 };
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_git::github::GitHubRepository;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, SqlErr,

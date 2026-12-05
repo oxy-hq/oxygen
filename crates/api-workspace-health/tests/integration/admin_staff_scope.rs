@@ -10,7 +10,7 @@ use entity::workspace_health_state;
 use oxy_api_workspace_health::handlers::{
     TriggerEvalParams, list_workspace_health, trigger_workspace_health_eval,
 };
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
 use uuid::Uuid;

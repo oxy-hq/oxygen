@@ -27,7 +27,7 @@ use agentic_runtime::lifecycle::crud::runs::insert_run;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_shared::workspace_fs_probe::{leaks, reset_leaks, set_process_owns_workspace_files};
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};

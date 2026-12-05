@@ -15,10 +15,7 @@ use super::filter::FilterParams;
 /// Whether `user` may see `row`: their own, in an org the request's token
 /// reaches. Anything else answers 404, never 403 — somebody else's
 /// notification must not be confirmed to exist by the shape of the refusal.
-pub(super) fn visible_to(
-    row: &notifications::Model,
-    user: &oxy_auth::types::AuthenticatedUser,
-) -> bool {
+pub(super) fn visible_to(row: &notifications::Model, user: &oxy_authz::AuthenticatedUser) -> bool {
     row.user_id == user.id && user.reaches_org(row.org_id)
 }
 
@@ -83,7 +80,7 @@ pub async fn mark_all_read(
 /// count.
 pub async fn read_all(
     db: &sea_orm::DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
     filter: &FilterParams,
 ) -> Result<u64, StatusCode> {
     let update = filter

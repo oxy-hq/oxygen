@@ -8,7 +8,7 @@ use axum::http::{StatusCode, Uri};
 use oxy_api_tenancy::admin::directories::org_directory_summary;
 use oxy_api_tenancy::admin::orgs::{ListMetaQuery, list_orgs_meta};
 use oxy_api_tenancy::admin::workspaces::{ListWorkspacesQuery, list_workspaces};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

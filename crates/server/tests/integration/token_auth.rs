@@ -79,8 +79,8 @@ use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{api_keys, api_tokens, organizations, users, workspaces};
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::WorkspaceRole;
 use oxy_authz::workspace_role::EffectiveWorkspaceRole;
 use sea_orm::{

@@ -16,7 +16,7 @@ use entity::org_members::OrgRole;
 use entity::users::{self, UserStatus};
 use oxy_api_identity::admin::users_admin::{SetStatusBody, set_user_status};
 use oxy_app_core::audit::{self, AuditFilter, RequestActor};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, Statement,

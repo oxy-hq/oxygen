@@ -30,7 +30,8 @@ use oxy_authz::{RoleCeiling, TokenGrant};
 use uuid::Uuid;
 
 use super::admission::{ReadGrants, Refusal};
-use super::credential::{AppSandboxGrant, CredentialContext, StoredKind};
+use super::credential::{AppSandboxGrant, StoredKind};
+use oxy_authz::CredentialContext;
 
 /// A sandbox-agent row may not claim what the kind never holds, nor live
 /// forever.

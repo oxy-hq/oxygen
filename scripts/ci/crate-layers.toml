@@ -256,12 +256,11 @@ allowed = []
 # deleted the last seven S3 lines by re-tiering oxy-workspace-runtime to T3,
 # 12 -> 5, and domain D the `oxy-previews -> airhouse` line, 5 -> 4. Domain
 # S7-5 (2026-12-04) deleted the last three S7 lines by re-tiering `oxy` to T3,
-# 4 -> 1.
+# 4 -> 1. Q1 P5 (2026-12-05) deleted the last, `oxy-app-core -> oxy-auth`, by
+# moving `AuthenticatedUser` and `CredentialContext` into `oxy-authz`, 1 -> 0.
 from = "t2"
 to = "t1"
-allowed = [
-  "oxy-app-core -> oxy-auth",                   # S2
-]
+allowed = []
 
 [reexports]
 # Re-export leaks (crate_reexports.py), the one coupling the graph above cannot

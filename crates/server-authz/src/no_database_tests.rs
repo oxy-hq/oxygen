@@ -11,7 +11,7 @@ use axum::extract::FromRequestParts;
 use axum::http::{Request, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::routing::get;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::Enforce;
 use oxy_authz::org_context::OrgContext;
 use tower::ServiceExt;

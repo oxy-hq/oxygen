@@ -750,7 +750,7 @@ fn default_failure_threshold_pct() -> f32 {
 /// window elapses without failures.
 async fn create_rollout_plan(
     Extension(db): Extension<DatabaseConnection>,
-    user: Option<axum::Extension<oxy_auth::AuthenticatedUser>>,
+    user: Option<axum::Extension<oxy_authz::AuthenticatedUser>>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Json(body): Json<CreateRolloutBody>,
 ) -> Response {

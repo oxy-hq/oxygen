@@ -2,8 +2,9 @@
 //! the port (`oxy_authz::port`, `role_cap.rs`) in C3a.
 
 use super::*;
-use oxy_auth::token::{CredentialContext, StoredKind};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_auth::token::StoredKind;
+use oxy_authz::AuthenticatedUser;
+use oxy_authz::CredentialContext;
 use oxy_authz::{RoleCeiling, TokenGrant};
 
 fn user() -> AuthenticatedUser {
@@ -18,7 +19,7 @@ fn user() -> AuthenticatedUser {
 }
 
 fn credential(kind: StoredKind) -> CredentialContext {
-    CredentialContext::from(oxy_auth::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::from_u128(9),
         kind,
         principal_user_id: Uuid::from_u128(1),

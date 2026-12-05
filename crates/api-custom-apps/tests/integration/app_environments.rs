@@ -732,7 +732,7 @@ use oxy_api_custom_apps::custom_apps_promote::AuditedBy;
 
 /// `user` as a request's actor: a browser session, no key or token.
 fn session_of(user: Uuid) -> oxy_app_core::audit::RequestActor {
-    oxy_app_core::audit::RequestActor::session(oxy_auth::types::AuthenticatedUser {
+    oxy_app_core::audit::RequestActor::session(oxy_authz::AuthenticatedUser {
         id: user,
         email: None,
         name: "Environments Test".to_string(),

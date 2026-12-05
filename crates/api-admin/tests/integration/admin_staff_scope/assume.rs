@@ -9,7 +9,7 @@ use axum::http::{StatusCode, Uri};
 use chrono::{Duration, Utc};
 use entity::admin_assume_sessions;
 use oxy_api_admin::assume::{HistoryQuery, history};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 

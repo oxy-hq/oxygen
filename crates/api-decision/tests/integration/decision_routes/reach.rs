@@ -19,7 +19,7 @@ use oxy_api_decision::decision::reach::{
 };
 use oxy_api_decision::decision::read::{self, DetailQuery};
 use oxy_api_decision::decision::store::{NewCandidate, Outcome, finish_run, get_run};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_decision::DetailRow;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
 use serde_json::{Value, json};

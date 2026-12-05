@@ -28,9 +28,9 @@ use uuid::Uuid;
 
 use crate::authenticator::Authenticator;
 use crate::built_in::BuiltInAuthenticator;
-use crate::credential_parts;
 use crate::ports::AuthPlatform;
 use crate::user::UserService;
+use oxy_authz::credential_parts;
 
 /// Authenticates through [`BuiltInAuthenticator`] on `platform`, and reads
 /// users through [`UserService::find_user_by_identity`].
@@ -89,7 +89,7 @@ impl RequestAuthenticator for PlatformAuthenticator {
 /// refused here, once, for every custom-app door (the data-plane gate, the
 /// bundle/function resolver, a sandbox agent token's minter, the app-events
 /// API), with the reason `/api`'s `auth_middleware` logs for the same refusal.
-fn lookup_of(user: crate::types::AuthenticatedUser) -> UserLookup {
+fn lookup_of(user: oxy_authz::AuthenticatedUser) -> UserLookup {
     let status = user.status.clone();
     if status != oxy_authz::UserStatus::Active {
         tracing::warn!(
@@ -160,8 +160,8 @@ mod tests {
         assert!(!unreachable(OxyError::DBError("syntax error".into())));
     }
 
-    fn user(status: oxy_authz::UserStatus) -> crate::types::AuthenticatedUser {
-        crate::types::AuthenticatedUser {
+    fn user(status: oxy_authz::UserStatus) -> oxy_authz::AuthenticatedUser {
+        oxy_authz::AuthenticatedUser {
             id: Uuid::from_u128(0xDE1),
             email: Some("gone@oxy.tech".into()),
             name: "Gone".into(),

@@ -143,7 +143,7 @@ impl Filter {
     /// `find` narrowed to `user`'s signals within this filter. An org that
     /// ended the request's token's reach (API-tokens design §5) is left out,
     /// including when `org_id` names it.
-    pub fn apply<Q: QueryFilter>(&self, find: Q, user: &oxy_auth::types::AuthenticatedUser) -> Q {
+    pub fn apply<Q: QueryFilter>(&self, find: Q, user: &oxy_authz::AuthenticatedUser) -> Q {
         use notifications::Column as C;
         let mut find = find.filter(C::UserId.eq(user.id));
         if let Some(org) = self.org_id {

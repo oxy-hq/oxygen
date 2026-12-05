@@ -10,7 +10,7 @@ use oxy_api_custom_apps::admin::apps::catalog_console::{
 };
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_server::dev::seed::fixture as seed;
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{

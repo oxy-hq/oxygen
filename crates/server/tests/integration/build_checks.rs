@@ -43,8 +43,9 @@ use oxy_api_custom_apps_build_checks::task::BuildChecksTask;
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
 use oxy_app_core::config::AppChecksConfig;
-use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+use oxy_auth::types::AppPublishTokenAuth;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     Statement,

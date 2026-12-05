@@ -52,7 +52,7 @@ use airhouse::LOCAL_ORG_ID;
 use chrono::{DateTime, Utc};
 use entity::{app_builds, apps, custom_app_event, org_members, organizations, users, workspaces};
 use oxy_app_core::seams::DemoSeedFacts;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_shared::theme::StyledText;
 use sea_orm::{

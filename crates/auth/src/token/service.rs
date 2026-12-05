@@ -41,7 +41,8 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::credential::{CredentialContext, CredentialFields, StoredKind};
+use super::credential::StoredKind;
+use oxy_authz::{CredentialContext, CredentialFields};
 
 /// What every service token starts with.
 pub const PREFIX: &str = "oxysvc_";

@@ -152,7 +152,7 @@ impl Publisher {
     /// Resolve the request's authenticated identity into what the build records.
     ///
     /// An OIDC-minted machine token authenticates as
-    /// [`AuthenticatedUser::machine_publisher`](oxy_auth::types::AuthenticatedUser::machine_publisher),
+    /// [`AuthenticatedUser::machine_publisher`](oxy_authz::AuthenticatedUser::machine_publisher),
     /// whose nil id has no `users` row. Every "who" column a publish writes
     /// (`app_builds.published_by`, `app_environments.updated_by`,
     /// `app_environment_events.actor`) references `users(id)`, so a machine
@@ -163,7 +163,7 @@ impl Publisher {
     /// decides by `machine_app_id` + consent and returns before the human path
     /// that requires `published_by` and an email.
     pub fn from_request(
-        user: &oxy_auth::types::AuthenticatedUser,
+        user: &oxy_authz::AuthenticatedUser,
         marker: Option<&oxy_auth::types::AppPublishTokenAuth>,
     ) -> Self {
         let machine_app_id = marker.and_then(|m| m.app_id);
@@ -1887,7 +1887,8 @@ pub async fn publish_handler(
 #[cfg(test)]
 mod publisher_tests {
     use super::*;
-    use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+    use oxy_auth::types::AppPublishTokenAuth;
+    use oxy_authz::AuthenticatedUser;
 
     fn human() -> AuthenticatedUser {
         AuthenticatedUser {

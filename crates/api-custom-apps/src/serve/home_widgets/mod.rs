@@ -32,7 +32,7 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_app_core::function_seam::FunctionRuntime;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_notifications::widgets::layout::{
     CatalogEntry, Drawn, Layout, Viewer, read, resolve, visible, without,
 };

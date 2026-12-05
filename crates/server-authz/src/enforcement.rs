@@ -248,7 +248,7 @@ mod tests {
     /// with no `AppState` and no process global.
     #[test]
     fn a_wrapper_built_caller_carries_server_authz() {
-        let user = oxy_auth::types::AuthenticatedUser {
+        let user = oxy_authz::AuthenticatedUser {
             id: Uuid::from_u128(1),
             email: Some("ada@example.com".into()),
             name: "Ada".into(),
@@ -402,7 +402,7 @@ mod tests {
             .timestamp_opt(1_900_000_000, 123_456_789)
             .single()
             .expect("a valid instant");
-        let user = oxy_auth::types::AuthenticatedUser {
+        let user = oxy_authz::AuthenticatedUser {
             id: Uuid::from_u128(1),
             email: Some("ada@example.com".into()),
             name: "Ada".into(),
@@ -410,24 +410,23 @@ mod tests {
             status: oxy_authz::UserStatus::Active,
             credential: None,
         };
-        let credential =
-            oxy_auth::token::CredentialContext::from(oxy_auth::token::CredentialFields {
-                token_id: Uuid::from_u128(9),
-                kind: oxy_auth::token::StoredKind::Personal,
-                principal_user_id: Uuid::from_u128(1),
-                all_access: true,
-                platform: true,
-                partner: true,
-                name: "t".into(),
-                display_prefix: "oxy_pat_Ab3x".into(),
-                blocked_orgs: Vec::new(),
-                expires_at: Some(at),
-                service_account: None,
-                grants: Vec::new(),
-                app_publish: Vec::new(),
-                app_sandbox: Vec::new(),
-                app_access: None,
-            });
+        let credential = oxy_authz::CredentialContext::from(oxy_authz::CredentialFields {
+            token_id: Uuid::from_u128(9),
+            kind: oxy_auth::token::StoredKind::Personal,
+            principal_user_id: Uuid::from_u128(1),
+            all_access: true,
+            platform: true,
+            partner: true,
+            name: "t".into(),
+            display_prefix: "oxy_pat_Ab3x".into(),
+            blocked_orgs: Vec::new(),
+            expires_at: Some(at),
+            service_account: None,
+            grants: Vec::new(),
+            app_publish: Vec::new(),
+            app_sandbox: Vec::new(),
+            app_access: None,
+        });
         let caller = Caller::of(&user, Some(&credential));
         assert_eq!(caller.token_expires_at(), Some(at));
         assert_eq!(wrap(caller.as_contract()).token_expires_at(), Some(at));

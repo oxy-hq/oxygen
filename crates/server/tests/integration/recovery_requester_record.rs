@@ -78,7 +78,7 @@ async fn recovery_drives_a_run_that_records_its_requester_as_them() {
 fn workflows_app(
     state: &Arc<agentic_http::AgenticState>,
     platform: Arc<dyn PlatformContext>,
-    user: oxy_auth::types::AuthenticatedUser,
+    user: oxy_authz::AuthenticatedUser,
 ) -> axum::Router {
     axum::Router::new()
         .nest(
@@ -132,7 +132,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
         )
         .with_queued_starts(true),
     );
-    let user = oxy_auth::types::AuthenticatedUser {
+    let user = oxy_authz::AuthenticatedUser {
         id: f.user_id,
         email: Some("member@acme.test".into()),
         name: "Member".into(),

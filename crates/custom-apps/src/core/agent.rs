@@ -178,7 +178,7 @@ mod tests {
         let credential = fixture::credential(Uuid::from_u128(0x70), ORG, APP, WORKSPACE);
         let view = CredentialView {
             token_id: credential.token_id,
-            parts: oxy_auth::credential_parts(&credential),
+            parts: oxy_authz::credential_parts(&credential),
         };
         assert!(is_agent(Some(&view)));
     }

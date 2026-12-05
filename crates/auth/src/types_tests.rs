@@ -1,5 +1,5 @@
-use super::*;
 use entity::users::{self, UserStatus};
+use oxy_authz::AuthenticatedUser;
 use uuid::Uuid;
 
 #[test]
@@ -57,7 +57,7 @@ fn a_user_with_no_email_labels_as_their_name() {
     assert_eq!(auth_user.label(), "Maria S.");
 }
 
-fn user_with(credential: Option<crate::token::CredentialContext>) -> AuthenticatedUser {
+fn user_with(credential: Option<oxy_authz::CredentialContext>) -> AuthenticatedUser {
     AuthenticatedUser {
         id: Uuid::new_v4(),
         email: None,
@@ -68,8 +68,8 @@ fn user_with(credential: Option<crate::token::CredentialContext>) -> Authenticat
     }
 }
 
-fn credential_of(kind: crate::token::StoredKind) -> crate::token::CredentialContext {
-    crate::token::CredentialContext::from(crate::token::CredentialFields {
+fn credential_of(kind: crate::token::StoredKind) -> oxy_authz::CredentialContext {
+    oxy_authz::CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::new_v4(),
         kind,
         principal_user_id: Uuid::new_v4(),
@@ -196,7 +196,8 @@ fn a_grant_bound_token_reaches_only_the_orgs_its_grants_name() {
 /// token, and a session's carries none (domain S5).
 #[test]
 fn attaching_a_user_leaves_the_principal_authorization_reads() {
-    use crate::token::{CredentialContext, StoredKind};
+    use crate::token::StoredKind;
+    use oxy_authz::CredentialContext;
     use oxy_authz::{Principal, RequestPrincipal};
 
     let credential = credential_of(StoredKind::Personal);
@@ -210,7 +211,7 @@ fn attaching_a_user_leaves_the_principal_authorization_reads() {
     assert_eq!(principal.user_id(), user.id);
     assert_eq!(principal.label(), "deploy-bot");
     let parts = principal.caller_parts(None);
-    let direct = crate::caller_parts(&user, Some(&credential));
+    let direct = oxy_authz::caller_parts(&user, Some(&credential));
     assert_eq!(parts.user_id, direct.user_id);
     assert_eq!(parts.token, direct.token);
     assert_eq!(
@@ -250,10 +251,10 @@ fn the_user_as_a_principal_is_the_caller_parts_projection() {
     assert_eq!(Principal::label(&user), user.label());
     assert_eq!(
         Principal::caller_parts(&user, None).token,
-        crate::caller_parts(&user, None).token
+        oxy_authz::caller_parts(&user, None).token
     );
     assert_eq!(
         Principal::caller_parts(&user, Some(&credential)).token,
-        crate::caller_parts(&user, Some(&credential)).token
+        oxy_authz::caller_parts(&user, Some(&credential)).token
     );
 }

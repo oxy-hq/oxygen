@@ -3,10 +3,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::constants::AUTHENTICATION_HEADER_KEY;
 use oxy_shared::errors::OxyError;
 
+use crate::authenticator::Authenticator;
 use crate::ports::AuthPlatform;
 use crate::token::{AuthSurface, Authenticated, SandboxAgent, authenticate_request};
-use crate::{authenticator::Authenticator, types::Identity};
 use jsonwebtoken::{DecodingKey, Validation, decode};
+use oxy_authz::Identity;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]

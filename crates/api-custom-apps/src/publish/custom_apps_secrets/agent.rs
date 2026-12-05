@@ -21,7 +21,7 @@
 use axum::http::StatusCode;
 use entity::apps;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait};
 use uuid::Uuid;
 

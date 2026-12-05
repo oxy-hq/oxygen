@@ -35,7 +35,7 @@ pub use api_key_infra::*;
 pub use app_publish_token_domain::*;
 pub use authenticator::*;
 pub use built_in::*;
-pub use caller_parts::{attach_user, caller_parts, credential_parts, request_principal, with_user};
+pub use caller_parts::{attach_user, request_principal};
 pub use extractor::*;
 pub use middleware::*;
 pub use token_extend::*;

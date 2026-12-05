@@ -21,7 +21,7 @@
 //!   one).
 
 use chrono::{DateTime, Utc};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
 use serde::{Deserialize, Deserializer};
 

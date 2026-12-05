@@ -112,7 +112,7 @@ async fn a_channel_publish_is_refused_with_no_allow_list_in_front() {
     // The op itself refuses, whoever calls it: the route's own check is not
     // what holds this.
     let token = credential(&agent.t, agent.token_id, &agent.app);
-    let caller = oxy_server_authz::Caller::from_user(&oxy_auth::types::AuthenticatedUser {
+    let caller = oxy_server_authz::Caller::from_user(&oxy_authz::AuthenticatedUser {
         id: agent.t.guest_id,
         email: Some(oxy_auth::user::LOCAL_GUEST_EMAIL.to_string()),
         name: "Guest".into(),

@@ -22,7 +22,7 @@ use axum::{Json, Router, middleware};
 use entity::org_members::OrgRole;
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, users, workspace_factory_grants, workspaces};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 // `oxy-workspace-runtime`'s since 2026-11-22 (decompose W7), was
 // `oxy_app::server::{api::middlewares::workspace_context, factory_access}`.
 use oxy_workspace_request::FactoryAccess;

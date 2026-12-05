@@ -182,7 +182,7 @@ fn inserted_values(text: &str) -> Vec<(usize, String)> {
 
 /// The bindings this file types as `AuthenticatedUser`.
 fn typed_users(text: &str) -> BTreeSet<String> {
-    let user = r"(?:oxy_auth::(?:types::)?)?AuthenticatedUser\b";
+    let user = r"(?:oxy_authz::)?AuthenticatedUser\b";
     let patterns = [
         format!(r"\b([a-z_][a-z0-9_]*)\s*:\s*&?\s*{user}"),
         format!(r"\blet\s+(?:mut\s+)?([a-z_][a-z0-9_]*)\s*=\s*{user}"),

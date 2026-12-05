@@ -20,7 +20,7 @@ edition.workspace = true
 # `dev-tools`, so the release build (no `dev-tools`) still cannot seed.
 default = ["dev-tools"]
 # `oxy dev seed` (`dev::seed`): demo rows written straight into a database.
-dev-tools = ["dep:oxy-authz", "dep:clap"]
+dev-tools = ["dep:clap"]
 
 [dependencies]
 # `drivers`: the global driver's loops, the startup pass and the shutdown hooks.
@@ -64,7 +64,9 @@ agentic-analytics = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
-oxy-authz = { workspace = true, optional = true }
+# `Identity` (local mode's seed, outside `dev-tools`, since Q1 P5 moved it here
+# from oxy-auth), and the dev seed's platform roles.
+oxy-authz = { workspace = true }
 clap = { workspace = true, features = ["derive"], optional = true }
 # `workspace_creator` (from oxy-project, domain S7-1): the demo workspace
 # embedded through the `demo_project` symlink, copied by local mode's `/setup`

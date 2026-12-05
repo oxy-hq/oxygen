@@ -10,8 +10,9 @@ use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 
 use super::{account_of, db_err, live_token};
 use crate::token::account_access::AccountRole;
-use crate::token::credential::{AccountStanding, CredentialContext, StoredKind};
+use crate::token::credential::{AccountStanding, StoredKind};
 use crate::token::service_account;
+use oxy_authz::CredentialContext;
 
 /// The approved actions `grants` hold for `app`. A row naming an action that is
 /// not an app action grants nothing, nor does one for another app or org.
@@ -106,7 +107,7 @@ pub fn credential_of(
             ceiling: RoleCeiling::Admin,
         }]
     };
-    CredentialContext::from(crate::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id: token.id,
         kind: StoredKind::App,
         principal_user_id: account.user_id,

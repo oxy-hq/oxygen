@@ -24,8 +24,8 @@ use oxy_api_custom_apps::custom_apps_secrets::{
 };
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authz::AuthenticatedUser;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use serde_json::json;
 use uuid::Uuid;

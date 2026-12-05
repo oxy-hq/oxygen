@@ -13,7 +13,7 @@ fn identity() -> Identity {
 }
 
 fn credential(token_id: Uuid) -> CredentialContext {
-    CredentialContext::from(crate::token::CredentialFields {
+    CredentialContext::from(oxy_authz::CredentialFields {
         token_id,
         kind: StoredKind::Personal,
         principal_user_id: Uuid::new_v4(),

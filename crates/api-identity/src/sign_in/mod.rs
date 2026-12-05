@@ -36,7 +36,7 @@ pub use handlers::*;
 /// (`crate::token_session::CallerOf`).
 pub(crate) fn token_session_caller(
     user: &entity::users::Model,
-    credential: &oxy_auth::token::CredentialContext,
+    credential: &oxy_authz::CredentialContext,
 ) -> oxy_authz::Caller {
     oxy_server_authz::Caller::of(
         &oxy_auth::authenticated_user_from_row(user.clone()),

@@ -20,8 +20,8 @@
 //!   reads of what its credential carries (ceilings, `carries_*`, the service
 //!   account and sandbox agent branches, the synthesized service-account
 //!   membership, the token's expiry). It is built from [`CallerParts`], which
-//!   `oxy_auth::caller_parts` projects from `oxy_auth`'s `AuthenticatedUser`
-//!   and `CredentialContext`; this crate never names either.
+//!   [`crate::caller_parts`] projects from the request's [`crate::AuthenticatedUser`]
+//!   and [`crate::CredentialContext`] (in this crate's `principal` module since Q1 P5).
 //!   `oxy_server_authz::Caller` wraps it and keeps the extractor and the
 //!   request-extension plumbing.
 //! * [`cap_org_role`] and [`cap_workspace_role`]: a tenant role under the

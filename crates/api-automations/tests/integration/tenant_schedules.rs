@@ -22,7 +22,7 @@ use axum::extract::{Extension, Path};
 use axum::http::StatusCode;
 use oxy_api_automations::schedules;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::WorkspaceRole;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use serde_json::Value;

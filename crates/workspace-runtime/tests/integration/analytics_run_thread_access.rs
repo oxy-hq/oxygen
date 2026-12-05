@@ -24,7 +24,7 @@ use axum::{Extension, Router};
 use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{threads, users, workspaces};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;

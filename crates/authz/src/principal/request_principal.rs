@@ -1,11 +1,10 @@
 //! Who a request names, as authorization reads it.
 //!
-//! Authentication holds the full record of a request's user (`oxy_auth`'s
-//! `AuthenticatedUser`: a row status, a `chrono` expiry, `axum` refusals), and
-//! this crate names none of that. What authorization reads of it is small: the
-//! user's id, a label for its logs, and the [`CallerParts`] projection. So the
-//! kernel states that much as a trait, [`Principal`], which authentication
-//! implements for its user, and as one value, [`RequestPrincipal`], which
+//! The full record of a request's user is [`crate::AuthenticatedUser`] (in this
+//! crate since Q1 P5; `oxy-auth`'s before). What authorization reads of it is
+//! small: the user's id, a label for its logs, and the [`CallerParts`]
+//! projection. So the kernel states that much as a trait, [`Principal`], which
+//! the user implements, and as one value, [`RequestPrincipal`], which
 //! authentication attaches to a request beside the user, from the same user and
 //! credential. A crate that decides access (`oxy-server-authz`) takes either,
 //! and never names authentication (domain S5, 2026-12-02).

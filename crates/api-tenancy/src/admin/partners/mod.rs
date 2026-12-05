@@ -95,7 +95,7 @@ pub(super) fn internal<E: std::fmt::Display>(ctx: &str) -> impl Fn(E) -> StatusC
 /// of provisioning is open to Global Admins. Handing a partner billing or secrets
 /// power over a tenant is platform *governance*, not ops.
 pub(super) fn require_owner_for_sensitive_caps(
-    actor: &oxy_auth::types::AuthenticatedUser,
+    actor: &oxy_authz::AuthenticatedUser,
     manage_billing: bool,
     manage_secrets: bool,
 ) -> Result<(), StatusCode> {

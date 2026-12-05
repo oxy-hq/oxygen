@@ -27,7 +27,7 @@ use entity::org_members::OrgRole;
 use entity::{org_kiosk_devices, org_members, organizations, users};
 use oxy_api_frontline::frontline_devices::{DeviceError, revoke_device};
 use oxy_api_frontline::frontline_kiosk_mode::{leave, leave_kiosk};
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use oxy_authz::org_context::OrgContext;
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseConnection, EntityTrait};
 use tower::ServiceExt;

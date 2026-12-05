@@ -176,7 +176,7 @@ async fn stand_up(
 /// request. The tenant reach an assume session gives (a synthesized Owner, an
 /// assumed partner) is read only from sessions live now, by the credential's
 /// own binding, and a function run drops a synthesized Owner anyway.
-fn session_caller(user: &oxy_auth::types::AuthenticatedUser) -> Caller {
+fn session_caller(user: &oxy_authz::AuthenticatedUser) -> Caller {
     Caller::from_user(user)
 }
 
@@ -184,7 +184,7 @@ fn session_caller(user: &oxy_auth::types::AuthenticatedUser) -> Caller {
 /// ceiling, or refused when it no longer admits or is not theirs.
 async fn token_caller(
     db: &sea_orm::DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
     token_id: Uuid,
 ) -> Result<Caller, NotRun> {
     let resolved = oxy_auth::token::store::resolve_stored(db, token_id)

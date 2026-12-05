@@ -63,7 +63,7 @@ pub fn check(
 /// channel of a whole source or a category subtree. `app_id: None` is Oxygen.
 pub async fn set(
     db: &DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &oxy_authz::AuthenticatedUser,
     app_id: Option<Uuid>,
     scope: &str,
     channel: Channel,

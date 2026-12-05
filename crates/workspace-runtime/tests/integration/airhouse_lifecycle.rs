@@ -37,7 +37,7 @@ use entity::organizations;
 use entity::users::{self, UserStatus};
 use entity::workspaces::{self, WorkspaceStatus};
 use oxy_api_data_plane::airhouse::handlers as airhouse_me;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
