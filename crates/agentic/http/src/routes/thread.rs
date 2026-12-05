@@ -8,7 +8,7 @@ use axum::{
 };
 use uuid::Uuid;
 
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 
 use crate::{sse, state::AgenticRoutes};
 use agentic_runtime::crud;

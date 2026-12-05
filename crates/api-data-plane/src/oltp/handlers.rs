@@ -18,7 +18,7 @@ use axum::extract::{Json, Query};
 use axum::http::StatusCode;
 use entity::org_members;
 use entity::prelude::{OrgMembers, Workspaces};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;

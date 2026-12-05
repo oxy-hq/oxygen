@@ -160,7 +160,7 @@ pub async fn get_logs(
     // This route authenticates in its handler, so no layer knows the caller.
     // A request that presents a sandbox agent token is refused in the token's
     // one body (a `401` aside); everyone else's response is returned as it is.
-    let agent = oxy_auth::token::presents_sandbox_agent(&headers);
+    let agent = oxy_authn::token::presents_sandbox_agent(&headers);
     let handler = read_logs(org_slug, app_slug, q, headers);
     let response = probe.counted(LOGS_ROUTE, handler).await;
     if agent {
@@ -182,7 +182,7 @@ async fn read_logs(
         &headers,
         &org_slug,
         &app_slug,
-        oxy_auth::token::SandboxAgent::Admit,
+        oxy_authn::token::SandboxAgent::Admit,
     )
     .await
     {
@@ -258,7 +258,7 @@ pub async fn get_errors(
         &headers,
         &org_slug,
         &app_slug,
-        oxy_auth::token::SandboxAgent::Refuse,
+        oxy_authn::token::SandboxAgent::Refuse,
     )
     .await
     {

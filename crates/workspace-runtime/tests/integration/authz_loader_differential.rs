@@ -937,7 +937,7 @@ async fn load_facts_as_token(
 ) -> oxy_authz::PrincipalFacts {
     let credential = oxy_authz::CredentialContext::from(oxy_authz::CredentialFields {
         token_id: Uuid::new_v4(),
-        kind: oxy_auth::token::StoredKind::Personal,
+        kind: oxy_authn::token::StoredKind::Personal,
         principal_user_id: user_id,
         all_access: shape.all_access,
         platform: shape.platform,

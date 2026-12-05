@@ -41,7 +41,7 @@ use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::queued_run::{AutomationAdmission, close_if_never_claimed, held_by_the_queue};
 use agentic_runtime::run_metadata::stamp_started_by;
 use agentic_runtime::workspace_host::WorkspaceHost;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
 use super::run_scope::ensure_run_access;

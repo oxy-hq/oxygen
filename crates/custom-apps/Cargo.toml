@@ -103,7 +103,7 @@ oxy-server-authz = { workspace = true }
 # Tests only: the credential fixtures (`CredentialContext`, `credential_parts`)
 # the in-source tests build callers from. No normal dependency since domain CA5:
 # the gate authenticates through `oxy_authz::RequestAuthenticator`.
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 tokio = { workspace = true }
 
 [lints]

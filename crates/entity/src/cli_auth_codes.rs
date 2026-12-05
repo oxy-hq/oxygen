@@ -28,7 +28,7 @@ pub struct Model {
     pub consumed_at: Option<DateTimeWithTimeZone>,
     /// What the code mints when it is not an `oxyc login`: the kind, the app
     /// ids, the lifetime and the name of a sandbox agent token — or, for the
-    /// ticket of a token's sign-in link (`oxy_auth::token::browser_session`),
+    /// ticket of a token's sign-in link (`oxy_authn::token::browser_session`),
     /// `browser_session` and the token whose session it opens. A ticket's row
     /// has no challenge and no hostname. `None` for a login code.
     #[sea_orm(column_type = "JsonBinary", nullable)]

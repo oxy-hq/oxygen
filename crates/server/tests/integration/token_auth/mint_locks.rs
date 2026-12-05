@@ -1,5 +1,5 @@
 //! Finding 11 of the #3408 review: a disable and a mint cannot both win
-//! (design §3.4, `oxy_auth::token::ci_mint`).
+//! (design §3.4, `oxy_authn::token::ci_mint`).
 //!
 //! The exchange chooses a policy from rows read outside any transaction and
 //! mints a moment later. These tests make the two interleavings a race can
@@ -22,11 +22,11 @@ use std::task::Poll;
 
 use axum::http::StatusCode;
 use chrono::Utc;
-use oxy_auth::github_oidc::ClaimReject;
-use oxy_auth::token::ci_mint;
-use oxy_auth::token::exchange::{self, Decision};
-use oxy_auth::token::trust_policy::{self, Candidate};
-use oxy_auth::token::trust_policy_access::RepoIds;
+use oxy_authn::github_oidc::ClaimReject;
+use oxy_authn::token::ci_mint;
+use oxy_authn::token::exchange::{self, Decision};
+use oxy_authn::token::trust_policy::{self, Candidate};
+use oxy_authn::token::trust_policy_access::RepoIds;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::{Value, json};
 use uuid::Uuid;

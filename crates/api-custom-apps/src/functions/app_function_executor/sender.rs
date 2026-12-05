@@ -13,7 +13,7 @@
 //!    carried, and runs as the system ([`person_for`] answers `None`).
 //! 2. **The same credential, re-read now.** A token invoker is re-admitted by
 //!    its id exactly as the live request path admits a presented token
-//!    (`oxy_auth::token::store::resolve_stored`): its grants, its ceiling, its
+//!    (`oxy_authn::token::store::resolve_stored`): its grants, its ceiling, its
 //!    org blocks, a sandbox agent token's apps, its principal still active.
 //!    A revoked, expired or narrowed-away token, or a deactivated person, is
 //!    refused. The caller is then built from that credential with
@@ -148,7 +148,7 @@ async fn stand_up(
     if user.status != users::UserStatus::Active {
         return Err(refused("the person who sent it is no longer active"));
     }
-    let user = oxy_auth::authenticated_user_from_row(user);
+    let user = oxy_authn::authenticated_user_from_row(user);
     let caller = match invoker {
         Invoker::Session => session_caller(&user),
         Invoker::Token(token_id) => token_caller(db, &user, token_id).await?,
@@ -187,7 +187,7 @@ async fn token_caller(
     user: &oxy_authz::AuthenticatedUser,
     token_id: Uuid,
 ) -> Result<Caller, NotRun> {
-    let resolved = oxy_auth::token::store::resolve_stored(db, token_id)
+    let resolved = oxy_authn::token::store::resolve_stored(db, token_id)
         .await
         .map_err(readmit_failure)?;
     if resolved.identity.user_id != Some(user.id) {
@@ -244,7 +244,7 @@ mod tests {
     /// A read that failed while re-admitting the credential (the token's
     /// rows, its owner's) is retried; a credential that no longer admits is
     /// killed. `key_owner` giving a failed `users` read as `DBError` is
-    /// pinned in `oxy_auth::api_key_infra`.
+    /// pinned in `oxy_authn::api_key_infra`.
     #[test]
     fn a_failed_read_re_admitting_a_token_is_retried_and_a_refusal_kills() {
         assert!(matches!(

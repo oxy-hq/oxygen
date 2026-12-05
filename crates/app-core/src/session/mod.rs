@@ -16,8 +16,8 @@
 //!
 //! The JWT is signed and verified through the kernel port
 //! `oxy_shared::session_cookie::SessionAuthn` (its payload, `Claims`, beside
-//! it), which `oxy-auth` implements and each surface hands in, so this crate
-//! names no `oxy-auth` session mechanics (Q1 P3).
+//! it), which `oxy-authn` implements and each surface hands in, so this crate
+//! names no `oxy-authn` session mechanics (Q1 P3).
 //!
 //! A token session's response and hydration (`token_session`) left for
 //! `oxy-api-identity`, its one consumer, in Q1 P3.

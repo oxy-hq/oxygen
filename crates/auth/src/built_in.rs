@@ -23,7 +23,7 @@ struct Claims {
 /// auth provider is configured. Defaults to `false` so zero-config installs
 /// keep working in guest mode without the host having to call this.
 ///
-/// This indirection exists so `oxy-auth` does not depend on the `oxy` crate
+/// This indirection exists so `oxy-authn` does not depend on the `oxy` crate
 /// (the parsed OxyConfig lives there). Host calls
 /// [`set_auth_configured`] once after config load.
 static AUTH_CONFIGURED: AtomicBool = AtomicBool::new(false);

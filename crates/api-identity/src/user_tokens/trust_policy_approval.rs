@@ -1,5 +1,5 @@
 //! A **trust policy** approved in the browser for `oxyc init-ci` (the shape is
-//! `oxy_auth::token::trust_policy_mint`).
+//! `oxy_authn::token::trust_policy_mint`).
 //!
 //! `init-ci` writes a workflow that publishes an app with no stored secret,
 //! and the deployment honours it only through a trust policy on a service
@@ -49,9 +49,9 @@ use entity::apps;
 use entity::prelude::Apps;
 use entity::service_accounts;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::account_access::{AccountRole, CreateAccountBody};
-use oxy_auth::token::service_account as store;
-use oxy_auth::token::trust_policy_mint::{self as mint, PolicyRequest};
+use oxy_authn::token::account_access::{AccountRole, CreateAccountBody};
+use oxy_authn::token::service_account as store;
+use oxy_authn::token::trust_policy_mint::{self as mint, PolicyRequest};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

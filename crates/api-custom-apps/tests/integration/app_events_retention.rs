@@ -20,7 +20,7 @@ use oxy_api_custom_apps::app_events::retention::{
 use oxy_api_custom_apps::app_events::schema::{live_revision, revision_for};
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::{OxyEvent, event_id, qualified_type};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend,

@@ -1,6 +1,6 @@
 //! Axum routes for the per-org OLTP database. Was `oxy_oltp::api` until
 //! crate-depth B2 took the HTTP surface out of `oxy-oltp`, so that domain crate
-//! no longer depends on `oxy-auth`.
+//! no longer depends on `oxy-authn`.
 //!
 //! - `GET /oltp/me/connection` — status, schemas, and analyst readiness. Safe;
 //!   no side effects; **no credentials**.

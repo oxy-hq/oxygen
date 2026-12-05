@@ -14,9 +14,9 @@ use entity::org_members::OrgRole;
 use entity::users::UserStatus;
 use entity::{api_token_grants, api_tokens, app_admins, apps, users};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::token::{StoredKind, leak};
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::BuiltInAuthenticator;
+use oxy_authn::token::{StoredKind, leak};
 use oxy_authz::{Action, EnvFacet, Resource, RoleCeiling, SandboxApp, Scope, TokenGrant, allows};
 use oxy_server_authz::loader;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
@@ -86,8 +86,8 @@ async fn the_token_authenticates_on_api_only_and_reaches_the_loop_only() {
     headers.insert("authorization", bearer.parse().unwrap());
     assert!(
         BuiltInAuthenticator::new(
-            oxy_auth::token::SandboxAgent::Refuse,
-            oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
+            oxy_authn::token::SandboxAgent::Refuse,
+            oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
         )
         .authenticate_with_credential(&headers)
         .await
@@ -311,7 +311,7 @@ async fn the_token_is_told_its_minter_and_its_apps() {
 
     // `GET /api/auth/token` as the request the token will make once it may
     // authenticate there: the handler, given that request's actor.
-    let user = oxy_auth::authenticated_user_from_row(fx.user.clone())
+    let user = oxy_authn::authenticated_user_from_row(fx.user.clone())
         .with_credential(Some(credential.clone()));
     let mut actor = RequestActor::session(user);
     actor.credential = Some(credential);

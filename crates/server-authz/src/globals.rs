@@ -590,7 +590,7 @@ mod tests {
 
     /// A caller on a new-format token with these flags and one org-wide grant.
     fn token(email: &str, all_access: bool, platform: bool) -> Caller {
-        use oxy_auth::token::StoredKind;
+        use oxy_authn::token::StoredKind;
         use oxy_authz::CredentialContext;
         let user = oxy_authz::AuthenticatedUser {
             id: uuid::Uuid::from_u128(1),

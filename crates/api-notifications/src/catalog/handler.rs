@@ -26,7 +26,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use axum::Json;
 use axum::http::StatusCode;
 use entity::{apps, notifications, organizations};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use sea_orm::sea_query::Expr;

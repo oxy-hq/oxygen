@@ -81,7 +81,7 @@ oxy-test-utils = { workspace = true }      # the in-source DB harness; the harne
 # the executor's tests hand it the detached driver ports (depth agentic-4, B2).
 agentic-pipeline = { workspace = true }
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
-oxy-auth = { workspace = true }  # tests only, since Q1 P5
+oxy-authn = { workspace = true }  # tests only, since Q1 P5
 
 [lints]
 workspace = true

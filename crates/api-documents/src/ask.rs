@@ -37,7 +37,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use entity::documents;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde::Deserialize;

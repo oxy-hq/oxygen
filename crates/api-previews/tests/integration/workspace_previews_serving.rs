@@ -279,7 +279,7 @@ fn app(user: AuthenticatedUser) -> Router {
         ));
     Router::new()
         .nest("/{workspace_id}", inner)
-        .layer(Extension(oxy_auth::request_principal(&user, None)))
+        .layer(Extension(oxy_authn::request_principal(&user, None)))
         .layer(Extension(user))
 }
 

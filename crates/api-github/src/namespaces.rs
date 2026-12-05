@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tracing::error;
 use uuid::Uuid;
 
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_git::github::client::GitHubClient;
 use oxy_git::github::types::{GitHubBranch, GitHubRepository};
 use oxy_git::github::workspace_token::github_token_for_namespace;

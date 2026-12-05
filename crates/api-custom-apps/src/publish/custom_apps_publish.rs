@@ -164,7 +164,7 @@ impl Publisher {
     /// that requires `published_by` and an email.
     pub fn from_request(
         user: &oxy_authz::AuthenticatedUser,
-        marker: Option<&oxy_auth::types::AppPublishTokenAuth>,
+        marker: Option<&oxy_authn::types::AppPublishTokenAuth>,
     ) -> Self {
         let machine_app_id = marker.and_then(|m| m.app_id);
         if let Some(identity) = marker.and_then(|m| m.machine_identity.clone()) {
@@ -1855,7 +1855,7 @@ pub async fn publish_handler(
     actor: oxy_app_core::audit::RequestActor,
     // Present iff authenticated via an app publish token; its `app_id` is set only
     // for OIDC-minted machine tokens.
-    marker: Option<axum::Extension<oxy_auth::types::AppPublishTokenAuth>>,
+    marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
     // What the publish runs its steps through (domain CA3).
     axum::extract::State(steps): axum::extract::State<PublishSteps>,
     multipart: Multipart,
@@ -1887,7 +1887,7 @@ pub async fn publish_handler(
 #[cfg(test)]
 mod publisher_tests {
     use super::*;
-    use oxy_auth::types::AppPublishTokenAuth;
+    use oxy_authn::types::AppPublishTokenAuth;
     use oxy_authz::AuthenticatedUser;
 
     fn human() -> AuthenticatedUser {

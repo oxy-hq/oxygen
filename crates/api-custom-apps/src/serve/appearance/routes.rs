@@ -5,7 +5,7 @@ use axum::Json;
 use axum::extract::Path;
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::DbErr;
 use serde_json::{Value, json};

@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use oxy_app_core::config::{BootConfig, ConfigError};
-use oxy_auth::token::service::ServiceToken;
+use oxy_authn::token::service::ServiceToken;
 use oxy_host_dispatch::hosts::{self, HostsConfig};
 
 /// Parse the environment once, refuse a value the process cannot use, keep the
@@ -32,7 +32,7 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
 /// malformed value still refuses the boot.
 pub(crate) fn service_tokens(config: &BootConfig) -> Result<Vec<ServiceToken>, ConfigError> {
     let raw = config.service_tokens.as_deref().unwrap_or_default();
-    oxy_auth::token::service::parse(raw).map_err(|problem| ConfigError {
+    oxy_authn::token::service::parse(raw).map_err(|problem| ConfigError {
         var: "OXY_SERVICE_TOKENS",
         value: "(not shown)".to_string(),
         problem,

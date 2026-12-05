@@ -21,7 +21,7 @@ use axum::http::StatusCode;
 use axum::response::Redirect;
 use chrono::Utc;
 use entity::{document_versions, documents};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, Set,

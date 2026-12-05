@@ -10,7 +10,7 @@
 use entity::prelude::Apps;
 use entity::{api_token_grants, api_tokens, apps};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::sandbox as mint;
+use oxy_authn::token::sandbox as mint;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use serde::Serialize;
 use uuid::Uuid;
@@ -66,7 +66,7 @@ pub(super) async fn describe(
     if !mint::is_sandbox_agent(row) {
         return Ok(None);
     }
-    let grants = oxy_auth::token::personal::grants_for(db, &[row.id]).await?;
+    let grants = oxy_authn::token::personal::grants_for(db, &[row.id]).await?;
     let live = live_of(&grants, api_token_grants::KIND_APP_SANDBOX);
     let staged = live_of(&grants, api_token_grants::KIND_APP_STAGING);
     let apps: Vec<apps::Model> = if live.is_empty() {

@@ -29,7 +29,7 @@ use entity::{
     workspace_members,
 };
 use oxy_app_core::pagination::{self, trim_overfetch};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, FromQueryResult, PaginatorTrait,
@@ -682,7 +682,7 @@ pub async fn add_to_org(
 }
 
 /// A service account's standing is its `service_accounts` row. It is never an org
-/// member (`oxy_auth::token::service_account`): membership is what seats, member lists,
+/// member (`oxy_authn::token::service_account`): membership is what seats, member lists,
 /// app audiences and teams count. So no caller may add one. A bounded grant never gets
 /// this far, since such an account is in no org it reaches.
 async fn refuse_service_account(

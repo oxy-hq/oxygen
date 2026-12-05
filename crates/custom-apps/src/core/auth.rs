@@ -571,7 +571,7 @@ pub async fn is_org_member(
 /// Whether `user_id` is an **active frontline worker** of `org_id`: their
 /// `org_frontline_members` row exists and is active. A primary-key read,
 /// false for everyone who is not a worker. A membership fact like
-/// [`is_org_member`], read here as it is; `oxy_auth::frontline` states the
+/// [`is_org_member`], read here as it is; `oxy_authn::frontline` states the
 /// same query for the PIN sign-in (domain CA5).
 pub async fn is_active_frontline(
     db: &DatabaseConnection,

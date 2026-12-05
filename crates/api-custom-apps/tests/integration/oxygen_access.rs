@@ -23,7 +23,7 @@ use oxy_app_core::app_platform_seam::{
     ResolvedPipeline, SourceReport,
 };
 use oxy_app_core::operating_graph::reach::Reach;
-use oxy_auth::token::app_access::ApprovedAction;
+use oxy_authn::token::app_access::ApprovedAction;
 use oxy_authz::Action;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -286,7 +286,7 @@ async fn kiosks_refuse_until_approved_then_run_as_the_app_and_stop_at_a_revoke()
         refused.message
     );
 
-    let approved = oxy_auth::token::app_access::approve(&w.db, &w.app, &[kiosks()], w.admin)
+    let approved = oxy_authn::token::app_access::approve(&w.db, &w.app, &[kiosks()], w.admin)
         .await
         .expect("approve");
     let account = approved.account.user_id;
@@ -348,7 +348,7 @@ async fn kiosks_refuse_until_approved_then_run_as_the_app_and_stop_at_a_revoke()
         upload.message
     );
 
-    oxy_auth::token::app_access::revoke(&w.db, w.app.id, w.admin)
+    oxy_authn::token::app_access::revoke(&w.db, w.app.id, w.admin)
         .await
         .expect("revoke")
         .expect("there was something to revoke");
@@ -372,7 +372,7 @@ async fn an_upload_names_a_declared_approved_pipeline_and_lands_in_its_zone() {
         action: Action::SourceUploadReport,
         target: Some(name.to_string()),
     };
-    oxy_auth::token::app_access::approve(
+    oxy_authn::token::app_access::approve(
         &w.db,
         &w.app,
         &[on("ubereats_transactions"), on("missing"), on("twice")],
@@ -443,7 +443,7 @@ async fn an_upload_names_a_declared_approved_pipeline_and_lands_in_its_zone() {
 async fn a_disabled_account_or_another_orgs_app_gets_nothing() {
     let w = world(json!({ "oxygen": { "frontline": { "devices": "manage" } } })).await;
     let ws = workspace(&duck("w")).await;
-    let approved = oxy_auth::token::app_access::approve(&w.db, &w.app, &[kiosks()], w.admin)
+    let approved = oxy_authn::token::app_access::approve(&w.db, &w.app, &[kiosks()], w.admin)
         .await
         .expect("approve");
     let mut account: entity::service_accounts::ActiveModel = approved.account.into();

@@ -1,7 +1,7 @@
 //! `server_keys` — secrets this deployment generates for itself, one row each.
 //!
 //! The first row is `session`: the root of the key that signs browser-session
-//! JWTs (`oxy_auth::session_key`). Until now that key was a constant in the
+//! JWTs (`oxy_authn::session_key`). Until now that key was a constant in the
 //! source, the same on every deployment and readable by anyone with the
 //! repository — so a session for any user could be signed anywhere.
 //!

@@ -3,7 +3,7 @@
 //! Per deployment, so a GitHub OIDC token asked for one deployment cannot be
 //! replayed at another: spent `jti`s are recorded per database, and an
 //! audience every deployment shared would leave nothing else in the way. Why,
-//! and the shape of the value, are in `oxy_auth::github_oidc::audience`.
+//! and the shape of the value, are in `oxy_authn::github_oidc::audience`.
 //!
 //! **It is not served.** A client works the audience out from the URL it is
 //! talking to (`oxy:<host>`), and this deployment accepts the one derived from
@@ -15,7 +15,7 @@
 //! place the value appears on the wire is a `wrong_audience` refusal, which
 //! says what this deployment takes to a caller that asked for something else.
 
-use oxy_auth::github_oidc::deployment_audience;
+use oxy_authn::github_oidc::deployment_audience;
 use oxy_host_dispatch::custom_apps_host_dispatch::admin_base_url;
 
 /// The audience the exchange accepts, and the only one: `oxy:<host>` of the

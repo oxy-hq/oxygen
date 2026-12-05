@@ -5,7 +5,7 @@
 //! A mint may say `"staging": true`. The token is then also granted the
 //! staging environment of **every** app it names — a draft publish, and the
 //! loop on staging — stored as one `app_staging` grant beside each app's
-//! `app_sandbox` one (`oxy_auth::token::sandbox`). It never reaches
+//! `app_sandbox` one (`oxy_authn::token::sandbox`). It never reaches
 //! production, and never promotes.
 //!
 //! ## Who may mint with it

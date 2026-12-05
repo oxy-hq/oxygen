@@ -1,9 +1,9 @@
 //! The user a request authenticated as, and what authorization reads of it.
 //!
-//! Moved here from `oxy_auth::types` (Q1 P5) so a crate that only carries the
+//! Moved here from `oxy_authn::types` (Q1 P5) so a crate that only carries the
 //! request's user (`oxy-app-core`) names no authentication crate. Building it
-//! from a `users` row stays in `oxy-auth` (`authenticated_user_from_row`), and
-//! so does attaching it to a request (`oxy_auth::attach_user`).
+//! from a `users` row stays in `oxy-authn` (`authenticated_user_from_row`), and
+//! so does attaching it to a request (`oxy_authn::attach_user`).
 
 use crate::{CredentialContext, UserStatus};
 
@@ -28,7 +28,7 @@ pub struct AuthenticatedUser {
     /// own request extension, from the same value.
     ///
     /// Never copy this onto a user row loaded for someone else. A user built
-    /// from the database (`oxy_auth::authenticated_user_from_row`) carries none — which reads as
+    /// from the database (`oxy_authn::authenticated_user_from_row`) carries none — which reads as
     /// a session, so re-loading the *requester* that way inside a request
     /// would drop their token's narrowing. Take the request's own user.
     pub credential: Option<CredentialContext>,
@@ -130,7 +130,7 @@ impl AuthenticatedUser {
     ///
     /// **Never persist this id.** No `users` row has it, so writing it to any
     /// column that references `users(id)` fails the FK (it 500'd every trusted
-    /// publish). Record `oxy_auth::AppPublishTokenAuth::machine_identity` instead.
+    /// publish). Record `oxy_authn::AppPublishTokenAuth::machine_identity` instead.
     pub fn machine_publisher() -> Self {
         Self {
             id: uuid::Uuid::nil(),

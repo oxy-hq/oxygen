@@ -29,7 +29,7 @@ use entity::{
     org_members, organizations, users, workspace_factory_grants, workspace_members, workspaces,
 };
 use oxy_api_tenancy::onboarding::workspace_routes;
-use oxy_auth::token::StoredKind;
+use oxy_authn::token::StoredKind;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{RoleCeiling, TokenGrant};
@@ -234,9 +234,9 @@ fn app(who: &Who) -> Router {
 
 /// `router` as authentication leaves `who`'s request: the principal
 /// authorization reads, the user, and the credential marker when there is one
-/// (what `oxy_auth::attach_user` inserts).
+/// (what `oxy_authn::attach_user` inserts).
 fn signed_in<S: Clone + Send + Sync + 'static>(router: Router<S>, who: &Who) -> Router<S> {
-    let principal = oxy_auth::request_principal(&who.user, who.credential.as_ref());
+    let principal = oxy_authn::request_principal(&who.user, who.credential.as_ref());
     let mut router = router
         .layer(Extension(principal))
         .layer(Extension(who.user.clone()));

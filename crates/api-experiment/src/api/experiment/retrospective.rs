@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use chrono::Utc;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
 use super::designs::{RegisterBody, Registered, experiment_or_404, registered};

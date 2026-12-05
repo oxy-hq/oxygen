@@ -3,10 +3,10 @@
 //! - [`airhouse`] — a member's own Airhouse warehouse: `/airhouse/version` and
 //!   `/airhouse/me/*`. Was `airhouse::api` (the `rest` feature) until the
 //!   router left the `airhouse` crate, which is a T1 client and so may not
-//!   depend on `oxy-auth` (`internal-docs/crate-tiers.md`).
+//!   depend on `oxy-authn` (`internal-docs/crate-tiers.md`).
 //! - [`oltp`] — the caller's org's OLTP database: `/oltp/me/connection` and
 //!   `/oltp/me/erd`, plus the handlers the staff console's OLTP section fences.
-//!   Was `oxy_oltp::api` until crate-depth B2 cut `oxy-oltp -> oxy-auth` the
+//!   Was `oxy_oltp::api` until crate-depth B2 cut `oxy-oltp -> oxy-authn` the
 //!   same way.
 //! - [`admin`] — the staff console's sections over the same two planes
 //!   (`/admin/oltp*`, `/admin/orgs/{org_id}/oltp*`, `/admin/airhouse`,

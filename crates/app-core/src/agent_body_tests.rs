@@ -333,11 +333,11 @@ fn a_handler_that_authenticates_itself_knows_the_token_by_what_it_presents() {
     };
     let agent = presenting(&format!(
         "Bearer {}",
-        oxy_auth::token::generate_sandbox_agent().plaintext
+        oxy_authn::token::generate_sandbox_agent().plaintext
     ));
     let personal = presenting(&format!(
         "Bearer {}",
-        oxy_auth::token::generate_personal().plaintext
+        oxy_authn::token::generate_personal().plaintext
     ));
     let not_found = StatusCode::NOT_FOUND;
     assert!(answered_to_agent(&agent, not_found));
@@ -351,7 +351,7 @@ async fn a_bare_status_is_shaped_for_the_token_alone() {
     let mut agent = HeaderMap::new();
     let bearer = format!(
         "Bearer {}",
-        oxy_auth::token::generate_sandbox_agent().plaintext
+        oxy_authn::token::generate_sandbox_agent().plaintext
     );
     agent.insert(header::AUTHORIZATION, bearer.parse().expect("a header"));
 

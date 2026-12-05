@@ -9,7 +9,7 @@ use entity::org_members::OrgRole;
 use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{app_admin_scope_orgs, app_admins, org_members, organizations, users, workspaces};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseConnection};
 use serde_json::Value;
@@ -191,7 +191,7 @@ pub async fn seed_user(db: &DatabaseConnection, email: &str) -> AuthenticatedUse
         email: user.email,
         name: user.name,
         picture: user.picture,
-        status: oxy_auth::user_status_of(&user.status),
+        status: oxy_authn::user_status_of(&user.status),
         credential: None,
     }
 }

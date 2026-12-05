@@ -11,9 +11,9 @@ use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::ExtendTo;
-use oxy_auth::extractor::SessionOnly;
-use oxy_auth::token::access::{CreateBody, PatchBody};
+use oxy_authn::ExtendTo;
+use oxy_authn::extractor::SessionOnly;
+use oxy_authn::token::access::{CreateBody, PatchBody};
 use oxy_platform::db::establish_connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -74,7 +74,7 @@ fn sandbox_body(body: &Bytes) -> Result<Option<serde_json::Value>, TokenError> {
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(body) else {
         return Ok(None);
     };
-    Ok(oxy_auth::token::sandbox::asked_for(&value)?.then_some(value))
+    Ok(oxy_authn::token::sandbox::asked_for(&value)?.then_some(value))
 }
 
 /// Create a personal access token or a sandbox agent token; the secret is returned once

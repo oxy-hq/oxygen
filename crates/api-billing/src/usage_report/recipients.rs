@@ -15,7 +15,7 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use oxy_app_core::audit::{AuditEntry, RequestActor, record_best_effort};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::Scope;
 use serde::{Deserialize, Serialize};
 

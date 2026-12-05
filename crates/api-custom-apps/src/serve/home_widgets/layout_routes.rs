@@ -13,7 +13,7 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{Router, get, put};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_notifications::widgets::layout::{CatalogEntry, check, read};
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::role_guards::OrgAdmin;

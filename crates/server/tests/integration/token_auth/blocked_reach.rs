@@ -124,7 +124,7 @@ async fn revoke_grant(w: &World, token: Uuid) {
     let uri = format!("/orgs/{}/tokens/{token}/revoke-grant", w.fx.org_id);
     let (status, body) = in_session(&w.fx.cookie, "POST", &uri, None).await;
     assert_eq!(status, StatusCode::NO_CONTENT, "revoke-grant: {body}");
-    oxy_auth::token::cache::clear();
+    oxy_authn::token::cache::clear();
 }
 
 /// Org A refuses all-access tokens.
@@ -137,7 +137,7 @@ async fn refuse_all_access(w: &World) {
     let uri = format!("/orgs/{}/token-policy", w.fx.org_id);
     let (status, body) = in_session(&w.fx.cookie, "PUT", &uri, Some(policy)).await;
     assert_eq!(status, StatusCode::OK, "put policy: {body}");
-    oxy_auth::token::cache::clear();
+    oxy_authn::token::cache::clear();
 }
 
 /// The ids a list route answers with, in whatever envelope it uses.

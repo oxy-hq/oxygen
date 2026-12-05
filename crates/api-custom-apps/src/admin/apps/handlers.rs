@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use entity::prelude::{AppBuilds, AppFunctions, Apps, OrgMembers, Organizations, Workspaces};
 use entity::{app_functions, apps, org_members};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
@@ -952,7 +952,7 @@ pub async fn publish_app(
         axum::extract::State<oxy_custom_apps::publisher::Publisher>,
     ),
     user: oxy_app_core::audit::RequestActor,
-    marker: Option<axum::Extension<oxy_auth::types::AppPublishTokenAuth>>,
+    marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     body: axum::body::Bytes,
 ) -> Result<Json<PromoteResponse>, PromoteRefusal> {
@@ -1060,7 +1060,7 @@ pub async fn run_function_job(
     // Present iff authenticated via an app publish token. Such a token may run
     // an app's **checks** and nothing else — see `machine_may_run` below — and
     // only in production: `environment_scope` refuses it anywhere else.
-    marker: Option<axum::Extension<oxy_auth::types::AppPublishTokenAuth>>,
+    marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
     Path((id, name)): Path<(Uuid, String)>,
     Query(q): Query<super::run_as_schedule::RunJobQuery>,
     body: axum::body::Bytes,
@@ -1167,7 +1167,7 @@ async fn run_in_production(
 /// handler whose only protection is a middleware someone could reorder: the
 /// manifest check below cannot be moved up there, so this one stays down here
 /// beside it. A token with no `app_id` is not app-scoped at all and passes.
-pub(super) fn token_names_app(marker: &oxy_auth::types::AppPublishTokenAuth, id: Uuid) -> bool {
+pub(super) fn token_names_app(marker: &oxy_authn::types::AppPublishTokenAuth, id: Uuid) -> bool {
     marker.app_id.is_none_or(|scoped| scoped == id)
 }
 
@@ -1191,7 +1191,7 @@ pub(super) fn token_names_app(marker: &oxy_auth::types::AppPublishTokenAuth, id:
 /// credential either way.
 pub(super) async fn machine_may_run(
     db: &sea_orm::DatabaseConnection,
-    marker: &oxy_auth::types::AppPublishTokenAuth,
+    marker: &oxy_authn::types::AppPublishTokenAuth,
     id: Uuid,
     name: &str,
 ) -> Result<(), StatusCode> {

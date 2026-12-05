@@ -433,7 +433,7 @@ async fn the_token_is_refused_in_one_shape_and_nobody_elses_answer_changes() {
     // A dead token is a `401`, as every credential gets it: there is no
     // token left to answer in a shape.
     s.agent.end().await;
-    oxy_auth::token::cache::clear();
+    oxy_authn::token::cache::clear();
     let dead = api(s.token(), "GET", &s.app("environments"), None).await;
     assert_eq!(dead.status, StatusCode::UNAUTHORIZED, "{dead:?}");
     assert!(!dead.body.contains("\"code\""), "not shaped: {dead:?}");

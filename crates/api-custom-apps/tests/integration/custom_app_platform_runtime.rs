@@ -30,7 +30,7 @@ use entity::{org_members, org_members::OrgRole, organizations};
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
 use oxy_api_custom_apps::custom_apps_usage_queue as usage_queue;
 use oxy_api_custom_apps::serve as custom_apps_serve;
-use oxy_auth::user::UserService;
+use oxy_authn::user::UserService;
 use oxy_authz::Identity;
 use oxy_custom_apps::asset_manifest::{AssetManifest, SCHEMA_VERSION};
 use oxy_server::dev::seed::fixture as seed;
@@ -105,7 +105,7 @@ pub(super) async fn add_guest_to_org(db: &DatabaseConnection, org_id: Uuid) -> U
         &Identity {
             // A test fixture that must MINT its guest, so no id.
             user_id: None,
-            email: oxy_auth::user::LOCAL_GUEST_EMAIL.to_string(),
+            email: oxy_authn::user::LOCAL_GUEST_EMAIL.to_string(),
             name: Some("Local User".to_string()),
             picture: None,
         },

@@ -1,7 +1,7 @@
 //! Auth-related string constants.
 //!
 //! Header names and JWT secret keys lifted out of `oxy::config::constants` so
-//! that `oxy-auth` no longer needs to import from `oxy`. The `oxy` crate
+//! that `oxy-authn` no longer needs to import from `oxy`. The `oxy` crate
 //! re-exports these from `oxy::config::constants` for source compatibility.
 
 /// The API-key header and the bearer header. Defined in
@@ -11,5 +11,5 @@ pub use oxy_shared::token_shape::{AUTHENTICATION_HEADER_KEY, DEFAULT_API_KEY_HEA
 
 /// Cookie name carrying the JWT for browser sessions. Defined in
 /// `oxy_shared::session_cookie` (moved down so the host dispatch can read it
-/// without `oxy-auth`); re-exported here for source compatibility.
+/// without `oxy-authn`); re-exported here for source compatibility.
 pub use oxy_shared::session_cookie::SESSION_COOKIE_NAME;

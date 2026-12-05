@@ -40,9 +40,9 @@ use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use oxy_app_core::audit;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::{BuiltInAuthenticator, extract_session_cookie};
-use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::{BuiltInAuthenticator, extract_session_cookie};
+use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::UserStatus;
 use oxy_platform::db::establish_connection;
@@ -186,7 +186,7 @@ fn left_response(secure: bool) -> Response {
 pub(crate) async fn signed_in_account(headers: &HeaderMap) -> Option<String> {
     extract_session_cookie(headers)?;
     let identity = BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
+        oxy_authn::token::SandboxAgent::Refuse,
         crate::auth_platform(),
     )
     .authenticate(headers)

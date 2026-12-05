@@ -1,5 +1,5 @@
 //! The HTTP half of the custom-domain sign-in (the rules, and why the cookie
-//! is a narrowed token session, are in `oxy_auth::token::custom_domain_session`).
+//! is a narrowed token session, are in `oxy_authn::token::custom_domain_session`).
 //!
 //! | Step | Route | Host |
 //! | ---- | ----- | ---- |
@@ -26,10 +26,10 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use chrono::Utc;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::constants::SESSION_COOKIE_NAME;
-use oxy_auth::token::SandboxAgent;
-use oxy_auth::token::browser_session;
-use oxy_auth::token::custom_domain_session::{self as domain_session, DomainTarget};
+use oxy_authn::constants::SESSION_COOKIE_NAME;
+use oxy_authn::token::SandboxAgent;
+use oxy_authn::token::browser_session;
+use oxy_authn::token::custom_domain_session::{self as domain_session, DomainTarget};
 use oxy_custom_apps::custom_domains;
 use oxy_custom_apps::resolve::{Refusal, resolve_app_request};
 use oxy_host_dispatch::custom_domain_host::{self, CustomDomainCtx};
@@ -208,7 +208,7 @@ pub async fn session(
     // personal tokens refuses this one too — answered here, once, rather than
     // by a redirect back to step 1 that would loop.
     if let Err(e) =
-        oxy_auth::token::authenticate_browser_session(&crate::auth_platform(), &session.jwt).await
+        oxy_authn::token::authenticate_browser_session(&crate::auth_platform(), &session.jwt).await
     {
         tracing::info!(domain = %ctx.domain, "custom domain session not admitted: {e}");
         return page(

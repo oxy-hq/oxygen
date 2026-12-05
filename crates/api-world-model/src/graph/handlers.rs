@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use oxy_airlayer_compat::query::config::{
     ScalarFilter, SemanticFilter, SemanticFilterType, SemanticOrder, SemanticQueryConfig,
 };
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 
 use super::WorkspaceWarehouse;
 use crate::runtime_pool::{

@@ -39,7 +39,7 @@ async fn grant_app_publish(db: &DatabaseConnection, org_id: Uuid, token_id: Uuid
     .insert(db)
     .await
     .expect("write the app_publish grant by hand");
-    oxy_auth::token::cache::clear();
+    oxy_authn::token::cache::clear();
 }
 
 async fn status_as(secret: &str, method: &str, uri: &str) -> StatusCode {

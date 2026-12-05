@@ -13,7 +13,7 @@ use agentic_runtime::app_function_queue::AppFunctionJob;
 use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use axum::http::StatusCode;
 use entity::app_publish_tokens;
-use oxy_auth::app_publish_token_domain::generate_token;
+use oxy_authn::app_publish_token_domain::generate_token;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::Value;
 use uuid::Uuid;

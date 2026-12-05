@@ -1,6 +1,6 @@
 //! Axum extractor for [`EdgeContext`].
 //!
-//! Mirrors `oxy-auth::extractor::AuthenticatedUserExtractor` — the
+//! Mirrors `oxy-authn::extractor::AuthenticatedUserExtractor` — the
 //! middleware injects an `EdgeContext` into `request.extensions`, and
 //! handlers pull it out with this extractor. Rejection is 401 if the
 //! middleware didn't run or didn't authenticate.

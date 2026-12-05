@@ -26,7 +26,7 @@ use chrono::{DateTime, FixedOffset};
 use entity::prelude::{Apps, Organizations};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::catalog::{self, CatalogRefusal, Listed};
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};

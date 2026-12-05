@@ -5,7 +5,7 @@
 //! panics: so "this read the database" and "this did not" are both observable
 //! without one.
 
-use oxy_auth::token::{AppSandboxGrant, StoredKind};
+use oxy_authn::token::{AppSandboxGrant, StoredKind};
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{RoleCeiling, TokenGrant};
@@ -122,7 +122,7 @@ async fn the_remembered_grant_is_the_one_the_token_carries() {
 #[test]
 fn only_a_sandbox_agent_caller_is_shared_through_the_extensions() {
     let mut extensions = axum::http::Extensions::new();
-    oxy_auth::attach_user(&mut extensions, minter("session@oxy.tech"), None);
+    oxy_authn::attach_user(&mut extensions, minter("session@oxy.tech"), None);
     Caller::share_with(&mut extensions);
     assert!(
         extensions.get::<Caller>().is_none(),

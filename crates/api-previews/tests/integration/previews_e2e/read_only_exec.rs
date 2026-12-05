@@ -65,7 +65,7 @@ pub(super) fn routes() -> Router {
 /// platform's hold, behind the real workspace middleware.
 async fn sql_execute(
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
-    oxy_auth::extractor::AuthenticatedUserExtractor(user): oxy_auth::extractor::AuthenticatedUserExtractor,
+    oxy_authn::extractor::AuthenticatedUserExtractor(user): oxy_authn::extractor::AuthenticatedUserExtractor,
     WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     axum::extract::Path(WorkspacePath { .. }): axum::extract::Path<WorkspacePath>,
     Json(payload): Json<oxy_workspace_request::SQLParams>,

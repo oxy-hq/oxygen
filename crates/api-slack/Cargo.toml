@@ -26,7 +26,7 @@ oxy-config = { workspace = true }
 # `runtime_artifact`: the chart image's S3 mirror (domain S3 B2).
 oxy-compile = { workspace = true }
 oxy-platform = { workspace = true }    # database client, the secret stores
-oxy-auth = { workspace = true }      # OptionalAuthenticatedUser on the link landing page
+oxy-authn = { workspace = true }      # OptionalAuthenticatedUser on the link landing page
 oxy-shared = { workspace = true }    # OxyError, fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-analytics = { workspace = true }

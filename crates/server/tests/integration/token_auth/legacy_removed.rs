@@ -11,8 +11,8 @@
 use super::*;
 use axum::http::StatusCode;
 use chrono::Duration;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::BuiltInAuthenticator;
 
 /// The body a refused legacy key gets. It names the replacement, so an
 /// integration that has been sending the same key for a year learns what to do
@@ -45,8 +45,8 @@ async fn assert_refused_everywhere(fx: &Fixture, key: &str) {
     let mut headers = axum::http::HeaderMap::new();
     headers.insert("x-api-key", key.parse().unwrap());
     let refused = BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
-        oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        oxy_authn::token::SandboxAgent::Refuse,
+        oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
     )
     .authenticate(&headers)
     .await;

@@ -14,7 +14,7 @@ use chrono::Utc;
 use entity::org_members::OrgRole;
 use oxy_api_custom_apps::custom_apps_tail::admission::admit;
 use oxy_api_custom_apps::custom_apps_tail::{event, producer, recheck};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::Value;

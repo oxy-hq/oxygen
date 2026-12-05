@@ -23,8 +23,8 @@ use oxy_api_custom_apps::admin::apps::handlers::run_function_job;
 use oxy_api_custom_apps::custom_apps_functions::handle_function_request;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_publish::{PublishError, PublishTarget, publish_handler};
-use oxy_auth::middleware::{AuthState, auth_middleware};
-use oxy_auth::token::SandboxAgent;
+use oxy_authn::middleware::{AuthState, auth_middleware};
+use oxy_authn::token::SandboxAgent;
 use serde_json::Value;
 use tower::ServiceExt;
 
@@ -53,7 +53,7 @@ pub(super) fn authenticated(router: Router) -> Router {
     router.layer(middleware::from_fn_with_state(
         AuthState::built_in(
             SandboxAgent::Admit,
-            oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+            oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
         ),
         auth_middleware,
     ))
@@ -114,7 +114,7 @@ async fn a_channel_publish_is_refused_with_no_allow_list_in_front() {
     let token = credential(&agent.t, agent.token_id, &agent.app);
     let caller = oxy_server_authz::Caller::from_user(&oxy_authz::AuthenticatedUser {
         id: agent.t.guest_id,
-        email: Some(oxy_auth::user::LOCAL_GUEST_EMAIL.to_string()),
+        email: Some(oxy_authn::user::LOCAL_GUEST_EMAIL.to_string()),
         name: "Guest".into(),
         picture: None,
         status: oxy_authz::UserStatus::Active,

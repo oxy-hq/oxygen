@@ -19,7 +19,7 @@ use oxy_api_decision::api::decision_run::{
     cancel_decision_run, list_decision_runs, poll_decision_run, read_decision_detail,
     start_decision_run, trace_decision_search,
 };
-use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::Identity;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait,
@@ -45,7 +45,7 @@ pub(super) async fn setup() -> (DatabaseConnection, World) {
             std::env::remove_var(var);
         }
     }
-    oxy_auth::built_in::set_auth_configured(false);
+    oxy_authn::built_in::set_auth_configured(false);
     // `Schema::Central` leaves `agentic_runs` a stub: the orchestrator owns a second
     // migrator, and the start route registers the run's `agentic_runs` twin.
     agentic_runtime::migration::RuntimeMigrator::up(&db, None)

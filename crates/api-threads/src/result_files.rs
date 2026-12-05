@@ -2,7 +2,7 @@ use axum::body::Body;
 use axum::extract::Path;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 use tokio::fs::File;
 use tokio_util::io::ReaderStream;

@@ -1,8 +1,8 @@
 //! Sea-ORM query filter helpers for the `users` table.
 //!
-//! Used by `oxy-auth` and the platform's user-facing endpoints. Lives beside
+//! Used by `oxy-authn` and the platform's user-facing endpoints. Lives beside
 //! the `users` entity (it was `oxy::database::filters`, then
-//! `oxy_platform::filters`, which still re-exports it) so that `oxy-auth` can
+//! `oxy_platform::filters`, which still re-exports it) so that `oxy-authn` can
 //! read `users` without depending on `oxy-platform`
 //! (`internal-docs/crate-tiers.md`, stage B).
 

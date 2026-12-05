@@ -20,7 +20,7 @@ use axum::extract::Path;
 use entity::prelude::Users;
 use entity::{api_token_grants, api_tokens, users};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::{personal, sandbox};
+use oxy_authn::token::{personal, sandbox};
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;

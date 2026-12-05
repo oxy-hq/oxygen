@@ -41,7 +41,7 @@ use agentic_runtime::schedules::{
     ScheduleError, ScheduleInput, create_schedule, delete_schedule, get_schedule, list_schedules,
     record_fire_success, update_schedule,
 };
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use tokio::sync::{mpsc, watch};
 
 use oxy_server_authz::role_guards::WorkspaceAdmin;

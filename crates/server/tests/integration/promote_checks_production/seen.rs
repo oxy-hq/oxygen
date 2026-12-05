@@ -1,6 +1,6 @@
 //! `POST …/checks/changes/seen`: a person's look at what a build changes.
 
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 
 use super::*;
 use crate::promote_rollback::audit_rows;

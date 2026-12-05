@@ -10,7 +10,7 @@
 //!
 //! On successful auth, the middleware attaches an [`EdgeContext`] to
 //! `request.extensions`. Route handlers pull it back out via the
-//! [`EdgeContextExtractor`] (mirrors `oxy-auth::extractor`).
+//! [`EdgeContextExtractor`] (mirrors `oxy-authn::extractor`).
 
 pub mod context;
 pub mod extractor;

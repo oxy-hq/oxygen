@@ -359,7 +359,7 @@ async fn staging_cancel_refuses_a_caller_who_may_not_open_staging() {
 
 /// The auth port over `db`: `oxy-api-custom-apps`' `oltp_changes_fixture::auth_db`,
 /// stated here since the case left that group (domain CA3).
-fn auth_db(db: &sea_orm::DatabaseConnection) -> impl oxy_auth::ports::AuthDb + 'static {
+fn auth_db(db: &sea_orm::DatabaseConnection) -> impl oxy_authn::ports::AuthDb + 'static {
     let db = db.clone();
     move || std::future::ready(Ok::<_, oxy_shared::errors::OxyError>(db.clone()))
 }
@@ -367,11 +367,11 @@ fn auth_db(db: &sea_orm::DatabaseConnection) -> impl oxy_auth::ports::AuthDb + '
 /// The guest's thread in the demo workspace, with `source`.
 async fn guest_thread(t: &Tenant, source: &str) -> Uuid {
     // The guest the gates attach to a cookieless request.
-    let user = oxy_auth::user::UserService::get_or_create_user(
+    let user = oxy_authn::user::UserService::get_or_create_user(
         auth_db(&t.db),
         &oxy_authz::Identity {
             user_id: None,
-            email: oxy_auth::user::LOCAL_GUEST_EMAIL.to_string(),
+            email: oxy_authn::user::LOCAL_GUEST_EMAIL.to_string(),
             name: Some("Local User".to_string()),
             picture: None,
         },

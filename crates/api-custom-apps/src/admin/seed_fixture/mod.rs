@@ -375,7 +375,7 @@ async fn operator(
         .filter(users::Column::Email.eq(email))
         .one(conn)
         .await?
-        .map(oxy_auth::authenticated_user_from_row))
+        .map(oxy_authn::authenticated_user_from_row))
 }
 
 /// Who the seeded route calls and page loads belong to: the Local org's

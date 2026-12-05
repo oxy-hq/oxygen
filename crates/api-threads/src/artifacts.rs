@@ -8,7 +8,7 @@ use axum::{
     http::StatusCode,
 };
 use entity::prelude::Artifacts;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 
 #[derive(serde::Serialize)]

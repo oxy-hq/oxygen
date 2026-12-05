@@ -24,8 +24,8 @@ use oxy_api_custom_apps::admin::apps::invocations::InvocationQuery;
 use oxy_api_custom_apps::admin::apps::{
     functions as admin_functions, invocations as admin_invocations,
 };
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_authn::types::AppPublishTokenAuth;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::Value;
 use uuid::Uuid;

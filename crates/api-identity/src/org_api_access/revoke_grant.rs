@@ -2,7 +2,7 @@
 //! personal token's reach into itself (API-tokens design §5).
 //!
 //! The token is not revoked and nothing it reaches elsewhere changes; the
-//! block is one org's (`oxy_auth::token::org_grants` says how it is stored,
+//! block is one org's (`oxy_authn::token::org_grants` says how it is stored,
 //! and why it holds for an all-access token too). The owner is told by email,
 //! and sees the grant marked revoked in their own token list.
 //!
@@ -17,8 +17,8 @@
 use entity::api_tokens;
 use entity::prelude::Users;
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
-use oxy_auth::token::StoredKind;
-use oxy_auth::token::org_grants::{self, OrgRevoke};
+use oxy_authn::token::StoredKind;
+use oxy_authn::token::org_grants::{self, OrgRevoke};
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
 use serde_json::json;
 use uuid::Uuid;
@@ -110,7 +110,7 @@ pub(super) async fn revoke(
     let row = inventory::find(db, org.id, token_id).await?;
     revocable(&row)?;
     let done = record(db, actor, org.id, &row).await?;
-    oxy_auth::token::cache::invalidate_token(row.id);
+    oxy_authn::token::cache::invalidate_token(row.id);
     if done.changed() {
         notify_owner(db, actor, org, &row).await;
     }

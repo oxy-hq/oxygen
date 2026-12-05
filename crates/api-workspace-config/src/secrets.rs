@@ -5,7 +5,7 @@ use axum::{
 };
 use garde::Validate;
 use oxy_app_core::audit::{PoolAuditSink, RequestActor};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_custom_apps::secret_audit::{ProjectSecretWrite, audit_if_app_secret};
 use oxy_platform::db::establish_connection;
 use oxy_platform::secrets::secret_manager::{

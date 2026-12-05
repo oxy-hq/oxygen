@@ -14,7 +14,7 @@
 use agentic_runtime::agentic_state::AgenticState;
 use axum::extract::{Extension, Json};
 use chrono::Utc;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_metric_monitoring as monitoring;
 use oxy_metric_monitoring::preview::{MonitorPreview, MonitorSelector};
 use std::sync::Arc;

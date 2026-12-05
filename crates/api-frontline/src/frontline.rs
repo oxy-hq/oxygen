@@ -1,6 +1,6 @@
 //! Frontline sign-in — the HTTP surface a kiosk talks to.
 //!
-//! `oxy_auth::frontline` decides whether a PIN is right. This decides what that
+//! `oxy_authn::frontline` decides whether a PIN is right. This decides what that
 //! is worth: a session, scoped and short, that lets a worker be somebody for
 //! the length of a shift.
 //!
@@ -11,7 +11,7 @@
 //! rather than defensive, and it is layered:
 //!
 //! * the credential itself throttles and locks out per `(org, identifier)`
-//!   ([`oxy_auth::frontline::verify_pin`]);
+//!   ([`oxy_authn::frontline::verify_pin`]);
 //! * this module throttles per **org** as well, because the credential-level
 //!   lockout is per worker and a caller walking a roster of 40 names gets 40
 //!   separate budgets;
@@ -37,7 +37,7 @@ use oxy_app_core::audit;
 use oxy_app_core::operating_graph::assignments;
 use oxy_app_core::operating_graph::dto::AssignmentSpec;
 use oxy_app_core::rate_limit;
-use oxy_auth::frontline::{self, KIND_PIN, PinPolicy, PinVerdict};
+use oxy_authn::frontline::{self, KIND_PIN, PinPolicy, PinVerdict};
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::role_guards::OrgAdmin;
 use oxy_shared::errors::OxyError;
@@ -695,7 +695,7 @@ pub async fn login(req_headers: HeaderMap, body: Json<LoginRequest>) -> impl Int
         // answers `{"staff": []}` to anyone without this org's kiosk cookie,
         // this is the only place an unauthenticated caller could have told a
         // real slug from an invented one — and it does not.
-        oxy_auth::frontline::burn_verify_time(&body.pin);
+        oxy_authn::frontline::burn_verify_time(&body.pin);
         return refuse(StatusCode::UNAUTHORIZED);
     };
 
@@ -724,7 +724,7 @@ pub async fn login(req_headers: HeaderMap, body: Json<LoginRequest>) -> impl Int
         }
         _ => {
             record_org_attempt(&db, org.id).await;
-            oxy_auth::frontline::burn_verify_time(&body.pin);
+            oxy_authn::frontline::burn_verify_time(&body.pin);
             info!(org_id = %org.id, "frontline login refused: no kiosk bound to this org");
             return refuse(StatusCode::UNAUTHORIZED);
         }
@@ -1177,7 +1177,7 @@ pub struct EnrolRequest {
 /// # Why this is the missing piece
 ///
 /// Everything else in this file already shipped: the PIN credential, the
-/// standing row, the login exchange, the roster read. `oxy_auth::frontline::
+/// standing row, the login exchange, the roster read. `oxy_authn::frontline::
 /// enroll_worker` has existed the whole time with **zero non-test callers**, so
 /// `GET /api/frontline/roster` has been answering `200 {"staff": []}` on every
 /// deployment — a read path with no write path, which looks exactly like a

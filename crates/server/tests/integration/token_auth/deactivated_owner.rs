@@ -210,7 +210,7 @@ async fn a_service_account_whose_user_row_is_deactivated_is_refused_cached_or_no
 
     let (status, _) = with_token(&secret, "GET", "/orgs", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "refused from the cache");
-    oxy_auth::token::cache::clear();
+    oxy_authn::token::cache::clear();
     let (status, _) = with_token(&secret, "GET", "/orgs", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "and from the database");
 }

@@ -29,7 +29,7 @@
 use chrono::Utc;
 use entity::prelude::{AppAdmins, Organizations};
 use entity::{app_admin_scope_orgs, app_admins, organizations};
-use oxy_auth::user::UserService;
+use oxy_authn::user::UserService;
 use oxy_authz::Identity;
 use oxy_authz::PlatformRole;
 use oxy_platform::db::establish_connection;

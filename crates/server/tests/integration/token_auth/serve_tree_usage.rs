@@ -8,7 +8,7 @@
 
 use axum::http::StatusCode;
 use entity::api_token_usage_daily as usage_daily;
-use oxy_auth::token::usage;
+use oxy_authn::token::usage;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::json;
 use uuid::Uuid;
@@ -52,7 +52,7 @@ async fn a_new_format_token_is_counted_on_fn_and_logs_and_no_other_credential_is
     );
     fn_and_logs(&paths, &("cookie", fx.cookie.clone())).await;
     // A token nobody minted presents the prefix and authenticates as no one.
-    let unknown = oxy_auth::token::format::generate_personal().plaintext;
+    let unknown = oxy_authn::token::format::generate_personal().plaintext;
     assert_eq!(
         fn_and_logs(&paths, &bearer(&unknown)).await,
         [StatusCode::UNAUTHORIZED; 2]

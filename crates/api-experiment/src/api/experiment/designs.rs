@@ -8,7 +8,7 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::experiment_runs;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_experiment::ExperimentConfig;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

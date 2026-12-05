@@ -1,7 +1,7 @@
 //! Who counts as the same identity, and what the one production function
 //! refuses under the lock.
 
-use oxy_auth::token::StoredKind;
+use oxy_authn::token::StoredKind;
 
 use super::*;
 use crate::custom_apps_agent_fixture as fixture;

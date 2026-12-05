@@ -1,4 +1,4 @@
-//! A request's user is attached only through `oxy_auth::attach_user`, which
+//! A request's user is attached only through `oxy_authn::attach_user`, which
 //! leaves the kernel's `RequestPrincipal` beside it (domain S5, 2026-12-02).
 //!
 //! `oxy-server-authz` reads the principal, never `AuthenticatedUser`. A few of
@@ -14,7 +14,7 @@
 //! `.layer(Extension(..))`) whose value is a user, and pins the files allowed to
 //! make one. Everything else attaches through `attach_user`. A pinned test
 //! fixture that layers a user itself must also layer the principal
-//! (`oxy_auth::request_principal`), and the scan checks that it does.
+//! (`oxy_authn::request_principal`), and the scan checks that it does.
 //!
 //! It reads text, so it pins what a reviewer would grep for. A value counts as
 //! a user when it names `AuthenticatedUser`, `machine_publisher` or
@@ -245,13 +245,13 @@ fn a_user_is_attached_only_through_attach_user() {
     let stale: Vec<&&str> = allowed.difference(&files).collect();
     assert!(
         unpinned.is_empty() && stale.is_empty(),
-        "\nA request's user must be attached through `oxy_auth::attach_user`, which \
+        "\nA request's user must be attached through `oxy_authn::attach_user`, which \
          leaves the `RequestPrincipal` authorization reads beside it. A user on its own \
          reads as unauthenticated to `oxy-server-authz`, and the arms that admit an \
          unauthenticated request then skip the model: fail open.\n\n\
          Inserted outside the pinned files:\n{}\n\nPinned but no longer inserting a user: \
          {stale:?}\n\nUse `attach_user`; a test fixture that must layer the user itself \
-         also layers `oxy_auth::request_principal(..)` and is pinned in ALLOWED in \
+         also layers `oxy_authn::request_principal(..)` and is pinned in ALLOWED in \
          crates/guards/tests/integration/users_attach_with_their_principal.rs with the \
          reason.\n",
         unpinned.join("\n")
@@ -273,7 +273,7 @@ fn a_pinned_fixture_layers_the_principal_beside_its_user() {
         .collect();
     assert!(
         missing.is_empty(),
-        "\nThese fixtures layer a user without `oxy_auth::request_principal(..)` beside \
+        "\nThese fixtures layer a user without `oxy_authn::request_principal(..)` beside \
          it, so authorization reads their requests as unauthenticated:\n  {}\n",
         missing.join("\n  ")
     );

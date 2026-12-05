@@ -13,7 +13,7 @@ use entity::{
     org_members, organizations, users, workspace_factory_grants, workspace_members, workspaces,
 };
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult, PaginatorTrait,

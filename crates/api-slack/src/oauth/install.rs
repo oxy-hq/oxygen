@@ -2,7 +2,7 @@ use crate::oauth::state::{CreateInstallState, OauthStateService};
 use crate::scopes;
 use axum::Json;
 use axum::http::StatusCode;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_server_authz::role_guards::OrgAdmin;
 use oxy_slack::config::SlackConfig;
 use serde::Serialize;

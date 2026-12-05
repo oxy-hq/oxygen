@@ -4,7 +4,7 @@
 //! the way `GET /auth/session` reads a cookie — this deployment's session key,
 //! an active user — with two refusals of its own:
 //!
-//! - a **token session** (`oxy_auth::token::browser_session`, `kid: tok:…`)
+//! - a **token session** (`oxy_authn::token::browser_session`, `kid: tok:…`)
 //!   is not a login. Renewing one here would trade a narrow, twelve-hour
 //!   credential up to its owner's whole reach;
 //! - **no leeway** on expiry: a JWT the request path would refuse a minute
@@ -24,8 +24,8 @@ use entity::prelude::Users;
 use entity::users::{self, UserStatus};
 use jsonwebtoken::{Validation, decode};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::session_key::{self, Purpose};
-use oxy_auth::token::browser_session;
+use oxy_authn::session_key::{self, Purpose};
+use oxy_authn::token::browser_session;
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Serialize;
@@ -146,7 +146,7 @@ pub async fn refresh(headers: HeaderMap) -> Result<Json<RefreshResponse>, Mobile
     let db = establish_connection().await?;
     let (user, claims) = signed_in_user(&db, jwt).await?;
     let actor = RequestActor::for_user(
-        oxy_auth::authenticated_user_from_row(user.clone()),
+        oxy_authn::authenticated_user_from_row(user.clone()),
         &headers,
     );
     if frontline::frontline_only(&db, &actor).await? {

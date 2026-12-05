@@ -43,12 +43,12 @@ fn gate_error_response(e: &GateError) -> Response {
 }
 
 /// What the custom-app gate authenticates through (domain CA5): the server's
-/// enforcer and oxy-auth's authenticator over this process's platform. Each
+/// enforcer and oxy-authn's authenticator over this process's platform. Each
 /// surface states it, because a surface may not import a sibling.
 fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
     oxy_custom_apps::gate::GateAuth {
         authz: oxy_server_authz::enforcer(),
-        authn: oxy_auth::gate_authn::request_authenticator(oxy_auth::ports::AuthPlatform::new(
+        authn: oxy_authn::gate_authn::request_authenticator(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         hosts: oxy_host_dispatch::hosts::current(),

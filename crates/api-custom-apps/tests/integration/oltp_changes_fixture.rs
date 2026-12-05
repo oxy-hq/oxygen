@@ -21,7 +21,7 @@ use crate::publishing::publish;
 use chrono::Utc;
 use futures::FutureExt as _;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, PublishResult};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_oltp::entity::tenants as oltp_tenants;
 use oxy_oltp::migrator::{owner_dsn, tenant_for_org};
 use oxy_oltp::resolver::{WriterConnection, resolve_writer_connection_for_org};
@@ -337,7 +337,7 @@ pub(crate) use crate::promote_checks_fixture::flag_db;
 
 /// The same for an auth lookup (`UserService`): the test's own database
 /// handle, not the process-wide pool.
-pub(crate) fn auth_db(db: &sea_orm::DatabaseConnection) -> impl oxy_auth::ports::AuthDb + 'static {
+pub(crate) fn auth_db(db: &sea_orm::DatabaseConnection) -> impl oxy_authn::ports::AuthDb + 'static {
     let db = db.clone();
     move || std::future::ready(Ok::<_, oxy_shared::errors::OxyError>(db.clone()))
 }

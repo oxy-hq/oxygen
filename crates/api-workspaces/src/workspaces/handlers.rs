@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use crate::authz;
 use oxy_app_core::sub_states::ServeProfile;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::WorkspaceOpener;
 use oxy_git::GitClient;
 use oxy_git::cli::CliGitClient;

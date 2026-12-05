@@ -21,7 +21,7 @@ oxy-app-core = { workspace = true }            # seams::AdminSection, admin_db
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port admin_db::connect opens (domain S2-d)
 oxy-observability = { workspace = true }       # WorkspaceScope, the store's row types, `execution_analytics`' response shapes
 oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
-oxy-auth = { workspace = true }                # AuthenticatedUserExtractor, for the admin section
+oxy-authn = { workspace = true }                # AuthenticatedUserExtractor, for the admin section
 oxy-server-authz = { workspace = true }        # staff::scope (the admin section's fence)
 oxy-authz = { workspace = true }                # Action
 # The storage meter's decided algorithm — `storage::metering::time_weighted_average_bytes`,

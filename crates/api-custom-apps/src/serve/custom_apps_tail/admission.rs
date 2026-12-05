@@ -204,7 +204,7 @@ async fn agent_environment(
         return Err(not_found());
     };
     match own_since(
-        (db, &oxy_auth::gate_authn::TokenGrantFacts),
+        (db, &oxy_authn::gate_authn::TokenGrantFacts),
         app.id,
         &environment,
         token,

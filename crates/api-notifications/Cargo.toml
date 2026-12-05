@@ -23,7 +23,7 @@ oxy-metric-monitoring = { workspace = true } # an anomaly notice's severity orde
 oxy-slack-client = { workspace = true }
 oxy-slack = { workspace = true }         # installation, links, link-by-email
 oxy-platform = { workspace = true }          # database client
-oxy-auth = { workspace = true }            # AuthenticatedUserExtractor, device-login codes
+oxy-authn = { workspace = true }            # AuthenticatedUserExtractor, device-login codes
 # The one authority that decides who runs a workspace (`Action::FactoryUse`), which
 # the catalogue segments by. No role is read by hand in this crate.
 oxy-server-authz = { workspace = true }    # Caller, load_principal_facts

@@ -241,7 +241,7 @@ impl Caller {
 
     /// The stored token (`api_tokens.id`) the request arrived with: what
     /// code acting for this person again outside the request re-admits by id
-    /// (`oxy_auth::token::store::resolve_stored`), so it acts under the same
+    /// (`oxy_authn::token::store::resolve_stored`), so it acts under the same
     /// ceiling. `None` for a login session, and for a configured service
     /// (`oxysvc_`), which has no stored row to re-admit.
     pub fn stored_token_id(&self) -> Option<Uuid> {

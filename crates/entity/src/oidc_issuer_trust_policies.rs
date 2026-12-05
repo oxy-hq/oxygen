@@ -3,7 +3,7 @@
 //! service account* (API-tokens design §3.4, *Any OIDC issuer*).
 //!
 //! `conditions` is a JSON list of `{"claim": …, "value": …}`, checked when
-//! written (`oxy_auth::workload_identity::conditions`). Foreign keys live in
+//! written (`oxy_authn::workload_identity::conditions`). Foreign keys live in
 //! the migration (`m20261119_000010_oidc_issuer_trust_policies`).
 
 use sea_orm::entity::prelude::*;

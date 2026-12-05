@@ -154,7 +154,7 @@ pub(super) struct Caller<'a> {
 impl<'a> Caller<'a> {
     pub(super) fn of(
         user: &'a AuthenticatedUser,
-        marker: &Option<axum::Extension<oxy_auth::types::AppPublishTokenAuth>>,
+        marker: &Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
     ) -> Self {
         Self {
             user,

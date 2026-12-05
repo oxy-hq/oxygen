@@ -91,7 +91,7 @@ pub async fn revoke_calling_token(actor: RequestActor) -> Result<StatusCode, Tok
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_auth::token::StoredKind;
+    use oxy_authn::token::StoredKind;
     use oxy_authz::AuthenticatedUser;
     use uuid::Uuid;
 

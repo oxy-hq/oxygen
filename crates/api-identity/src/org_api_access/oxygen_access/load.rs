@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use entity::prelude::{AppBuilds, Users};
 use entity::{api_tokens, app_builds, app_platform_grants, apps, service_accounts, users};
-use oxy_auth::token::app_access as store;
+use oxy_authn::token::app_access as store;
 use oxy_custom_apps::env_resolve::{load_environment_builds, load_environment_builds_batch};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;

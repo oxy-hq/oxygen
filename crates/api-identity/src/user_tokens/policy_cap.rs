@@ -3,7 +3,7 @@
 //! cap among the orgs the token holds grants in, with 400
 //! `{ code: "exceeds_policy", max_lifetime_days }`.
 //!
-//! The rule is `oxy_auth::token::policy::check_expiry` — the same lifetime the
+//! The rule is `oxy_authn::token::policy::check_expiry` — the same lifetime the
 //! request path enforces, `expires_at - created_at` — so a token this lets
 //! through is never inert for its lifetime. Two shapes are never refused:
 //!
@@ -13,10 +13,10 @@
 
 use chrono::{DateTime, Utc};
 use entity::api_tokens;
-use oxy_auth::token::StoredKind;
-use oxy_auth::token::personal;
-use oxy_auth::token::policy::{TokenShape, check_expiry};
-use oxy_auth::token::policy_store;
+use oxy_authn::token::StoredKind;
+use oxy_authn::token::personal;
+use oxy_authn::token::policy::{TokenShape, check_expiry};
+use oxy_authn::token::policy_store;
 use sea_orm::ConnectionTrait;
 use uuid::Uuid;
 

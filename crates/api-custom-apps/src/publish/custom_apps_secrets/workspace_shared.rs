@@ -26,7 +26,7 @@ use entity::{apps, secrets};
 use futures::StreamExt;
 use oxy_app_core::audit::{self, RequestActor};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::secret_grants::{self, GrantChange};
 use oxy_platform::secrets::secret_manager::SecretInfo;

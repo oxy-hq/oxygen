@@ -10,7 +10,7 @@ use axum::Json;
 use axum::extract::Path;
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use entity::{app_function_invocation_calls, app_function_invocations};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -86,7 +86,7 @@ pub async fn get_invocation_calls(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     // Present iff authenticated via an app publish token, which reaches this
     // route on the `/customer-apps/{id}/…` mount.
-    marker: Option<axum::Extension<oxy_auth::types::AppPublishTokenAuth>>,
+    marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
     Path((id, invocation_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<InvocationCalls>, ScopeError> {
     let db = environment_scope::connect().await?;

@@ -20,7 +20,7 @@
 
 use entity::apps;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::user::UserService;
+use oxy_authn::user::UserService;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
@@ -48,7 +48,7 @@ pub(crate) async fn recheck(
     environment: &AppEnvironment,
 ) -> Result<(), String> {
     const ENDED: &str = "the sandbox agent token that queued this run is no longer valid";
-    let resolved = oxy_auth::token::sandbox_recheck::readmit(db, token_id)
+    let resolved = oxy_authn::token::sandbox_recheck::readmit(db, token_id)
         .await
         .map_err(|e| {
             tracing::info!(%token_id, error = %e, "queued check run: token not admitted again");

@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use chrono::Utc;
 use entity::organizations;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};

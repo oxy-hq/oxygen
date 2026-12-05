@@ -5,7 +5,7 @@ use super::*;
 use axum::http::StatusCode;
 use chrono::Duration;
 use entity::api_token_usage_daily as usage_daily;
-use oxy_auth::token::usage::{self, UsageSample};
+use oxy_authn::token::usage::{self, UsageSample};
 use oxy_telemetry::http_trace::RequestTokenId;
 use sea_orm::ConnectionTrait;
 

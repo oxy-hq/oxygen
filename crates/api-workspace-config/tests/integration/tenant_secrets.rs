@@ -24,8 +24,8 @@ use axum::response::IntoResponse;
 use entity::audit_events;
 use oxy_api_workspace_config::secrets;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::WorkspaceRole;
 use oxy_authz::{AuthenticatedUser, Identity};
 use oxy_platform::secrets::secret_manager::{CreateSecretParams, SecretManagerService};
@@ -141,7 +141,7 @@ async fn both_values(w: &World) {
 
 /// The guest lookup's connector: this test's own database handle (the one
 /// `OXY_DATABASE_URL` points at), not the process-wide pool.
-fn own_db(db: &DatabaseConnection) -> impl oxy_auth::ports::AuthDb + 'static {
+fn own_db(db: &DatabaseConnection) -> impl oxy_authn::ports::AuthDb + 'static {
     let db = db.clone();
     move || std::future::ready(Ok::<_, oxy_shared::errors::OxyError>(db.clone()))
 }

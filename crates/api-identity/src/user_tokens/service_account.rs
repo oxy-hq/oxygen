@@ -1,6 +1,6 @@
 //! Minting a **service-account token** through `oxyc` (`oxyc tokens create
 //! --org-service-account`; the mint's shape is
-//! `oxy_auth::token::service_account_mint`).
+//! `oxy_authn::token::service_account_mint`).
 //!
 //! An org's API access page creates a service account and mints its
 //! `oxy_sat_` token under an org admin's browser session. `oxyc` asks for the
@@ -48,10 +48,10 @@ use chrono::{DateTime, Utc};
 use entity::prelude::Organizations;
 use entity::{organizations, service_accounts};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::account_access::{AccountRole, CreateAccountBody, CreateAccountTokenBody};
-use oxy_auth::token::credential::source;
-use oxy_auth::token::service_account as store;
-use oxy_auth::token::service_account_mint::{self as mint, MintRequest};
+use oxy_authn::token::account_access::{AccountRole, CreateAccountBody, CreateAccountTokenBody};
+use oxy_authn::token::credential::source;
+use oxy_authn::token::service_account as store;
+use oxy_authn::token::service_account_mint::{self as mint, MintRequest};
 use oxy_server_authz::org_context::resolve_org_context;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::Serialize;
@@ -162,7 +162,7 @@ pub(super) async fn usable_as_is(
     if account.disabled_at.is_some() {
         return Err(TokenError::ServiceAccountDisabled(account.name.clone()));
     }
-    if oxy_auth::token::app_access::app_of_account(db, account.user_id)
+    if oxy_authn::token::app_access::app_of_account(db, account.user_id)
         .await?
         .is_some()
     {

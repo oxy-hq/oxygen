@@ -1,5 +1,5 @@
 //! Where an `api_tokens` row came from. Text in the table; constants here so
-//! the writers agree. Moved here from `oxy_auth::token::credential::source`
+//! the writers agree. Moved here from `oxy_authn::token::credential::source`
 //! (domain CA5), which re-exports this module at its old path.
 
 /// Copied from `api_keys` by the migration.
@@ -24,7 +24,7 @@ pub const OXYC: &str = "oxyc";
 /// that edit a token read this.
 pub const OXYC_AGENT: &str = "oxyc_agent";
 /// Minted by the custom-domain sign-in handoff
-/// (`oxy_auth::token::custom_domain_session`): one workspace, `Member` at
+/// (`oxy_authn::token::custom_domain_session`): one workspace, `Member` at
 /// most, twelve hours, named `custom-domain:<domain>`. What a cookie on a
 /// customer-owned domain carries, so that the domain's owner never holds a
 /// visitor's login.

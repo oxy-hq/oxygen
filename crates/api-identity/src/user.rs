@@ -2,8 +2,8 @@ use axum::{
     http::{HeaderMap, StatusCode, header::SET_COOKIE},
     response::Json,
 };
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::user::UserService;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_authn::user::UserService;
 use oxy_authz::AuthenticatedUser;
 use serde::Serialize;
 
@@ -185,13 +185,13 @@ pub async fn logout(
 
 /// Revoke the domain token behind this request's session cookie, if any.
 async fn end_domain_session(request_headers: &HeaderMap, ctx: &CustomDomainCtx) {
-    let Some(jwt) = oxy_auth::built_in::extract_session_cookie(request_headers) else {
+    let Some(jwt) = oxy_authn::built_in::extract_session_cookie(request_headers) else {
         return;
     };
     let Ok(db) = oxy_platform::db::establish_connection().await else {
         return;
     };
-    oxy_auth::token::custom_domain_session::end_session(&db, &jwt, &ctx.domain).await;
+    oxy_authn::token::custom_domain_session::end_session(&db, &jwt, &ctx.domain).await;
 }
 
 /// The host-only clear of a custom domain's `oxy_session` (no `Domain`).
@@ -203,7 +203,7 @@ fn host_only_session_clear(request_headers: &HeaderMap) -> String {
     };
     format!(
         "{}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax{secure}",
-        oxy_auth::constants::SESSION_COOKIE_NAME
+        oxy_authn::constants::SESSION_COOKIE_NAME
     )
 }
 
@@ -236,11 +236,11 @@ pub async fn get_current_user_public(
 ) -> Result<Json<Option<UserInfo>>, StatusCode> {
     // Try to authenticate using the same logic as the middleware
     // If successful, return user info; if not, return null (not an error)
-    use oxy_auth::authenticator::Authenticator;
-    use oxy_auth::built_in::BuiltInAuthenticator;
+    use oxy_authn::authenticator::Authenticator;
+    use oxy_authn::built_in::BuiltInAuthenticator;
 
     let authenticator = BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
+        oxy_authn::token::SandboxAgent::Refuse,
         crate::auth_platform(),
     );
 

@@ -238,7 +238,7 @@ async fn patch_replaces_grants_and_never_resurrects_one_the_org_revoked() {
     let mut revoked: api_token_grants::ActiveModel = on_b.into();
     revoked.revoked_at = ActiveValue::Set(Some(Utc::now().fixed_offset()));
     revoked.update(&fx.db).await.expect("org revokes the grant");
-    oxy_auth::token::cache::clear();
+    oxy_authn::token::cache::clear();
     assert_eq!(
         workspace_status(&secret, "GET", &format!("/{b}/read")).await,
         StatusCode::NOT_FOUND,

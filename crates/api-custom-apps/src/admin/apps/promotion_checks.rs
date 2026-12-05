@@ -37,7 +37,7 @@ use entity::apps;
 use entity::prelude::{Apps, Organizations};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use serde_json::json;

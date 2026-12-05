@@ -68,7 +68,7 @@ fn base(org: Uuid) -> String {
 
 /// Decide `action` as the app's own credential, through the real loader.
 async fn app_decides(fx: &Fixture, app: &apps::Model, action: Action, resource: Resource) -> bool {
-    let Some(credential) = oxy_auth::token::app_access::credential_for(&fx.db, app)
+    let Some(credential) = oxy_authn::token::app_access::credential_for(&fx.db, app)
         .await
         .expect("read the app's access")
     else {
@@ -211,7 +211,7 @@ async fn approving_takes_a_person_in_a_session_who_is_an_org_admin() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert_eq!(body["code"], "not_declared");
     assert!(
-        oxy_auth::token::app_access::credential_for(&fx.db, &app)
+        oxy_authn::token::app_access::credential_for(&fx.db, &app)
             .await
             .unwrap()
             .is_none()
@@ -229,7 +229,7 @@ async fn no_token_or_trust_policy_is_ever_made_for_the_apps_account() {
         None,
     )
     .await;
-    let account = oxy_auth::token::app_access::account_of(&fx.db, app.id)
+    let account = oxy_authn::token::app_access::account_of(&fx.db, app.id)
         .await
         .unwrap()
         .expect("the approval made an account");
@@ -381,7 +381,7 @@ async fn an_upload_is_approved_and_shown_per_pipeline() {
     .await;
     assert_eq!(status, StatusCode::OK, "{approved}");
     assert_eq!(approved["actions"][0]["status"], "approved");
-    let grants = oxy_auth::token::app_access::approvals(&fx.db, app.id)
+    let grants = oxy_authn::token::app_access::approvals(&fx.db, app.id)
         .await
         .expect("approvals");
     let mut targets: Vec<_> = grants.iter().filter_map(|g| g.target.clone()).collect();

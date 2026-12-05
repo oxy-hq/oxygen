@@ -21,7 +21,7 @@ use oxy_platform::db::establish_connection;
 
 use oxy_app_core::operating_graph::dto::WorkerAssignment;
 use oxy_app_core::operating_graph::readers as assignments;
-use oxy_auth::frontline::{self, KIND_PIN, PinPolicy};
+use oxy_authn::frontline::{self, KIND_PIN, PinPolicy};
 use oxy_shared::errors::OxyError;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, DbErr, EntityTrait, JoinType, QueryFilter, QuerySelect,

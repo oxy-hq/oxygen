@@ -1,5 +1,5 @@
 //! DB-backed tests for frontline PIN credentials
-//! ([`oxy_auth::frontline`]).
+//! ([`oxy_authn::frontline`]).
 //!
 //! These exist because the three properties that make a 4-digit PIN a
 //! credential all live in the interaction between Rust and Postgres, and none
@@ -16,7 +16,7 @@
 
 use chrono::{Duration, Utc};
 use entity::{organizations, user_credentials};
-use oxy_auth::frontline::{self, PinPolicy, PinVerdict};
+use oxy_authn::frontline::{self, PinPolicy, PinVerdict};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set,
 };

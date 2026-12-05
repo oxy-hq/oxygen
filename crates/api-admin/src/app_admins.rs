@@ -44,7 +44,7 @@ use axum::http::StatusCode;
 use axum::routing::{delete, get};
 use entity::prelude::AppAdmins;
 use entity::{app_admin_scope_orgs, app_admins};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::{PlatformRole, Scope, may_delegate};
 use oxy_platform::db::establish_connection;
 use sea_orm::{

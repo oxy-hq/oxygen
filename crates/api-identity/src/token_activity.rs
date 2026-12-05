@@ -21,7 +21,7 @@ use chrono::{DateTime, Duration, NaiveDate, Utc};
 use entity::api_token_usage_daily as usage_daily;
 use entity::prelude::ApiTokenUsageDaily;
 use oxy_app_core::audit::{self, TOKEN_ID_KEY};
-use oxy_auth::extractor::SessionAction;
+use oxy_authn::extractor::SessionAction;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};

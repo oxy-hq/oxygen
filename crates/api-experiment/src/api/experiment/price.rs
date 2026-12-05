@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use serde::Serialize;
 use uuid::Uuid;
 

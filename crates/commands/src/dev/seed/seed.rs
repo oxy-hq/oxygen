@@ -27,7 +27,7 @@ use entity::org_members::{self, OrgRole};
 use entity::organizations;
 use entity::prelude::{OrgMembers, Organizations, Workspaces};
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy_auth::user::UserService;
+use oxy_authn::user::UserService;
 use oxy_authz::Identity;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;

@@ -14,7 +14,7 @@ use agentic_runtime::agentic_state::AgenticState;
 use axum::extract::{Extension, Json, Path, Query};
 use chrono::Utc;
 use entity::metric_anomalies::{self, Entity as AnomaliesEntity};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_metric_monitoring as monitoring;
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter};

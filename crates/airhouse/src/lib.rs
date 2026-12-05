@@ -18,7 +18,7 @@
 //!
 //! No HTTP: the `/airhouse/me/*` routes are `oxy-api-data-plane`'s and the
 //! staff console's handlers are `oxy-api-tenancy`'s, and the local-mode seeder
-//! is `oxy-server`'s, so this client does not depend on `oxy-auth`.
+//! is `oxy-server`'s, so this client does not depend on `oxy-authn`.
 //! - **`sql-rules`** feature — what SQL a custom app may send to its own
 //!   schema (`sql_rules`).
 //! - **`import`** feature — implies `admin`. Loads a CSV or

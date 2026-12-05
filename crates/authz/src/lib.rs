@@ -1,6 +1,6 @@
 //! `oxy-authz` — Oxy's **authorization** decision layer: one place that states who may
 //! do what, so the answer is not re-derived at ~170 call sites. Authentication (who you
-//! are) lives in `oxy-auth`; this is authorization (what you may do).
+//! are) lives in `oxy-authn`; this is authorization (what you may do).
 //!
 //! Design & rejected-engines rationale: this crate's `CLAUDE.md` (the original
 //! unification design doc was distilled there; its history is in git).

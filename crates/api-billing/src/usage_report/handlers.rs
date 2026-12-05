@@ -2,7 +2,7 @@
 //! caller, calls into the module, and serializes.
 
 use axum::{Json, http::StatusCode, response::Response};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::Scope;
 use sea_orm::DatabaseConnection;

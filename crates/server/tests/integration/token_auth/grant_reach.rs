@@ -106,7 +106,7 @@ async fn a_token_reaches_only_the_custom_apps_of_its_granted_workspace() {
     );
 
     // The owner's session reaches both — again, the refusal is the grant.
-    let session = Caller::from_user(&oxy_auth::authenticated_user_from_row(fx.user.clone()));
+    let session = Caller::from_user(&oxy_authn::authenticated_user_from_row(fx.user.clone()));
     assert!(user_can_access_app(&fx.db, &session, &app_b).await.unwrap());
 }
 

@@ -23,7 +23,7 @@ use axum::Json;
 use axum::extract::Query;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_notifications::widgets::layout::{Drawn, Layout, read, resolve};
 use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::{Value, json};

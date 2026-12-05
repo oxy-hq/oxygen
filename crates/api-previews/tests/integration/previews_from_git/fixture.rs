@@ -227,7 +227,7 @@ fn api(user: AuthenticatedUser) -> Router {
     Router::new()
         .nest("/api/{workspace_id}/previews", previews)
         .nest("/api/{workspace_id}", compile)
-        .layer(Extension(oxy_auth::request_principal(&user, None)))
+        .layer(Extension(oxy_authn::request_principal(&user, None)))
         .layer(Extension(user))
         // The pieces of `AppState` these handlers take: the compile host and
         // the platform database port the role guards read through.

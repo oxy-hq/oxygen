@@ -41,8 +41,8 @@ use chrono::{DateTime, Utc};
 use entity::prelude::{AppBuilds, AppFunctionInvocations};
 use entity::{app_builds, app_function_invocations, apps};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_authn::types::AppPublishTokenAuth;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     QuerySelect, Select,

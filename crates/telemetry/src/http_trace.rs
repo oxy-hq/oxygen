@@ -153,7 +153,7 @@ pub fn is_probe(path: &str) -> bool {
 /// names the span explicitly; `Span::current()` from deep inside the router
 /// could be some inner span and would then record nothing, silently.
 ///
-/// A plain string so this crate stays free of `oxy-auth`.
+/// A plain string so this crate stays free of `oxy-authn`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RequestTokenId(pub String);
 

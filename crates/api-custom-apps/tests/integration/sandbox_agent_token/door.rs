@@ -11,7 +11,7 @@
 
 use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_auth::user_can_access_app;
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use serde_json::json;
 

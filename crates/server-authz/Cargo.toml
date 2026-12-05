@@ -40,7 +40,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # The request's user, its credential and `attach_user`, which the tests build
 # requests and the differential oracle from. Never a normal dependency: the
 # crate reads the kernel's `RequestPrincipal` / `Principal` (domain S5).
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 serial_test = { workspace = true }
 chrono = { workspace = true }
 # The role-guard extractor tests are `#[tokio::test]`s.

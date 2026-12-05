@@ -2,7 +2,7 @@
 # Runs on the laptop. Runs a `just` recipe for the current worktree on the developer's ONE shared
 # Crabbox box, so that 3 to 5 sessions in different worktrees share one box instead of one box each.
 #
-#   scripts/crabbox/rjust unit oxy-auth          # any just recipe and its arguments
+#   scripts/crabbox/rjust unit oxy-authn          # any just recipe and its arguments
 #   scripts/crabbox/rjust status                 # slots, queue, worktree directories, disk, memory
 #   scripts/crabbox/rjust down                   # stop the box (down.sh, from the claim checkout)
 #   scripts/crabbox/rjust forget                 # remove this worktree's directory from the box

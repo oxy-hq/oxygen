@@ -14,7 +14,7 @@
 //! [`CredentialContext`] whose `app_sandbox` grant carries `staging`, through
 //! [`Caller`], through [`Caller::narrow`](oxy_authz::Caller::narrow).
 
-use oxy_auth::token::{AppSandboxGrant, StoredKind};
+use oxy_authn::token::{AppSandboxGrant, StoredKind};
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{

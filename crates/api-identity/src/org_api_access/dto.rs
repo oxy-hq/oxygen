@@ -3,7 +3,7 @@
 
 use chrono::{DateTime, Utc};
 use entity::{oidc_issuer_trust_policies, oidc_issuers, oidc_trust_policies, service_accounts};
-use oxy_auth::workload_identity::Condition;
+use oxy_authn::workload_identity::Condition;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -216,7 +216,7 @@ impl IssuerTrustPolicyDto {
                 name: issuer.name.clone(),
                 issuer: issuer.issuer.clone(),
             },
-            conditions: oxy_auth::workload_identity::conditions::stored(&row.conditions),
+            conditions: oxy_authn::workload_identity::conditions::stored(&row.conditions),
             grants,
             created_by,
             created_at: row.created_at.into(),

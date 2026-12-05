@@ -5,8 +5,8 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::http::header::RETRY_AFTER;
 use axum::response::{IntoResponse, Response};
-use oxy_auth::ExtendError;
-use oxy_auth::token::access::Invalid;
+use oxy_authn::ExtendError;
+use oxy_authn::token::access::Invalid;
 use oxy_shared::errors::OxyError;
 use serde_json::json;
 

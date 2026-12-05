@@ -11,8 +11,8 @@
 
 use axum::http::StatusCode;
 use entity::users;
-use oxy_auth::token::hash_token;
-use oxy_auth::token::service::{self, ServiceToken};
+use oxy_authn::token::hash_token;
+use oxy_authn::token::service::{self, ServiceToken};
 use sea_orm::EntityTrait;
 
 use super::stack::{Reach, flat_api, make_staff, mint, published_app};

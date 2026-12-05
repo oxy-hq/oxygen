@@ -16,7 +16,7 @@
 //!
 //! The steps, each failing closed:
 //!
-//! 1. **The envelope** (`oxy_auth::github_oidc::verify`): RS256 against
+//! 1. **The envelope** (`oxy_authn::github_oidc::verify`): RS256 against
 //!    GitHub's keys, the issuer, **this deployment's audience** ([`audience`]:
 //!    `oxy:<host>` of its public URL, which a client derives from the URL it
 //!    talks to and is never told) and no other — so a token asked for another
@@ -32,12 +32,12 @@
 //!    and an id cannot be re-pointed, where `<org_slug>/<name>` could: a slug
 //!    is free for anyone once its org renames or is deleted. An id that names
 //!    no account answers exactly as one with no matching policy does.
-//! 3. **The decision** (`oxy_auth::token::exchange`): pure, deterministic,
+//! 3. **The decision** (`oxy_authn::token::exchange`): pure, deterministic,
 //!    never a union. Several matching policies of the account: the oldest.
 //!    While the org requires an environment (its token policy, read here on
 //!    every exchange), a policy that names none does not match: 403
 //!    `missing_environment`.
-//! 4. **The mint** ([`mint`], `oxy_auth::token::ci_mint`): in one transaction,
+//! 4. **The mint** ([`mint`], `oxy_authn::token::ci_mint`): in one transaction,
 //!    the policy and its account are read again **under row locks a disable
 //!    has to wait for** and the run is matched against them as they are now —
 //!    so a policy disabled since step 2 mints nothing, and one disabled while
@@ -61,13 +61,13 @@ use axum::body::Bytes;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
-use oxy_auth::github_oidc::{self, GITHUB_OIDC_ISSUER, GithubOidcClaims, OidcError};
-use oxy_auth::token::ci_mint::PolicyMint;
-use oxy_auth::token::exchange::{self, Decision};
-use oxy_auth::token::personal::{self, Minted};
-use oxy_auth::token::trust_policy::{self, Candidate};
-use oxy_auth::token::trust_policy_access::RepoIds;
-use oxy_auth::workload_identity;
+use oxy_authn::github_oidc::{self, GITHUB_OIDC_ISSUER, GithubOidcClaims, OidcError};
+use oxy_authn::token::ci_mint::PolicyMint;
+use oxy_authn::token::exchange::{self, Decision};
+use oxy_authn::token::personal::{self, Minted};
+use oxy_authn::token::trust_policy::{self, Candidate};
+use oxy_authn::token::trust_policy_access::RepoIds;
+use oxy_authn::workload_identity;
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
@@ -79,7 +79,7 @@ use crate::public_rate_limit::{self, PublicRoute};
 use crate::user_tokens::dto::{GrantDto, grant_dto};
 use crate::user_tokens::error::TokenError;
 use crate::user_tokens::view;
-use oxy_auth::github_oidc::process_keys::github_keys;
+use oxy_authn::github_oidc::process_keys::github_keys;
 
 #[derive(Deserialize)]
 struct ExchangeBody {

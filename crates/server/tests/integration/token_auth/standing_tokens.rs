@@ -165,14 +165,14 @@ async fn a_token_that_still_works_is_never_pushed_off_the_list_by_newer_ended_on
     }
 
     // Room for three: the one that works, then the two newest ended ones.
-    let listed = oxy_auth::token::standing::list(&fx.db, 3)
+    let listed = oxy_authn::token::standing::list(&fx.db, 3)
         .await
         .expect("the list");
     let listed: Vec<Uuid> = listed.iter().map(|t| t.id).collect();
     assert_eq!(listed, vec![ended[3], ended[2], working], "{listed:?}");
 
     // With room for one, it is the one that works, not the newest row.
-    let only = oxy_auth::token::standing::list(&fx.db, 1)
+    let only = oxy_authn::token::standing::list(&fx.db, 1)
         .await
         .expect("the list");
     assert_eq!(only.iter().map(|t| t.id).collect::<Vec<_>>(), vec![working]);

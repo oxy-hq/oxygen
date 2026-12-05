@@ -68,7 +68,7 @@ use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

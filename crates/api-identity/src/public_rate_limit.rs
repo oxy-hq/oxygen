@@ -38,7 +38,7 @@ pub enum PublicRoute {
     /// table from one address.
     DeviceStart,
     /// Polling one. Each request is also held to its own interval in the row
-    /// (`oxy_auth::token::device_login::poll`); this caps an address polling
+    /// (`oxy_authn::token::device_login::poll`); this caps an address polling
     /// many.
     DevicePoll,
 }

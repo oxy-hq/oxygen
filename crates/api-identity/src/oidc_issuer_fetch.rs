@@ -9,7 +9,7 @@
 //!
 //! Two callers: registration (the discovery document, then the keys, once)
 //! and the exchange's per-URL key caches
-//! (`oxy_auth::workload_identity::keys`), which refresh only on an unknown
+//! (`oxy_authn::workload_identity::keys`), which refresh only on an unknown
 //! `kid` and at most once every 30 seconds. An issuer registered with its keys
 //! inline is never fetched for at all.
 
@@ -17,8 +17,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use jsonwebtoken::jwk::JwkSet;
-use oxy_auth::github_oidc::keys::FetchFuture;
-use oxy_auth::workload_identity::keys;
+use oxy_authn::github_oidc::keys::FetchFuture;
+use oxy_authn::workload_identity::keys;
 use oxy_http::public_only;
 use serde_json::Value;
 

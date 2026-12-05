@@ -20,7 +20,7 @@ Axum HTTP routes for the agentic pipeline. This is the **transport layer** — t
 agentic-http depends on:
   agentic-runtime   (the driver ports + domain-free run vocabulary — the ONLY domain entry point)
   agentic-runtime   (CRUD/state — domain-agnostic)
-  oxy-auth          (AuthenticatedUserExtractor — the only oxy-* import)
+  oxy-authn          (AuthenticatedUserExtractor — the only oxy-* import)
 ```
 
 **Zero `oxy::*` imports.** The host app opens its SeaORM `DatabaseConnection`

@@ -298,7 +298,7 @@ host_ops! {
         holds: by_not_running("math", "WRITE"),
     },
     /// The org's kiosk devices, as the app's service account, once an org
-    /// admin approved the app (`oxy_auth::token::app_access`). Production
+    /// admin approved the app (`oxy_authn::token::app_access`). Production
     /// only: a kiosk has no copy per environment.
     FrontlineDevicesList = "oxygen.frontline.devices.list" {
         family: Oxygen("frontline.devices.list"), capability: FrontlineDevices,

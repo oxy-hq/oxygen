@@ -25,7 +25,7 @@ use oxy_api_custom_apps::custom_apps_sandboxes::agent_draft::{
     AgentDraftRefusal, move_draft_pointer,
 };
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect, TransactionTrait};
 use serde_json::{Value, json};

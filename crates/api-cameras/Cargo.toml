@@ -15,7 +15,7 @@ exclude.workspace = true
 oxy-cameras = { workspace = true }  # the domain: services, entities, device-token auth
 # `OptionalUserExtractor` / `AuthenticatedUser`: the operator routes stamp the
 # acting user on the audit log. The domain never sees the extractor.
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 oxy-authz = { workspace = true }  # AuthenticatedUser, CredentialContext (Q1 P5)
 # The operator routes build a `UnifiClient` from the workspace's API key.
 oxy-unifi = { workspace = true }

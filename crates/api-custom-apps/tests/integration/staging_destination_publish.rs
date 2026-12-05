@@ -13,7 +13,7 @@
 use crate::publishing::publish;
 use oxy_api_custom_apps::custom_apps_nonproduction::MappingRefusal;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use serde_json::json;
 use uuid::Uuid;
 

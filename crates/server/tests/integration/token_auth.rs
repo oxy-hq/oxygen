@@ -114,12 +114,12 @@ pub(crate) async fn fixture() -> Fixture {
 /// `agentic_task_queue` task) needs [`Schema::All`].
 pub(crate) async fn fixture_with(schema: Schema) -> Fixture {
     let db = common::test_db_with(schema).await;
-    oxy_auth::built_in::set_auth_configured(true);
-    oxy_auth::token::cache::clear();
+    oxy_authn::built_in::set_auth_configured(true);
+    oxy_authn::token::cache::clear();
     let user = seed_user(&db, "owner").await;
     let (org_id, workspace_id) = seed_workspace(&db).await;
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,
@@ -249,9 +249,9 @@ pub(crate) async fn legacy_key(fx: &Fixture, expires_at: Option<DateTime<Utc>>) 
 /// A personal access token (`oxy_pat_`), minted the way the token routes mint
 /// one: all-access, with both standings. A token is never a legacy key.
 pub(crate) async fn minted_pat(fx: &Fixture, expires_at: Option<DateTime<Utc>>) -> (Uuid, String) {
-    let minted = oxy_auth::token::personal::create(
+    let minted = oxy_authn::token::personal::create(
         &fx.db,
-        oxy_auth::token::personal::NewToken {
+        oxy_authn::token::personal::NewToken {
             user_id: fx.user.id,
             name: "minted".into(),
             all_access: true,
@@ -259,7 +259,7 @@ pub(crate) async fn minted_pat(fx: &Fixture, expires_at: Option<DateTime<Utc>>) 
             partner: true,
             grants: Vec::new(),
             expires_at,
-            source: oxy_auth::token::credential::source::UI,
+            source: oxy_authn::token::credential::source::UI,
         },
     )
     .await
@@ -284,7 +284,7 @@ pub(crate) async fn mirrored_legacy_key(
         name: ActiveValue::Set("legacy".into()),
         display_prefix: ActiveValue::Set("oxy_".into()),
         last_four: ActiveValue::Set(key[key.len() - 4..].to_string()),
-        token_hash: ActiveValue::Set(oxy_auth::token::format::hash_token(&key)),
+        token_hash: ActiveValue::Set(oxy_authn::token::format::hash_token(&key)),
         all_access: ActiveValue::Set(true),
         platform: ActiveValue::Set(true),
         partner: ActiveValue::Set(true),

@@ -91,7 +91,7 @@ fn replica(db: &DatabaseConnection, platform: Arc<dyn PlatformContext>) -> Route
             ),
         )
         .layer(Extension(platform))
-        .layer(Extension(oxy_auth::request_principal(&user, None)))
+        .layer(Extension(oxy_authn::request_principal(&user, None)))
         .layer(Extension(user))
 }
 

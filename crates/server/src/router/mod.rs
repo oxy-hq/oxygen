@@ -291,7 +291,7 @@ pub fn build_cors_layer() -> CorsLayer {
 ///
 /// Allows ANY origin so a standalone app on any domain (e.g. a Vercel
 /// dashboard) can call oxy with `X-API-Key`. This is safe ONLY because that
-/// surface is gated by [`oxy_auth::middleware::api_key_only_middleware`] —
+/// surface is gated by [`oxy_authn::middleware::api_key_only_middleware`] —
 /// API-key auth carries no ambient browser credential, so `*`-origin has no
 /// CSRF vector. Critically we must NOT set `allow_credentials(true)` here: the
 /// CORS spec forbids credentials with a wildcard origin, and there are no
@@ -629,7 +629,7 @@ mod router_split_tests {
                 .uri("/admin/seam-nest/probe")
                 .body(Body::empty())
                 .unwrap();
-            oxy_auth::attach_user(req.extensions_mut(), user.clone(), None);
+            oxy_authn::attach_user(req.extensions_mut(), user.clone(), None);
             let resp = router.clone().oneshot(req).await.expect("oneshot");
             assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{method}");
         }

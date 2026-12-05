@@ -103,7 +103,7 @@ impl Caller {
             return Some(shared.clone());
         }
         // The principal authentication attached beside the user, projected
-        // from the same user and credential marker (`oxy_auth::attach_user`).
+        // from the same user and credential marker (`oxy_authn::attach_user`).
         // No principal reads as no user: unauthenticated.
         let principal = extensions.get::<RequestPrincipal>()?;
         Some(Self::from_user(principal))

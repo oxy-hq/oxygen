@@ -67,7 +67,7 @@ fn as_authenticated(user: &users::Model) -> AuthenticatedUser {
         email: user.email.clone(),
         name: user.name.clone(),
         picture: None,
-        status: oxy_auth::user_status_of(&user.status),
+        status: oxy_authn::user_status_of(&user.status),
         credential: None,
     }
 }
@@ -80,7 +80,7 @@ pub(crate) fn admin_routes(ctx: OrgContext, admin: AuthenticatedUser) -> Router 
         let user = admin.clone();
         Box::pin(async move {
             req.extensions_mut().insert(ctx);
-            oxy_auth::attach_user(req.extensions_mut(), user, None);
+            oxy_authn::attach_user(req.extensions_mut(), user, None);
             next.run(req).await
         }) as futures::future::BoxFuture<'static, Response>
     };
@@ -108,7 +108,7 @@ async fn admin_of_new_org(db: &DatabaseConnection) -> (Uuid, Router, String) {
     let admin = seed_user(db, Some(email)).await;
     let membership = seed_admin_membership(db, org_id, admin.id).await;
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,

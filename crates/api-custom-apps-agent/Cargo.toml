@@ -30,7 +30,7 @@ oxy-host-dispatch = { workspace = true }  # the host cluster and the request lin
 oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget
 oxy-custom-apps = { workspace = true }       # the gate's decision half, planes, staging pin, the held-row port
 oxy-config = { workspace = true }            # the workspace ports (`FunctionProjectContext::workspace`)
-oxy-auth = { workspace = true }              # the token kinds
+oxy-authn = { workspace = true }              # the token kinds
 oxy-platform = { workspace = true }
 oxy-server-authz = { workspace = true }      # Caller, the enforcer the gate is asked with
 oxy-authz = { workspace = true }       # Caller, as `reach_of_viewer` takes it

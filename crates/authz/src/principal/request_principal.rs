@@ -1,7 +1,7 @@
 //! Who a request names, as authorization reads it.
 //!
 //! The full record of a request's user is [`crate::AuthenticatedUser`] (in this
-//! crate since Q1 P5; `oxy-auth`'s before). What authorization reads of it is
+//! crate since Q1 P5; `oxy-authn`'s before). What authorization reads of it is
 //! small: the user's id, a label for its logs, and the [`CallerParts`]
 //! projection. So the kernel states that much as a trait, [`Principal`], which
 //! the user implements, and as one value, [`RequestPrincipal`], which
@@ -11,8 +11,8 @@
 //!
 //! **Data only, as [`CallerParts`] is.** Nothing here reads a credential; a
 //! value built from invented parts claims whatever standing the parts claim.
-//! Authentication builds them (`oxy_auth::request_principal`,
-//! `oxy_auth::attach_user`), never a handler.
+//! Authentication builds them (`oxy_authn::request_principal`,
+//! `oxy_authn::attach_user`), never a handler.
 
 use std::convert::Infallible;
 
@@ -64,7 +64,7 @@ impl<P: Principal + ?Sized> Principal for &P {
 /// credential, and the user's label.
 ///
 /// Authentication attaches it beside the user, from the same two values, at
-/// every point that attaches a user (`oxy_auth::attach_user`). A request
+/// every point that attaches a user (`oxy_authn::attach_user`). A request
 /// without one reads as unauthenticated: the reader refuses, as it refused a
 /// request without a user.
 #[derive(Clone, Debug)]

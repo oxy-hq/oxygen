@@ -2,7 +2,7 @@
 //! minute, and once more on graceful shutdown (API-tokens design §3.7).
 //!
 //! **Why an in-process loop and not a `TaskSpec`.** The work is "flush *this
-//! process's* memory": the counters live in `oxy_auth::token::usage`'s
+//! process's* memory": the counters live in `oxy_authn::token::usage`'s
 //! accumulator, so a task claimed by another worker would have nothing to
 //! write. It is also deliberately not durable — a lost minute of counts is the
 //! stated trade for not writing a row per request — which is the one class of
@@ -14,7 +14,7 @@
 //! Best-effort throughout: a failed flush is logged and its rows stay in the
 //! accumulator for the next tick.
 
-use oxy_auth::token::usage;
+use oxy_authn::token::usage;
 use oxy_platform::db::establish_connection;
 use tokio_util::sync::CancellationToken;
 

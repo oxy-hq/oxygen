@@ -1,5 +1,5 @@
 //! `oxyc login` over HTTP: the PKCE loopback exchange (API-tokens design §6;
-//! the code and its single use live in `oxy_auth::token::cli_login`).
+//! the code and its single use live in `oxy_authn::token::cli_login`).
 //!
 //! - `POST /auth/cli/authorize` — the browser, under its **session**, trades
 //!   the CLI's S256 challenge for a one-time code. A token cannot ask: a token
@@ -74,13 +74,13 @@ use chrono::Utc;
 use entity::prelude::Users;
 use entity::users::UserStatus;
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
-use oxy_auth::extractor::SessionOnly;
-use oxy_auth::token::agent as agent_mint;
-use oxy_auth::token::cli_login::{self, Redeemed};
-use oxy_auth::token::credential::source;
-use oxy_auth::token::personal::{self, NewToken};
-use oxy_auth::token::service_account_mint as account_mint;
-use oxy_auth::token::trust_policy_mint as policy_mint;
+use oxy_authn::extractor::SessionOnly;
+use oxy_authn::token::agent as agent_mint;
+use oxy_authn::token::cli_login::{self, Redeemed};
+use oxy_authn::token::credential::source;
+use oxy_authn::token::personal::{self, NewToken};
+use oxy_authn::token::service_account_mint as account_mint;
+use oxy_authn::token::trust_policy_mint as policy_mint;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ConnectionTrait, DatabaseConnection, EntityTrait, TransactionTrait};
 use serde::{Deserialize, Serialize};
@@ -406,7 +406,7 @@ async fn redeemer(
         .filter(|u| u.status == UserStatus::Active)
         .ok_or(TokenError::InvalidCode)?;
     Ok(RequestActor::for_user(
-        oxy_auth::authenticated_user_from_row(user),
+        oxy_authn::authenticated_user_from_row(user),
         headers,
     ))
 }

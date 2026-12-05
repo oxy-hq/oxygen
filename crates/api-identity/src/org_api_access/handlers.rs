@@ -12,13 +12,13 @@ use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::ExtendTo;
-use oxy_auth::extractor::SessionOnly;
-use oxy_auth::token::account_access::{
+use oxy_authn::ExtendTo;
+use oxy_authn::extractor::SessionOnly;
+use oxy_authn::token::account_access::{
     CreateAccountBody, CreateAccountTokenBody, PatchAccountBody,
 };
-use oxy_auth::token::issuer_trust_policy_access::{CreateIssuerPolicyBody, PatchIssuerPolicyBody};
-use oxy_auth::token::trust_policy_access::{CreatePolicyBody, PatchPolicyBody};
+use oxy_authn::token::issuer_trust_policy_access::{CreateIssuerPolicyBody, PatchIssuerPolicyBody};
+use oxy_authn::token::trust_policy_access::{CreatePolicyBody, PatchPolicyBody};
 use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 

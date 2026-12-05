@@ -295,7 +295,7 @@ impl GateError {
 /// headers alone.
 ///
 /// `auth` is what the request is authenticated through and its caller built
-/// with, which the surface supplies (`ServerAuthz` and oxy-auth's
+/// with, which the surface supplies (`ServerAuthz` and oxy-authn's
 /// `PlatformAuthenticator` in the server).
 pub async fn check_custom_app_gates(
     headers: &http::HeaderMap,
@@ -689,7 +689,7 @@ async fn model_term(
 
 /// The code a failed user lookup ships with.
 ///
-/// `oxy-auth` classified the error while it still held the `DbErr`; by here it
+/// `oxy-authn` classified the error while it still held the `DbErr`; by here it
 /// is a string wearing a variant, so read the variant. `Database` is
 /// `establish_connection` failing to build the pool at all — the lookup's first
 /// call — so it gets the same verdict step 4 states for that failure.
@@ -771,7 +771,7 @@ mod tests {
     use super::*;
 
     /// The port's two lookup failures are the gate's two codes. Which
-    /// `OxyError` is which is the adapter's (`oxy_auth::gate_authn`), pinned
+    /// `OxyError` is which is the adapter's (`oxy_authn::gate_authn`), pinned
     /// there.
     #[test]
     fn a_lookup_failure_keeps_its_code() {

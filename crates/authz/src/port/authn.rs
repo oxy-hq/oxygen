@@ -1,5 +1,5 @@
 //! **Authentication, as a domain asks for it**: a driven port in the kernel,
-//! implemented by `oxy-auth` (T1) directly, so a domain that authenticates a
+//! implemented by `oxy-authn` (T1) directly, so a domain that authenticates a
 //! request itself (the custom-app gate) names no authentication crate
 //! (domain CA5, DOMAIN-DESIGN §20.6).
 //!

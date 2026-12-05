@@ -37,7 +37,7 @@ use axum::extract::{Path, Query};
 use axum::http::{HeaderValue, StatusCode};
 use oxy_api_custom_apps::custom_apps_staging_held::{HeldQuery, list_held};
 use oxy_api_custom_apps_agent::agent_ask_staging::{ask_scope, staging_run_matches, thread_source};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use serde_json::json;
 use uuid::Uuid;
 

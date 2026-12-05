@@ -15,7 +15,7 @@
 //! It does not open → the key is not the one this deployment seals with →
 //! refuse to start. The row is written by whichever process boots first
 //! (`INSERT … ON CONFLICT DO NOTHING`, then read back, as
-//! `oxy_auth::session_key` does), so two processes booting together end up
+//! `oxy_authn::session_key` does), so two processes booting together end up
 //! checking the same row, and one holding a different key refuses.
 //!
 //! ## The first boot of a deployment that has no check value yet

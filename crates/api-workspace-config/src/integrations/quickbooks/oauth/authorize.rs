@@ -8,7 +8,7 @@
 use crate::integrations::quickbooks::oauth::state::{CreateState, QuickbooksOauthStateService};
 use axum::Json;
 use axum::http::{HeaderMap, StatusCode, header};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use oxy_workspace_request::workspace_manager::WorkspaceSecretWriter;
 use serde::{Deserialize, Serialize};

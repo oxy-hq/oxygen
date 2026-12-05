@@ -10,7 +10,7 @@
 //! the answer a missing user gets, a pending invitee included: the grant can write that
 //! invitation itself, through an assume session into one of its orgs.
 //!
-//! A service account is never an org member (`oxy_auth::token::service_account`), for
+//! A service account is never an org member (`oxy_authn::token::service_account`), for
 //! any caller.
 
 use axum::Json;

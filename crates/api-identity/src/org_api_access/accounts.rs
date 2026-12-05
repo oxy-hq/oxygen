@@ -12,9 +12,9 @@ use std::collections::{HashMap, HashSet};
 use entity::prelude::Users;
 use entity::{service_accounts, users};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::account_access::{CreateAccountBody, PatchAccountBody};
-use oxy_auth::token::service_account::{self, CreateError};
-use oxy_auth::token::{issuer_trust_policy, trust_policy};
+use oxy_authn::token::account_access::{CreateAccountBody, PatchAccountBody};
+use oxy_authn::token::service_account::{self, CreateError};
+use oxy_authn::token::{issuer_trust_policy, trust_policy};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
 };
@@ -168,7 +168,7 @@ pub(crate) async fn create_row(
 /// Drop this pod's cached credentials of the account's tokens.
 async fn invalidate_tokens(db: &DatabaseConnection, account_id: Uuid) -> Result<(), TokenError> {
     for token in service_account::every_token(db, account_id).await? {
-        oxy_auth::token::cache::invalidate_token(token.id);
+        oxy_authn::token::cache::invalidate_token(token.id);
     }
     Ok(())
 }
@@ -222,7 +222,7 @@ pub(super) async fn delete(
     audit::record(&txn, actor, audit::DELETED, &row, detail, before).await?;
     txn.commit().await?;
     for token in &revoked {
-        oxy_auth::token::cache::invalidate_token(token.id);
+        oxy_authn::token::cache::invalidate_token(token.id);
     }
     Ok(())
 }

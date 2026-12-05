@@ -41,7 +41,7 @@ oxy-custom-apps = { workspace = true }    # the serve resolver, build store, cac
 oxy-usage-report = { workspace = true }   # platform facts: the customer-run predicate, the token rates, the week
 # The workspace ports (`FunctionProjectContext::workspace`, depth G4c).
 oxy-config = { workspace = true }
-oxy-auth = { workspace = true }           # credentials and the token kinds
+oxy-authn = { workspace = true }           # credentials and the token kinds
 oxy-platform = { workspace = true }       # ProcessPlatformDb, the port AuthPlatform is built on
 oxy-authz = { workspace = true }
 oxy-observability = { workspace = true }  # the serving SLI and the log store

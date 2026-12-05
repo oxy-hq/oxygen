@@ -1,5 +1,5 @@
 //! `Token.blocked_orgs`: the orgs whose token policy makes each token inert
-//! (API-tokens design §5). Decided by the same `oxy_auth::token::policy`
+//! (API-tokens design §5). Decided by the same `oxy_authn::token::policy`
 //! functions the request path uses, over the same reach — so the list never
 //! disagrees with what a request gets.
 //!
@@ -15,8 +15,8 @@ use std::collections::{HashMap, HashSet};
 
 use entity::prelude::Organizations;
 use entity::{api_token_grants, api_tokens, organizations};
-use oxy_auth::token::policy::{TokenShape, Violation, blocked_in};
-use oxy_auth::token::policy_store;
+use oxy_authn::token::policy::{TokenShape, Violation, blocked_in};
+use oxy_authn::token::policy_store;
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

@@ -26,7 +26,7 @@ use chrono::{SecondsFormat, Utc};
 use entity::app_build_checks;
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};

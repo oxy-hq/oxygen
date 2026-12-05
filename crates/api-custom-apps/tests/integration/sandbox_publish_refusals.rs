@@ -326,7 +326,7 @@ async fn publish_as_owner(
     // Authority is asked of the publisher, so the twin is the caller too.
     publish.publisher = Some(oxy_server_authz::Caller::without_credential(
         owner,
-        oxy_auth::user::LOCAL_GUEST_EMAIL,
+        oxy_authn::user::LOCAL_GUEST_EMAIL,
     ));
     publish_to(publish, PublishTarget::Sandbox(sandbox(handle))).await
 }

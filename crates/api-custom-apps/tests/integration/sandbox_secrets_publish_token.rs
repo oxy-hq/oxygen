@@ -16,8 +16,8 @@ use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::get;
 use oxy_api_custom_apps::custom_apps_secrets::{admin_list, admin_reveal};
-use oxy_auth::middleware::{AuthState, auth_middleware};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::middleware::{AuthState, auth_middleware};
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_server::router::middlewares::app_publish_token_scope::app_publish_token_scope_middleware;
 use serde_json::json;
@@ -52,8 +52,8 @@ fn secrets(token: bool) -> Router {
         .nest("/api", routes)
         .layer(middleware::from_fn_with_state(
             AuthState::built_in(
-                oxy_auth::token::SandboxAgent::Refuse,
-                oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+                oxy_authn::token::SandboxAgent::Refuse,
+                oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
             ),
             auth_middleware,
         ))
@@ -176,7 +176,7 @@ async fn a_publish_token_cannot_write_non_production_secrets_either() {
     use axum::{Extension, Json};
     use oxy_api_custom_apps::custom_apps_secrets::SetSecretRequest;
     use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
-    use oxy_auth::user::LOCAL_GUEST_EMAIL;
+    use oxy_authn::user::LOCAL_GUEST_EMAIL;
     use oxy_authz::AuthenticatedUser;
 
     let t = seeded_tenant().await;

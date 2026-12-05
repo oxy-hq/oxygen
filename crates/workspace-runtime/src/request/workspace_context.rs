@@ -7,7 +7,7 @@ use axum::{
 };
 use chrono::Utc;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_source::{
     IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError,

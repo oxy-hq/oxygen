@@ -1,9 +1,9 @@
-//! [`DomainSessions`] over `oxy-auth`: the one implementation of the port
+//! [`DomainSessions`] over `oxy-authn`: the one implementation of the port
 //! through which the app domain ends a custom domain's sessions (domain CA5).
-//! The token mechanics are `oxy_auth::token::custom_domain_session`.
+//! The token mechanics are `oxy_authn::token::custom_domain_session`.
 
 use async_trait::async_trait;
-use oxy_auth::token::custom_domain_session;
+use oxy_authn::token::custom_domain_session;
 use oxy_custom_apps::custom_domains::session::DomainSessions;
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseTransaction;

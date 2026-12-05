@@ -1,5 +1,5 @@
 [package]
-name = "oxy-auth"
+name = "oxy-authn"
 version.workspace = true
 authors.workspace = true
 description = "Authentication for Oxy: who the caller is. Authorization lives in oxy-authz"

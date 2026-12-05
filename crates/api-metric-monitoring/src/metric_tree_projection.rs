@@ -8,7 +8,7 @@
 //! `oxy_metric_monitoring::metric_tree_projection`, re-exported below.
 
 use axum::extract::Json;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::monitor_timezone::monitor_timezone_of;

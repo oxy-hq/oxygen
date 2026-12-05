@@ -23,7 +23,7 @@ edition.workspace = true
 oxy-custom-apps = { workspace = true }       # the checks' vocabulary, settings and producer; the build store; the three ports
 oxy-app-core = { workspace = true }          # the sandbox-agent refusal, the audit row, the checker's config
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-app-core)
-oxy-auth = { workspace = true }              # the request's user, the publish token marker, the checker's token
+oxy-authn = { workspace = true }              # the request's user, the publish token marker, the checker's token
 oxy-authz = { workspace = true }  # AuthenticatedUser, CredentialContext (Q1 P5)
 oxy-server-authz = { workspace = true }      # Caller, as the runner's admission asks oxy-authz
 oxy-notifications = { workspace = true }     # the failed production check's notice

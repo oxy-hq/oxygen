@@ -31,7 +31,7 @@ use oxy_api_world_model::graph::{
     get_world_model, get_world_model_instance_detail, get_world_model_instances,
     get_world_model_measure_breakdown, post_world_model_filter_counts,
 };
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::WorkspaceRole;
 use oxy_config::workspace_origin::OnMissing;

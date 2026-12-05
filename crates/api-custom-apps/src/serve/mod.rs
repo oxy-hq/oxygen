@@ -222,7 +222,7 @@ pub async fn serve_dispatch(
     if let Some(refused) = credential_refusal::refused_by_credential(&method, &headers, &path) {
         return refused;
     }
-    let checker = oxy_auth::token::presents_app_checker(&headers);
+    let checker = oxy_authn::token::presents_app_checker(&headers);
 
     // Strip the leading slash that axum hands us for a `{*path}` capture
     // when the URL is `/customer-apps/`. Split lazily into the first two
@@ -308,7 +308,7 @@ pub(crate) struct ServeRequest {
     /// `Some` when the request arrived on a verified custom domain.
     pub(crate) custom_domain: Option<CustomDomainCtx>,
     /// The request presents the platform checker's service token
-    /// (`oxy_auth::token::presents_app_checker`). **Its visits are not
+    /// (`oxy_authn::token::presents_app_checker`). **Its visits are not
     /// usage**: on any environment a checker's request records no serve
     /// event, no view, no session cookie, and its beacon no row
     /// ([`ServeContext::records_usage`]).
@@ -425,7 +425,7 @@ impl ServeContext {
             // Admitted: `serve_dispatch` already fenced the token to its own
             // sandbox's page (`serve_tree_refuses`), and `resolve::authorize`
             // decides, per environment, whether this sandbox is its own.
-            oxy_auth::token::SandboxAgent::Admit,
+            oxy_authn::token::SandboxAgent::Admit,
             &environment,
             crate::gate_auth(),
         )
@@ -799,7 +799,7 @@ fn refuse(refusal: Refusal, at: RefusedAt<'_>, started: std::time::Instant) -> R
     // fails is the bare `401` `/fn` answers it, never a redirect to sign-in,
     // and a refusal that is not a `401` is the token's one `404` body, whether
     // the app is unknown to it or the environment is not its own.
-    if oxy_auth::token::presents_sandbox_agent(headers) {
+    if oxy_authn::token::presents_sandbox_agent(headers) {
         match &refusal {
             Refusal::Unauthenticated(_) | Refusal::UnknownUser => {
                 return StatusCode::UNAUTHORIZED.into_response();

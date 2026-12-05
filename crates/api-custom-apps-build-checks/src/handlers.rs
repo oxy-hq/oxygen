@@ -34,7 +34,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_platform::db::establish_connection;
 use serde::{Deserialize, Serialize};
 use serde_json::json;

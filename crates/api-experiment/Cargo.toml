@@ -25,7 +25,7 @@ oxy-simulation = { path = "../simulation" } # the declared-world loop
 oxy-airlayer-compat = { workspace = true }  # airlayer's engine::experiment (the statistics), the metric tree, `MetricTreeRunner`
 oxy-metric-monitoring = { workspace = true } # the metric-tree fit the read-back reader uses
 oxy-platform = { workspace = true }         # owner notices
-oxy-auth = { workspace = true }             # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }             # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }     # the Experiment* role guards
 oxy-shared = { workspace = true }           # OxyError + fleet_role::RouteRoleDecl
 entity = { workspace = true }

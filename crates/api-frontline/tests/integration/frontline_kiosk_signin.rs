@@ -24,7 +24,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use entity::{org_frontline_members, org_role_members, org_roles, user_credentials, users};
 use oxy_api_frontline::frontline::{LoginRequest, login};
-use oxy_auth::frontline::{KIND_PIN, PinPolicy, hash_pin};
+use oxy_authn::frontline::{KIND_PIN, PinPolicy, hash_pin};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
     QueryFilter,

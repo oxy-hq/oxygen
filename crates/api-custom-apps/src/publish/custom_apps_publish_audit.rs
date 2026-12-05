@@ -29,7 +29,7 @@ use entity::prelude::AppPublishTokens;
 use entity::{app_publish_tokens, apps};
 use oxy_app_core::audit::{self, ActorType, AuditEntry, RequestActor, TOKEN_ID_KEY};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Map, Value, json};
 

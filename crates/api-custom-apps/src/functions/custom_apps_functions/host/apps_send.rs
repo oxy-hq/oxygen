@@ -150,7 +150,7 @@ fn delay_within_credential(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_auth::token::StoredKind;
+    use oxy_authn::token::StoredKind;
     use oxy_authz::AuthenticatedUser;
     use oxy_authz::CredentialContext;
 

@@ -1,8 +1,8 @@
 //! Signing a browser in on a customer-owned domain: when its sessions end.
 //!
 //! The handoff itself (a domain token, its ticket, the redeem and the
-//! logout) is authentication and lives in `oxy-auth`
-//! (`oxy_auth::token::custom_domain_session`, which carries the threat model).
+//! logout) is authentication and lives in `oxy-authn`
+//! (`oxy_authn::token::custom_domain_session`, which carries the threat model).
 //! This module keeps the decision that belongs to the app: a domain's sessions
 //! end when the domain is removed ([`super::remove`]), and an app's when it is
 //! deleted or moved to another workspace ([`revoke_for_app`]). It reaches the
@@ -11,7 +11,7 @@
 //! delete), the crate that holds the port's one implementation
 //! (`OxyAuthDomainSessions`), so that surface hands its own adapter in at each
 //! call rather than threading one from `oxy-server`. The domain still names
-//! only the port, never `oxy-auth`.
+//! only the port, never `oxy-authn`.
 
 use async_trait::async_trait;
 use oxy_shared::errors::OxyError;
@@ -19,7 +19,7 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait};
 use uuid::Uuid;
 
 /// The domain tokens of a custom domain, as the app domain ends them.
-/// Implemented over `oxy-auth` by the surface (`OxyAuthDomainSessions`).
+/// Implemented over `oxy-authn` by the surface (`OxyAuthDomainSessions`).
 #[async_trait]
 pub trait DomainSessions: Send + Sync {
     /// Revoke every live domain token of `domain`, by anyone, recording

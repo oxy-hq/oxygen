@@ -6,7 +6,7 @@
 //!   next request would have had. Every caller is asked
 //!   [`admission::admit`] again (a grant removed, a role lowered, a sandbox
 //!   deleted). A sandbox agent token is first admitted again by its id
-//!   (`oxy_auth::token::sandbox_recheck::readmit`: revoked, expired, its
+//!   (`oxy_authn::token::sandbox_recheck::readmit`: revoked, expired, its
 //!   minter gone), which is what stops it "on its next request" elsewhere.
 //! - **After [`REAUTHENTICATE_AFTER`]** the stream ends with
 //!   `done {"reason":"reauthenticate"}`, and a client that wants more opens a
@@ -75,7 +75,7 @@ async fn token_still_admits(token: Uuid) -> bool {
     let Ok(db) = establish_connection().await else {
         return true;
     };
-    match oxy_auth::token::sandbox_recheck::readmit(&db, token).await {
+    match oxy_authn::token::sandbox_recheck::readmit(&db, token).await {
         Ok(_) => true,
         Err(e) if is_database_failure(&e) => {
             tracing::warn!(%token, error = %e, "tail: could not re-read the sandbox agent token; asking again later");

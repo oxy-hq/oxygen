@@ -12,7 +12,7 @@
 //! locks** ([`locked`]), never from one read before the transaction:
 //!
 //! - a mint in flight for the policy holds its row lock
-//!   (`oxy_auth::token::ci_mint`), so the mint's token is committed — and seen
+//!   (`oxy_authn::token::ci_mint`), so the mint's token is committed — and seen
 //!   by the revoke here — before the write goes on; the lock is taken even
 //!   when an edit changes no column of the row (its grants alone);
 //! - a row read earlier can be stale: off, on, off in quick succession, and
@@ -23,9 +23,9 @@
 
 use entity::{api_tokens, oidc_trust_policies, service_accounts};
 use oxy_app_core::audit::{self, RequestActor};
-use oxy_auth::token::trust_policy::{self, NewPolicy};
-use oxy_auth::token::trust_policy_access::PolicyEdit;
-use oxy_auth::token::{ci, ci_mint};
+use oxy_authn::token::trust_policy::{self, NewPolicy};
+use oxy_authn::token::trust_policy_access::PolicyEdit;
+use oxy_authn::token::{ci, ci_mint};
 use sea_orm::DatabaseTransaction;
 use serde_json::json;
 use uuid::Uuid;

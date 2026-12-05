@@ -25,7 +25,7 @@ oxy-authz = { workspace = true } # WorkspaceRole, Caller
 oxy-world-model = { workspace = true }  # the live feed's write half; the graph + cohort cores
 oxy-custom-apps = { workspace = true }  # the customer-app twins: the viewer's reach (`reach::reach_for_viewer`)
 oxy-airlayer-compat = { workspace = true }
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 oxy-cameras = { workspace = true }      # the camera-domain event sink
 # No `oxy` (domain S7-3b(iii)): the extractors and the reads are
 # oxy-workspace-request's and oxy-config's ports; `oxy` is a dev-dependency.

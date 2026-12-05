@@ -27,7 +27,7 @@ use super::device_login::{HOST, VERIFIER, approve, describe, page, started};
 use super::sandbox_agent::another_session;
 use super::stack::{flat_api, join_org};
 use super::{Schema, call, fixture, fixture_with};
-use oxy_auth::token::cli_login::challenge_of;
+use oxy_authn::token::cli_login::challenge_of;
 
 /// Start naming `approver`, as `oxyc --approver` does.
 async fn start_naming(approver: &str, ask: Option<Value>) -> (StatusCode, Value) {

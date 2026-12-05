@@ -165,7 +165,7 @@ fn routers_as(db: &DatabaseConnection, platform: Platform, user: &AuthenticatedU
             agentic_http::airway_router(state, drivers),
         )
         .layer(Extension(platform))
-        .layer(Extension(oxy_auth::request_principal(&user, None)))
+        .layer(Extension(oxy_authn::request_principal(&user, None)))
         .layer(Extension(user.clone()))
 }
 

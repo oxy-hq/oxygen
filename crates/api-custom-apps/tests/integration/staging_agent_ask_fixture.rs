@@ -13,7 +13,7 @@ use std::sync::Arc;
 use agentic_connector::write_hold::{HoldScope, scope_if};
 use axum::http::{HeaderMap, HeaderValue};
 use entity::{apps, audit_events};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use oxy_workspace_runtime::custom_apps_gates::build_project_context;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;

@@ -247,7 +247,7 @@ async fn enrolment_grants_only_this_orgs_apps_and_is_idempotent() {
 async fn an_admin_lists_the_crew_and_replaces_a_workers_apps() {
     use oxy_api_frontline::frontline_admin::{ReplaceError, replace_worker_apps, workers_of};
     use oxy_api_frontline::frontline_grants::GrantError;
-    use oxy_auth::frontline::{PinPolicy, enroll_worker};
+    use oxy_authn::frontline::{PinPolicy, enroll_worker};
 
     let (db, _url) = fresh_db(Schema::Central).await;
     let fx = seed(&db).await;

@@ -10,7 +10,7 @@
 use axum::http::StatusCode;
 use chrono::{Duration, Utc};
 use entity::cli_device_requests::{Column, Entity as CliDeviceRequests};
-use oxy_auth::token::cli_login::challenge_of;
+use oxy_authn::token::cli_login::challenge_of;
 use sea_orm::sea_query::Expr;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};

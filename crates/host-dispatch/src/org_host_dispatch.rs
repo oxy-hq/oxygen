@@ -328,7 +328,7 @@ fn is_html_navigation(method: &axum::http::Method, headers: &HeaderMap) -> bool 
 }
 
 fn has_session_cookie(headers: &HeaderMap) -> bool {
-    // Reuse the canonical `oxy_session` parser (oxy-auth) so this presence
+    // Reuse the canonical `oxy_session` parser (oxy-authn) so this presence
     // check can't drift from the value extractor — e.g. on the empty-value
     // guard, where a cleared `oxy_session=` now reads as no session.
     oxy_shared::session_cookie::extract_session_cookie(headers).is_some()

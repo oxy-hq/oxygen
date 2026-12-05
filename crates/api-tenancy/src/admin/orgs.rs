@@ -24,7 +24,7 @@ use entity::org_members::OrgRole;
 use entity::workspaces::WorkspaceStatus;
 use entity::{org_invitations, org_members, organizations, users, workspaces};
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult,

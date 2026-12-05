@@ -7,13 +7,13 @@
 //! before and after, in the org's chain, in the transaction that writes it.
 //!
 //! A policy binds **new-format tokens only** and never revokes: a violating
-//! token is inert in this org (`oxy_auth::token::policy`). After a write this
+//! token is inert in this org (`oxy_authn::token::policy`). After a write this
 //! pod drops every cached credential, so the new policy holds here at once;
 //! other pods follow within the cache's 30 s.
 
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::token::policy::OrgPolicy;
-use oxy_auth::token::policy_store;
+use oxy_authn::token::policy::OrgPolicy;
+use oxy_authn::token::policy_store;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -87,7 +87,7 @@ pub(super) async fn put(
     txn.commit().await?;
     // The blocks ride cached credentials; drop them so this pod applies the
     // new policy now.
-    oxy_auth::token::cache::invalidate_all();
+    oxy_authn::token::cache::invalidate_all();
     Ok(after.into())
 }
 

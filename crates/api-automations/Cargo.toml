@@ -20,7 +20,7 @@ oxy-server-authz = { workspace = true }  # the `WorkspaceAdmin` guard
 # domain S7-3b(i), so `oxy` is a dev-dependency only.
 oxy-app-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
-oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The schedule CRUD and the run rows a manual fire writes (`agentic-runtime`),
 # and the schedule-fire driver port a run-now or a backfill seeds through
 # (`agentic-runtime` since domain R5; no agentic-pipeline). The schedule

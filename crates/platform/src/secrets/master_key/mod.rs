@@ -354,7 +354,7 @@ pub async fn load_with<K: Kms, C: ConnectionTrait>(
             Resolved::Stored { key, sealed_by } => (key, sealed_by),
         };
     install_master_key(key, MasterKeySource::Kms { key_id: sealed_by })?;
-    // `oxy_auth::session_key` mixes the variable's raw text in while it is set,
+    // `oxy_authn::session_key` mixes the variable's raw text in while it is set,
     // and the canonical base64 of this key once it is gone. Differing text
     // means removing the variable signs everyone out once.
     if let Some(raw) = raw

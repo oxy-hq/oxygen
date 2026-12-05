@@ -1,5 +1,5 @@
 //! Signing in the Oxygen mobile app, and carrying its session into a WebView
-//! (the code store lives in `oxy_auth::token::mobile_login`; read that first).
+//! (the code store lives in `oxy_authn::token::mobile_login`; read that first).
 //!
 //! - `POST /api/auth/mobile/authorize` — the browser, under its **session**,
 //!   trades the app's S256 challenge and `oxygen://` redirect URI for a
@@ -33,7 +33,7 @@ mod error;
 mod frontline;
 mod session;
 
-use oxy_auth::extractor::{SESSION_REQUIRED, SessionAction};
+use oxy_authn::extractor::{SESSION_REQUIRED, SessionAction};
 
 pub use code::{authorize, exchange};
 pub use session::refresh;

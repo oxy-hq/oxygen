@@ -22,11 +22,11 @@ use std::collections::HashMap;
 use entity::prelude::ServiceAccounts;
 use entity::{api_tokens, oidc_issuer_trust_policies, oidc_issuers, service_accounts};
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::token::issuer_trust_policy::{self, NewIssuerPolicy, conditions_of};
-use oxy_auth::token::issuer_trust_policy_access::{
+use oxy_authn::token::issuer_trust_policy::{self, NewIssuerPolicy, conditions_of};
+use oxy_authn::token::issuer_trust_policy_access::{
     CreateIssuerPolicyBody, IssuerPolicyEdit, PatchIssuerPolicyBody,
 };
-use oxy_auth::token::{ci, oidc_issuer};
+use oxy_authn::token::{ci, oidc_issuer};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, DatabaseTransaction, EntityTrait,
     QueryFilter, TransactionTrait,
@@ -191,7 +191,7 @@ pub(super) async fn create(
     // standing and none of the approval's narrowing, as a GitHub policy would
     // (`trust_policies::write`). Only a create needs it: an app's account is
     // made new on its first approval, so it never holds a policy to edit.
-    if oxy_auth::token::app_access::app_of_account(db, account.user_id)
+    if oxy_authn::token::app_access::app_of_account(db, account.user_id)
         .await?
         .is_some()
     {

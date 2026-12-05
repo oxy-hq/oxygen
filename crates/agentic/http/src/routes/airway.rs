@@ -60,7 +60,7 @@ use agentic_runtime::airway_request::StartAirwayRequest;
 use agentic_runtime::drivers::{AgenticDrivers, CreateBackfillRange};
 use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::run_metadata::stamp_started_by;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
 use super::airway_not_servable::{

@@ -77,7 +77,7 @@ use axum::{Router, extract::OriginalUri, extract::Query};
 use chrono::{Duration, Utc};
 use entity::admin_assume_sessions;
 use entity::prelude::{AdminAssumeSessions, Organizations};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,

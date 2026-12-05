@@ -7,7 +7,7 @@
 //!
 //! - `token_hash = sha256(api_keys.key_hash)`. `key_hash` holds the plaintext
 //!   key (a misnomer from day one), so this is the SHA-256 of the key itself —
-//!   the same bytes `oxy_auth::token::hash_token` produces from the presented
+//!   the same bytes `oxy_authn::token::hash_token` produces from the presented
 //!   key.
 //! - A backfilled row takes the `api_keys` id as its own. The id the API Keys
 //!   UI already holds is then the token id every audit row names.
@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS idx_api_tokens_principal_user_id
 /// against seeded rows; the template database has already migrated, so a test
 /// cannot observe the migration's own run.
 ///
-/// The column expressions are mirrored by `oxy_auth::token::store`'s lazy insert
+/// The column expressions are mirrored by `oxy_authn::token::store`'s lazy insert
 /// (which covers a key an older pod mints mid-rollout). Change them together.
 /// This copy is deliberate: a migration is a frozen snapshot and imports no runtime code.
 pub const BACKFILL_SQL: &str = r#"

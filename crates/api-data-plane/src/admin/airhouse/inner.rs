@@ -15,14 +15,14 @@
 //! are staff*; only a handler can decide *which orgs you reach*.
 //!
 //! Was `airhouse::api::admin` until crate-depth B2 took the HTTP handlers out
-//! of the `airhouse` client (a T1 crate, which may not depend on `oxy-auth`).
+//! of the `airhouse` client (a T1 crate, which may not depend on `oxy-authn`).
 //! It lives beside its fence because the fence is its only caller. Both sat in
 //! `oxy-api-tenancy` for B2's first PR and moved here, with the fence, in its
 //! second, so the data-plane surface owns its staff routes too.
 
 use axum::extract::{Json, Path};
 use axum::http::StatusCode;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use serde::Serialize;

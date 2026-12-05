@@ -30,7 +30,7 @@ Open Claude Code in this repo and ask. Claude follows the `crabbox-remote-build`
 detail this page leaves out.
 
 - "Build and run this branch on a Crabbox box and give me the URL."
-- "Run `cargo test -p oxy-auth` on a box."
+- "Run `cargo test -p oxy-authn` on a box."
 - "Bring this failed CI run to a box and reproduce it: `<run url>`."
 - "Stop my box."
 

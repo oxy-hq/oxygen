@@ -76,7 +76,7 @@ pub async fn get_debug(
         &headers,
         &org_slug,
         &app_slug,
-        oxy_auth::token::SandboxAgent::Refuse,
+        oxy_authn::token::SandboxAgent::Refuse,
     )
     .await
     {

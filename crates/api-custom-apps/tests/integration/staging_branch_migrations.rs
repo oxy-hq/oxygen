@@ -24,7 +24,7 @@ use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, read_ledger};
 use oxy_api_custom_apps::custom_apps_publish::{
     OrgRef, PROMOTING_PUBLISH_DEPRECATED, PublishInput, PublishResult,
 };
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 

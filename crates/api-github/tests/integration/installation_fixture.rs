@@ -122,7 +122,7 @@ pub async fn seed_person(
         email: user.email,
         name: user.name,
         picture: None,
-        status: oxy_auth::user_status_of(&user.status),
+        status: oxy_authn::user_status_of(&user.status),
         credential: None,
     }
 }
@@ -213,7 +213,7 @@ pub async fn github_answers(github: &MockServer, token: &str, response: Response
 /// The GitHub surface as `user`'s requests reach it, after authentication.
 fn routes_as(user: &AuthenticatedUser) -> Router {
     oxy_api_github::routes(crate::workspace_ports::platform_db())
-        .layer(Extension(oxy_auth::request_principal(user, None)))
+        .layer(Extension(oxy_authn::request_principal(user, None)))
         .layer(Extension(user.clone()))
 }
 

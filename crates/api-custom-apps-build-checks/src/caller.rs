@@ -8,7 +8,7 @@
 //! statement.
 
 use entity::apps;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::non_production::may_read_non_production;
 

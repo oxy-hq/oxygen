@@ -154,7 +154,7 @@ pub(crate) async fn wired_db() -> DatabaseConnection {
     }
     // Without this the authenticator answers every request as the zero-config
     // guest and never looks at the cookie.
-    oxy_auth::built_in::set_auth_configured(true);
+    oxy_authn::built_in::set_auth_configured(true);
     db
 }
 
@@ -173,7 +173,7 @@ async fn enrol_page(token: &str, headers: HeaderMap) -> (StatusCode, String) {
 
 pub(crate) async fn session_for(user: users::Model) -> HeaderMap {
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,

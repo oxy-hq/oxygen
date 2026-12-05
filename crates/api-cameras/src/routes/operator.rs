@@ -30,7 +30,7 @@ use crate::routes::dto::{
     WebrtcSessionDto, WorkspacePath,
 };
 use crate::routes::errors::map as map_err;
-use oxy_auth::extractor::OptionalUserExtractor;
+use oxy_authn::extractor::OptionalUserExtractor;
 use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
 use oxy_cameras::ports::org_secrets::SharedOrgSecretStore;
 use oxy_cameras::ports::unifi::UnifiConnector;

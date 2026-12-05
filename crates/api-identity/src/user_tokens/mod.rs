@@ -67,7 +67,7 @@ pub(crate) mod standing_staff;
 pub mod trust_policy_approval;
 pub(crate) mod view;
 
-use oxy_auth::extractor::{SESSION_REQUIRED, SessionAction};
+use oxy_authn::extractor::{SESSION_REQUIRED, SessionAction};
 
 /// The session-only gate on token management, with the contract's 403 body.
 pub struct ManageTokens;

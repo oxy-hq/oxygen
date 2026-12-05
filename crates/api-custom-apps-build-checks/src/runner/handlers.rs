@@ -24,7 +24,7 @@ use axum::http::{HeaderMap, StatusCode};
 use entity::{app_builds, apps};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
@@ -110,10 +110,10 @@ fn deployment_origin(headers: &HeaderMap) -> String {
 const CHECKER: &str = "app_checker";
 
 /// Whether the request rode in on the platform checker's service token
-/// (`oxy_auth::token::presents_app_checker`). It names the credential and
+/// (`oxy_authn::token::presents_app_checker`). It names the credential and
 /// admits nothing: who may call was decided by `admit`.
 fn is_checker(headers: &HeaderMap) -> bool {
-    oxy_auth::token::presents_app_checker(headers)
+    oxy_authn::token::presents_app_checker(headers)
 }
 
 /// How the platform names the credential a request rode in on: the checker's

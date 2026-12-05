@@ -1,7 +1,7 @@
 //! `SeaORM` Entity for `server_keys` — secrets a deployment generates for
 //! itself and every one of its instances must agree on. One row per key:
 //! `session`, the root of the browser-session signing key
-//! (`oxy_auth::session_key`); `encryption_check`, a fixed value sealed with
+//! (`oxy_authn::session_key`); `encryption_check`, a fixed value sealed with
 //! the master key that every boot must be able to open
 //! (`oxy_platform::secrets::key_check`); and `master_key`, the master key
 //! itself sealed by KMS, in a Kubernetes namespace that has the KMS alias for

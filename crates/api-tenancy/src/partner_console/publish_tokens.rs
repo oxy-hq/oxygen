@@ -16,7 +16,7 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use entity::prelude::{AppPublishTokens, Apps};
 use entity::{app_publish_tokens, apps};
-use oxy_auth::app_publish_token_domain::generate_token;
+use oxy_authn::app_publish_token_domain::generate_token;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
     TransactionTrait,

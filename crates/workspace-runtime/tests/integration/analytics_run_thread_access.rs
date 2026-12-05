@@ -124,7 +124,7 @@ fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: &Authenticate
             ),
         )
         .layer(Extension(platform))
-        .layer(Extension(oxy_auth::request_principal(&user, None)))
+        .layer(Extension(oxy_authn::request_principal(&user, None)))
         .layer(Extension(user.clone()))
 }
 
@@ -165,7 +165,7 @@ pub(crate) async fn seed_user(db: &DatabaseConnection, email: &str) -> Authentic
         email: user.email,
         name: user.name,
         picture: user.picture,
-        status: oxy_auth::user_status_of(&user.status),
+        status: oxy_authn::user_status_of(&user.status),
         credential: None,
     }
 }

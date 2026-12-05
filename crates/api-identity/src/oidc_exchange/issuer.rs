@@ -13,7 +13,7 @@
 //!    org's admin registered; keys are read from where the registration said
 //!    (a `jwks_uri`, or the key set stored inline), never from anything the
 //!    token says.
-//! 3. **The envelope** (`oxy_auth::workload_identity::verify`): RS256 against
+//! 3. **The envelope** (`oxy_authn::workload_identity::verify`): RS256 against
 //!    that issuer's keys, this deployment's audience and no other beside it,
 //!    `exp`/`nbf`/`iat`, `sub`, and a life of at most an hour.
 //! 4. **Single use**, where the issuer asks for it: the token's `jti` is spent
@@ -22,7 +22,7 @@
 //!    whose conditions the claims meet mints; none is 403
 //!    `no_matching_policy`, and more than one is 403 `ambiguous_policy` —
 //!    never a choice between them, and never their grants merged.
-//! 6. **The mint** (`oxy_auth::token::issuer_trust_mint`): the account, the
+//! 6. **The mint** (`oxy_authn::token::issuer_trust_mint`): the account, the
 //!    issuer and the policy read again under row locks, the grants capped by
 //!    the account's standing now, the verified claims on the row, and
 //!    `oidc.token_exchanged` in the org's chain — one transaction.
@@ -30,12 +30,12 @@
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
 use oxy_app_core::audit::TxnAuditSink;
-use oxy_auth::github_oidc::{ClaimReject, OidcError, jti};
-use oxy_auth::token::issuer_trust_mint::{self, IssuerMint};
-use oxy_auth::token::issuer_trust_policy::{self, IssuerCandidate};
-use oxy_auth::token::oidc_issuer::{self, IssuerKeys};
-use oxy_auth::workload_identity::verify::LEEWAY_SECONDS;
-use oxy_auth::workload_identity::{self, Pick, VerifiedToken, keys};
+use oxy_authn::github_oidc::{ClaimReject, OidcError, jti};
+use oxy_authn::token::issuer_trust_mint::{self, IssuerMint};
+use oxy_authn::token::issuer_trust_policy::{self, IssuerCandidate};
+use oxy_authn::token::oidc_issuer::{self, IssuerKeys};
+use oxy_authn::workload_identity::verify::LEEWAY_SECONDS;
+use oxy_authn::workload_identity::{self, Pick, VerifiedToken, keys};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde_json::{Value, json};
 

@@ -16,7 +16,7 @@ use axum::http::StatusCode;
 use entity::organizations;
 use entity::prelude::{Apps, Organizations};
 use entity::{apps, apps::Model as AppsModel};
-use oxy_auth::extractor::OptionalUserExtractor;
+use oxy_authn::extractor::OptionalUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};

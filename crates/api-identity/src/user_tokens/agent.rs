@@ -1,6 +1,6 @@
 //! Minting an **agent token**, and what the token routes say about one
 //! (API-tokens design, "The agent token (2026-10-07)"; the mint's shape is
-//! `oxy_auth::token::agent`).
+//! `oxy_authn::token::agent`).
 //!
 //! An engineer's AI agent asks for a credential of its own with the PKCE
 //! exchange `oxyc login` uses (`cli_login.rs`): the browser, under the
@@ -35,9 +35,9 @@
 use chrono::{DateTime, Utc};
 use entity::api_tokens;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::access::Access as AskedAccess;
-use oxy_auth::token::agent::{self as mint, MintRequest};
-use oxy_auth::token::credential::source;
+use oxy_authn::token::access::Access as AskedAccess;
+use oxy_authn::token::agent::{self as mint, MintRequest};
+use oxy_authn::token::credential::source;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use serde_json::{Map, Value, json};

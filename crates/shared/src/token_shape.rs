@@ -3,9 +3,9 @@
 //!
 //! Pure tests of headers and strings, with no database read, no checksum and
 //! no trust: a value that *claims* a prefix may still be refused. Moved down
-//! from `oxy-auth` (`token::{format, dispatch}`, domain CA5) so that a domain
+//! from `oxy-authn` (`token::{format, dispatch}`, domain CA5) so that a domain
 //! fencing a route before authentication runs (the custom-app serve tree)
-//! and a path counting token use names no authentication crate. `oxy-auth`
+//! and a path counting token use names no authentication crate. `oxy-authn`
 //! re-exports every item at its old path.
 
 use http::HeaderMap;

@@ -2,8 +2,8 @@
 
 use super::*;
 
-fn marker(app_id: Option<Uuid>) -> oxy_auth::types::AppPublishTokenAuth {
-    oxy_auth::types::AppPublishTokenAuth {
+fn marker(app_id: Option<Uuid>) -> oxy_authn::types::AppPublishTokenAuth {
+    oxy_authn::types::AppPublishTokenAuth {
         token_id: Uuid::new_v4(),
         app_id,
         machine_identity: None,

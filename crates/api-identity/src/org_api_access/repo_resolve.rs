@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use entity::git_namespaces;
 use entity::prelude::GitNamespaces;
-use oxy_auth::token::trust_policy_access::RepoIds;
+use oxy_authn::token::trust_policy_access::RepoIds;
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use serde::Deserialize;
 use uuid::Uuid;
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn no_name_the_parser_admits_can_change_the_host_or_the_path() {
-        use oxy_auth::token::trust_policy_access::parse_repository;
+        use oxy_authn::token::trust_policy_access::parse_repository;
         for hostile in [
             "acme/app/../../user",
             "acme/app?access_token=x",

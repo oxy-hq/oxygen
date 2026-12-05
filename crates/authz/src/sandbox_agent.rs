@@ -33,7 +33,7 @@ use crate::{Action, Resource, ResourceKind};
 /// Three entry points pass `Admit`: the protected `/api` tree, `/fn` and
 /// `/logs`. Each sits behind the route allow-list (`app_grant_scope`); without
 /// it the token would reach every route its minter's staff standing does.
-/// Moved here from `oxy_auth::token::dispatch` (domain CA5), which re-exports it.
+/// Moved here from `oxy_authn::token::dispatch` (domain CA5), which re-exports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SandboxAgent {
     Admit,

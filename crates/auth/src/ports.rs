@@ -1,9 +1,9 @@
-//! The driven port `oxy-auth` reaches the platform database through.
+//! The driven port `oxy-authn` reaches the platform database through.
 //!
 //! Each auth step opens its connection at the point it always did — the
 //! user lookups, the token re-read, the session-key load — and maps a failed
 //! connect its own way. Taking the connector as a port, rather than calling
-//! `oxy_platform::db::establish_connection` here, is what lets `oxy-auth` sit
+//! `oxy_platform::db::establish_connection` here, is what lets `oxy-authn` sit
 //! beside `oxy-platform` instead of above it (`internal-docs/crate-tiers.md`,
 //! stage B). Same shape as `oxy_feature_flags::ports::FlagDb`.
 //!
@@ -39,7 +39,7 @@ where
     }
 }
 
-/// Everything `oxy-auth` reaches the platform for: the connector each step
+/// Everything `oxy-authn` reaches the platform for: the connector each step
 /// opens its connection through, and the master-key text `session_key` mixes
 /// into the signing root. Both come from one kernel port,
 /// [`entity::platform_db::PlatformDb`] (`oxy_platform::ProcessPlatformDb` in

@@ -22,7 +22,7 @@ pub(super) async fn cells(world: &World, snap: &mut Snapshot) {
             .await
             .expect("read persona")
             .expect("persona seeded");
-        let user = oxy_auth::authenticated_user_from_row(user);
+        let user = oxy_authn::authenticated_user_from_row(user);
         for (action, org) in [
             ("read standing", ORG),
             ("read standing other org", OTHER_ORG),

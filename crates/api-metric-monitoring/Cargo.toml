@@ -23,7 +23,7 @@ oxy-notifications = { workspace = true }  # the anomaly platform notice (domain 
 oxy-server-authz = { workspace = true }
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half
 oxy-airlayer-compat = { workspace = true }
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
 # No `oxy`: the workspace-manager extractor is oxy-workspace-request's port
 # twin since domain S7-3b(iv), so `oxy` is a dev-dependency only.

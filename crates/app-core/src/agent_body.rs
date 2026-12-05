@@ -271,7 +271,7 @@ pub async fn shape_for_agent(request: Request, next: Next) -> Response {
 /// request's `headers` itself, was answered to a sandbox agent token.
 ///
 /// A presented `oxy_sbx_` token is the only credential such a route reads
-/// (`oxy_auth::token::authenticate_request` takes a new-format token before a
+/// (`oxy_authn::token::authenticate_request` takes a new-format token before a
 /// session or a legacy key), so the request either authenticated with it or
 /// was answered `401`.
 fn answered_to_agent(headers: &HeaderMap, status: StatusCode) -> bool {

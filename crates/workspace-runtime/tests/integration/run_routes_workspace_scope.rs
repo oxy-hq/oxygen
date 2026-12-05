@@ -156,7 +156,7 @@ fn routes_as_member_of(db: &DatabaseConnection, workspace_id: Uuid) -> Router {
             ),
         )
         .layer(Extension(platform))
-        .layer(Extension(oxy_auth::request_principal(&user, None)))
+        .layer(Extension(oxy_authn::request_principal(&user, None)))
         .layer(Extension(user))
 }
 

@@ -123,7 +123,7 @@ pub async fn record<C: ConnectionTrait>(
         .map_err(|e| OxyError::DBError(e.to_string()))
 }
 
-/// The token's grants, oldest first: the read `oxy_auth`'s
+/// The token's grants, oldest first: the read `oxy_authn`'s
 /// `personal::grants_for` makes for one token, made here so this domain reads
 /// its own audit facts without naming authentication.
 async fn grants_of<C: ConnectionTrait>(

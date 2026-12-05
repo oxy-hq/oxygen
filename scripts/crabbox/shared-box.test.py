@@ -188,7 +188,7 @@ class Sweep(unittest.TestCase):
         {"targets": [{"name": "oxy-server", "kind": ["lib"]}, {"name": "oxy", "kind": ["bin"]},
                      {"name": "build-script-build", "kind": ["custom-build"]}]},
         {"targets": [{"name": "oxy", "kind": ["lib"]}]},
-        {"targets": [{"name": "oxy_auth", "kind": ["lib"]}]},
+        {"targets": [{"name": "oxy_authn", "kind": ["lib"]}]},
         {"targets": [{"name": "serde", "kind": ["lib"]}]}]}
 
     def setUp(self):
@@ -243,9 +243,9 @@ class Sweep(unittest.TestCase):
         self.incr("oxy_server-old1", old)       # its lib test's: two targets have the name, so kept
         self.incr("oxy_server-old2", old - 7200)  # a third, from an earlier main: swept
         self.incr("serde-only1", old)           # not compiled this time: kept, so its next edit is incremental
-        self.incr("oxy_auth-lib1", old)         # not compiled this time; its last build wrote both,
-        self.incr("oxy_auth-test1", old - 600)  # ten minutes apart: kept
-        self.incr("oxy_auth-prev1", old - 7200)  # an earlier main's: swept
+        self.incr("oxy_authn-lib1", old)         # not compiled this time; its last build wrote both,
+        self.incr("oxy_authn-test1", old - 600)  # ten minutes apart: kept
+        self.incr("oxy_authn-prev1", old - 7200)  # an earlier main's: swept
         self.incr("oxy-bin1", new)              # only the bin was rebuilt ...
         self.incr("oxy-bintest1", new)
         self.incr("oxy-lib1", old)              # ... so the lib's two, hours older, stay
@@ -254,7 +254,7 @@ class Sweep(unittest.TestCase):
         self.incr("vendored_dep-x1", old - 7200)  # no workspace target has this name: left alone
         self.assertIn("swept 3 incremental caches", self.sweep())
         self.assertEqual(self.left("incremental"), [
-            "oxy-bin1", "oxy-bintest1", "oxy-lib1", "oxy-libtest1", "oxy_auth-lib1", "oxy_auth-test1",
+            "oxy-bin1", "oxy-bintest1", "oxy-lib1", "oxy-libtest1", "oxy_authn-lib1", "oxy_authn-test1",
             "oxy_server-new1", "oxy_server-old1", "serde-only1", "vendored_dep-x1"])
 
     def test_without_cargo_metadata_no_incremental_cache_goes(self):

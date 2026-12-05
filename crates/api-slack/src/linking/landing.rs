@@ -5,7 +5,7 @@ use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use entity::org_members;
-use oxy_auth::extractor::{AuthenticatedUserExtractor, OptionalAuthenticatedUser};
+use oxy_authn::extractor::{AuthenticatedUserExtractor, OptionalAuthenticatedUser};
 use oxy_platform::db::establish_connection;
 use oxy_slack::installations::InstallationsService;
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};

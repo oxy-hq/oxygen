@@ -57,7 +57,7 @@ tracing = { workspace = true }
 # store (`oxy-platform`; the `oxy` re-exports they went through are gone from
 # here since domain S7-2).
 oxy-platform = { workspace = true }
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 # The demo seed (`dev-tools`): its threads' run metadata, the LLM-key copy's
 # `config.yml` read, the org workspace's minimal config, the staff grants'
 # roles and the command's arguments.
@@ -66,7 +66,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 # `Identity` (local mode's seed, outside `dev-tools`, since Q1 P5 moved it here
-# from oxy-auth), and the dev seed's platform roles.
+# from oxy-authn), and the dev seed's platform roles.
 oxy-authz = { workspace = true }
 clap = { workspace = true, features = ["derive"], optional = true }
 # `workspace_creator` (from oxy-project, domain S7-1): the demo workspace

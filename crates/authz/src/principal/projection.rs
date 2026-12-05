@@ -2,11 +2,11 @@
 //! authorization caller is made of, and [`AuthenticatedUser`]'s [`Principal`]
 //! impl, which must live with the type (orphan rule).
 //!
-//! Moved here from `oxy_auth::caller_parts` (Q1 P5) with its body unchanged;
+//! Moved here from `oxy_authn::caller_parts` (Q1 P5) with its body unchanged;
 //! it was `oxy_server_authz::Caller::of`'s before that (C3a, 2026-11-28).
-//! `oxy-auth`'s `caller_tests` still pins it against its earlier body.
-//! Attaching a request's user (`oxy_auth::attach_user`) and the principal it
-//! leaves beside it (`oxy_auth::request_principal`) stay authentication's.
+//! `oxy-authn`'s `caller_tests` still pins it against its earlier body.
+//! Attaching a request's user (`oxy_authn::attach_user`) and the principal it
+//! leaves beside it (`oxy_authn::request_principal`) stay authentication's.
 
 use crate::{
     AuthenticatedUser, CallerAccount, CallerParts, CallerToken, CredentialContext, Principal,

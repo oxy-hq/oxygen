@@ -32,7 +32,7 @@ use axum::routing::{get, patch, post, put};
 use axum::{Json, Router};
 use entity::prelude::{Apps, OrgMembers, Organizations, PartnerOrgs, Users};
 use entity::{apps, org_members, organizations, partner_orgs, users};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};

@@ -20,7 +20,7 @@ async fn diff(app: Uuid, name: &str) -> (StatusCode, Value) {
     // SAFETY: nextest runs each test in its own process; set before any
     // console request.
     unsafe {
-        std::env::set_var("OXY_OWNER", oxy_auth::user::LOCAL_GUEST_EMAIL);
+        std::env::set_var("OXY_OWNER", oxy_authn::user::LOCAL_GUEST_EMAIL);
     }
     send("GET", &format!("{app}/environments/{name}/diff"), None).await
 }

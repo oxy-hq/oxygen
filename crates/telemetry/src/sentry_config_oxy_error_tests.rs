@@ -1,6 +1,6 @@
 //! What reaches Sentry when an `OxyError` leaves a handler, asserted through
 //! the REAL pieces: `oxy_shared`'s `From<OxyError> for StatusCode` (what every
-//! handler's `?` and `oxy_auth::middleware` call), the layer `oxy-server`'s
+//! handler's `?` and `oxy_authn::middleware` call), the layer `oxy-server`'s
 //! `logging` installs (`sentry_tracing_layer()` bounded at `WARN`), and the
 //! client options `init_sentry` uses, `before_send` included.
 //!
@@ -60,7 +60,7 @@ fn tracing_field<'a>(event: &'a Event<'static>, key: &str) -> Option<&'a serde_j
 /// does — with its message, its category tag and its level.
 ///
 /// Asserted through the real conversion rather than a predicate. The
-/// conversion is what every handler and `oxy_auth::middleware` actually call,
+/// conversion is what every handler and `oxy_authn::middleware` actually call,
 /// and the failure this pins is a predicate that agrees while the call site
 /// reports anyway.
 #[test]

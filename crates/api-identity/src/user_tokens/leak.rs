@@ -4,7 +4,7 @@
 //!
 //! **Public, and rate-limited per client** (`public_rate_limit`): the report
 //! is the credential. Each value is judged offline first
-//! (`oxy_auth::token::leak::classify`), so a lookalike answers `unknown` and
+//! (`oxy_authn::token::leak::classify`), so a lookalike answers `unknown` and
 //! a legacy key `ignored_legacy` without a database read; only a well-formed
 //! new-format token is looked up at all.
 //!
@@ -24,8 +24,8 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use entity::api_tokens;
 use oxy_app_core::audit::{self, AuditContext, TxnAuditSink};
-use oxy_auth::token::format::display_prefix;
-use oxy_auth::token::leak::{self, Decision, LeakStatus, MAX_REPORTS, Presented};
+use oxy_authn::token::format::display_prefix;
+use oxy_authn::token::leak::{self, Decision, LeakStatus, MAX_REPORTS, Presented};
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde::{Deserialize, Serialize};
@@ -110,7 +110,7 @@ async fn revoke(
     .record(&TxnAuditSink::system(&txn, &context(headers)))
     .await?;
     txn.commit().await?;
-    oxy_auth::token::cache::invalidate_token(revoked.id);
+    oxy_authn::token::cache::invalidate_token(revoked.id);
     Ok(Some(revoked))
 }
 
@@ -206,7 +206,7 @@ pub async fn revoke_leaked(headers: HeaderMap, body: Bytes) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_auth::token::format::generate_personal;
+    use oxy_authn::token::format::generate_personal;
 
     fn report(token: &str) -> Report {
         Report {

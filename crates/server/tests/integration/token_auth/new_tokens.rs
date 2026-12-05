@@ -4,8 +4,8 @@
 use super::*;
 use axum::http::StatusCode;
 use chrono::Duration;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::BuiltInAuthenticator;
 
 #[tokio::test]
 async fn a_pat_authenticates_as_bearer_and_as_x_api_key_on_every_surface() {
@@ -35,8 +35,8 @@ async fn a_pat_authenticates_as_bearer_and_as_x_api_key_on_every_surface() {
     let mut headers = axum::http::HeaderMap::new();
     headers.insert("authorization", bearer.parse().unwrap());
     let identity = BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
-        oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        oxy_authn::token::SandboxAgent::Refuse,
+        oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
     )
     .authenticate(&headers)
     .await
@@ -78,7 +78,7 @@ async fn assert_refused_despite_cookie(fx: &Fixture, pat: &str, why: &str) {
 async fn a_bad_pat_is_401_even_with_a_valid_cookie() {
     let fx = fixture().await;
     // Well-formed and checksummed, but never stored.
-    let unknown = oxy_auth::token::generate_personal().plaintext;
+    let unknown = oxy_authn::token::generate_personal().plaintext;
     assert_refused_despite_cookie(&fx, &unknown, "unknown").await;
     // Fails its checksum.
     let mut broken = minted_pat(&fx, None).await.1;
@@ -92,7 +92,7 @@ async fn a_revoked_pat_is_401_even_with_a_valid_cookie() {
     let fx = fixture().await;
     let (id, pat) = minted_pat(&fx, None).await;
     let row = pat_row(&fx.db, id).await;
-    oxy_auth::token::personal::revoke(&fx.db, row, fx.user.id, "owner")
+    oxy_authn::token::personal::revoke(&fx.db, row, fx.user.id, "owner")
         .await
         .expect("revoke");
     assert_refused_despite_cookie(&fx, &pat, "revoked").await;
@@ -125,7 +125,7 @@ async fn a_row_edited_into_a_shape_this_release_cannot_enforce_is_refused() {
             ))
             .await
             .unwrap();
-        oxy_auth::token::cache::clear(); // as another pod, or 30 s later
+        oxy_authn::token::cache::clear(); // as another pod, or 30 s later
         let (status, _) = probe_as(&fx, api_surface(), "", &[("x-api-key", &pat)]).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{column} = {value}");
     }

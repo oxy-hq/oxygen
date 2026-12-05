@@ -11,7 +11,7 @@
 //!
 //! **The declaration grants nothing.** The manifest ships inside the bundle and
 //! is not a trust boundary. An org admin approves what the live build declares
-//! (`oxy_auth::token::app_access`); the function host refuses the op until the
+//! (`oxy_authn::token::app_access`); the function host refuses the op until the
 //! approval exists. This module is the one reader of those blocks: the runtime
 //! reads a function's own entry with it, and the approval page reads every
 //! function of the live build with it, so the two cannot disagree.

@@ -3,7 +3,7 @@
 **One place states who may do what.** Every authorization decision in Oxy resolves to one
 arm of a single `match` in `allows()`. A rule that is not stated there is not a rule.
 
-Authentication (who you are) is `oxy-auth`. This is authorization (what you may do).
+Authentication (who you are) is `oxy-authn`. This is authorization (what you may do).
 
 - **Why it exists:** authentication was a layer; authorization was a *scatter*. Once the
   extractor handed a handler a `User`, ~170 call sites decided access ad hoc, and the
@@ -43,7 +43,7 @@ set was `uuid` + `tracing` alone, and the enforcement port lived in its own crat
 ## The enforcement port (`src/port/`, the crate `contracts-authz` until V3-f)
 
 `port` is what a **domain** enforces through, so it needs neither `oxy-server-authz` (a
-domain-to-domain edge the tiers forbid) nor `oxy-auth`: `Caller` (built from
+domain-to-domain edge the tiers forbid) nor `oxy-authn`: `Caller` (built from
 `CallerParts` by `Caller::from_parts`), the `AuthzEnforcer` trait `oxy-server-authz`
 implements, the authn port (`RequestAuthenticator`), the role and org-row shapes
 (`roles`, `org_context`), `EffectiveWorkspaceRole`, and `cap_org_role` /
@@ -81,14 +81,14 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
 - **`Scope`** — `All` or `Orgs(..)`. Where a grant reaches.
 - **Principal and token vocabulary** (`src/principal.rs`) — `Identity`, `StoredKind`,
   `AccountStanding`, `AppPublishGrant`, `AppSandboxGrant`: plain data plus pure methods,
-  moved from `oxy-auth` so a contract crate can name them from the kernel. Building them
-  from rows stays in `oxy-auth`.
+  moved from `oxy-authn` so a contract crate can name them from the kernel. Building them
+  from rows stays in `oxy-authn`.
 - **The request's user and credential** (`src/principal/authenticated_user.rs`,
-  `credential_context.rs`, `projection.rs`; moved from `oxy-auth` in Q1 P5, 2026-12-05, with
+  `credential_context.rs`, `projection.rs`; moved from `oxy-authn` in Q1 P5, 2026-12-05, with
   no re-export left behind) — `AuthenticatedUser`, `CredentialContext` / `CredentialFields`,
   and the projection `caller_parts` / `credential_parts` / `with_user`. So a crate that only
   carries the request's user (`oxy-app-core`) names no authentication crate. What stays in
-  `oxy-auth`: building the user from a `users` row (`authenticated_user_from_row`), admitting
+  `oxy-authn`: building the user from a `users` row (`authenticated_user_from_row`), admitting
   a token row into a credential, and attaching both to a request (`attach_user`,
   `request_principal`). **`CredentialContext::with_service_standing` is a door:** its
   standing is the platform standing a configured service is authorized with. It is public
@@ -96,14 +96,14 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
   `caller_has_pinned_constructors` guard (`crates/guards`) pins that file as its only caller.
 - **Request principal** (`src/principal/request_principal.rs`, domain S5) — the `Principal`
   trait (user id, label, `caller_parts`), implemented here for `AuthenticatedUser` (orphan
-  rule; `oxy-auth` until Q1 P5) and by `oxy-app-core` for `RequestActor`, and
-  `RequestPrincipal`, the projection `oxy_auth::attach_user` leaves beside the request's user. `oxy-server-authz` takes
-  `&impl Principal` and reads `RequestPrincipal`, so it never names `oxy-auth`; a request with
+  rule; `oxy-authn` until Q1 P5) and by `oxy-app-core` for `RequestActor`, and
+  `RequestPrincipal`, the projection `oxy_authn::attach_user` leaves beside the request's user. `oxy-server-authz` takes
+  `&impl Principal` and reads `RequestPrincipal`, so it never names `oxy-authn`; a request with
   no principal reads as unauthenticated. `stored_row_is_legacy` / `stored_legacy_key_id` are the
   legacy-token-row rule over the row's plain fields.
 - **Caller parts** (`src/port/caller_parts.rs`) — `CallerParts`, `CallerToken`,
   `CallerAccount`, `UnixTime`: the plain values `oxy_authz::Caller` is built from. Data
-  only; the projection that fills them is `oxy_authz::caller_parts` (C3a in `oxy-auth`;
+  only; the projection that fills them is `oxy_authz::caller_parts` (C3a in `oxy-authn`;
   here since Q1 P5).
 - **`factory`** — `may_use_factory`, `may_check_compile`, `may_use_factory_in_org`: the
   Factory checks named for a workspace, pure over facts (moved from `oxy-server-authz` in

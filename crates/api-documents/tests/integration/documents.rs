@@ -803,7 +803,7 @@ async fn suspending_a_worker_outranks_the_role_they_hold() {
     // `set_worker_standing`'s vocabulary and this filter's `!= "active"` branch
     // agree; writing `"suspended"` into the row myself would have tested my
     // spelling against my spelling and held the two apart forever.
-    oxy_auth::frontline::set_worker_standing(&db, t.org, t.worker_a, false)
+    oxy_authn::frontline::set_worker_standing(&db, t.org, t.worker_a, false)
         .await
         .expect("suspend through the shipped route");
 
@@ -834,7 +834,7 @@ async fn suspending_a_worker_outranks_the_role_they_hold() {
 
     // And reinstating gives it back — the half nothing covered, so a
     // suspension that could not be undone would have shipped unnoticed.
-    oxy_auth::frontline::set_worker_standing(&db, t.org, t.worker_a, true)
+    oxy_authn::frontline::set_worker_standing(&db, t.org, t.worker_a, true)
         .await
         .expect("reinstate through the shipped route");
     assert!(

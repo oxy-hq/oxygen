@@ -181,12 +181,12 @@ pub mod custom_apps_auth {
 
     /// `oxy_custom_apps::authenticate::authenticate_and_authorize`, through
     /// [`crate::gate_auth`] (the server's enforcer for the outcome's caller,
-    /// and oxy-auth's authenticator). Shadows the glob.
+    /// and oxy-authn's authenticator). Shadows the glob.
     pub async fn authenticate_and_authorize(
         headers: &axum::http::HeaderMap,
         org_slug: &str,
         app_slug: &str,
-        sandbox_agent: oxy_auth::token::SandboxAgent,
+        sandbox_agent: oxy_authn::token::SandboxAgent,
     ) -> Result<AuthOutcome, axum::http::StatusCode> {
         oxy_custom_apps::authenticate::authenticate_and_authorize(
             headers,
@@ -872,20 +872,20 @@ pub(crate) fn master_key() -> [u8; 32] {
     oxy_platform::secrets::get_encryption_key()
 }
 
-/// The auth port every `oxy-auth` entry point in this crate is handed: this
+/// The auth port every `oxy-authn` entry point in this crate is handed: this
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).
-pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
-    oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
+pub(crate) fn auth_platform() -> oxy_authn::ports::AuthPlatform {
+    oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
 }
 
 /// What the custom-app gate and resolver authenticate through (domain CA5):
 /// the server's enforcer (`oxy_server_authz::enforcer()`, the `ServerAuthz`
-/// `AppState.authz` holds) and oxy-auth's authenticator over this process's
+/// `AppState.authz` holds) and oxy-authn's authenticator over this process's
 /// platform. Public so the server's tests run the gate as the routes do.
 pub fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
     oxy_custom_apps::gate::GateAuth {
         authz: oxy_server_authz::enforcer(),
-        authn: oxy_auth::gate_authn::request_authenticator(oxy_auth::ports::AuthPlatform::new(
+        authn: oxy_authn::gate_authn::request_authenticator(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         hosts: oxy_host_dispatch::hosts::current(),

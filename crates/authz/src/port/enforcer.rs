@@ -4,7 +4,7 @@
 //! host holds the one implementation on `AppState` as an `Arc<dyn
 //! AuthzEnforcer>`; every [`Caller`] carries one too ([`Caller::authz`]), so code
 //! that holds a caller but no `AppState` reaches it. A domain that enforces
-//! through this trait needs neither `oxy-server-authz` nor `oxy-auth`.
+//! through this trait needs neither `oxy-server-authz` nor `oxy-authn`.
 //!
 //! **The port adds no decision.** Each method is one existing
 //! `oxy-server-authz` function, under its own name, so a call site reads the

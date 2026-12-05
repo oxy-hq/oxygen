@@ -80,8 +80,8 @@ use oxy_api_custom_apps::admin::apps::{
     invocations as admin_invocations,
 };
 use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
-use oxy_auth::middleware::{AuthState, auth_middleware};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::middleware::{AuthState, auth_middleware};
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_server::router::middlewares::app_publish_token_scope::app_publish_token_scope_middleware;
@@ -134,8 +134,8 @@ pub(crate) const CALLS_ROUTE: &str = "/{id}/invocations/{invocation_id}/calls";
 fn admin_router() -> Router {
     guarded_admin().layer(middleware::from_fn_with_state(
         AuthState::built_in(
-            oxy_auth::token::SandboxAgent::Refuse,
-            oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+            oxy_authn::token::SandboxAgent::Refuse,
+            oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
         ),
         auth_middleware,
     ))
@@ -163,8 +163,8 @@ fn customer_apps_router() -> Router {
         .layer(middleware::from_fn(app_publish_token_scope_middleware))
         .layer(middleware::from_fn_with_state(
             AuthState::built_in(
-                oxy_auth::token::SandboxAgent::Refuse,
-                oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+                oxy_authn::token::SandboxAgent::Refuse,
+                oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
             ),
             auth_middleware,
         ));
@@ -219,7 +219,7 @@ async fn get_admin_as(caller: &AuthenticatedUser, path: &str) -> (StatusCode, Va
         .body(Body::empty())
         .unwrap();
     let router = guarded_admin()
-        .layer(axum::Extension(oxy_auth::request_principal(caller, None)))
+        .layer(axum::Extension(oxy_authn::request_principal(caller, None)))
         .layer(axum::Extension(caller.clone()));
     answer(router.oneshot(request).await.expect("oneshot")).await
 }

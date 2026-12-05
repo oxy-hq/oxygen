@@ -14,7 +14,7 @@
 //!   * Signature verification (RS256 against GitHub's JWKS), audience pinning and
 //!     `jti` single-use are the envelope.
 //!
-//! Both now live in `oxy_auth::github_oidc`, the one verifier this exchange
+//! Both now live in `oxy_authn::github_oidc`, the one verifier this exchange
 //! shares with trusted access (`POST /api/auth/oidc/exchange`). What stays here
 //! is this exchange — audience `oxy-publish`, `app_publishers` rows, an
 //! `oxypublish_` token — and the publisher registration routes. It is kept
@@ -28,7 +28,7 @@
 
 use axum::Json;
 use axum::http::{HeaderMap, StatusCode};
-use oxy_auth::github_oidc::{self, AUDIENCE_PUBLISH};
+use oxy_authn::github_oidc::{self, AUDIENCE_PUBLISH};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -38,7 +38,7 @@ use uuid::Uuid;
 // The verifier — keys, envelope, `jti` burn and the pure claim decision — is
 // shared with trusted access. These names are re-exported because this module
 // was where they lived.
-pub use oxy_auth::github_oidc::{
+pub use oxy_authn::github_oidc::{
     GithubOidcClaims, OidcError, OidcReject, PublisherConfig, machine_identity, verify_claims,
 };
 
@@ -47,12 +47,12 @@ pub use oxy_auth::github_oidc::{
 pub const OXY_OIDC_AUDIENCE: &str = AUDIENCE_PUBLISH;
 
 /// Verify a GitHub Actions OIDC JWT for this exchange's audience and burn its
-/// `jti`. See [`oxy_auth::github_oidc::verify`].
+/// `jti`. See [`oxy_authn::github_oidc::verify`].
 pub async fn verify_token(
     db: &DatabaseConnection,
     token: &str,
 ) -> Result<GithubOidcClaims, OidcError> {
-    let keys = oxy_auth::github_oidc::process_keys::github_keys();
+    let keys = oxy_authn::github_oidc::process_keys::github_keys();
     github_oidc::verify_token(db, keys, token, OXY_OIDC_AUDIENCE).await
 }
 
@@ -220,7 +220,7 @@ async fn mint_app_scoped_token(
     app_id: Uuid,
     identity: &str,
 ) -> Result<ExchangeResponse, String> {
-    let generated = oxy_auth::app_publish_token_domain::generate_token();
+    let generated = oxy_authn::app_publish_token_domain::generate_token();
     let expires_at =
         (chrono::Utc::now() + chrono::Duration::minutes(EXCHANGE_TTL_MINUTES)).fixed_offset();
     entity::app_publish_tokens::ActiveModel {
@@ -314,7 +314,7 @@ pub async fn list_publishers(
 pub async fn register_publisher(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
     axum::extract::Path(app_id): axum::extract::Path<Uuid>,
-    oxy_auth::extractor::AuthenticatedUserExtractor(actor): oxy_auth::extractor::AuthenticatedUserExtractor,
+    oxy_authn::extractor::AuthenticatedUserExtractor(actor): oxy_authn::extractor::AuthenticatedUserExtractor,
     Json(body): Json<RegisterPublisherBody>,
 ) -> Result<Json<PublisherDto>, StatusCode> {
     let db = oxy_platform::db::establish_connection()

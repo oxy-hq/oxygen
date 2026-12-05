@@ -9,7 +9,7 @@
 //! * `oxy-authz` (T0, this crate) is the model, the one exhaustive `allows()`,
 //!   and, in this module, the port a **domain** enforces through, so that it
 //!   needs neither `oxy-server-authz` (a domain-to-domain edge the tiers
-//!   forbid) nor `oxy-auth`.
+//!   forbid) nor `oxy-authn`.
 //! * `oxy-server-authz` (T2) is enforcement: it loads the facts, reads platform
 //!   and partner standing and assume-role sessions, holds the guards, and
 //!   implements [`AuthzEnforcer`].

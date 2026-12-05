@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::Utc;
 use entity::prelude::{Apps, Organizations, Workspaces};
 use entity::{api_token_grants, api_tokens, apps, organizations, workspaces};
-use oxy_auth::token::personal;
+use oxy_authn::token::personal;
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

@@ -64,13 +64,13 @@ async fn decision_builds_are_not_served_on_the_custom_app_data_plane() {
 }
 
 /// The authenticated tree, as the server's auth stack leaves a request: the signed-in user
-/// attached with its principal (`oxy_auth::attach_user`).
+/// attached with its principal (`oxy_authn::attach_user`).
 fn api(user: oxy_authz::AuthenticatedUser) -> Router {
     oxy_api_decision::routes(&crate::no_runtime::ports()).layer(axum::middleware::map_request(
         move |mut req: axum::extract::Request| {
             let user = user.clone();
             async move {
-                oxy_auth::attach_user(req.extensions_mut(), user, None);
+                oxy_authn::attach_user(req.extensions_mut(), user, None);
                 req
             }
         },
@@ -80,12 +80,12 @@ fn api(user: oxy_authz::AuthenticatedUser) -> Router {
 async fn guest(db: &sea_orm::DatabaseConnection) -> oxy_authz::AuthenticatedUser {
     use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
     let model = entity::users::Entity::find()
-        .filter(entity::users::Column::Email.eq(oxy_auth::user::LOCAL_GUEST_EMAIL))
+        .filter(entity::users::Column::Email.eq(oxy_authn::user::LOCAL_GUEST_EMAIL))
         .one(db)
         .await
         .unwrap()
         .expect("the guest");
-    oxy_auth::authenticated_user_from_row(model)
+    oxy_authn::authenticated_user_from_row(model)
 }
 
 async fn audited(

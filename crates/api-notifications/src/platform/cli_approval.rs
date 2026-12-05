@@ -16,7 +16,7 @@
 
 use chrono::{DateTime, Utc};
 use entity::cli_device_requests::{self, Column};
-use oxy_auth::token::device_login;
+use oxy_authn::token::device_login;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;
 use uuid::Uuid;

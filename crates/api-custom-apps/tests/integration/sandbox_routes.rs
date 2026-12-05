@@ -12,8 +12,8 @@ use oxy_api_custom_apps::admin::apps::guarded;
 use oxy_api_custom_apps::custom_apps_sandboxes::teardown::SANDBOX_TEARDOWN_KIND;
 use oxy_api_custom_apps::custom_apps_sandboxes::{handlers, outbox, planes, reset};
 use oxy_app_core::semantic_pin_seam::SemanticPinner;
-use oxy_auth::middleware::{AuthState, auth_middleware};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::middleware::{AuthState, auth_middleware};
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use std::sync::{Arc, OnceLock};
@@ -78,8 +78,8 @@ fn with_console_layers(routes: Router) -> Router {
         .nest("/api/customer-apps", nest)
         .layer(middleware::from_fn_with_state(
             AuthState::built_in(
-                oxy_auth::token::SandboxAgent::Refuse,
-                oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+                oxy_authn::token::SandboxAgent::Refuse,
+                oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
             ),
             auth_middleware,
         ))

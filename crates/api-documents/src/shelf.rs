@@ -19,7 +19,7 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{document_favorites, documents};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::sea_query::{Expr, SimpleExpr};
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};

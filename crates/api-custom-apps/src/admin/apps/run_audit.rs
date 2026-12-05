@@ -18,7 +18,7 @@
 use entity::apps;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

@@ -323,7 +323,7 @@ async fn a_token_cannot_create_an_account_mint_a_token_or_approve_a_mint() {
         );
         // Nor may it approve the mint that would do both.
         let body = json!({
-            "code_challenge": oxy_auth::token::cli_login::challenge_of(VERIFIER),
+            "code_challenge": oxy_authn::token::cli_login::challenge_of(VERIFIER),
             "hostname": HOST,
             "mint": account_mint(&fx, json!({ "role": "admin" })).await,
         });
@@ -450,10 +450,10 @@ async fn a_device_code_request_mints_the_same_token() {
 async fn an_apps_account_is_refused_rather_than_handed_a_token() {
     let fx = admin_fixture().await;
     let app = super::stack::published_app(&fx.db, fx.org_id, fx.workspace_id).await;
-    let approved = oxy_auth::token::app_access::approve(
+    let approved = oxy_authn::token::app_access::approve(
         &fx.db,
         &app,
-        &[oxy_auth::token::app_access::ApprovedAction {
+        &[oxy_authn::token::app_access::ApprovedAction {
             action: oxy_authz::Action::FrontlineDeviceManage,
             target: None,
         }],

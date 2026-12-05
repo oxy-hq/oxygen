@@ -1,5 +1,5 @@
 //! `oxyc … --no-browser` over HTTP: the device-code flow (RFC 8628 in shape,
-//! PKCE-bound; the store is `oxy_auth::token::device_login`).
+//! PKCE-bound; the store is `oxy_authn::token::device_login`).
 //!
 //! For a CLI where no browser can reach a loopback listener — a cloud
 //! container, a CI runner, a remote dev box. The person approves on any
@@ -50,12 +50,12 @@ use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::extractor::SessionOnly;
-use oxy_auth::token::agent as agent_mint;
-use oxy_auth::token::cli_login::{self as code_store, Redeemed};
-use oxy_auth::token::device_login::{self, Pending, Polled};
-use oxy_auth::token::service_account_mint as account_mint;
-use oxy_auth::token::trust_policy_mint as policy_mint;
+use oxy_authn::extractor::SessionOnly;
+use oxy_authn::token::agent as agent_mint;
+use oxy_authn::token::cli_login::{self as code_store, Redeemed};
+use oxy_authn::token::device_login::{self, Pending, Polled};
+use oxy_authn::token::service_account_mint as account_mint;
+use oxy_authn::token::trust_policy_mint as policy_mint;
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};

@@ -19,10 +19,10 @@ use axum::routing::{get, post};
 use axum::{Router, middleware};
 use entity::org_members::{self, OrgRole};
 use entity::{app_admins, apps};
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::token::credential::source;
-use oxy_auth::token::personal::{self, GrantSpec, NewToken};
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::BuiltInAuthenticator;
+use oxy_authn::token::credential::source;
+use oxy_authn::token::personal::{self, GrantSpec, NewToken};
 use oxy_authz::{PlatformRole, RoleCeiling};
 use oxy_server_authz::Caller;
 use oxy_server_authz::role_guards::{WorkspaceAdmin, WorkspaceEditor};
@@ -363,14 +363,14 @@ pub(crate) async fn custom_app_caller(fx: &Fixture, secret: &str) -> Caller {
     let mut headers = HeaderMap::new();
     headers.insert("authorization", format!("Bearer {secret}").parse().unwrap());
     let (identity, credential) = BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
-        oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        oxy_authn::token::SandboxAgent::Refuse,
+        oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
     )
     .authenticate_with_credential(&headers)
     .await
     .expect("the custom-app path authenticates the credential");
     assert_eq!(identity.user_id, Some(fx.user.id));
-    let user = oxy_auth::authenticated_user_from_row(fx.user.clone()).with_credential(credential);
+    let user = oxy_authn::authenticated_user_from_row(fx.user.clone()).with_credential(credential);
     Caller::from_user(&user)
 }
 

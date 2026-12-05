@@ -572,17 +572,17 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 
 const WORKSPACE_ROLES: &[RouteRoleDecl] = &[fleet("/api-tokens")];
 
-/// The auth port every `oxy-auth` entry point in this crate is handed: this
+/// The auth port every `oxy-authn` entry point in this crate is handed: this
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).
-pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
-    oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
+pub(crate) fn auth_platform() -> oxy_authn::ports::AuthPlatform {
+    oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
 }
 
 /// The session key's port over this process's platform
 /// (`oxy_shared::session_cookie::SessionAuthn`, Q1 P3): what app-core's
 /// session signs and reads the session JWT through.
-pub(crate) fn session_authn() -> oxy_auth::session_authn::SessionKeyAuthn {
-    oxy_auth::session_authn::SessionKeyAuthn::new(auth_platform())
+pub(crate) fn session_authn() -> oxy_authn::session_authn::SessionKeyAuthn {
+    oxy_authn::session_authn::SessionKeyAuthn::new(auth_platform())
 }
 
 #[cfg(test)]

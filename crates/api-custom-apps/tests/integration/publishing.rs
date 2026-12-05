@@ -31,7 +31,7 @@ pub(crate) mod secrets {
     use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
     use oxy_api_custom_apps::custom_apps_secrets::{self as real, SetSecretRequest};
     use oxy_app_core::audit::RequestActor;
-    use oxy_auth::types::AppPublishTokenAuth;
+    use oxy_authn::types::AppPublishTokenAuth;
     use oxy_server_authz::role_guards::WorkspaceAdmin;
     use uuid::Uuid;
 

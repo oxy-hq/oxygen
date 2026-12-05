@@ -270,7 +270,7 @@ pub(super) fn enable_runs(on: bool) -> EnvGuard {
 /// list does (`config_manager.list_databases()`).
 async fn database_names(
     WorkspaceManagerReadOnly(workspace): WorkspaceManagerReadOnly,
-    _user: oxy_auth::extractor::AuthenticatedUserExtractor,
+    _user: oxy_authn::extractor::AuthenticatedUserExtractor,
 ) -> axum::Json<Vec<Value>> {
     axum::Json(
         workspace
@@ -310,7 +310,7 @@ fn app(user: AuthenticatedUser) -> Router {
     Router::new()
         .nest("/{workspace_id}", workspace)
         .nest("/{workspace_id}/previews", previews)
-        .layer(Extension(oxy_auth::request_principal(&user, None)))
+        .layer(Extension(oxy_authn::request_principal(&user, None)))
         .layer(Extension(user))
 }
 

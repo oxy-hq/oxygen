@@ -81,7 +81,7 @@ async fn the_column_refuses_a_fourth_mode_and_the_row_goes_with_its_person() {
 async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
     // A server with a sign-in configured, as every cloud one is; without one the
     // caller is the zero-config guest.
-    oxy_auth::built_in::set_auth_configured(true);
+    oxy_authn::built_in::set_auth_configured(true);
     let app = public_routes(crate::custom_apps_state());
     let path = format!("/projects/{}/shell-context/mode", Uuid::new_v4());
     for (method, body) in [

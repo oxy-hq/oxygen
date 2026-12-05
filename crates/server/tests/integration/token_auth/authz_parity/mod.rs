@@ -132,8 +132,8 @@ pub(super) fn status(code: StatusCode) -> String {
 #[tokio::test]
 async fn authz_parity_snapshot() {
     let db = common::test_db_with(Schema::Central).await;
-    oxy_auth::built_in::set_auth_configured(true);
-    oxy_auth::token::cache::clear();
+    oxy_authn::built_in::set_auth_configured(true);
+    oxy_authn::token::cache::clear();
     seed::seed(&db).await;
 
     let mut snap = Snapshot::new();
@@ -171,7 +171,7 @@ async fn sessions(db: &DatabaseConnection, snap: &mut Snapshot) -> BTreeMap<&'st
             .expect("read persona")
             .expect("persona seeded");
         let minted = oxy_app_core::session::create_auth_token(
-            &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+            &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
                 oxy_platform::ProcessPlatformDb,
             )),
             &oxy_platform::ProcessPlatformDb,

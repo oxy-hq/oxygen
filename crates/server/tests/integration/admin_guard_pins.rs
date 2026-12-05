@@ -43,7 +43,7 @@ use oxy_shared::serve_mode::ServeMode;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use tower::ServiceExt;
 
-const GUEST: &str = oxy_auth::user::LOCAL_GUEST_EMAIL;
+const GUEST: &str = oxy_authn::user::LOCAL_GUEST_EMAIL;
 
 /// A path no section mounts: the outer router's 404 for every caller.
 const UNMOUNTED: &str = "/admin/nothing-mounts-this";

@@ -19,7 +19,7 @@ oxy-host-dispatch = { workspace = true }  # the host cluster and the request lin
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port admin_db::connect opens (domain S2-d)
 oxy-usage-report = { workspace = true } # the report's domain half: period, store, model, email, view
 oxy-custom-apps = { workspace = true }  # `usage_reads`, the Postgres-or-Airhouse usage reads `usage_report::collect` runs
-oxy-auth = { workspace = true }         # the authenticated-user extractor
+oxy-authn = { workspace = true }         # the authenticated-user extractor
 oxy-authz = { workspace = true }        # `Cap` (the audience), `Scope` (a reader's reach)
 oxy-server-authz = { workspace = true } # staff::scope (the reader's reach), globals (who holds the audience)
 axum = { workspace = true }

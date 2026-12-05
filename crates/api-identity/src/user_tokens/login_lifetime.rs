@@ -6,13 +6,13 @@
 //! The cap has to be read here because of what happens otherwise. A login is
 //! an all-access personal token, and one that outlives an org's
 //! `max_lifetime_days` is not refused: it goes inert in that org
-//! (`oxy_auth::token::policy::violation`), and nothing says so at login. A
+//! (`oxy_authn::token::policy::violation`), and nothing says so at login. A
 //! year-long login would stop working in its owner's own org wherever the cap
 //! is under a year. A shorter login that works there is the better answer.
 
 use chrono::Duration;
-use oxy_auth::token::personal::LOGIN_LIFETIME_DAYS;
-use oxy_auth::token::policy_store;
+use oxy_authn::token::personal::LOGIN_LIFETIME_DAYS;
+use oxy_authn::token::policy_store;
 use sea_orm::ConnectionTrait;
 use uuid::Uuid;
 

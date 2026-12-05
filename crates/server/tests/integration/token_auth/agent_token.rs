@@ -13,7 +13,7 @@
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use entity::{api_tokens, cli_auth_codes};
-use oxy_auth::token::cli_login::challenge_of;
+use oxy_authn::token::cli_login::challenge_of;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -287,7 +287,7 @@ async fn the_code_is_stored_where_a_login_lookup_cannot_find_it() {
     )
     .await;
     let code = approved["code"].as_str().expect("a code");
-    let by_login_hash = cli_auth_codes::Entity::find_by_id(oxy_auth::token::hash_token(code))
+    let by_login_hash = cli_auth_codes::Entity::find_by_id(oxy_authn::token::hash_token(code))
         .one(&fx.db)
         .await
         .unwrap();

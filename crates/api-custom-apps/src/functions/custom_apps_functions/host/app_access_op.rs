@@ -10,7 +10,7 @@
 //! 3. here: an org admin approved the action for this app (for an upload, on
 //!    the pipeline the call names, which the function must also have listed),
 //!    and `oxy-authz` allows it for the app's **service account**, whose only
-//!    reach is that approval (`oxy_auth::token::app_access::credential_for`).
+//!    reach is that approval (`oxy_authn::token::app_access::credential_for`).
 //!    The approval is read on every call, so a revoke is seen by the next one.
 //!
 //! An upload names a pipeline, never a workspace. Only after the approval is
@@ -32,7 +32,7 @@ mod parse;
 use entity::apps;
 use entity::prelude::Apps;
 use oxy_app_core::app_platform_seam::{self, PlatformActionError};
-use oxy_auth::token::app_access;
+use oxy_authn::token::app_access;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{Action, Resource};

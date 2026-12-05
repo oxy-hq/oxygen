@@ -136,7 +136,7 @@ async fn a_call_runs_the_callee_as_itself_and_records_the_parent() {
             ok["kind"], "user",
             "a call from a person runs as that person"
         );
-        assert_eq!(ok["email"], json!(oxy_auth::user::LOCAL_GUEST_EMAIL));
+        assert_eq!(ok["email"], json!(oxy_authn::user::LOCAL_GUEST_EMAIL));
         assert_eq!(ok["caller"]["app"], json!(poster));
         assert_eq!(ok["caller"]["function"], "go");
         assert_eq!(ok["caller"]["invocationId"], json!(rows[0].id.to_string()));

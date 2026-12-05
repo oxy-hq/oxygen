@@ -7,7 +7,7 @@ type WithPorts<E> = WithState<E, crate::ports::SemanticPorts>;
 
 use axum::extract::{self, Path};
 use axum::http::StatusCode;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 
 pub async fn execute_sql(
     WithState(WorkspaceManagerReadOnly(workspace_manager), ports): WithPorts<

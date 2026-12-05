@@ -17,7 +17,7 @@ edition.workspace = true
 oxy-app-core = { workspace = true }  # the audit writer, the graph's pure half, org middlewares
 oxy-server-authz = { workspace = true }  # OrgAdmin / OrgMemberStrict role guards
 oxy-platform = { workspace = true }  # database client
-oxy-auth = { workspace = true }      # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }      # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }    # fleet_role::RouteRoleDecl
 entity = { workspace = true }
 

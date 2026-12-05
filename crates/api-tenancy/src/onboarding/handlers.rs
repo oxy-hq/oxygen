@@ -3,7 +3,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_git::github::{GitHubClient, workspace_token::github_token_for_namespace};
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use tracing::error;

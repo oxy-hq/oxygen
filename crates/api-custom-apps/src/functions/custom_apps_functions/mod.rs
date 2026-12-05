@@ -310,7 +310,7 @@ struct FunctionManifestEntry {
     /// `"oxygen": { … }` — the platform actions this function asks for, which
     /// it calls under `ctx.oxygen` (`"frontline": { "devices": "manage" }`,
     /// `"sourceUploads": { "pipelines": [...] }`). Asks, never grants: an org admin approves it
-    /// (`oxy_auth::token::app_access`), and the host refuses the op until
+    /// (`oxy_authn::token::app_access`), and the host refuses the op until
     /// then. Read by `oxy_custom_apps::platform_access`, the one reader the
     /// approval page also uses.
     #[serde(default)]
@@ -1278,7 +1278,7 @@ async fn invoke_function(
         &headers,
         org_slug,
         app_slug,
-        oxy_auth::token::SandboxAgent::Admit,
+        oxy_authn::token::SandboxAgent::Admit,
     )
     .await
     {

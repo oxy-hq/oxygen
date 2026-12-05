@@ -25,7 +25,7 @@ use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::queued_answer::{QueuedAnswer, close_if_undriven, queue_answer};
 use agentic_runtime::queued_run::{ChatAdmission, ChatStart, QueueChatError, started_on_the_queue};
 use agentic_runtime::requester::Requester;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 
 use crate::{
     sse,

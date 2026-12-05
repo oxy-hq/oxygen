@@ -73,7 +73,7 @@
 use axum::http::{Method, Request, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authz::CredentialContext;
 
 pub async fn app_publish_token_scope_middleware(
@@ -665,7 +665,7 @@ mod tests {
     }
 
     // ── The same allow-list, keyed by an `app_publish` grant ───────────────
-    use oxy_auth::token::{AppPublishGrant, StoredKind};
+    use oxy_authn::token::{AppPublishGrant, StoredKind};
 
     fn granted(kind: StoredKind, apps: &[&str]) -> CredentialContext {
         CredentialContext::from(oxy_authz::CredentialFields {

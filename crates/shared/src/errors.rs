@@ -303,7 +303,7 @@ impl From<std::io::Error> for OxyError {
 /// carrying an exception alone.
 ///
 /// `/external/api` has always avoided this: its refusal answers through
-/// `oxy_auth::middleware::unauthorized`, which never comes through here, so a
+/// `oxy_authn::middleware::unauthorized`, which never comes through here, so a
 /// `CORS: *` surface cannot be used to fill the quota. `/api` is the same
 /// refusal on a surface with less traffic, and had no reason to be louder.
 ///

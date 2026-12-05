@@ -1,5 +1,5 @@
 //! A browser session for a personal access token, over HTTP (the ticket and
-//! the session live in `oxy_auth::token::browser_session`; read that first).
+//! the session live in `oxy_authn::token::browser_session`; read that first).
 //!
 //! An agent holding a token cannot get through Google or a magic-link inbox,
 //! so on a deployment it had no way to a signed-in browser. Two routes, on
@@ -35,8 +35,8 @@ use entity::prelude::{ApiTokens, Users};
 use entity::users::UserStatus;
 use entity::{api_tokens, users};
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
-use oxy_auth::token::browser_session::{self, SESSION_TTL_SECS, Session};
-use oxy_auth::token::{StoredKind, authenticate_browser_session, presents_api_token};
+use oxy_authn::token::browser_session::{self, SESSION_TTL_SECS, Session};
+use oxy_authn::token::{StoredKind, authenticate_browser_session, presents_api_token};
 use oxy_authz::CredentialContext;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
@@ -197,8 +197,10 @@ async fn record_opened(
     session: &Session,
     headers: &HeaderMap,
 ) -> Result<(), TokenError> {
-    let mut actor =
-        RequestActor::for_user(oxy_auth::authenticated_user_from_row(user.clone()), headers);
+    let mut actor = RequestActor::for_user(
+        oxy_authn::authenticated_user_from_row(user.clone()),
+        headers,
+    );
     actor.user = actor.user.with_credential(Some(credential.clone()));
     actor.credential = Some(credential.clone());
     Event {

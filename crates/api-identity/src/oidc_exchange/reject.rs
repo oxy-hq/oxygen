@@ -18,7 +18,7 @@ use axum::Json;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use oxy_app_core::audit::{self, ActorType, AuditContext, AuditEntry};
-use oxy_auth::github_oidc::ClaimReject;
+use oxy_authn::github_oidc::ClaimReject;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 

@@ -16,7 +16,7 @@ use axum::Json;
 use axum::http::HeaderMap;
 use entity::{organizations, users, workspaces};
 use oxy_api_tenancy::admin::orgs::{AdminCreateOrgBody, create_org};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,

@@ -24,7 +24,7 @@ use serde::Serialize;
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 
 use oxy_oltp::confinement_audit::{AuditError, ConfinementAudit, audit_org};

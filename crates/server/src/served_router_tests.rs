@@ -914,14 +914,14 @@ async fn the_external_tree_mounts_the_world_model_app() {
         .await
         .expect("connect");
     let guest = entity::users::Entity::find()
-        .filter(entity::users::Column::Email.eq(oxy_auth::user::LOCAL_GUEST_EMAIL))
+        .filter(entity::users::Column::Email.eq(oxy_authn::user::LOCAL_GUEST_EMAIL))
         .one(&db)
         .await
         .expect("query the guest")
         .expect("the guest user exists after a guest request");
-    let key = oxy_auth::token::personal::create(
+    let key = oxy_authn::token::personal::create(
         &db,
-        oxy_auth::token::personal::NewToken {
+        oxy_authn::token::personal::NewToken {
             user_id: guest.id,
             name: "served-router".into(),
             all_access: true,
@@ -929,7 +929,7 @@ async fn the_external_tree_mounts_the_world_model_app() {
             partner: true,
             grants: Vec::new(),
             expires_at: None,
-            source: oxy_auth::token::credential::source::UI,
+            source: oxy_authn::token::credential::source::UI,
         },
     )
     .await
@@ -1171,7 +1171,7 @@ async fn the_data_plane_query_refuses_an_anonymous_caller_before_its_body() {
     if db_unavailable() {
         return;
     }
-    oxy_auth::built_in::set_auth_configured(true);
+    oxy_authn::built_in::set_auth_configured(true);
     let router = served(ServeMode::Local).await;
     for body in [r#"{"sql":"SELECT 1"}"#, "{}"] {
         let request = Request::builder()
@@ -1794,7 +1794,7 @@ async fn the_route_catalog_refuses_an_anonymous_caller_and_the_probes_do_not() {
     if db_unavailable() {
         return;
     }
-    oxy_auth::built_in::set_auth_configured(true);
+    oxy_authn::built_in::set_auth_configured(true);
     for (mode, catalog) in [
         (ServeMode::Cloud, StatusCode::UNAUTHORIZED),
         (ServeMode::Local, StatusCode::OK),
@@ -2234,14 +2234,14 @@ async fn the_external_tree_mounts_the_semantic_surface() {
         .await
         .expect("connect");
     let guest = entity::users::Entity::find()
-        .filter(entity::users::Column::Email.eq(oxy_auth::user::LOCAL_GUEST_EMAIL))
+        .filter(entity::users::Column::Email.eq(oxy_authn::user::LOCAL_GUEST_EMAIL))
         .one(&db)
         .await
         .expect("query the guest")
         .expect("the guest user exists after a guest request");
-    let key = oxy_auth::token::personal::create(
+    let key = oxy_authn::token::personal::create(
         &db,
-        oxy_auth::token::personal::NewToken {
+        oxy_authn::token::personal::NewToken {
             user_id: guest.id,
             name: "served-router-semantic".into(),
             all_access: true,
@@ -2249,7 +2249,7 @@ async fn the_external_tree_mounts_the_semantic_surface() {
             partner: true,
             grants: Vec::new(),
             expires_at: None,
-            source: oxy_auth::token::credential::source::UI,
+            source: oxy_authn::token::credential::source::UI,
         },
     )
     .await
@@ -2391,7 +2391,7 @@ async fn the_admin_seam_mounts_the_first_split_sections_behind_the_staff_layers(
     }
 
     // Staff: mounted, and a real read answers.
-    let _owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
+    let _owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
     assert_eq!(
         status(&router, &Method::GET, control).await,
         StatusCode::NOT_FOUND
@@ -2448,7 +2448,7 @@ async fn the_admin_seam_mounts_the_first_split_sections_behind_the_staff_layers(
     let session = entity::admin_assume_sessions::ActiveModel {
         id: ActiveValue::Set(uuid::Uuid::new_v4()),
         actor_user_id: ActiveValue::Set(user_id),
-        actor_email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+        actor_email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
         org_id: ActiveValue::Set(acting_org),
         reason: ActiveValue::Set("served-router admin split".into()),
         started_at: ActiveValue::Set(now.into()),
@@ -2630,7 +2630,7 @@ async fn the_admin_seam_mounts_the_second_split_sections_behind_the_staff_layers
 
     refused_everywhere("non-staff").await;
 
-    let owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
+    let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
     assert_eq!(
         status(&router, &Method::GET, control).await,
         StatusCode::NOT_FOUND
@@ -2674,7 +2674,7 @@ async fn the_admin_seam_mounts_the_second_split_sections_behind_the_staff_layers
     let session = entity::admin_assume_sessions::ActiveModel {
         id: ActiveValue::Set(uuid::Uuid::new_v4()),
         actor_user_id: ActiveValue::Set(user_id),
-        actor_email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+        actor_email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
         org_id: ActiveValue::Set(acting.id),
         reason: ActiveValue::Set("served-router admin split 2".into()),
         started_at: ActiveValue::Set(now.into()),
@@ -2954,7 +2954,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
 
     refused_everywhere("non-staff", routes.clone()).await;
 
-    let owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
+    let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
     for ((method, path), (_, _, expected)) in routes.iter().zip(ADMIN_SPLIT_PR4_ROUTES) {
         let got = admin_split_call(&router, &Method::TRACE, path).await;
         assert_eq!(
@@ -2996,7 +2996,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
     let session = entity::admin_assume_sessions::ActiveModel {
         id: ActiveValue::Set(uuid::Uuid::new_v4()),
         actor_user_id: ActiveValue::Set(user_id),
-        actor_email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+        actor_email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
         org_id: ActiveValue::Set(acting.id),
         reason: ActiveValue::Set("served-router admin split 4".into()),
         started_at: ActiveValue::Set(now.into()),
@@ -3111,7 +3111,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
     for role in ["app_operator", "global_admin"] {
         let grant = entity::app_admins::ActiveModel {
             id: ActiveValue::Set(uuid::Uuid::new_v4()),
-            email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+            email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
             granted_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now.into()),
             role: ActiveValue::Set(role.into()),
@@ -3360,7 +3360,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
 
     refused_everywhere("non-staff", routes.clone()).await;
 
-    let owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
+    let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
     for ((method, path, body), (_, _, _, expected)) in routes.iter().zip(ADMIN_SPLIT_PR5_ROUTES) {
         let got = admin_split_send(&router, &Method::TRACE, path, None).await;
         assert_eq!(
@@ -3408,7 +3408,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
     let session = entity::admin_assume_sessions::ActiveModel {
         id: ActiveValue::Set(uuid::Uuid::new_v4()),
         actor_user_id: ActiveValue::Set(user_id),
-        actor_email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+        actor_email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
         org_id: ActiveValue::Set(acting.id),
         reason: ActiveValue::Set("served-router admin split 5".into()),
         started_at: ActiveValue::Set(now.into()),
@@ -3544,7 +3544,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
     for role in ["app_operator", "global_admin"] {
         let grant = entity::app_admins::ActiveModel {
             id: ActiveValue::Set(uuid::Uuid::new_v4()),
-            email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+            email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
             granted_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now.into()),
             role: ActiveValue::Set(role.into()),
@@ -3966,7 +3966,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
     );
     admin_nest_sweep(&router, 0, (&x, &y, &z)).await;
 
-    let owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
+    let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
     admin_nest_sweep(&router, 1, (&x, &y, &z)).await;
 
     let db = oxy_platform::db::establish_connection()
@@ -3997,7 +3997,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
     let session = entity::admin_assume_sessions::ActiveModel {
         id: ActiveValue::Set(uuid::Uuid::new_v4()),
         actor_user_id: ActiveValue::Set(user_id),
-        actor_email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+        actor_email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
         org_id: ActiveValue::Set(acting.id),
         reason: ActiveValue::Set("served-router admin split 6".into()),
         started_at: ActiveValue::Set(now.into()),
@@ -4144,7 +4144,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
     for (role, out_col, in_col) in [("app_operator", 4, 6), ("global_admin", 5, 7)] {
         let grant = entity::app_admins::ActiveModel {
             id: ActiveValue::Set(uuid::Uuid::new_v4()),
-            email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+            email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
             granted_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now.into()),
             role: ActiveValue::Set(role.into()),
@@ -4363,14 +4363,14 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
         .await
         .expect("database");
     entity::app_admins::Entity::delete_many()
-        .filter(entity::app_admins::Column::Email.eq(oxy_auth::user::LOCAL_GUEST_EMAIL))
+        .filter(entity::app_admins::Column::Email.eq(oxy_authn::user::LOCAL_GUEST_EMAIL))
         .exec(&db)
         .await
         .expect("clear a stale guest grant");
     oxy_server_authz::globals::invalidate_admin_cache();
 
     admin_audit_sweep(&router, "non-staff", &nobody, None).await;
-    let owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
+    let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
     admin_audit_sweep(&router, "owner", &nobody, Some(0)).await;
 
     let (got, me) = get_json(&router, "/user").await;
@@ -4398,7 +4398,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
     let session = entity::admin_assume_sessions::ActiveModel {
         id: ActiveValue::Set(uuid::Uuid::new_v4()),
         actor_user_id: ActiveValue::Set(user_id),
-        actor_email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+        actor_email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
         org_id: ActiveValue::Set(acting.id),
         reason: ActiveValue::Set("served-router admin audit".into()),
         started_at: ActiveValue::Set(now.into()),
@@ -4441,7 +4441,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
     for role in ["app_operator", "global_admin"] {
         let grant = entity::app_admins::ActiveModel {
             id: ActiveValue::Set(uuid::Uuid::new_v4()),
-            email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+            email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
             granted_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now.into()),
             role: ActiveValue::Set(role.into()),
@@ -4742,7 +4742,7 @@ async fn the_admin_seam_mounts_the_app_admins_section_behind_the_staff_layers() 
     let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
-    let guest = oxy_auth::user::LOCAL_GUEST_EMAIL;
+    let guest = oxy_authn::user::LOCAL_GUEST_EMAIL;
     entity::app_admins::Entity::delete_many()
         .filter(entity::app_admins::Column::Email.eq(guest))
         .exec(&db)
@@ -5051,14 +5051,14 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
         .await
         .expect("database");
     entity::app_admins::Entity::delete_many()
-        .filter(entity::app_admins::Column::Email.eq(oxy_auth::user::LOCAL_GUEST_EMAIL))
+        .filter(entity::app_admins::Column::Email.eq(oxy_authn::user::LOCAL_GUEST_EMAIL))
         .exec(&db)
         .await
         .expect("clear a stale guest grant");
     oxy_server_authz::globals::invalidate_admin_cache();
 
     usage_report_sweep(&router, "non-staff", false).await;
-    let owner = OwnerEnv::set(oxy_auth::user::LOCAL_GUEST_EMAIL);
+    let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
     usage_report_sweep(&router, "owner", true).await;
 
     let (got, me) = get_json(&router, "/user").await;
@@ -5086,7 +5086,7 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
     let session = entity::admin_assume_sessions::ActiveModel {
         id: ActiveValue::Set(uuid::Uuid::new_v4()),
         actor_user_id: ActiveValue::Set(user_id),
-        actor_email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+        actor_email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
         org_id: ActiveValue::Set(acting.id),
         reason: ActiveValue::Set("served-router usage report".into()),
         started_at: ActiveValue::Set(now.into()),
@@ -5125,7 +5125,7 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
     for role in ["app_operator", "global_admin"] {
         let grant = entity::app_admins::ActiveModel {
             id: ActiveValue::Set(uuid::Uuid::new_v4()),
-            email: ActiveValue::Set(oxy_auth::user::LOCAL_GUEST_EMAIL.into()),
+            email: ActiveValue::Set(oxy_authn::user::LOCAL_GUEST_EMAIL.into()),
             granted_by: ActiveValue::Set(None),
             created_at: ActiveValue::Set(now.into()),
             role: ActiveValue::Set(role.into()),
@@ -5312,7 +5312,7 @@ async fn the_api_seam_mounts_assume_role_outside_the_staff_console() {
     let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
-    let guest = oxy_auth::user::LOCAL_GUEST_EMAIL;
+    let guest = oxy_authn::user::LOCAL_GUEST_EMAIL;
     // A run that panicked mid-way leaves a grant behind, which would make the
     // guest staff below; these tests are serial (`serial-db`).
     entity::app_admins::Entity::delete_many()

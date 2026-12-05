@@ -69,7 +69,7 @@ pub struct BootConfig {
     pub internal_orgs: Vec<uuid::Uuid>,
     /// `OXY_SERVICE_TOKENS`: the platform services configured as code, as the
     /// deployment set it. Strict: `oxy-server` parses it
-    /// (`crates/server/src/boot_config.rs`, via `oxy_auth::token::service`)
+    /// (`crates/server/src/boot_config.rs`, via `oxy_authn::token::service`)
     /// beside `BootConfig::init`, and a value it cannot parse refuses the boot.
     pub service_tokens: Option<String>,
     /// `OXY_RUN_RETENTION_DAYS`: how long a finished run is kept.

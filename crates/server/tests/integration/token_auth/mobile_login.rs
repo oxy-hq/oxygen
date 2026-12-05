@@ -10,7 +10,7 @@
 use axum::http::StatusCode;
 use chrono::Duration;
 use entity::{org_frontline_members, users};
-use oxy_auth::token::cli_login::challenge_of;
+use oxy_authn::token::cli_login::challenge_of;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -253,7 +253,7 @@ async fn crew(fx: &Fixture) -> (Uuid, String) {
     .await
     .expect("enrol the worker");
     let jwt = oxy_app_core::session::create_auth_token_with_ttl(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,
@@ -295,10 +295,14 @@ async fn a_crew_members_code_from_before_the_refusal_is_not_honoured() {
     let fx = fixture().await;
     let (worker, _) = crew(&fx).await;
     // Minted straight into the store, as `authorize` did before it refused crew.
-    let code =
-        oxy_auth::token::mobile_login::authorize(&fx.db, worker, &challenge_of(VERIFIER), REDIRECT)
-            .await
-            .expect("store a code");
+    let code = oxy_authn::token::mobile_login::authorize(
+        &fx.db,
+        worker,
+        &challenge_of(VERIFIER),
+        REDIRECT,
+    )
+    .await
+    .expect("store a code");
     assert_invalid_code(
         exchange(&code, VERIFIER, REDIRECT).await,
         "a crew member's code",

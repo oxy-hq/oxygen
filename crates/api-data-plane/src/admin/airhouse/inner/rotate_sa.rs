@@ -17,7 +17,7 @@
 
 use axum::extract::{Json, Path};
 use axum::http::StatusCode;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use serde::Serialize;
 use tracing::{info, instrument};

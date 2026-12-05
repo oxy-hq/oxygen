@@ -155,7 +155,7 @@ async fn health_for(
         headers,
         org_slug,
         app_slug,
-        oxy_auth::token::SandboxAgent::Refuse,
+        oxy_authn::token::SandboxAgent::Refuse,
     )
     .await
     {

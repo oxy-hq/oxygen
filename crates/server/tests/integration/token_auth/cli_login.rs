@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use entity::org_members::OrgRole;
 use entity::{cli_auth_codes, org_token_policies};
-use oxy_auth::token::cli_login::challenge_of;
+use oxy_authn::token::cli_login::challenge_of;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use serde_json::{Value, json};
@@ -94,7 +94,7 @@ async fn a_login_lasts_no_longer_than_the_tightest_cap_of_its_owners_orgs() {
         .parse()
         .expect("a uuid");
     let row = super::pat_row(&fx.db, id).await;
-    let inert_in = oxy_auth::token::policy_store::blocks(&fx.db, &row, &[])
+    let inert_in = oxy_authn::token::policy_store::blocks(&fx.db, &row, &[])
         .await
         .expect("the policy read");
     assert!(

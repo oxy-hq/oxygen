@@ -1,7 +1,7 @@
 //! The request marker: the credential an authenticated request carries.
 //!
-//! Moved here from `oxy_auth::token::credential` (Q1 P5). Admitting a stored
-//! token row into one stays in `oxy-auth` (`token::admission`), with the row
+//! Moved here from `oxy_authn::token::credential` (Q1 P5). Admitting a stored
+//! token row into one stays in `oxy-authn` (`token::admission`), with the row
 //! helpers (`AccountLink::of`, `row_is_legacy`) and the presented-format
 //! mapping (`presented_as`, `expected_for`), which need `TokenFormat`.
 
@@ -45,7 +45,7 @@ pub struct CredentialContext {
     pub app_sandbox: Vec<AppSandboxGrant>,
     /// Orgs this token reaches nothing in: ones that ended its reach (a
     /// revoked org-wide grant), and — added by the store after admission —
-    /// ones whose token policy it violates (`oxy_auth::token::policy`).
+    /// ones whose token policy it violates (`oxy_authn::token::policy`).
     pub blocked_orgs: Vec<Uuid>,
     /// Set for a token that acts as a service account (`service_account` or
     /// `ci`): the account's standing, read from its row when the request
@@ -61,7 +61,7 @@ pub struct CredentialContext {
     /// Set for a configured **service** ([`StoredKind::Service`], `oxysvc_`):
     /// the platform standing its entry holds, copied from the process's
     /// service registry once, when the request authenticated
-    /// (`oxy_auth::token::service::ServiceToken::credential`). `None` for every
+    /// (`oxy_authn::token::service::ServiceToken::credential`). `None` for every
     /// other kind. It rides here so the caller projection ([`crate::caller_parts`])
     /// reads no process global.
     ///
@@ -103,7 +103,7 @@ pub struct CredentialFields {
     pub app_sandbox: Vec<AppSandboxGrant>,
     /// Orgs this token reaches nothing in: ones that ended its reach (a
     /// revoked org-wide grant), and — added by the store after admission —
-    /// ones whose token policy it violates (`oxy_auth::token::policy`).
+    /// ones whose token policy it violates (`oxy_authn::token::policy`).
     pub blocked_orgs: Vec<Uuid>,
     /// Set for a token that acts as a service account (`service_account` or
     /// `ci`): the account's standing, read from its row when the request
@@ -160,7 +160,7 @@ impl From<CredentialFields> for CredentialContext {
 
 impl CredentialContext {
     /// A configured service's platform standing: `Some` only on the
-    /// credential `oxy_auth::token::service::ServiceToken::credential` built.
+    /// credential `oxy_authn::token::service::ServiceToken::credential` built.
     pub fn service_standing(&self) -> Option<PlatformStanding> {
         self.service_standing.clone()
     }
@@ -171,7 +171,7 @@ impl CredentialContext {
     /// caller projection hands authorization as a configured service's
     /// platform standing, so a credential given an invented one holds whatever
     /// it claims. It is public only because its one honest caller, the
-    /// service-token path (`oxy_auth::token::service`), is another crate; it
+    /// service-token path (`oxy_authn::token::service`), is another crate; it
     /// was crate-visible while this type lived there (Q1 P4a), and the move to
     /// the kernel (Q1 P5) traded that compile-time seal for a guard:
     /// `caller_has_pinned_constructors` in `crates/guards` pins the set of files
@@ -263,7 +263,7 @@ impl CredentialContext {
     }
 
     /// Whether the credential is a configured service (`oxysvc_`,
-    /// `oxy_auth::token::service`): no stored row, so nothing to count usage against.
+    /// `oxy_authn::token::service`): no stored row, so nothing to count usage against.
     pub fn is_service(&self) -> bool {
         self.kind == StoredKind::Service
     }

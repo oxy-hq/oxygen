@@ -32,7 +32,7 @@ use oxy_api_custom_apps::custom_apps_functions::host::{
 use oxy_api_custom_apps::custom_apps_functions::runtime::{EventCause, FunctionHost};
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::catalog::EventCatalog;
 use oxy_custom_apps::events::marks;
 use oxy_custom_apps::events::{event_id, jsonb_text_len, qualified_type};

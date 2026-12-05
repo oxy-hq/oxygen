@@ -27,8 +27,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use oxy_auth::github_oidc::jti;
-use oxy_auth::token::ci;
+use oxy_authn::github_oidc::jti;
+use oxy_authn::token::ci;
 use sea_orm::DatabaseConnection;
 
 use crate::user_tokens::hygiene::{self, NoticeReport};

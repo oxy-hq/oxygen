@@ -1,16 +1,16 @@
 //! The browser session cookie: its name and the one parser of it.
 //!
-//! Moved down from `oxy-auth` (`constants::SESSION_COOKIE_NAME`,
+//! Moved down from `oxy-authn` (`constants::SESSION_COOKIE_NAME`,
 //! `built_in::extract_session_cookie`, which re-export it) so the custom-app
 //! and org host dispatch can tell a signed-in browser without depending on
-//! `oxy-auth` (internal-docs/crate-tiers.md, D5). It reads a header and
-//! nothing else: whether the token is valid is still `oxy-auth`'s question.
+//! `oxy-authn` (internal-docs/crate-tiers.md, D5). It reads a header and
+//! nothing else: whether the token is valid is still `oxy-authn`'s question.
 //!
 //! That question is asked through [`SessionAuthn`], the driven port the
 //! session JWT is signed and verified through, with its payload [`Claims`]
-//! (Q1 P3): a kernel port with one shape, so `oxy-auth` (T1) implements it
-//! directly (`oxy_auth::session_authn::SessionKeyAuthn`) and `oxy-app-core`
-//! (T2) mints and reads sessions without naming `oxy-auth`'s session key.
+//! (Q1 P3): a kernel port with one shape, so `oxy-authn` (T1) implements it
+//! directly (`oxy_authn::session_authn::SessionKeyAuthn`) and `oxy-app-core`
+//! (T2) mints and reads sessions without naming `oxy-authn`'s session key.
 
 use ::http::HeaderMap;
 use async_trait::async_trait;

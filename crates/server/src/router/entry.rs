@@ -24,7 +24,7 @@ use agentic_http::{AgenticState, cleanup_stale_runs};
 
 use crate::agentic_surface::AgenticSurface;
 use crate::driver_seams::DriverRouters;
-use oxy_auth::middleware::internal_auth_middleware;
+use oxy_authn::middleware::internal_auth_middleware;
 use oxy_shared::errors::OxyError;
 use tokio_util::sync::CancellationToken;
 

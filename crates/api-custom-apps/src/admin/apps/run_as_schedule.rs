@@ -19,7 +19,7 @@
 
 use axum::http::StatusCode;
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use uuid::Uuid;
 
 use super::dto::RunFunctionJobResponse;

@@ -43,7 +43,7 @@ async fn a_per_app_admin_is_an_app_admin_only_at_an_admin_ceiling() {
     let app = published_app(&fx.db, fx.org_id, ws).await;
     make_app_admin(&fx.db, app.id, fx.user.id).await;
 
-    let session = Caller::from_user(&oxy_auth::authenticated_user_from_row(fx.user.clone()));
+    let session = Caller::from_user(&oxy_authn::authenticated_user_from_row(fx.user.clone()));
     assert_eq!(
         resolve_app_role(&fx.db, &session, &app).await.unwrap(),
         Some("admin"),

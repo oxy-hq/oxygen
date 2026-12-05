@@ -16,7 +16,7 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use entity::{apps, audit_events};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_custom_apps::write_record::ACTION_STAGING_HELD;
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, DbBackend, DbErr, EntityTrait, Statement};

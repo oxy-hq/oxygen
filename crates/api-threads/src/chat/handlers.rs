@@ -9,7 +9,7 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use chrono::{DateTime, FixedOffset};
 use entity::{chat_channel_members, chat_channels, chat_messages, users};
 use futures::stream::Stream;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
 use sea_orm::TransactionTrait;

@@ -313,7 +313,7 @@ async fn the_directory_names_whoever_can_reach_this_app() {
 
     // Suspension removes them here as well as from the login and the kiosk —
     // one column, and every surface that reads it agrees.
-    oxy_auth::frontline::set_worker_standing(&db, fx.org, crew, false)
+    oxy_authn::frontline::set_worker_standing(&db, fx.org, crew, false)
         .await
         .expect("suspend");
     assert!(
@@ -571,7 +571,7 @@ async fn the_access_settings_accept_an_active_worker_and_nobody_else() {
     // there, and suspension deletes nothing. The existing row passes through;
     // it is inert while they are suspended (the loader reads active rows only)
     // and live again when they are reinstated.
-    oxy_auth::frontline::set_worker_standing(&db, fx.org, crew, false)
+    oxy_authn::frontline::set_worker_standing(&db, fx.org, crew, false)
         .await
         .expect("suspend");
     write_access(&db, &app, actor, &req(crew))

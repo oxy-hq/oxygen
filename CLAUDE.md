@@ -44,7 +44,7 @@ crates/
   config/                   # (oxy-config) The config language: config.yml model, parsing,
                             #   validation, LLM config schema, and the workspace ports
                             #   (workspace_source, which oxy implements). T0, names no internal crate
-  auth/                     # (oxy-auth) Authentication — who you are
+  auth/                     # (oxy-authn) Authentication — who you are
   authz/                    # (oxy-authz) Authorization — what you may do. THE authority model
   entity/  migration/       # Sea-ORM entities / migrations
   semantic/                 # (oxy-semantic) Semantic query layer (airlayer)
@@ -261,7 +261,7 @@ and CI fails if it grows. Where the code is right and the rule is not, say so at
 
 Every authorization decision goes through **`oxy-authz`** (`crates/authz`) — one exhaustive
 `match` in `allows()` that states every authority ring. Note the neighbouring crate
-`oxy-auth` is *authentication*; they are not interchangeable. Full guide:
+`oxy-authn` is *authentication*; they are not interchangeable. Full guide:
 `crates/authz/CLAUDE.md`.
 
 - **Never decide access by hand.** No `matches!(role, Owner | Admin)` in a handler, no

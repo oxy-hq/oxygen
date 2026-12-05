@@ -18,9 +18,9 @@
 //! itself authorizes, because an admin of the app's own org put it there.
 
 use entity::api_token_grants;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::token::credential::source;
-use oxy_auth::token::personal::{self, GrantSpec, NewToken};
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::token::credential::source;
+use oxy_authn::token::personal::{self, GrantSpec, NewToken};
 use oxy_authz::RoleCeiling;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
@@ -39,7 +39,7 @@ async fn personal_publisher(
     ceiling: Option<RoleCeiling>,
     apps: &[Uuid],
 ) -> Publisher {
-    oxy_auth::built_in::set_auth_configured(true);
+    oxy_authn::built_in::set_auth_configured(true);
     let grants = ceiling
         .map(|ceiling| GrantSpec {
             org_id: t.org_id,
@@ -80,14 +80,14 @@ async fn personal_publisher(
         .await
         .expect("write the app_publish grant by hand");
     }
-    oxy_auth::token::cache::clear();
+    oxy_authn::token::cache::clear();
 
     let mut headers = axum::http::HeaderMap::new();
     let bearer = format!("Bearer {}", minted.secret);
     headers.insert("authorization", bearer.parse().unwrap());
-    let (_identity, credential) = oxy_auth::built_in::BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
-        oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+    let (_identity, credential) = oxy_authn::built_in::BuiltInAuthenticator::new(
+        oxy_authn::token::SandboxAgent::Refuse,
+        oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
     )
     .authenticate_with_credential(&headers)
     .await

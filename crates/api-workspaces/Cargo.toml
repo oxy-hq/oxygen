@@ -18,7 +18,7 @@ agentic-runtime = { workspace = true }  # cleanup_workspace_schedules (`schedule
 # below it (R1, 2026-11-23).
 oxy-app-core = { workspace = true }      # AppState, the audit writer and RequestActor
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
-oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The rename, role-override and lockdown doors (`enforce_for`), and the model.
 oxy-server-authz = { workspace = true }
 oxy-authz = { workspace = true }

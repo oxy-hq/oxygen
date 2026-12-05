@@ -23,7 +23,7 @@ oxy-server-authz = { workspace = true } # partner_authz, partner_allows, assume_
 oxy-compile = { workspace = true } # CompileHost: the import's first compile (GitHub import)
 oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access checks)
 oxy-platform = { workspace = true }     # database client, the secret stores
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 oxy-git = { workspace = true }

@@ -1,5 +1,5 @@
 //! The login response of a **token session** — the browser session a personal
-//! access token opens with a ticket (`oxy_auth::token::browser_session`; the
+//! access token opens with a ticket (`oxy_authn::token::browser_session`; the
 //! routes are `oxy-api-identity`'s `user_tokens::browser_session`).
 //!
 //! It answers in the shape every login does, so the web app stores it the way
@@ -12,14 +12,14 @@
 //!   or a narrow, twelve-hour credential would trade up to its owner's login.
 //!
 //! Up from `oxy-app-core`'s `session::token_session` in Q1 P3: this crate is
-//! its one consumer, and it authenticates through `oxy-auth`'s token
+//! its one consumer, and it authenticates through `oxy-authn`'s token
 //! mechanics, which a surface (T3) may name and app-core (T2) may not.
 
 use axum::Json;
 use axum::http::{HeaderMap, StatusCode, header::SET_COOKIE};
 use entity::prelude::Users;
 use entity::users::{self, UserStatus};
-use oxy_auth::ports::{AuthDb, AuthPlatform};
+use oxy_authn::ports::{AuthDb, AuthPlatform};
 use oxy_authz::CredentialContext;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
@@ -93,7 +93,7 @@ pub(crate) async fn hydrate(
     jwt: String,
     caller_of: CallerOf,
 ) -> Result<(HeaderMap, Json<AuthResponse>), StatusCode> {
-    let (_, credential) = oxy_auth::token::authenticate_browser_session(platform, &jwt)
+    let (_, credential) = oxy_authn::token::authenticate_browser_session(platform, &jwt)
         .await
         .map_err(|e| {
             tracing::debug!("session hydrate: token session rejected: {e}");

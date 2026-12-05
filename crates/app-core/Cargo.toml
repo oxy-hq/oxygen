@@ -51,7 +51,7 @@ lettre = { workspace = true }
 base64 = { workspace = true, features = ["std"] }
 
 # (`session`'s JWT left with Q1 P3: it is signed and verified through the
-# kernel port `oxy_shared::session_cookie::SessionAuthn`, which oxy-auth implements.)
+# kernel port `oxy_shared::session_cookie::SessionAuthn`, which oxy-authn implements.)
 
 async-trait = { workspace = true }
 axum = { workspace = true }
@@ -82,10 +82,10 @@ tower = { workspace = true, features = ["util"] }
 # an emulator, so the attachment wire format is asserted against the real SDK serializer.
 aws-smithy-http-client = { workspace = true, features = ["test-util"] }
 aws-credential-types = { workspace = true, features = ["test-util"] }
-# `agent_body_tests` mints real token plaintexts (`oxy_auth::token::generate_*`).
+# `agent_body_tests` mints real token plaintexts (`oxy_authn::token::generate_*`).
 # Tests only since Q1 P5: shipped code names the user and credential types from
-# `oxy-authz`, and the domain backlog's last line (`oxy-app-core -> oxy-auth`) went.
-oxy-auth = { workspace = true }
+# `oxy-authz`, and the domain backlog's last line (`oxy-app-core -> oxy-authn`) went.
+oxy-authn = { workspace = true }
 
 [lints]
 workspace = true

@@ -19,10 +19,10 @@ use entity::{
     service_accounts, users,
 };
 use oxy_app_core::audit::{AuditEntry, RequestActor};
-use oxy_auth::token::account_access::AccountRole;
-use oxy_auth::token::service_account;
-use oxy_auth::token::trust_policy::{self, NewPolicy};
-use oxy_auth::token::trust_policy_access::{
+use oxy_authn::token::account_access::AccountRole;
+use oxy_authn::token::service_account;
+use oxy_authn::token::trust_policy::{self, NewPolicy};
+use oxy_authn::token::trust_policy_access::{
     CreatePolicyBody, PatchPolicyBody, PolicyGrant, PolicyWant, RepoIds,
 };
 use sea_orm::{
@@ -275,7 +275,7 @@ fn entry(
 
 pub(super) fn invalidate(tokens: &[api_tokens::Model]) {
     for token in tokens {
-        oxy_auth::token::cache::invalidate_token(token.id);
+        oxy_authn::token::cache::invalidate_token(token.id);
     }
 }
 
@@ -366,7 +366,7 @@ pub(crate) async fn write(
     // `app`'s alone), as a minted token would (`account_tokens::mint`).
     // Checked here, which both the settings page and `oxyc init-ci`'s
     // approval write through.
-    if oxy_auth::token::app_access::app_of_account(db, account.user_id)
+    if oxy_authn::token::app_access::app_of_account(db, account.user_id)
         .await?
         .is_some()
     {

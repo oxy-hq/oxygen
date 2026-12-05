@@ -21,7 +21,7 @@ use oxy_shared::session_cookie::{SessionAuthn, extract_session_cookie};
 /// app attaches its stored bearer token to every call, and the question this
 /// answers is whether the *cookie* still backs that token. The token is
 /// verified through `session`, the session key's port ([`SessionAuthn`]); the
-/// key cases (forged, expired, other purpose) are `oxy-auth`'s `session_authn` tests.
+/// key cases (forged, expired, other purpose) are `oxy-authn`'s `session_authn` tests.
 pub async fn session_cookie_user_id(
     session: &dyn SessionAuthn,
     headers: &HeaderMap,

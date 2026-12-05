@@ -13,8 +13,8 @@
 use axum::http::StatusCode;
 use chrono::{Duration, Utc};
 use entity::{api_tokens, app_publish_tokens, app_publishers, oidc_used_jti};
-use oxy_auth::github_oidc::jti;
-use oxy_auth::token::ci;
+use oxy_authn::github_oidc::jti;
+use oxy_authn::token::ci;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
     QueryFilter,

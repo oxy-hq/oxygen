@@ -108,7 +108,7 @@ fn every_stored_user_status_converts_identically() {
     let all: Vec<entity::users::UserStatus> = entity::users::UserStatus::iter().collect();
     assert_eq!(all.len(), 2);
     for status in all {
-        // The conversion `oxy_auth::gate_authn` writes, restated: the contract's
+        // The conversion `oxy_authn::gate_authn` writes, restated: the contract's
         // variant of the same name.
         let converted = match status {
             entity::users::UserStatus::Active => oxy_authz::UserStatus::Active,

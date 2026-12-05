@@ -34,9 +34,9 @@ use oxy_api_custom_apps_build_checks::runner::handlers as runner;
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::middleware::{AuthState, auth_middleware};
-use oxy_auth::token::service::{self, ServiceToken};
-use oxy_auth::token::{SandboxAgent, hash_token};
+use oxy_authn::middleware::{AuthState, auth_middleware};
+use oxy_authn::token::service::{self, ServiceToken};
+use oxy_authn::token::{SandboxAgent, hash_token};
 use oxy_authz::AuthenticatedUser;
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};
@@ -65,7 +65,7 @@ pub(crate) async fn with_checker(t: &Tenant) -> &'static ServiceToken {
     service::install(vec![checker]).expect("install the service");
     // Credentials decide the request, as on every deployment: a zero-config
     // test process would run every request as its guest instead.
-    oxy_auth::built_in::set_auth_configured(true);
+    oxy_authn::built_in::set_auth_configured(true);
     service::ensure_principals(&t.db)
         .await
         .expect("create the principal");
@@ -344,7 +344,7 @@ async fn a_workspace_locked_against_oxy_is_locked_against_the_checkers_way_in() 
         ServiceToken::new("ops", "global_admin", &hex(GLOBAL_ADMIN_TOKEN)).expect("an admin"),
     ])
     .expect("install the services");
-    oxy_auth::built_in::set_auth_configured(true);
+    oxy_authn::built_in::set_auth_configured(true);
     service::ensure_principals(&t.db)
         .await
         .expect("create the principals");
@@ -585,7 +585,7 @@ async fn assert_the_extractor_refuses_the_token(checks: &str, bearer: &str) {
         .layer(middleware::from_fn_with_state(
             AuthState::built_in(
                 SandboxAgent::Admit,
-                oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+                oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
             ),
             auth_middleware,
         ));

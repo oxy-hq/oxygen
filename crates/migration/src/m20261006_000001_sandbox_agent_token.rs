@@ -28,7 +28,7 @@
 //! - `cli_auth_codes.mint` — what a PKCE code was authorized to mint when it is
 //!   not an `oxyc login`: the kind, the app ids, the lifetime and the name.
 //!   NULL for a login code. Such a code is stored under a different hash than a
-//!   login code's (`oxy_auth::token::cli_login`), so a binary one release back,
+//!   login code's (`oxy_authn::token::cli_login`), so a binary one release back,
 //!   which would mint an all-access login token for any code it can find, finds
 //!   nothing.
 

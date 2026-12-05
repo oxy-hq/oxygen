@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 use entity::{api_token_grants, api_tokens};
-use oxy_auth::token::StoredKind;
+use oxy_authn::token::StoredKind;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -16,8 +16,8 @@ use uuid::Uuid;
 pub(crate) const KIND_LEGACY: &str = "legacy_key";
 
 /// Whether the row mirrors an `api_keys` row, and the key id behind it
-/// (`oxy_auth::token::credential`, where the lifecycle audit reads them too).
-pub(crate) use oxy_auth::token::credential::{legacy_key_id, row_is_legacy as is_legacy};
+/// (`oxy_authn::token::credential`, where the lifecycle audit reads them too).
+pub(crate) use oxy_authn::token::credential::{legacy_key_id, row_is_legacy as is_legacy};
 
 /// Whether the row acts as a service account: an account's own `oxy_sat_`
 /// token, or an `oxy_ci_` token a trust policy minted for it.

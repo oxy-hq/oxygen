@@ -16,7 +16,7 @@
 use crate::publishing::publish;
 use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, PublishResult};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use serde_json::{Value, json};
 
 use crate::common::demo_workspace_id;

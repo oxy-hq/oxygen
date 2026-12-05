@@ -89,9 +89,9 @@ pub(super) async fn verify_oauth_state(state: &str) -> Result<(), StatusCode> {
     let validation = Validation::default();
     // Its own key, not the session's: a `state` can never be presented as a
     // session, and a session never as a `state`.
-    let key = oxy_auth::session_key::decoding_key(
+    let key = oxy_authn::session_key::decoding_key(
         &crate::auth_platform(),
-        oxy_auth::session_key::Purpose::OAuthState,
+        oxy_authn::session_key::Purpose::OAuthState,
     )
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;

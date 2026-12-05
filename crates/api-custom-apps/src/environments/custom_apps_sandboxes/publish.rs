@@ -52,7 +52,7 @@ impl PublishCredential {
     /// token the user authenticated with.
     pub fn of(
         user: &oxy_authz::AuthenticatedUser,
-        marker: Option<&oxy_auth::types::AppPublishTokenAuth>,
+        marker: Option<&oxy_authn::types::AppPublishTokenAuth>,
     ) -> Self {
         let agent = user
             .credential

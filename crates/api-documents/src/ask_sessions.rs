@@ -27,7 +27,7 @@ use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use entity::{document_ask_sessions, document_ask_turns};
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait,

@@ -9,9 +9,9 @@ use axum::http::HeaderMap;
 use entity::{apps, organizations};
 use oxy_app_core::audit::RequestActor;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::token::SandboxAgent;
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::BuiltInAuthenticator;
+use oxy_authn::token::SandboxAgent;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::{Action, Resource};
 use oxy_custom_apps::authenticate::require_app_admin;
@@ -159,7 +159,7 @@ async fn authenticate(headers: &HeaderMap) -> Result<AuthenticatedUser, ApiError
             .await
             .map_err(|e| ApiError::Unauthenticated(e.to_string()))?;
     // The gate's 60 s user cache, read through the same authenticator.
-    let authn = oxy_auth::gate_authn::PlatformAuthenticator::new(crate::auth_platform());
+    let authn = oxy_authn::gate_authn::PlatformAuthenticator::new(crate::auth_platform());
     let row = oxy_custom_apps::gate::gate_user(&authn, &identity)
         .await
         .map_err(|e| match e {

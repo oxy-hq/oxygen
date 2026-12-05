@@ -140,8 +140,8 @@ fn holds_oxy_credential(value: &str) -> bool {
     value
         .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')))
         .any(|piece| {
-            oxy_auth::token::parse_format(piece).is_some()
-                || oxy_auth::token::format::is_removed_legacy_key(piece)
+            oxy_authn::token::parse_format(piece).is_some()
+                || oxy_authn::token::format::is_removed_legacy_key(piece)
                 || is_jwt(piece)
         })
 }
@@ -179,7 +179,7 @@ mod tests {
             "environment_not_found: this app has no environment dev-a"
         );
 
-        let secret = oxy_auth::token::generate_sandbox_agent().plaintext;
+        let secret = oxy_authn::token::generate_sandbox_agent().plaintext;
         let (status, text) = refuse_credential(&agent(), &secret).expect_err("refused");
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert!(text.starts_with("credential_shaped_value: "), "{text}");
@@ -206,7 +206,7 @@ mod tests {
     /// Anyone else stores what they send: the check is the token's alone.
     #[test]
     fn no_other_caller_is_refused_a_value() {
-        let secret = oxy_auth::token::generate_sandbox_agent().plaintext;
+        let secret = oxy_authn::token::generate_sandbox_agent().plaintext;
         assert_eq!(refuse_credential(&fixture::user(None), &secret), Ok(()));
         assert_eq!(refuse_credential(&agent(), "thirdparty_live_4eC39"), Ok(()));
     }
@@ -214,8 +214,8 @@ mod tests {
     /// §6.4's four shapes, bare and carried inside a larger value.
     #[test]
     fn every_oxy_credential_shape_is_recognised() {
-        let token = oxy_auth::token::generate_sandbox_agent().plaintext;
-        let personal = oxy_auth::token::generate_personal().plaintext;
+        let token = oxy_authn::token::generate_sandbox_agent().plaintext;
+        let personal = oxy_authn::token::generate_personal().plaintext;
         let legacy = format!("oxy_{}", "0123456789abcdef".repeat(2));
         let publish = format!("oxypublish_{}", "0123456789abcdef".repeat(4));
         let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl";

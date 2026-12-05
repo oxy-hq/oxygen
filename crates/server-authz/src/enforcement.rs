@@ -257,7 +257,7 @@ mod tests {
             credential: None,
         };
         let mut request = Extensions::new();
-        oxy_auth::attach_user(&mut request, user.clone(), None);
+        oxy_authn::attach_user(&mut request, user.clone(), None);
         let callers = [
             Caller::of(&user, None),
             Caller::from_user(&user),
@@ -412,7 +412,7 @@ mod tests {
         };
         let credential = oxy_authz::CredentialContext::from(oxy_authz::CredentialFields {
             token_id: Uuid::from_u128(9),
-            kind: oxy_auth::token::StoredKind::Personal,
+            kind: oxy_authn::token::StoredKind::Personal,
             principal_user_id: Uuid::from_u128(1),
             all_access: true,
             platform: true,

@@ -9,9 +9,9 @@ use axum::http::StatusCode;
 use entity::org_members::{self, OrgRole};
 use entity::users::{self, UserStatus};
 use entity::{org_invitations, service_accounts};
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::user::UserService;
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::BuiltInAuthenticator;
+use oxy_authn::user::UserService;
 use oxy_authz::Identity;
 use oxy_notifications::audience::app_audience;
 use oxy_server_authz::Caller;
@@ -33,7 +33,7 @@ use super::{Fixture, audit_rows, call, fixture, seed_org, seed_user, seed_worksp
 /// A browser session for `user`.
 pub(crate) async fn session_of(user: &users::Model) -> String {
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,
@@ -738,8 +738,8 @@ async fn caller_of(fx: &Fixture, secret: &str, sa_id: Uuid) -> Caller {
     let mut headers = axum::http::HeaderMap::new();
     headers.insert("authorization", format!("Bearer {secret}").parse().unwrap());
     let (identity, credential) = BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
-        oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        oxy_authn::token::SandboxAgent::Refuse,
+        oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
     )
     .authenticate_with_credential(&headers)
     .await
@@ -749,7 +749,7 @@ async fn caller_of(fx: &Fixture, secret: &str, sa_id: Uuid) -> Caller {
         identity.email, "",
         "an account's identity carries no address"
     );
-    let user = oxy_auth::authenticated_user_from_row(user_row(&fx.db, sa_id).await)
+    let user = oxy_authn::authenticated_user_from_row(user_row(&fx.db, sa_id).await)
         .with_credential(credential);
     Caller::from_user(&user)
 }

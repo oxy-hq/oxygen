@@ -6,8 +6,8 @@ use axum::http::{Request, StatusCode};
 use axum::routing::post;
 use axum::{Extension, Router, middleware};
 use oxy_api_custom_apps::custom_apps_publish::publish_handler;
-use oxy_auth::middleware::{AuthState, auth_middleware};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::middleware::{AuthState, auth_middleware};
+use oxy_authn::types::AppPublishTokenAuth;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -71,8 +71,8 @@ pub(crate) async fn publish(
     }
     let router = router.layer(middleware::from_fn_with_state(
         AuthState::built_in(
-            oxy_auth::token::SandboxAgent::Refuse,
-            oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+            oxy_authn::token::SandboxAgent::Refuse,
+            oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
         ),
         auth_middleware,
     ));

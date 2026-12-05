@@ -592,10 +592,10 @@ pub fn cli_owners() -> Vec<oxy_cli_shim::Owner<SurfaceSeams>> {
     owners
 }
 
-/// The auth port every `oxy-auth` entry point in this crate is handed: this
+/// The auth port every `oxy-authn` entry point in this crate is handed: this
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).
-pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
-    oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
+pub(crate) fn auth_platform() -> oxy_authn::ports::AuthPlatform {
+    oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
 }
 
 #[cfg(test)]

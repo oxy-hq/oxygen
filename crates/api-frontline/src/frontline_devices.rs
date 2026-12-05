@@ -30,7 +30,7 @@
 //! # Where things live
 //!
 //! Secrets are hashed with SHA-256 — they are 256 random bits, so the slow hash
-//! the PIN needs (`oxy_auth::frontline::hash_pin`) would buy nothing here and
+//! the PIN needs (`oxy_authn::frontline::hash_pin`) would buy nothing here and
 //! would put an Argon2 pass on every roster read. The pure functions
 //! (`create`, `bind_with_token`, `revoke`, `bound_device`) take a database and
 //! are what `tests/platform/frontline_devices.rs` drives; the handlers are thin.

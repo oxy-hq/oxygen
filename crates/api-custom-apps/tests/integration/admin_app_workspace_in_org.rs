@@ -18,7 +18,7 @@ use axum::http::StatusCode;
 use entity::{apps, organizations, users, workspaces};
 use oxy_api_custom_apps::admin::apps::handlers::{create_app, update_app};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use serde_json::json;

@@ -46,7 +46,7 @@ use uuid::Uuid;
 /// no start for any token.
 ///
 /// The staging grant is the token's own, read through [`TokenFacts`]
-/// (`oxy-auth`'s token store, domain CA5).
+/// (`oxy-authn`'s token store, domain CA5).
 ///
 /// [`TokenFacts`]: oxy_authz::TokenFacts
 pub async fn own_since(

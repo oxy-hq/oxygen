@@ -44,7 +44,7 @@ use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishResult};
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
 use oxy_api_custom_apps::serve as custom_apps_serve;
-use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::Identity;
 use oxy_server::dev::seed::fixture as seed;
 use sea_orm::{

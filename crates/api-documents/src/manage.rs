@@ -28,7 +28,7 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{documents, folders, locations, org_role_members};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use tracing::{instrument, warn};

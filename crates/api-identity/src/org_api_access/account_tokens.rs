@@ -3,7 +3,7 @@
 //!
 //! A service-account token is **always grant-bound**, inside the account's own
 //! org, at no more than the account's role (the body rules are
-//! `oxy_auth::token::account_access`; this adds the one check that needs the
+//! `oxy_authn::token::account_access`; this adds the one check that needs the
 //! database — a named workspace belongs to the org). Its events are written to
 //! that one org's chain.
 
@@ -13,12 +13,12 @@ use chrono::{DateTime, Utc};
 use entity::prelude::Workspaces;
 use entity::{api_tokens, service_accounts, workspaces};
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
-use oxy_auth::ExtendTo;
-use oxy_auth::token::StoredKind;
-use oxy_auth::token::account_access::{AccountRole, CreateAccountTokenBody};
-use oxy_auth::token::credential::source;
-use oxy_auth::token::personal::{self, GrantSpec};
-use oxy_auth::token::service_account::{self, NewAccountToken};
+use oxy_authn::ExtendTo;
+use oxy_authn::token::StoredKind;
+use oxy_authn::token::account_access::{AccountRole, CreateAccountTokenBody};
+use oxy_authn::token::credential::source;
+use oxy_authn::token::personal::{self, GrantSpec};
+use oxy_authn::token::service_account::{self, NewAccountToken};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
 };
@@ -50,7 +50,7 @@ async fn find<C: ConnectionTrait>(
 }
 
 fn invalidate(token_id: Uuid) {
-    oxy_auth::token::cache::invalidate_token(token_id);
+    oxy_authn::token::cache::invalidate_token(token_id);
 }
 
 /// The wire form of the account's tokens: owned by the account, by name.
@@ -237,7 +237,7 @@ pub(crate) async fn mint(
     // standing: the thing app access exists to remove. Checked here, which every
     // mint passes through (the settings page's `create` and `oxyc tokens create
     // --org-service-account`'s approval alike).
-    if oxy_auth::token::app_access::app_of_account(db, account.user_id)
+    if oxy_authn::token::app_access::app_of_account(db, account.user_id)
         .await?
         .is_some()
     {

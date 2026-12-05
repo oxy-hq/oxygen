@@ -27,7 +27,7 @@ use uuid::Uuid;
 use oxy_airlayer_compat::layer_source::LayerSource;
 use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile_cached};
 use oxy_airlayer_compat::query::config::SemanticQueryConfig;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::{ResultFormat, SQLParams, SemanticQueryResponse, WithPorts, WithState};
 use crate::{SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};

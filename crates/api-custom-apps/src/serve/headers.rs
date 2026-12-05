@@ -6,9 +6,9 @@ use std::path::Path as StdPath;
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use entity::prelude::Apps;
-use oxy_auth::authenticator::Authenticator;
-use oxy_auth::built_in::BuiltInAuthenticator;
-use oxy_auth::user::UserService;
+use oxy_authn::authenticator::Authenticator;
+use oxy_authn::built_in::BuiltInAuthenticator;
+use oxy_authn::user::UserService;
 use oxy_platform::db::establish_connection;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
@@ -155,7 +155,7 @@ pub(super) async fn redirect_legacy_uuid(
     // Auth gate first — same reason as the pretty path. Probing with a uuid
     // shouldn't reveal whether it's registered.
     let (identity, credential) = match BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
+        oxy_authn::token::SandboxAgent::Refuse,
         crate::auth_platform(),
     )
     .authenticate_with_credential(headers)

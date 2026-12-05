@@ -27,7 +27,7 @@ oxy-decision-wire = { workspace = true }    # the columnar batch codec, the back
 oxy-simulation = { path = "../simulation" } # the scenario loop a candidate is scored over
 oxy-airlayer-compat = { workspace = true }  # the semantic engine the inputs are read through
 oxy-forecast = { workspace = true }         # the forecast fit
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 oxy-authz = { workspace = true }           # Principal, RequestPrincipal: the gate's caller
 oxy-server-authz = { workspace = true }     # Caller
 oxy-oltp = { workspace = true }             # the org store's live decision parameters

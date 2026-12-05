@@ -5,7 +5,7 @@ use chrono::Utc;
 use entity::apps;
 use oxy_app_core::app_platform_seam::PlatformActionError;
 use oxy_app_core::audit;
-use oxy_auth::token::usage::{self, UsageSample};
+use oxy_authn::token::usage::{self, UsageSample};
 use oxy_authz::Action;
 use oxy_authz::CredentialContext;
 use serde_json::{Value, json};
@@ -61,7 +61,7 @@ pub(super) async fn count_usage(
         route: Some(format!("ctx.{}", op.name())),
         at: Utc::now(),
     });
-    oxy_auth::token::store::touch_last_used(&host.db, credential).await;
+    oxy_authn::token::store::touch_last_used(&host.db, credential).await;
 }
 
 /// One row for a write, as the app's account, naming the app, the function,

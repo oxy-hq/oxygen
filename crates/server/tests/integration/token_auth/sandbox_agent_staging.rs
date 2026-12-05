@@ -10,8 +10,8 @@
 use axum::http::StatusCode;
 use entity::org_members::OrgRole;
 use entity::{api_token_grants, api_tokens, app_admins};
-use oxy_auth::token::cli_login::challenge_of;
-use oxy_auth::token::{TokenFormat, store};
+use oxy_authn::token::cli_login::challenge_of;
+use oxy_authn::token::{TokenFormat, store};
 use oxy_authz::PlatformRole;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};

@@ -1,12 +1,12 @@
 //! The principal and credential vocabulary: who a request names, and the
 //! plain facts about the token it arrived with.
 //!
-//! These are data plus pure methods. They moved here from `oxy-auth`
-//! (`oxy_auth::types` and `oxy_auth::token::credential`) so a contract crate
+//! These are data plus pure methods. They moved here from `oxy-authn`
+//! (`oxy_authn::types` and `oxy_authn::token::credential`) so a contract crate
 //! can name them from the kernel; the request's user ([`AuthenticatedUser`]),
 //! its credential ([`CredentialContext`]) and the projection
 //! ([`caller_parts`]) followed in Q1 P5, with no re-export left behind.
-//! What reads the database to build them stays in `oxy-auth`: the row
+//! What reads the database to build them stays in `oxy-authn`: the row
 //! mappings (`AccountLink::of`, `authenticated_user_from_row`), the
 //! presented-format mapping (`credential::presented_as` /
 //! `credential::expected_for`, which need `TokenFormat`), and attaching the
@@ -72,10 +72,10 @@ pub enum StoredKind {
     /// sandboxes it creates of the apps it names, as its minter, for hours.
     SandboxAgent,
     /// `oxysvc_…` — a service configured in `OXY_SERVICE_TOKENS`
-    /// (`oxy_auth::token::service`): platform standing from its entry, no
+    /// (`oxy_authn::token::service`): platform standing from its entry, no
     /// stored row.
     Service,
-    /// A custom app's own access (`oxy_auth::token::app_access`): the actions
+    /// A custom app's own access (`oxy_authn::token::app_access`): the actions
     /// an org admin approved for the app, acting as the app's service account.
     /// Its row has **no secret**: no presented format resolves to it and
     /// admission refuses it. The function host builds the credential
@@ -120,14 +120,14 @@ impl StoredKind {
 /// Whether a stored token row mirrors an `api_keys` row: a legacy key, or a
 /// token the legacy endpoint minted. Over the row's two plain fields
 /// (`api_tokens.kind`, `api_tokens.legacy_api_key_id`), so a domain that
-/// holds the row decides it without `oxy-auth`; `oxy_auth`'s
+/// holds the row decides it without `oxy-authn`; `oxy_authn`'s
 /// `credential::row_is_legacy` is this over the row.
 pub fn stored_row_is_legacy(kind: &str, legacy_api_key_id: Option<Uuid>) -> bool {
     kind == StoredKind::LegacyKey.as_str() || legacy_api_key_id.is_some()
 }
 
 /// The `api_keys` id behind a legacy row. A legacy key's token id *is* its key
-/// id; a legacy-endpoint token names it. `oxy_auth`'s
+/// id; a legacy-endpoint token names it. `oxy_authn`'s
 /// `credential::legacy_key_id` is this over the row.
 pub fn stored_legacy_key_id(token_id: Uuid, legacy_api_key_id: Option<Uuid>) -> Uuid {
     legacy_api_key_id.unwrap_or(token_id)

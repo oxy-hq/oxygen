@@ -8,8 +8,8 @@ use chrono::Duration;
 use entity::prelude::Users;
 use entity::users::{self, UserStatus};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::extractor::SessionOnly;
-use oxy_auth::token::{cli_login, mobile_login};
+use oxy_authn::extractor::SessionOnly;
+use oxy_authn::token::{cli_login, mobile_login};
 use oxy_platform::db::establish_connection;
 use sea_orm::EntityTrait;
 use serde::{Deserialize, Serialize};
@@ -129,7 +129,7 @@ pub async fn exchange(
         .ok_or(MobileAuthError::InvalidCode)?;
     // A code a crew session approved before `authorize` refused them.
     let redeemer = RequestActor::for_user(
-        oxy_auth::authenticated_user_from_row(user.clone()),
+        oxy_authn::authenticated_user_from_row(user.clone()),
         &headers,
     );
     if frontline::frontline_only(&db, &redeemer).await? {

@@ -6,7 +6,7 @@ use entity::logs;
 use entity::prelude::Logs;
 use entity::prelude::Threads;
 use entity::threads;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_exec_types::exec_types::{ReferenceKind, event::SandboxInfo};
 use oxy_platform::db::establish_connection;
 use oxy_workspace_request::WorkspaceExtractor;

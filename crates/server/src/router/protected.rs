@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use agentic_http::AgenticState;
 
 use crate::agentic_surface::AgenticSurface;
-use oxy_auth::middleware::{AuthState, api_key_only_middleware, auth_middleware};
+use oxy_authn::middleware::{AuthState, api_key_only_middleware, auth_middleware};
 use oxy_shared::errors::OxyError;
 
 use crate::router::middlewares::api_key_query::api_key_query_middleware;
@@ -162,7 +162,10 @@ pub fn api_auth_layers<S: Clone + Send + Sync + 'static>(routes: Router<S>) -> R
         // every other credential's response through untouched.
         .layer(middleware::from_fn(shape_for_agent))
         .layer(middleware::from_fn_with_state(
-            AuthState::built_in(oxy_auth::token::SandboxAgent::Admit, crate::auth_platform()),
+            AuthState::built_in(
+                oxy_authn::token::SandboxAgent::Admit,
+                crate::auth_platform(),
+            ),
             auth_middleware,
         ))
         // Run BEFORE the auth gate so EventSource (SSE) can authenticate
@@ -247,7 +250,7 @@ pub(super) fn apply_local_middleware(
     Ok(protected_routes
         .route_layer(middleware::from_fn(timeout_middleware))
         .route_layer(middleware::from_fn_with_state(
-            AuthState::guest_only(oxy_auth::ports::AuthPlatform::new(
+            AuthState::guest_only(oxy_authn::ports::AuthPlatform::new(
                 oxy_platform::ProcessPlatformDb,
             )),
             auth_middleware,

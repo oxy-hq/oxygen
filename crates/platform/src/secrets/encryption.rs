@@ -96,7 +96,7 @@ pub fn installed_master_key() -> Option<[u8; 32]> {
     INSTALLED.get().map(|i| i.key)
 }
 
-/// The text `oxy_auth::session_key` mixes into the session-signing root.
+/// The text `oxy_authn::session_key` mixes into the session-signing root.
 ///
 /// While `OXY_ENCRYPTION_KEY` is set, its raw value, exactly as that module
 /// has always read it. Without the variable, the base64 of a master key loaded

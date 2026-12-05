@@ -29,7 +29,7 @@ use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use oxy_app_core::audit;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 

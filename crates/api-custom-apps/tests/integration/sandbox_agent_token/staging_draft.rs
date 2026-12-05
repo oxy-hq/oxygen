@@ -24,7 +24,7 @@ pub(super) async fn mint_with_staging(cookie: &str, apps: &[Uuid]) -> (Uuid, Str
         "stager",
         apps,
         true,
-        oxy_auth::token::sandbox::DEFAULT_HOURS,
+        oxy_authn::token::sandbox::DEFAULT_HOURS,
     )
     .await
 }

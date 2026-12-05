@@ -37,8 +37,8 @@ use chrono::{DateTime, Utc};
 use entity::prelude::{Apps, Organizations};
 use entity::{api_tokens, apps, organizations};
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
-use oxy_auth::token::StoredKind;
-use oxy_auth::token::sandbox::{self as mint, GrantedApp, MintRequest, NewSandboxToken};
+use oxy_authn::token::StoredKind;
+use oxy_authn::token::sandbox::{self as mint, GrantedApp, MintRequest, NewSandboxToken};
 use oxy_authz::{Cap, Scope};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
@@ -227,7 +227,7 @@ pub(super) async fn create(
         },
     )
     .await?;
-    let stored = oxy_auth::token::personal::grants_for(&txn, &[minted.row.id]).await?;
+    let stored = oxy_authn::token::personal::grants_for(&txn, &[minted.row.id]).await?;
     let access = Access::of(&minted.row, &stored);
     let mut detail = json!({ "expires_at": audit::rfc3339(minted.row.expires_at) });
     if let (Value::Object(detail), Value::Object(extra)) = (&mut detail, extra) {
@@ -271,7 +271,7 @@ pub(super) async fn create_from_body(
     body: &Value,
 ) -> Result<Minted, TokenError> {
     let checked = check(db, actor, body, None).await?;
-    let source = oxy_auth::token::credential::source::UI;
+    let source = oxy_authn::token::credential::source::UI;
     create(db, actor, &checked, source, json!({})).await
 }
 

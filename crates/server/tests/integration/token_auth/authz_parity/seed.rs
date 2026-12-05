@@ -529,7 +529,7 @@ pub(super) async fn worker(db: &DatabaseConnection, w: &Worker<'_>) {
     user_credentials::ActiveModel {
         id: ActiveValue::Set(row_for(user_id, 1)),
         user_id: ActiveValue::Set(user_id),
-        kind: ActiveValue::Set(oxy_auth::frontline::KIND_PIN.into()),
+        kind: ActiveValue::Set(oxy_authn::frontline::KIND_PIN.into()),
         org_id: ActiveValue::Set(Some(ORG)),
         identifier: ActiveValue::Set(identifier.into()),
         secret_hash: ActiveValue::Set(Some(hash.into())),

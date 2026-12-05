@@ -2,7 +2,7 @@
 //! usage count the surface takes when the request ends
 //! (`oxy_api_custom_apps::usage::usage_probe::UsageProbe`). Beside
 //! [`crate::agent`], which holds the token's admission rules. The count itself
-//! moved to the surface (domain CA5): it records into `oxy-auth`'s usage
+//! moved to the surface (domain CA5): it records into `oxy-authn`'s usage
 //! accumulator and names the telemetry span field, and this crate names
 //! neither.
 

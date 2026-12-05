@@ -50,7 +50,7 @@ mod revoke_grant;
 mod token_policy;
 pub(crate) mod trust_policies;
 
-use oxy_auth::extractor::{SESSION_REQUIRED, SessionAction};
+use oxy_authn::extractor::{SESSION_REQUIRED, SessionAction};
 
 use crate::authz::Action;
 use oxy_server_authz::role_guards::{OrgAdminAction, OrgAdminFor};

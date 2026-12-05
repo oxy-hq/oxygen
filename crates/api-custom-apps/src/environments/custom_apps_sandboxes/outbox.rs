@@ -16,8 +16,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_authn::types::AppPublishTokenAuth;
 use serde::Deserialize;
 use uuid::Uuid;
 

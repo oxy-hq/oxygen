@@ -159,14 +159,14 @@ allowed = [
   # app-core.
   "oxy-api-custom-apps <- oxy_app_core::agent_body as custom_apps_agent_body",
   "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_app_core::function_seam as seam",
-  # oxy-api-custom-apps -> oxy-auth (6): the OIDC verifier's old publish-module paths,
-  # kept when it moved to oxy-auth. Remove: import from oxy-auth.
-  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::GithubOidcClaims",
-  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::OidcError",
-  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::OidcReject",
-  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::PublisherConfig",
-  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::machine_identity",
-  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_auth::github_oidc::verify_claims",
+  # oxy-api-custom-apps -> oxy-authn (6): the OIDC verifier's old publish-module paths,
+  # kept when it moved to oxy-authn. Remove: import from oxy-authn.
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::GithubOidcClaims",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::OidcError",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::OidcReject",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::PublisherConfig",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::machine_identity",
+  "oxy-api-custom-apps::publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::verify_claims",
   # oxy-api-custom-apps -> oxy-compile (1): the surface over a lower crate: old paths
   # kept when the code moved down to oxy-compile. Remove: callers import from oxy-
   # compile.

@@ -19,7 +19,7 @@ edition.workspace = true
 # (decompose TR), so not even a dev-dependency remains.
 oxy-app-core = { workspace = true }       # pagination
 oxy-custom-apps = { workspace = true }    # the custom-app S3 silo (bucket, presigner)
-oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }           # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }   # Caller + the OrgAdmin guard
 oxy-config = { workspace = true }         # WorkingCopySource, the ask agent's config face (`ports`)
 oxy-shared = { workspace = true }         # OxyError + fleet_role::RouteRoleDecl

@@ -8,7 +8,7 @@ use crate::platform_db::test_support::no_database;
 use crate::role_guards::{ExperimentPricer, WorkspaceEditor};
 use axum::body::Body;
 use axum::http::Request;
-use oxy_auth::token::{AccountStanding, StoredKind};
+use oxy_authn::token::{AccountStanding, StoredKind};
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{PrincipalFacts, RoleCeiling, ServiceAccountStanding, TokenGrant};
@@ -97,7 +97,7 @@ fn account_request(kind: StoredKind) -> Parts {
     let ext = req.extensions_mut();
     ext.insert(EffectiveWorkspaceRole(WorkspaceRole::Viewer));
     ext.insert(workspace(Some(ORG)));
-    oxy_auth::attach_user(ext, user, Some(credential));
+    oxy_authn::attach_user(ext, user, Some(credential));
     ext.insert(facts);
     req.into_parts().0
 }

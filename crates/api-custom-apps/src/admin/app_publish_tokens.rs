@@ -46,7 +46,7 @@
 //!
 //! A live token authenticates as its minting app-admin **only on the
 //! customer-apps admin surface** — see the `app_publish_token_scope` middleware and
-//! `oxy_auth::app_publish_token_domain` for enforcement. This module owns lifecycle
+//! `oxy_authn::app_publish_token_domain` for enforcement. This module owns lifecycle
 //! (create/list/revoke); token generation + hashing live in the auth crate so
 //! the acceptance path and the mint path share one implementation.
 
@@ -59,8 +59,8 @@ use chrono::Utc;
 use entity::app_publish_tokens;
 use entity::prelude::AppPublishTokens;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_auth::app_publish_token_domain::generate_token;
-use oxy_auth::extractor::{
+use oxy_authn::app_publish_token_domain::generate_token;
+use oxy_authn::extractor::{
     AuthenticatedUserExtractor, SESSION_REQUIRED, SessionAction, SessionOnly,
 };
 use oxy_platform::db::establish_connection;

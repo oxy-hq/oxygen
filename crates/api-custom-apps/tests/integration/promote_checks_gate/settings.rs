@@ -7,7 +7,7 @@ use axum::extract::Path;
 use axum::response::IntoResponse;
 use oxy_api_custom_apps::admin::apps::promotion_checks::set_promotion_checks;
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 
 use super::*;
 use crate::promote_rollback::audit_rows;

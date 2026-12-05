@@ -104,11 +104,11 @@ mark-changed = [
 ]
 post-rule = "skip-rules"
 
-# oxy-auth's token store tests include_str! the api_tokens migration; oxy-auth
+# oxy-authn's token store tests include_str! the api_tokens migration; oxy-authn
 # does not depend on `migration`.
 [[determinator.path-rule]]
 globs = ["crates/migration/src/**"]
-mark-changed = ["oxy-auth"]
+mark-changed = ["oxy-authn"]
 post-rule = "skip-rules"
 
 # ── Files outside any package ────────────────────────────────────────────────

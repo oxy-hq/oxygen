@@ -60,7 +60,7 @@ oxy-platform = { workspace = true }
 oxy-authz = { workspace = true }
 # `request::workspace_context`: the authenticated caller the workspace
 # middleware authorizes, and the credential it arrived with.
-oxy-auth = { workspace = true }
+oxy-authn = { workspace = true }
 # `blob_store`: the runtime-artifact S3 mirror.
 oxy-compile = { workspace = true }
 # `metric_tree_*`: the semantic engine, the layer and the metric-tree ops, and

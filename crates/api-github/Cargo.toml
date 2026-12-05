@@ -20,7 +20,7 @@ edition.workspace = true
 # not re-applied here.
 oxy-compile = { workspace = true } # push::PushEvent and the CompileHost the webhook hands a verified push to
 oxy-server-authz = { workspace = true } # enforce_for, OrgContextExtractor
-oxy-auth = { workspace = true }         # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }         # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl (the webhook's public declaration)
 entity = { workspace = true }
 

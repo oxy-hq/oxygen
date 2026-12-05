@@ -22,7 +22,7 @@ use entity::{
 };
 use flate2::{Compression, write::GzEncoder};
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, Publisher};
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authz::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -98,7 +98,7 @@ pub(crate) async fn seed_tenant(db: &DatabaseConnection) -> Tenant {
 
     Tenant {
         org_id,
-        admin: oxy_auth::authenticated_user_from_row(admin),
+        admin: oxy_authn::authenticated_user_from_row(admin),
         workspace,
     }
 }
@@ -282,15 +282,15 @@ async fn the_machine_principal_id_cannot_be_recorded_as_a_publisher() {
 async fn ci_publisher(
     db: &DatabaseConnection,
     t: &Tenant,
-    grants: Vec<oxy_auth::token::trust_policy_access::PolicyGrant>,
+    grants: Vec<oxy_authn::token::trust_policy_access::PolicyGrant>,
 ) -> (Publisher, Uuid) {
-    use oxy_auth::authenticator::Authenticator;
-    use oxy_auth::token::account_access::{AccountRole, AccountWant};
-    use oxy_auth::token::trust_policy_access::RepoIds;
-    use oxy_auth::token::{ci, service_account, trust_policy};
+    use oxy_authn::authenticator::Authenticator;
+    use oxy_authn::token::account_access::{AccountRole, AccountWant};
+    use oxy_authn::token::trust_policy_access::RepoIds;
+    use oxy_authn::token::{ci, service_account, trust_policy};
 
-    oxy_auth::built_in::set_auth_configured(true);
-    oxy_auth::token::cache::clear();
+    oxy_authn::built_in::set_auth_configured(true);
+    oxy_authn::token::cache::clear();
     let want = AccountWant {
         name: "publisher".into(),
         description: None,
@@ -336,9 +336,9 @@ async fn ci_publisher(
     let mut headers = axum::http::HeaderMap::new();
     let bearer = format!("Bearer {}", minted.secret);
     headers.insert("authorization", bearer.parse().unwrap());
-    let (_identity, credential) = oxy_auth::built_in::BuiltInAuthenticator::new(
-        oxy_auth::token::SandboxAgent::Refuse,
-        oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+    let (_identity, credential) = oxy_authn::built_in::BuiltInAuthenticator::new(
+        oxy_authn::token::SandboxAgent::Refuse,
+        oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
     )
     .authenticate_with_credential(&headers)
     .await
@@ -348,7 +348,7 @@ async fn ci_publisher(
         .await
         .expect("query users")
         .expect("the account's users row");
-    let user = oxy_auth::authenticated_user_from_row(row).with_credential(credential);
+    let user = oxy_authn::authenticated_user_from_row(row).with_credential(credential);
     (Publisher::from_request(&user, None), account.user_id)
 }
 
@@ -371,7 +371,7 @@ async fn revoke_consent(db: &DatabaseConnection, org_id: Uuid) {
 
 #[tokio::test]
 async fn a_trust_policy_grant_publishes_its_app_and_no_other_without_consent() {
-    use oxy_auth::token::trust_policy_access::PolicyGrant;
+    use oxy_authn::token::trust_policy_access::PolicyGrant;
 
     let db = test_db().await;
     let t = seed_tenant(&db).await;
@@ -439,8 +439,8 @@ async fn a_trust_policy_grant_publishes_its_app_and_no_other_without_consent() {
 
 #[tokio::test]
 async fn a_ci_token_without_an_app_publish_grant_cannot_publish() {
-    use oxy_auth::token::personal::GrantSpec;
-    use oxy_auth::token::trust_policy_access::PolicyGrant;
+    use oxy_authn::token::personal::GrantSpec;
+    use oxy_authn::token::trust_policy_access::PolicyGrant;
 
     let db = test_db().await;
     let t = seed_tenant(&db).await;

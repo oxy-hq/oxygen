@@ -4,7 +4,7 @@
 //!
 //! The gate authenticates through the kernel's
 //! [`RequestAuthenticator`](oxy_authz::RequestAuthenticator) port, so it
-//! never holds `oxy-auth`'s user: it reads the row, keeps it in the 60 s user
+//! never holds `oxy-authn`'s user: it reads the row, keeps it in the 60 s user
 //! cache **without** the credential, and attaches the credential the request
 //! arrived with afterwards ([`GateUser::new`]). The field names are the ones
 //! `AuthenticatedUser` had, so a handler reading `ctx.user.id`, `.email`,
@@ -36,7 +36,7 @@ impl GateUser {
     /// `row` with the credential the request arrived with: the caller parts
     /// are the credential's (`oxy_authz::credential_parts`) with the row's id
     /// and address, which is `oxy_authz::caller_parts` of the user with that
-    /// credential attached (pinned by `oxy_auth`'s `caller_tests`).
+    /// credential attached (pinned by `oxy_authn`'s `caller_tests`).
     pub fn new(row: UserRow, credential: Option<CredentialView>) -> Self {
         let parts = CallerParts {
             user_id: row.id,
@@ -111,7 +111,7 @@ impl Principal for GateUser {
 /// with, the authentication port, the hosts the request's app is named in
 /// (an org subdomain's `Referer`), the platform database the gate and the
 /// resolver read through, and the Sentry mark. All required; the surface
-/// supplies them (`ServerAuthz`, `oxy_auth::gate_authn::PlatformAuthenticator`,
+/// supplies them (`ServerAuthz`, `oxy_authn::gate_authn::PlatformAuthenticator`,
 /// this process's `HostsConfig`, `oxy_platform::ProcessPlatformDb` and
 /// `oxy_telemetry::sentry_filter::mark_custom_app_surface`).
 #[derive(Clone)]

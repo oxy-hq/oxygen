@@ -3,7 +3,7 @@ use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::notifications;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::Serialize;

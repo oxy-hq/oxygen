@@ -2,7 +2,7 @@
 //! one transaction (API-tokens design §3.4).
 //!
 //! The policy was chosen from rows read before this transaction began. What
-//! is minted from is what `oxy_auth::token::ci_mint` finds when it reads them
+//! is minted from is what `oxy_authn::token::ci_mint` finds when it reads them
 //! again **under lock**, so a policy or account disabled in between mints
 //! nothing — and a disable that arrives while this is in flight waits, then
 //! revokes the token this committed. The audit row and the answer name the
@@ -13,9 +13,9 @@ use chrono::Utc;
 use entity::prelude::Users;
 use entity::users::UserStatus;
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
-use oxy_auth::github_oidc::{ClaimReject, GithubOidcClaims};
-use oxy_auth::token::ci_mint::{self, PolicyMint};
-use oxy_auth::token::trust_policy::Candidate;
+use oxy_authn::github_oidc::{ClaimReject, GithubOidcClaims};
+use oxy_authn::token::ci_mint::{self, PolicyMint};
+use oxy_authn::token::trust_policy::Candidate;
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -37,7 +37,7 @@ pub(super) async fn actor_of(
         .one(db)
         .await?
         .filter(|u| u.status == UserStatus::Active);
-    Ok(user.map(|u| RequestActor::for_user(oxy_auth::authenticated_user_from_row(u), headers)))
+    Ok(user.map(|u| RequestActor::for_user(oxy_authn::authenticated_user_from_row(u), headers)))
 }
 
 fn exchange_detail(candidate: &Candidate, claims: &Value, expires_at: Option<String>) -> Value {

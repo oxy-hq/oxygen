@@ -15,10 +15,10 @@ use axum::http::StatusCode;
 use chrono::{Duration, Utc};
 use entity::cli_auth_codes;
 use entity::org_members::OrgRole;
-use oxy_auth::token::browser_session;
-use oxy_auth::token::cli_login::challenge_of;
-use oxy_auth::token::credential::source;
-use oxy_auth::token::personal::{self, NewToken};
+use oxy_authn::token::browser_session;
+use oxy_authn::token::cli_login::challenge_of;
+use oxy_authn::token::credential::source;
+use oxy_authn::token::personal::{self, NewToken};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -386,7 +386,7 @@ async fn the_longest_lived_one_is_never_mailed_an_expiry_notice() {
     .expect("mint the control");
 
     let in_two_days = Utc::now() + Duration::days(2);
-    let due: Vec<Uuid> = oxy_auth::token::hygiene::due_notices(&fx.db, in_two_days)
+    let due: Vec<Uuid> = oxy_authn::token::hygiene::due_notices(&fx.db, in_two_days)
         .await
         .expect("read the due notices")
         .iter()

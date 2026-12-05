@@ -24,8 +24,8 @@ use flate2::write::GzEncoder;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 // The demo seed with the example apps (`dev::seed`, up from oxy-app in decompose SD).
 use oxy_api_notifications::actions;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::{AuthenticatedUser, Identity};
 use oxy_server::app_state::AppState;
 use oxy_server::dev::seed::fixture as seed;
@@ -95,7 +95,7 @@ fn bundle() -> Vec<u8> {
 
 /// The guest lookup's connector: this test's own database handle (the one
 /// `OXY_DATABASE_URL` points at), not the process-wide pool.
-fn own_db(db: &DatabaseConnection) -> impl oxy_auth::ports::AuthDb + 'static {
+fn own_db(db: &DatabaseConnection) -> impl oxy_authn::ports::AuthDb + 'static {
     let db = db.clone();
     move || std::future::ready(Ok::<_, oxy_shared::errors::OxyError>(db.clone()))
 }
@@ -174,7 +174,7 @@ async fn person(db: &DatabaseConnection) -> (AuthenticatedUser, String) {
         .expect("query user")
         .expect("seeded");
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,
@@ -187,7 +187,7 @@ async fn person(db: &DatabaseConnection) -> (AuthenticatedUser, String) {
         email: row.email,
         name: row.name,
         picture: None,
-        status: oxy_auth::user_status_of(&row.status),
+        status: oxy_authn::user_status_of(&row.status),
         credential: None,
     };
     (user, jwt)
@@ -290,8 +290,8 @@ async fn notification_categories_a_function_action_runs_as_the_tapper_once() {
     let app = publish_app(org, guest).await;
     // Sessions are checked from here on: the zero-config guest fallback would
     // let any credential through as the guest.
-    oxy_auth::built_in::set_auth_configured(true);
-    oxy_auth::token::cache::clear();
+    oxy_authn::built_in::set_auth_configured(true);
+    oxy_authn::token::cache::clear();
 
     let (member, session) = person(&db).await;
     join(&db, org, member.id).await;

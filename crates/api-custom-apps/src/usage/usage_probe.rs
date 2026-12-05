@@ -1,12 +1,12 @@
 //! The usage count a sandbox agent token's request gets on the two paths that
 //! authenticate inline, `/fn` and `/logs`, and so sit outside `/api`'s usage
 //! layer. The token is noted by the resolver (`oxy_custom_apps::usage_probe`,
-//! which holds the scope); the count is taken here, into `oxy-auth`'s usage
+//! which holds the scope); the count is taken here, into `oxy-authn`'s usage
 //! accumulator. Moved up from `oxy_custom_apps::usage_probe` (domain CA5).
 
 use std::future::Future;
 
-use oxy_auth::token::usage::{self, UsageSample};
+use oxy_authn::token::usage::{self, UsageSample};
 use oxy_custom_apps::usage_probe::counting;
 use oxy_telemetry::http_trace::RequestTokenId;
 

@@ -28,8 +28,8 @@ use entity::{
     api_token_grants, api_tokens, oidc_issuer_trust_policies, oidc_trust_policies, org_members,
     service_accounts, users,
 };
-use oxy_auth::token::StoredKind;
-use oxy_auth::token::credential::{blocked_orgs, readable_grants};
+use oxy_authn::token::StoredKind;
+use oxy_authn::token::credential::{blocked_orgs, readable_grants};
 use oxy_authz::TokenReach;
 use sea_orm::{ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::Deserialize;

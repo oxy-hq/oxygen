@@ -30,7 +30,7 @@ pub(super) fn refused_by_credential(
     ) {
         return Some(oxy_app_core::agent_body::Refusal::not_found().into_response());
     }
-    let checker = oxy_auth::token::presents_app_checker(headers);
+    let checker = oxy_authn::token::presents_app_checker(headers);
     (checker && !checker_may(method, path)).then(|| StatusCode::FORBIDDEN.into_response())
 }
 

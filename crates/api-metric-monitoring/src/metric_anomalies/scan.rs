@@ -6,7 +6,7 @@ use agentic_runtime::agentic_state::AgenticState;
 use agentic_runtime::lifecycle::crud::runs::{insert_run, update_run_done, update_run_failed};
 use axum::extract::{Extension, Json, Query, State};
 use chrono::{TimeZone, Utc};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_metric_monitoring as monitoring;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;

@@ -156,7 +156,7 @@ enum Door {
 ///
 /// `auth` is what the request is authenticated through and its caller
 /// ([`AppRequest::caller`]) built with, which the surface supplies
-/// (`ServerAuthz` and oxy-auth's `PlatformAuthenticator` in the server).
+/// (`ServerAuthz` and oxy-authn's `PlatformAuthenticator` in the server).
 pub async fn resolve_app_request(
     headers: &HeaderMap,
     (org_slug, app_slug): (&str, &str),

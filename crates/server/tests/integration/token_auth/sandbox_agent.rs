@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use entity::org_members::OrgRole;
 use entity::{api_token_grants, api_tokens, app_admin_scope_orgs, app_admins, apps, users};
-use oxy_auth::token::{StoredKind, TokenFormat, store};
+use oxy_authn::token::{StoredKind, TokenFormat, store};
 use oxy_authz::CredentialContext;
 use oxy_authz::PlatformRole;
 use oxy_server_authz::Caller;
@@ -72,7 +72,7 @@ pub(super) async fn another_session(
 ) -> (users::Model, String) {
     let user = seed_user(db, prefix).await;
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,
@@ -113,7 +113,7 @@ pub(super) async fn admitted(fx: &Fixture, secret: &str) -> Result<CredentialCon
 pub(super) async fn token_caller(fx: &Fixture, secret: &str) -> Caller {
     let credential = admitted(fx, secret).await.expect("the token is admitted");
     let user =
-        oxy_auth::authenticated_user_from_row(fx.user.clone()).with_credential(Some(credential));
+        oxy_authn::authenticated_user_from_row(fx.user.clone()).with_credential(Some(credential));
     Caller::from_user(&user)
 }
 
@@ -152,7 +152,7 @@ async fn a_staff_session_mints_a_token_of_the_kinds_fixed_shape() {
 
     let secret = body["secret"].as_str().expect("the secret");
     assert!(secret.starts_with("oxy_sbx_"), "{secret}");
-    assert!(oxy_auth::token::verify_checksum(secret));
+    assert!(oxy_authn::token::verify_checksum(secret));
 
     let token = &body["token"];
     assert_eq!(token["kind"], "sandbox_agent");
@@ -196,7 +196,7 @@ async fn a_staff_session_mints_a_token_of_the_kinds_fixed_shape() {
     assert_eq!(row.kind, "sandbox_agent");
     assert_eq!(row.principal_user_id, fx.user.id);
     assert!(!row.all_access && row.platform && !row.partner);
-    assert_eq!(row.token_hash, oxy_auth::token::hash_token(secret));
+    assert_eq!(row.token_hash, oxy_authn::token::hash_token(secret));
     assert_eq!(row.legacy_api_key_id, None);
     let stored = grants_of(&fx.db, id).await;
     assert_eq!(stored.len(), 1);

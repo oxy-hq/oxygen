@@ -224,21 +224,21 @@ impl ListenHost for ServeListen {
 }
 
 /// Install the services `OXY_SERVICE_TOKENS` configures and create the `users`
-/// row behind each (`oxy_auth::token::service`). A malformed value has already
+/// row behind each (`oxy_authn::token::service`). A malformed value has already
 /// stopped the boot in `BootConfig::init`: a credential that silently failed to
 /// configure would read as "the service is down", not as a typo.
 async fn init_service_tokens() -> Result<(), OxyError> {
     let tokens = crate::boot_config::service_tokens(&oxy_app_core::config::BootConfig::current())
         .map_err(|e| OxyError::ConfigurationError(e.to_string()))?;
     let count = tokens.len();
-    oxy_auth::token::service::install(tokens).map_err(OxyError::ConfigurationError)?;
+    oxy_authn::token::service::install(tokens).map_err(OxyError::ConfigurationError)?;
     if count == 0 {
         return Ok(());
     }
     let db = establish_connection()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("Failed to connect to database: {e}")))?;
-    oxy_auth::token::service::ensure_principals(&db)
+    oxy_authn::token::service::ensure_principals(&db)
         .await
         .map_err(|e| OxyError::RuntimeError(format!("service token principals: {e}")))?;
     tracing::info!(count, "service tokens configured");

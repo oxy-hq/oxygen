@@ -8,8 +8,8 @@
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use entity::{api_tokens, app_admins, org_token_policies};
-use oxy_auth::token::StoredKind;
-use oxy_auth::token::cli_login::challenge_of;
+use oxy_authn::token::StoredKind;
+use oxy_authn::token::cli_login::challenge_of;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -236,7 +236,7 @@ async fn a_mint_code_is_stored_where_a_login_lookup_cannot_find_it() {
     let code = body["code"].as_str().expect("a code");
 
     // SHA-256 of the code, which is exactly how a login code is keyed.
-    let login_hash = oxy_auth::token::hash_token(code);
+    let login_hash = oxy_authn::token::hash_token(code);
     let by_login_hash = entity::cli_auth_codes::Entity::find_by_id(login_hash)
         .one(&fx.db)
         .await

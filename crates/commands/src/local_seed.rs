@@ -8,7 +8,7 @@
 //! NOTHING` semantics by checking existence before inserting.
 //!
 //! Was `airhouse::local_seed` until crate-depth B2: it is the only thing in
-//! that client that needed `oxy-auth` (the guest user's `Identity`). Here, not
+//! that client that needed `oxy-authn` (the guest user's `Identity`). Here, not
 //! in `dev/seed`, because `serve` calls it on every local-mode boot and `dev`
 //! is compiled only with the `dev-tools` feature, which the release build
 //! drops.
@@ -18,7 +18,7 @@ use entity::org_members::{self, OrgRole};
 use entity::organizations;
 use entity::prelude::{OrgMembers, Organizations, Workspaces};
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::Identity;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;

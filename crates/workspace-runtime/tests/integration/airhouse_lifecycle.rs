@@ -193,7 +193,7 @@ async fn seed_user_workspace_with_role(
     (
         workspace_id,
         user_id,
-        oxy_auth::authenticated_user_from_row(user),
+        oxy_authn::authenticated_user_from_row(user),
     )
 }
 
@@ -205,7 +205,7 @@ fn auth_inject_layer(
     move |mut req: Request<Body>, next: Next| {
         let user = user.clone();
         Box::pin(async move {
-            oxy_auth::attach_user(req.extensions_mut(), user, None);
+            oxy_authn::attach_user(req.extensions_mut(), user, None);
             next.run(req).await
         })
     }

@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Utc};
 use entity::api_tokens;
 use oxy_app_core::audit::{AuditContext, TxnAuditSink};
-use oxy_auth::token::hygiene::{self, UNUSED_DAYS, UNUSED_REASON};
+use oxy_authn::token::hygiene::{self, UNUSED_DAYS, UNUSED_REASON};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde_json::json;
 
@@ -141,7 +141,7 @@ async fn expire_one(
     .record(&TxnAuditSink::system(&txn, &AuditContext::default()))
     .await?;
     txn.commit().await?;
-    oxy_auth::token::cache::invalidate_token(row.id);
+    oxy_authn::token::cache::invalidate_token(row.id);
     Ok(true)
 }
 

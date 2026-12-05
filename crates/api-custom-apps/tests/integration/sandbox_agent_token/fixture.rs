@@ -2,7 +2,7 @@
 //! stored the way the token route stores one, for the minter of a session, and
 //! presented to the routers production mounts.
 //!
-//! Minted and ended through the token domain (`oxy_auth::token`), not the token
+//! Minted and ended through the token domain (`oxy_authn::token`), not the token
 //! routes: those are `oxy-api-identity`'s, and one surface may not depend on
 //! another, not even for its tests (`internal-docs/domain-boundaries.md` S3).
 //! What the routes add — who may mint, the org's policy, the lifecycle audit
@@ -15,11 +15,11 @@ use axum::http::{HeaderMap, Request, StatusCode, header};
 use chrono::{Duration, Utc};
 use entity::{api_tokens, app_admins, apps, users};
 use oxy_app_core::audit::RequestActor;
-use oxy_auth::token::credential::source;
-use oxy_auth::token::personal::{self, NewToken};
-use oxy_auth::token::sandbox::{self, GrantedApp, NewSandboxToken};
-use oxy_auth::token::{AppSandboxGrant, StoredKind};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::token::credential::source;
+use oxy_authn::token::personal::{self, NewToken};
+use oxy_authn::token::sandbox::{self, GrantedApp, NewSandboxToken};
+use oxy_authn::token::{AppSandboxGrant, StoredKind};
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{PlatformRole, RoleCeiling, TokenGrant};
@@ -202,7 +202,7 @@ async fn guest_row(t: &Tenant) -> users::Model {
 /// A browser session for `user`, as the `Cookie` header carries it.
 pub(crate) async fn session_of(user: users::Model) -> String {
     let jwt = oxy_app_core::session::create_auth_token(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &oxy_platform::ProcessPlatformDb,
@@ -222,8 +222,8 @@ pub(crate) async fn agent() -> Agent {
     grant_staff(&t.db, LOCAL_GUEST_EMAIL).await;
     // SAFETY: nextest runs each test in its own process.
     unsafe { std::env::set_var("OXY_API_URL", "https://app-dev.oxygen-hq.com") };
-    oxy_auth::built_in::set_auth_configured(true);
-    oxy_auth::token::cache::clear();
+    oxy_authn::built_in::set_auth_configured(true);
+    oxy_authn::token::cache::clear();
     let cookie = session_of(guest_row(&t).await).await;
     let (token_id, secret) = mint(&cookie, &[app.id]).await;
     Agent {
@@ -243,7 +243,7 @@ pub(crate) async fn mint(cookie: &str, apps: &[Uuid]) -> (Uuid, String) {
 
 /// Mint a sandbox agent token for `apps` as the user `cookie` is a session of,
 /// granted each app's staging too when `staging`, ending `hours` from now:
-/// `oxy_auth::token::sandbox::create`, which `POST /api/user/tokens` ends in.
+/// `oxy_authn::token::sandbox::create`, which `POST /api/user/tokens` ends in.
 pub(crate) async fn mint_with(
     cookie: &str,
     name: &str,
@@ -312,7 +312,7 @@ pub(crate) async fn revoke(db: &DatabaseConnection, token_id: Uuid, by: Uuid, re
     personal::revoke(db, row, by, reason)
         .await
         .expect("revoke the token");
-    oxy_auth::token::cache::invalidate_token(token_id);
+    oxy_authn::token::cache::invalidate_token(token_id);
 }
 
 /// The user a `Cookie` header's session belongs to.
@@ -320,7 +320,7 @@ async fn session_user(cookie: &str) -> Uuid {
     let mut headers = HeaderMap::new();
     headers.insert(header::COOKIE, cookie.parse().expect("a cookie header"));
     let sub = oxy_app_core::session::session_cookie_user_id(
-        &oxy_auth::session_authn::SessionKeyAuthn::new(oxy_auth::ports::AuthPlatform::new(
+        &oxy_authn::session_authn::SessionKeyAuthn::new(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
         &headers,

@@ -121,7 +121,7 @@ t1 = [
   # the kernel only.
   "agentic-connector", "agentic-llm", "agentic-runtime",
   "airhouse", "migration", "omni",
-  "oxy-auth", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
+  "oxy-authn", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi",
@@ -442,7 +442,7 @@ domain_cores = [
 infrastructure = [
   "agentic-connector", "agentic-llm", "agentic-runtime",
   "airhouse", "migration", "omni",
-  "oxy-auth", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
+  "oxy-authn", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi", "oxy-workspace-request",

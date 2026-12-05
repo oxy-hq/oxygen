@@ -18,7 +18,7 @@ use axum::http::{HeaderMap, StatusCode};
 use entity::apps;
 use entity::prelude::Apps;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::PrincipalFacts;
 use oxy_host_dispatch::custom_apps_host_dispatch::environment_url_for;
 use oxy_platform::db::establish_connection;

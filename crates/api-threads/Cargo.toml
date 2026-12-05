@@ -24,7 +24,7 @@ oxy-compile = { workspace = true }
 # it, and the runtime-artifact mirror is `oxy_compile::runtime_artifact`.
 oxy-app-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
-oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The operator check on reading another user's thread asks the `PlatformOps`
 # ring, the same crate the other surfaces ask.
 oxy-server-authz = { workspace = true }

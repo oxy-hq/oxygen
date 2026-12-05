@@ -19,7 +19,7 @@ use oxy_api_custom_apps::custom_apps_nonproduction::MappingRefusal;
 use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::STAGING_MIGRATIONS_KIND;
 use oxy_api_custom_apps::custom_apps_nonproduction::staging_task_executor::bounded;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, PublishResult};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::{Value, json};
 use uuid::Uuid;

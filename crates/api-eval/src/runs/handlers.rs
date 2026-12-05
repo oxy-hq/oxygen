@@ -5,7 +5,7 @@
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_compile::CompileHost;
 use oxy_config::artifacts::{ArtifactError, EvalTest, EvalTests};
 use oxy_config::test_config::TestFileConfig;

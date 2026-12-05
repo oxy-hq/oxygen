@@ -2,7 +2,7 @@
 //! the port (`oxy_authz::port`, `role_cap.rs`) in C3a.
 
 use super::*;
-use oxy_auth::token::StoredKind;
+use oxy_authn::token::StoredKind;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{RoleCeiling, TokenGrant};

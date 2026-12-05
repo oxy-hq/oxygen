@@ -16,7 +16,7 @@
 //!   platform-standing read in `oxy_server_authz::globals` and its tests;
 //! - a configured service's platform standing is attached to a credential
 //!   (`CredentialContext::with_service_standing`) only by the service-token
-//!   path in `oxy-auth`. It was crate-visible while the type lived there (Q1
+//!   path in `oxy-authn`. It was crate-visible while the type lived there (Q1
 //!   P4a); the type moved to `oxy-authz` in Q1 P5, so the setter is public and
 //!   this guard is its seal.
 //!
@@ -73,7 +73,7 @@ const DOORS: &[Door] = &[
             "../app-core/src/audit/actor.rs",
             // The projection's oracle test: the split projection against its
             // previous body, which read the service registry and so stays in
-            // `oxy-auth` (domain CA5).
+            // `oxy-authn` (domain CA5).
             "../auth/src/caller_tests.rs",
             // The enforcement port's root, which re-exports them (it was the
             // crate `contracts-authz` until V3-f folded it into `oxy-authz`).
@@ -87,7 +87,7 @@ const DOORS: &[Door] = &[
             // Their definition.
             "../authz/src/port/caller_parts.rs",
             // The projection that fills them in, and `AuthenticatedUser`'s
-            // `Principal` impl (`oxy-auth`'s `caller_parts.rs` until Q1 P5).
+            // `Principal` impl (`oxy-authn`'s `caller_parts.rs` until Q1 P5).
             "../authz/src/principal/projection.rs",
             // The kernel `Principal` trait, whose `caller_parts` returns them,
             // and `RequestPrincipal`, which holds the projection
@@ -102,7 +102,7 @@ const DOORS: &[Door] = &[
         needle: "RequestPrincipal::new(",
         what: "builds the request principal authorization reads",
         allowed: &[
-            // `oxy_auth::request_principal`, which `attach_user` calls at every
+            // `oxy_authn::request_principal`, which `attach_user` calls at every
             // point a request's user is attached (domain S5).
             "../auth/src/caller_parts.rs",
             // Its definition's own tests.
@@ -238,7 +238,7 @@ fn each_caller_door_has_exactly_its_pinned_files() {
          whatever standing it claims. Build the request's caller with \
          `oxy_authz::Caller::from_parts(oxy_authz::caller_parts(..), authz)` (or \
          `oxy_server_authz::Caller::of`), leave the memo to `globals` and a service's \
-         standing to `oxy-auth`'s service-token path. If the new \
+         standing to `oxy-authn`'s service-token path. If the new \
          site is one of those, add it to DOORS in \
          crates/guards/tests/integration/caller_has_pinned_constructors.rs with the \
          reason; if a site went away, remove it.\n",

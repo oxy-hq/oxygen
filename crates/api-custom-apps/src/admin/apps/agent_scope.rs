@@ -94,7 +94,7 @@ pub(crate) async fn instance_since(
         return Ok(None);
     };
     own_since(
-        (db, &oxy_auth::gate_authn::TokenGrantFacts),
+        (db, &oxy_authn::gate_authn::TokenGrantFacts),
         app.id,
         environment,
         token,

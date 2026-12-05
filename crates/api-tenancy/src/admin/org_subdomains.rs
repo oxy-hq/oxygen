@@ -12,7 +12,7 @@ use axum::{Json, Router};
 use chrono::Utc;
 use entity::workspaces::WorkspaceStatus;
 use entity::{org_subdomains, organizations, workspaces};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, Set};

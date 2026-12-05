@@ -257,7 +257,7 @@ async fn kiosk(world: &World, org: Uuid, at: Option<Uuid>) -> (Uuid, String) {
 /// The counter: sign-in, the kiosk probe, and binding. No persona: the
 /// caller is the tablet.
 pub(super) async fn kiosk_cells(world: &World, snap: &mut Snapshot) {
-    let hash = oxy_auth::frontline::hash_pin(PIN).expect("hash pin");
+    let hash = oxy_authn::frontline::hash_pin(PIN).expect("hash pin");
     let (_, at_a) = kiosk(world, ORG, Some(STORE_A)).await;
     let (_, at_b) = kiosk(world, ORG, Some(seed::STORE_B)).await;
     let (_, unplaced) = kiosk(world, ORG, None).await;

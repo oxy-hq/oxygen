@@ -20,7 +20,7 @@ oxy-app-core = { workspace = true }        # AppState
 oxy-exec-types = { workspace = true }
 # The workspace ports an eval run reads its workspace through (depth G5b).
 oxy-config = { workspace = true }
-oxy-auth = { workspace = true }            # AuthenticatedUserExtractor
+oxy-authn = { workspace = true }            # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }
 oxy-telemetry = { workspace = true }      # `sentry_config::add_operation_context`
 entity = { workspace = true }              # WorkspaceRole on the queued payload

@@ -8,7 +8,7 @@ use axum::response::IntoResponse;
 use entity::app_builds;
 use oxy_api_custom_apps::admin::apps::handlers as admin;
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
-use oxy_auth::types::AppPublishTokenAuth;
+use oxy_authn::types::AppPublishTokenAuth;
 use sea_orm::sea_query::Expr;
 
 use super::*;

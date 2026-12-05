@@ -38,7 +38,7 @@ pub const KIOSK_HINT_COOKIE_NAME: &str = "oxy_kiosk_hint";
 const DEVICE_COOKIE_MAX_AGE_SECS: i64 = 365 * 24 * 60 * 60;
 
 /// A cookie's value, if the request carries a non-empty one. Same RFC 6265
-/// split as `oxy_auth::built_in::extract_session_cookie`, for the same reason
+/// split as `oxy_authn::built_in::extract_session_cookie`, for the same reason
 /// it exists there: callers drifted on the empty-value guard.
 fn extract_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     let prefix = format!("{name}=");

@@ -22,7 +22,7 @@ use uuid::Uuid;
 use oxy_airlayer_compat::engine::metric_tree::MetricTree;
 use oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients;
 use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainConfig, ExplainResult};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::WorkspaceRole;
 
 use crate::metric_exec::{

@@ -90,7 +90,7 @@ pub trait ServeHost: BootHost {
     fn require_composition(&self) -> Result<(), OxyError>;
 
     /// The services `OXY_SERVICE_TOKENS` configures, and the `users` row
-    /// behind each (`oxy_auth::token::service`).
+    /// behind each (`oxy_authn::token::service`).
     async fn init_service_tokens(&self) -> Result<(), OxyError>;
 
     /// Whether the parsed config names a sign-in provider
@@ -252,10 +252,10 @@ pub async fn start_server_and_web_app(
         || std::env::var("OKTA_CLIENT_ID").is_ok()
         || std::env::var("MAGIC_LINK_FROM_EMAIL").is_ok();
 
-    // Tell `oxy-auth`'s built-in authenticator whether at least one provider
+    // Tell `oxy-authn`'s built-in authenticator whether at least one provider
     // is configured in the parsed OxyConfig. Reads the YAML, not just the env
     // vars above (the YAML check is what `BuiltInAuthenticator` historically
-    // used). Lifted here so `oxy-auth` can stay free of an `oxy` dep.
+    // used). Lifted here so `oxy-authn` can stay free of an `oxy` dep.
     //
     // In `--local` mode the authenticator must run guest-mode regardless of
     // what providers are configured — the local-mode router pins all callers
@@ -266,7 +266,7 @@ pub async fn start_server_and_web_app(
     // bundle's data hooks would 401 in `oxy start --local`.
     {
         let yaml_provider = !args.local && host.auth_provider_configured();
-        oxy_auth::built_in::set_auth_configured(yaml_provider);
+        oxy_authn::built_in::set_auth_configured(yaml_provider);
     }
 
     // Ensure `$OXY_STATE_DIR/workspaces/` exists, migrating the legacy

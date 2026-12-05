@@ -38,7 +38,7 @@ use axum::Json;
 use axum::extract::Query;
 use axum::http::StatusCode;
 use entity::{documents, folders};
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::sea_query::Expr;

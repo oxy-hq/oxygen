@@ -5,7 +5,7 @@
 //! [`Caller::from_parts`](crate::Caller::from_parts) turns them into the caller
 //! every authorization read takes. They moved into this crate from
 //! `contracts-authz` in C3a (2026-11-28), so that the projection could live in
-//! `oxy-auth`, which could name this crate but not the contract (T1 → T1); the
+//! `oxy-authn`, which could name this crate but not the contract (T1 → T1); the
 //! rest of the contract followed in V3-f (2026-12-04), into this module, and the
 //! projection with the user and credential types in Q1 P5 (2026-12-05).
 //!

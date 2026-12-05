@@ -14,7 +14,7 @@ use std::collections::HashSet;
 
 use entity::prelude::{Organizations, Workspaces};
 use entity::{organizations, workspaces};
-use oxy_auth::token::personal::GrantSpec;
+use oxy_authn::token::personal::GrantSpec;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

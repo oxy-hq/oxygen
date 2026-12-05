@@ -1,7 +1,7 @@
 //! `SeaORM` Entity for `api_token_usage_daily` — one row per API token per UTC
 //! day (API-tokens design §3.7). Counters plus the last IP, user agent and
 //! route template seen; never request content. Written by the in-process
-//! flusher in `oxy_auth::token::usage`, read by the key's Activity endpoint.
+//! flusher in `oxy_authn::token::usage`, read by the key's Activity endpoint.
 
 use sea_orm::entity::prelude::*;
 

@@ -2,8 +2,8 @@
 //! provider.
 //!
 //! With no provider configured (no Google, no Okta, no magic link),
-//! `oxy_auth`'s authenticator treats every browser request as the zero-config
-//! guest user (`oxy_auth::built_in::set_auth_configured(false)`). That is the
+//! `oxy_authn`'s authenticator treats every browser request as the zero-config
+//! guest user (`oxy_authn::built_in::set_auth_configured(false)`). That is the
 //! right default for one process on a laptop and the wrong one for a
 //! deployment: a missing environment variable would make every caller the same
 //! signed-in user instead of failing.

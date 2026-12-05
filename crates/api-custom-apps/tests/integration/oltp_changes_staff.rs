@@ -14,7 +14,7 @@ use axum::middleware;
 use axum::routing::{get, post, put};
 use oxy_api_custom_apps::admin::apps::{guarded, oltp_changes};
 use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
-use oxy_auth::middleware::{AuthState, auth_middleware};
+use oxy_authn::middleware::{AuthState, auth_middleware};
 use oxy_custom_apps::oltp_changes::relay_marks::{nudge, set_interval};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
@@ -45,8 +45,8 @@ fn router() -> Router {
         .nest("/api/customer-apps", apps)
         .layer(middleware::from_fn_with_state(
             AuthState::built_in(
-                oxy_auth::token::SandboxAgent::Refuse,
-                oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+                oxy_authn::token::SandboxAgent::Refuse,
+                oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
             ),
             auth_middleware,
         ))

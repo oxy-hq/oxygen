@@ -89,7 +89,7 @@ fn workflows_app(
             ),
         )
         .layer(axum::Extension(platform))
-        .layer(axum::Extension(oxy_auth::request_principal(&user, None)))
+        .layer(axum::Extension(oxy_authn::request_principal(&user, None)))
         .layer(axum::Extension(user))
 }
 

@@ -59,7 +59,7 @@ Edit locally, then:
 
 ```bash
 crabbox run --id <slug> --no-hydrate --record-local --shell 'scripts/crabbox/rebuild-app.sh'         # add --web when web-app/ changed
-crabbox run --id <slug> --no-hydrate --record-local --script scripts/crabbox/cargo.sh -- test -p oxy-auth
+crabbox run --id <slug> --no-hydrate --record-local --script scripts/crabbox/cargo.sh -- test -p oxy-authn
 ```
 
 - `rebuild-app.sh` syncs, rebuilds `oxy-server` and restarts the backend in one run: about 70 s for a one-line edit. If the build fails the run exits with cargo's code and the old backend keeps serving. Postgres and its data are kept.
@@ -148,7 +148,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 One box, slug `<user>-shared`, on which every session in every worktree builds and tests: 3 to 5 sessions on one box instead of one box each. It does not run the app; use `up.sh` for that.
 
 ```bash
-scripts/crabbox/rjust unit oxy-auth          # any just recipe, from any worktree or subdirectory
+scripts/crabbox/rjust unit oxy-authn          # any just recipe, from any worktree or subdirectory
 scripts/crabbox/rjust status                 # build slots, queue, worktree directories, disk, memory
 scripts/crabbox/rjust down                   # stop the box, from any worktree
 ```

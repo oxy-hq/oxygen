@@ -18,7 +18,7 @@ use axum::http::uri::PathAndQuery;
 use axum::http::{HeaderName, HeaderValue, StatusCode, Uri};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use oxy_auth::constants::DEFAULT_API_KEY_HEADER;
+use oxy_authn::constants::DEFAULT_API_KEY_HEADER;
 
 pub async fn api_key_query_middleware(mut request: Request<Body>, next: Next) -> Response {
     let header_name = HeaderName::from_static("x-api-key");
@@ -33,7 +33,7 @@ pub async fn api_key_query_middleware(mut request: Request<Body>, next: Next) ->
     // A sandbox agent token never travels in a URL: it is not promoted, and
     // the request is refused here whatever else it carries (sandbox agent
     // credential design §3.1). The value is left out of the log.
-    if api_key.starts_with(oxy_auth::token::format::SBX_PREFIX) {
+    if api_key.starts_with(oxy_authn::token::format::SBX_PREFIX) {
         tracing::warn!("sandbox agent token presented as ?api_key= — 401");
         return StatusCode::UNAUTHORIZED.into_response();
     }

@@ -34,7 +34,7 @@ use axum::http::{Request, StatusCode};
 use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_api_custom_apps::custom_apps_environments::{self, EnvAction};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use sea_orm::ConnectionTrait;
 use serde_json::json;
 use tower::ServiceExt;

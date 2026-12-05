@@ -17,7 +17,7 @@ use axum::http::StatusCode;
 use entity::users::{self, UserStatus};
 use oxy_api_custom_apps::custom_apps_env_resolve::{may_open_environment, may_open_non_production};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_server_authz::Caller;
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, EntityTrait};
 use sea_orm::{IntoActiveModel, Statement};

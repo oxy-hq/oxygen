@@ -7,7 +7,7 @@ use axum::{
 use chrono::{Duration, Utc};
 use entity::{prelude::Users, users, users::UserStatus};
 use jsonwebtoken::{Header, Validation, decode, encode};
-use oxy_auth::session_key::{self, Purpose};
+use oxy_authn::session_key::{self, Purpose};
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use uuid::Uuid;
 
@@ -51,10 +51,10 @@ pub async fn get_session(
     headers: HeaderMap,
 ) -> Result<(HeaderMap, Json<AuthResponse>), StatusCode> {
     let jwt =
-        oxy_auth::built_in::extract_session_cookie(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+        oxy_authn::built_in::extract_session_cookie(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     // A session a token opened hydrates as itself — never into the fresh
     // thirty-day login minted below.
-    if oxy_auth::token::browser_session::token_id_of(&jwt).is_some() {
+    if oxy_authn::token::browser_session::token_id_of(&jwt).is_some() {
         return crate::token_session::hydrate(
             &crate::auth_platform(),
             &headers,
