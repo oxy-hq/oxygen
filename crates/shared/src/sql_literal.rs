@@ -46,6 +46,22 @@ pub fn quote_engine_unknown(value: &str) -> Result<String, EngineUnknown> {
     Err(EngineUnknown { found })
 }
 
+/// A token that can be a table or verb name, bounded — anything else (a
+/// 4 KB expression, an unquoted fragment) is not recorded at all. This is the
+/// guarantee "never the SQL" rests on: whatever reaches a span is one
+/// whitespace-delimited, identifier-shaped token of at most 64 chars, taken
+/// after `host_call_attrs::strip_string_literals` has removed standard single-quoted
+/// literals. It is not a dialect-aware lexer — a backslash-escaped quote or a
+/// double-quoted literal can still end a literal early — so the bound, not
+/// the stripping, is what holds.
+pub fn identifier_like(token: &str) -> bool {
+    !token.is_empty()
+        && token.len() <= 64
+        && token
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '$' | '-'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

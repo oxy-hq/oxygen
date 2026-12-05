@@ -90,6 +90,21 @@ impl entity::platform_db::PlatformDb for NoDatabase {
     }
 }
 
+/// A mirror writes no view, so no role is ever asked for.
+struct NoRoles;
+
+#[async_trait::async_trait]
+impl ViewRoles for NoRoles {
+    async fn view_roles(
+        &self,
+        _: &DatabaseConnection,
+        _: &entity::apps::Model,
+        _: &oxy_authz::Caller,
+    ) -> (Option<String>, Option<String>) {
+        (None, None)
+    }
+}
+
 /// `mirror_event` queues whatever the sink; a drain with no enabled sink
 /// drops the mirrors, and that is not an Airhouse failure.
 #[tokio::test]
@@ -108,7 +123,7 @@ async fn a_disabled_sink_drops_mirrors_without_counting_failures() {
         occurred_at: chrono::Utc::now().fixed_offset(),
         environment: "production".into(),
     }));
-    write_batch(vec![mirror], (&platform, &sink)).await;
+    write_batch(vec![mirror], (&platform, &sink, &NoRoles)).await;
     assert_eq!(airhouse_sink::failed_total(), before);
 }
 

@@ -38,7 +38,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
-use crate::write_record::identifier_like;
+use oxy_shared::sql_literal::identifier_like;
 
 /// Calls kept per invocation. The rest are counted, not kept.
 pub const MAX_TRACED_CALLS: u32 = 200;

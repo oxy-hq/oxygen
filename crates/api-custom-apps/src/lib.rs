@@ -144,6 +144,7 @@ pub use serve::bundle_cache as custom_apps_bundle_cache;
 /// The usage rows' bounded queue (`oxy_custom_apps::usage_queue`), with its
 /// test flush hook over this process's platform database.
 pub mod custom_apps_usage_queue {
+    pub use crate::usage::auth_view_roles::AuthViewRoles;
     pub use oxy_custom_apps::usage_queue::*;
 
     /// `oxy_custom_apps::usage_queue::flush` over this process's platform
@@ -161,7 +162,7 @@ pub mod custom_apps_usage_queue {
     ) -> usize {
         let platform: oxy_custom_apps::PlatformDatabase =
             std::sync::Arc::new(oxy_platform::ProcessPlatformDb);
-        oxy_custom_apps::usage_queue::flush(&platform, sink).await
+        oxy_custom_apps::usage_queue::flush(&platform, (sink, &AuthViewRoles)).await
     }
 }
 pub use oxy_custom_apps::usage_reads as custom_apps_usage_reads;

@@ -27,6 +27,9 @@ pub mod calls;
 pub mod catalog;
 pub mod custom_domains;
 pub mod decision_uses;
+/// A build's declared migrations read from its manifest and build store, the
+/// half of `app_migrations` that names them (CA split B1).
+pub mod declared_migrations;
 pub mod env_resolve;
 pub mod environments;
 pub mod events;
@@ -68,5 +71,6 @@ pub mod staging_held;
 pub mod staging_pin;
 pub mod sync;
 pub mod thread_source;
+pub mod usage_probe;
 pub mod workspace_actions;
 pub mod write_record;

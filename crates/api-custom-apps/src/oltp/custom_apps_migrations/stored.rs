@@ -25,9 +25,8 @@ use super::types::{
 
 // What a stored build declares, and how many files a rollback's target lacks:
 // `oxy-custom-apps`' since domain CA3, re-exported at their old paths.
-pub use oxy_custom_apps::app_migrations::declared::{
-    StoredMigrations, declared_in_build, files_not_in,
-};
+pub use oxy_custom_apps::app_migrations::declared::{StoredMigrations, files_not_in};
+pub use oxy_custom_apps::declared_migrations::declared_in_build;
 
 /// The files of `declared` production's ledger has not recorded yet, per
 /// store: what a production move would apply before the pointer moves. An

@@ -487,7 +487,10 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                 Some(custom_apps_usage_queue::spawn_usage_drain(
                     deps.shutdown.clone(),
                     Arc::new(oxy_platform::ProcessPlatformDb),
-                    custom_apps_usage_sink(),
+                    (
+                        custom_apps_usage_sink(),
+                        Arc::new(oxy_api_custom_apps::custom_apps_usage_queue::AuthViewRoles),
+                    ),
                     oxy_telemetry::sentry_filter::custom_app_hub(),
                 ))
             },

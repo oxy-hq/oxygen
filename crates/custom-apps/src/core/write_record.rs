@@ -11,22 +11,6 @@
 //! `oxy_api_custom_apps::write_record_audit`'s since depth D5: they name
 //! app-core's `AuditEntry`, and this crate no longer depends on app-core.
 
-/// A token that can be a table or verb name, bounded — anything else (a
-/// 4 KB expression, an unquoted fragment) is not recorded at all. This is the
-/// guarantee "never the SQL" rests on: whatever reaches a span is one
-/// whitespace-delimited, identifier-shaped token of at most 64 chars, taken
-/// after `host_call_attrs::strip_string_literals` has removed standard single-quoted
-/// literals. It is not a dialect-aware lexer — a backslash-escaped quote or a
-/// double-quoted literal can still end a literal early — so the bound, not
-/// the stripping, is what holds.
-pub fn identifier_like(token: &str) -> bool {
-    !token.is_empty()
-        && token.len() <= 64
-        && token
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '$' | '-'))
-}
-
 /// The plane a `ctx.tx()` destination belongs to, from its connector's
 /// dialect: Airhouse speaks DuckDB over pgwire, a plain Postgres destination
 /// is `postgres`, anything else is named by its dialect. `oltp` is reserved
@@ -114,7 +98,7 @@ pub struct WriteRecord {
 impl WriteRecord {
     /// `oltp:app_orders.orders`, the audit row's `target_id`.
     pub fn target(&self) -> String {
-        if self.table.is_empty() || !identifier_like(&self.table) {
+        if self.table.is_empty() || !oxy_shared::sql_literal::identifier_like(&self.table) {
             format!("{}:{}", self.plane, self.namespace)
         } else {
             format!("{}:{}.{}", self.plane, self.namespace, self.table)

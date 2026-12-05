@@ -131,11 +131,20 @@ pub(crate) use branch::BRANCH_APPLY_TIMEOUT;
 pub use branch::apply_to_resolved_branch;
 pub(crate) use branch::{apply_to_staging_branch, branch_warning};
 pub(crate) use install::{migrate_installs, migrate_new_install};
-pub(crate) use plan::declare;
-pub use plan::declare_airhouse;
+pub(crate) use oxy_custom_apps::declared_migrations::declare;
 pub use sandbox_schema::{
     SandboxOltp, SandboxOltpDrop, apply as apply_to_sandbox_schema,
     create_and_seed as create_and_seed_sandbox_schema, drop_schema as drop_sandbox_schema,
 };
 pub use stored::{StoredMigrations, declared_in_build, files_not_in, pending_in_production};
 pub use types::{Applied, DeclaredMigration, MigrationError, MigrationTarget};
+
+/// The bundle's `airhouseMigrations`, read from its manifest and checked now:
+/// `oxy_custom_apps::declared_migrations::declare_airhouse`.
+pub fn declare_airhouse(
+    manifest_json: Option<&serde_json::Value>,
+    files: &[(String, Vec<u8>)],
+    app_slug: &str,
+) -> Result<Vec<DeclaredMigration>, MigrationError> {
+    oxy_custom_apps::declared_migrations::declare_airhouse(manifest_json, files, app_slug)
+}

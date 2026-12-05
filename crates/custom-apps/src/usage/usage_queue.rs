@@ -85,9 +85,24 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::tracking::{build_event_model, resolve_view_roles};
+use crate::tracking::build_event_model;
 use crate::usage_airhouse::{self as airhouse_sink, UsageFact, UsageSink};
 use crate::{PlatformDatabase, usage_writes};
+
+/// The viewer's `(app role, org role)` at view time, the snapshot columns on
+/// `custom_app_view_event`. A port the host wires (`oxy-api-custom-apps`'
+/// `AuthViewRoles` over `oxy_custom_apps::auth::resolve_view_roles`), so this
+/// module names nothing of the access chain. Every failure is `None` for that
+/// role: an unresolvable role is unrecorded, never guessed.
+#[async_trait::async_trait]
+pub trait ViewRoles: Send + Sync {
+    async fn view_roles(
+        &self,
+        db: &DatabaseConnection,
+        app: &entity::apps::Model,
+        caller: &oxy_authz::Caller,
+    ) -> (Option<String>, Option<String>);
+}
 
 /// Jobs the queue holds before it starts dropping. A view job carries one
 /// `apps::Model` and a few short strings, an event job at most
@@ -295,7 +310,7 @@ macro_rules! insert_all {
 pub fn spawn_usage_drain(
     shutdown: CancellationToken,
     pdb: PlatformDatabase,
-    sink: Arc<dyn UsageSink>,
+    (sink, roles): (Arc<dyn UsageSink>, Arc<dyn ViewRoles>),
     hub: Arc<sentry::Hub>,
 ) -> JoinHandle<()> {
     tokio::spawn(
@@ -309,7 +324,7 @@ pub fn spawn_usage_drain(
                     _ = QUEUE.wake.notified() => {}
                     _ = shutdown.cancelled() => break,
                 }
-                flush(&pdb, &sink).await;
+                flush(&pdb, (&sink, &*roles)).await;
                 report.emit(false);
             }
             // The listener is still answering in-flight requests for up to one
@@ -320,7 +335,7 @@ pub fn spawn_usage_drain(
             let signalled = std::time::Instant::now();
             let mut last_rows = signalled;
             loop {
-                if flush(&pdb, &sink).await > 0 {
+                if flush(&pdb, (&sink, &*roles)).await > 0 {
                     last_rows = std::time::Instant::now();
                 }
                 let now = std::time::Instant::now();
@@ -378,7 +393,10 @@ impl ShedReport {
 /// whether or not [`spawn_usage_drain`] was ever called, and — because it holds
 /// the consumer lock across the whole write — it also waits for a batch the
 /// background task has already taken off the queue.
-pub async fn flush(platform: &PlatformDatabase, sink: &Arc<dyn UsageSink>) -> usize {
+pub async fn flush(
+    platform: &PlatformDatabase,
+    (sink, roles): (&Arc<dyn UsageSink>, &dyn ViewRoles),
+) -> usize {
     let mut rx = QUEUE.rx.lock().await;
     let mut total = 0;
     for _ in 0..MAX_ROUNDS_PER_FLUSH {
@@ -387,7 +405,7 @@ pub async fn flush(platform: &PlatformDatabase, sink: &Arc<dyn UsageSink>) -> us
         if taken == 0 {
             break;
         }
-        write_batch(batch, (platform, sink)).await;
+        write_batch(batch, (platform, sink, roles)).await;
         total += taken;
         if taken < BATCH_MAX {
             break;
@@ -445,7 +463,7 @@ fn sort_batch(batch: Vec<UsageJob>, sink_enabled: bool) -> Sorted {
 
 async fn write_batch(
     batch: Vec<UsageJob>,
-    (platform, sink): (&PlatformDatabase, &Arc<dyn UsageSink>),
+    (platform, sink, roles): (&PlatformDatabase, &Arc<dyn UsageSink>, &dyn ViewRoles),
 ) {
     let sink_enabled = sink.enabled();
     let Sorted {
@@ -508,7 +526,13 @@ async fn write_batch(
     };
 
     let mut out = Split::default();
-    write_views((&db, sink_enabled), views, &airhouse_only, &mut out).await;
+    write_views(
+        (&db, sink_enabled),
+        (views, roles),
+        &airhouse_only,
+        &mut out,
+    )
+    .await;
     write_events(&db, event_models, &homes, &airhouse_only, &mut out).await;
     let (mirrored, homeless) = mirror_facts(&mirrors, &homes);
     out.copied.extend(mirrored);
@@ -651,14 +675,14 @@ type Roles = (Option<String>, Option<String>);
 /// writes Airhouse only, otherwise to Postgres with a best-effort Airhouse copy.
 async fn write_views(
     (db, sink_enabled): (&DatabaseConnection, bool),
-    views: Vec<ViewJob>,
+    (views, view_roles): (Vec<ViewJob>, &dyn ViewRoles),
     airhouse_only: &HashSet<Uuid>,
     out: &mut Split,
 ) {
     if views.is_empty() {
         return;
     }
-    let roles = resolve_roles(db, &views).await;
+    let roles = resolve_roles(db, view_roles, &views).await;
     let recorded_at = chrono::Utc::now();
     let mut copied = Vec::new();
     let mut models = Vec::new();
@@ -707,7 +731,11 @@ async fn write_views(
 /// One role lookup per distinct `(app, viewer)` in the batch: the answer cannot
 /// differ within the half-second a batch spans, and a person reloading a page
 /// would otherwise pay for the full fact load each time.
-async fn resolve_roles(db: &DatabaseConnection, views: &[ViewJob]) -> HashMap<(Uuid, Uuid), Roles> {
+async fn resolve_roles(
+    db: &DatabaseConnection,
+    roles: &dyn ViewRoles,
+    views: &[ViewJob],
+) -> HashMap<(Uuid, Uuid), Roles> {
     let mut distinct: HashMap<(Uuid, Uuid), &ViewJob> = HashMap::new();
     for v in views {
         distinct.entry((v.app.id, v.user_id)).or_insert(v);
@@ -715,7 +743,8 @@ async fn resolve_roles(db: &DatabaseConnection, views: &[ViewJob]) -> HashMap<(U
     let distinct: Vec<&ViewJob> = distinct.into_values().collect();
     let mut resolved = HashMap::with_capacity(distinct.len());
     for group in distinct.chunks(ROLE_LOOKUP_CONCURRENCY) {
-        let answers = futures::future::join_all(group.iter().map(|v| resolve_one(db, v))).await;
+        let answers =
+            futures::future::join_all(group.iter().map(|v| resolve_one(db, roles, v))).await;
         resolved.extend(answers);
     }
     resolved
@@ -723,13 +752,17 @@ async fn resolve_roles(db: &DatabaseConnection, views: &[ViewJob]) -> HashMap<(U
 
 /// A named fn, not a closure, so the future's lifetimes stay nameable (a
 /// borrowing async closure here trips "Send is not general enough").
-async fn resolve_one(db: &DatabaseConnection, v: &ViewJob) -> ((Uuid, Uuid), Roles) {
-    // A label for the activity log, not a decision — see `resolve_view_roles`.
+async fn resolve_one(
+    db: &DatabaseConnection,
+    roles: &dyn ViewRoles,
+    v: &ViewJob,
+) -> ((Uuid, Uuid), Roles) {
+    // A label for the activity log, not a decision — see `oxy_custom_apps::auth::resolve_view_roles`.
     let email = v.user_email.as_deref().unwrap_or("");
     let viewer = oxy_authz::Caller::without_credential(v.user_id, email, v.authz.clone());
     (
         (v.app.id, v.user_id),
-        resolve_view_roles(db, &v.app, &viewer).await,
+        roles.view_roles(db, &v.app, &viewer).await,
     )
 }
 

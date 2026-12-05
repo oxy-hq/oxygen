@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use sha2::{Digest, Sha256};
 
 use super::types::{DeclaredMigration, MigrationError};
-use crate::manifest::migrations_config;
 
 fn sha256_hex(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
@@ -128,8 +127,13 @@ pub fn plan<'a>(
     Ok(pending)
 }
 
-/// What the bundle declares: the manifest block resolved and its `*.sql` files
-/// pulled out, or an empty vec when the manifest declares nothing.
+/// The directory a manifest block declares, as the caller read it from the
+/// manifest: `Ok(None)` for no block, `Err` for a malformed one. Passed in so
+/// this module names no manifest (`crate::declared_migrations` reads it).
+pub type DeclaredDir = Result<Option<String>, String>;
+
+/// What the bundle declares: the manifest block's directory resolved and its
+/// `*.sql` files pulled out, or an empty vec when the manifest declares nothing.
 ///
 /// Split from [`apply_on_promote`] so `publish` can call it **before** the
 /// bundle is uploaded and before any row is written. Two things fall out of
@@ -142,29 +146,27 @@ pub fn plan<'a>(
 /// bundle into the object store: these files are kilobytes, so holding the
 /// subset costs nothing.
 pub fn declare(
-    manifest_json: Option<&serde_json::Value>,
+    dir: DeclaredDir,
     files: &[(String, Vec<u8>)],
 ) -> Result<Vec<DeclaredMigration>, MigrationError> {
-    let Some(cfg) = migrations_config(manifest_json).map_err(MigrationError::BadManifest)? else {
+    let Some(dir) = dir.map_err(MigrationError::BadManifest)? else {
         return Ok(Vec::new());
     };
-    collect(files, &cfg.dir)
+    collect(files, &dir)
 }
 
 /// The bundle's `airhouseMigrations`, every file checked against the app's
 /// schema and DuckLake's rules now — on a draft publish too — so a key or a
 /// stray schema fails the publish that carries it, not a promote weeks later.
 pub fn declare_airhouse(
-    manifest_json: Option<&serde_json::Value>,
+    dir: DeclaredDir,
     files: &[(String, Vec<u8>)],
     app_slug: &str,
 ) -> Result<Vec<DeclaredMigration>, MigrationError> {
-    let Some(cfg) = crate::manifest::airhouse_migrations_config(manifest_json)
-        .map_err(MigrationError::BadManifest)?
-    else {
+    let Some(dir) = dir.map_err(MigrationError::BadManifest)? else {
         return Ok(Vec::new());
     };
-    let declared = collect(files, &cfg.dir)?;
+    let declared = collect(files, &dir)?;
     let schema = super::airhouse_rules::airhouse_schema_for(app_slug)?;
     for m in &declared {
         super::airhouse_rules::check_file(m, &schema)?;
@@ -384,57 +386,5 @@ mod plan_tests {
             !MigrationError::Db("pool exhausted".into()).is_author_fault(),
             "our failure must not be reported as the author's"
         );
-    }
-}
-
-#[cfg(test)]
-mod manifest_tests {
-    use super::*;
-
-    /// The common case: an app with no tables declares nothing and pays
-    /// nothing. If this ever became an error, every existing app would stop
-    /// publishing.
-    #[test]
-    fn a_manifest_with_no_block_declares_no_migrations() {
-        let m = serde_json::json!({ "schemaVersion": 2, "slug": "demo" });
-        assert!(migrations_config(Some(&m)).expect("parse").is_none());
-        assert!(migrations_config(None).expect("parse").is_none());
-    }
-
-    #[test]
-    fn a_declared_dir_is_read() {
-        let m = serde_json::json!({
-            "schemaVersion": 2,
-            "slug": "demo",
-            "migrations": { "dir": "migrations" }
-        });
-        let cfg = migrations_config(Some(&m))
-            .expect("parse")
-            .expect("present");
-        assert_eq!(cfg.dir, "migrations");
-    }
-
-    /// A present-but-broken block must NOT read as "no migrations" — that
-    /// ships code without its tables, which is the whole bug. Unlike the
-    /// retention block, whose parse failure safely means "nothing expires".
-    #[test]
-    fn a_malformed_block_is_an_error_not_an_absence() {
-        for bad in [
-            serde_json::json!({ "migrations": {} }),
-            serde_json::json!({ "migrations": "migrations" }),
-            serde_json::json!({ "migrations": { "directory": "migrations" } }),
-            serde_json::json!({ "migrations": [] }),
-        ] {
-            let e = migrations_config(Some(&bad)).expect_err(&format!("must refuse {bad}"));
-            assert!(e.contains("dir"), "must say what it wanted: {e}");
-        }
-    }
-
-    /// An explicit `null` is a generator emitting an unset optional, not a
-    /// malformed block.
-    #[test]
-    fn an_explicit_null_block_declares_nothing() {
-        let m = serde_json::json!({ "migrations": serde_json::Value::Null });
-        assert!(migrations_config(Some(&m)).expect("parse").is_none());
     }
 }

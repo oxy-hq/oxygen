@@ -184,66 +184,6 @@ pub struct Viewer {
     pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
 }
 
-/// The viewer's app + org standing at view time, for the snapshot columns on
-/// `custom_app_view_event`.
-///
-/// Runs entirely inside the usage queue's drain task, which is what makes the
-/// cost acceptable — it never touches the HTML response path, and it is per
-/// *navigation*, not per request (the caller records views only for HTML
-/// documents, so an asset storm doesn't multiply it). The drain resolves each
-/// distinct `(app, viewer)` once per batch, so a burst of reloads by one person
-/// costs one fact load, not one per view.
-///
-/// The cost is **roughly 7 indexed reads**, not the two call sites it looks like:
-/// `resolve_app_role`'s fact load (`load_principal_facts_scoped` reads org
-/// memberships, platform standing, partner standings and app grants) plus
-/// `has_app_grant`'s union, then the membership row. Worth stating plainly,
-/// because "two queries" is what this reads like at a glance and the real number
-/// is what would matter if view volume ever grew — that is the threshold at which
-/// the documented Airhouse sink stops being a follow-up.
-///
-/// Takes the app row rather than refetching it: `serve_dispatch` has already
-/// resolved (and process-cached) it to answer the request at all.
-///
-/// It runs *before* the insert, which widens the window in which an instance
-/// death loses the row. Accepted: losing a view on crash is already this
-/// module's documented failure mode, and the alternative — insert, then update
-/// with the roles — doubles the writes to narrow a window that costs a single
-/// analytics row.
-///
-/// Every failure is `None`, matching the column contract: an unresolvable role is
-/// unrecorded, never guessed. Tracking must not invent a label, and it must
-/// certainly not invent `"admin"`.
-///
-/// The app role deliberately comes from the same `resolve_app_role` that feeds
-/// `ctx.user.appRole` rather than a second query written here. The Activity tab
-/// and the app's own gate must be describing the same thing, or the log becomes
-/// evidence for a rule the platform doesn't actually enforce.
-pub async fn resolve_view_roles(
-    db: &sea_orm::DatabaseConnection,
-    app: &entity::apps::Model,
-    caller: &oxy_authz::Caller,
-) -> (Option<String>, Option<String>) {
-    let user_id = caller.user_id;
-    let app_role = crate::auth::resolve_app_role(db, caller, app)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!("custom-app view tracking: app role lookup failed: {e}");
-            None
-        })
-        .map(str::to_string);
-
-    let org_role = crate::auth::resolve_org_role(db, user_id, app.org_id)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!("custom-app view tracking: org role lookup failed: {e}");
-            None
-        })
-        .map(str::to_string);
-
-    (app_role, org_role)
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum EventError {
     #[error("event_name must match ^[a-z][a-z0-9-]{{0,63}}$ (got {0:?})")]

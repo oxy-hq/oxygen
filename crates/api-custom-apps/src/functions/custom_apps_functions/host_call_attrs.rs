@@ -17,7 +17,7 @@
 /// switches this target off; the OTLP trace layer keeps it.
 pub(super) const HOST_CALL_TARGET: &str = "oxy::host_call";
 
-pub(super) use super::write_record::identifier_like;
+pub(super) use oxy_shared::sql_literal::identifier_like;
 
 /// The first verb and the first table of a SQL text, for `db.operation.name`
 /// and `db.collection.name`. Best-effort on a whitespace scan — a CTE reads
