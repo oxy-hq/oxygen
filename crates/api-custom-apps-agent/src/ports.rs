@@ -22,6 +22,7 @@ use agentic_connector::{DatabaseConnector, StringLiteral};
 use agentic_runtime::platform::PlatformContext;
 use async_trait::async_trait;
 use axum::response::Response;
+pub use bytes::Bytes;
 use oxy_airlayer_compat::query::compile::PreaggContext;
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
@@ -87,6 +88,19 @@ pub trait AgentContext: Send + Sync {
     fn role(&self) -> Option<WorkspaceRole>;
 }
 
+/// What [`AgentWorkspaces::flight`] decided.
+pub enum Flight {
+    /// A fresh cached body: serve it.
+    Hit(Bytes),
+    /// This request computes the key; hold the guard until the body is cached.
+    Lead(FlightGuard),
+    /// Run the query without leading (refresh, or a leader that stored nothing).
+    Run,
+}
+
+/// Opaque lead token: dropping it ends the flight and wakes the followers.
+pub struct FlightGuard(#[allow(dead_code)] pub Box<dyn std::any::Any + Send + Sync>);
+
 /// Opens the workspace a custom-app request the gate admitted reads.
 #[async_trait]
 pub trait AgentWorkspaces: Send + Sync {
@@ -135,18 +149,21 @@ pub trait AgentWorkspaces: Send + Sync {
         freshness: RollupFreshness,
     ) -> Option<PreaggContext>;
 
-    /// The project-scoped result cache's answer for `(project_id, ns, scope,
-    /// sql)`, if any.
-    fn cached(
+    /// The project-scoped result cache's read plus single-flight for
+    /// `(project_id, ns, scope, sql)`. `refresh` skips both the read and the
+    /// wait (the request always runs). Call it after the auth gates and keep a
+    /// returned [`Flight::Lead`] alive until after [`Self::cache`].
+    async fn flight(
         &self,
         project_id: Uuid,
         ns: &'static str,
         scope: &str,
         sql: &str,
-    ) -> Option<Arc<Vec<u8>>>;
+        refresh: bool,
+    ) -> Flight;
 
     /// Store `body` under `(project_id, ns, scope, sql)`.
-    fn cache(&self, project_id: Uuid, ns: &'static str, scope: &str, sql: &str, body: Arc<Vec<u8>>);
+    fn cache(&self, project_id: Uuid, ns: &'static str, scope: &str, sql: &str, body: Bytes);
 
     /// How a database of `database_type` quotes a SQL string literal.
     fn string_literal(&self, database_type: &DatabaseType) -> StringLiteral;

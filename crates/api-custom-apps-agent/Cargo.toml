@@ -55,6 +55,7 @@ agentic-automation = { workspace = true }
 agentic-runtime = { workspace = true }
 oxy-airlayer-compat = { workspace = true }   # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through, and the tree's pure ops
 async-trait = { workspace = true }
+bytes = { workspace = true }
 futures = { workspace = true }
 async-stream = { workspace = true }
 serde_yaml = { workspace = true }

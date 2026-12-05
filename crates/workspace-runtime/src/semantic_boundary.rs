@@ -225,10 +225,10 @@ pub fn cache_lookup(
         return None;
     }
     let scope = crate::result_cache::scope_for(boundary.staging_pin);
-    crate::result_cache::get(boundary.project_id(), ns, &scope, key).map(|arc| {
+    crate::result_cache::get(boundary.project_id(), ns, &scope, key).map(|body| {
         (
             [(axum::http::header::CONTENT_TYPE, "application/json")],
-            (*arc).clone(),
+            body,
         )
             .into_response()
     })
@@ -261,12 +261,12 @@ pub fn cache_store_bytes(
     key: &str,
     bytes: Vec<u8>,
 ) -> Response {
-    let arc = std::sync::Arc::new(bytes);
+    let body = bytes::Bytes::from(bytes);
     let scope = crate::result_cache::scope_for(boundary.staging_pin);
-    crate::result_cache::put(boundary.project_id(), ns, &scope, key, arc.clone());
+    crate::result_cache::put(boundary.project_id(), ns, &scope, key, body.clone());
     (
         [(axum::http::header::CONTENT_TYPE, "application/json")],
-        (*arc).clone(),
+        body,
     )
         .into_response()
 }

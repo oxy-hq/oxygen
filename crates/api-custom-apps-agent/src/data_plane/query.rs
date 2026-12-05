@@ -28,6 +28,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
+use bytes::Bytes;
 use indexmap::IndexMap;
 use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,7 @@ use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
+use crate::ports::Flight;
 
 use crate::custom_apps_gates::check_custom_app_read_gates;
 use agentic_connector::typed_rows::typed_stream_to_json_objects;
@@ -227,17 +229,16 @@ pub async fn run_query(
     // A pinned staging request may resolve a different `config.yml` (its
     // branch's databases), so it gets its own partition.
     let cache_db = format!("{db_name}{}", scope_for(ctx.staging_pin()));
-    if !refresh
-        && let Some(body) = state
-            .workspaces
-            .cached(project_id, cache_ns, &cache_db, &sql)
+    // Held until after the cache write below (and dropped on every early
+    // return), so concurrent identical queries wait for this one.
+    let _flight = match state
+        .workspaces
+        .flight(project_id, cache_ns, &cache_db, &sql, refresh)
+        .await
     {
-        return (
-            [(axum::http::header::CONTENT_TYPE, "application/json")],
-            (*body).clone(),
-        )
-            .into_response();
-    }
+        Flight::Hit(body) => return json_body(body),
+        lead_or_run => lead_or_run,
+    };
     let connector = match proj_ctx.connector(db_name).await {
         Ok(c) => c,
         Err(OxyError::ConfigurationError(msg)) => {
@@ -270,18 +271,23 @@ pub async fn run_query(
                     return Json(response).into_response();
                 }
             };
-            let arc = std::sync::Arc::new(bytes);
+            let body = Bytes::from(bytes);
             state
                 .workspaces
-                .cache(project_id, cache_ns, &cache_db, &sql, arc.clone());
-            (
-                [(axum::http::header::CONTENT_TYPE, "application/json")],
-                (*arc).clone(),
-            )
-                .into_response()
+                .cache(project_id, cache_ns, &cache_db, &sql, body.clone());
+            json_body(body)
         }
         Err(resp) => resp,
     }
+}
+
+/// An already-serialised JSON body as the response.
+pub(super) fn json_body(body: Bytes) -> Response {
+    (
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        body,
+    )
+        .into_response()
 }
 
 /// The database a `/query` runs on: the bundle's `database` when it names

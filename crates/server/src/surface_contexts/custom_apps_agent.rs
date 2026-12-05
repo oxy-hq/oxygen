@@ -23,7 +23,8 @@ use axum::response::Response;
 use oxy_airlayer_compat::query::compile::PreaggContext;
 use oxy_airlayer_compat::query::rollup_freshness::RollupFreshness;
 use oxy_api_custom_apps_agent::ports::{
-    AgentBoundary, AgentContext, AgentWorkspaces, GatedCaller, RefreshKeys,
+    AgentBoundary, AgentContext, AgentWorkspaces, Bytes, Flight, FlightGuard, GatedCaller,
+    RefreshKeys,
 };
 use oxy_authz::WorkspaceRole;
 use oxy_config::model::DatabaseType;
@@ -183,24 +184,27 @@ impl AgentWorkspaces for AgentWorkspacesAdapter {
         )
     }
 
-    fn cached(
+    async fn flight(
         &self,
         project_id: Uuid,
         ns: &'static str,
         scope: &str,
         sql: &str,
-    ) -> Option<Arc<Vec<u8>>> {
-        oxy_workspace_runtime::result_cache::get(project_id, ns, scope, sql)
+        refresh: bool,
+    ) -> Flight {
+        if refresh {
+            return Flight::Run;
+        }
+        match oxy_workspace_runtime::result_cache::begin(project_id, ns, scope, sql).await {
+            oxy_workspace_runtime::result_cache::Flight::Hit(body) => Flight::Hit(body),
+            oxy_workspace_runtime::result_cache::Flight::Lead(guard) => {
+                Flight::Lead(FlightGuard(Box::new(guard)))
+            }
+            oxy_workspace_runtime::result_cache::Flight::Run => Flight::Run,
+        }
     }
 
-    fn cache(
-        &self,
-        project_id: Uuid,
-        ns: &'static str,
-        scope: &str,
-        sql: &str,
-        body: Arc<Vec<u8>>,
-    ) {
+    fn cache(&self, project_id: Uuid, ns: &'static str, scope: &str, sql: &str, body: Bytes) {
         oxy_workspace_runtime::result_cache::put(project_id, ns, scope, sql, body)
     }
 

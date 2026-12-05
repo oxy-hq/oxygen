@@ -53,10 +53,17 @@ impl crate::ports::AgentWorkspaces for NoWorkspaces {
     ) -> Option<oxy_airlayer_compat::query::compile::PreaggContext> {
         unreachable!("no query is compiled")
     }
-    fn cached(&self, _: uuid::Uuid, _: &'static str, _: &str, _: &str) -> Option<Arc<Vec<u8>>> {
+    async fn flight(
+        &self,
+        _: uuid::Uuid,
+        _: &'static str,
+        _: &str,
+        _: &str,
+        _: bool,
+    ) -> crate::ports::Flight {
         unreachable!("no cache is read")
     }
-    fn cache(&self, _: uuid::Uuid, _: &'static str, _: &str, _: &str, _: Arc<Vec<u8>>) {
+    fn cache(&self, _: uuid::Uuid, _: &'static str, _: &str, _: &str, _: crate::ports::Bytes) {
         unreachable!("no cache is written")
     }
     fn string_literal(

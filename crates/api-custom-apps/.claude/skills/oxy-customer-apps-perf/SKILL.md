@@ -68,6 +68,12 @@ expensive to retrofit under load.
   `open_semantic_boundary`, whose `SemanticBoundary.staging_pin` picks the
   partition.
   Cache only successful responses (never error bodies).
+- **Concurrent identical queries single-flight, on the same full key.** The port's
+  `flight` (`result_cache::begin`) returns `Hit`, `Lead` or `Run`: one caller leads, the
+  rest wait (30 s cap) for its body, and a leader that errors, panics or is cancelled
+  (dropping its `LeadGuard`) hands followers `Run`, never a queue. Hold the guard in a
+  local until after the cache write, call it after auth, never weaken the key, and
+  bodies are `Bytes` (no per-response copy). `?refresh` skips the wait but still stores.
 - **Honor `?refresh`.** Every cached endpoint parses `?refresh` (or `refresh=`) and
   bypasses the cache so callers can force-run.
 

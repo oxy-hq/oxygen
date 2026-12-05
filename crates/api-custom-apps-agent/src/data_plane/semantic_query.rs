@@ -39,9 +39,10 @@ use tracing::{error, instrument, warn};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::query::{QueryResponse, json_objects_to_table};
+use super::query::{QueryResponse, json_body, json_objects_to_table};
 use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::check_custom_app_read_gates;
+use crate::ports::Flight;
 use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use oxy_shared::pin_scope::scope_for;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
@@ -264,18 +265,16 @@ pub async fn run_semantic_query(
     });
     let staging_pin = ctx.staging_pin();
     let cache_scope = scope_for(staging_pin);
-    if !refresh
-        && let Some(cached) =
-            state
-                .workspaces
-                .cached(project_id, cache_ns, &cache_scope, &cache_sql)
+    // Held (a local) until after the cache write at the end, and dropped on
+    // every early return, so concurrent identical queries wait for this one.
+    let _flight = match state
+        .workspaces
+        .flight(project_id, cache_ns, &cache_scope, &cache_sql, refresh)
+        .await
     {
-        return (
-            [(axum::http::header::CONTENT_TYPE, "application/json")],
-            (*cached).clone(),
-        )
-            .into_response();
-    }
+        Flight::Hit(body) => return json_body(body),
+        lead_or_run => lead_or_run,
+    };
 
     // 4. Build workspace context — needed for the semantic scan path
     //    and the database connector.
@@ -649,15 +648,11 @@ pub async fn run_semantic_query(
             return Json(semantic_response).into_response();
         }
     };
-    let arc = std::sync::Arc::new(bytes);
+    let body = bytes::Bytes::from(bytes);
     state
         .workspaces
-        .cache(project_id, cache_ns, &cache_scope, &cache_sql, arc.clone());
-    (
-        [(axum::http::header::CONTENT_TYPE, "application/json")],
-        (*arc).clone(),
-    )
-        .into_response()
+        .cache(project_id, cache_ns, &cache_scope, &cache_sql, body.clone());
+    json_body(body)
 }
 
 /// Reshape `execute_preagg_sql`'s result into the bundle's row-major form.

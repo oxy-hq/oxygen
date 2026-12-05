@@ -78,6 +78,7 @@ oxy-workspace-request = { workspace = true }
 
 arrow = { workspace = true }
 async-trait = { workspace = true }
+bytes = { workspace = true }
 # `sql_http`: the SQL execute's HTTP answer.
 axum = { workspace = true }
 # `metric_tree_*`: dates and the trailing windows.
