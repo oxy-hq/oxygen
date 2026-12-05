@@ -176,6 +176,7 @@ mod custom_app_functions_clickhouse;
 mod custom_app_functions_client_gone;
 mod custom_app_functions_diskless;
 mod custom_app_functions_e2e;
+#[path = "../../../test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]
 mod custom_app_functions_fixture;
 mod custom_app_functions_forwarded;
 mod custom_app_functions_host_failures;
@@ -190,6 +191,7 @@ mod custom_app_platform_runtime;
 // Shared with `oxy-server`'s group, where the cases that drive the agent
 // piece's handlers went in domain CA3 (`oxy-api-custom-apps-agent`: a surface
 // may not depend on another, not even for tests).
+#[path = "../../../test-utils/harness/custom_apps/custom_app_procedure_run_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_procedure_run_fixture;
 mod custom_app_staging_held;
@@ -219,6 +221,7 @@ mod invocation_queries;
 mod me_apps;
 mod nonprod_function_uploads;
 mod oltp_changes_e2e;
+#[path = "../../../test-utils/harness/custom_apps/oltp_changes_fixture.rs"]
 mod oltp_changes_fixture;
 mod oltp_changes_install;
 mod oltp_changes_interval;
@@ -234,6 +237,7 @@ mod preview_read_only_session;
 // they drive `oxy-api-custom-apps-build-checks`, which this crate may not
 // name. What they share with the cases here is this fixture, which both
 // groups include.
+#[path = "../../../test-utils/harness/custom_apps/promote_checks_fixture.rs"]
 #[allow(dead_code)]
 mod promote_checks_fixture;
 mod promote_checks_gate;
@@ -285,6 +289,7 @@ mod shape_zoo;
 mod shape_zoo_coverage;
 // Shared with `oxy-server`'s `custom_app_ask_recovery` (depth E6, 5/5) and,
 // since domain CA3, the agent piece's staging cases there.
+#[path = "../../../test-utils/harness/custom_apps/staging_agent_ask_fixture.rs"]
 #[allow(dead_code)]
 mod staging_agent_ask_fixture;
 mod staging_airhouse_migrations;
@@ -301,6 +306,7 @@ mod staging_functions_oltp;
 mod staging_functions_oltp_branch;
 mod staging_functions_semantic;
 mod staging_homes_differential;
+#[path = "../../../test-utils/harness/custom_apps/staging_homes_fixture.rs"]
 mod staging_homes_fixture;
 mod staging_migration_tasks;
 mod staging_preview_cookie_retired;

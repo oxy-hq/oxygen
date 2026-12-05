@@ -4029,7 +4029,7 @@ metric = "abc"
 value = 41.97618372363071
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_functions_fixture.rs"
+path = "crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs"
 qualified = "publish_build"
 metric = "nargs"
 value = 6.0
@@ -4215,7 +4215,7 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/staging_homes_fixture.rs"
+path = "crates/test-utils/harness/custom_apps/staging_homes_fixture.rs"
 qualified = "host_in"
 metric = "nargs"
 value = 6.0

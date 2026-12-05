@@ -268,7 +268,7 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
          belong to `custom_apps_seams::outer`, which the assertion above pins"
     );
 
-    let copy = code("crates/api-custom-apps/tests/integration/custom_app_functions_fixture.rs");
+    let copy = code("crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs");
     assert!(
         fn_body(&copy, "serve_router").contains(
             ".route(\"/customer-apps/{*path}\",any(custom_apps_serve::serve_dispatch)).with_state(crate::serve_state())"
@@ -279,7 +279,7 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     // `serve_state()` itself is in the functions fixture since depth E6 (5/5),
     // which `main.rs` re-exports at `crate::serve_state` (so does `oxy-server`'s
     // group, which includes the fixture too).
-    let tests = code("crates/api-custom-apps/tests/integration/custom_app_functions_fixture.rs");
+    let tests = code("crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs");
     assert!(
         fn_body(&tests, "serve_state").contains(
             "ServeState::new(oxy_api_custom_apps::serve::ServeParts{query_exec:query_executor(),"

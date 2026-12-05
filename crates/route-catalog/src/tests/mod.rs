@@ -225,6 +225,10 @@ const REQUIRED_GROUPS: &[&str] = &[
 const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // The walker itself: `.route(` appears as a string literal.
     "crates/route-catalog/build_route_catalog.rs",
+    // A test-only fixture router mirroring the `/customer-apps` serve mount,
+    // `#[path]`-included by integration groups (it left `api-custom-apps`'
+    // tests dir, which the walk skips, for the shared harness). Not a product mount.
+    "crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs",
     // Mounts the SwaggerUI tree at the top level, outside `/api` —
     // deliberately out of scope (see module docs).
     "crates/server/src/commands/serve.rs",

@@ -170,11 +170,10 @@ retries = 2
 # `oxy-api-custom-apps`' integration group (the custom-app tests, which were oxy-app's
 # `custom_apps` binary). The coarse rule is kept: the whole binary is `db-per-test`
 # but the modules that do not use a per-test database, excluded here:
-# `public_routes`, `custom_app_functions_fixture` and
-# `staging_preview_cookie_retired` are serialized below. (`route_roles` moved up
+# `public_routes` and `staging_preview_cookie_retired` are serialized below. (`route_roles` moved up
 # to `oxy-server`'s group in decompose TR and is carved out there.)
 [[profile.default.overrides]]
-filter = "kind(test) & package(=oxy-api-custom-apps) & binary(=integration) & !test(/^(public_routes|custom_app_functions_fixture|staging_preview_cookie_retired)::/)"
+filter = "kind(test) & package(=oxy-api-custom-apps) & binary(=integration) & !test(/^(public_routes|staging_preview_cookie_retired)::/)"
 test-group = "db-per-test"
 retries = 2
 
@@ -510,11 +509,12 @@ retries = 2
 
 # The modules of `oxy-api-custom-apps`' integration binary that
 # `shared_db_registry` reads as reaching the shared database: the one that builds
-# `api_router(..)` (see the `local_mode_router` note above), and `public_routes` and
-# `custom_app_functions_fixture`, which only name `flat_api_router()` (the scan
-# matches `api_router(` as a substring). Pinned rather than weakening the scan.
+# `api_router(..)` (see the `local_mode_router` note above), and `public_routes`,
+# which only names `flat_api_router()` (the scan matches `api_router(` as a
+# substring). Pinned rather than weakening the scan. (`custom_app_functions_fixture`
+# held no tests and moved to `crates/test-utils/harness/custom_apps/`, out of the scan.)
 [[profile.default.overrides]]
-filter = "kind(test) & package(=oxy-api-custom-apps) & binary(=integration) & test(/^(public_routes|custom_app_functions_fixture|staging_preview_cookie_retired)::/)"
+filter = "kind(test) & package(=oxy-api-custom-apps) & binary(=integration) & test(/^(public_routes|staging_preview_cookie_retired)::/)"
 test-group = "serial-db"
 retries = 2
 

@@ -50,6 +50,7 @@
 
 mod diff;
 mod door;
+#[path = "../../../test-utils/harness/custom_apps/sandbox_agent_token_fixture.rs"]
 pub(crate) mod fixture;
 mod instance;
 mod ownership;

@@ -152,7 +152,7 @@ mod requester_contexts {
     pub(crate) use oxy_server::surface_contexts::threads::*;
 }
 #[cfg(feature = "dev-tools")]
-#[path = "../../../api-custom-apps/tests/integration/custom_app_functions_fixture.rs"]
+#[path = "../../../test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_functions_fixture;
 #[path = "../../../test-utils/harness/no_compiles.rs"]
@@ -174,7 +174,7 @@ pub(crate) use custom_app_functions_fixture::{function_relay, serve_state, usage
 #[allow(dead_code)]
 mod custom_app_agent_ask_caller_fixture;
 #[cfg(feature = "dev-tools")]
-#[path = "../../../api-custom-apps/tests/integration/custom_app_procedure_run_fixture.rs"]
+#[path = "../../../test-utils/harness/custom_apps/custom_app_procedure_run_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_procedure_run_fixture;
 // Its halves that name the agent piece's handlers and executor (domain CA3).
@@ -182,17 +182,17 @@ mod custom_app_procedure_run_fixture;
 #[allow(dead_code)]
 mod custom_app_procedure_run_replica;
 #[cfg(feature = "dev-tools")]
-#[path = "../../../api-custom-apps/tests/integration/staging_agent_ask_fixture.rs"]
+#[path = "../../../test-utils/harness/custom_apps/staging_agent_ask_fixture.rs"]
 #[allow(dead_code)]
 mod staging_agent_ask_fixture;
 // The promote checks' cases' fixtures (domain CA3), and the names they and
 // `sandbox_agent_token`'s fixture reach them by in their own group.
 #[cfg(feature = "dev-tools")]
-#[path = "../../../api-custom-apps/tests/integration/promote_checks_fixture.rs"]
+#[path = "../../../test-utils/harness/custom_apps/promote_checks_fixture.rs"]
 #[allow(dead_code)]
 mod promote_checks_fixture;
 #[cfg(feature = "dev-tools")]
-#[path = "../../../api-custom-apps/tests/integration/sandbox_agent_token/fixture.rs"]
+#[path = "../../../test-utils/harness/custom_apps/sandbox_agent_token_fixture.rs"]
 #[allow(dead_code)]
 mod sandbox_agent_token_fixture;
 #[cfg(feature = "dev-tools")]
