@@ -44,11 +44,17 @@ const MAX_OWNER_ROWS: u64 = 2000;
 /// Whether one upstream read answered.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Source {
-    /// `ok`, `unavailable`, `not_configured` or `unsupported` (this Airhouse
-    /// predates the monitoring API).
+    /// `ok`, `unavailable`, `not_configured`, `unsupported` (this Airhouse
+    /// predates the monitoring API) or `pending` (this answer did not ask it;
+    /// the full answer does).
     pub state: &'static str,
     /// Why not, in the upstream's own words when it gave any.
     pub reason: Option<String>,
+    /// How old what the source answered is, in seconds. Set only for an `ok`
+    /// source whose upstream gave an age the page shows: Airhouse's health
+    /// report, which it serves from an earlier scan while it scans again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub age_secs: Option<i64>,
 }
 
 impl Source {
@@ -56,25 +62,42 @@ impl Source {
         Self {
             state: "ok",
             reason: None,
+            age_secs: None,
         }
     }
     pub(super) fn unavailable(reason: impl Into<String>) -> Self {
         Self {
             state: "unavailable",
             reason: Some(reason.into()),
+            age_secs: None,
         }
     }
     pub(super) fn not_configured(reason: impl Into<String>) -> Self {
         Self {
             state: "not_configured",
             reason: Some(reason.into()),
+            age_secs: None,
         }
     }
     pub(super) fn unsupported(reason: impl Into<String>) -> Self {
         Self {
             state: "unsupported",
             reason: Some(reason.into()),
+            age_secs: None,
         }
+    }
+    /// Not asked in this answer, which a page reads first because it is quick.
+    pub(super) fn pending() -> Self {
+        Self {
+            state: "pending",
+            reason: None,
+            age_secs: None,
+        }
+    }
+    /// With the age the upstream gave for what it answered.
+    pub(super) fn aged(mut self, age_secs: Option<i64>) -> Self {
+        self.age_secs = age_secs;
+        self
     }
     pub(super) fn of<T>(read: &Result<T, String>) -> Self {
         match read {

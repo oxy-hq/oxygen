@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { card } from "@/components/ui/reference/tokens";
+import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminInfo } from "./AdminInfo";
 import { ADMIN_TONE, type AdminTone } from "./adminTone";
@@ -24,6 +25,11 @@ export type AdminKpi = {
   tone?: Extract<AdminTone, "warn" | "danger">;
   /** True when the value is zero or empty: the number fades so the others lead. */
   quiet?: boolean;
+  /**
+   * True while the number is still being read: a grey bar the height of the number
+   * stands in for it. Not the dash, which says the number was not measured.
+   */
+  loading?: boolean;
   /** How this is measured, behind an ⓘ beside the label. */
   info?: ReactNode;
   /** Makes the cell a link to where the number comes from. */
@@ -91,27 +97,45 @@ const WIDE_COLUMNS: Record<number, string> = {
   6: "@2xl:grid-cols-6"
 };
 
+/** As tall as the number's line (`text-xl`), so the cell does not move when it lands. */
+const KpiLoading = () => (
+  <>
+    <Skeleton className='my-1 h-5 w-20 max-w-full' />
+    <span className='sr-only'>Loading</span>
+  </>
+);
+
+/** The colour of the number: faded when absent or zero, toned when something is wrong. */
+const valueColor = ({ value, quiet, tone }: AdminKpi): string => {
+  if (value === null || quiet) return "text-subtle-foreground";
+  return tone ? ADMIN_TONE[tone].text : "text-foreground";
+};
+
+/** The number as given, or the dash for one that was not measured. */
+const KpiNumber = ({ value }: { value: AdminKpi["value"] }) => (value === null ? "—" : value);
+
+const KpiValue = ({ item, testId }: { item: AdminKpi; testId?: string }) => (
+  <div
+    data-testid={testId}
+    aria-busy={item.loading || undefined}
+    className={cn(
+      "mt-1 truncate font-semibold text-xl tabular-nums tracking-tight",
+      valueColor(item)
+    )}
+  >
+    {item.loading ? <KpiLoading /> : <KpiNumber value={item.value} />}
+  </div>
+);
+
 const KpiCell = ({ item, testId }: { item: AdminKpi; testId?: string }) => {
-  const { id, label, value, caption, tone, quiet, info, to } = item;
+  const { id, label, caption, info, to } = item;
   const body = (
     <>
       <div className='flex items-center gap-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
         <span className='truncate'>{label}</span>
         {info ? <AdminInfo>{info}</AdminInfo> : null}
       </div>
-      <div
-        data-testid={testId ? `${testId}-${id}-value` : undefined}
-        className={cn(
-          "mt-1 truncate font-semibold text-xl tabular-nums tracking-tight",
-          value === null || quiet
-            ? "text-subtle-foreground"
-            : tone
-              ? ADMIN_TONE[tone].text
-              : "text-foreground"
-        )}
-      >
-        {value === null ? "—" : value}
-      </div>
+      <KpiValue item={item} testId={testId ? `${testId}-${id}-value` : undefined} />
       {caption ? (
         <div className='mt-0.5 truncate text-muted-foreground text-xs'>{caption}</div>
       ) : null}

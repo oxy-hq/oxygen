@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use super::super::stats::Source;
 use super::common::{
-    Ctx, Names, PodsRead, Reading, Scope, api_of, pods_source, read_pods, source_of,
+    Ctx, Names, PodsRead, Reading, Scope, api_of, health_source, pods_source, read_pods, source_of,
     upstream_source,
 };
 use super::merge::{TenantTraffic, merge_pod_tenants};
@@ -114,7 +114,10 @@ pub(super) fn assemble(r: &Readings, scope: &Scope<'_>, now: DateTime<Utc>) -> T
         sources: TenantsSources {
             fleet: fleet.clone(),
             pods: pods_source(api, &r.pods),
-            health: report_source(&r.tenants, &fleet, |s| s.health.as_ref()),
+            health: match &r.tenants {
+                Ok(t) => health_source(t.body.sources.health.as_ref()),
+                Err(_) => fleet.clone(),
+            },
             usage: report_source(&r.tenants, &fleet, |s| s.usage.as_ref()),
             runs: report_source(&r.tenants, &fleet, |s| s.runs.as_ref()),
         },

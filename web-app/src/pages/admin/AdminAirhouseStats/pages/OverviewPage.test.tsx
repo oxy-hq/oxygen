@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FINDINGS, failed, finding, ok, overview } from "../monitorFixtures";
+import * as api from "@/services/api/airhouseMonitor";
+import { FINDINGS, failed, finding, ok, overview, overviewPodsPart } from "../monitorFixtures";
 import { renderMonitor, serve } from "../monitorTestHarness";
 
 vi.mock("@/services/api/airhouseMonitor");
@@ -11,6 +12,7 @@ vi.mock("@/services/api/airhouseMonitor");
 afterEach(cleanup);
 
 const kpi = (id: string) => screen.getByTestId(`admin-airhouse-monitor-kpis-${id}-value`);
+const present = (id: string) => screen.queryByTestId(`admin-airhouse-monitor-${id}`) !== null;
 
 describe("Overview", () => {
   it("leads with what needs attention, then the numbers, then the charts", async () => {
@@ -155,6 +157,101 @@ describe("Overview", () => {
     // The nav does not wait for, or depend on, the overview.
     await userEvent.click(screen.getByTestId("admin-airhouse-monitor-nav-pods"));
     expect(screen.getByTestId("location").textContent).toBe("/admin/airhouse/stats/pods");
+  });
+
+  it("draws the pods' numbers at once and marks the tenants' numbers as still being read", async () => {
+    serve({
+      overview: new Promise<api.MonitorOverview>(() => {}),
+      overviewPods: overviewPodsPart()
+    });
+    renderMonitor();
+    await screen.findByTestId("admin-airhouse-monitor-kpis");
+    expect(kpi("queries").textContent).toBe("12.4 /min");
+    expect(present("chart-queries")).toBe(true);
+    for (const id of ["stored", "compaction"]) {
+      expect(kpi(id).getAttribute("aria-busy")).toBe("true");
+      expect(kpi(id).textContent).toBe("Loading");
+      expect(screen.getByTestId(`admin-airhouse-monitor-kpis-${id}`).textContent).toContain(
+        "reading from Airhouse"
+      );
+    }
+    // The list is not complete yet, so it does not say that nothing needs attention.
+    expect(present("finding-connections_near_limit")).toBe(true);
+    expect(present("attention-reading")).toBe(true);
+    expect(present("attention-empty")).toBe(false);
+    expect(present("last-30-days-reading")).toBe(true);
+    expect(present("last-30-days-not-read")).toBe(false);
+  });
+
+  it("replaces the quick part with the full answer when it arrives", async () => {
+    let answerFull: (value: api.MonitorOverview) => void = () => {};
+    const full = new Promise<api.MonitorOverview>((resolve) => {
+      answerFull = resolve;
+    });
+    serve({ overview: full, overviewPods: overviewPodsPart() });
+    renderMonitor();
+    await screen.findByTestId("admin-airhouse-monitor-attention-reading");
+
+    answerFull(overview());
+    await waitFor(() => expect(kpi("stored").textContent).toBe("742.0 GiB"));
+    expect(kpi("stored").getAttribute("aria-busy")).toBeNull();
+    expect(kpi("compaction").textContent).toBe("1 stalled");
+    expect(present("attention-reading")).toBe(false);
+    expect(present("last-30-days-reading")).toBe(false);
+    expect(present("chart-stored")).toBe(true);
+    expect(present("finding-compaction_stalled")).toBe(true);
+  });
+
+  it("does not say nothing needs attention while the tenants are still being read", async () => {
+    serve({
+      overview: new Promise<api.MonitorOverview>(() => {}),
+      overviewPods: overviewPodsPart({ findings: [] })
+    });
+    renderMonitor();
+    expect(await screen.findByTestId("admin-airhouse-monitor-attention-reading")).toBeTruthy();
+    expect(screen.queryByTestId("admin-airhouse-monitor-attention-empty")).toBeNull();
+  });
+
+  it("asks for the quick part once, and for the full answer without a part", async () => {
+    vi.mocked(api.getMonitorOverview).mockClear();
+    serve({ overviewPods: overviewPodsPart() });
+    renderMonitor();
+    await waitFor(() => expect(kpi("stored").textContent).toBe("742.0 GiB"));
+    const parts = vi.mocked(api.getMonitorOverview).mock.calls.map(([part]) => part);
+    expect(parts.filter((part) => part === "pods")).toHaveLength(1);
+    expect(parts.filter((part) => part === undefined)).toHaveLength(1);
+  });
+
+  it("shows the failure when the full read fails, whatever the quick part answered", async () => {
+    serve({ overview: new Error("boom"), overviewPods: overviewPodsPart() });
+    renderMonitor();
+    expect(await screen.findByTestId("admin-async-error")).toBeTruthy();
+    expect(screen.queryByTestId("admin-airhouse-monitor-kpis")).toBeNull();
+  });
+
+  it("names what it is reading while no part has answered", async () => {
+    const never = new Promise<api.MonitorOverview>(() => {});
+    serve({ overview: never, overviewPods: never });
+    renderMonitor();
+    expect((await screen.findByTestId("admin-airhouse-monitor-overview-reading")).textContent).toBe(
+      "Reading the overview from Airhouse."
+    );
+  });
+
+  it("says how old the scan is when Airhouse answered with an earlier one", async () => {
+    const sources = { fleet: ok, pods: ok, history: ok };
+    serve({ overview: overview({ sources: { ...sources, health: { ...ok, age_secs: 490 } } }) });
+    renderMonitor();
+    expect(
+      (await screen.findByTestId("admin-airhouse-monitor-overview-old-scan")).textContent
+    ).toBe(
+      "Tier and backlog are from a scan 8 min ago. The page shows the next scan when Airhouse finishes it."
+    );
+    cleanup();
+    serve({ overview: overview({ sources: { ...sources, health: { ...ok, age_secs: 40 } } }) });
+    renderMonitor();
+    await screen.findByTestId("admin-airhouse-monitor-kpis");
+    expect(present("overview-old-scan")).toBe(false);
   });
 
   it("does not list a finding twice when two share a title", async () => {

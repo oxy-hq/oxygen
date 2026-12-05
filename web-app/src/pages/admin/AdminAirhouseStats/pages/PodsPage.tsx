@@ -2,6 +2,7 @@ import { useMonitorPods } from "@/hooks/api/airhouse/useAirhouseMonitor";
 import type { MonitorPod, PodBody } from "@/services/api/airhouseMonitor";
 import { AdminAsync } from "../../components/AdminAsync";
 import { formatCount } from "../../utils";
+import { MonitorLoading } from "../components/MonitorLoading";
 import { MonitorSection } from "../components/MonitorSection";
 import { PodRow, PodUnavailable } from "../components/pods/PodRow";
 import { SourceNotRead } from "../components/SourceNotRead";
@@ -13,7 +14,11 @@ const hasBody = (entry: MonitorPod): entry is MonitorPod & { pod: PodBody } => e
 export const PodsPage = () => {
   const pods = useMonitorPods();
   return (
-    <AdminAsync query={pods} noun='the data planes' rows={4}>
+    <AdminAsync
+      query={pods}
+      noun='the data planes'
+      skeleton={<MonitorLoading id='pods' what='the data planes' rows={4} />}
+    >
       {(data) => {
         const notRead = data.sources.pods.state !== "ok";
         if (notRead && data.pools.length === 0) {

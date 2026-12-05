@@ -7,8 +7,17 @@ import { apiClient } from "./axios";
  */
 
 export interface MonitorSource {
-  state: "ok" | "unavailable" | "not_configured" | "unsupported";
+  /**
+   * `pending`: not asked in this answer. Only the overview's quick part says it, for
+   * what the full answer reads; the page shows those numbers as still being read.
+   */
+  state: "ok" | "unavailable" | "not_configured" | "unsupported" | "pending";
   reason: string | null;
+  /**
+   * How old what the source answered is, in seconds. Only on the `health` source:
+   * Airhouse serves its earlier scan while it scans again, so `ok` can be old.
+   */
+  age_secs?: number | null;
 }
 
 /** The names Oxy has for a tenant. All `null` when Oxy has no workspace for it. */
@@ -127,7 +136,13 @@ export interface MonitorOverview {
   /** `legacy`: the control plane predates `/api/v1`. `null`: not configured or no answer. */
   api: "v1" | "legacy" | null;
   version: string | null;
-  sources: { fleet: MonitorSource; pods: MonitorSource; history: MonitorSource };
+  sources: {
+    fleet: MonitorSource;
+    pods: MonitorSource;
+    history: MonitorSource;
+    /** The scan behind the tiers and the backlog, with its age. */
+    health?: MonitorSource;
+  };
   fleet: FleetSummary;
   traffic: TrafficSummary | null;
   series: Series | null;
@@ -490,7 +505,13 @@ async function read<T>(path: string, isShaped: (data: T) => boolean): Promise<T>
   return data;
 }
 
-export const getMonitorOverview = () => read<MonitorOverview>("", (d) => Array.isArray(d.findings));
+/**
+ * The overview. `part: "pods"` asks only for what the data-plane pods answer (traffic,
+ * the last hour, their findings), which is quick; the tenants' totals and the 30-day
+ * history come back `pending`. No part is the full answer.
+ */
+export const getMonitorOverview = (part?: "pods") =>
+  read<MonitorOverview>(part ? `?part=${part}` : "", (d) => Array.isArray(d.findings));
 
 export const getMonitorTenants = () =>
   read<MonitorTenantsResponse>("/tenants", (d) => Array.isArray(d.tenants));

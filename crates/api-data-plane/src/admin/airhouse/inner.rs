@@ -46,7 +46,7 @@ pub use stats::{AirhouseStats, stats};
 /// the console.
 mod monitor;
 pub use monitor::{
-    ActivityPage, MaintenancePage, OverviewPage, PodsPage, TenantPage, TenantsPage,
+    ActivityPage, MaintenancePage, OverviewPage, OverviewPart, PodsPage, TenantPage, TenantsPage,
     monitor_activity, monitor_maintenance, monitor_overview, monitor_pods, monitor_tenant,
     monitor_tenants,
 };

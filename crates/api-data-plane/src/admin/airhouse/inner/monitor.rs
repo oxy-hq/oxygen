@@ -71,17 +71,39 @@ async fn load_owners() -> Result<std::collections::HashMap<String, Owner>, Statu
     })
 }
 
+/// Which part of the overview to read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OverviewPart {
+    /// Everything the page shows.
+    #[default]
+    All,
+    /// Only what the data-plane pods answer, which takes about as long as the
+    /// slowest pod. The control plane's reports can take many times that, so
+    /// the page reads this first and draws it while the full answer is read.
+    Pods,
+}
+
 /// `scope` is the orgs the caller may see, `None` for unbounded.
-pub async fn monitor_overview(scope: Option<&[Uuid]>) -> Result<Json<OverviewPage>, StatusCode> {
+pub async fn monitor_overview(
+    scope: Option<&[Uuid]>,
+    part: OverviewPart,
+) -> Result<Json<OverviewPage>, StatusCode> {
     let now = Utc::now();
     let Some(ctx) = Ctx::from_env() else {
         return Ok(Json(overview::not_configured(now)));
     };
     let owners = load_owners().await?;
     let scope_view = Scope::new(&owners, scope);
-    let page = match overview::read(&ctx, &scope_view).await {
-        overview::Read::V1(r) => overview::assemble(&r, &scope_view, now),
-        overview::Read::Legacy => overview::legacy(now),
+    let page = match part {
+        OverviewPart::Pods => match overview::read_pods_part(&ctx).await {
+            Some(r) => overview::assemble_pods_part(&r, &scope_view, now),
+            None => overview::legacy(now),
+        },
+        OverviewPart::All => match overview::read(&ctx, &scope_view).await {
+            overview::Read::V1(r) => overview::assemble(&r, &scope_view, now),
+            overview::Read::Legacy => overview::legacy(now),
+        },
     };
     Ok(Json(page))
 }

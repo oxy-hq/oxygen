@@ -24,6 +24,9 @@ export const failed = (reason = "Airhouse answered 503: pool timed out"): Monito
   reason
 });
 
+/** A source the overview's quick part did not ask. */
+export const pending: MonitorSource = { state: "pending", reason: null };
+
 const GENERATED_AT = "2026-12-04T18:00:00Z";
 const GIB = 1024 ** 3;
 
@@ -152,6 +155,31 @@ export const overview = (over: Partial<MonitorOverview> = {}): MonitorOverview =
   findings: FINDINGS,
   ...over
 });
+
+/**
+ * The overview's quick part: what the pods answered, with the tenants' totals and the
+ * history not asked. Its findings are the ones the pods' numbers make.
+ */
+export const overviewPodsPart = (over: Partial<MonitorOverview> = {}): MonitorOverview =>
+  overview({
+    sources: { fleet: pending, pods: ok, history: pending },
+    fleet: {
+      tenants: 0,
+      unreadable: 0,
+      tier: null,
+      bytes: null,
+      rows: null,
+      live_files: null,
+      tables: null,
+      writes_24h: null,
+      backlog_files: null,
+      stalled_tenants: null,
+      unmergeable_file_sets: null
+    },
+    history: null,
+    findings: FINDINGS.filter((f) => f.kind === "connections_near_limit"),
+    ...over
+  });
 
 export const tenant = (over: Partial<MonitorTenant> = {}): MonitorTenant => ({
   ...ACME,

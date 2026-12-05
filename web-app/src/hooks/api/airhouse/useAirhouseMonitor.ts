@@ -25,14 +25,39 @@ const SECOND = 1000;
 export const overviewRefetchMs = (api: MonitorOverview["api"] | undefined): number | false =>
   api === "legacy" ? false : 30 * SECOND;
 
-/** The overview. The page frame reads it too (navigation counts, the legacy fallback). */
+/**
+ * The overview. The page frame reads it too (navigation counts, the legacy fallback).
+ *
+ * Two reads. The full answer waits for Airhouse's control plane, which can take many
+ * seconds while it scans the tenants. Until it is in, a second read asks only for what
+ * the data-plane pods answer, which is quick, so the page draws traffic and the last
+ * hour at once and marks the tenants' numbers as still being read (their sources are
+ * `pending`). The quick read is asked once, and not at all when the full answer is
+ * already cached. A full read that fails is the page's failure, whatever the quick one
+ * answered: its numbers alone would leave the rest reading forever.
+ */
 export function useMonitorOverview() {
-  return useQuery({
+  const full = useQuery({
     queryKey: queryKeys.airhouse.adminMonitor("overview"),
-    queryFn: getMonitorOverview,
+    queryFn: () => getMonitorOverview(),
     staleTime: 15 * SECOND,
     refetchInterval: (query) => overviewRefetchMs(query.state.data?.api)
   });
+  const quick = useQuery({
+    queryKey: queryKeys.airhouse.adminMonitor("overview-pods"),
+    queryFn: () => getMonitorOverview("pods"),
+    enabled: full.data === undefined && !full.isError,
+    staleTime: 15 * SECOND,
+    refetchOnWindowFocus: false
+  });
+  const data = full.data ?? (full.isError ? undefined : quick.data);
+  return {
+    data,
+    isPending: data === undefined && full.isPending,
+    isError: full.isError,
+    error: full.error,
+    refetch: full.refetch
+  };
 }
 
 export function useMonitorTenants() {

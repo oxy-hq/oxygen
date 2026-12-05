@@ -7,24 +7,36 @@ import { ADMIN_TONE } from "../../../components/adminTone";
 import { formatCount } from "../../../utils";
 import { attentionRows } from "../../monitorModel";
 import { findingPath } from "../../monitorPages";
+import { ReadingNote } from "../MonitorLoading";
 
 /**
  * What needs a person, and the first thing on the page. One row per finding, worst
  * first, each a link to where it can be looked into. Rows, not cards: the list is
  * read down, and a finding is a line, not an object.
  */
-export const NeedsAttention = ({ findings }: { findings: Finding[] }) => {
+export const NeedsAttention = ({
+  findings,
+  reading = false
+}: {
+  findings: Finding[];
+  /**
+   * The tenants' read is still out, so the list is not complete yet: it says so, and
+   * does not say that nothing needs attention.
+   */
+  reading?: boolean;
+}) => {
   const { rows, more } = attentionRows(findings);
   return (
     <section data-testid='admin-airhouse-monitor-attention' className='space-y-2'>
       <AdminSectionLabel trailing={findings.length > 0 ? formatCount(findings.length) : undefined}>
         Needs attention
       </AdminSectionLabel>
-      {findings.length === 0 ? (
+      {findings.length === 0 && !reading ? (
         <p className='text-xs' data-testid='admin-airhouse-monitor-attention-empty'>
           Nothing needs attention.
         </p>
-      ) : (
+      ) : null}
+      {findings.length > 0 ? (
         <AdminLinkedList>
           {rows.map((finding) => (
             <Link
@@ -60,7 +72,13 @@ export const NeedsAttention = ({ findings }: { findings: Finding[] }) => {
             </p>
           ) : null}
         </AdminLinkedList>
-      )}
+      ) : null}
+      {reading ? (
+        <ReadingNote id='attention'>
+          Reading the tenants from Airhouse. Findings about storage and compaction are added when it
+          answers.
+        </ReadingNote>
+      ) : null}
     </section>
   );
 };

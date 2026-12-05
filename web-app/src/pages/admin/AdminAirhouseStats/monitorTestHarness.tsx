@@ -11,12 +11,14 @@ import * as fixtures from "./monitorFixtures";
  * Mounts the console at a path with the API client mocked. Each test file calls
  * `vi.mock("@/services/api/airhouseMonitor")` once, then `serve` to say what each
  * endpoint answers. An endpoint left out answers with its fixture; pass an `Error`
- * to make it fail.
+ * to make it fail, or a promise to decide in the test when it answers.
  */
-type Answer<T> = T | Error;
+type Answer<T> = T | Error | Promise<T>;
 
 export interface Served {
   overview?: Answer<api.MonitorOverview>;
+  /** The overview's quick part. Left out, it answers what `overview` answers. */
+  overviewPods?: Answer<api.MonitorOverview>;
   tenants?: Answer<api.MonitorTenantsResponse>;
   tenant?: Answer<api.MonitorTenantDetail>;
   activity?: Answer<api.MonitorActivity>;
@@ -28,8 +30,10 @@ const answer = <T,>(value: Answer<T>) =>
   value instanceof Error ? Promise.reject(value) : Promise.resolve(value);
 
 export function serve(served: Served = {}) {
-  vi.mocked(api.getMonitorOverview).mockImplementation(() =>
-    answer(served.overview ?? fixtures.overview())
+  vi.mocked(api.getMonitorOverview).mockImplementation((part) =>
+    answer(
+      (part === "pods" ? served.overviewPods : undefined) ?? served.overview ?? fixtures.overview()
+    )
   );
   vi.mocked(api.getMonitorTenants).mockImplementation(() =>
     answer(served.tenants ?? fixtures.tenantsResponse())

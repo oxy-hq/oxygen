@@ -2,6 +2,7 @@ import { CubeIcon } from "@phosphor-icons/react";
 import { useMonitorTenants } from "@/hooks/api/airhouse/useAirhouseMonitor";
 import { AdminAsync } from "../../components/AdminAsync";
 import { AdminEmptyState } from "../../components/AdminEmptyState";
+import { MonitorLoading } from "../components/MonitorLoading";
 import { SourceNotRead } from "../components/SourceNotRead";
 import { TenantsControls } from "../components/tenants/TenantsControls";
 import { TenantsNotes } from "../components/tenants/TenantsNotes";
@@ -14,7 +15,11 @@ export const TenantsPage = () => {
   const tenants = useMonitorTenants();
   const view = useTenantsView();
   return (
-    <AdminAsync query={tenants} noun='tenants' rows={6}>
+    <AdminAsync
+      query={tenants}
+      noun='tenants'
+      skeleton={<MonitorLoading id='tenants' what='the tenants' rows={6} />}
+    >
       {(data) => {
         if (data.sources.fleet.state !== "ok") {
           return <SourceNotRead id='tenants' what='Tenants' source={data.sources.fleet} />;

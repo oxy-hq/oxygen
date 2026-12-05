@@ -109,17 +109,28 @@ const trafficKpis = (traffic: TrafficSummary | null): AdminKpi[] => [
   connectionsKpi(traffic)
 ];
 
-/** The six numbers the overview leads with. `null` is "not measured" and draws as a dash. */
+const backlogCaption = (files: number | null): string | undefined =>
+  files === null ? undefined : `${formatCount(files)} files waiting`;
+
+/** The caption of a number whose source the quick part of the overview did not ask. */
+export const READING_CAPTION = "reading from Airhouse";
+
+/**
+ * The six numbers the overview leads with. `null` is "not measured" and draws as a dash.
+ * The two the tenants' totals fill are marked loading while that read is still out.
+ */
 export function overviewKpis(overview: MonitorOverview): AdminKpi[] {
   const { fleet } = overview;
   const stalled = fleet.stalled_tenants;
+  const reading = overview.sources.fleet.state === "pending";
   return [
     ...trafficKpis(overview.traffic),
     {
       id: "stored",
       label: "Stored",
       value: fleet.bytes === null ? null : formatBytes(fleet.bytes),
-      caption: storedCaption(overview.history),
+      loading: reading,
+      caption: reading ? READING_CAPTION : storedCaption(overview.history),
       info: "Bytes the tenants hold in object storage, from Airhouse's last scan. The change is the first and last daily snapshot."
     },
     {
@@ -128,10 +139,8 @@ export function overviewKpis(overview: MonitorOverview): AdminKpi[] {
       value: stalled === null ? null : `${formatCount(stalled)} stalled`,
       quiet: stalled === 0,
       tone: (stalled ?? 0) > 0 ? "danger" : undefined,
-      caption:
-        fleet.backlog_files === null
-          ? undefined
-          : `${formatCount(fleet.backlog_files)} files waiting`,
+      loading: reading,
+      caption: reading ? READING_CAPTION : backlogCaption(fleet.backlog_files),
       info: "Tenants whose newest maintenance run stopped as stalled, or whose last three runs merged nothing while files were waiting. A run that merges nothing still exits 0."
     }
   ];

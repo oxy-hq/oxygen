@@ -449,8 +449,9 @@ const airhouseKeys = {
   // The monitoring console's pages, one key each under one root so a refresh can
   // reload whichever are on screen.
   adminMonitorAll: () => ["admin", "airhouse", "monitor"] as const,
-  adminMonitor: (page: "overview" | "tenants" | "activity" | "pods" | "maintenance") =>
-    [...airhouseKeys.adminMonitorAll(), page] as const,
+  adminMonitor: (
+    page: "overview" | "overview-pods" | "tenants" | "activity" | "pods" | "maintenance"
+  ) => [...airhouseKeys.adminMonitorAll(), page] as const,
   adminMonitorTenant: (tenantId: string) =>
     [...airhouseKeys.adminMonitorAll(), "tenant", tenantId] as const
 };

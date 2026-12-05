@@ -162,6 +162,23 @@ describe("Tenants", () => {
     expect(screen.queryByTestId("admin-airhouse-monitor-tenants-cut")).toBeNull();
   });
 
+  it("says how old the scan is when Airhouse answered with an earlier one", async () => {
+    const aged = (age_secs: number) =>
+      tenantsResponse({
+        sources: { ...tenantsResponse().sources, health: { state: "ok", reason: null, age_secs } }
+      });
+    serve({ tenants: aged(3 * 3600 + 60) });
+    renderMonitor(PATH);
+    expect((await screen.findByTestId("admin-airhouse-monitor-tenants-old-scan")).textContent).toBe(
+      "Tier and backlog are from a scan 3 h ago. The page shows the next scan when Airhouse finishes it."
+    );
+    cleanup();
+    serve({ tenants: aged(120) });
+    renderMonitor(PATH);
+    await screen.findByTestId("admin-airhouse-monitor-tenants-table");
+    expect(screen.queryByTestId("admin-airhouse-monitor-tenants-old-scan")).toBeNull();
+  });
+
   it("says the tenants were not read instead of listing none", async () => {
     serve({
       tenants: tenantsResponse({

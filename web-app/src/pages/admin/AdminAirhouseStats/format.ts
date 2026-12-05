@@ -45,6 +45,13 @@ export function shortDuration(ms: number): string {
   return mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h`;
 }
 
+/** "8 min", "3 h", "2 d": how long ago, to the unit a reader acts on. */
+export function formatAge(secs: number): string {
+  if (secs < 3600) return `${Math.max(Math.floor(secs / 60), 1)} min`;
+  if (secs < 86_400) return `${Math.floor(secs / 3600)} h`;
+  return `${Math.floor(secs / 86_400)} d`;
+}
+
 /** "12.4" below a hundred, whole numbers above. */
 export function formatRate(perMinute: number): string {
   return perMinute < 100 ? perMinute.toFixed(1) : String(Math.round(perMinute));
@@ -62,5 +69,6 @@ export function sourceReason(source: { state: string; reason: string | null }): 
   if (source.reason) return source.reason;
   if (source.state === "unsupported") return "This Airhouse predates the monitoring API.";
   if (source.state === "not_configured") return "Not configured on this deployment.";
+  if (source.state === "pending") return "Still being read.";
   return "No answer.";
 }

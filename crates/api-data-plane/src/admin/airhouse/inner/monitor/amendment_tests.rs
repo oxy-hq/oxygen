@@ -84,6 +84,10 @@ async fn when_the_tenant_list_failed_every_report_behind_it_repeats_that() {
     let page = json_of(&tenants::assemble(&r, &Scope::new(&owners, None), now()));
     for key in ["fleet", "health", "usage", "runs"] {
         let s = &page["sources"][key];
+        assert!(
+            s.get("age_secs").is_none(),
+            "{key}: no age on a failed read"
+        );
         assert_eq!(s["state"], "unavailable", "{key}");
         assert_eq!(s["reason"], page["sources"]["fleet"]["reason"], "{key}");
     }

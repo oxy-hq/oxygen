@@ -1,6 +1,7 @@
 import type { MonitorTenantsResponse } from "@/services/api/airhouseMonitor";
 import { sourceReason } from "../../format";
 import { cutNote } from "../../tenantsModel";
+import { OldScanNote } from "../OldScanNote";
 import { ColumnSourcesNotRead } from "./ColumnSourcesNotRead";
 
 /** What the table below does not show, each said once: no traffic columns, a cut list, unread columns. */
@@ -20,5 +21,6 @@ export const TenantsNotes = ({ data }: { data: MonitorTenantsResponse }) => (
       </p>
     ) : null}
     <ColumnSourcesNotRead sources={data.sources} />
+    <OldScanNote id='tenants' source={data.sources.health} />
   </>
 );

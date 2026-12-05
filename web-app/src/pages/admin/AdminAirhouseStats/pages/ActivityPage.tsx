@@ -12,6 +12,7 @@ import {
 } from "../activityModel";
 import { ActivityList } from "../components/activity/ActivityLists";
 import { WriteLocks } from "../components/activity/WriteLocks";
+import { MonitorLoading } from "../components/MonitorLoading";
 import { SourceNotRead } from "../components/SourceNotRead";
 
 const COUNT: Record<ActivityView, (data: MonitorActivity) => number> = {
@@ -27,7 +28,11 @@ export const ActivityPage = () => {
   const [params, setParams] = useSearchParams();
   const view = parseView(params.get("view"));
   return (
-    <AdminAsync query={activity} noun='activity' rows={6}>
+    <AdminAsync
+      query={activity}
+      noun='activity'
+      skeleton={<MonitorLoading id='activity' what='activity' rows={6} />}
+    >
       {(data) =>
         data.sources.pods.state !== "ok" ? (
           <SourceNotRead id='activity' what='Activity' source={data.sources.pods} />

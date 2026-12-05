@@ -18,7 +18,7 @@
 //! this console gives everywhere else.
 
 use axum::Router;
-use axum::extract::{Json, Path};
+use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -109,8 +109,19 @@ pub async fn stats(
 /// The monitor endpoints answer from Airhouse's `/api/v1`, filtered like
 /// [`stats`]: each takes the `AdminScope` the staff gate resolved, so a grant
 /// that could not be read is refused rather than read as unbounded.
-pub async fn monitor_overview(scope: AdminScope) -> Result<Json<inner::OverviewPage>, StatusCode> {
-    inner::monitor_overview(scope.org_vec().as_deref()).await
+pub async fn monitor_overview(
+    scope: AdminScope,
+    Query(query): Query<OverviewQuery>,
+) -> Result<Json<inner::OverviewPage>, StatusCode> {
+    inner::monitor_overview(scope.org_vec().as_deref(), query.part).await
+}
+
+/// `?part=pods` asks for the quick part of the overview; see
+/// [`inner::OverviewPart`]. An unknown part is a 400.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct OverviewQuery {
+    #[serde(default)]
+    part: inner::OverviewPart,
 }
 
 pub async fn monitor_tenants(scope: AdminScope) -> Result<Json<inner::TenantsPage>, StatusCode> {

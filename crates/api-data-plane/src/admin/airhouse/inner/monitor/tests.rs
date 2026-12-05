@@ -272,6 +272,16 @@ async fn the_overview_totals_the_fleet_merges_the_pods_and_lists_what_is_wrong()
         (Some("v1"), Some("0.1.58"))
     );
     assert_eq!(page["configured"], true);
+    // Airhouse can serve an earlier report while it scans again: its age comes
+    // through, so the page can say the tiers and the backlog are old.
+    assert_eq!(
+        page["sources"]["health"],
+        json!({"state": "ok", "reason": null, "age_secs": 40})
+    );
+    assert!(
+        page["sources"]["fleet"].get("age_secs").is_none(),
+        "only the health source carries an age"
+    );
     let fleet = &page["fleet"];
     assert_eq!(
         (fleet["tenants"].as_u64(), fleet["unreadable"].as_u64()),
@@ -456,6 +466,73 @@ async fn an_airhouse_without_the_monitoring_api_answers_legacy_and_runs_no_old_r
     assert_eq!(list["api"], "legacy");
     assert!(list["tenants"].as_array().unwrap().is_empty());
     assert_eq!(list["sources"]["fleet"]["state"], "unsupported");
+}
+
+#[tokio::test]
+async fn the_quick_part_reads_the_pods_and_asks_the_control_plane_for_no_report() {
+    // The control plane answers only its index: a read of any report would
+    // fail the `expect(0)` below.
+    let cp = MockServer::start().await;
+    mount(
+        &cp,
+        "/api/v1",
+        200,
+        with_envelope("control", "cp-0", json!({"endpoints": ["/api/v1/fleet"]})),
+    )
+    .await;
+    for report in [
+        "/api/v1/tenants",
+        "/api/v1/fleet/history",
+        "/api/v1/maintenance/events",
+    ] {
+        Mock::given(method("GET"))
+            .and(path(report))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .expect(0)
+            .mount(&cp)
+            .await;
+    }
+    let dp = data_plane("dp-0").await;
+    let owners = owners();
+    let scope = Scope::new(&owners, None);
+    let r = overview::read_pods_part(&ctx(&cp, vec![pool("serving", &dp)]))
+        .await
+        .expect("a v1 Airhouse");
+    let page = json_of(&overview::assemble_pods_part(&r, &scope, now()));
+
+    assert_eq!(
+        (page["configured"].clone(), page["api"].as_str()),
+        (json!(true), Some("v1"))
+    );
+    assert_eq!(page["sources"]["pods"]["state"], "ok");
+    for source in ["fleet", "history", "health"] {
+        assert_eq!(page["sources"][source]["state"], "pending", "{source}");
+    }
+    assert!(
+        page["traffic"].is_object() && page["series"].is_object(),
+        "the pods' numbers are in the quick part"
+    );
+    assert!(
+        page["fleet"]["bytes"].is_null() && page["history"].is_null(),
+        "nothing the control plane reports is a number here"
+    );
+    let unread: Vec<&Value> = page["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|f| f["kind"] == "source_unavailable")
+        .collect();
+    assert!(
+        unread.is_empty(),
+        "not asked is not a failed read: {unread:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_quick_part_of_an_airhouse_without_the_monitoring_api_is_none() {
+    // `/api/v1` answers 404 by default.
+    let cp = MockServer::start().await;
+    assert!(overview::read_pods_part(&ctx(&cp, vec![])).await.is_none());
 }
 
 #[tokio::test]

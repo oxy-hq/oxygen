@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDuration, readAt, tenantName } from "./format";
+import { formatAge, formatBytes, formatDuration, readAt, tenantName } from "./format";
 import { tenant } from "./legacy/fixtures";
 
 describe("formatDuration", () => {
@@ -32,5 +32,14 @@ describe("tenantName", () => {
     expect(tenantName(tenant())).toBe("Acme / default");
     expect(tenantName(tenant({ org_name: null }))).toBe("default");
     expect(tenantName(tenant({ workspace_name: null, org_name: null }))).toBe("oxy-ws-acme");
+  });
+});
+
+describe("formatAge", () => {
+  it("names the age in the largest whole unit", () => {
+    expect(formatAge(20)).toBe("1 min");
+    expect(formatAge(490)).toBe("8 min");
+    expect(formatAge(3 * 3600 + 120)).toBe("3 h");
+    expect(formatAge(2 * 86_400 + 5)).toBe("2 d");
   });
 });

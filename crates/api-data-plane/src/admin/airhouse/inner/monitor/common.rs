@@ -161,6 +161,17 @@ pub(super) fn upstream_source(source: Option<&UpstreamSource>) -> Source {
     }
 }
 
+/// The health source, with the age of the report behind it. Airhouse serves
+/// an earlier report while it scans again, so this source can be `ok` and
+/// old; the age is how the page says so.
+pub(super) fn health_source(source: Option<&UpstreamSource>) -> Source {
+    let mapped = upstream_source(source);
+    if mapped.state != "ok" {
+        return mapped;
+    }
+    mapped.aged(source.and_then(|s| s.age_secs))
+}
+
 /// What one pod's read came to.
 #[derive(Debug, Clone)]
 pub(super) enum Reading<T> {

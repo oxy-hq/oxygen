@@ -11,8 +11,8 @@ use serde::Serialize;
 
 use super::super::stats::Source;
 use super::common::{
-    Ctx, NO_API, PodsRead, Reading, Scope, api_of, history_error, pod_label, pods_source,
-    read_pods, source_of, upstream_source,
+    Ctx, NO_API, PodsRead, Reading, Scope, api_of, health_source, history_error, pod_label,
+    pods_source, read_pods, source_of, upstream_source,
 };
 use super::findings::{
     ErrorWindow, Facts, Finding, LockFact, PodFact, QUEUE_MINUTES, SourceFact, Stall, TenantFact,
@@ -30,6 +30,9 @@ pub struct OverviewSources {
     pub(super) fleet: Source,
     pub(super) pods: Source,
     pub(super) history: Source,
+    /// The report behind the tiers and the backlog. It repeats `fleet` when
+    /// the tenant list was not read; `ok`, it carries the report's age.
+    pub(super) health: Source,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,6 +67,7 @@ pub(super) fn not_configured(now: DateTime<Utc>) -> OverviewPage {
             fleet: off(),
             pods: off(),
             history: off(),
+            health: off(),
         },
         fleet: FleetTotals::default(),
         traffic: None,
@@ -107,12 +111,14 @@ pub(super) enum Read {
     V1(Box<Readings>),
 }
 
-pub(super) async fn read(ctx: &Ctx, scope: &Scope<'_>) -> Read {
-    let index = ctx.cp.v1_index().await;
-    if api_of(&index) == Some("legacy") {
-        return Read::Legacy;
-    }
-    let pods = read_pods(&ctx.pools, |pod| async move {
+/// What the pods answer alone: the quick part of the overview.
+pub(super) struct PodsReadings {
+    pub index: Result<Enveloped<IndexBody>, StatsError>,
+    pub pods: PodsRead<PodOverview>,
+}
+
+async fn read_pod_overviews(ctx: &Ctx) -> PodsRead<PodOverview> {
+    read_pods(&ctx.pools, |pod| async move {
         let (body, activity) = tokio::join!(pod.v1_pod(), pod.v1_activity());
         Reading::of((|| {
             Ok(PodOverview {
@@ -120,7 +126,27 @@ pub(super) async fn read(ctx: &Ctx, scope: &Scope<'_>) -> Read {
                 activity: activity?,
             })
         })())
-    });
+    })
+    .await
+}
+
+/// The index and the pods, and nothing that waits on the control plane's
+/// reports. `None` for an Airhouse without the monitoring API.
+pub(super) async fn read_pods_part(ctx: &Ctx) -> Option<PodsReadings> {
+    let index = ctx.cp.v1_index().await;
+    if api_of(&index) == Some("legacy") {
+        return None;
+    }
+    let pods = read_pod_overviews(ctx).await;
+    Some(PodsReadings { index, pods })
+}
+
+pub(super) async fn read(ctx: &Ctx, scope: &Scope<'_>) -> Read {
+    let index = ctx.cp.v1_index().await;
+    if api_of(&index) == Some("legacy") {
+        return Read::Legacy;
+    }
+    let pods = read_pod_overviews(ctx);
     let cp = async {
         match &index {
             Ok(_) => Some(read_control_plane(ctx, scope).await),
@@ -212,43 +238,109 @@ fn summed(
     (Some(sum_histories(&bodies)), Source::ok())
 }
 
+/// What the pods say, shared by the full overview and its quick part.
+struct PodsPart {
+    source: Source,
+    traffic: Option<Traffic>,
+    series: Option<MinuteSeries>,
+    /// Pod findings, write locks of the caller's tenants, and the error window.
+    facts: Facts,
+}
+
+fn pods_part(api: Option<&str>, pods: &PodsRead<PodOverview>, scope: &Scope<'_>) -> PodsPart {
+    let answered: Vec<&PodOverview> = pods.answered().map(|(_, p)| p).collect();
+    let bodies: Vec<&PodBody> = answered.iter().map(|p| &p.pod.body).collect();
+    let traffic = traffic(&bodies, pods.all().count(), pods.unreachable());
+    let series: Vec<_> = bodies.iter().map(|b| &b.series).collect();
+    PodsPart {
+        source: pods_source(api, pods),
+        series: traffic.as_ref().map(|_| MinuteSeries {
+            interval_secs: 60,
+            points: merge_series(&series),
+        }),
+        facts: facts_from_pods(pods, scope, traffic.as_ref()),
+        traffic,
+    }
+}
+
+fn version_of(index: &Result<Enveloped<IndexBody>, StatsError>) -> Option<String> {
+    index.as_ref().ok().and_then(|i| i.envelope.version.clone())
+}
+
 /// The overview of an Airhouse with the monitoring API.
 pub(super) fn assemble(r: &Readings, scope: &Scope<'_>, now: DateTime<Utc>) -> OverviewPage {
     let api = api_of(&r.index);
-    let pods = pods_source(api, &r.pods);
-    let answered: Vec<&PodOverview> = r.pods.answered().map(|(_, p)| p).collect();
-    let bodies: Vec<&PodBody> = answered.iter().map(|p| &p.pod.body).collect();
-    let traffic = traffic(&bodies, r.pods.all().count(), r.pods.unreachable());
-    let series: Vec<_> = bodies.iter().map(|b| &b.series).collect();
+    let PodsPart {
+        source: pods,
+        traffic,
+        series,
+        mut facts,
+    } = pods_part(api, &r.pods, scope);
     let (history, history_src) = match &r.cp {
         Some(cp) => history_result(&cp.history),
         None => (None, cp_down(&r.index)),
     };
     let (fleet_src, totals, tenants, upstream) = control_plane_part(r, scope);
-    let mut facts = facts_from_pods(r, scope, traffic.as_ref());
     facts.tenants = tenants.iter().map(|t| tenant_fact(t, scope)).collect();
     facts.sources = source_facts(&fleet_src, &upstream, &pods, &history_src, r);
+    let health_src = match fleet_src.state {
+        "ok" => health_source(upstream.health.as_ref()),
+        _ => fleet_src.clone(),
+    };
     OverviewPage {
         generated_at: now.to_rfc3339(),
         configured: true,
         api,
-        version: r
-            .index
-            .as_ref()
-            .ok()
-            .and_then(|i| i.envelope.version.clone()),
+        version: version_of(&r.index),
         sources: OverviewSources {
             fleet: fleet_src,
             pods,
             history: history_src,
+            health: health_src,
         },
         fleet: totals,
-        series: traffic.as_ref().map(|_| MinuteSeries {
-            interval_secs: 60,
-            points: merge_series(&series),
-        }),
+        series,
         traffic,
         history,
+        findings: findings(&facts),
+    }
+}
+
+/// The quick part of the overview: traffic, the last hour and the pod findings,
+/// from the pods alone. The control plane's reports were not asked for, so the
+/// fleet and history sources are `pending` and the tenant numbers are absent,
+/// not zero. The page draws this first and replaces it with the full answer.
+pub(super) fn assemble_pods_part(
+    r: &PodsReadings,
+    scope: &Scope<'_>,
+    now: DateTime<Utc>,
+) -> OverviewPage {
+    let api = api_of(&r.index);
+    let PodsPart {
+        source: pods,
+        traffic,
+        series,
+        mut facts,
+    } = pods_part(api, &r.pods, scope);
+    facts.sources = vec![SourceFact {
+        name: "pods",
+        source: pods.clone(),
+    }];
+    OverviewPage {
+        generated_at: now.to_rfc3339(),
+        configured: true,
+        api,
+        version: version_of(&r.index),
+        sources: OverviewSources {
+            fleet: Source::pending(),
+            pods,
+            history: Source::pending(),
+            health: Source::pending(),
+        },
+        fleet: FleetTotals::default(),
+        series,
+        traffic,
+        history: None,
         findings: findings(&facts),
     }
 }
@@ -356,9 +448,13 @@ fn source_facts(
 }
 
 /// Pod findings, write locks of the caller's tenants, and the error window.
-fn facts_from_pods(r: &Readings, scope: &Scope<'_>, traffic: Option<&Traffic>) -> Facts {
+fn facts_from_pods(
+    pods: &PodsRead<PodOverview>,
+    scope: &Scope<'_>,
+    traffic: Option<&Traffic>,
+) -> Facts {
     let mut facts = Facts::default();
-    for pool in &r.pods.pools {
+    for pool in &pods.pools {
         for o in &pool.pods {
             match &o.reading {
                 Reading::Ok(p) => {
@@ -429,6 +525,7 @@ pub(super) fn legacy(now: DateTime<Utc>) -> OverviewPage {
             fleet: unsupported(),
             pods: unsupported(),
             history: unsupported(),
+            health: unsupported(),
         },
         fleet: FleetTotals::default(),
         traffic: None,

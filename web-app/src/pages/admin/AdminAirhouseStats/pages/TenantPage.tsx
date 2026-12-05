@@ -4,6 +4,7 @@ import { useMonitorOverview, useMonitorTenant } from "@/hooks/api/airhouse/useAi
 import ROUTES from "@/libs/utils/routes";
 import { AdminAsync } from "../../components/AdminAsync";
 import { AdminPage } from "../../components/AdminPage";
+import { MonitorLoading } from "../components/MonitorLoading";
 import { TenantBody } from "../components/tenant/TenantBody";
 
 /**
@@ -39,7 +40,11 @@ export const TenantPage = () => {
         </span>
       }
     >
-      <AdminAsync query={detail} noun='this tenant' rows={6}>
+      <AdminAsync
+        query={detail}
+        noun='this tenant'
+        skeleton={<MonitorLoading id='tenant' what='this tenant' rows={6} />}
+      >
         {(data) => <TenantBody detail={data} />}
       </AdminAsync>
     </AdminPage>

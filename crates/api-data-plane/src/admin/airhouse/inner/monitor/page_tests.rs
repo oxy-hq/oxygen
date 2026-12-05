@@ -24,6 +24,11 @@ async fn the_tenant_list_goes_worst_first_with_traffic_and_unlisted_tenants_last
         tenant_ids(&page["tenants"], "tenant_id"),
         ["orphan", "pokehouse", "oxy-ws-acme", "oxy-ws-new"]
     );
+    assert_eq!(
+        page["sources"]["health"],
+        json!({"state": "ok", "reason": null, "age_secs": 40}),
+        "the health report's age comes through"
+    );
     let rows = page["tenants"].as_array().unwrap();
     assert_eq!(rows[0]["health_error"], "scan timed out");
     assert!(

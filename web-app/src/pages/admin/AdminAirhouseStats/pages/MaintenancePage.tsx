@@ -3,6 +3,7 @@ import { useMonitorMaintenance } from "@/hooks/api/airhouse/useAirhouseMonitor";
 import type { MonitorMaintenance } from "@/services/api/airhouseMonitor";
 import { AdminAsync } from "../../components/AdminAsync";
 import { countOf } from "../../utils";
+import { MonitorLoading } from "../components/MonitorLoading";
 import { MonitorSection } from "../components/MonitorSection";
 import { EventsTable } from "../components/maintenance/EventsTable";
 import { RunsTable } from "../components/maintenance/RunsTable";
@@ -79,7 +80,11 @@ export const MaintenancePage = () => {
     setParams(next ? { tenant: next } : {}, { replace: true });
 
   return (
-    <AdminAsync query={maintenance} noun='maintenance' rows={5}>
+    <AdminAsync
+      query={maintenance}
+      noun='maintenance'
+      skeleton={<MonitorLoading id='maintenance' what='maintenance runs' rows={5} />}
+    >
       {(data) => {
         const runs = forTenant(data.runs, tenant);
         const events = forTenant(data.events, tenant);
