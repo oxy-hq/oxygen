@@ -21,7 +21,7 @@ fn minter(email: &str) -> AuthenticatedUser {
         email: Some(email.to_string()),
         name: "Minter".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

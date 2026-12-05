@@ -142,7 +142,7 @@ async fn person(fx: &Fx, role: OrgRole) -> Who {
             email: Some(email.clone()),
             name: email,
             picture: None,
-            status: users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         },
         credential: None,

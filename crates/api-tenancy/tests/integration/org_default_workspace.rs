@@ -52,7 +52,7 @@ fn actor(user: &users::Model) -> AuthenticatedUserExtractor {
         email: user.email.clone(),
         name: user.name.clone(),
         picture: None,
-        status: users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     })
 }

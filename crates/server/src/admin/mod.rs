@@ -343,7 +343,6 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum::routing::get;
-    use entity::users::UserStatus;
     use oxy_auth::types::AuthenticatedUser;
     use tower::ServiceExt;
     use uuid::Uuid;
@@ -376,7 +375,7 @@ mod tests {
             email: Some(email.to_string()),
             name: "stub".to_string(),
             picture: None,
-            status: UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         }
     }

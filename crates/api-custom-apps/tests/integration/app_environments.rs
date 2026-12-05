@@ -737,7 +737,7 @@ fn session_of(user: Uuid) -> oxy_app_core::audit::RequestActor {
         email: None,
         name: "Environments Test".to_string(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     })
 }

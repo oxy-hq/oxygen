@@ -165,7 +165,7 @@ pub(crate) async fn seed_user(db: &DatabaseConnection, email: &str) -> Authentic
         email: user.email,
         name: user.name,
         picture: user.picture,
-        status: user.status,
+        status: oxy_auth::user_status_of(&user.status),
         credential: None,
     }
 }

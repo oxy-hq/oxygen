@@ -25,7 +25,6 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header::RETRY_AFTER};
 use axum::{Extension, Router};
-use entity::users::UserStatus;
 use oxy_auth::types::AuthenticatedUser;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
@@ -80,7 +79,7 @@ fn replica(db: &DatabaseConnection, platform: Arc<dyn PlatformContext>) -> Route
         email: Some("operator@acme.test".into()),
         name: "Operator".into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     Router::new()

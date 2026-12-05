@@ -157,7 +157,7 @@ fn actor(f: &Fixture) -> AuthenticatedUserExtractor {
         email: f.owner.email.clone(),
         name: f.owner.name.clone(),
         picture: None,
-        status: users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     })
 }

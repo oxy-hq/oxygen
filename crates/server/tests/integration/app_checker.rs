@@ -517,7 +517,7 @@ fn checker_actor(checker: &ServiceToken) -> RequestActor {
         email: None,
         name: checker.principal(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: Some(credential.clone()),
     });
     actor.credential = Some(credential);

@@ -21,7 +21,6 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 use entity::customer_app_procedure_runs as proc_run;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::custom_apps_staging_held::{HeldEntry, HeldQuery, list_held};
 use oxy_api_custom_apps_agent::automation_run::start_automation_run;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -161,7 +160,7 @@ async fn held_for(t: &Tenant, app_id: Uuid) -> Vec<HeldEntry> {
         name: "Local User".to_string(),
         picture: None,
         credential: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
     });
     list_held(Path(app_id), Query(HeldQuery::default()), who)
         .await

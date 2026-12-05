@@ -47,7 +47,7 @@ fn user(email: Option<&str>) -> oxy_auth::types::AuthenticatedUser {
         email: email.map(str::to_string),
         name: "Sam".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

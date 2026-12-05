@@ -134,7 +134,7 @@ impl Request {
             email: Some("builder@acme.test".into()),
             name: "Builder".into(),
             picture: None,
-            status: entity::users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         })
     }

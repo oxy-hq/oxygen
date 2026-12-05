@@ -41,7 +41,7 @@ fn the_audit_row_is_in_the_policys_org_and_names_the_policy() {
         email: Some("ada@acme.com".into()),
         name: "Ada".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     });
     let row = policy();

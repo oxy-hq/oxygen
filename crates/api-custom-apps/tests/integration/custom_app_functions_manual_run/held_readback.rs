@@ -11,7 +11,6 @@
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::admin::apps::held_writes;
 use oxy_app_core::audit::{AuditEntry, record_best_effort};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -142,7 +141,7 @@ async fn the_held_route_returns_one_invocations_held_writes_and_no_one_elses() {
             email: Some("tenant-admin@customer.example".to_string()),
             name: "Outsider".to_string(),
             picture: None,
-            status: UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         })
     };

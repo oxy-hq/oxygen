@@ -96,7 +96,7 @@ pub(super) async fn seed_global_owner(db: &DatabaseConnection) -> AuthenticatedU
         email: owner.email,
         name: owner.name,
         picture: None,
-        status: users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

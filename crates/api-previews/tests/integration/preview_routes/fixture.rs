@@ -7,7 +7,6 @@ use axum::extract::Extension;
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
 use axum::{Router, middleware};
-use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{airway_pipelines, organizations, revisions, users, workspaces};
 use oxy_auth::types::AuthenticatedUser;
@@ -58,7 +57,7 @@ pub(crate) async fn user(db: &DatabaseConnection, org: Uuid, email: &str) -> Aut
         email: Some(email.into()),
         name: email.into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

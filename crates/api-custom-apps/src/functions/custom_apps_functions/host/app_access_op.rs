@@ -31,7 +31,6 @@ mod parse;
 
 use entity::apps;
 use entity::prelude::Apps;
-use entity::users::UserStatus;
 use oxy_app_core::app_platform_seam::{self, PlatformActionError};
 use oxy_auth::AuthenticatedUser;
 use oxy_auth::token::CredentialContext;
@@ -153,7 +152,7 @@ fn account_user(credential: &CredentialContext) -> AuthenticatedUser {
         email: None,
         name: credential.name.clone(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: Some(credential.clone()),
     }
 }

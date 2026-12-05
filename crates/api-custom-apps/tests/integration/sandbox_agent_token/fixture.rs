@@ -83,7 +83,7 @@ pub(crate) fn token_actor(t: &Tenant, token_id: Uuid, app: &apps::Model) -> Requ
         email: Some(LOCAL_GUEST_EMAIL.to_string()),
         name: "Guest".to_string(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: Some(credential.clone()),
     });
     actor.credential = Some(credential);

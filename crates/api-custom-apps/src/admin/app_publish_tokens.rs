@@ -409,7 +409,7 @@ mod tests {
             email: Some("staff@oxy.tech".to_string()),
             name: "Staff".to_string(),
             picture: None,
-            status: entity::users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         });
         for action in [MINTED, REVOKED] {

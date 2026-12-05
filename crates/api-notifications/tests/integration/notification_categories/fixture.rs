@@ -66,7 +66,7 @@ pub(super) fn signed_in(id: Uuid) -> AuthenticatedUser {
         email: None,
         name: "Person".into(),
         picture: None,
-        status: users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

@@ -172,7 +172,7 @@ pub(super) async fn redirect_legacy_uuid(
     };
     // A deleted account: `403`, as `/api` and the resolver behind the pretty
     // path answer it, before the redirect could name the app's org and slug.
-    if user.status != entity::users::UserStatus::Active {
+    if user.status != oxy_authz::UserStatus::Active {
         tracing::warn!(
             "Inactive user {} (status: {}) attempted to access protected route",
             user.label(),

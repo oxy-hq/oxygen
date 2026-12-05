@@ -16,7 +16,6 @@ use std::time::{Duration, Instant};
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::admin::apps::invocation_calls;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
@@ -122,7 +121,7 @@ async fn the_calls_route_returns_one_invocations_calls_and_no_one_elses() {
         email: Some("tenant-admin@customer.example".to_string()),
         name: "Outsider".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     });
     let refused = invocation_calls::get_invocation_calls(outsider, None, Path((app_id, staged)))

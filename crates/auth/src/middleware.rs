@@ -11,7 +11,7 @@ use crate::token::CredentialContext;
 use crate::user::UserService;
 
 use crate::{authenticator::Authenticator, built_in::BuiltInAuthenticator};
-use entity::users::UserStatus;
+use oxy_authz::UserStatus;
 use oxy_shared::errors::OxyError;
 
 /// On every response to a request that authenticated with a token that

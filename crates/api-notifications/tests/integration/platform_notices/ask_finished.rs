@@ -295,7 +295,7 @@ fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: Uuid) -> Rout
         email: None,
         name: "Member".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     Router::new()

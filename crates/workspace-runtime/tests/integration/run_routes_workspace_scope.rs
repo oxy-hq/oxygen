@@ -26,7 +26,6 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
-use entity::users::UserStatus;
 use oxy_auth::types::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
@@ -131,7 +130,7 @@ fn routes_as_member_of(db: &DatabaseConnection, workspace_id: Uuid) -> Router {
         email: Some("member@acme.test".into()),
         name: "Member".into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     Router::new()

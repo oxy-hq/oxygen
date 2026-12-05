@@ -137,7 +137,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
         email: Some("member@acme.test".into()),
         name: "Member".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     let app = workflows_app(&state, platform.clone(), user);

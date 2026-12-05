@@ -6,7 +6,6 @@ use axum::extract::Extension;
 use axum::http::{Request, StatusCode};
 use axum::routing::{get, post};
 use axum::{Router, middleware};
-use entity::users::UserStatus;
 use entity::{organizations, users, workspace_preview_runs, workspace_previews};
 use oxy_auth::types::AuthenticatedUser;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
@@ -188,7 +187,7 @@ async fn staff_member(fx: &Fx, org: Uuid) -> AuthenticatedUser {
         email: Some(STAFF.into()),
         name: "Staff".into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

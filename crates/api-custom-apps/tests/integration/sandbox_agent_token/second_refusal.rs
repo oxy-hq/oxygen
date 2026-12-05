@@ -117,7 +117,7 @@ async fn a_channel_publish_is_refused_with_no_allow_list_in_front() {
         email: Some(oxy_auth::user::LOCAL_GUEST_EMAIL.to_string()),
         name: "Guest".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: Some(token),
     });
     let by_token = |build: &str, promote: bool| {

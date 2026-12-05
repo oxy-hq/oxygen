@@ -299,7 +299,7 @@ async fn scoped_operator(db: &DatabaseConnection, orgs: &[Uuid]) -> Authenticate
         email: Some(email),
         name: "Operator".into(),
         picture: None,
-        status: users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

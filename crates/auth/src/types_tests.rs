@@ -27,7 +27,7 @@ fn authenticated_user_from_model_preserves_fields() {
         auth_user.picture,
         Some("https://example.com/pic.jpg".to_string())
     );
-    assert_eq!(auth_user.status, UserStatus::Active);
+    assert_eq!(auth_user.status, oxy_authz::UserStatus::Active);
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn user_with(credential: Option<crate::token::CredentialContext>) -> Authenticat
         email: None,
         name: "deploy-bot".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential,
     }
 }

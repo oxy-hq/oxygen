@@ -20,7 +20,6 @@ use axum::http::{Request, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router, middleware};
 use entity::org_members::OrgRole;
-use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, users, workspace_factory_grants, workspaces};
 use oxy_auth::types::AuthenticatedUser;
@@ -78,7 +77,7 @@ async fn user(db: &DatabaseConnection, org: Uuid, email: &str, role: OrgRole) ->
         email: Some(email.into()),
         name: email.into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

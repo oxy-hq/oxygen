@@ -18,7 +18,6 @@ use crate::publishing::secrets::{admin_delete, admin_set};
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
 use oxy_api_custom_apps::custom_apps_secrets::{
     ListQuery, SetSecretRequest, admin_list, admin_reveal,
@@ -41,7 +40,7 @@ pub(crate) fn user(id: Uuid, email: &str) -> RequestActor {
         email: Some(email.to_string()),
         name: "Secrets".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     })
 }

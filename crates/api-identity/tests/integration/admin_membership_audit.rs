@@ -97,7 +97,7 @@ fn actor_of(u: &users::Model) -> RequestActor {
         email: u.email.clone(),
         name: u.name.clone(),
         picture: u.picture.clone(),
-        status: u.status.clone(),
+        status: oxy_auth::user_status_of(&u.status),
         credential: None,
     })
 }

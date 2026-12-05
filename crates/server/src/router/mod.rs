@@ -620,7 +620,7 @@ mod router_split_tests {
             email: Some("not-staff@example.com".to_string()),
             name: "not staff".to_string(),
             picture: None,
-            status: entity::users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         };
         for method in ["GET", "POST"] {

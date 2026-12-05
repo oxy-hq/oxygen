@@ -79,7 +79,7 @@ fn account_request(kind: StoredKind) -> Parts {
         email: None,
         name: "ci".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: Some(credential.clone()),
     };
     let reach = credential.reach().expect("a token narrows");

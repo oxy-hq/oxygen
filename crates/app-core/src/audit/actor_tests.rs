@@ -3,7 +3,6 @@
 
 use super::*;
 use axum::http::Request;
-use entity::users::UserStatus;
 use oxy_authz::StoredKind;
 
 fn user() -> AuthenticatedUser {
@@ -12,7 +11,7 @@ fn user() -> AuthenticatedUser {
         email: Some("ada@acme.com".into()),
         name: "Ada".into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }
@@ -55,7 +54,7 @@ fn service_account() -> RequestActor {
         email: None,
         name: "deploy-bot".into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     let credential = {

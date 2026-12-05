@@ -122,7 +122,7 @@ pub async fn seed_person(
         email: user.email,
         name: user.name,
         picture: None,
-        status: user.status,
+        status: oxy_auth::user_status_of(&user.status),
         credential: None,
     }
 }

@@ -187,7 +187,7 @@ async fn person(db: &DatabaseConnection) -> (AuthenticatedUser, String) {
         email: row.email,
         name: row.name,
         picture: None,
-        status: row.status,
+        status: oxy_auth::user_status_of(&row.status),
         credential: None,
     };
     (user, jwt)

@@ -22,7 +22,6 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use entity::audit_events;
-use entity::users::UserStatus;
 use oxy_api_workspace_config::secrets;
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -188,7 +187,7 @@ fn tenant_user() -> AuthenticatedUser {
         email: Some("tenant-admin@customer.example".to_string()),
         name: "Secrets".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

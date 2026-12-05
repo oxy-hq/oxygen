@@ -3,7 +3,6 @@
 //! split, over every combination of the inputs the projection reads.
 
 use chrono::{TimeZone, Utc};
-use entity::users::UserStatus;
 use oxy_authz::{AccountStanding, AppPublishGrant, AppSandboxGrant, RoleCeiling, TokenGrant};
 use uuid::Uuid;
 
@@ -126,7 +125,7 @@ fn user(email: Option<&str>, credential: Option<CredentialContext>) -> Authentic
         email: email.map(str::to_owned),
         name: "Ada".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential,
     }
 }

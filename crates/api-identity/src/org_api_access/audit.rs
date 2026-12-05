@@ -111,7 +111,7 @@ mod tests {
             email: Some("ada@acme.com".into()),
             name: "Ada".into(),
             picture: None,
-            status: entity::users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         });
         let entry = entry(&actor, CREATED, &row, summary(&row));

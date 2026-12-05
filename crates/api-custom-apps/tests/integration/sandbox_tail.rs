@@ -12,7 +12,6 @@ pub(crate) mod fixture;
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::org_members::OrgRole;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::custom_apps_tail::admission::admit;
 use oxy_api_custom_apps::custom_apps_tail::{event, producer, recheck};
 use oxy_auth::types::AuthenticatedUser;
@@ -154,7 +153,7 @@ fn user(id: Uuid, email: &str) -> AuthenticatedUser {
         email: Some(email.to_string()),
         name: "Tail".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

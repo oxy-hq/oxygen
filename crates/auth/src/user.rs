@@ -40,8 +40,17 @@ pub fn authenticated_user_from_row(user: users::Model) -> AuthenticatedUser {
         email: user.email,
         name: user.name,
         picture: user.picture,
-        status: user.status,
+        status: user_status_of(&user.status),
         credential: None,
+    }
+}
+
+/// The kernel's status for a stored `users.status`. Exhaustive, so a new stored
+/// variant fails the build here rather than being mapped by a wildcard.
+pub fn user_status_of(status: &UserStatus) -> oxy_authz::UserStatus {
+    match status {
+        UserStatus::Active => oxy_authz::UserStatus::Active,
+        UserStatus::Deleted => oxy_authz::UserStatus::Deleted,
     }
 }
 

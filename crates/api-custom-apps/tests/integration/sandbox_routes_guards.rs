@@ -8,7 +8,6 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
-use entity::users::UserStatus;
 use oxy_api_custom_apps::custom_apps_sandboxes::SandboxError;
 use oxy_api_custom_apps::custom_apps_sandboxes::handlers::{self, CreateEnvironmentRequest};
 use oxy_app_core::audit::RequestActor;
@@ -29,7 +28,7 @@ fn caller(id: Uuid, email: &str) -> AuthenticatedUserExtractor {
         email: Some(email.to_string()),
         name: "Sandboxes".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     })
 }

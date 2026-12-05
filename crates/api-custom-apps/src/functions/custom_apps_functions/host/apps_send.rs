@@ -161,7 +161,7 @@ mod tests {
             email: Some("ada@example.com".into()),
             name: "Ada".into(),
             picture: None,
-            status: entity::users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         }
     }

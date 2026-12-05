@@ -26,7 +26,7 @@ fn user() -> AuthenticatedUser {
         email: Some("owner@example.com".into()),
         name: "Owner".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

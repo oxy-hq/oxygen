@@ -3,7 +3,6 @@
 //! stored as is read back in `crates/server/tests/integration/token_auth/`.
 
 use entity::audit_sink::{AuditRow, TOKEN_TARGET_TYPE};
-use entity::users::UserStatus;
 use oxy_auth::types::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
@@ -32,7 +31,7 @@ fn user() -> AuthenticatedUser {
         email: Some("ada@acme.com".into()),
         name: "Ada".into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

@@ -9,7 +9,6 @@
 
 use axum::Extension;
 use axum::extract::Query;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::admin::apps::environment_scope::EnvironmentQuery;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
@@ -33,7 +32,7 @@ pub(super) fn user(id: Uuid, email: &str) -> AuthenticatedUserExtractor {
         email: Some(email.to_string()),
         name: "Checks".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     })
 }

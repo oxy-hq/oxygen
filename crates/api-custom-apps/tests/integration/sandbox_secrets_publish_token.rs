@@ -174,7 +174,6 @@ async fn a_publish_token_cannot_write_non_production_secrets_either() {
     use crate::publishing::secrets::{admin_delete, admin_set};
     use axum::extract::{Path, Query};
     use axum::{Extension, Json};
-    use entity::users::UserStatus;
     use oxy_api_custom_apps::custom_apps_secrets::SetSecretRequest;
     use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
     use oxy_auth::types::AuthenticatedUser;
@@ -188,7 +187,7 @@ async fn a_publish_token_cannot_write_non_production_secrets_either() {
             email: Some(LOCAL_GUEST_EMAIL.to_string()),
             name: "Secrets".to_string(),
             picture: None,
-            status: UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         })
     };

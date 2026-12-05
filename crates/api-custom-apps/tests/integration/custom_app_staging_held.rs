@@ -15,7 +15,6 @@
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::custom_apps_staging_held::{HeldEntry, HeldQuery, list_held};
 use oxy_app_core::audit::{ActorType, AuditEntry};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -45,7 +44,7 @@ fn user(id: Uuid, email: &str) -> AuthenticatedUserExtractor {
         name: "Developer".to_string(),
         picture: None,
         credential: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
     })
 }
 

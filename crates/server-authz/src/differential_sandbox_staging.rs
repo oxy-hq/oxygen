@@ -96,7 +96,7 @@ fn token_caller(staging: bool) -> Caller {
         email: Some("minter@oxy.tech".into()),
         name: "Minter".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     Caller::of(&user, Some(&credential(staging)))

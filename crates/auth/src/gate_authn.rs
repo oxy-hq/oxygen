@@ -90,10 +90,7 @@ impl RequestAuthenticator for PlatformAuthenticator {
 /// bundle/function resolver, a sandbox agent token's minter, the app-events
 /// API), with the reason `/api`'s `auth_middleware` logs for the same refusal.
 fn lookup_of(user: crate::types::AuthenticatedUser) -> UserLookup {
-    let status = match user.status {
-        entity::users::UserStatus::Active => oxy_authz::UserStatus::Active,
-        entity::users::UserStatus::Deleted => oxy_authz::UserStatus::Deleted,
-    };
+    let status = user.status.clone();
     if status != oxy_authz::UserStatus::Active {
         tracing::warn!(
             "Inactive user {} (status: {}) attempted to access protected route",
@@ -163,7 +160,7 @@ mod tests {
         assert!(!unreachable(OxyError::DBError("syntax error".into())));
     }
 
-    fn user(status: entity::users::UserStatus) -> crate::types::AuthenticatedUser {
+    fn user(status: oxy_authz::UserStatus) -> crate::types::AuthenticatedUser {
         crate::types::AuthenticatedUser {
             id: Uuid::from_u128(0xDE1),
             email: Some("gone@oxy.tech".into()),
@@ -179,14 +176,14 @@ mod tests {
     /// is a row a door can admit; a deleted one is refused, by id.
     #[test]
     fn only_an_active_account_is_a_row_to_admit() {
-        match lookup_of(user(entity::users::UserStatus::Active)) {
+        match lookup_of(user(oxy_authz::UserStatus::Active)) {
             UserLookup::Active(row) => {
                 assert_eq!(row.id, Uuid::from_u128(0xDE1));
                 assert_eq!(row.status, oxy_authz::UserStatus::Active);
             }
             other => panic!("an active user is admitted, got {other:?}"),
         }
-        match lookup_of(user(entity::users::UserStatus::Deleted)) {
+        match lookup_of(user(oxy_authz::UserStatus::Deleted)) {
             UserLookup::NotActive { user_id, status } => {
                 assert_eq!(user_id, Uuid::from_u128(0xDE1));
                 assert_eq!(status, oxy_authz::UserStatus::Deleted);

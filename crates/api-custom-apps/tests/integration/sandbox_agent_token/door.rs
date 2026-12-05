@@ -25,7 +25,7 @@ fn minter(t: &crate::custom_app_functions_fixture::Tenant) -> AuthenticatedUser 
         email: Some(LOCAL_GUEST_EMAIL.to_string()),
         name: "Guest".to_string(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

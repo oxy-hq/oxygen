@@ -121,11 +121,10 @@ async fn seed_user_workspace_with_role(
 ) -> (Uuid, Uuid, AuthenticatedUser) {
     let user_id = Uuid::new_v4();
     let now = Utc::now().fixed_offset();
-    let email = format!("{email_prefix}-{user_id}@example.com");
 
     let user = users::ActiveModel {
         id: ActiveValue::Set(user_id),
-        email: ActiveValue::Set(Some(email.clone())),
+        email: ActiveValue::Set(Some(format!("{email_prefix}-{user_id}@example.com"))),
         name: ActiveValue::Set("Test User".into()),
         picture: ActiveValue::Set(None),
         email_verified: ActiveValue::Set(true),
@@ -191,15 +190,11 @@ async fn seed_user_workspace_with_role(
         .expect("insert membership");
     }
 
-    let auth = AuthenticatedUser {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        picture: user.picture,
-        status: user.status,
-        credential: None,
-    };
-    (workspace_id, user_id, auth)
+    (
+        workspace_id,
+        user_id,
+        oxy_auth::authenticated_user_from_row(user),
+    )
 }
 
 // ── HTTP test harness ───────────────────────────────────────────────────────

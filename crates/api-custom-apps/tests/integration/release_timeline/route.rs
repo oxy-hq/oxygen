@@ -3,7 +3,6 @@
 use axum::Extension;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::admin::apps::releases::{ReleaseQuery, list_app_releases};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
@@ -141,7 +140,7 @@ fn caller(id: Uuid, email: &str) -> AuthenticatedUserExtractor {
         email: Some(email.to_string()),
         name: "Timeline".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     })
 }

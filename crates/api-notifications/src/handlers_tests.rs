@@ -6,7 +6,7 @@ fn user(id: Uuid) -> oxy_auth::types::AuthenticatedUser {
         email: None,
         name: "Crew".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

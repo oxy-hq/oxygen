@@ -27,7 +27,6 @@ use agentic_runtime::lifecycle::crud::runs::insert_run;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
-use entity::users::UserStatus;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_shared::workspace_fs_probe::{leaks, reset_leaks, set_process_owns_workspace_files};
 use sea_orm::DatabaseConnection;
@@ -74,7 +73,7 @@ fn replica(db: &DatabaseConnection, workspace_id: Uuid) -> (Router, Arc<AgenticS
         email: Some("operator@acme.test".into()),
         name: "Operator".into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     let router = Router::new()

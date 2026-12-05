@@ -29,7 +29,6 @@ use axum::extract::{Path, Query};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use entity::app_build_checks;
-use entity::users::UserStatus;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishResult};
 use oxy_api_custom_apps_build_checks::BUILD_CHECKS_KIND;
 use oxy_api_custom_apps_build_checks::error::ChecksError;
@@ -222,7 +221,7 @@ fn actor(id: Uuid, email: &str) -> RequestActor {
         name: "Developer".to_string(),
         picture: None,
         credential: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
     })
 }
 

@@ -64,7 +64,7 @@ pub(crate) async fn recheck(
     .with_credential(Some(resolved.credential));
     // A minter deleted since the run was queued: refused as `/api` refuses
     // their token, and as the resolver refuses it on the next `/fn` call.
-    if minter.status != entity::users::UserStatus::Active {
+    if minter.status != oxy_authz::UserStatus::Active {
         tracing::warn!(
             "Inactive user {} (status: {}) attempted to access protected route",
             minter.label(),

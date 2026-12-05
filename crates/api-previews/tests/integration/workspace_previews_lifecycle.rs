@@ -17,7 +17,6 @@ use axum::extract::Extension;
 use axum::http::{Request, StatusCode};
 use axum::routing::post;
 use axum::{Router, middleware};
-use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, revisions, users, workspaces};
 use oxy_auth::types::AuthenticatedUser;
@@ -118,7 +117,7 @@ async fn user(db: &DatabaseConnection, org: Uuid, email: &str) -> AuthenticatedU
         email: Some(email.into()),
         name: email.into(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

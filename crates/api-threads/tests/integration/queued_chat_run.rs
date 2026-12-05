@@ -507,7 +507,7 @@ async fn workflow_app(
         email: Some("member@acme.test".into()),
         name: "Member".into(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     let app = axum::Router::new()

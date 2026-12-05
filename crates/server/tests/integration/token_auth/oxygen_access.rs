@@ -79,7 +79,7 @@ async fn app_decides(fx: &Fixture, app: &apps::Model, action: Action, resource: 
         email: None,
         name: credential.name.clone(),
         picture: None,
-        status: entity::users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: Some(credential.clone()),
     };
     let caller = Caller::of(&user, Some(&credential));

@@ -1,4 +1,4 @@
-use entity::users::UserStatus;
+use oxy_authz::UserStatus;
 
 /// Moved to `oxy-authz` (kernel vocabulary). One-release re-export: import
 /// it from `oxy_authz` instead; this path goes once the next release ships.

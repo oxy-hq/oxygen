@@ -596,7 +596,7 @@ mod tests {
             email: Some(email.to_string()),
             name: "t".into(),
             picture: None,
-            status: entity::users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         };
         let credential = CredentialContext::from(oxy_auth::token::CredentialFields {

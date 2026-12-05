@@ -1,7 +1,6 @@
 //! Unit tests for `environment_scope`: the `?environment=` error table, on a
 //! disconnected connection so no answer here can have cost a query.
 
-use entity::users::UserStatus;
 use futures::FutureExt;
 
 use super::*;
@@ -40,7 +39,7 @@ fn caller() -> AuthenticatedUser {
         email: Some("someone@customer.example".to_string()),
         name: "Someone".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

@@ -12,7 +12,6 @@ use std::sync::Arc;
 
 use agentic_connector::write_hold::{HoldScope, scope_if};
 use axum::http::{HeaderMap, HeaderValue};
-use entity::users::UserStatus;
 use entity::{apps, audit_events};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
@@ -72,7 +71,7 @@ pub(crate) fn guest(t: &Tenant) -> AuthenticatedUser {
         name: "Developer".to_string(),
         picture: None,
         credential: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
     }
 }
 
@@ -87,10 +86,7 @@ pub(crate) fn gate_guest(t: &Tenant) -> oxy_custom_apps::gate::GateUser {
             email: user.email,
             name: user.name,
             picture: user.picture,
-            status: match user.status {
-                entity::users::UserStatus::Active => oxy_authz::UserStatus::Active,
-                entity::users::UserStatus::Deleted => oxy_authz::UserStatus::Deleted,
-            },
+            status: user.status,
         },
         None,
     )

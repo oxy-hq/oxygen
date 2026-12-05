@@ -957,7 +957,7 @@ async fn load_facts_as_token(
         email: Some(email.to_string()),
         name: "Authz Differential".into(),
         picture: None,
-        status: users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     };
     let caller = oxy_server_authz::Caller::of(&user, Some(&credential));

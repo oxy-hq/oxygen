@@ -94,7 +94,7 @@ async fn world() -> World {
         email: Some(email),
         name: "Staff".into(),
         picture: None,
-        status: users::UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     });
     let apps = [seed_app(&db, org_id, workspace_id).await, {

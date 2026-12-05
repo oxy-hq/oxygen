@@ -39,12 +39,12 @@
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use entity::users::UserStatus;
 use oxy_app_core::audit;
 use oxy_auth::authenticator::Authenticator;
 use oxy_auth::built_in::{BuiltInAuthenticator, extract_session_cookie};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::{LOCAL_GUEST_EMAIL, UserService};
+use oxy_authz::UserStatus;
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;
 use tracing::{info, instrument, warn};

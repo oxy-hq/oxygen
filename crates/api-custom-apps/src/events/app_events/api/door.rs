@@ -172,10 +172,7 @@ async fn authenticate(headers: &HeaderMap) -> Result<AuthenticatedUser, ApiError
         email: row.email,
         name: row.name,
         picture: row.picture,
-        status: match row.status {
-            oxy_authz::UserStatus::Active => entity::users::UserStatus::Active,
-            oxy_authz::UserStatus::Deleted => entity::users::UserStatus::Deleted,
-        },
+        status: row.status,
         credential,
     })
 }

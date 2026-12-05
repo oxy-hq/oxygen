@@ -25,7 +25,6 @@
 //! persistent (non-CI) local Postgres can't poison the next run either.
 
 use axum::http::StatusCode;
-use entity::users::UserStatus;
 use entity::{airway_source_config, organizations, workspaces};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_server_authz::staff::admin_scope::AdminScope;
@@ -161,7 +160,7 @@ async fn seed_actor(db: &DatabaseConnection, scope: Option<&[Uuid]>) -> Authenti
         email: Some(email),
         name: "airway scope test".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

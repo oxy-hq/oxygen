@@ -64,7 +64,7 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
             email: Some("canary@example.com".to_string()),
             name: "canary".to_string(),
             picture: None,
-            status: entity::users::UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         }),
         oxy_workspace_request::WorkspaceRoleExtractor(oxy_authz::WorkspaceRole::Admin),

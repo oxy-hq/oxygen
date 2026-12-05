@@ -20,7 +20,6 @@ use agentic_pipeline::scheduler::{BackfillRequest, ScheduleInput, create_schedul
 use axum::Json;
 use axum::extract::{Extension, Path};
 use axum::http::StatusCode;
-use entity::users::UserStatus;
 use oxy_api_automations::schedules;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
@@ -137,7 +136,7 @@ async fn the_tenant_schedules_api_never_sees_an_environments_row() {
             email: Some("tenant-admin@customer.example".into()),
             name: "Tenant".into(),
             picture: None,
-            status: UserStatus::Active,
+            status: oxy_authz::UserStatus::Active,
             credential: None,
         })
     };

@@ -1,7 +1,6 @@
 //! What an audit row says of an app publish token (`stamped`). The rows
 //! themselves are driven over the route in `tests/custom_apps/publish_audit.rs`.
 
-use entity::users::UserStatus;
 use oxy_auth::types::AuthenticatedUser;
 use uuid::Uuid;
 
@@ -13,7 +12,7 @@ fn minter() -> AuthenticatedUser {
         email: Some("engineer@oxy.tech".to_string()),
         name: "Engineer".to_string(),
         picture: None,
-        status: UserStatus::Active,
+        status: oxy_authz::UserStatus::Active,
         credential: None,
     }
 }

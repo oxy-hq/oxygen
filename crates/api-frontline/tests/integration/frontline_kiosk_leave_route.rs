@@ -67,7 +67,7 @@ fn as_authenticated(user: &users::Model) -> AuthenticatedUser {
         email: user.email.clone(),
         name: user.name.clone(),
         picture: None,
-        status: user.status.clone(),
+        status: oxy_auth::user_status_of(&user.status),
         credential: None,
     }
 }
