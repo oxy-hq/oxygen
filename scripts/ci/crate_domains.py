@@ -126,6 +126,43 @@ def mapping_problems(
     return problems
 
 
+# The custom-apps domain's crates must keep this in their lib name: the Sentry
+# filter (crates/telemetry/src/sentry_filter.rs) drops events from any module path
+# containing it, so customer data stays out of Sentry. A member without it fails
+# open: its events reach Sentry.
+SENTRY_MARKER_DOMAIN = "custom-apps"
+SENTRY_MARKER = "custom_apps"
+
+
+def lib_names(metadata: dict) -> dict[str, str]:
+    """package -> the name its library is imported by (`[lib] name`, else the
+    package name with `-` as `_`), as `cargo metadata` reports it."""
+    names = {}
+    for package in metadata.get("packages") or []:
+        libs = [
+            target["name"]
+            for target in package.get("targets", [])
+            if {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
+            & set(target.get("kind", []))
+        ]
+        names[package["name"]] = libs[0] if libs else package["name"].replace("-", "_")
+    return names
+
+
+def sentry_marker_problems(config: DomainConfig, libs: dict[str, str]) -> list[str]:
+    """Members of the custom-apps domain whose lib name lacks the Sentry marker."""
+    return [
+        f"{crate!r} is in the {SENTRY_MARKER_DOMAIN!r} domain but its lib name "
+        f"{libs.get(crate, crate.replace('-', '_'))!r} lacks {SENTRY_MARKER!r}, so the "
+        f"Sentry data-plane filter would let its events through (fail open). Name the "
+        f"crate with {SENTRY_MARKER.replace('_', '-')!r} in it, or, if it logs nothing "
+        f"customer-derived, say so in the filter instead."
+        for crate in sorted(config.domain_of)
+        if config.domain_of[crate] == SENTRY_MARKER_DOMAIN
+        and SENTRY_MARKER not in libs.get(crate, crate.replace("-", "_"))
+    ]
+
+
 def domain_edges(
     config: DomainConfig, tier_of: dict[str, int], graph: dict[str, frozenset[str]]
 ) -> list[tuple[str, str]]:
@@ -207,7 +244,33 @@ def _run(config: DomainConfig, graph: dict[str, frozenset[str]]):
 
 
 def self_test() -> int:
-    return _self_test_edges() + _self_test_mapping() + _self_test_dev_deps() + _self_test_config()
+    return (
+        _self_test_edges() + _self_test_mapping() + _self_test_dev_deps()
+        + _self_test_config() + _self_test_sentry_marker()
+    )
+
+
+def _self_test_sentry_marker() -> int:
+    config = _config(domain_of={
+        "oxy-custom-apps": "custom-apps", "oxy-api-custom-apps-x": "custom-apps",
+        "oxy-api-other": "other",
+    })
+    libs = {"oxy-custom-apps": "oxy_custom_apps", "oxy-api-custom-apps-x": "oxy_api_custom_apps_x"}
+    assert sentry_marker_problems(config, libs) == []
+    # A member renamed without the marker fails; a crate of another domain is not judged.
+    bad = dict(libs, **{"oxy-api-custom-apps-x": "oxy_api_ca_x"})
+    problems = sentry_marker_problems(config, bad)
+    assert len(problems) == 1 and "'oxy-api-custom-apps-x'" in problems[0], problems
+    # A `[lib] name` override counts, not the package name.
+    problems = sentry_marker_problems(config, dict(libs, **{"oxy-custom-apps": "oxy_ca"}))
+    assert len(problems) == 1 and "'oxy-custom-apps'" in problems[0], problems
+    # lib_names reads the lib target, else falls back to the package name.
+    metadata = {"packages": [
+        {"name": "a-b", "targets": [{"kind": ["lib"], "name": "renamed"}]},
+        {"name": "c-d", "targets": [{"kind": ["bin"], "name": "c-d"}]},
+    ]}
+    assert lib_names(metadata) == {"a-b": "renamed", "c-d": "c_d"}
+    return 4
 
 
 def _self_test_edges() -> int:

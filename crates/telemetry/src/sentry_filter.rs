@@ -89,7 +89,7 @@ const CUSTOM_APP_TARGET_PREFIXES: [&str; 2] = ["oxy::app_function", "custom_app_
 /// (`internal-docs/platform-telemetry.md`), which is where a control-plane
 /// failure is triaged. Narrowing this marker to buy paging back would have to
 /// re-answer the data question first.
-const CUSTOM_APPS_MODULE_MARKER: &str = "custom_apps";
+pub(crate) const CUSTOM_APPS_MODULE_MARKER: &str = "custom_apps";
 
 /// Modules whose path carries [`CUSTOM_APPS_MODULE_MARKER`] only because of
 /// the crate they live in, re-answered one at a time against the data question
@@ -129,7 +129,7 @@ const CUSTOM_APPS_MODULE_MARKER: &str = "custom_apps";
 ///   the secret never appear. A new `error!` there must keep that.
 ///   Delivery failures must page again. Its sibling `app_function_env` is a
 ///   different segment and stays dropped.
-const CUSTOM_APPS_MARKER_EXEMPT: [&str; 4] = [
+pub(crate) const CUSTOM_APPS_MARKER_EXEMPT: [&str; 4] = [
     "oxy_api_custom_apps::admin::app_publish_tokens",
     "oxy_api_custom_apps::events::webhooks::app_function",
     "oxy_custom_apps::automation_run",

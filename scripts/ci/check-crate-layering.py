@@ -266,7 +266,7 @@ def main(argv: list[str]) -> int:
         crate_kernel.load_kernel(raw), graph, features_from_metadata(metadata)
     )
     failures += kernel_failures
-    domain_failures, domain_backlog = _check_domains(raw, tier_config, graph)
+    domain_failures, domain_backlog = _check_domains(raw, tier_config, graph, metadata)
     failures += domain_failures
     summary += "".join(f". Notice: {notice}" for notice in kernel_notices)
     reexport_failures, reexports = crate_reexports.run(
@@ -299,13 +299,17 @@ def main(argv: list[str]) -> int:
 
 
 def _check_domains(
-    raw: dict, tier_config: crate_tiers.TierConfig, graph: dict[str, frozenset[str]]
+    raw: dict, tier_config: crate_tiers.TierConfig, graph: dict[str, frozenset[str]],
+    metadata: dict,
 ) -> tuple[list[str], int]:
-    """(failures, backlog size) of the same-domain rule over the workspace graph."""
-    return crate_domains.check_domains(
-        crate_domains.load_domains(raw), tier_config.tier_of,
-        crate_tiers.internal_graph(graph, tier_config.exclude),
+    """(failures, backlog size) of the same-domain rule over the workspace graph,
+    plus the custom-apps crates' Sentry marker (crate_domains.py)."""
+    config = crate_domains.load_domains(raw)
+    failures, backlog = crate_domains.check_domains(
+        config, tier_config.tier_of, crate_tiers.internal_graph(graph, tier_config.exclude),
     )
+    failures += crate_domains.sentry_marker_problems(config, crate_domains.lib_names(metadata))
+    return failures, backlog
 
 
 def _forbids(

@@ -62,6 +62,8 @@ pub mod sentry_layer;
 // Pins that the per-surface layers reach what the legacy `EventFilter` did,
 // kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]
+mod sentry_filter_exempt_exist_tests;
+#[cfg(test)]
 mod sentry_filter_layers_pins_tests;
 #[cfg(test)]
 mod sentry_filter_move_pins_tests;
