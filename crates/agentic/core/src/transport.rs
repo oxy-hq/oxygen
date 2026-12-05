@@ -92,6 +92,16 @@ pub trait CoordinatorTransport: Send + Sync + 'static {
     /// Returns `None` when all worker-side senders have been dropped.
     async fn recv(&self) -> Option<WorkerMessage>;
 
+    /// The next message if one is already waiting, without waiting for one;
+    /// `None` when none is, and once the transport is closed.
+    ///
+    /// The coordinator drains what is waiting behind an event so it can write
+    /// the burst as one insert per run. The default answers `None`, which
+    /// keeps a transport that cannot tell at one message per write.
+    fn try_recv(&self) -> Option<WorkerMessage> {
+        None
+    }
+
     /// Signal cancellation of a specific task.
     async fn cancel(&self, task_id: &str) -> Result<(), TransportError>;
 

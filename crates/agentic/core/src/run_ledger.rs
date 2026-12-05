@@ -79,6 +79,15 @@ pub struct LedgerEvent<'a> {
     pub attempt: i32,
 }
 
+/// Events the caller numbered, to append to one run's log in one write.
+#[derive(Debug, Clone, Copy)]
+pub struct LedgerEventBatch<'a> {
+    pub run_id: &'a str,
+    /// `(seq, event_type, payload)`, in the order they were emitted.
+    pub events: &'a [(i64, String, Value)],
+    pub attempt: i32,
+}
+
 /// A status transition and what is written with it, in one statement.
 #[derive(Debug, Clone, Default)]
 pub struct Transition<'a> {
@@ -154,6 +163,16 @@ pub trait RunLedger<Db: Sync>: Send + Sync {
 
     /// Append one event to the run's log, ringing the run's streams.
     async fn append_event(&self, db: &Db, event: LedgerEvent<'_>) -> Result<(), LedgerError>;
+
+    /// Append `batch.events` to one run's log in a single write that rings the
+    /// run's streams once, rather than once per event. Nothing is written for
+    /// no events. A row whose `seq` the log already holds is skipped, so after
+    /// an error the caller may write the same rows again.
+    async fn append_event_batch(
+        &self,
+        db: &Db,
+        batch: LedgerEventBatch<'_>,
+    ) -> Result<(), LedgerError>;
 
     /// Move the run to `to.task_status`, writing the rest of `to` with it.
     async fn transition(

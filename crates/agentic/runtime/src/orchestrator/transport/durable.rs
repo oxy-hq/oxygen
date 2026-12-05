@@ -704,6 +704,10 @@ impl CoordinatorTransport for DurableTransport {
         self.message_rx.lock().await.recv().await
     }
 
+    fn try_recv(&self) -> Option<WorkerMessage> {
+        self.message_rx.try_lock().ok()?.try_recv().ok()
+    }
+
     async fn cancel(&self, task_id: &str) -> Result<(), TransportError> {
         // Fire the in-memory token FIRST. A Stop must reach a running task
         // even when the queue write below fails: the callers' forwarders are

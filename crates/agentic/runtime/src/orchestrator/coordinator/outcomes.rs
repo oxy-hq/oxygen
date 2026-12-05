@@ -1,8 +1,8 @@
-//! Handlers for `WorkerMessage::Event` and `TaskOutcome` variants.
+//! Handlers for `TaskOutcome` variants (worker events: `event_burst`).
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_core::run_ledger::{LedgerEvent, Transition};
-use serde_json::{Value, json};
+use agentic_core::run_ledger::Transition;
+use serde_json::Value;
 
 use agentic_core::run_ledger::RunStatus;
 
@@ -12,91 +12,6 @@ use super::terminal_write::{TerminalWriteTarget, write_terminal};
 use super::{ChildResult, Coordinator, TaskStatus};
 
 impl Coordinator {
-    // ── Event handling ──────────────────────────────────────────────────
-
-    pub(super) async fn handle_event(&mut self, task_id: &str, event_type: &str, payload: Value) {
-        tracing::debug!(target: "coordinator", task_id, event_type, "handle_event");
-        let Some(node) = self.tasks.get_mut(task_id) else {
-            tracing::warn!(target: "coordinator", task_id, "event for unknown task");
-            return;
-        };
-
-        let seq = node.next_seq;
-        node.next_seq += 1;
-
-        // Persist event for this task's own run.
-        if let Err(e) = self
-            .record
-            .ledger
-            .append_event(
-                &self.db,
-                LedgerEvent {
-                    run_id: &node.run_id,
-                    seq,
-                    event_type,
-                    payload: &payload,
-                    attempt: self.attempt,
-                },
-            )
-            .await
-        {
-            tracing::error!(
-                target: "coordinator",
-                task_id,
-                run_id = %node.run_id,
-                seq,
-                error = %e,
-                "failed to persist event"
-            );
-        }
-        self.record.wakes.notify(&node.run_id);
-
-        // If this is a child task, inject a wrapped delegation_event into
-        // the parent's event stream. Bubble all the way to the root so the
-        // SSE stream (which reads from the root run) sees child events.
-        let mut current_id = node.parent_task_id.clone();
-        while let Some(ancestor_id) = current_id {
-            if let Some(ancestor_node) = self.tasks.get_mut(&ancestor_id) {
-                let ancestor_seq = ancestor_node.next_seq;
-                ancestor_node.next_seq += 1;
-
-                let wrapped = json!({
-                    "child_task_id": task_id,
-                    "inner_event_type": event_type,
-                    "inner": payload,
-                });
-                if let Err(e) = self
-                    .record
-                    .ledger
-                    .append_event(
-                        &self.db,
-                        LedgerEvent {
-                            run_id: &ancestor_node.run_id,
-                            seq: ancestor_seq,
-                            event_type: "delegation_event",
-                            payload: &wrapped,
-                            attempt: self.attempt,
-                        },
-                    )
-                    .await
-                {
-                    tracing::error!(
-                        target: "coordinator",
-                        ancestor_id = %ancestor_id,
-                        run_id = %ancestor_node.run_id,
-                        seq = ancestor_seq,
-                        error = %e,
-                        "failed to persist delegation_event"
-                    );
-                }
-                self.record.wakes.notify(&ancestor_node.run_id);
-                current_id = ancestor_node.parent_task_id.clone();
-            } else {
-                break;
-            }
-        }
-    }
-
     // ── Outcome handling ────────────────────────────────────────────────
 
     pub(super) async fn handle_outcome(&mut self, task_id: &str, outcome: TaskOutcome) {

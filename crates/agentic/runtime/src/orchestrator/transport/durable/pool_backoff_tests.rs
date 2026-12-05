@@ -4,8 +4,8 @@
 use super::*;
 
 use agentic_core::run_ledger::{
-    LedgerChildRun, LedgerError, LedgerEvent, LedgerRun, LedgerSuspend, LedgerSuspension,
-    RunLedger, Transition,
+    LedgerChildRun, LedgerError, LedgerEvent, LedgerEventBatch, LedgerRun, LedgerSuspend,
+    LedgerSuspension, RunLedger, Transition,
 };
 use serde_json::Value;
 
@@ -41,6 +41,13 @@ impl RunLedger<DatabaseConnection> for UnreachedLedger {
         &self,
         _: &DatabaseConnection,
         _: LedgerEvent<'_>,
+    ) -> Result<(), LedgerError> {
+        unreachable!("{UNREACHED}")
+    }
+    async fn append_event_batch(
+        &self,
+        _: &DatabaseConnection,
+        _: LedgerEventBatch<'_>,
     ) -> Result<(), LedgerError> {
         unreachable!("{UNREACHED}")
     }

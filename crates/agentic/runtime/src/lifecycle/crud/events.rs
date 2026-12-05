@@ -112,12 +112,13 @@ async fn insert_rows(
 /// Append one event row for `run_id`, and wake its streams on every pod.
 ///
 /// Every append to `agentic_run_events` goes through this module —
-/// [`insert_event`], [`batch_insert_events`] (the event bridge) or
-/// [`append_events`] (a caller's own transaction; `agentic-automation`'s
-/// decision commit) — and every one rings [`RUN_EVENTS_CHANNEL`] in the
-/// write's transaction. A stream on a pod that is not driving the run parks
-/// on that notification instead of polling. A new writer that bypasses this
-/// module leaves such a stream on its safety-net timer.
+/// [`insert_event`], [`append_numbered_events`] (the coordinator's burst of
+/// worker events), [`batch_insert_events`] or [`append_events`] (a caller's
+/// own transaction; `agentic-automation`'s decision commit) — and every one
+/// rings [`RUN_EVENTS_CHANNEL`] in the write's transaction. A stream on a pod
+/// that is not driving the run parks on that notification instead of polling.
+/// A new writer that bypasses this module leaves such a stream on its
+/// safety-net timer.
 pub async fn insert_event(
     db: &impl sea_orm::ConnectionTrait,
     run_id: &str,
@@ -132,6 +133,24 @@ pub async fn insert_event(
         vec![(seq, event_type, payload.clone(), attempt)],
     )
     .await
+}
+
+/// Append `events`, numbered by the caller as `(seq, event_type, payload)`,
+/// for `run_id`: one statement and one NOTIFY per [`ROWS_PER_STATEMENT`]
+/// rows, where [`insert_event`] costs one of each per row. A row whose `seq`
+/// the log already holds is skipped, so writing the same rows again after an
+/// error is safe.
+pub async fn append_numbered_events(
+    db: &impl sea_orm::ConnectionTrait,
+    run_id: &str,
+    events: &[(i64, String, Value)],
+    attempt: i32,
+) -> Result<(), DbErr> {
+    let rows = events
+        .iter()
+        .map(|(seq, event_type, payload)| (*seq, event_type.as_str(), payload.clone(), attempt))
+        .collect();
+    insert_rows(db, run_id, rows).await
 }
 
 /// Append `events` for `run_id` as consecutive rows from `first_seq`, inside
@@ -194,7 +213,7 @@ pub async fn notify_run_events_best_effort(db: &impl sea_orm::ConnectionTrait, r
     }
 }
 
-/// The event bridge's flush: pre-numbered rows, each with its own attempt,
+/// Pre-numbered rows, each with its own attempt and its payload as JSON text,
 /// as one transaction so the batch lands whole or not at all.
 pub async fn batch_insert_events(
     db: &DatabaseConnection,

@@ -330,6 +330,7 @@ impl Coordinator {
                 ends_at_root_human_input: false,
                 unrecorded_suspensions: Default::default(),
                 parked_root: None,
+                held: None,
             },
             pending_resumes,
         ))

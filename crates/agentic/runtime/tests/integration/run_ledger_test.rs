@@ -9,8 +9,12 @@
 //!
 //!   cargo nextest run -p agentic-runtime --test integration -E 'test(run_ledger_test)'
 
+use std::time::Duration;
+
 use agentic_core::human_input::SuspendedRunData;
-use agentic_core::run_ledger::{LedgerChildRun, LedgerEvent, LedgerSuspend, RunLedger, Transition};
+use agentic_core::run_ledger::{
+    LedgerChildRun, LedgerEvent, LedgerEventBatch, LedgerSuspend, RunLedger, Transition,
+};
 use agentic_runtime::crud;
 use agentic_runtime::run_ledger::DurableRunLedger;
 use sea_orm::DatabaseConnection;
@@ -164,6 +168,67 @@ async fn a_delegation_that_completes_writes_the_same_rows_either_way() {
         ledger.max_event_seq(&db, &port_root).await.unwrap(),
         crud::get_max_seq(&db, &direct_root).await.unwrap()
     );
+}
+
+/// The run ids notified on the run-event channel, in commit order, up to and
+/// including `last`.
+async fn notified_until(
+    rx: &mut tokio::sync::mpsc::UnboundedReceiver<String>,
+    last: &str,
+) -> Vec<String> {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    let mut seen = Vec::new();
+    while seen.last().map(String::as_str) != Some(last) {
+        match tokio::time::timeout_at(deadline, rx.recv()).await {
+            Ok(Some(run_id)) => seen.push(run_id),
+            _ => panic!("{last} was never notified; saw {seen:?}"),
+        }
+    }
+    seen
+}
+
+/// The coordinator's burst write leaves the rows one-at-a-time appends leave
+/// (seq, type, payload, attempt, in order), from one statement that wakes the
+/// run's streams once instead of once a row. Writing it again, as a retry
+/// does, changes nothing and wakes nobody: every row is already there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_batch_writes_the_rows_one_at_a_time_would_and_wakes_the_run_once() {
+    let Some((url, db)) = super::router_test::test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let (direct, _) = tree(&db).await;
+    let (batched, _) = tree(&db).await;
+    let rows: Vec<(i64, String, Value)> = (0..5)
+        .map(|i| {
+            let event_type = if i == 4 { "done" } else { "llm_token" };
+            (i + 3, event_type.to_string(), json!({ "token": i }))
+        })
+        .collect();
+    let batch = LedgerEventBatch {
+        run_id: &batched,
+        events: &rows,
+        attempt: 2,
+    };
+    let mut rx = super::decision_commit_ports_test::listen(&url).await;
+
+    for (seq, event_type, payload) in &rows {
+        crud::insert_event(&db, &direct, *seq, event_type, payload, 2)
+            .await
+            .unwrap();
+    }
+    ledger().append_event_batch(&db, batch).await.unwrap();
+    ledger().append_event_batch(&db, batch).await.unwrap();
+    // Notifications from different transactions arrive in commit order, so
+    // once this one arrives every earlier one has.
+    let last = uuid::Uuid::new_v4().to_string();
+    crud::notify_run_events(&db, &last).await.unwrap();
+
+    assert_eq!(written(&db, &batched).await, written(&db, &direct).await);
+    let seen = notified_until(&mut rx, &last).await;
+    let woke = |run_id: &str| seen.iter().filter(|id| *id == run_id).count();
+    assert_eq!(woke(&direct), rows.len());
+    assert_eq!(woke(&batched), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

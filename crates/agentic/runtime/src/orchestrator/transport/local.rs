@@ -75,6 +75,10 @@ impl CoordinatorTransport for LocalTransport {
         self.message_rx.lock().await.recv().await
     }
 
+    fn try_recv(&self) -> Option<WorkerMessage> {
+        self.message_rx.try_lock().ok()?.try_recv().ok()
+    }
+
     async fn cancel(&self, task_id: &str) -> Result<(), TransportError> {
         match self.cancel_tokens.get(task_id) {
             Some(token) => {

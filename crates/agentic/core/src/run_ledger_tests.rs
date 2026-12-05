@@ -47,6 +47,14 @@ impl RunLedger<Rows> for InMemory {
         Ok(())
     }
 
+    async fn append_event_batch(
+        &self,
+        _db: &Rows,
+        _batch: LedgerEventBatch<'_>,
+    ) -> Result<(), LedgerError> {
+        Ok(())
+    }
+
     async fn transition(
         &self,
         db: &Rows,

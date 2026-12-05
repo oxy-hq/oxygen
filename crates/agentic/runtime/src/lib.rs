@@ -125,7 +125,7 @@ pub use agentic_core::{app_function_task, automation_runs, schedule_fire, thinki
 // New code should prefer the explicit `lifecycle::…` / `orchestrator::…`
 // paths so the layering shows up in `use` statements.
 
-pub use lifecycle::{bridge, event_registry, handle, state};
+pub use lifecycle::{event_registry, handle, state};
 pub use orchestrator::{background, coordinator, router, transport, worker};
 
 /// The hub-carrying `spawn` / `spawn_blocking` the agentic crates use in

@@ -10,9 +10,9 @@
 use std::sync::Arc;
 
 use agentic_core::run_ledger::{
-    LedgerChildEnd, LedgerChildRun, LedgerError, LedgerEvent, LedgerEvents, LedgerRun,
-    LedgerSuspend, LedgerSuspension, LedgerTerminal, RunLedger, RunLedgerTx, RunStatus, RunWakes,
-    Transition,
+    LedgerChildEnd, LedgerChildRun, LedgerError, LedgerEvent, LedgerEventBatch, LedgerEvents,
+    LedgerRun, LedgerSuspend, LedgerSuspension, LedgerTerminal, RunLedger, RunLedgerTx, RunStatus,
+    RunWakes, Transition,
 };
 use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
 use serde_json::Value;
@@ -116,6 +116,16 @@ impl RunLedger<DatabaseConnection> for DurableRunLedger {
         crud::insert_event(db, run_id, seq, event_type, payload, attempt)
             .await
             .map_err(fail(run_id))
+    }
+
+    async fn append_event_batch(
+        &self,
+        db: &DatabaseConnection,
+        batch: LedgerEventBatch<'_>,
+    ) -> Result<(), LedgerError> {
+        crud::append_numbered_events(db, batch.run_id, batch.events, batch.attempt)
+            .await
+            .map_err(fail(batch.run_id))
     }
 
     async fn transition(

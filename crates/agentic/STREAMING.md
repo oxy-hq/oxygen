@@ -11,10 +11,11 @@ Domain Solver
 EventStream<Ev>  (mpsc channel)
     │
     ▼
-run_bridge()  ←── 20 ms tick ──→ batch writes
-    │                            to agentic_run_events
-    ├─ duration_ms injection (terminal events)
-    ├─ on_event callback (state updates, suspension)
+pipeline bridge task → worker → WorkerMessage::Event (bounded channel)
+    │
+    ▼
+Coordinator  ←── drains a burst ──→ one insert (+ one NOTIFY) per run
+    │                               into agentic_run_events
     └─ state.notify(run_id)
     │
     ▼
@@ -75,55 +76,26 @@ emit_domain!(events, AnalyticsEvent::IntentClarified { ... });
 
 Sender clones are cheap; fan-out workers each get their own clone.
 
-### Bridge (run_bridge)
+### Persistence path (coordinator event bursts)
 
-The bridge is the single consumer of `EventStream`. It drains the channel, batches writes to `agentic_run_events`, and notifies SSE subscribers.
-
-**Signature** ([runtime/src/bridge.rs:33](runtime/src/bridge.rs#L33)):
-```rust
-pub async fn run_bridge<Ev: DomainEvents>(
-    db: &DatabaseConnection,
-    state: &RuntimeState,
-    run_id: &str,
-    mut event_rx: mpsc::Receiver<Event<Ev>>,
-    pipeline_start: Instant,
-    on_event: Option<OnEventFn<Ev>>,
-    attempt: i32,
-)
-```
+The pipeline's bridge task (`agentic-pipeline`, `spawn_bridge_tasks`) serializes each `Event<Ev>` and the worker forwards it to the coordinator as a `WorkerMessage::Event` over the transport's bounded channel. The coordinator writes every event a worker sends ([runtime/src/orchestrator/coordinator/event_burst.rs](runtime/src/orchestrator/coordinator/event_burst.rs)).
 
 **Loop behavior**:
 
 ```
-buffer = []
-tick   = every 20 ms
-loop:
-  select:
-    ev = event_rx.recv() → 
-        (event_type, payload) = ev.serialize()
-        if event_type is terminal ("done", "error"):
-          payload.duration_ms = now - pipeline_start
-        buffer.push((event_type, payload, attempt))
-        on_event?(ev, &mut run_state)   ← e.g. flag suspension
-        if event_type is terminal or suspension:
-          flush_now()   ← don't wait for tick
-    tick:
-        if buffer: flush_now()
-    channel closed:
-        flush_remaining(); return
-
-flush_now():
-  crud::batch_insert_events(db, run_id, buffer)   ← ON CONFLICT DO NOTHING
-  state.notify(run_id)   ← wake all SSE subscribers
-  buffer.clear()
+on a WorkerMessage::Event:
+  stage it: seq = run's next_seq; a child's event also stages a
+            delegation_event row for each ancestor run
+  drain: try_recv() up to 256 events in all, never waiting for more
+         a non-event message ends the drain and is held as the loop's
+         next message (so it is handled after the events before it)
+  write: one multi-row INSERT per run (ON CONFLICT DO NOTHING), each with
+         one pg_notify(run_id) in the same statement; a refused batch is
+         written again a row at a time
+  state.notify(run_id) once per run
 ```
 
-**Why batch**: Per-token LLM events at 30–100 Hz would hammer Postgres. Batching drops DB load by ~20× while keeping UI latency under the human-perceptual threshold.
-
-**`on_event` callback**: Optional hook for domain-specific state updates. Used to:
-- Detect `AwaitingHumanInput` → set `task_status = "awaiting_input"`
-- Detect `Done` → write answer, clear active state
-- Update domain extension tables on key events
+**Why batch**: per-token LLM events at 30–100 Hz written one awaited insert each meant thousands of serial round trips per run, and a slow write backed the bounded worker channel up into the model's stream reader. A burst is whatever queued behind one write, so there is no timer and no added latency.
 
 ### Persistence (agentic_run_events)
 
@@ -140,13 +112,13 @@ agentic_run_events (
 )
 ```
 
-- **`seq`** is monotonic per run. `batch_insert_events()` allocates `next_seq .. next_seq + batch.len()` atomically.
+- **`seq`** is monotonic per run, assigned by the coordinator as each event arrives; a burst's rows for a run are contiguous and land in one statement.
 - **`ON CONFLICT DO NOTHING`** on `(run_id, seq)` makes inserts idempotent — safe to retry on crash recovery.
-- **`attempt`** is set by the bridge; does NOT increment on transparent crash recovery (see COORDINATOR.md § Recovery Safety).
+- **`attempt`** is set by the coordinator; does NOT increment on transparent crash recovery (see COORDINATOR.md § Recovery Safety).
 
 ### RuntimeState.notifiers
 
-In-memory `DashMap<run_id, Arc<Notify>>`. SSE handlers await on the `Notify`; the bridge wakes all waiters on flush.
+In-memory `DashMap<run_id, Arc<Notify>>`. SSE handlers await on the `Notify`; the coordinator wakes all waiters after each write.
 
 ```rust
 state.notify(run_id):
@@ -213,7 +185,7 @@ HTTP handler (`GET /runs/:id/events`):
    ├─ Live loop:
    │     last_seq = max seq from catch-up
    │     loop:
-   │       notifier.notified().await        ← bridge woke us
+   │       notifier.notified().await        ← coordinator woke us
    │       rows = SELECT … WHERE seq > last_seq
    │       for row in rows:
    │         blocks = processor.process_row(row)
@@ -292,13 +264,13 @@ Blocks are framework-agnostic JSON; the React client renders them via type-drive
 
 ## Key Design Decisions
 
-1. **Events are the contract between layers.** Solvers emit; bridge persists; SSE replays. No shared mutable state between the domain logic and the delivery pipeline.
+1. **Events are the contract between layers.** Solvers emit; the coordinator persists; SSE replays. No shared mutable state between the domain logic and the delivery pipeline.
 
-2. **Batched writes over per-event flush.** 20 ms tick keeps LLM-token storms from saturating Postgres. Terminal and suspension events flush immediately to preserve latency on critical transitions.
+2. **Batched writes over per-event flush.** The coordinator writes whatever queued behind its last write as one insert per run, so LLM-token storms cost a few round trips, not one each. No timer: an event is never held back waiting for company, and a non-event message (an outcome, the terminal transition) waits for the events before it.
 
 3. **DB is the event queue.** SSE subscribers read from `agentic_run_events`, not from in-process channels. Scales to N subscribers without fan-out overhead and supports Last-Event-ID catch-up for free.
 
-4. **Notify, don't push.** A single `Arc<Notify>` per run wakes all subscribers. They each do their own catch-up query. Decouples bridge throughput from subscriber count.
+4. **Notify, don't push.** A single `Arc<Notify>` per run wakes all subscribers. They each do their own catch-up query. Decouples write throughput from subscriber count.
 
 5. **Core vs Domain events split.** `CoreEvent` is framework; `DomainEvents` is per-domain. Runtime never imports domain types — domains register processors at startup via `EventRegistry`.
 

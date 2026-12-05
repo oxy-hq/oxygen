@@ -154,7 +154,7 @@ async fn left(db: &DatabaseConnection, run_id: &str) -> Left {
 /// A connection LISTENing on the run-event channel, and the run ids its
 /// notifications carry. `LISTEN` has returned before this does, so nothing
 /// committed after it can be missed.
-async fn listen(url: &str) -> mpsc::UnboundedReceiver<String> {
+pub(super) async fn listen(url: &str) -> mpsc::UnboundedReceiver<String> {
     let (client, mut connection) = tokio_postgres::connect(url, tokio_postgres::NoTls)
         .await
         .expect("listener connects");

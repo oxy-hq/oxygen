@@ -1,7 +1,6 @@
 //! Main select-loop and suspend-timeout enforcement.
 
 use agentic_core::run_ledger::Transition;
-use agentic_core::transport::WorkerMessage;
 
 use agentic_core::run_ledger::RunStatus;
 
@@ -89,7 +88,7 @@ impl Coordinator {
                     event_type,
                     payload,
                 } => {
-                    self.handle_event(&task_id, &event_type, payload).await;
+                    self.handle_event_burst(task_id, event_type, payload).await;
                 }
                 LoopAction::TaskDeferred {
                     task_id,
@@ -126,21 +125,7 @@ impl Coordinator {
 
         // Drain remaining events from the transport so late-arriving events
         // (e.g. the `done` CoreEvent) get persisted before we exit.
-        loop {
-            match tokio::time::timeout(self.drain_timeout, self.transport.recv()).await {
-                Ok(Some(WorkerMessage::Event {
-                    task_id,
-                    event_type,
-                    payload,
-                })) => {
-                    self.handle_event(&task_id, &event_type, payload).await;
-                }
-                Ok(Some(WorkerMessage::Outcome { .. })) => {
-                    // Ignore late outcomes — we're shutting down.
-                }
-                _ => break, // Timeout or channel closed.
-            }
-        }
+        self.drain_late_events().await;
 
         // Notify SSE subscribers one final time so they can read
         // any events that were just flushed.
@@ -214,6 +199,12 @@ impl Coordinator {
     /// Block on the transport, optionally racing with one suspended task's
     /// answer channel for responsiveness.
     pub(super) async fn recv_next_action(&mut self) -> LoopAction {
+        // What the last event burst drained comes first: it left the
+        // transport ahead of anything still in it.
+        if let Some(msg) = self.held.take() {
+            return LoopAction::from_message(Some(msg));
+        }
+
         // Compute the soonest delegation timeout deadline so we can wake up for it.
         // Only delegating tasks time out — awaiting_input tasks never time out.
         let soonest_deadline = self
@@ -237,31 +228,7 @@ impl Coordinator {
 
         let Some((task_id, run_id)) = suspended else {
             // No suspended tasks — just wait on transport.
-            return match self.transport.recv().await {
-                Some(WorkerMessage::Event {
-                    task_id,
-                    event_type,
-                    payload,
-                }) => LoopAction::WorkerEvent {
-                    task_id,
-                    event_type,
-                    payload,
-                },
-                Some(WorkerMessage::Outcome {
-                    task_id, outcome, ..
-                }) => LoopAction::WorkerOutcome { task_id, outcome },
-                Some(WorkerMessage::Defer {
-                    task_id,
-                    delay_secs,
-                    reason,
-                    ..
-                }) => LoopAction::TaskDeferred {
-                    task_id,
-                    delay_secs,
-                    reason,
-                },
-                None => LoopAction::TransportClosed,
-            };
+            return LoopAction::from_message(self.transport.recv().await);
         };
 
         // Compute a sleep future that expires at the soonest suspend deadline.
@@ -282,17 +249,7 @@ impl Coordinator {
                 _ = &mut timeout_sleep => {
                     LoopAction::SuspendTimeout
                 }
-                msg = self.transport.recv() => {
-                    match msg {
-                        Some(WorkerMessage::Event { task_id, event_type, payload }) =>
-                            LoopAction::WorkerEvent { task_id, event_type, payload },
-                        Some(WorkerMessage::Outcome { task_id, outcome, .. }) =>
-                            LoopAction::WorkerOutcome { task_id, outcome },
-                        Some(WorkerMessage::Defer { task_id, delay_secs, reason, .. }) =>
-                            LoopAction::TaskDeferred { task_id, delay_secs, reason },
-                        None => LoopAction::TransportClosed,
-                    }
-                }
+                msg = self.transport.recv() => LoopAction::from_message(msg),
             };
         };
 
@@ -314,17 +271,7 @@ impl Coordinator {
                         return tokio::select! {
                             biased;
                             _ = &mut timeout_sleep => LoopAction::SuspendTimeout,
-                            msg = self.transport.recv() => {
-                                match msg {
-                                    Some(WorkerMessage::Event { task_id, event_type, payload }) =>
-                                        LoopAction::WorkerEvent { task_id, event_type, payload },
-                                    Some(WorkerMessage::Outcome { task_id, outcome, .. }) =>
-                                        LoopAction::WorkerOutcome { task_id, outcome },
-                                    Some(WorkerMessage::Defer { task_id, delay_secs, reason, .. }) =>
-                                        LoopAction::TaskDeferred { task_id, delay_secs, reason },
-                                    None => LoopAction::TransportClosed,
-                                }
-                            }
+                            msg = self.transport.recv() => LoopAction::from_message(msg),
                         };
                     }
                 }
@@ -337,15 +284,7 @@ impl Coordinator {
             msg = self.transport.recv() => {
                 // Put the answer channel back before processing.
                 self.answer_rxs.insert(run_id, answer_rx);
-                return match msg {
-                    Some(WorkerMessage::Event { task_id, event_type, payload }) =>
-                        LoopAction::WorkerEvent { task_id, event_type, payload },
-                    Some(WorkerMessage::Outcome { task_id, outcome, .. }) =>
-                        LoopAction::WorkerOutcome { task_id, outcome },
-                    Some(WorkerMessage::Defer { task_id, delay_secs, reason, .. }) =>
-                        LoopAction::TaskDeferred { task_id, delay_secs, reason },
-                    None => LoopAction::TransportClosed,
-                };
+                return LoopAction::from_message(msg);
             }
         };
 

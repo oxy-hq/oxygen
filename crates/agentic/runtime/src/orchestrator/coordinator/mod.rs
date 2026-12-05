@@ -12,7 +12,8 @@
 //! Implementation is split across sibling modules by concern:
 //! - [`recovery`]: rebuilding the task tree from persisted state on restart.
 //! - [`run_loop`]: the main select-loop and suspend-timeout enforcement.
-//! - [`outcomes`]: handlers for `WorkerMessage::Event` and `TaskOutcome` variants.
+//! - [`event_burst`]: worker events, written a burst at a time, one insert per run.
+//! - [`outcomes`]: handlers for `TaskOutcome` variants.
 //! - [`fanout`]: per-parent child-result accumulation and resume logic.
 //! - [`suspension`]: handlers for `Suspended` outcomes and human answers.
 //! - [`events`]: delegation event emitters and task-status persistence.
@@ -22,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_core::delegation::{FanoutFailurePolicy, TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_core::transport::CoordinatorTransport;
+use agentic_core::transport::{CoordinatorTransport, WorkerMessage};
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 
@@ -30,6 +31,7 @@ pub use run_record::CoordinatorPorts;
 
 mod child_end;
 mod child_guard;
+mod event_burst;
 pub mod events;
 pub mod fanout;
 pub mod outcomes;
@@ -155,6 +157,9 @@ pub struct Coordinator {
     pub(super) unrecorded_suspensions: std::collections::HashSet<String>,
     /// The root, once the loop stopped because it is parked on a person.
     pub(super) parked_root: Option<String>,
+    /// A message the last event burst took off the transport and did not
+    /// handle: the loop's next message, ahead of the transport.
+    pub(super) held: Option<WorkerMessage>,
 }
 
 impl Coordinator {
@@ -178,6 +183,7 @@ impl Coordinator {
             ends_at_root_human_input: false,
             unrecorded_suspensions: Default::default(),
             parked_root: None,
+            held: None,
         }
     }
 
@@ -348,6 +354,38 @@ pub(super) enum LoopAction {
     TransportClosed,
     /// A suspend timeout expired — loop back to check_suspend_timeouts.
     SuspendTimeout,
+}
+
+impl LoopAction {
+    /// What the loop does with a message from the transport; `None` is the
+    /// transport closing.
+    pub(super) fn from_message(msg: Option<WorkerMessage>) -> Self {
+        match msg {
+            Some(WorkerMessage::Event {
+                task_id,
+                event_type,
+                payload,
+            }) => LoopAction::WorkerEvent {
+                task_id,
+                event_type,
+                payload,
+            },
+            Some(WorkerMessage::Outcome {
+                task_id, outcome, ..
+            }) => LoopAction::WorkerOutcome { task_id, outcome },
+            Some(WorkerMessage::Defer {
+                task_id,
+                delay_secs,
+                reason,
+                ..
+            }) => LoopAction::TaskDeferred {
+                task_id,
+                delay_secs,
+                reason,
+            },
+            None => LoopAction::TransportClosed,
+        }
+    }
 }
 
 // The stored `source_type` strings and the spec-to-source-type mapping are
