@@ -142,7 +142,7 @@ fn declared_capabilities(
 }
 
 /// The events the build declares, read only for a function that publishes.
-/// Checked when the build was published (`app_events::declared_events`), so a
+/// Checked when the build was published (`event_store::declared_events`), so a
 /// catalogue that does not parse here declares nothing.
 #[cfg(feature = "custom-app-functions")]
 fn event_catalog_for(

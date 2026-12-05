@@ -12,8 +12,8 @@ use uuid::Uuid;
 
 use super::RelayedEvent;
 use super::vouch::Vouched;
-use crate::app_events::envelope::{event_dataschema, event_source};
-use crate::app_events::schema::live_revision;
+use oxy_custom_apps::event_store::envelope::{event_dataschema, event_source};
+use oxy_custom_apps::event_store::schema::live_revision;
 use oxy_custom_apps::events::provenance::{self, Invoker, Provenance, UNVERIFIED_PROVENANCE};
 
 /// What the platform holds for one event name of one app.

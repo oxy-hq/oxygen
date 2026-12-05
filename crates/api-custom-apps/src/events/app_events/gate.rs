@@ -32,8 +32,8 @@ use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::schema;
-use super::subscriptions::{self, Listener};
+use oxy_custom_apps::event_store::schema;
+use oxy_custom_apps::event_store::subscriptions::{self, Listener};
 
 /// The audit action of a ship that broke listeners on purpose.
 pub const BROKE_LISTENERS: &str = "app.event_listeners_broken";

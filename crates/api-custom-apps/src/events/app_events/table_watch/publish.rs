@@ -32,11 +32,11 @@ use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::super::envelope::TABLE_DATASCHEMA;
 use super::super::relay::{
     CURSOR_MOVED, CursorMove, RelayStats, RelayedEvent, fan_out_with_cursor,
 };
 use super::super::stores::shared_store_of;
+use oxy_custom_apps::event_store::envelope::TABLE_DATASCHEMA;
 
 /// Why a change was not published.
 #[derive(Debug, thiserror::Error)]

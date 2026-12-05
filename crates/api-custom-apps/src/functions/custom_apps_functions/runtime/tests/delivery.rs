@@ -90,7 +90,7 @@ async fn a_plain_error_is_unchanged() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ctx_delivery_is_the_attempt_the_host_hands_in() {
     let ctx = InvocationCtx {
-        delivery: Some(crate::app_events::deliveries::DeliveryInfo {
+        delivery: Some(oxy_custom_apps::event_store::deliveries::DeliveryInfo {
             attempt: 2,
             max_attempts: 5,
             listener: "billing/on-upload".into(),
@@ -127,7 +127,7 @@ async fn ctx_delivery_is_absent_off_an_event_run() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ctx_delivery_is_frozen() {
     let ctx = InvocationCtx {
-        delivery: Some(crate::app_events::deliveries::DeliveryInfo {
+        delivery: Some(oxy_custom_apps::event_store::deliveries::DeliveryInfo {
             attempt: 1,
             max_attempts: 5,
             listener: "billing/on-upload".into(),

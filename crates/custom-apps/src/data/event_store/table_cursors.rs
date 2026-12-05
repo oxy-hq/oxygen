@@ -14,9 +14,9 @@
 //! tracker that raced the first finds the cursor moved, fails, and its
 //! transaction (the duplicate event with it) is rolled back.
 
+use crate::events::table::TableRef;
 use chrono::{DateTime, Utc};
 use entity::app_event_table_cursors as cursors;
-use oxy_custom_apps::events::table::TableRef;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder, Statement,

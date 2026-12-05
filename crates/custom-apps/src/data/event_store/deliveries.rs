@@ -4,7 +4,7 @@
 //! The relay queues one `app_function` task per pending delivery (trigger
 //! `event`, the delivery's id on the task). The executor that runs it:
 //!
-//! 1. [`begin`]s the delivery: anything but `pending` is skipped, an attempt an
+//! 1. `begin`s the delivery: anything but `pending` is skipped, an attempt an
 //!    earlier run left open is closed as `crash`, and attempt n + 1 is opened.
 //!    The event the listener receives is rebuilt from the delivery's own
 //!    records ([`super::envelope`]), never taken from the task's copy;
@@ -17,8 +17,8 @@
 //! attempt whatever the delivery's status, but changes the delivery only while
 //! it is still `pending`: a late finish (a worker the queue gave up on) never
 //! revives a dead delivery or acks it, and the retention sweep, which kills a
-//! pending delivery whose task died (`retention`, step 1), never finds one this
-//! module already settled. `attempts` counts [`begin`]s, and nothing else
+//! pending delivery whose task died (the surface's `retention`, step 1), never finds one this
+//! module already settled. `attempts` counts `begin`s, and nothing else
 //! writes it.
 //!
 //! **The last attempt is the last.** `ctx.delivery.maxAttempts` is the count
@@ -26,21 +26,21 @@
 //! made before a redelivery, which restarts the budget
 //! (`app_event_delivery_budgets`), so a handler can treat
 //! its last attempt differently. The executor kills the delivery when that
-//! attempt fails ([`DeliveryInfo::is_last`]), and [`begin`] answers
+//! attempt fails ([`DeliveryInfo::is_last`]), and `begin` answers
 //! [`DeliveryStart::Dead`] rather than open one past it (the pod died during
 //! the last). The queue may still hold a retry, since a claim the reaper took
 //! back is not one it counts; that run finds the delivery dead and skips it.
 //!
 //! **A reclaimed run's late finish records nothing.** The queue reclaims a
 //! task whose worker stopped heartbeating, and that worker may still be
-//! running. The next run's [`begin`] closes the old attempt as `crash` and
+//! running. The next run's `begin` closes the old attempt as `crash` and
 //! opens its own, so each `finish_*` is fenced on its attempt's number: one
 //! whose attempt is already closed changes neither the newer attempt nor the
 //! delivery, which are the newer run's. `finish` locks the delivery row before
-//! touching an attempt, in [`begin`]'s order, so the two never deadlock.
+//! touching an attempt, in `begin`'s order, so the two never deadlock.
 //!
 //! **The trade-off on a last attempt.** If the reclaimed attempt was the last,
-//! the next [`begin`] answers [`DeliveryStart::Dead`] and the delivery dies,
+//! the next `begin` answers [`DeliveryStart::Dead`] and the delivery dies,
 //! even if the old run then succeeds: its [`finish_ok`] finds its attempt
 //! closed and cannot ack. The handler's work may have happened while the
 //! record says `dead`; redelivering it is at-least-once, which handlers
@@ -48,8 +48,8 @@
 //!
 //! **The body is read from the org's store, with the lock released.** The
 //! platform keeps an event's metadata only; its body stays in the org's OLTP
-//! outbox log. [`begin`] decides and opens the attempt in one locked
-//! transaction, commits, and only then reads the body ([`load_event_data`]),
+//! outbox log. `begin` decides and opens the attempt in one locked
+//! transaction, commits, and only then reads the body (the surface's `load_event_data`),
 //! so the connection to the org's store, which may be cold, never holds the
 //! delivery's row or any platform transaction. A body that is gone
 //! ([`BODY_GONE`]) or can never be read (it cannot be decoded, or its
@@ -61,13 +61,13 @@
 //! caught; a redeliver recovers them.
 //!
 //! **No error text holds the body.** Every error an attempt or a delivery
-//! stores is capped ([`cap_error`](oxy_custom_apps::events::cap_error)), and the body read's own errors
+//! stores is capped ([`cap_error`](crate::events::cap_error)), and the body read's own errors
 //! name the event, never its content.
 
+use crate::events::OxyEvent;
 use agentic_core::delegation::TaskPolicy;
 use chrono::Utc;
 use entity::{app_event_deliveries as deliveries, app_event_delivery_attempts as attempts};
-use oxy_custom_apps::events::OxyEvent;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
@@ -79,8 +79,8 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::envelope::{BodyError, Records, load_event_data};
-use oxy_custom_apps::events::cap_error;
+use super::envelope::{BodyError, Records};
+use crate::events::cap_error;
 
 mod finish;
 pub use finish::{finish_dead, finish_err, finish_ok};
@@ -145,7 +145,7 @@ impl DeliveryInfo {
     }
 }
 
-/// What [`begin`] found.
+/// What `begin` found.
 // One per attempt, matched at once and never stored: boxing the envelope
 // would buy nothing.
 #[allow(clippy::large_enum_variant)]
@@ -157,7 +157,7 @@ pub enum DeliveryStart {
         info: DeliveryInfo,
         /// Who a send's sending run ran as (`Records::invoker`): the delivery
         /// runs as that person, or is refused. `None`: as the system.
-        invoker: Option<oxy_custom_apps::events::provenance::Invoker>,
+        invoker: Option<crate::events::provenance::Invoker>,
     },
     /// Not pending (acked, dead, held, discarded, expired) or gone: nothing to
     /// run, and nothing to record.
@@ -173,32 +173,43 @@ pub enum DeliveryStart {
     },
     /// The attempt opened failed before the listener ran: the event's body
     /// could not be read this time (the org's store could not be reached,
-    /// say). [`begin`] has closed the attempt as `error` with `reason`, and
+    /// say). `begin` has closed the attempt as `error` with `reason`, and
     /// killed the delivery when that was its last attempt; the caller fails
     /// the task, so the queue retries it while attempts remain.
     Retry { reason: String },
 }
 
-/// Lock the delivery, skip it unless it is pending, close an attempt an
-/// earlier run left open as `crash`, then open attempt n + 1 and count it, in
-/// one transaction; then, the lock released, read the event's body from the
-/// org's store.
-pub async fn begin(db: &DatabaseConnection, delivery_id: Uuid) -> Result<DeliveryStart, DbErr> {
+/// `begin`'s first half: lock the delivery, skip it unless it is pending,
+/// close an attempt an earlier run left open as `crash`, then open attempt
+/// n + 1 and count it, in one transaction, committed before this returns.
+/// The caller then reads the event's body from the org's store, the lock
+/// released, and hands what it read to [`settle_body`]. (`begin` itself is the
+/// surface's `app_events::delivery_body::begin`: the body read needs the org's
+/// OLTP store, which this crate does not name.)
+pub async fn open(db: &DatabaseConnection, delivery_id: Uuid) -> Result<Opened, DbErr> {
     let txn = db.begin().await?;
     let opened = open_attempt(&txn, delivery_id).await?;
     txn.commit().await?;
-    let (records, info) = match opened {
-        Opened::Attempt { records, info } => (records, info),
-        Opened::Not(start) => return Ok(start),
-    };
-    let reason = match load_event_data(db, &records.event).await {
+    Ok(opened)
+}
+
+/// `begin`'s second half: what the attempt [`open`] opened answers, given the
+/// read of its event's body (`read`).
+pub async fn settle_body(
+    db: &DatabaseConnection,
+    delivery_id: Uuid,
+    records: Records,
+    info: DeliveryInfo,
+    read: Result<Option<Value>, BodyError>,
+) -> DeliveryStart {
+    let reason = match read {
         Ok(Some(data)) => {
             let invoker = records.invoker();
-            return Ok(DeliveryStart::Run {
+            return DeliveryStart::Run {
                 envelope: records.envelope(data),
                 info,
                 invoker,
-            });
+            };
         }
         Ok(None) => BODY_GONE.to_string(),
         Err(BodyError::Permanent(reason)) => reason,
@@ -218,27 +229,27 @@ pub async fn begin(db: &DatabaseConnection, delivery_id: Uuid) -> Result<Deliver
             if let Err(close) = closed {
                 tracing::warn!(%delivery_id, error = %close, "app events: an attempt was left open");
             }
-            return Ok(DeliveryStart::Retry { reason });
+            return DeliveryStart::Retry { reason };
         }
     };
-    Ok(DeliveryStart::Dead {
+    DeliveryStart::Dead {
         reason,
         attempt: Some(info.attempt),
-    })
+    }
 }
 
-/// What [`open_attempt`] did.
-enum Opened {
+/// What [`open`] did.
+pub enum Opened {
     /// Attempt `info.attempt` is open, and `records` build its envelope.
     Attempt {
         records: Records,
         info: DeliveryInfo,
     },
-    /// No attempt was opened: [`begin`]'s answer as it is.
+    /// No attempt was opened: `begin`'s answer as it is.
     Not(DeliveryStart),
 }
 
-/// [`begin`]'s locked part, in `txn`.
+/// `begin`'s locked part, in `txn`.
 async fn open_attempt(txn: &DatabaseTransaction, delivery_id: Uuid) -> Result<Opened, DbErr> {
     let Some(delivery) = lock(txn, delivery_id).await? else {
         return Ok(skip(format!("delivery {delivery_id} no longer exists")));

@@ -40,9 +40,9 @@ use sea_orm::EntityTrait;
 use uuid::Uuid;
 
 use super::JobArgs;
-use crate::app_events::deliveries::SENDER_REFUSED;
 use crate::custom_apps_functions::host::app_call_access::may_call_as_checked;
 use crate::custom_apps_functions::host::apps_op::Person;
+use oxy_custom_apps::event_store::deliveries::SENDER_REFUSED;
 use oxy_custom_apps::events::provenance::Invoker;
 
 /// Why a send's delivery does not run as its sender.

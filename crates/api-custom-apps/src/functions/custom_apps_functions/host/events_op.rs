@@ -227,9 +227,9 @@ impl ProjectFunctionHost {
         if holds_nul(&data) {
             return Err(PAYLOAD_HOLDS_NUL.to_string());
         }
-        crate::app_events::schema::validate(&declared.schema, &data)
+        oxy_custom_apps::event_store::schema::validate(&declared.schema, &data)
             .map_err(|errors| format!("EventSchemaMismatch: {}", errors.join("; ")))?;
-        let revision = crate::app_events::schema::recorded_revision(
+        let revision = oxy_custom_apps::event_store::schema::recorded_revision(
             &self.db,
             self.app_id,
             name,
@@ -440,7 +440,7 @@ impl ProjectFunctionHost {
     /// production's, the staging branch, or a sandbox's own branch.
     async fn nudge_relay(&self) {
         let environment = self.policy.environment().name();
-        if !crate::app_events::stores::is_relayed(&environment) {
+        if !oxy_custom_apps::event_store::is_relayed(&environment) {
             return;
         }
         if let Err(e) =

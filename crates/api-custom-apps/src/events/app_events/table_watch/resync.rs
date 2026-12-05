@@ -16,9 +16,9 @@ use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde::Serialize;
 
 use super::breaker;
-use super::cursors::{self, force_place};
 use super::publish::{PublishError, publish_backfill};
 use super::reader::{ReadError, reader};
+use oxy_custom_apps::event_store::table_cursors::{self as cursors, force_place};
 
 /// One table a resync moved.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

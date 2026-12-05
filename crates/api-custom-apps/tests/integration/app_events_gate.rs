@@ -9,7 +9,6 @@
 
 use entity::{app_builds, apps, audit_events};
 use oxy_api_custom_apps::app_events::gate::{BROKE_LISTENERS, GateReport, GateScope, check};
-use oxy_api_custom_apps::app_events::subscriptions::listeners;
 use oxy_api_custom_apps::custom_apps_promote::PromoteError;
 use oxy_api_custom_apps::custom_apps_promote::act;
 use oxy_api_custom_apps::custom_apps_promote::resolve::{PromoteRequest, RollbackRequest};
@@ -17,6 +16,7 @@ use oxy_api_custom_apps::custom_apps_publish::{
     OrgRef, PublishError, PublishInput, PublishOptions, PublishResult, PublishTarget, publish_with,
 };
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
+use oxy_custom_apps::event_store::subscriptions::listeners;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::{Value, json};
 use uuid::Uuid;

@@ -45,7 +45,7 @@ export function embedEventSchemas(appDir: string, manifest: OxyAppManifest): Oxy
 }
 
 /**
- * The server's cap on an event's schema (`app_events::declared_events`): the
+ * The server's cap on an event's schema (`event_store::declared_events`): the
  * 16 KiB a function's schema may be, serialized, whether the schema was
  * written inline or read from its file.
  */

@@ -331,9 +331,13 @@ async fn record(
     )
     .await?;
     // One revision per declared event, in every environment.
-    crate::app_events::record_revisions(ctx.db, ctx.app_id, ctx.inflated.manifest_json.as_ref())
-        .await
-        .map_err(|e| PublishError::Db(e.to_string()))?;
+    oxy_custom_apps::event_store::record_revisions(
+        ctx.db,
+        ctx.app_id,
+        ctx.inflated.manifest_json.as_ref(),
+    )
+    .await
+    .map_err(|e| PublishError::Db(e.to_string()))?;
     Ok(build_pk)
 }
 
@@ -449,7 +453,7 @@ async fn point(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<Vec<String>, Publ
 }
 
 /// Production's event subscriptions, from the build the promoting publish
-/// made live (`app_events::subscriptions`). A warning, never a failure.
+/// made live (`event_store::subscriptions`). A warning, never a failure.
 async fn production_subscriptions(
     (db, steps): (&DatabaseConnection, &PublishSteps),
     app_id: Uuid,

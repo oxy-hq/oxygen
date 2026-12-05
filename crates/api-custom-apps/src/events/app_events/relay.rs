@@ -144,10 +144,9 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::stores::is_relayed;
-use super::subscriptions::{Listener, listeners};
-use super::table_watch;
 use crate::custom_apps_functions::function_task_policy;
+use oxy_custom_apps::event_store::is_relayed;
+use oxy_custom_apps::event_store::subscriptions::{Listener, listeners};
 use oxy_custom_apps::events::marks;
 use oxy_custom_apps::events::table::is_table_event_type;
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
@@ -542,7 +541,7 @@ pub(crate) async fn fan_out(
 }
 
 /// A table cursor's move, made in the transaction that stores the event
-/// ([`super::table_watch::cursors::advance_in`]).
+/// ([`oxy_custom_apps::event_store::table_cursors::advance_in`]).
 pub(crate) struct CursorMove {
     pub id: Uuid,
     pub from: Option<i64>,
@@ -661,7 +660,13 @@ async fn store_and_fan_out(
         }
     }
     if let Some(cursor) = cursor
-        && !table_watch::cursors::advance_in(&txn, cursor.id, cursor.from, cursor.to).await?
+        && !oxy_custom_apps::event_store::table_cursors::advance_in(
+            &txn,
+            cursor.id,
+            cursor.from,
+            cursor.to,
+        )
+        .await?
     {
         // Dropping the transaction rolls the event and its deliveries back.
         return Err(DbErr::Custom(CURSOR_MOVED.to_string()));

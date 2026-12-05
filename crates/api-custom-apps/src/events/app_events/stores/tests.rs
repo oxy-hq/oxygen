@@ -70,13 +70,3 @@ fn production_and_staging_have_one_shared_store() {
         OutboxTarget::Branch("staging".into())
     );
 }
-
-#[test]
-fn only_an_environment_is_relayed() {
-    for environment in ["production", "staging", "dev-a1b2c3"] {
-        assert!(is_relayed(environment), "{environment}");
-    }
-    for nothing in ["Production", "dev-", "dev-UPPER", "", "nowhere"] {
-        assert!(!is_relayed(nothing), "{nothing:?}");
-    }
-}

@@ -37,7 +37,7 @@ use sea_orm::DbErr;
 use uuid::Uuid;
 
 use super::{FunctionRun, JobArgs, run_function};
-use crate::app_events::deliveries::{self, AttemptOutcome, DeliveryInfo, DeliveryStart};
+use oxy_custom_apps::event_store::deliveries::{self, AttemptOutcome, DeliveryInfo, DeliveryStart};
 use oxy_custom_apps::events::cap_error;
 
 /// One attempt of the delivery `delivery_id`, as the module docs describe:
@@ -140,11 +140,11 @@ impl Delivery<'_> {
         )))
     }
 
-    /// [`deliveries::begin`]: the event and the attempt to run, or the task's
+    /// [`delivery_body::begin`](crate::app_events::delivery_body::begin): the event and the attempt to run, or the task's
     /// answer when there is nothing to run. A body that could not be read
     /// this time fails the task (`begin` closed the attempt).
     async fn start(&self) -> Result<(OxyEvent, DeliveryInfo, Option<Invoker>), TaskOutcome> {
-        match deliveries::begin(&self.job.db, self.id).await {
+        match crate::app_events::delivery_body::begin(&self.job.db, self.id).await {
             Ok(DeliveryStart::Run {
                 envelope,
                 info,

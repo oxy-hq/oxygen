@@ -37,8 +37,8 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use super::envelope::event_source;
 use super::stores::Stores;
+use oxy_custom_apps::event_store::envelope::event_source;
 
 pub const SCHEMA: &str = "oxy_event_log";
 pub const TABLE: &str = "oxy_event_log.events";

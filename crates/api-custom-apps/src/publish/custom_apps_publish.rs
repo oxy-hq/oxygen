@@ -1452,11 +1452,11 @@ async fn check_decisions(
     }
 }
 
-/// The manifest's `events` block, checked (`app_events::declared_events`): a
+/// The manifest's `events` block, checked (`event_store::declared_events`): a
 /// malformed declaration or an invalid schema refuses the publish as a 422
 /// naming the event.
 fn check_events(manifest: Option<&serde_json::Value>) -> Result<(), PublishError> {
-    crate::app_events::declared_events(manifest)
+    oxy_custom_apps::event_store::declared_events(manifest)
         .map(|_| ())
         .map_err(|message| {
             PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(

@@ -263,11 +263,14 @@ async fn tear_down(
     let schedules = retire_environment(db, task.workspace_id, task.app_id, environment)
         .await
         .map_err(|e| not_torn_down(task, "schedules", e))?;
-    let subscriptions =
-        crate::app_events::subscriptions::retire_environment(db, task.app_id, environment)
-            .await
-            .map_err(|e| not_torn_down(task, "event subscriptions", e))?;
-    let events = crate::app_events::retention::retire_environment_events(
+    let subscriptions = oxy_custom_apps::event_store::subscriptions::retire_environment(
+        db,
+        task.app_id,
+        environment,
+    )
+    .await
+    .map_err(|e| not_torn_down(task, "event subscriptions", e))?;
+    let events = oxy_custom_apps::event_store::retire::retire_environment_events(
         db,
         task.app_id,
         &environment.name(),

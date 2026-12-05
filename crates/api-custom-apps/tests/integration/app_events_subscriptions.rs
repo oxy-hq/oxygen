@@ -10,8 +10,8 @@
 use agentic_core::delegation::TaskOutcome;
 use chrono::Utc;
 use entity::{app_event_subscriptions as subs, organizations};
-use oxy_api_custom_apps::app_events::subscriptions::listeners;
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_custom_apps::event_store::subscriptions::listeners;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -251,7 +251,7 @@ async fn listeners_filters_by_org_environment_and_type() {
 #[tokio::test]
 async fn concurrent_reconciles_end_with_the_live_builds_rows() {
     use entity::app_builds;
-    use oxy_api_custom_apps::app_events::subscriptions::{
+    use oxy_custom_apps::event_store::subscriptions::{
         reconcile_environment, reconcile_production,
     };
     use oxy_surface_core::custom_app_environment::AppEnvironment;

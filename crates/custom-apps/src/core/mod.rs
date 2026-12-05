@@ -57,6 +57,8 @@ pub mod read_only_sql;
 pub mod resolve;
 pub mod sandbox_activity;
 pub mod sandbox_instance;
+/// The advisory-lock key of one sandbox's background work.
+pub mod sandbox_lock;
 pub mod sandbox_own;
 pub mod sandbox_reach;
 pub mod sandbox_retention;

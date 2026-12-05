@@ -14,7 +14,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::reply::ApiError;
-use crate::app_events::schema::live_revision;
+use oxy_custom_apps::event_store::schema::live_revision;
 use oxy_custom_apps::events::table::is_table_event_type;
 
 #[derive(Debug, Serialize)]

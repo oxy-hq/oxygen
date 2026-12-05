@@ -27,10 +27,10 @@ use sqlparser::ast::{
 };
 use sqlparser::dialect::DuckDbDialect;
 
-use super::cursors::of_environment;
 use crate::app_events::gate::{GateReport, GateScope};
-use crate::app_events::subscriptions::listeners;
 use crate::custom_apps_migrations::{declared_in_build, pending_in_production};
+use oxy_custom_apps::event_store::subscriptions::listeners;
+use oxy_custom_apps::event_store::table_cursors::of_environment;
 
 const PRODUCTION: &str = "production";
 
@@ -209,7 +209,7 @@ pub async fn check(
     let watched: Vec<_> = cursors
         .iter()
         .filter(|c| c.workspace_id == app.project_id)
-        .filter_map(|c| Some((c, super::cursors::table_of(c)?)))
+        .filter_map(|c| Some((c, oxy_custom_apps::event_store::table_cursors::table_of(c)?)))
         .filter(|(_, t)| t.schema.eq_ignore_ascii_case(&app_schema))
         .collect();
     if watched.is_empty() {

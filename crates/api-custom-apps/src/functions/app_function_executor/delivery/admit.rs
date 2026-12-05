@@ -5,9 +5,9 @@ use oxy_custom_apps::calls::SendTarget;
 use oxy_custom_apps::events::OxyEvent;
 
 use super::event_name;
-use crate::app_events::subscriptions;
 use crate::app_function_executor::JobArgs;
 use crate::custom_apps_functions::queued_admission::QueuedTrigger;
+use oxy_custom_apps::event_store::subscriptions;
 
 /// Whether the listener runs: [`admit`]'s answer.
 pub(super) enum Admitted {

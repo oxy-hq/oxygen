@@ -9,7 +9,8 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use super::{BATCH, RelayStats, enqueue_relay, marks, relay_rows};
-use crate::app_events::stores::{is_relayed, relayed_stores};
+use crate::app_events::stores::relayed_stores;
+use oxy_custom_apps::event_store::is_relayed;
 
 /// Relay one batch from each store of `org_id`'s `environment` outbox
 /// ([`relayed_stores`]: one for production and staging; for a sandbox, the

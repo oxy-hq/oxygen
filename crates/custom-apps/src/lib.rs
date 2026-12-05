@@ -77,6 +77,7 @@
 // are children of `planes`, re-exported here as `oxy_custom_apps::{storage, outbox}`.
 pub mod bundles;
 pub mod core;
+pub mod data;
 pub mod planes;
 pub mod usage;
 
@@ -94,6 +95,7 @@ pub use self::core::{
     secret_audit, secret_declared, secret_grants, secret_scope, shared_env, source, staging_build,
     staging_held, staging_pin, sync, thread_source, usage_probe, workspace_actions, write_record,
 };
+pub use self::data::event_store;
 pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;

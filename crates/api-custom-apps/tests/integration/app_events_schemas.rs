@@ -8,8 +8,8 @@
 use crate::publishing::publish;
 use chrono::Utc;
 use entity::{apps, organizations, workspaces};
-use oxy_api_custom_apps::app_events::schema::{live_revision, revision_for};
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
+use oxy_custom_apps::event_store::schema::{live_revision, revision_for};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
 use serde_json::{Value, json};
 use uuid::Uuid;

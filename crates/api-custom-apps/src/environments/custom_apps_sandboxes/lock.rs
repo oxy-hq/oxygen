@@ -15,22 +15,9 @@
 
 use std::time::Duration;
 
+use oxy_custom_apps::core::sandbox_lock::lock_key;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
-
-/// Tells this lock apart from every other advisory lock in the database.
-const SANDBOX_LOCK_SALT: i64 = 0x7361_6e64_626f_7865; // "sandboxe"
-
-/// The advisory-lock key of one sandbox: FNV-1a over the app's id and the
-/// sandbox's name.
-pub fn lock_key(app_id: Uuid, environment: &str) -> i64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in app_id.as_bytes().iter().chain(environment.as_bytes()) {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    (hash as i64) ^ SANDBOX_LOCK_SALT
-}
 
 /// The lock of one sandbox, held until [`release`](Self::release) or drop.
 pub struct SandboxLock {
@@ -79,22 +66,5 @@ impl SandboxLock {
     /// ends the transaction too.
     pub async fn release(self) {
         let _ = self.txn.rollback().await;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// One key per (app, sandbox): another sandbox of the app, the same name
-    /// in another app, and a name this one is a prefix of all lock apart.
-    #[test]
-    fn each_sandbox_has_a_key_of_its_own() {
-        let (app, other) = (Uuid::from_u128(7), Uuid::from_u128(8));
-        let key = lock_key(app, "dev-a1");
-        assert_eq!(key, lock_key(app, "dev-a1"), "stable");
-        for (id, name) in [(app, "dev-b2"), (other, "dev-a1"), (app, "dev-a1-b")] {
-            assert_ne!(key, lock_key(id, name), "{id} {name}");
-        }
     }
 }

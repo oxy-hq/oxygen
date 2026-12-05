@@ -21,19 +21,19 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use crate::events::catalog::{EventCatalog, function_subscribes};
+use crate::events::table::{function_table_watches, is_table_event_type};
 use chrono::Utc;
 use entity::{app_builds, app_event_schemas, app_event_subscriptions as subs, app_functions, apps};
-use oxy_custom_apps::events::catalog::{EventCatalog, function_subscribes};
-use oxy_custom_apps::events::table::{function_table_watches, is_table_event_type};
-use oxy_surface_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::table_watch;
-use crate::custom_apps_env_resolve::resolve_function_environment;
-use crate::custom_apps_sandboxes::lock::lock_key;
+use super::table_cursors;
+use crate::core::sandbox_lock::lock_key;
+use crate::env_resolve::resolve_function_environment;
 
 /// What one function of a build listens to: `(function, event types)` — the
 /// qualified `<app>/<event>` types it names and the `table:` type of each
@@ -202,7 +202,7 @@ async fn retire(db: &DatabaseConnection, app_id: Uuid, environment: &str) -> Res
         .exec(db)
         .await?;
     if let Some(app) = apps::Entity::find_by_id(app_id).one(db).await? {
-        table_watch::cursors::reconcile(db, app.org_id, environment).await?;
+        table_cursors::reconcile(db, app.org_id, environment).await?;
     }
     Ok(done.rows_affected as usize)
 }
@@ -279,7 +279,7 @@ async fn apply(
     }
     // The cursor of each table the org's subscriptions in this environment
     // watch: made for a new watch, dropped with the last subscription to it.
-    table_watch::cursors::reconcile(db, app.org_id, environment).await?;
+    table_cursors::reconcile(db, app.org_id, environment).await?;
     Ok(warnings)
 }
 

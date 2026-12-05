@@ -21,12 +21,6 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-/// Whether `environment` names one whose events are relayed: production,
-/// staging or a sandbox. A name that is no environment has no store.
-pub(crate) fn is_relayed(environment: &str) -> bool {
-    AppEnvironment::parse(environment).is_some()
-}
-
 /// The store the events `app_id` publishes in `environment` wait in, and so
 /// where their bodies are kept; for an event the platform publishes itself
 /// (no app: a table change), the store every app shares there

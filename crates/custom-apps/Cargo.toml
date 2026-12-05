@@ -49,6 +49,9 @@ duckdb = { workspace = true, optional = true }
 futures = { workspace = true }
 # The baked-in custom-app templates (`app_templates`, domain CA3).
 include_dir = { workspace = true }
+# App events: an event schema's check and a payload's validation, no remote
+# `$ref` (`event_store::schema`, custom-apps split B3a).
+jsonschema = { workspace = true }
 # The provenance MACs of app events and OLTP changes (`events::provenance`,
 # `oltp_changes::provenance`): HMAC-SHA256 under an org key, sent as hex.
 hex = { workspace = true }
@@ -66,6 +69,9 @@ serde_json = { workspace = true }
 # The secret keys a function's source writes (`shared_env::written_secret_keys`).
 regex = { workspace = true }
 sha2 = { workspace = true }
+# The transaction-scoped advisory lock a subscription reconcile takes
+# (`event_store::subscriptions`), on the pool sea-orm hands out.
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }

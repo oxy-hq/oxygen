@@ -23,7 +23,6 @@ use crate::publishing::publish;
 use chrono::Utc;
 use futures::FutureExt as _;
 use oxy_api_custom_apps::app_events::relay::{RELAY_KIND, RelayStats, relay_once};
-use oxy_api_custom_apps::app_events::schema::live_revision;
 use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy;
 use oxy_api_custom_apps::custom_apps_functions::host::{
@@ -33,6 +32,7 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::{EventCause, FunctionHo
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
+use oxy_custom_apps::event_store::schema::live_revision;
 use oxy_custom_apps::events::catalog::EventCatalog;
 use oxy_custom_apps::events::marks;
 use oxy_custom_apps::events::{event_id, jsonb_text_len, qualified_type};

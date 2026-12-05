@@ -73,7 +73,7 @@ impl ScheduleReconcile for EnvScheduleRows {
     }
 }
 
-/// The app events' subscription rows (`app_events::subscriptions`).
+/// The app events' subscription rows (`event_store::subscriptions`).
 pub struct EventSubscriptionRows;
 
 #[async_trait]
@@ -84,7 +84,7 @@ impl EventReconcile for EventSubscriptionRows {
         app: &apps::Model,
         moved_to: &app_builds::Model,
     ) -> Vec<String> {
-        crate::app_events::subscriptions::reconcile_production(db, app, moved_to).await
+        oxy_custom_apps::event_store::subscriptions::reconcile_production(db, app, moved_to).await
     }
 
     async fn reconcile_environment(
@@ -93,7 +93,8 @@ impl EventReconcile for EventSubscriptionRows {
         app: &apps::Model,
         environment: &AppEnvironment,
     ) -> Result<Vec<String>, DbErr> {
-        crate::app_events::subscriptions::reconcile_environment(db, app, environment).await
+        oxy_custom_apps::event_store::subscriptions::reconcile_environment(db, app, environment)
+            .await
     }
 }
 

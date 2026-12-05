@@ -39,7 +39,7 @@ pub struct InvocationCtx {
     /// is (`{ attempt, maxAttempts, listener }`). Absent, so `undefined` in
     /// the isolate, for every other trigger.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub delivery: Option<crate::app_events::deliveries::DeliveryInfo>,
+    pub delivery: Option<oxy_custom_apps::event_store::deliveries::DeliveryInfo>,
     /// `ctx.caller`: the app, function and invocation whose `ctx.apps.call` or
     /// `ctx.apps.send` started this invocation. `None` (`null` in the isolate)
     /// for every other trigger. The host's alone; attribution, never authority.

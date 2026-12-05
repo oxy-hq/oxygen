@@ -31,11 +31,13 @@ use sea_orm::DatabaseConnection;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::cursors::{ACTIVE, BEHIND_HORIZON, BROKEN, Checked, place, record_check, set_state};
 use super::publish::{PublishError, publish_change};
 use super::reader::{Columns, ReadError, TableReader, broken_columns, reader};
 use super::{Attention, breaker, page};
 use airhouse::app_schema::environment_schema;
+use oxy_custom_apps::event_store::table_cursors::{
+    ACTIVE, BEHIND_HORIZON, BROKEN, Checked, place, record_check, set_state,
+};
 
 /// The most changed snapshots one pass publishes for one cursor.
 pub const SNAPSHOTS_PER_PASS: usize = 50;
@@ -95,15 +97,16 @@ pub async fn track_once(
     environment: &str,
 ) -> Result<TrackStats, String> {
     if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id)
-        || !super::super::stores::is_relayed(environment)
+        || !oxy_custom_apps::event_store::is_relayed(environment)
     {
         return Ok(TrackStats::default());
     }
     let reader = reader();
     let mut stats = TrackStats::default();
-    for cursor in super::cursors::of_environment(db, org_id, environment)
-        .await
-        .map_err(|e| e.to_string())?
+    for cursor in
+        oxy_custom_apps::event_store::table_cursors::of_environment(db, org_id, environment)
+            .await
+            .map_err(|e| e.to_string())?
     {
         match track_cursor(db, reader.as_ref(), &cursor, &mut stats).await {
             Ok(Outcome::Done) => {}
@@ -124,7 +127,7 @@ async fn track_cursor(
     stats: &mut TrackStats,
 ) -> Result<Outcome, String> {
     let db_err = |e: sea_orm::DbErr| e.to_string();
-    let Some(table) = super::cursors::table_of(cursor) else {
+    let Some(table) = oxy_custom_apps::event_store::table_cursors::table_of(cursor) else {
         let detail = format!("`{}` is not a table name", cursor.table_ref);
         set_state(db, cursor.id, BROKEN, Some(&detail))
             .await
@@ -134,8 +137,11 @@ async fn track_cursor(
     // Outside production a watch records nothing until a listener's events
     // switch is on, then starts from the snapshot current at that moment, so
     // production's churn never fills a sandbox with held rows.
-    if !super::cursors::delivers(db, cursor).await.map_err(db_err)? {
-        super::cursors::unplace(db, cursor.id)
+    if !oxy_custom_apps::event_store::table_cursors::delivers(db, cursor)
+        .await
+        .map_err(db_err)?
+    {
+        oxy_custom_apps::event_store::table_cursors::unplace(db, cursor.id)
             .await
             .map_err(db_err)?;
         return Ok(Outcome::Done);
@@ -270,7 +276,10 @@ async fn placed(
     // switch was off until a moment ago, and nothing before it was recorded).
     let declared = if cursor.environment == "production" {
         reader
-            .snapshot_at(ws, super::cursors::created(cursor))
+            .snapshot_at(
+                ws,
+                oxy_custom_apps::event_store::table_cursors::created(cursor),
+            )
             .await
             .map_err(|e| e.to_string())?
     } else {

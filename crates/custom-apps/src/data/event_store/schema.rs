@@ -10,9 +10,9 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+use crate::events::catalog::EventCatalog;
 use chrono::Utc;
 use entity::{app_builds, app_environments, app_event_schemas};
-use oxy_custom_apps::events::catalog::EventCatalog;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder,
@@ -945,10 +945,7 @@ mod tests {
     fn the_amplifying_shape_at_the_size_cap_fails_closed() {
         let old = amplified(400, 200);
         let size = serde_json::to_vec(&old).unwrap().len();
-        assert!(
-            size <= oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES,
-            "{size}"
-        );
+        assert!(size <= crate::function_schema::MAX_SCHEMA_BYTES, "{size}");
         let new = old.clone();
         let found = within(ONE_SECOND, move || incompatibilities(&old, &new));
         assert_eq!(found, vec![TOO_COMPLEX.to_string()]);
@@ -963,8 +960,7 @@ mod tests {
             .collect();
         let old = json!({"type":"object","properties":properties});
         assert!(
-            serde_json::to_vec(&old).unwrap().len()
-                <= oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES
+            serde_json::to_vec(&old).unwrap().len() <= crate::function_schema::MAX_SCHEMA_BYTES
         );
         let mut new = old.clone();
         new["properties"].as_object_mut().unwrap().remove("f599");
@@ -1078,7 +1074,7 @@ mod tests {
         let old = inheriting(None);
         let size = serde_json::to_vec(&old).unwrap().len();
         assert!(
-            size > 12 * 1024 && size <= oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES,
+            size > 12 * 1024 && size <= crate::function_schema::MAX_SCHEMA_BYTES,
             "{size}"
         );
         let same = old.clone();
