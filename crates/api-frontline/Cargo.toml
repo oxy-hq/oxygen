@@ -14,7 +14,7 @@ edition.workspace = true
 # No oxy-app, not even as a dev-dependency (its route-role test moved up to
 # oxy-server in decompose TR). The OrgAdmin role guard, the org
 # middlewares and the session-cookie + token helpers come from
-# oxy-server-authz and oxy-surface-core. The operating-graph assignment writes and
+# oxy-access and oxy-surface-core. The operating-graph assignment writes and
 # reads are oxy-surface-core's; the org_teams audit row's name is oxy-tenancy's and
 # this crate writes it (access_audit). oxy-app never
 # depends back on this crate.
@@ -24,7 +24,7 @@ oxy-tenancy = { workspace = true }
 oxy-custom-apps = { workspace = true }  # invalidate_access_cache
 oxy-authn = { workspace = true }      # AuthenticatedUserExtractor + the PIN primitives
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port AuthPlatform is built on
-oxy-server-authz = { workspace = true } # Caller: the actor with the credential they used
+oxy-access = { workspace = true } # Caller: the actor with the credential they used
 oxy-shared = { workspace = true }    # OxyError, fleet_role::RouteRoleDecl
 entity = { workspace = true }
 

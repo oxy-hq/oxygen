@@ -26,8 +26,8 @@ pub async fn asker(user: &AuthenticatedUser, org_slug: &str) -> Result<Asker, St
     let db = establish_connection()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let caller = oxy_server_authz::Caller::from_user(user);
-    let facts = oxy_server_authz::loader::load_principal_facts_scoped(&db, &caller, false)
+    let caller = oxy_access::Caller::from_user(user);
+    let facts = oxy_access::loader::load_principal_facts_scoped(&db, &caller, false)
         .await
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     let org_id = load::member_org_id(&db, &facts, org_slug)

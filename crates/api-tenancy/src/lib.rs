@@ -44,16 +44,16 @@ pub mod workspace_provisioning;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
-use oxy_server_authz::PlatformDatabase;
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::PlatformDatabase;
+use oxy_access::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_surface_core::seams::AdminSection;
 
-/// The [`Caller`](oxy_server_authz::Caller) behind a request's actor: its user
+/// The [`Caller`](oxy_access::Caller) behind a request's actor: its user
 /// and the key or token it authenticated with — what every email-keyed
 /// authorization door takes, so an API token's narrowing reaches it.
-pub(crate) fn caller_of(actor: &oxy_surface_core::audit::RequestActor) -> oxy_server_authz::Caller {
-    oxy_server_authz::Caller::of(&actor.user, actor.credential.as_ref())
+pub(crate) fn caller_of(actor: &oxy_surface_core::audit::RequestActor) -> oxy_access::Caller {
+    oxy_access::Caller::of(&actor.user, actor.credential.as_ref())
 }
 
 /// The org-facing tenancy routes: the caller's orgs and invitations at the

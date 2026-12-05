@@ -140,7 +140,7 @@ type SeamRouter = axum::Router;
 /// A surface whose router is concrete over its own state (domain S1) takes it
 /// as that state too, and its applied `Router<()>` is lifted into this tree
 /// with `.with_state(())`.
-fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
+fn api_seam_routes(platform: &oxy_access::PlatformDatabase) -> SeamRouter {
     concrete_api_surfaces(platform)
         .with_state(())
         // Decision builds (`oxyc decision publish` / `promote`): behind the auth stack,
@@ -158,7 +158,7 @@ fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter 
 /// The api seam's surfaces whose routers are concrete over their own state
 /// (domain S1): each applies `platform` (or no state) inside the surface, and
 /// [`api_seam_routes`] lifts the merged `Router<()>` into its tree once.
-fn concrete_api_surfaces(platform: &oxy_server_authz::PlatformDatabase) -> axum::Router {
+fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> axum::Router {
     oxy_api_github::routes(platform.clone())
         .merge(oxy_api_tenancy::routes(platform.clone()))
         // The partner console publishes a client's app through the custom-app
@@ -209,7 +209,7 @@ fn public_seam_routes() -> SeamRouter {
 /// The sibling crates merged inside the `/{workspace_id}` nest. `platform` is
 /// the platform database port, as [`api_seam_routes`] takes it: the state of
 /// the surfaces concrete over it (domain S1).
-fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
+fn workspace_seam_routes(platform: &oxy_access::PlatformDatabase) -> SeamRouter {
     // Tenancy's onboarding, the workspace's configured resources
     // (`oxy-api-workspace-config`) and its meta, members and lockdown
     // (`oxy-api-workspaces`) are built over the state: `state_seams`.

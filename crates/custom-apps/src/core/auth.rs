@@ -64,7 +64,7 @@ pub fn invalidate_access_cache() {
 /// independent access paths:
 ///
 /// - **Oxy staff path**: platform standing is staff — Global Owner **or** Global
-///   Admin, read through `oxy_server_authz::globals::platform_standing`, not from
+///   Admin, read through `oxy_access::globals::platform_standing`, not from
 ///   `app_admins` directly — plus the workspace has not locked Oxy out
 ///   (`workspace_oxy_lockdown`). Works on draft (unpublished) apps too, which is
 ///   how Oxy engineers iterate.
@@ -94,7 +94,7 @@ pub fn invalidate_access_cache() {
 /// **The decision is `shipped && allows(Action::AppAccess, ..)`** at runtime,
 /// through the enforcement port: [`shipped_app_access`] is the `existing_allow`,
 /// so `Ring::AppAccess` can only subtract from it, and the ring's differential
-/// tests (`oxy_server_authz::differential`, `app_access_ring_matches_*`) are the
+/// tests (`oxy_access::differential`, `app_access_ring_matches_*`) are the
 /// oracle that it subtracts nothing today. The resource names the workspace the
 /// app was published from, so a workspace-scoped token is capped there.
 ///
@@ -412,7 +412,7 @@ enum MemoEligibility {
 ///
 /// The fact loader reports `Some` when its own reads succeeded, but it collapses a
 /// failed partner-standing or assume-session query to "no standing"
-/// (`oxy_server_authz::loader`). An admin verdict reached that way is a guess, and
+/// (`oxy_access::loader`). An admin verdict reached that way is a guess, and
 /// remembering it would hold a staff member's or a partner operator's real role
 /// back for a minute. So the answer is remembered only for a caller who cannot
 /// hold either standing, checked here with reads that report failure: not Oxy

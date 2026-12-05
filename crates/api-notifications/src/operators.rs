@@ -4,7 +4,7 @@
 //! The line is `Action::FactoryUse` / `Ring::Factory`: whoever may open Nexus.
 //! Drawn there rather than on an org role because that is the authority that
 //! already decides who builds and runs a workspace, and because asking it
-//! through `oxy_server_authz::factory` is what stops this drifting from the
+//! through `oxy_access::factory` is what stops this drifting from the
 //! Factory gate itself. **No role is read by hand here** — there is no
 //! `matches!(role, Owner | Admin)` in this crate, and
 //! `crates/app/tests/authz/authz_boundaries.rs` would fail the build if there
@@ -25,10 +25,10 @@
 //! org, recipients) -> recipients` beside this — one shared filter that can only
 //! ever remove someone, never add them.
 
+use oxy_access::caller::Caller;
+use oxy_access::loader::load_principal_facts;
 use oxy_authz::factory::{may_use_factory, may_use_factory_in_org};
 use oxy_authz::{Action, PrincipalFacts, Resource, allows};
-use oxy_server_authz::caller::Caller;
-use oxy_server_authz::loader::load_principal_facts;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 

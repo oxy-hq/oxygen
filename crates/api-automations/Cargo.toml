@@ -14,7 +14,7 @@ edition.workspace = true
 oxy-config = { workspace = true }
 oxy-workspace-request = { workspace = true }
 # No oxy-app: everything comes from the crates below it (R1, 2026-11-23).
-oxy-server-authz = { workspace = true }  # the `WorkspaceAdmin` guard
+oxy-access = { workspace = true }  # the `WorkspaceAdmin` guard
 # The `WorkspaceManagerReadOnly` extractor (the automation listing reads the
 # compile boundary through it) is oxy-workspace-request's port twin since
 # domain S7-3b(i), so `oxy` is a dev-dependency only.

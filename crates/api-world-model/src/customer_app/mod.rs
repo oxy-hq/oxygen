@@ -44,7 +44,7 @@ fn gate_error_response(e: &oxy_custom_apps::gate::GateError) -> Response {
 /// surface states it, because a surface may not import a sibling.
 fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
     oxy_custom_apps::gate::GateAuth {
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         authn: oxy_authn::gate_authn::request_authenticator(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
@@ -112,7 +112,7 @@ pub async fn viewer_reach(
     project_id: Uuid,
     app_id: Option<Uuid>,
 ) -> Reach {
-    let viewer = oxy_server_authz::Caller::from_user(&ctx.user);
+    let viewer = oxy_access::Caller::from_user(&ctx.user);
     reach_of_viewer(
         oxy_custom_apps::reach::StandingReads {
             db: &ctx.db,

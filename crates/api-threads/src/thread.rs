@@ -283,9 +283,9 @@ pub async fn get_thread(
             // Unknown standing denies. There is no legacy check beside this one to defer
             // to, so unlike `enforce`, a fail-open here would be a real grant — a blip
             // must not hand anyone another tenant's thread.
-            let is_operator = match oxy_server_authz::loader::load_platform_facts(
+            let is_operator = match oxy_access::loader::load_platform_facts(
                 &connection,
-                &oxy_server_authz::Caller::from_user(&user),
+                &oxy_access::Caller::from_user(&user),
             )
             .await
             {
@@ -524,7 +524,7 @@ fn remove_all_files_in_dir<P: AsRef<std::path::Path>>(dir: P) {
     tag = "Threads"
 )]
 pub async fn delete_all_threads(
-    _: oxy_server_authz::role_guards::WorkspaceEditor,
+    _: oxy_access::role_guards::WorkspaceEditor,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     WorkspaceExtractor(project): WorkspaceExtractor,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -676,7 +676,7 @@ pub struct BulkDeleteThreadsRequest {
     tag = "Threads"
 )]
 pub async fn bulk_delete_threads(
-    _: oxy_server_authz::role_guards::WorkspaceEditor,
+    _: oxy_access::role_guards::WorkspaceEditor,
     WorkspaceExtractor(project): WorkspaceExtractor,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     extract::Json(request): extract::Json<BulkDeleteThreadsRequest>,

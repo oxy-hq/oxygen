@@ -12,7 +12,7 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::workspaces;
-use oxy_server_authz::Caller;
+use oxy_access::Caller;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use oxy_surface_core::decision_ports::DecisionPorts;

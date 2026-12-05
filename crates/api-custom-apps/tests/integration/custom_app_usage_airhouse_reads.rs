@@ -825,7 +825,7 @@ async fn use_the_app(world: &World, fake: &std::sync::Arc<FakeAirhouse>) -> Uuid
         oxy_custom_apps::tracking::Viewer {
             user_id: user,
             email: Some(email.clone()),
-            authz: oxy_server_authz::enforcer(),
+            authz: oxy_access::enforcer(),
         },
         Uuid::new_v4(),
         None,

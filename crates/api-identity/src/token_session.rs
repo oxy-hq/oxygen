@@ -28,9 +28,9 @@ use oxy_surface_core::session::{
 };
 
 /// Builds the authorization caller a token session is, from its user and
-/// credential. The sign-in routes pass `oxy_server_authz::Caller::of(..)`
+/// credential. The sign-in routes pass `oxy_access::Caller::of(..)`
 /// projected onto the port (`.into()`): this crate does not depend on
-/// `oxy-server-authz`, and does not build a caller from parts itself.
+/// `oxy-access`, and does not build a caller from parts itself.
 pub(crate) type CallerOf = fn(&users::Model, &CredentialContext) -> oxy_authz::Caller;
 
 /// A token session's JWT and how its cookie is set: `cookie_max_age_secs`

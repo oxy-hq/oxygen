@@ -77,8 +77,8 @@ fn inject_org(
 }
 
 /// The platform database port the `OrgAdmin` guard is handed from state.
-fn platform() -> oxy_server_authz::PlatformDatabase {
-    std::sync::Arc::new(oxy_platform::ProcessPlatformDb) as oxy_server_authz::PlatformDatabase
+fn platform() -> oxy_access::PlatformDatabase {
+    std::sync::Arc::new(oxy_platform::ProcessPlatformDb) as oxy_access::PlatformDatabase
 }
 
 async fn patch_kiosk_as(role: OrgRole) -> StatusCode {

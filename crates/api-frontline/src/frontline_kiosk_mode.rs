@@ -54,7 +54,7 @@ use super::frontline_devices::{
     BoundDevice, DeviceError, bound_device, json_error, no_store, revoke,
 };
 use super::frontline_kiosk_cookie::clear_kiosk_cookies_on;
-use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_access::role_guards::OrgAdmin;
 use oxy_surface_core::origin::is_allowed_origin;
 use oxy_surface_core::session::is_request_secure;
 

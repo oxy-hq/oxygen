@@ -27,7 +27,7 @@ fn inventory_api() -> Router {
     let workspace = Router::new()
         .route("/api-tokens", get(list_workspace_tokens))
         .layer(middleware::from_fn_with_state(
-            oxy_server_authz::enforcer(),
+            oxy_access::enforcer(),
             workspace_access_middleware,
         ))
         // The platform database port `WorkspaceAdmin` reads the caller's

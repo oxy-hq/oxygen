@@ -28,7 +28,7 @@ use crate::organizations::{
     find_live_invitation, normalize_invite_email, supersede_expired_invitations,
 };
 use crate::partner_console::partner_context::PartnerActor;
-use oxy_server_authz::partner_authz::PartnerCapability;
+use oxy_access::partner_authz::PartnerCapability;
 use oxy_surface_core::audit::{self, ActorType, AuditEntry};
 
 /// Parse a target role and reject `Owner` — the partner guardrail. Returns the

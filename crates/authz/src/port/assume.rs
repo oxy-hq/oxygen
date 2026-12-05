@@ -1,5 +1,5 @@
 //! Assume-role's authority, as the port answers it. The decision
-//! (`may_act_as`) and session liveness are `oxy-server-authz`'s; this is the
+//! (`may_act_as`) and session liveness are `oxy-access`'s; this is the
 //! value they hand back. Moved here from `oxy_surface_core::assume`, which
 //! re-exports it.
 

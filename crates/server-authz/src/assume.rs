@@ -14,7 +14,7 @@
 //! ([`crate::assume_authority`]) re-exported beside the middleware, which came
 //! down with it (it reads the platform database through the port its mount
 //! hands it: `crate::PlatformDatabase`). Callers that named `oxy_surface_core::assume::…` name
-//! `oxy_server_authz::assume::…`.
+//! `oxy_access::assume::…`.
 
 use crate::PlatformDatabase;
 use axum::extract::State;

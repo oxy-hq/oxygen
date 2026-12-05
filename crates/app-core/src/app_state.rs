@@ -8,7 +8,7 @@
 //! decompose R0 (2026-11-23) until then.
 
 /// The platform database port (`entity::platform_db::PlatformDb`): what the
-/// authorization guards (`oxy-server-authz`) read the caller's facts through,
-/// from router state. The same type as `oxy_server_authz::PlatformDatabase`.
+/// authorization guards (`oxy-access`) read the caller's facts through,
+/// from router state. The same type as `oxy_access::PlatformDatabase`.
 pub type PlatformDatabase =
     std::sync::Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>>;

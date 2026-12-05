@@ -38,8 +38,8 @@ async fn load_principal_facts(
     user_id: Uuid,
     email: &str,
 ) -> Option<oxy_authz::PrincipalFacts> {
-    let caller = oxy_server_authz::Caller::without_credential(user_id, email);
-    oxy_server_authz::loader::load_principal_facts(conn, &caller).await
+    let caller = oxy_access::Caller::without_credential(user_id, email);
+    oxy_access::loader::load_principal_facts(conn, &caller).await
 }
 
 fn db_unavailable() -> bool {
@@ -960,8 +960,8 @@ async fn load_facts_as_token(
         status: oxy_authz::UserStatus::Active,
         credential: None,
     };
-    let caller = oxy_server_authz::Caller::of(&user, Some(&credential));
-    oxy_server_authz::loader::load_principal_facts(conn, &caller)
+    let caller = oxy_access::Caller::of(&user, Some(&credential));
+    oxy_access::loader::load_principal_facts(conn, &caller)
         .await
         .expect("the loader must resolve a token's facts against a live seeded database")
 }

@@ -58,7 +58,7 @@ pub async fn workspace_actions_mode(
 /// sandbox agent token: it holds a sandbox it created itself, nothing else.
 ///
 /// `caller` is the request's caller, built by the surface from the signed-in
-/// user (`oxy_server_authz::Caller::from_user(..)`, `as_contract()`).
+/// user (`oxy_access::Caller::from_user(..)`, `as_contract()`).
 pub async fn non_production_app(
     (db, hosts): (&DatabaseConnection, &HostsConfig),
     headers: &HeaderMap,

@@ -324,7 +324,7 @@ async fn publish_as_owner(
     let mut publish = input(t, slug, build_id, tarball);
     publish.published_by = Some(owner);
     // Authority is asked of the publisher, so the twin is the caller too.
-    publish.publisher = Some(oxy_server_authz::Caller::without_credential(
+    publish.publisher = Some(oxy_access::Caller::without_credential(
         owner,
         oxy_authn::user::LOCAL_GUEST_EMAIL,
     ));

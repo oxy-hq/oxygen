@@ -15,7 +15,7 @@ oxy-previews = { workspace = true }
 oxy-surface-core = { workspace = true }     # AppState, default_branch, the role manifest, the seams
 oxy-platform = { workspace = true }  # database client
 oxy-authn = { workspace = true }
-oxy-server-authz = { workspace = true } # staff::scope, the compile console's grant fences, role guards
+oxy-access = { workspace = true } # staff::scope, the compile console's grant fences, role guards
 oxy-authz = { workspace = true }        # Action
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 # The branch compile, the main source and the commit compile go through

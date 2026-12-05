@@ -131,7 +131,7 @@ pub enum EventAppRefusal {
 pub async fn resolve_event_app(
     db: &sea_orm::DatabaseConnection,
     project_id: Uuid,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     app_id: Option<Uuid>,
 ) -> Result<apps::Model, EventAppRefusal> {
     let db_err = |e: sea_orm::DbErr| EventAppRefusal::Db(e.to_string());
@@ -245,7 +245,7 @@ pub async fn post_event(
     let app = match resolve_event_app(
         &db,
         ctx.project_id,
-        &oxy_server_authz::Caller::from_user(&ctx.user),
+        &oxy_access::Caller::from_user(&ctx.user),
         req.app_id,
     )
     .await

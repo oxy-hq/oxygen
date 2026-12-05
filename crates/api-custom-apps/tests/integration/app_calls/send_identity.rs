@@ -582,7 +582,7 @@ async fn a_staff_sender_is_refused_once_their_standing_has_ended() {
         .insert(&t.db)
         .await
         .expect("grant platform standing");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
 
         let id = forge_send(
             &fx,
@@ -607,7 +607,7 @@ async fn a_staff_sender_is_refused_once_their_standing_has_ended() {
             .exec(&t.db)
             .await
             .expect("end the standing");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         let id = forge_send(
             &fx,
             &sender,

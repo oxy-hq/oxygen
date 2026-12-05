@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::{db, internal};
 use crate::partner_console::partner_context::PartnerActor;
-use oxy_server_authz::partner_authz::PartnerCapability;
+use oxy_access::partner_authz::PartnerCapability;
 use oxy_workspace_health::{WorkspaceHealthRow, health_rollup};
 
 /// `GET /partners/{id}/health` — health across the partner's managed clients'

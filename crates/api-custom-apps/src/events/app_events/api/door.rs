@@ -7,6 +7,7 @@
 use crate::custom_apps_auth::authenticate_and_authorize;
 use axum::http::HeaderMap;
 use entity::{apps, organizations};
+use oxy_access::Caller;
 use oxy_authn::authenticator::Authenticator;
 use oxy_authn::built_in::BuiltInAuthenticator;
 use oxy_authn::token::SandboxAgent;
@@ -15,7 +16,6 @@ use oxy_authz::{Action, Resource};
 use oxy_custom_apps::authenticate::require_app_admin;
 use oxy_custom_apps::env_resolve::may_open_non_production;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::Caller;
 use oxy_surface_core::audit::RequestActor;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
@@ -187,7 +187,7 @@ async fn decide(
     resource: &Resource,
 ) -> Result<(), ApiError> {
     let caller = Caller::from_user(user);
-    let facts = oxy_server_authz::loader::load_principal_facts_scoped(db, &caller, false)
+    let facts = oxy_access::loader::load_principal_facts_scoped(db, &caller, false)
         .await
         .ok_or_else(|| ApiError::Internal("could not load who you are; retry shortly".into()))?;
     oxy_authz::require(&facts, action, resource).map_err(|_| ApiError::Forbidden("forbidden"))

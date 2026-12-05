@@ -34,7 +34,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::{delete, get, post};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement};
 use serde::Serialize;
 use uuid::Uuid;

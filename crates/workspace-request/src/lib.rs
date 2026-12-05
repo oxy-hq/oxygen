@@ -52,7 +52,7 @@ use oxy_authz::factory::may_use_factory;
 
 /// The platform database port (`entity::platform_db::PlatformDb`) the
 /// authorization decisions read through: the same type as
-/// `oxy_server_authz::PlatformDatabase` and
+/// `oxy_access::PlatformDatabase` and
 /// `oxy_workspace_runtime::request::host_state::PlatformDatabase`.
 pub type PlatformDatabase =
     Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>>;

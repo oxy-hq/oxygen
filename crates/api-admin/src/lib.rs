@@ -92,7 +92,7 @@ use oxy_surface_core::seams::{AdminNest, AdminSection};
 /// `Router<()>` and never names `AppState`. The same holds for every router
 /// below: each section and nest is lifted into the console's tree with
 /// `.with_state(())` where it is built.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router {
+pub fn routes(platform: &oxy_access::PlatformDatabase) -> Router {
     assume::router().merge(feature_flags::org_routes(platform))
 }
 
@@ -164,7 +164,7 @@ pub fn admin_nests(run_observers: agentic_runtime::state::RunObservers) -> Vec<A
 /// write rather than withholding the capability: `may_delegate` admits only a
 /// grant strictly weaker than the writer's own, so the one row a holder can
 /// never touch is their own, and only the owner can mint a peer (see
-/// `oxy_server_authz::staff::delegation`). **The capability gate here is a
+/// `oxy_access::staff::delegation`). **The capability gate here is a
 /// door, not the control**: the handlers carry the row-level half
 /// (`actor_facts` once, then `refuse(may_delegate(..))` per row), exactly as
 /// scope works, and `app_scope_boundary` pins both halves. Billing stays the

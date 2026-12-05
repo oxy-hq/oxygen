@@ -297,7 +297,7 @@ async fn a_status_change_rereads_the_targets_grant_under_its_lock() {
 /// exactly this way is pinned beside it, in `oxy-api-admin`'s
 /// `admin_staff_scope::audit`.
 async fn status_events_as(db: &DatabaseConnection, actor: &AuthenticatedUser) -> Vec<String> {
-    let org_scope = oxy_server_authz::staff::scope::list_scope(db, actor)
+    let org_scope = oxy_access::staff::scope::list_scope(db, actor)
         .await
         .expect("the audit listing's scope resolves for a staff caller");
     let filter = AuditFilter {

@@ -9,9 +9,9 @@ use axum::Router;
 use axum::middleware;
 
 use crate::admin;
-use oxy_server_authz::org_context;
-use oxy_server_authz::staff::admin_scope;
-use oxy_server_authz::{oxy_owner_or_app_admin_guard, platform_cap_guard};
+use oxy_access::org_context;
+use oxy_access::staff::admin_scope;
+use oxy_access::{oxy_owner_or_app_admin_guard, platform_cap_guard};
 use oxy_surface_core::seams::SectionReach;
 
 use oxy_shared::fleet_role::RouteRoleDecl;
@@ -147,8 +147,8 @@ pub(super) fn build_global_routes(
 /// Each reads the platform database through `platform`, the state's port.
 fn staff_nest(
     routes: Router<AppState>,
-    (capability, reach): (oxy_server_authz::Action, SectionReach),
-    platform: &oxy_server_authz::PlatformDatabase,
+    (capability, reach): (oxy_access::Action, SectionReach),
+    platform: &oxy_access::PlatformDatabase,
 ) -> Router<AppState> {
     let routes = match reach {
         SectionReach::PerOrg => routes,

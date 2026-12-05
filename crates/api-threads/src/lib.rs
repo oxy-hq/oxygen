@@ -138,7 +138,7 @@ const ROUTE_ROLES: &[RouteRoleDecl] = &[
 /// port the thread handlers' `WorkspaceEditor` guard reads its facts through,
 /// is the one piece of router state they take. It is applied here, so the
 /// router never names `AppState`.
-pub fn workspace_routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
+pub fn workspace_routes(platform: oxy_access::PlatformDatabase) -> Router {
     Router::new()
         .nest("/threads", thread_routes())
         .nest("/agents", agent_routes())
@@ -152,7 +152,7 @@ pub fn workspace_routes(platform: oxy_server_authz::PlatformDatabase) -> Router 
         .with_state(platform)
 }
 
-fn thread_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn thread_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route(
             "/",
@@ -168,7 +168,7 @@ fn thread_routes() -> Router<oxy_server_authz::PlatformDatabase> {
         .route("/{id}/stop", post(thread::stop_thread))
 }
 
-fn agent_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn agent_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new().route("/", get(agent::get_agents))
 }
 
@@ -213,7 +213,7 @@ const WORKSPACE_ROUTE_ROLES: &[RouteRoleDecl] = &[
 /// thread operations take `WorkspaceEditor`, which reads the platform database
 /// port from it.
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa_axum::router::OpenApiRouter::<oxy_server_authz::PlatformDatabase>::new()
+    utoipa_axum::router::OpenApiRouter::<oxy_access::PlatformDatabase>::new()
         .routes(utoipa_axum::routes!(agent::get_agents))
         .routes(utoipa_axum::routes!(thread::get_threads))
         .routes(utoipa_axum::routes!(thread::get_thread))

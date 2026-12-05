@@ -28,7 +28,7 @@ oxy-custom-apps = { path = "../custom-apps" }
 oxy-api-custom-apps = { path = "../api-custom-apps", default-features = false }
 # The authority model the sandbox-agent stack tests ask (`allows`, re-exported
 # from oxy-authz), whose owner-or-app-admin door they also read as source.
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 # The two Factory lists (`factory_access::routes`) and the preview guard's two
 # lists (`request::preview_read_only::{ALLOWED, REFUSED}`), walked against the table.
 oxy-workspace-runtime = { workspace = true }

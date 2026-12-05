@@ -20,11 +20,11 @@ use agentic_pipeline::scheduler::{BackfillRequest, ScheduleInput, create_schedul
 use axum::Json;
 use axum::extract::{Extension, Path};
 use axum::http::StatusCode;
+use oxy_access::role_guards::WorkspaceAdmin;
 use oxy_api_automations::schedules;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::WorkspaceRole;
-use oxy_server_authz::role_guards::WorkspaceAdmin;
 use serde_json::Value;
 use uuid::Uuid;
 

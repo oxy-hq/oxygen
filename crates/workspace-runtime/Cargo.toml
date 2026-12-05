@@ -235,7 +235,7 @@ tar = { workspace = true }
 # through `oxy_authz::port`, the crate `contracts-authz` until V3-f).
 # `authz_loader_differential` drives `loader` and the wrapper `Caller`,
 # `admin_staff_scope` drives `staff::scope`, and `factory_access`'s unit tests hand the gate the shipped enforcer.
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 # (`frontline_app_grant`, which drove the gate's frontline decision and needed
 # `oxy-custom-apps` and `oxy-tenancy`, moved to `oxy-api-custom-apps`' group
 # beside the gate it tests: D6, 2026-11-27.)

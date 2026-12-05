@@ -7,7 +7,7 @@
 //! What the token is still refused everywhere outside its own sandbox, through
 //! the routers production mounts, is `refusals`; that every other caller's
 //! `AppAccess` answer is the shipped gate's is the ring's differential
-//! (`oxy_server_authz::differential`, `app_access_ring_matches_*`).
+//! (`oxy_access::differential`, `app_access_ring_matches_*`).
 
 use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_auth::user_can_access_app;
@@ -39,7 +39,7 @@ async fn the_token_is_refused_app_access_and_still_runs_only_in_its_own_sandbox(
 
     // The door's answer for every other caller is unchanged: the minter's own
     // session opens the app it published.
-    let person = oxy_server_authz::Caller::from_user(&session);
+    let person = oxy_access::Caller::from_user(&session);
     assert!(
         user_can_access_app(&agent.t.db, &person, &agent.app)
             .await
@@ -47,7 +47,7 @@ async fn the_token_is_refused_app_access_and_still_runs_only_in_its_own_sandbox(
         "the minter's session opens its app"
     );
     // `AppAccess` refuses the token: it holds no tenant standing.
-    let token = oxy_server_authz::Caller::from_user(&on_token);
+    let token = oxy_access::Caller::from_user(&on_token);
     assert!(
         !user_can_access_app(&agent.t.db, &token, &agent.app)
             .await

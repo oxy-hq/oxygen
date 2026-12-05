@@ -11,7 +11,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::{connect, db_err, error_body};
 use oxy_workspace_health::history::{HealthHistory, history_of, window_days};
 use oxy_workspace_health::{WorkspaceHealthResponse, health_rollup};

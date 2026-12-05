@@ -77,12 +77,12 @@ use axum::Router;
 use axum::middleware;
 use axum::routing::{get, post};
 
+use oxy_access::PlatformDatabase;
+use oxy_access::app_scope_guard;
+use oxy_access::assume::block_admin_while_acting;
+use oxy_access::oxy_owner_or_app_admin_guard::oxy_owner_or_app_admin_guard_middleware;
+use oxy_access::platform_cap_guard;
 use oxy_authz::Action;
-use oxy_server_authz::PlatformDatabase;
-use oxy_server_authz::app_scope_guard;
-use oxy_server_authz::assume::block_admin_while_acting;
-use oxy_server_authz::oxy_owner_or_app_admin_guard::oxy_owner_or_app_admin_guard_middleware;
-use oxy_server_authz::platform_cap_guard;
 
 use crate::CustomAppsState;
 
@@ -115,7 +115,7 @@ where
         // handler, from the reach the door recorded (`AdminScope`).
         .layer(middleware::from_fn_with_state(
             platform.clone(),
-            oxy_server_authz::staff::admin_scope::fence_path_ids,
+            oxy_access::staff::admin_scope::fence_path_ids,
         ))
         .layer(middleware::from_fn_with_state(
             platform.clone(),

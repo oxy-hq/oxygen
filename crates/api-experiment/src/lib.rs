@@ -31,7 +31,7 @@
 //! composition root can build.
 //!
 //! Platform runtime comes from the crates that hold it: the role guards from
-//! `oxy-server-authz`; the workspace opened at its promoted revision and its
+//! `oxy-access`; the workspace opened at its promoted revision and its
 //! system runner through this crate's own port ([`ports::ExperimentWorkspaces`],
 //! domain S3-3), and the warehouse executor through the metric-executor port
 //! (`oxy-workspace-request`), both implemented by `oxy-server` over the
@@ -83,7 +83,7 @@ use api::{experiment as experiment_api, simulation as simulation_api};
 /// port the `Experiment*` role guards read their facts through, is the one
 /// piece of router state the handlers take. It is applied here, so the router
 /// never names `AppState`.
-pub fn workspace_routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
+pub fn workspace_routes(platform: oxy_access::PlatformDatabase) -> Router {
     Router::new()
         .merge(declared_world_routes())
         .merge(experiment_record_routes())
@@ -91,7 +91,7 @@ pub fn workspace_routes(platform: oxy_server_authz::PlatformDatabase) -> Router 
 }
 
 /// The declared worlds and their runs, in [`workspace_routes`].
-fn declared_world_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn declared_world_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route("/simulations", get(simulation_api::list_simulations))
         .route(
@@ -111,7 +111,7 @@ fn declared_world_routes() -> Router<oxy_server_authz::PlatformDatabase> {
 }
 
 /// The experiments, in [`workspace_routes`].
-fn experiment_record_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn experiment_record_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route(
             "/experiments",

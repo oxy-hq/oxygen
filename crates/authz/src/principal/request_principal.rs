@@ -6,7 +6,7 @@
 //! projection. So the kernel states that much as a trait, [`Principal`], which
 //! the user implements, and as one value, [`RequestPrincipal`], which
 //! authentication attaches to a request beside the user, from the same user and
-//! credential. A crate that decides access (`oxy-server-authz`) takes either,
+//! credential. A crate that decides access (`oxy-access`) takes either,
 //! and never names authentication (domain S5, 2026-12-02).
 //!
 //! **Data only, as [`CallerParts`] is.** Nothing here reads a credential; a

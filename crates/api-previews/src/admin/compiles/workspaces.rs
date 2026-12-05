@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::Query;
 use axum::response::Response;
 use chrono::{DateTime, Utc};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

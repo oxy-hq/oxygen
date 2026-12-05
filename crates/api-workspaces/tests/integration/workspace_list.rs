@@ -14,9 +14,9 @@ use axum::Json;
 use entity::org_members::{self, OrgRole};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, users, workspaces};
+use oxy_access::org_context::OrgContextExtractor;
 use oxy_api_workspaces::workspaces::list_workspaces;
 use oxy_authz::org_context::OrgContext;
-use oxy_server_authz::org_context::OrgContextExtractor;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 
@@ -80,14 +80,14 @@ async fn the_workspace_list_never_offers_the_local_mode_nil_workspace() {
     .expect("seed the row a --local run leaves behind");
 
     let ctx = OrgContext {
-        org: oxy_server_authz::org_rows::org_row(org),
-        membership: oxy_server_authz::org_rows::membership(membership),
+        org: oxy_access::org_rows::org_row(org),
+        membership: oxy_access::org_rows::membership(membership),
         is_global_override: false,
     };
 
     let Json(listed) = list_workspaces(
         OrgContextExtractor(ctx),
-        oxy_server_authz::Caller::without_credential(user.id, ""),
+        oxy_access::Caller::without_credential(user.id, ""),
     )
     .await
     .expect("list workspaces");

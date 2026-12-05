@@ -92,8 +92,9 @@ pub(crate) fn admin_routes(ctx: OrgContext, admin: AuthenticatedUser) -> Router 
         )
         .layer(middleware::from_fn(inject))
         // The platform database port the `OrgAdmin` guard reads facts through.
-        .with_state(std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
-            as oxy_server_authz::PlatformDatabase)
+        .with_state(
+            std::sync::Arc::new(oxy_platform::ProcessPlatformDb) as oxy_access::PlatformDatabase
+        )
 }
 
 /// An org, an admin of it, and the routes as that admin.
@@ -117,8 +118,8 @@ async fn admin_of_new_org(db: &DatabaseConnection) -> (Uuid, Router, String) {
     .await
     .expect("mint a session");
     let ctx = OrgContext {
-        org: oxy_server_authz::org_rows::org_row(org),
-        membership: oxy_server_authz::org_rows::membership(membership),
+        org: oxy_access::org_rows::org_row(org),
+        membership: oxy_access::org_rows::membership(membership),
         is_global_override: false,
     };
     (org_id, admin_routes(ctx, as_authenticated(&admin)), jwt)

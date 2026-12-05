@@ -9,9 +9,9 @@ use axum::Json;
 use axum::extract::Query;
 use axum::http::StatusCode;
 use entity::{org_members, organizations, workspaces};
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult, PaginatorTrait, QueryFilter,
     QueryOrder, Statement,

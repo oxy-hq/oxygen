@@ -99,8 +99,8 @@ pub(super) fn require_owner_for_sensitive_caps(
     manage_billing: bool,
     manage_secrets: bool,
 ) -> Result<(), StatusCode> {
-    let caller = oxy_server_authz::Caller::from_user(actor);
-    if (manage_billing || manage_secrets) && !oxy_server_authz::globals::is_global_owner(&caller) {
+    let caller = oxy_access::Caller::from_user(actor);
+    if (manage_billing || manage_secrets) && !oxy_access::globals::is_global_owner(&caller) {
         return Err(StatusCode::FORBIDDEN);
     }
     Ok(())

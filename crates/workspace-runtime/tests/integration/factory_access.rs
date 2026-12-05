@@ -240,7 +240,7 @@ impl axum::extract::FromRef<GateState> for oxy_surface_core::app_state::Platform
 /// `FactoryAccess` extractor (in `meta`) reads the enforcer from it.
 fn behind_middleware(inner: Router<GateState>) -> Router {
     let state = GateState {
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         platform: crate::workspace_ports::platform_db(),
     };
     inner

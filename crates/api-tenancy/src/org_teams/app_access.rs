@@ -12,8 +12,8 @@
 //! cannot share one route.
 
 use axum::{Json, extract::Path, http::StatusCode};
+use oxy_access::role_guards::OrgAdmin;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::role_guards::OrgAdmin;
 use uuid::Uuid;
 
 use super::audit;

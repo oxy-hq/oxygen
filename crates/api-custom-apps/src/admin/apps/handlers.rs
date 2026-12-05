@@ -7,9 +7,9 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use entity::prelude::{AppBuilds, AppFunctions, Apps, OrgMembers, Organizations, Workspaces};
 use entity::{app_functions, apps, org_members};
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, ModelTrait, QueryFilter, QueryOrder,
     QuerySelect, TransactionTrait,
@@ -627,7 +627,7 @@ pub async fn list_my_apps(
     // A grant-bound API token lists only the apps of the orgs its grants touch
     // — the same filter `GET /orgs` applies. A session, a legacy key and an
     // all-access token touch every org, so they list what they always did.
-    let caller = oxy_server_authz::Caller::from_user(&user);
+    let caller = oxy_access::Caller::from_user(&user);
     let org_ids: Vec<Uuid> = memberships
         .iter()
         .map(|m| m.org_id)

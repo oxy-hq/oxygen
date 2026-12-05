@@ -58,12 +58,12 @@ pub struct AppState {
     /// Avoids rebuilding the engine on every compilation request.
     pub semantic_engine_cache: std::sync::Arc<SemanticEngineCache>,
     /// The authorization enforcement driver port (`oxy_authz::AuthzEnforcer`),
-    /// for a domain that enforces without depending on `oxy-server-authz`. The host
-    /// builds it with `oxy_server_authz::enforcer()` and hands it in (a required
+    /// for a domain that enforces without depending on `oxy-access`. The host
+    /// builds it with `oxy_access::enforcer()` and hands it in (a required
     /// argument of [`bare_app_state`], a required field otherwise); every
-    /// implementation answers exactly what the `oxy-server-authz` functions of the
+    /// implementation answers exactly what the `oxy-access` functions of the
     /// same names answer. Named directly since depth D5, when this crate stopped
-    /// depending on `oxy-server-authz`.
+    /// depending on `oxy-access`.
     pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     /// The compile ports (`oxy_compile::CompileHost`): how a request that
     /// found nothing compiled asks for a lazy compile. The host builds it with
@@ -131,7 +131,7 @@ pub struct AppState {
 }
 
 /// The platform database port for the authorization extractors, which take it
-/// from router state (`oxy_server_authz::role_guards`, domain wave D).
+/// from router state (`oxy_access::role_guards`, domain wave D).
 impl FromRef<AppState> for PlatformDatabase {
     fn from_ref(state: &AppState) -> Self {
         state.platform_db.clone()
@@ -309,7 +309,7 @@ mod tests {
             agentic_state: None,
             semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
             semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
-            authz: oxy_server_authz::enforcer(),
+            authz: oxy_access::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: crate::runtime_host::compile_dispatcher(),
             monitoring: crate::runtime_host::monitoring(),

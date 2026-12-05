@@ -64,8 +64,8 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use uuid::Uuid;
 
+use oxy_access::role_guards::WorkspaceEditor;
 use oxy_config::artifacts::ArtifactError;
-use oxy_server_authz::role_guards::WorkspaceEditor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// Body ceiling for an upload.
@@ -995,7 +995,7 @@ mod tests {
         ];
         // Each parameter's type reduced to its LAST `::` segment, so a
         // fully-qualified binding — `_editor:
-        // oxy_server_authz::role_guards::WorkspaceAdmin`, the form round 5's
+        // oxy_access::role_guards::WorkspaceAdmin`, the form round 5's
         // own snippet used — still counts. Binding position is kept, so a bare
         // mention in prose cannot satisfy it.
         let guarded = signature.lines().any(|line| {

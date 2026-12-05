@@ -1306,8 +1306,8 @@ fn the_composition_carries_the_identity_surface() {
     assert!(ticks.contains(&"token_sweep"), "{ticks:?}");
     let caps: Vec<_> = seams.admin.iter().map(|s| s.capability).collect();
     for cap in [
-        oxy_server_authz::Action::PlatformOperate,
-        oxy_server_authz::Action::PlatformGrants,
+        oxy_access::Action::PlatformOperate,
+        oxy_access::Action::PlatformGrants,
     ] {
         assert!(caps.contains(&cap), "no section behind {cap:?}");
     }
@@ -2492,7 +2492,7 @@ async fn the_admin_seam_mounts_the_first_split_sections_behind_the_staff_layers(
 /// sections in: Admin → Observability's LLM usage is built over the state.
 #[test]
 fn the_composition_carries_the_first_split_sections() {
-    use oxy_server_authz::Action;
+    use oxy_access::Action;
     let seams =
         crate::state_seams::with_state_routes(surface_seams(), &crate::router::bare_app_state());
     let section_of = |path: &str| {
@@ -2773,7 +2773,7 @@ async fn the_admin_seam_mounts_the_second_split_sections_behind_the_staff_layers
 /// is found by capability: exactly one section each.
 #[test]
 fn the_composition_carries_the_second_split_sections() {
-    use oxy_server_authz::Action;
+    use oxy_access::Action;
     // With the state seams' sections: the custom-app publish tokens are built
     // over the surface's state (domain S1).
     let seams =
@@ -3133,7 +3133,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
         .expect("bound it to org A");
         // The grant read is cached per process, and the guest's "no grant"
         // from the non-staff pass above is in it.
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         let mut answers = Vec::new();
         for (method, path) in &elsewhere {
             answers.push((
@@ -3146,7 +3146,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
             .exec(&db)
             .await
             .expect("remove the grant");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         assert_out_of_scope(
             role,
             &answers,
@@ -3172,7 +3172,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
 /// is found by capability: exactly one section each.
 #[test]
 fn the_composition_carries_the_fourth_split_sections() {
-    use oxy_server_authz::Action;
+    use oxy_access::Action;
     let seams = surface_seams();
     for capability in [Action::PlatformOltp, Action::PlatformAirhouse] {
         let sections: Vec<_> = seams
@@ -3566,7 +3566,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
         .expect("bound it to org A");
         // The grant read is cached per process, and the guest's "no grant"
         // from the non-staff pass above is in it.
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         let mut answers = Vec::new();
         for (method, path, body) in &elsewhere {
             answers.push((
@@ -3585,7 +3585,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
             .exec(&db)
             .await
             .expect("remove the grant");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         assert_out_of_scope(
             role,
             &answers,
@@ -3635,7 +3635,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
 /// declares nothing (the console's `/{*rest}` FleetOk wildcard places it).
 #[test]
 fn the_composition_carries_the_fifth_split_section() {
-    use oxy_server_authz::Action;
+    use oxy_access::Action;
     let seams = surface_seams();
     let sections: Vec<_> = seams
         .admin
@@ -4166,7 +4166,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
         .expect("bound it to org A");
         // The grant read is cached per process, and the guest's earlier
         // standing is in it.
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         let t = uuid::Uuid::new_v4().to_string();
         let run = {
             let router = router.clone();
@@ -4181,7 +4181,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
             .exec(&db)
             .await
             .expect("remove the grant");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         if let Err(e) = run {
             std::panic::resume_unwind(e.into_panic());
         }
@@ -4241,7 +4241,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
 /// the route-role table's (internal jobs, then compiles, as on `main`).
 #[test]
 fn the_composition_carries_the_compile_console_nest() {
-    use oxy_server_authz::Action;
+    use oxy_access::Action;
     use oxy_surface_core::pods::role_manifest::RouteRole;
     // The compile console is built over the state (`state_seams`), appended
     // after the seam's own nests.
@@ -4367,7 +4367,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
         .exec(&db)
         .await
         .expect("clear a stale guest grant");
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
 
     admin_audit_sweep(&router, "non-staff", &nobody, None).await;
     let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
@@ -4463,7 +4463,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
         .expect("bound it to org A");
         // The grant read is cached per process, and the guest's "no grant"
         // from the non-staff pass above is in it.
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         let (out_col, in_col) = if role == "app_operator" {
             AUDIT_OPERATOR_COLS
         } else {
@@ -4477,7 +4477,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
             .exec(&db)
             .await
             .expect("remove the grant");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
     }
     for id in [acting.id, in_scope.id, out_of_scope.id] {
         entity::organizations::Entity::delete_by_id(id)
@@ -4492,7 +4492,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
 /// (the console's `/{*rest}` FleetOk wildcard places it).
 #[test]
 fn the_composition_carries_the_audit_section() {
-    use oxy_server_authz::Action;
+    use oxy_access::Action;
     let seams = surface_seams();
     let sections: Vec<_> = seams
         .admin
@@ -4748,7 +4748,7 @@ async fn the_admin_seam_mounts_the_app_admins_section_behind_the_staff_layers() 
         .exec(&db)
         .await
         .expect("clear a stale guest grant");
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
 
     let org = |name: &'static str| {
         let id = uuid::Uuid::new_v4();
@@ -4920,14 +4920,14 @@ async fn the_admin_seam_mounts_the_app_admins_section_behind_the_staff_layers() 
         .insert(&db)
         .await
         .expect("bound it to org A");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         let col = (role == "global_admin").then_some(1);
         admin_app_admins_sweep(&router, &format!("{role}@A"), &mut w, col).await;
         entity::app_admins::Entity::delete_by_id(grant.id)
             .exec(&db)
             .await
             .expect("remove the grant");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
     }
     w.clear().await;
     for id in [acting.id, a.id, b.id] {
@@ -4967,7 +4967,7 @@ async fn the_composition_carries_the_app_admins_section() {
     }
     assert_eq!(
         carrying,
-        vec![(oxy_server_authz::Action::PlatformGrants, 0)],
+        vec![(oxy_access::Action::PlatformGrants, 0)],
         "the sections mounting /app-admins"
     );
 }
@@ -5055,7 +5055,7 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
         .exec(&db)
         .await
         .expect("clear a stale guest grant");
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
 
     usage_report_sweep(&router, "non-staff", false).await;
     let owner = OwnerEnv::set(oxy_authn::user::LOCAL_GUEST_EMAIL);
@@ -5146,13 +5146,13 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
         .await
         .expect("bound it to the org");
         // The grant read is cached per process.
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
         usage_report_sweep(&router, role, role == "global_admin").await;
         entity::app_admins::Entity::delete_by_id(grant.id)
             .exec(&db)
             .await
             .expect("remove the grant");
-        oxy_server_authz::globals::invalidate_admin_cache();
+        oxy_access::globals::invalidate_admin_cache();
     }
     for id in [acting.id, in_scope.id] {
         entity::organizations::Entity::delete_by_id(id)
@@ -5320,7 +5320,7 @@ async fn the_api_seam_mounts_assume_role_outside_the_staff_console() {
         .exec(&db)
         .await
         .expect("clear a stale guest grant");
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
     // Likewise a live session the guest was left holding, which would make
     // `/assume/current` non-empty and the console refuse before acting.
     entity::admin_assume_sessions::Entity::update_many()
@@ -5565,7 +5565,7 @@ async fn the_composition_carries_the_feature_flag_routes_on_two_seams() {
     }
     assert_eq!(
         console,
-        vec![oxy_server_authz::Action::PlatformOperate],
+        vec![oxy_access::Action::PlatformOperate],
         "one section mounts the flag console, behind PlatformOperate"
     );
     assert_eq!(
@@ -5613,7 +5613,7 @@ async fn the_composition_carries_the_routing_manifest_as_one_section() {
     }
     assert_eq!(
         console,
-        vec![(oxy_server_authz::Action::PlatformOperate, 0)],
+        vec![(oxy_access::Action::PlatformOperate, 0)],
         "one section mounts the route-role table, behind PlatformOperate, declaring nothing"
     );
 }
@@ -5645,7 +5645,7 @@ async fn the_composition_carries_no_billing_on_any_seam() {
         seams
             .admin
             .iter()
-            .all(|s| s.capability != oxy_server_authz::Action::PlatformOwnerOnly),
+            .all(|s| s.capability != oxy_access::Action::PlatformOwnerOnly),
         "no owner-only section: the Billing queue was the only one"
     );
     for section in &seams.admin {

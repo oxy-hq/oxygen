@@ -178,7 +178,7 @@ fn api(user: AuthenticatedUser) -> Router {
         )
         .route("/refresh", post(h::refresh_preview))
         .layer(middleware::from_fn_with_state(
-            oxy_server_authz::enforcer(),
+            oxy_access::enforcer(),
             workspace_access_middleware,
         ));
     Router::new()

@@ -155,7 +155,7 @@ mod tests {
     }
 
     // That the wire form matches the stored enums' serde form is pinned in
-    // `oxy-server-authz` (`org_rows.rs`), which names `entity`; this crate may
+    // `oxy-access` (`org_rows.rs`), which names `entity`; this crate may
     // not, even for a test (`crates/authz/CLAUDE.md`).
 
     /// Every stored value parses back to the role that writes it.

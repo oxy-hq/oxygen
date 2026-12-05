@@ -19,8 +19,8 @@ use oxy_surface_core::decision_ports::DecisionApps;
 use std::collections::BTreeMap;
 
 use entity::{decision_definitions, decision_runs};
+use oxy_access::Caller;
 use oxy_authz::Principal;
-use oxy_server_authz::Caller;
 use sea_orm::sea_query::{Condition, Expr};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, DbBackend, DbErr, EntityTrait,

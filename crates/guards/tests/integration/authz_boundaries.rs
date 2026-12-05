@@ -124,7 +124,7 @@ const ALLOWED: &[(&str, &str)] = &[
         // Moved, not added (C3a, 2026-11-28): `cap_org_role` was in
         // `server-authz/src/caller.rs`, under the `server-authz/src/` entry above, and
         // moved to the port crate so `oxy-custom-apps` and `oxy-workspace-runtime` can cap
-        // a role without `oxy-server-authz`. Its body is unchanged, and so it was again
+        // a role without `oxy-access`. Its body is unchanged, and so it was again
         // when V3-f (2026-12-04) folded that crate into `oxy-authz` as `port`.
         "authz/src/port/role_cap.rs",
         "a token-ceiling transform of a role a membership row already gave, not a decision: \
@@ -235,7 +235,7 @@ fn every_allowlist_entry_still_covers_a_banned_shape() {
 #[test]
 fn authorization_does_not_scatter_outside_the_allowlist() {
     // Workspace-wide (it began as oxy-app only): authz enforcement is being pulled into sibling crates
-    // (a future `oxy-server-authz`), and a banned decision must be caught wherever it lands.
+    // (a future `oxy-access`), and a banned decision must be caught wherever it lands.
     let crates_root = crates_root();
     let mut files = Vec::new();
     rust_sources(crates_root, &mut files);

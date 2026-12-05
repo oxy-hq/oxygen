@@ -46,7 +46,7 @@ pub struct ViewerStanding {
 /// what a screen shows or a query returns.
 ///
 /// `viewer` is the request's caller, built by the surface from the signed-in
-/// user WITH their credential (`oxy_server_authz::Caller::from_user(..)`,
+/// user WITH their credential (`oxy_access::Caller::from_user(..)`,
 /// `as_contract()`): its `user_id` is the user's id.
 pub async fn viewer_standing(
     reads: StandingReads<'_>,

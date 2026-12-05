@@ -19,7 +19,7 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 /// for the form that tells the two apart.
 pub(crate) async fn may_call_as(
     db: &sea_orm::DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     app: &apps::Model,
     environment: &AppEnvironment,
     site: &'static str,
@@ -31,12 +31,12 @@ pub(crate) async fn may_call_as(
 
 /// [`may_call_as`], telling a refusal from a failed read: `Err` when the
 /// caller's facts, their platform grant or the app's access rows could not be
-/// read. The caller's facts are the ones `oxy_server_authz::enforce_for`
+/// read. The caller's facts are the ones `oxy_access::enforce_for`
 /// loads (`load_principal_facts`, workspace facts included). For a send's
 /// delivery, which retries a blip and kills only a real refusal.
 pub(crate) async fn may_call_as_checked(
     db: &sea_orm::DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     app: &apps::Model,
     environment: &AppEnvironment,
     site: &'static str,
@@ -53,7 +53,7 @@ pub(crate) async fn may_call_as_checked(
         )
         .await;
     }
-    let facts = oxy_server_authz::loader::load_principal_facts(db, caller)
+    let facts = oxy_access::loader::load_principal_facts(db, caller)
         .await
         .ok_or_else(|| sea_orm::DbErr::Custom("the caller's facts could not be read".into()))?;
     // The existing check: the route door's cached verdict when there is one

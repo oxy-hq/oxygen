@@ -114,7 +114,7 @@ impl<'a> Caller<'a> {
     /// own (`agent_scope`), not "every environment", and the decision asked
     /// here names none.
     pub(crate) async fn has_reach(&self, app: &apps::Model) -> bool {
-        let caller = oxy_server_authz::Caller::from_user(self.user);
+        let caller = oxy_access::Caller::from_user(self.user);
         may_read_non_production(&caller, self.marker.is_some(), app).await
     }
 }
@@ -222,7 +222,7 @@ pub(crate) async fn require_reach(
     }
     // The request's user with the credential it arrived with: a token that
     // carries no staff standing opens no non-production environment.
-    let caller = oxy_server_authz::Caller::from_user(user);
+    let caller = oxy_access::Caller::from_user(user);
     if is_production(environment) || may_open_non_production(&caller, app).await {
         return Ok(());
     }

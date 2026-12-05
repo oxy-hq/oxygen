@@ -13,11 +13,11 @@ edition.workspace = true
 [dependencies]
 oxy-workspace-request = { workspace = true }
 # No oxy-app in the shipped graph (decompose R1, 2026-11-23): the guards come
-# from oxy-server-authz, the workspace extractor from oxy, and
+# from oxy-access, the workspace extractor from oxy, and
 # the AdminSection seam and pod roles from oxy-surface-core. Its route-role test
 # moved up to oxy-server (decompose TR), so not even a dev-dependency remains.
 oxy-surface-core = { workspace = true }  # AppState (the router state type), seams::AdminSection, pods::role_manifest
-oxy-server-authz = { workspace = true }  # Action, role_guards, staff::{scope, org_filter}, workspace_role
+oxy-access = { workspace = true }  # Action, role_guards, staff::{scope, org_filter}, workspace_role
 # No `oxy`: the extractor is oxy-workspace-request's port twin since domain
 # S7-3b(i).
 oxy-shared = { workspace = true }

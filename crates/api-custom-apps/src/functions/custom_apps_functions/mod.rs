@@ -1650,7 +1650,7 @@ async fn isolate_route(
         headers: sanitize_request_headers(request.headers),
         user_id: outcome.user_id,
         user_email: outcome.user_email.clone(),
-        caller: oxy_server_authz::Caller::from(outcome.caller.clone()),
+        caller: oxy_access::Caller::from(outcome.caller.clone()),
         user_name: Some(outcome.user_name.clone()),
         user_picture: outcome.user_picture.clone(),
         identity_kind: runtime::CtxIdentityKind::User,
@@ -2172,7 +2172,7 @@ fn system_run_args<'a>(
         None => (
             run.owner_id,
             Some(system_email.clone()),
-            oxy_server_authz::Caller::without_credential(run.owner_id, &system_email),
+            oxy_access::Caller::without_credential(run.owner_id, &system_email),
             None,
             None,
             runtime::CtxIdentityKind::System,
@@ -2386,7 +2386,7 @@ struct RunArgs<'a> {
     /// role and app-role lookups below are asked of, so an API token's grants
     /// and ceiling hold inside a function too. A system run (schedule, Airway,
     /// manual job) has no request behind it and carries no credential.
-    caller: oxy_server_authz::Caller,
+    caller: oxy_access::Caller,
     /// Display identity for `ctx.user.name` / `ctx.user.picture`. `None` on the
     /// system paths (schedule / Airway / manual job run), where the `user_id` is
     /// only the org owner's FK and there is no caller to attribute the run to —

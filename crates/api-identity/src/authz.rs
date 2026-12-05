@@ -1,11 +1,11 @@
-//! `oxy_server_authz`, under the path the token code has always used for it
+//! `oxy_access`, under the path the token code has always used for it
 //! (`authz::{Action, Caller, PrincipalFacts, globals, …}`), plus [`caller_of`].
 //!
 //! The same shim `oxy-app` keeps at `server::authz`: the model and the fact
-//! loading are `oxy-server-authz`'s, which every surface may depend on.
+//! loading are `oxy-access`'s, which every surface may depend on.
 
-pub use oxy_server_authz::*;
-pub use oxy_server_authz::{globals, loader};
+pub use oxy_access::*;
+pub use oxy_access::{globals, loader};
 
 /// The [`Caller`] behind a request's actor: its user and the key or token it
 /// authenticated with. What every email-keyed authorization door takes, so an

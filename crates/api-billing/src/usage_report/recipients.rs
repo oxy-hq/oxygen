@@ -133,8 +133,8 @@ fn not_a_recipient() -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oxy_access::globals::StaffAddress;
     use oxy_authz::PlatformRole;
-    use oxy_server_authz::globals::StaffAddress;
     use uuid::Uuid;
 
     fn recipient(email: &str, role: Option<PlatformRole>, scope: Scope) -> Recipient {

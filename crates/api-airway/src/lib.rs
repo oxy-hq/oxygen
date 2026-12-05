@@ -112,7 +112,7 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// over from its `AppState` at the mount.
 pub fn routes(
     drivers: &agentic_runtime::drivers::AgenticDrivers,
-    platform: oxy_server_authz::PlatformDatabase,
+    platform: oxy_access::PlatformDatabase,
 ) -> Router {
     Router::new()
         .route("/airway-pipelines", get(pipelines::list_pipelines))
@@ -138,7 +138,7 @@ pub fn routes(
 }
 
 /// The upload, with the body limit it needs and the reads do not.
-fn upload_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn upload_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route("/source-uploads/reports", post(upload_report))
         // Without this, axum 0.8's 2 MiB default governs and the handler's own
@@ -284,7 +284,7 @@ mod tests {
             .merge(routes(
                 &agentic_pipeline::drivers::PipelineDrivers::detached(),
                 std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
-                    as oxy_server_authz::PlatformDatabase,
+                    as oxy_access::PlatformDatabase,
             ));
     }
 }

@@ -59,7 +59,7 @@ fn state(t: &Tenant) -> AppState {
         agentic_state: Some(Arc::new(agentic)),
         semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),

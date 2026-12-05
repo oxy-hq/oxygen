@@ -54,7 +54,7 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 /// `AppState` at the mount.
 pub fn workspace_routes(
     drivers: &agentic_runtime::drivers::AgenticDrivers,
-    platform: oxy_server_authz::PlatformDatabase,
+    platform: oxy_access::PlatformDatabase,
 ) -> Router {
     Router::new()
         // From the compile boundary, so the customer-nav sidebar renders on a
@@ -73,7 +73,7 @@ pub fn workspace_routes(
 
 fn schedule_routes(
     drivers: &agentic_runtime::drivers::AgenticDrivers,
-) -> Router<oxy_server_authz::PlatformDatabase> {
+) -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route("/", get(schedules::list).post(schedules::create))
         .route(

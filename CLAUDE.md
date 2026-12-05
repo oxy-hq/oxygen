@@ -266,11 +266,11 @@ Every authorization decision goes through **`oxy-authz`** (`crates/authz`) — o
 
 - **Never decide access by hand.** No `matches!(role, Owner | Admin)` in a handler, no
   reading `OXY_OWNER` / the `app_admins` table. Take a `role_guards::*` extractor (there
-  are 9), or call `oxy_server_authz::enforce_guard(..)`. `crates/guards/tests/integration/authz_boundaries.rs`
+  are 9), or call `oxy_access::enforce_guard(..)`. `crates/guards/tests/integration/authz_boundaries.rs`
   **fails the build** otherwise — its allowlist is a backlog, not an exemption list.
 - **Platform standing** (`is_owner` / `is_app_admin`) is read **only** by
-  `oxy_server_authz::globals`: one door for a decision, one for a flag to display.
-- **The crate owns the model; the app owns fact-loading** (`oxy_server_authz::loader`) —
+  `oxy_access::globals`: one door for a decision, one for a flag to display.
+- **The crate owns the model; the app owns fact-loading** (`oxy_access::loader`) —
   loading needs DB primitives, so it can't live in the crate. Keep `oxy-authz` on `uuid`,
   `tracing`, `async-trait`, `thiserror`, `chrono`, `serde`, `http` (`[kernel.only]`): no DB, so the model tests without one.
 - **Decisions are `existing_allow && allows(..)`**, so the model can only ever *subtract*

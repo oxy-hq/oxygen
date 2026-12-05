@@ -79,7 +79,7 @@ axum = { workspace = true }
 # router is handed, the local workspace path, the TLS listener and the
 # worker's masked database URL.
 oxy-feature-flags = { workspace = true }
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 oxy-observability = { workspace = true }
 oxy-config = { workspace = true }
 axum-server = { workspace = true }

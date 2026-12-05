@@ -27,7 +27,7 @@ oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The operator check on reading another user's thread asks the `PlatformOps`
 # ring, the same crate the other surfaces ask.
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 oxy-authz = { workspace = true }
 # The run-output vocabulary (events, outputs, content blocks, the renderer), down
 # from `oxy` in domain S7.

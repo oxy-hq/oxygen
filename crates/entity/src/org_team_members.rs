@@ -4,7 +4,7 @@
 //! decided per-app by [`super::app_team_grants`], so the same "Finance" team can be
 //! plain members of one app and admins of another.
 //!
-//! Rows are FACTS. `oxy_server_authz::loader` walks
+//! Rows are FACTS. `oxy_access::loader` walks
 //! `user → org_team_members → app_team_grants` and unions the result into the SAME
 //! `PrincipalFacts` vectors that direct `app_members` rows populate — which is why
 //! no `oxy-authz` ring mentions teams.

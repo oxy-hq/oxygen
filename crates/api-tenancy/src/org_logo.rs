@@ -15,14 +15,14 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use chrono::Utc;
 use entity::organizations;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
 
-use oxy_server_authz::org_context::OrgContextExtractor;
-use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_access::org_context::OrgContextExtractor;
+use oxy_access::role_guards::OrgAdmin;
 
 /// Logos are tiny; cap well below axum's default 2 MB body limit.
 const MAX_LOGO_BYTES: usize = 1024 * 1024; // 1 MB
@@ -88,7 +88,7 @@ pub async fn upload_org_logo(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     let mut active: organizations::ActiveModel =
-        oxy_server_authz::org_rows::stored_org_row(&ctx.org).into();
+        oxy_access::org_rows::stored_org_row(&ctx.org).into();
     active.logo = ActiveValue::Set(Some(body.to_vec()));
     active.logo_content_type = ActiveValue::Set(Some(content_type.to_string()));
     // Bump updated_at so the frontend's `?v=updated_at` cache-bust changes
@@ -109,7 +109,7 @@ pub async fn delete_org_logo(OrgAdmin(ctx): OrgAdmin) -> Result<StatusCode, Stat
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     let mut active: organizations::ActiveModel =
-        oxy_server_authz::org_rows::stored_org_row(&ctx.org).into();
+        oxy_access::org_rows::stored_org_row(&ctx.org).into();
     active.logo = ActiveValue::Set(None);
     active.logo_content_type = ActiveValue::Set(None);
     active.updated_at = ActiveValue::Set(Utc::now().fixed_offset());

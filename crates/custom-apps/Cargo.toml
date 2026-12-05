@@ -97,9 +97,9 @@ migration = { workspace = true }
 oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 futures = { workspace = true }
 # Tests only: the crate names only the port (`oxy_authz`); its in-source
-# tests build callers with the wrapper (`oxy_server_authz::Caller::from_user`),
+# tests build callers with the wrapper (`oxy_access::Caller::from_user`),
 # which carry `ServerAuthz`.
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 # Tests only: the credential fixtures (`CredentialContext`, `credential_parts`)
 # the in-source tests build callers from. No normal dependency since domain CA5:
 # the gate authenticates through `oxy_authz::RequestAuthenticator`.

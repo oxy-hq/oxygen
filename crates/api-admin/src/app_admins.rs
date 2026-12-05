@@ -53,9 +53,9 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_server_authz::globals::invalidate_admin_cache;
-use oxy_server_authz::staff::delegation;
-use oxy_server_authz::staff::stored_grant::delegatable;
+use oxy_access::globals::invalidate_admin_cache;
+use oxy_access::staff::delegation;
+use oxy_access::staff::stored_grant::delegatable;
 use oxy_surface_core::audit;
 
 pub fn router() -> Router {

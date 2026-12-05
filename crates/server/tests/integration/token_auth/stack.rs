@@ -19,13 +19,13 @@ use axum::routing::{get, post};
 use axum::{Router, middleware};
 use entity::org_members::{self, OrgRole};
 use entity::{app_admins, apps};
+use oxy_access::Caller;
+use oxy_access::role_guards::{WorkspaceAdmin, WorkspaceEditor};
 use oxy_authn::authenticator::Authenticator;
 use oxy_authn::built_in::BuiltInAuthenticator;
 use oxy_authn::token::credential::source;
 use oxy_authn::token::personal::{self, GrantSpec, NewToken};
 use oxy_authz::{PlatformRole, RoleCeiling};
-use oxy_server_authz::Caller;
-use oxy_server_authz::role_guards::{WorkspaceAdmin, WorkspaceEditor};
 use oxy_workspace_runtime::request::workspace_context::workspace_access_middleware;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -85,7 +85,7 @@ fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
 /// was `build_global_routes`, which `flat_api_surface` still builds) and
 /// assume-role (`oxy-api-admin`'s since the admin split, 2026-11-20; was
 /// `build_global_routes`), which `assume_binding` drives, over none.
-fn concrete_api_surfaces(platform: &oxy_server_authz::PlatformDatabase) -> Router {
+fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> Router {
     oxy_api_tenancy::routes(platform.clone())
         .merge(
             oxy_api_tenancy::partner_console::routes().layer(axum::Extension(std::sync::Arc::new(
@@ -200,7 +200,7 @@ fn workspace_tree() -> Router {
             post(|_: WorkspaceAdmin| async { StatusCode::NO_CONTENT }),
         )
         .layer(middleware::from_fn_with_state(
-            oxy_server_authz::enforcer(),
+            oxy_access::enforcer(),
             workspace_access_middleware,
         ))
         // The platform database port the role guards read the caller's

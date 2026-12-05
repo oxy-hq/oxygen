@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::dto::{AppOrgRow, ListAppsQuery};
 use crate::CustomAppsState;
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 /// The orgs that have apps, with counts: the browser's first tier, without walking the
 /// registry to derive it.

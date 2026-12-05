@@ -1,7 +1,7 @@
 //! A tenant role under a token's ceiling: the two caps the role resolutions
 //! apply after reading a membership.
 //!
-//! Moved here from `oxy_server_authz::caller` (C3a, 2026-11-28), which
+//! Moved here from `oxy_access::caller` (C3a, 2026-11-28), which
 //! re-exports both at their old paths, so that publish authorization
 //! (`oxy-custom-apps`) and the workspace middleware (`oxy-workspace-runtime`)
 //! can cap a role without the enforcement crate. The bodies are unchanged.

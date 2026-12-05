@@ -57,7 +57,7 @@ pub(crate) async fn require_own(
     user: &AuthenticatedUser,
     environment: &AppEnvironment,
 ) -> Result<(), ScopeError> {
-    let caller = oxy_server_authz::Caller::from_user(user);
+    let caller = oxy_access::Caller::from_user(user);
     if may_open_environment(db, &caller, app, environment).await {
         Ok(())
     } else {

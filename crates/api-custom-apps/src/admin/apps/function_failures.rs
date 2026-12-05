@@ -63,8 +63,8 @@ use chrono::{DateTime, Duration, Utc};
 use entity::prelude::{AppFunctionInvocations, Apps, Organizations};
 use entity::{app_function_invocations, apps, org_billing, organizations};
 use migration::FUNCTION_INVOCATION_FAILURE_PREDICATE as FAILURE_PREDICATE;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_surface_core::pagination::{PageLinks, cursor_links};
 use sea_orm::sea_query::Expr;
 use sea_orm::{

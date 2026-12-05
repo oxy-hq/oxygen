@@ -32,7 +32,7 @@ use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
 use crate::frontline_grants::{self, GrantError};
-use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_access::role_guards::OrgAdmin;
 
 #[derive(Debug, Serialize)]
 pub struct WorkerRow {
@@ -235,7 +235,7 @@ pub async fn set_worker_apps(
     };
     if !frontline_grants::may_grant_apps(
         &db,
-        &oxy_server_authz::Caller::of(&actor.user, actor.credential.as_ref()),
+        &oxy_access::Caller::of(&actor.user, actor.credential.as_ref()),
         org_id,
     )
     .await

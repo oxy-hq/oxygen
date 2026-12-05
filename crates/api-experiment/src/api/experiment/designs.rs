@@ -18,7 +18,7 @@ use super::{ApiError, connect, internal};
 use crate::experiment::adopt::{AdoptError, adopt_proposal};
 use crate::experiment::design_store::{self, Design, DesignError, Edit};
 use crate::experiment::register::{RegisterError, register};
-use oxy_server_authz::role_guards::{ExperimentAuthorGuard, ExperimentRegisterGuard};
+use oxy_access::role_guards::{ExperimentAuthorGuard, ExperimentRegisterGuard};
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// The experiment's design, as every route here returns it.

@@ -20,7 +20,7 @@ use oxy_platform::db::establish_connection;
 use std::future::Future;
 use uuid::Uuid;
 
-use oxy_server_authz::partner_authz::{PartnerCapability, PartnerScope, resolve_scope};
+use oxy_access::partner_authz::{PartnerCapability, PartnerScope, resolve_scope};
 
 #[derive(serde::Deserialize)]
 pub struct PartnerPath {
@@ -53,8 +53,8 @@ pub async fn partner_middleware(
     // Everything here is asked of the CALLER — the user with the credential the
     // request arrived with — so an API token sees only the sessions it opened
     // and resolves a scope only when it carries partner standing.
-    let caller = oxy_server_authz::Caller::from_user(&user);
-    let elsewhere = oxy_server_authz::assume_liveness::live_sessions_for(&db, &caller)
+    let caller = oxy_access::Caller::from_user(&user);
+    let elsewhere = oxy_access::assume_liveness::live_sessions_for(&db, &caller)
         .await
         .into_iter()
         .find(|s| s.org_id != partner_org_id);
@@ -93,7 +93,7 @@ impl PartnerActor {
     /// capability-only check is turned into an HTTP decision; the decision itself is
     /// made by the unified authz model.
     pub fn require(&self, cap: PartnerCapability) -> Result<(), StatusCode> {
-        if oxy_server_authz::partner_allows(&self.0, None, cap) {
+        if oxy_access::partner_allows(&self.0, None, cap) {
             Ok(())
         } else {
             Err(StatusCode::FORBIDDEN)
@@ -132,7 +132,7 @@ where
 mod tests {
     use super::*;
     use axum::body::Body;
-    use oxy_server_authz::partner_authz::Capabilities;
+    use oxy_access::partner_authz::Capabilities;
 
     fn scope_with(manage_apps: bool) -> PartnerScope {
         PartnerScope {

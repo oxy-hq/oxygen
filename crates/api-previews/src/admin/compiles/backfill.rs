@@ -4,7 +4,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::response::Response;
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde::Serialize;
 

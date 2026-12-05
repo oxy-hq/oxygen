@@ -40,8 +40,7 @@ pub(super) async fn cells(world: &World, snap: &mut Snapshot) {
             .await
             .expect("read persona")
             .expect("persona seeded");
-        let caller =
-            oxy_server_authz::Caller::from_user(&oxy_authn::authenticated_user_from_row(user));
+        let caller = oxy_access::Caller::from_user(&oxy_authn::authenticated_user_from_row(user));
         let caller = caller.as_contract();
         for shape in APPS {
             let app = app(world, shape).await;

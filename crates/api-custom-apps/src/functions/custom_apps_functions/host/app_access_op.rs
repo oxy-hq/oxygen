@@ -31,11 +31,11 @@ mod parse;
 
 use entity::apps;
 use entity::prelude::Apps;
+use oxy_access::Caller;
 use oxy_authn::token::app_access;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::CredentialContext;
 use oxy_authz::{Action, Resource};
-use oxy_server_authz::Caller;
 use oxy_surface_core::app_platform_seam::{self, PlatformActionError};
 use sea_orm::EntityTrait;
 use serde_json::Value;
@@ -277,7 +277,7 @@ async fn allowed(
     resolved: Option<&app_platform_seam::ResolvedPipeline>,
 ) -> Result<(), HostError> {
     let caller = Caller::of(&account_user(credential), Some(credential));
-    let allowed = oxy_server_authz::enforce_for(
+    let allowed = oxy_access::enforce_for(
         &host.db,
         &caller,
         label(action),

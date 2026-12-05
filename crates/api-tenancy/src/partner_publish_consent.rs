@@ -21,7 +21,7 @@ use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
-use oxy_server_authz::role_guards::{OrgAdmin, OrgAdminStrict};
+use oxy_access::role_guards::{OrgAdmin, OrgAdminStrict};
 use oxy_surface_core::audit::{self, AuditEntry};
 
 #[derive(Serialize)]

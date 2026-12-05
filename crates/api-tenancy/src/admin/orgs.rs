@@ -33,7 +33,7 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -130,9 +130,9 @@ pub async fn create_org(
         // in this change. Answering "you don't have permission" to a database blip is
         // both wrong and unactionable, and two call sites disagreeing about it is the
         // drift the helper split was meant to end.
-        let facts = match oxy_server_authz::loader::load_platform_facts(
+        let facts = match oxy_access::loader::load_platform_facts(
             &db,
-            &oxy_server_authz::Caller::from_user(&actor),
+            &oxy_access::Caller::from_user(&actor),
         )
         .await
         {

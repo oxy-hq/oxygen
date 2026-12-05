@@ -29,7 +29,7 @@
 //! target org isn't in `{id}` needs its own check, and should say so out loud — #3 is the
 //! worked example of doing that for a target the path can't express.
 //!
-//! Down from `oxy_server_authz::app_scope_guard` (depth D5): it is
+//! Down from `oxy_access::app_scope_guard` (depth D5): it is
 //! authorization plumbing, and app-core no longer depends on this crate.
 
 use std::collections::HashMap;

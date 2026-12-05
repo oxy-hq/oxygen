@@ -33,7 +33,7 @@ use oxy_tenancy::org_teams::service as access_service;
 use std::sync::Arc;
 // The cache-flushing wrapper (the flushed caches are `oxy-custom-apps`').
 use crate::org_teams::write_access::write_access;
-use oxy_server_authz::partner_authz::{PartnerCapability, PartnerScope};
+use oxy_access::partner_authz::{PartnerCapability, PartnerScope};
 use oxy_surface_core::audit::{self, ActorType, AuditEntry};
 
 #[derive(Serialize)]
@@ -157,16 +157,16 @@ async fn require_own_org_authority(
         .map_err(internal("check own-org role"))?
         .is_some();
     let is_officer = is_real_officer
-        || oxy_server_authz::assume_liveness::is_session_live(
+        || oxy_access::assume_liveness::is_session_live(
             db,
-            &oxy_server_authz::Caller::from_user(&actor),
+            &oxy_access::Caller::from_user(&actor),
             org_id,
         )
         .await;
 
-    let allowed = oxy_server_authz::enforce_for(
+    let allowed = oxy_access::enforce_for(
         db,
-        &oxy_server_authz::Caller::from_user(&actor),
+        &oxy_access::Caller::from_user(&actor),
         "partner_console.own_app",
         oxy_authz::Action::AppAccessManage,
         oxy_authz::Resource::org(org_id),

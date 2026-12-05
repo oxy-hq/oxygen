@@ -81,7 +81,7 @@ async fn checks(
     if caller.marker.is_some() {
         return false;
     }
-    let asked = oxy_server_authz::Caller::from_user(caller.user);
+    let asked = oxy_access::Caller::from_user(caller.user);
     let environment = environment.app_environment();
     oxy_custom_apps::app_check::may_check(db, &asked, app, &environment).await
 }

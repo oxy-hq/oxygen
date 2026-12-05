@@ -12,8 +12,8 @@
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Router, middleware};
+use oxy_access::role_guards::{WorkspaceAdmin, WorkspaceEditor};
 use oxy_authz::RoleCeiling;
-use oxy_server_authz::role_guards::{WorkspaceAdmin, WorkspaceEditor};
 use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_runtime::request::workspace_context::workspace_access_middleware;
 
@@ -45,7 +45,7 @@ fn tree() -> Router {
             ),
         )
         .layer(middleware::from_fn_with_state(
-            oxy_server_authz::enforcer(),
+            oxy_access::enforcer(),
             workspace_access_middleware,
         ))
         .with_state(crate::workspace_ports::platform_db());

@@ -19,8 +19,8 @@ use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_server_authz::staff::admin_scope::AdminScope;
-use oxy_server_authz::staff::scope::org_scope_clause;
+use oxy_access::staff::admin_scope::AdminScope;
+use oxy_access::staff::scope::org_scope_clause;
 use oxy_surface_core::admin_db::{connect, db_err};
 
 /// How far back a group may reach. A week by default: long enough to see a nightly

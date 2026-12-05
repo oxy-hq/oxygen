@@ -141,10 +141,10 @@ allowed = [
   "agentic-pipeline::scheduler <- agentic_runtime::schedules::stamp_trigger_metadata",
   "agentic-pipeline::scheduler <- agentic_runtime::schedules::update_schedule",
   "agentic-pipeline::state <- agentic_runtime::agentic_state::AgenticState",
-  # oxy-api-admin -> oxy-server-authz (2): the assume-role shim over oxy-server-authz.
-  # Remove: import from oxy-server-authz.
-  "oxy-api-admin::assume::authz <- oxy_server_authz::*",
-  "oxy-api-admin::assume::authz <- oxy_server_authz::loader",
+  # oxy-api-admin -> oxy-access (2): the assume-role shim over oxy-access.
+  # Remove: import from oxy-access.
+  "oxy-api-admin::assume::authz <- oxy_access::*",
+  "oxy-api-admin::assume::authz <- oxy_access::loader",
   # oxy-api-custom-apps -> agentic-runtime (1): the surface over a lower crate: old
   # paths kept when the code moved down to agentic-runtime. Remove: callers import
   # from agentic-runtime.
@@ -266,15 +266,14 @@ allowed = [
   "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::store",
   "oxy-api-custom-apps-build-checks <- oxy_custom_apps::build_checks::task",
   "oxy-api-custom-apps-build-checks::environment <- oxy_custom_apps::build_checks::environment::*",
-  # oxy-api-identity -> oxy-server-authz (3): the surface's `authz` shim over oxy-
-  # server-authz, which every surface may depend on. Remove: import from oxy-server-
-  # authz.
-  "oxy-api-identity::authz <- oxy_server_authz::*",
-  "oxy-api-identity::authz <- oxy_server_authz::globals",
-  "oxy-api-identity::authz <- oxy_server_authz::loader",
-  # oxy-api-workspaces -> oxy-server-authz (1): the surface's `authz` shim over oxy-
-  # server-authz. Remove: import from oxy-server-authz.
-  "oxy-api-workspaces::authz <- oxy_server_authz::*",
+  # oxy-api-identity -> oxy-access (3): the surface's `authz` shim over
+  # oxy-access, which every surface may depend on. Remove: import from oxy-access.
+  "oxy-api-identity::authz <- oxy_access::*",
+  "oxy-api-identity::authz <- oxy_access::globals",
+  "oxy-api-identity::authz <- oxy_access::loader",
+  # oxy-api-workspaces -> oxy-access (1): the surface's `authz` shim over
+  # oxy-access. Remove: import from oxy-access.
+  "oxy-api-workspaces::authz <- oxy_access::*",
   # oxy-compile-runtime -> oxy-compile (15): old paths kept when the compile domain
   # took the reads (S6). Remove: callers import from oxy-compile.
   "oxy-compile-runtime::maintenance <- oxy_compile::served_revision::REVISION_IN_USE",

@@ -107,7 +107,7 @@ pub(crate) async fn admit(
         .map_err(|e| SandboxError::db("load the app", e))?
         .ok_or(SandboxError::AppNotFound)?;
     // Credential-aware: a token that carries no staff standing is no staff.
-    let caller = oxy_server_authz::Caller::from_user(user);
+    let caller = oxy_access::Caller::from_user(user);
     if !opens(&db, &caller, &app, &door).await {
         return Err(refusal(&caller, &door));
     }
@@ -135,7 +135,7 @@ pub(crate) async fn admit(
 /// app's staging, and for no other token.
 async fn opens(
     db: &DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     app: &apps::Model,
     door: &Door<'_>,
 ) -> bool {
@@ -156,7 +156,7 @@ async fn opens(
 /// Whether a sandbox agent token is asking to delete production or staging.
 /// `false` for every other caller, who is told `not_a_sandbox` further on.
 fn deletes_a_fixed_environment(
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     door: &Door<'_>,
     environment: &AppEnvironment,
 ) -> bool {
@@ -167,7 +167,7 @@ fn deletes_a_fixed_environment(
 
 /// A sandbox agent token is answered as if what it asked for did not exist:
 /// another creator's sandbox, production and staging are not its to learn of.
-fn refusal(caller: &oxy_server_authz::Caller, door: &Door<'_>) -> SandboxError {
+fn refusal(caller: &oxy_access::Caller, door: &Door<'_>) -> SandboxError {
     match (caller.is_sandbox_agent(), door) {
         (true, Door::Named(name) | Door::Sandbox(name)) => {
             SandboxError::NotFound((*name).to_string())
@@ -217,7 +217,7 @@ pub async fn create(
     } = admit(&actor.user, marker, id, Door::New).await?;
     let environment = parse(&body.name)?;
     let pinner = pinner.as_ref().map(|Extension(pinner)| pinner);
-    let caller = oxy_server_authz::Caller::from_user(&actor.user);
+    let caller = oxy_access::Caller::from_user(&actor.user);
     let (branch, semantic_branch) = requested_branch(
         (&db, &*publisher.workspace_config),
         &caller,
@@ -251,7 +251,7 @@ pub async fn create(
 /// exists.
 async fn requested_branch(
     (db, compiled): (&DatabaseConnection, &dyn CompiledWorkspaceConfig),
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     app: &apps::Model,
     environment: &AppEnvironment,
     body: &CreateEnvironmentRequest,
@@ -298,7 +298,7 @@ async fn requested_branch(
 /// parse is left to the create's own `invalid_parent`.
 async fn may_fork_from(
     db: &DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     app: &apps::Model,
     from: &str,
 ) -> Result<(), SandboxError> {
@@ -383,8 +383,8 @@ mod tests {
             Uuid::from_u128(1),
             Uuid::from_u128(3),
         );
-        let agent = oxy_server_authz::Caller::from_user(&fixture::user(Some(credential)));
-        let person = oxy_server_authz::Caller::from_user(&fixture::user(None));
+        let agent = oxy_access::Caller::from_user(&fixture::user(Some(credential)));
+        let person = oxy_access::Caller::from_user(&fixture::user(None));
         let sandbox = AppEnvironment::parse("dev-a").expect("a sandbox");
         for fixed in [AppEnvironment::Production, AppEnvironment::Staging] {
             let name = fixed.name();

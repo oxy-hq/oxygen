@@ -15,8 +15,8 @@ use crate::custom_apps_sandboxes::publish::PublishCredential::{
 };
 use crate::custom_apps_sandboxes::publish::{PublishCredential, target_of};
 use axum::response::IntoResponse;
+use oxy_access::Caller;
 use oxy_custom_apps::sandbox_retention as retention;
-use oxy_server_authz::Caller;
 
 const APP: Uuid = Uuid::from_u128(1);
 const ORG: Uuid = Uuid::from_u128(2);

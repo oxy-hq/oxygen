@@ -9,7 +9,7 @@
 //! surface above it cannot be called from there: who may act ([`may_act_as`],
 //! re-checked on every request by `org_context` and `workspace_context`), the role
 //! a session runs with (`ActingAs`), and the refusal of the console while acting
-//! (`block_admin_while_acting`). Session liveness is `oxy-server-authz`'s
+//! (`block_admin_while_acting`). Session liveness is `oxy-access`'s
 //! (`assume_liveness`).
 //!
 //! ## Why this exists
@@ -86,20 +86,20 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_server_authz::assume::may_act_as;
+use oxy_access::assume::may_act_as;
 use oxy_surface_core::audit::{self, AuditEntry};
 use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 
-// The liveness queries are `oxy-server-authz`'s (`assume_liveness`), which the authz
+// The liveness queries are `oxy-access`'s (`assume_liveness`), which the authz
 // fact loader and the partner tier read too.
-use oxy_server_authz::assume_liveness::{MAX_SESSION, live_filter, usable_by};
+use oxy_access::assume_liveness::{MAX_SESSION, live_filter, usable_by};
 
-/// `oxy_server_authz` under the path these handlers named it by in `oxy-app`
+/// `oxy_access` under the path these handlers named it by in `oxy-app`
 /// (`server::authz`), plus [`caller_of`](authz::caller_of): the shim
 /// `oxy-api-identity` keeps too (`authz.rs`).
 mod authz {
-    pub use oxy_server_authz::loader;
-    pub use oxy_server_authz::*;
+    pub use oxy_access::loader;
+    pub use oxy_access::*;
 
     /// The [`Caller`] behind a request's actor: its user and the key or token it
     /// authenticated with. `oxy-app`'s `server::authz::caller_of`, verbatim.
@@ -428,7 +428,7 @@ pub async fn history(
     // The capability says the caller may read the log; the grant's SCOPE says whose.
     // A session row names the org that was impersonated, so a bounded grant reads the
     // sessions into its own orgs and no others — narrowed here, ahead of the paging.
-    let scope = oxy_server_authz::staff::scope::list_scope(&db, &actor).await?;
+    let scope = oxy_access::staff::scope::list_scope(&db, &actor).await?;
     let limit = history_page_size(q.limit);
     let offset = q.offset.unwrap_or(0);
     let mut find = AdminAssumeSessions::find();

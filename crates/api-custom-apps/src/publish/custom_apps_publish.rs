@@ -111,7 +111,7 @@ pub struct PublishInput {
     /// authority is resolved for, so an API token publishes only where its
     /// grants reach and with the standing it carries. `None` for a machine
     /// publish, which is authorized by its app id and consent alone.
-    pub publisher: Option<oxy_server_authz::Caller>,
+    pub publisher: Option<oxy_access::Caller>,
     /// Set iff the request authenticated via an **app-scoped** publish token —
     /// OIDC-minted (no human) or partner-minted (a real `created_by`, design §7).
     /// Either way the `app_id` confines the token: authorization is strictly
@@ -143,7 +143,7 @@ pub struct Publisher {
     pub published_by: Option<Uuid>,
     pub published_by_email: Option<String>,
     /// See [`PublishInput::publisher`].
-    pub caller: Option<oxy_server_authz::Caller>,
+    pub caller: Option<oxy_access::Caller>,
     pub machine_app_id: Option<Uuid>,
     pub published_via: Option<String>,
 }
@@ -190,7 +190,7 @@ impl Publisher {
             // right answer — publishing is a developer action and a worker
             // enrolled without a mailbox has no path to it.
             published_by_email: user.email.clone(),
-            caller: Some(oxy_server_authz::Caller::from_user(user)),
+            caller: Some(oxy_access::Caller::from_user(user)),
             machine_app_id,
             published_via,
         }

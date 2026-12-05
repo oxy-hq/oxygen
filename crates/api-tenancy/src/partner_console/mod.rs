@@ -40,7 +40,7 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::partner_console::partner_context::{PartnerActor, partner_middleware};
-use oxy_server_authz::partner_authz::{PartnerCapability, PartnerScope, scopes_for_user};
+use oxy_access::partner_authz::{PartnerCapability, PartnerScope, scopes_for_user};
 use oxy_surface_core::audit::events_for_partner;
 use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 
@@ -162,7 +162,7 @@ pub(crate) async fn require_org_scope(
     // them. The unified model decides both ownership (the org is this partner's client)
     // and capability, scoped to the partner being acted as.
     let managed = &scope.org_ids;
-    if oxy_server_authz::partner_allows(scope, Some(org_id), cap) {
+    if oxy_access::partner_allows(scope, Some(org_id), cap) {
         return Ok(());
     }
     // Deny: 404 when the partner doesn't manage the org (don't leak existence),
@@ -251,7 +251,7 @@ pub async fn list_my_partners(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
 ) -> Result<Json<Vec<MyPartner>>, StatusCode> {
     let db = db().await?;
-    let scopes = scopes_for_user(&db, &oxy_server_authz::Caller::from_user(&user)).await;
+    let scopes = scopes_for_user(&db, &oxy_access::Caller::from_user(&user)).await;
     if scopes.is_empty() {
         return Ok(Json(Vec::new()));
     }
@@ -406,7 +406,7 @@ pub async fn partner_audit(
     OriginalUri(uri): OriginalUri,
     Query(q): Query<AuditQuery>,
 ) -> Result<Paged<AuditEventDto>, StatusCode> {
-    if !oxy_server_authz::partner_allows(&scope, None, PartnerCapability::ViewAudit) {
+    if !oxy_access::partner_allows(&scope, None, PartnerCapability::ViewAudit) {
         return Err(StatusCode::FORBIDDEN);
     }
     let db = db().await?;

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use axum::http::StatusCode;
 use entity::users::UserStatus;
 use entity::{org_members, users};
-use oxy_server_authz::staff::scope;
+use oxy_access::staff::scope;
 use sea_orm::{
     ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult, QueryFilter, Select, Statement,
 };

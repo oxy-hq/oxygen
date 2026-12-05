@@ -30,7 +30,7 @@ use uuid::Uuid;
 /// service-account rotation. Out of the `airhouse` crate in crate-depth B2.
 pub mod inner;
 
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 pub fn router<S>() -> Router<S>
 where

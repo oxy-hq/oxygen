@@ -23,7 +23,7 @@ use sea_orm_migration::prelude::*;
 ///
 /// The authority rules live in `oxy-authz` (`Ring::AppGrant` for who may edit these,
 /// `Ring::AppAccess`/`Ring::AppAdmin` for what they buy). These tables are only
-/// facts — `oxy_server_authz::loader` unions team-reached grants into the SAME
+/// facts — `oxy_access::loader` unions team-reached grants into the SAME
 /// `PrincipalFacts` vectors the direct `app_members` rows already populate, which is
 /// why no ring had to learn about teams.
 #[derive(DeriveMigrationName)]

@@ -28,7 +28,7 @@
 //! (a frontline worker holds no org membership, and `org_middleware` would
 //! refuse exactly the people work is routed to), and the registry under
 //! `/orgs/{org_id}` with `org_middleware` + the subscription guard re-applied.
-//! Its guards come from `oxy-server-authz` and its middlewares from
+//! Its guards come from `oxy-access` and its middlewares from
 //! `oxy-surface-core`, not `oxy-app`; the pure half of the graph (DTOs, readers,
 //! the assignment writes, reach, the semantic binding) is
 //! `oxy_surface_core::operating_graph`, re-exported below.

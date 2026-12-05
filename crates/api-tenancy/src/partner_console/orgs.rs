@@ -36,7 +36,7 @@ use crate::organizations::{
     is_reserved_slug, normalize_invite_email, send_invitation_email, slugify_name,
 };
 use crate::partner_console::partner_context::PartnerActor;
-use oxy_server_authz::partner_authz::PartnerCapability;
+use oxy_access::partner_authz::PartnerCapability;
 use oxy_surface_core::audit::{self, AuditEntry};
 
 #[derive(Deserialize)]
@@ -71,7 +71,7 @@ pub async fn create_org(
     // one partner write that isn't gated on an existing assignment. `create_orgs`
     // is a per-partner ceiling flag (staff can revoke it) that mints billable
     // tenants; it's granted by default to new partnerships (see `sane_default`).
-    if !oxy_server_authz::partner_allows(&scope, None, PartnerCapability::CreateOrgs) {
+    if !oxy_access::partner_allows(&scope, None, PartnerCapability::CreateOrgs) {
         return Err(StatusCode::FORBIDDEN);
     }
 

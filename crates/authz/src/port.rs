@@ -8,9 +8,9 @@
 //!
 //! * `oxy-authz` (T0, this crate) is the model, the one exhaustive `allows()`,
 //!   and, in this module, the port a **domain** enforces through, so that it
-//!   needs neither `oxy-server-authz` (a domain-to-domain edge the tiers
+//!   needs neither `oxy-access` (a domain-to-domain edge the tiers
 //!   forbid) nor `oxy-authn`.
-//! * `oxy-server-authz` (T2) is enforcement: it loads the facts, reads platform
+//! * `oxy-access` (T2) is enforcement: it loads the facts, reads platform
 //!   and partner standing and assume-role sessions, holds the guards, and
 //!   implements [`AuthzEnforcer`].
 //!
@@ -22,12 +22,12 @@
 //!   membership, the token's expiry). It is built from [`CallerParts`], which
 //!   [`crate::caller_parts`] projects from the request's [`crate::AuthenticatedUser`]
 //!   and [`crate::CredentialContext`] (in this crate's `principal` module since Q1 P5).
-//!   `oxy_server_authz::Caller` wraps it and keeps the extractor and the
+//!   `oxy_access::Caller` wraps it and keeps the extractor and the
 //!   request-extension plumbing.
 //! * [`cap_org_role`] and [`cap_workspace_role`]: a tenant role under the
-//!   token's ceiling (moved from `oxy_server_authz` in C3a).
+//!   token's ceiling (moved from `oxy_access` in C3a).
 //! * [`AuthzEnforcer`]: the driver trait, one method per enforcement read a
-//!   domain makes, assume-role included. `oxy-server-authz` implements it by
+//!   domain makes, assume-role included. `oxy-access` implements it by
 //!   delegating to its existing functions, and the host keeps the one
 //!   implementation on `AppState`.
 //! * The values those reads answer: [`PlatformFlags`] and [`Checked`],

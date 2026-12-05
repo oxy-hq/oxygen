@@ -34,7 +34,7 @@ impl<'a> Caller<'a> {
     /// publish token, otherwise whoever oxy-authz lets open the app's
     /// non-production environments (`Action::AppNonProduction`).
     pub(crate) async fn has_reach(&self, app: &apps::Model) -> bool {
-        let caller = oxy_server_authz::Caller::from_user(self.user);
+        let caller = oxy_access::Caller::from_user(self.user);
         may_read_non_production(&caller, self.marker.is_some(), app).await
     }
 }

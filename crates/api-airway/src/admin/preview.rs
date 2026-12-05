@@ -87,7 +87,7 @@ use serde::{Deserialize, Serialize};
 
 use super::KNOWN_SOURCE_KINDS;
 use super::preview_scan::scan_pipelines;
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::{connect, db_err, error_body};
 
 #[derive(Debug, Deserialize)]

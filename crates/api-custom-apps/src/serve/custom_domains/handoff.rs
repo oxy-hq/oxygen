@@ -249,7 +249,7 @@ pub fn clear_session_cookie(headers: &HeaderMap) -> String {
 /// issue certificates. Unauthenticated: whether a hostname is connected is
 /// already public in its DNS.
 pub async fn tls_ask(
-    axum::extract::State(platform): axum::extract::State<oxy_server_authz::PlatformDatabase>,
+    axum::extract::State(platform): axum::extract::State<oxy_access::PlatformDatabase>,
     Query(q): Query<TlsAskQuery>,
 ) -> StatusCode {
     if custom_domains::is_verified(

@@ -5,7 +5,7 @@
 //! stays free of the authz plumbing; [`may_preview`] is the one implementation, the
 //! `WorkspacePreviewer` decision, asked through the authorization port
 //! (`AuthzEnforcer::may_preview`, which delegates to
-//! `oxy_server_authz::role_guards::may_preview`'s body).
+//! `oxy_access::role_guards::may_preview`'s body).
 
 use super::preview_pin::{self, PreviewPin};
 use axum::http::request::Parts;

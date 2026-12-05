@@ -10,9 +10,9 @@ use entity::{
     app_members, apps, org_members, org_members::OrgRole, organizations, partner_grants, users,
     workspaces,
 };
+use oxy_access::Caller;
 use oxy_api_custom_apps::custom_apps_auth::{invalidate_access_cache, resolve_app_role};
 use oxy_api_custom_apps::custom_apps_cache::cached_no_app_role;
-use oxy_server_authz::Caller;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

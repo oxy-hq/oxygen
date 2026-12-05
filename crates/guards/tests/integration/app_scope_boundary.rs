@@ -1054,7 +1054,7 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
     }
     // `delegatable` is a spelling; this is the assertion that it still routes to the
     // model rather than having grown a local opinion about who out-ranks whom. It lives
-    // beside the stored grant shape in `oxy-server-authz` since the admin split's PR 3.
+    // beside the stored grant shape in `oxy-access` since the admin split's PR 3.
     let grant = read("crates/server-authz/src/staff/stored_grant.rs");
     assert!(
         grant
@@ -1115,7 +1115,7 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
 #[test]
 fn an_unexpandable_stored_role_denies_everyone_but_the_owner() {
     let src = read("crates/api-admin/src/app_admins.rs");
-    // `delegatable` sits beside the stored grant shape in `oxy-server-authz` since the
+    // `delegatable` sits beside the stored grant shape in `oxy-access` since the
     // admin split's PR 3; its callers, the grant-table handlers, are `oxy-api-admin`'s
     // `app_admins.rs` since 2026-11-20.
     let grant = read("crates/server-authz/src/staff/stored_grant.rs");

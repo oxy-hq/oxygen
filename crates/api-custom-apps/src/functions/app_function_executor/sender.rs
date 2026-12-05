@@ -33,8 +33,8 @@
 //! this time fails the attempt, and the queue retries it.
 
 use entity::{apps, users};
+use oxy_access::Caller;
 use oxy_custom_apps::events::OxyEvent;
-use oxy_server_authz::Caller;
 use oxy_shared::errors::OxyError;
 use sea_orm::EntityTrait;
 use uuid::Uuid;

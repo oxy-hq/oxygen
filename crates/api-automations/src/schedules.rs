@@ -44,7 +44,7 @@ use agentic_runtime::schedules::{
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use tokio::sync::{mpsc, watch};
 
-use oxy_server_authz::role_guards::WorkspaceAdmin;
+use oxy_access::role_guards::WorkspaceAdmin;
 
 fn map_err(e: ScheduleError) -> Response {
     match e {

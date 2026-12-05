@@ -66,7 +66,7 @@ pub(crate) async fn non_production_app(
     project_id: Uuid,
     environment: &AppEnvironment,
 ) -> Option<entity::apps::Model> {
-    let caller = oxy_server_authz::Caller::from_user(user);
+    let caller = oxy_access::Caller::from_user(user);
     oxy_custom_apps::workspace_actions::non_production_app(
         (db, &oxy_host_dispatch::hosts::current()),
         headers,

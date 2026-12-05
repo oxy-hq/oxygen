@@ -32,13 +32,13 @@ pub use dev_login::{dev_login_is_loopback_only, dev_login_source, is_dev_login_e
 pub use handlers::*;
 
 /// The caller a token session is: its user under its credential, as
-/// `oxy-server-authz` projects every request's caller, on the port
+/// `oxy-access` projects every request's caller, on the port
 /// (`crate::token_session::CallerOf`).
 pub(crate) fn token_session_caller(
     user: &entity::users::Model,
     credential: &oxy_authz::CredentialContext,
 ) -> oxy_authz::Caller {
-    oxy_server_authz::Caller::of(
+    oxy_access::Caller::of(
         &oxy_authn::authenticated_user_from_row(user.clone()),
         Some(credential),
     )

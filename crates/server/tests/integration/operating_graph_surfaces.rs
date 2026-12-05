@@ -109,7 +109,7 @@ async fn both_surfaces_compose_the_same_reach() {
     };
     for (who, standing) in [(office, as_member), (nia, as_worker), (boss, as_member)] {
         let viewer: oxy_authz::Caller =
-            oxy_server_authz::Caller::without_credential(who, "viewer@example.com").into();
+            oxy_access::Caller::without_credential(who, "viewer@example.com").into();
         let gates = oxy_api_custom_apps::custom_apps_gates::reach_of_viewer(
             reads,
             fx.org,

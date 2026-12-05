@@ -46,7 +46,7 @@ use uuid::Uuid;
 use super::dto::ApiErr;
 use super::ops::{api_err, internal};
 use crate::catalog_installs::{Ensured, ensure_install, refresh_store, sweep};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 pub const CATALOG_DEFAULT_SET: &str = "app.catalog_default_set";
 pub const CATALOG_INSTALLED: &str = "app.catalog_installed";

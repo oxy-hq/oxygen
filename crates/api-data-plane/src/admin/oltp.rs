@@ -33,7 +33,7 @@ use oxy_platform::db::establish_connection;
 use oxy_surface_core::audit;
 use uuid::Uuid;
 
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 pub fn router<S>() -> Router<S>
 where

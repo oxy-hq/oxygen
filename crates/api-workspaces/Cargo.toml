@@ -20,7 +20,7 @@ oxy-surface-core = { workspace = true }      # AppState, the audit writer and Re
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 # The rename, role-override and lockdown doors (`enforce_for`), and the model.
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 oxy-authz = { workspace = true }
 oxy-config = { workspace = true }
 oxy-platform = { workspace = true }

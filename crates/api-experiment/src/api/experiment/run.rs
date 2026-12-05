@@ -14,7 +14,7 @@ use super::{ApiError, connect, internal};
 use crate::experiment::status::{
     AbortOutcome, OwnerAbort, RunStatusBody, request_abort, run_status,
 };
-use oxy_server_authz::role_guards::ExperimentAbortGuard;
+use oxy_access::role_guards::ExperimentAbortGuard;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 pub async fn get_run(

@@ -48,7 +48,7 @@ pub mod frontline_kiosk_mode;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post, put};
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The unauthenticated half: sign-in and the kiosk binding it requires.
@@ -84,14 +84,14 @@ pub fn public_routes() -> Router {
 /// port the `OrgAdmin` guards read their facts through, is the one piece of
 /// router state the handlers take. It is applied here, so the router never
 /// names `AppState`; `org_middleware` is mounted with the same port.
-pub fn routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
+pub fn routes(platform: oxy_access::PlatformDatabase) -> Router {
     Router::new()
         .nest("/orgs/{org_id}/frontline", org_frontline_routes())
         .layer(from_fn_with_state(platform.clone(), org_middleware))
         .with_state(platform)
 }
 
-fn org_frontline_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn org_frontline_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route(
             "/workers",

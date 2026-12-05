@@ -15,13 +15,13 @@ edition.workspace = true
 # AdminSection}`), the pod placement and the route-role table the routing
 # manifest serves (`pods::role_manifest`) and who may act as an org
 # (`assume::may_act_as`) are oxy-surface-core's; the capability it names (`Action`)
-# is oxy-server-authz's.
+# is oxy-access's.
 oxy-surface-core = { workspace = true }     # AppState, admin_db (connect, db_err, error_body), audit, pagination, seams, pods::role_manifest, assume
 oxy-custom-apps = { workspace = true }  # storage::s3, the client the audit anchor is read with
 entity = { workspace = true }           # the audit_events row, the app_admins and app_admin_scope_orgs rows
 tracing = { workspace = true }
 oxy-authn = { workspace = true }         # the authenticated-user extractor
-oxy-server-authz = { workspace = true } # staff::{scope, delegation, stored_grant}, the grant fences; globals' grant cache; assume_liveness, the platform facts
+oxy-access = { workspace = true } # staff::{scope, delegation, stored_grant}, the grant fences; globals' grant cache; assume_liveness, the platform facts
 oxy-authz = { workspace = true }        # PlatformRole, Scope, may_delegate (the grant table's bound)
 oxy-feature-flags = { workspace = true } # the flag runtime the feature-flag routes read and write (registry, store, cache, evaluate)
 oxy-shared = { workspace = true }       # fleet_role: the org flag read's FleetOk row

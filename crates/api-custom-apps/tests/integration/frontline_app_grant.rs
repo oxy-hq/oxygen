@@ -341,9 +341,9 @@ async fn the_directory_names_whoever_can_reach_this_app() {
 /// enrolled to use.
 #[tokio::test]
 async fn the_model_and_both_gates_agree_about_a_worker() {
+    use oxy_access::loader;
     use oxy_authz::{Action, Resource, allows, enforce};
     use oxy_custom_apps::auth::user_can_access_app;
-    use oxy_server_authz::loader;
 
     // The process pointed at this database too: `user_can_access_app` asks the
     // authz port, whose enforcer opens the platform database itself (domain
@@ -397,7 +397,7 @@ async fn the_model_and_both_gates_agree_about_a_worker() {
         // "" is what the gate passes for a worker: they have no address.
         let facts = loader::load_principal_facts_scoped(
             &db,
-            &oxy_server_authz::Caller::without_credential(who, ""),
+            &oxy_access::Caller::without_credential(who, ""),
             false,
         )
         .await
@@ -430,7 +430,7 @@ async fn the_model_and_both_gates_agree_about_a_worker() {
         assert_eq!(
             user_can_access_app(
                 &db,
-                &oxy_server_authz::Caller::without_credential(who, ""),
+                &oxy_access::Caller::without_credential(who, ""),
                 &app_row
             )
             .await
@@ -459,7 +459,7 @@ async fn the_model_and_both_gates_agree_about_a_worker() {
     );
     let facts = loader::load_principal_facts_scoped(
         &db,
-        &oxy_server_authz::Caller::without_credential(granted, ""),
+        &oxy_access::Caller::without_credential(granted, ""),
         false,
     )
     .await
@@ -485,7 +485,7 @@ async fn the_model_and_both_gates_agree_about_a_worker() {
     assert!(
         !user_can_access_app(
             &db,
-            &oxy_server_authz::Caller::without_credential(granted, ""),
+            &oxy_access::Caller::without_credential(granted, ""),
             &draft
         )
         .await

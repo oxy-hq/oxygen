@@ -56,9 +56,9 @@ async fn require_people_admin(
         None => true, // no membership + a valid scope ⇒ staff assuming the partner
     };
 
-    let allowed = oxy_server_authz::enforce_for(
+    let allowed = oxy_access::enforce_for(
         db,
-        &oxy_server_authz::Caller::from_user(&user),
+        &oxy_access::Caller::from_user(&user),
         "partner_console.people_admin",
         oxy_authz::Action::MemberSetRole,
         oxy_authz::Resource::org(partner_org_id),

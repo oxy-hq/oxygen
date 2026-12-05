@@ -11,9 +11,9 @@ use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 use crate::semantic_cache::SemanticCache;
+use oxy_access::role_guards::WorkspaceAdmin;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_config::model::SemanticModels;
-use oxy_server_authz::role_guards::WorkspaceAdmin;
 use oxy_shared::request_path::WorkspacePath;
 use oxy_workspace_request::{SqlCaller, WithState, WorkspaceSql};
 use serde::{Deserialize, Serialize};

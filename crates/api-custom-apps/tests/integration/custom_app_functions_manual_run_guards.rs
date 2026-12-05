@@ -148,7 +148,7 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     let apps = code("crates/api-custom-apps/src/admin/apps/mod.rs");
     assert!(
         fn_body(&apps, "guarded<S>").contains(
-            "routes.layer(middleware::from_fn_with_state(platform.clone(),oxy_server_authz::staff::admin_scope::fence_path_ids)).layer(middleware::from_fn_with_state(platform.clone(),block_admin_while_acting)).layer(middleware::from_fn_with_state(platform.clone(),app_scope_guard::enforce_app_scope)).layer(middleware::from_fn_with_state(platform.clone(),platform_cap_guard::require(Action::PlatformApps))).layer(middleware::from_fn_with_state(platform.clone(),oxy_owner_or_app_admin_guard_middleware))"
+            "routes.layer(middleware::from_fn_with_state(platform.clone(),oxy_access::staff::admin_scope::fence_path_ids)).layer(middleware::from_fn_with_state(platform.clone(),block_admin_while_acting)).layer(middleware::from_fn_with_state(platform.clone(),app_scope_guard::enforce_app_scope)).layer(middleware::from_fn_with_state(platform.clone(),platform_cap_guard::require(Action::PlatformApps))).layer(middleware::from_fn_with_state(platform.clone(),oxy_owner_or_app_admin_guard_middleware))"
         ),
         "`admin::apps::guarded` no longer layers the path-id fence (`fence_path_ids`), \
          `block_admin_while_acting`, `enforce_app_scope`, `PlatformApps` and the \

@@ -17,7 +17,7 @@ pub fn request_principal(
 
 /// **The one way a request's user is attached.** Inserts the user as given,
 /// the credential marker when there is one, and, from those same two values,
-/// the [`RequestPrincipal`] that authorization reads (`oxy-server-authz`'s
+/// the [`RequestPrincipal`] that authorization reads (`oxy-access`'s
 /// guards and `Caller`). A request whose user was attached any other way has
 /// no principal, and authorization refuses it as unauthenticated: it fails
 /// closed, never open.

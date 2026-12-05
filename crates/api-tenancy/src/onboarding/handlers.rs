@@ -8,7 +8,7 @@ use oxy_git::github::{GitHubClient, workspace_token::github_token_for_namespace}
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use tracing::error;
 
-use oxy_server_authz::role_guards::{OrgWorkspaceProvisioner, WorkspaceAdmin};
+use oxy_access::role_guards::{OrgWorkspaceProvisioner, WorkspaceAdmin};
 use oxy_shared::request_path::WorkspacePath;
 use oxy_surface_core::sub_states::ServeProfile;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;

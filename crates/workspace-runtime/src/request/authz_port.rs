@@ -4,7 +4,7 @@
 //!
 //! The caller carries the host's enforcer (`AppState.authz`), and the
 //! assume-role reads go through it, so this crate enforces without
-//! `oxy-server-authz` (C4b, 2026-11-28). Each read is the `oxy-server-authz`
+//! `oxy-access` (C4b, 2026-11-28). Each read is the `oxy-access`
 //! function the middleware called before, behind the port.
 
 use std::sync::Arc;
@@ -18,7 +18,7 @@ use uuid::Uuid;
 /// The caller of a request: its authenticated user AND the credential the
 /// request arrived with, so an API token's grants still decide whether a
 /// workspace is reachable and at what ceiling. The kernel's projection
-/// (`oxy_authz::caller_parts`), as `oxy_server_authz::Caller::of` builds it,
+/// (`oxy_authz::caller_parts`), as `oxy_access::Caller::of` builds it,
 /// carrying `authz`.
 pub(super) fn request_caller(
     user: &AuthenticatedUser,

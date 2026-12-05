@@ -32,7 +32,7 @@
 //! | ---- | ----- |
 //! | user, keyed by `oxy_custom_apps::auth::user_cache_key` (id; address only for a provider identity) | `oxy_custom_apps::cache::cached_user` |
 //! | access check `(user_id, app_id)` | `custom_apps_auth`, dropped by `invalidate_access_cache` |
-//! | platform standing | `oxy_server_authz::globals` |
+//! | platform standing | `oxy_access::globals` |
 //! | org-by-slug + app-by-`(org_id, slug)` | `oxy_custom_apps::cache::cached_app_resolution` |
 //! | `app_builds` row (S3 source) | `oxy_custom_apps::cache::cached_build`, see `sources.rs` |
 //!

@@ -67,7 +67,7 @@ impl Default for SurfaceSeam {
 /// and applied by `oxy-server`, so a section cannot skip the decision.
 ///
 /// The rule it encodes is `internal-docs/roles-and-authorization.md`, "Scope on the
-/// rest of the console". The reach itself is `oxy_server_authz::staff::admin_scope`.
+/// rest of the console". The reach itself is `oxy_access::staff::admin_scope`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SectionReach {
     /// Each row belongs to one org, directly or through a workspace. The console's

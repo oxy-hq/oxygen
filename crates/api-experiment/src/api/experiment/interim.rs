@@ -12,7 +12,7 @@ use super::connect;
 use crate::experiment::interim::read::{
     InterimError, InterimResponse, read_interim, request_interim,
 };
-use oxy_server_authz::role_guards::ExperimentPricer;
+use oxy_access::role_guards::ExperimentPricer;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 pub async fn get_interim(

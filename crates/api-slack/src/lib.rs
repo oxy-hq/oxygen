@@ -52,8 +52,8 @@ pub mod workspace;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
-use oxy_server_authz::PlatformDatabase;
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::PlatformDatabase;
+use oxy_access::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 pub use webhooks::state::SlackWebhookState;

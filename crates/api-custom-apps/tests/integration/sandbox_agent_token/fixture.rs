@@ -178,7 +178,7 @@ pub(crate) async fn grant_staff(db: &DatabaseConnection, email: &str) {
     .insert(db)
     .await
     .expect("seed the staff grant");
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
 }
 
 /// Take the minter's staff grant away. No cache is touched: a sandbox agent

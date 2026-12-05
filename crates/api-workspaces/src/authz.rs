@@ -1,11 +1,11 @@
-//! `oxy_server_authz`, under the path these handlers have always used for it
+//! `oxy_access`, under the path these handlers have always used for it
 //! (`authz::{Action, Resource, enforce_for, …}`), plus [`caller_of`].
 //!
 //! The same shim `oxy-app` keeps at `server::authz` (and `oxy-api-identity` at
-//! its own `authz`): the model and the fact loading are `oxy-server-authz`'s,
+//! its own `authz`): the model and the fact loading are `oxy-access`'s,
 //! which every surface may depend on.
 
-pub use oxy_server_authz::*;
+pub use oxy_access::*;
 
 /// The [`Caller`] behind a request's actor: its user and the key or token it
 /// authenticated with. What every email-keyed authorization door takes, so an

@@ -26,7 +26,7 @@
 //!
 //! It no longer depends on `oxy-app`: since the R1 decompose it imports
 //! from the crates below it (`oxy-surface-core`, `oxy-workspace-runtime`,
-//! `oxy-compile-runtime`, `oxy-server-authz`).
+//! `oxy-compile-runtime`, `oxy-access`).
 #![recursion_limit = "256"]
 
 // The engine. `pub` as its types were when `oxy-app` re-exported them

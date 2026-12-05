@@ -46,7 +46,7 @@ fn viewer(user_id: Uuid, email: &str) -> Viewer {
     Viewer {
         user_id,
         email: Some(email.to_string()),
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
     }
 }
 
@@ -428,7 +428,7 @@ async fn an_event_names_only_an_app_its_sender_can_open() {
     .expect("seed restricted app");
     let elsewhere = seed_app(&conn, org).await;
 
-    let caller = oxy_server_authz::Caller::without_credential(member, &member_email);
+    let caller = oxy_access::Caller::without_credential(member, &member_email);
     let resolve = |app_id: Option<Uuid>| resolve_event_app(&conn, open.project_id, &caller, app_id);
 
     // Named, published here, org-visible: the member can open it, so it is named.

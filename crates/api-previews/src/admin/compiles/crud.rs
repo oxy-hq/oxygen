@@ -14,7 +14,7 @@ use oxy_surface_core::pagination::{self, Paged, trim_overfetch};
 
 use super::source::{self, CompileSource};
 use super::{PromoteError, connect, db_err, error_body, promote_one};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 // GET /admin/compiles
 

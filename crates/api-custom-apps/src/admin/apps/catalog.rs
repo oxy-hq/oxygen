@@ -36,7 +36,7 @@ use uuid::Uuid;
 
 use super::dto::ApiErr;
 use super::ops::{api_err, internal};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 /// `/{id}/catalog`, merged into the console tree under its guard stack.
 pub(super) fn routes() -> axum::Router<crate::CustomAppsState> {

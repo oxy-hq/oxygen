@@ -29,7 +29,7 @@
 //! **The staff-scope fence runs before the read.** `PlatformOperate` is held
 //! by every Global Admin *regardless of bound*, so an unfenced read answers
 //! another tenant's spend to an org-scoped App Operator. The fence is
-//! `oxy_server_authz::staff::admin_scope::AdminScope`'s (resolved once at the
+//! `oxy_access::staff::admin_scope::AdminScope`'s (resolved once at the
 //! staff gate, which also fences `{org_id}` in the path), never re-decided here —
 //! each handler still states it with `scope.require(org_id)`. An out-of-scope org answers **not found**, which is what a scope
 //! boundary looks like throughout this console.

@@ -166,7 +166,7 @@ fn persisted_data_routes_are_declared_fleet_ok() {
 async fn every_workspace_route_is_mounted() {
     let router = workspace_routes(WorkspacesState {
         profile: oxy_surface_core::sub_states::ServeProfile::cloud(),
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         platform: crate::workspace_ports::platform_db(),
         opener: crate::workspace_ports::workspace_opener(),
     });

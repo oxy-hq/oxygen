@@ -1,8 +1,8 @@
 //! The request-scoped org context: which org a request targets and the
-//! caller's membership in it. `oxy_server_authz::org_context::org_middleware`
+//! caller's membership in it. `oxy_access::org_context::org_middleware`
 //! loads it into the request's extensions, and its extractor and the role
 //! guards read it there. The type sits in the port crate (depth D5) so a crate
-//! that only reads it needs no dependency on `oxy-server-authz`.
+//! that only reads it needs no dependency on `oxy-access`.
 
 use chrono::{DateTime, FixedOffset};
 use uuid::Uuid;
@@ -22,7 +22,7 @@ pub struct OrgContext {
 }
 
 /// The org a request targets: the `organizations` row, as the contract's own
-/// shape (domain V3-e2). The loader (`oxy_server_authz::org_context`) builds
+/// shape (domain V3-e2). The loader (`oxy_access::org_context`) builds
 /// it from the stored row, every column copied.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OrgRow {

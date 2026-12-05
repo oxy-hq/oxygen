@@ -7,8 +7,8 @@ use super::custom_app_visibility::{
 };
 use crate::common::test_db;
 use entity::{org_members::OrgRole, organizations};
+use oxy_access::{Caller, loader};
 use oxy_api_custom_apps::me_apps::openable_apps;
-use oxy_server_authz::{Caller, loader};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 

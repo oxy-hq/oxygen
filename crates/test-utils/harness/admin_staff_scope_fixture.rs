@@ -122,8 +122,8 @@ pub fn as_actor(user: &AuthenticatedUser) -> AuthenticatedUserExtractor {
 pub async fn scope_of(
     db: &DatabaseConnection,
     user: &AuthenticatedUser,
-) -> oxy_server_authz::staff::admin_scope::AdminScope {
-    oxy_server_authz::staff::admin_scope::AdminScope::resolve(db, user)
+) -> oxy_access::staff::admin_scope::AdminScope {
+    oxy_access::staff::admin_scope::AdminScope::resolve(db, user)
         .await
         .expect("the grant is readable in a test")
 }

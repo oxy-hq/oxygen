@@ -1,6 +1,6 @@
 use super::*;
 use crate::custom_apps_agent_fixture as fixture;
-use oxy_server_authz::Caller;
+use oxy_access::Caller;
 
 const TOKEN: Uuid = Uuid::from_u128(0x70);
 const APP: Uuid = Uuid::from_u128(1);

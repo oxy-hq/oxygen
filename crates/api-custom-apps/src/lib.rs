@@ -499,12 +499,12 @@ pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes) -> Router {
 /// The org's home layout (`home_widgets::layout_routes`): behind
 /// `org_middleware` alone, so it is layered on its own router, not on the
 /// flat routes beside it in [`routes`].
-fn org_home_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<CustomAppsState> {
+fn org_home_routes(platform: &oxy_access::PlatformDatabase) -> Router<CustomAppsState> {
     Router::new()
         .nest("/orgs/{org_id}/home", home_widgets::layout_routes::router())
         .layer(axum::middleware::from_fn_with_state(
             platform.clone(),
-            oxy_server_authz::org_context::org_middleware,
+            oxy_access::org_context::org_middleware,
         ))
 }
 
@@ -879,12 +879,12 @@ pub(crate) fn auth_platform() -> oxy_authn::ports::AuthPlatform {
 }
 
 /// What the custom-app gate and resolver authenticate through (domain CA5):
-/// the server's enforcer (`oxy_server_authz::enforcer()`, the `ServerAuthz`
+/// the server's enforcer (`oxy_access::enforcer()`, the `ServerAuthz`
 /// `AppState.authz` holds) and oxy-authn's authenticator over this process's
 /// platform. Public so the server's tests run the gate as the routes do.
 pub fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
     oxy_custom_apps::gate::GateAuth {
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         authn: oxy_authn::gate_authn::request_authenticator(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),

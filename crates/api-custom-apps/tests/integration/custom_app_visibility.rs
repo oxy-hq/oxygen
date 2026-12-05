@@ -189,7 +189,7 @@ async fn visible_to(
     workspace_id: Uuid,
     who: (Uuid, &str),
 ) -> Vec<String> {
-    let viewer = &oxy_server_authz::Caller::without_credential(who.0, who.1);
+    let viewer = &oxy_access::Caller::without_credential(who.0, who.1);
     published_app_summaries(conn, workspace_id, Some(viewer))
         .await
         .expect("summaries")
@@ -386,7 +386,7 @@ async fn each_summary_reports_its_own_visibility() {
     let by_name: std::collections::HashMap<String, String> = published_app_summaries(
         &conn,
         ws,
-        Some(&oxy_server_authz::Caller::without_credential(owner, &email)),
+        Some(&oxy_access::Caller::without_credential(owner, &email)),
     )
     .await
     .expect("summaries")

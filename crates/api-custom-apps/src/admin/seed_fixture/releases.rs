@@ -83,7 +83,7 @@ fn input(
         commit_sha: None,
         published_by: Some(operator.id),
         published_by_email: operator.email.clone(),
-        publisher: Some(oxy_server_authz::Caller::from_user(operator)),
+        publisher: Some(oxy_access::Caller::from_user(operator)),
         machine_app_id: None,
         published_via: None,
         semantic_revision_id: None,

@@ -47,7 +47,7 @@
 //! through the `extra_api_routes` seam ([`routes`] + [`route_roles`]). The
 //! helpers it shares come from the crates below `oxy-app`: the org middlewares
 //! and the assume-role check from `oxy-surface-core`, `OrgAdmin` from
-//! `oxy-server-authz`, the project-context builder from
+//! `oxy-access`, the project-context builder from
 //! `oxy-workspace-runtime`, the custom-app storage bucket and presigner from
 //! `oxy-custom-apps`. `oxy-app` never depends back on it.
 

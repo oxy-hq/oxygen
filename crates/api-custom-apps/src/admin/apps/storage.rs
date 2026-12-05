@@ -27,8 +27,8 @@ use entity::prelude::{AppStorageUsage, AppStorageUsageSamples, Apps, Organizatio
 use entity::{app_storage_usage, app_storage_usage_samples, apps, organizations};
 
 use crate::custom_apps_storage as storage;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 
 // ── DTOs ─────────────────────────────────────────────────────────────────────
 

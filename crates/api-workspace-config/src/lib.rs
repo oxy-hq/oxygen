@@ -88,11 +88,11 @@ pub fn workspace_routes(state: WorkspaceConfigState) -> Router {
 /// port the database schema route connects through (domain S3-1).
 #[derive(Clone)]
 pub struct WorkspaceConfigState {
-    pub platform: oxy_server_authz::PlatformDatabase,
+    pub platform: oxy_access::PlatformDatabase,
     pub sql: Arc<dyn WorkspaceSql>,
 }
 
-impl FromRef<WorkspaceConfigState> for oxy_server_authz::PlatformDatabase {
+impl FromRef<WorkspaceConfigState> for oxy_access::PlatformDatabase {
     fn from_ref(state: &WorkspaceConfigState) -> Self {
         state.platform.clone()
     }

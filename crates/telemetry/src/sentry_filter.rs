@@ -715,10 +715,10 @@ mod tests {
             "oxy_surface_core::admin_db",
             "oxy_surface_core::audit::anchor",
             "oxy_surface_core::audit::event_dto",
-            "oxy_server_authz::staff::scope",
-            "oxy_server_authz::staff::org_filter",
-            "oxy_server_authz::staff::delegation",
-            "oxy_server_authz::staff::stored_grant",
+            "oxy_access::staff::scope",
+            "oxy_access::staff::org_filter",
+            "oxy_access::staff::delegation",
+            "oxy_access::staff::stored_grant",
             "oxy_usage_report",
             "oxy_api_billing::usage_report::collect",
             "oxy_usage_report::customer_runs",
@@ -834,9 +834,9 @@ mod tests {
     #[test]
     fn the_request_guards_keep_their_sentry_lines_after_the_move() {
         for module in [
-            "oxy_server_authz::org_context",
-            "oxy_server_authz::app_scope_guard",
-            "oxy_server_authz::assume",
+            "oxy_access::org_context",
+            "oxy_access::app_scope_guard",
+            "oxy_access::assume",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),

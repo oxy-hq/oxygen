@@ -32,7 +32,7 @@
 
 use entity::{documents, folders, org_frontline_members, org_members, org_role_members, users};
 
-use oxy_server_authz::assume;
+use oxy_access::assume;
 use sea_orm::{ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -67,7 +67,7 @@ pub enum ReadStanding {
 /// and staff standing is what the credential carries (API-tokens design §4.4).
 #[derive(Debug, Clone)]
 pub enum Reader {
-    Caller(oxy_server_authz::Caller),
+    Caller(oxy_access::Caller),
     User(Uuid),
 }
 
@@ -88,7 +88,7 @@ impl From<Uuid> for Reader {
 
 impl From<&oxy_authz::AuthenticatedUser> for Reader {
     fn from(user: &oxy_authz::AuthenticatedUser) -> Self {
-        Reader::Caller(oxy_server_authz::Caller::from_user(user))
+        Reader::Caller(oxy_access::Caller::from_user(user))
     }
 }
 
@@ -172,7 +172,7 @@ pub async fn resolve_standing(
     // is known to be live.
     let sessions_of = match &reader {
         Reader::Caller(caller) => caller.clone(),
-        Reader::User(id) => oxy_server_authz::Caller::without_credential(*id, ""),
+        Reader::User(id) => oxy_access::Caller::without_credential(*id, ""),
     };
     if assume::is_session_live(db, &sessions_of, org_id).await {
         let caller = match reader {
@@ -181,13 +181,13 @@ pub async fn resolve_standing(
                 .one(db)
                 .await?
                 .and_then(|u| u.email)
-                .map(|email| oxy_server_authz::Caller::without_credential(id, &email)),
+                .map(|email| oxy_access::Caller::without_credential(id, &email)),
         };
         if let Some(caller) = caller
             && let Some(authority) = assume::may_act_as(db, &caller, org_id).await
         {
             return Ok(ReadStanding::Member {
-                is_officer: officer_under_ceiling(oxy_server_authz::org_rows::stored_acting_role(
+                is_officer: officer_under_ceiling(oxy_access::org_rows::stored_acting_role(
                     authority,
                 )),
             });

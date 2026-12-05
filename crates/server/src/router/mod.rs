@@ -58,10 +58,10 @@ pub use protected::{api_auth_layers, external_auth_layers};
 pub use crate::app_state::AppState;
 
 /// [`crate::app_state::bare_app_state`] with the ports this binary wires (the
-/// one enforcer, `oxy_server_authz::enforcer()`).
+/// one enforcer, `oxy_access::enforcer()`).
 pub fn bare_app_state() -> crate::app_state::AppState {
     crate::app_state::bare_app_state(crate::app_state::BareAppStateParts {
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::runtime_host::compile_dispatcher(),
         monitoring: crate::runtime_host::monitoring(),
@@ -491,7 +491,7 @@ mod router_split_tests {
     #[tokio::test]
     async fn an_admin_section_mounts_under_admin_behind_its_capability() {
         let section = AdminSection {
-            capability: oxy_server_authz::Action::PlatformOrgs,
+            capability: oxy_access::Action::PlatformOrgs,
             reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/seam-probe", axum::routing::post(|| async { "ok" })),
             decls: vec![oxy_shared::fleet_role::RouteRoleDecl {
@@ -533,7 +533,7 @@ mod router_split_tests {
     async fn an_admin_nest_mounts_beside_admin_guarded_on_every_path() {
         let nest = AdminNest {
             prefix: "/seam-nest",
-            capability: oxy_server_authz::Action::PlatformOperate,
+            capability: oxy_access::Action::PlatformOperate,
             reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/probe", axum::routing::get(|| async { "ok" })),
             role: oxy_shared::fleet_role::RouteRole::FleetOk,
@@ -606,7 +606,7 @@ mod router_split_tests {
 
         let nest = AdminNest {
             prefix: "/seam-nest",
-            capability: oxy_server_authz::Action::PlatformOperate,
+            capability: oxy_access::Action::PlatformOperate,
             reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: Router::new().route("/probe", axum::routing::get(|| async { "ok" })),
             role: oxy_shared::fleet_role::RouteRole::FleetOk,

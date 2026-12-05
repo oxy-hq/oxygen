@@ -9,7 +9,7 @@
 //! [`Caller`](crate::Caller) that asked, and on every clone of it. It lives
 //! exactly as long as that caller does: one request.
 //!
-//! Only the enforcement implementation (`oxy_server_authz::globals`) reads or
+//! Only the enforcement implementation (`oxy_access::globals`) reads or
 //! writes it. It is public because that implementation is another crate; a
 //! value written here is read back as the caller's platform grant, so nothing
 //! else may write one.

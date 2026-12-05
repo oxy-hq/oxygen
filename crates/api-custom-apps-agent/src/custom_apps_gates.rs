@@ -6,7 +6,7 @@
 //! `custom_apps_gates` for the routes it kept, and `oxy-api-world-model` in
 //! `customer_app`: a surface may not depend on a sibling surface (domain CA3,
 //! 2026-12-02, which cut this crate out of `oxy-api-custom-apps`), and every
-//! step lives below all three (`oxy_custom_apps::gate`, `oxy_server_authz`, the
+//! step lives below all three (`oxy_custom_apps::gate`, `oxy_access`, the
 //! workspace runtime), so each states only the composition. Three things keep
 //! the copies one rule: the gate's refusals render through the same
 //! `gate_refusal` (`a_gate_error_becomes_the_response_it_always_was`, here
@@ -47,7 +47,7 @@ fn gate_error_response(e: &GateError) -> Response {
 /// surface states it, because a surface may not import a sibling.
 fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
     oxy_custom_apps::gate::GateAuth {
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         authn: oxy_authn::gate_authn::request_authenticator(oxy_authn::ports::AuthPlatform::new(
             oxy_platform::ProcessPlatformDb,
         )),
@@ -127,7 +127,7 @@ pub async fn viewer_reach(
     project_id: Uuid,
     app_id: Option<Uuid>,
 ) -> Reach {
-    let viewer = oxy_server_authz::Caller::from_user(&ctx.user);
+    let viewer = oxy_access::Caller::from_user(&ctx.user);
     reach_of_viewer(
         oxy_custom_apps::reach::StandingReads {
             db: &ctx.db,

@@ -1,7 +1,7 @@
 use crate::services::org_secrets::PlatformOrgSecrets;
 use axum::http::StatusCode;
+use oxy_access::role_guards::OrgAdmin;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::role_guards::OrgAdmin;
 use oxy_slack::installations::InstallationsService;
 use oxy_slack_client::SlackClient;
 

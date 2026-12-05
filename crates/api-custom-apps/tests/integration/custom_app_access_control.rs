@@ -533,7 +533,7 @@ async fn ctx_user_app_role_sees_a_team_granted_member() {
     assert_eq!(
         resolve_app_role(
             &conn,
-            &oxy_server_authz::Caller::without_credential(plain, &plain_email),
+            &oxy_access::Caller::without_credential(plain, &plain_email),
             &saved
         )
         .await
@@ -543,7 +543,7 @@ async fn ctx_user_app_role_sees_a_team_granted_member() {
     assert_eq!(
         resolve_app_role(
             &conn,
-            &oxy_server_authz::Caller::without_credential(bystander, &bystander_email),
+            &oxy_access::Caller::without_credential(bystander, &bystander_email),
             &saved
         )
         .await
@@ -580,7 +580,7 @@ async fn the_access_gate_agrees_with_the_grant_list() {
         assert!(
             user_can_access_app(
                 &conn,
-                &oxy_server_authz::Caller::without_credential(*id, email),
+                &oxy_access::Caller::without_credential(*id, email),
                 &app
             )
             .await
@@ -602,7 +602,7 @@ async fn the_access_gate_agrees_with_the_grant_list() {
     assert!(
         user_can_access_app(
             &conn,
-            &oxy_server_authz::Caller::without_credential(granted, &granted_email),
+            &oxy_access::Caller::without_credential(granted, &granted_email),
             &saved
         )
         .await
@@ -612,7 +612,7 @@ async fn the_access_gate_agrees_with_the_grant_list() {
     assert!(
         !user_can_access_app(
             &conn,
-            &oxy_server_authz::Caller::without_credential(ungranted, &ungranted_email),
+            &oxy_access::Caller::without_credential(ungranted, &ungranted_email),
             &saved
         )
         .await
@@ -622,7 +622,7 @@ async fn the_access_gate_agrees_with_the_grant_list() {
     assert!(
         user_can_access_app(
             &conn,
-            &oxy_server_authz::Caller::without_credential(officer, &officer_email),
+            &oxy_access::Caller::without_credential(officer, &officer_email),
             &saved
         )
         .await
@@ -658,7 +658,7 @@ async fn deleting_a_team_revokes_what_it_granted() {
     assert!(
         user_can_access_app(
             &conn,
-            &oxy_server_authz::Caller::without_credential(member, &member_email),
+            &oxy_access::Caller::without_credential(member, &member_email),
             &saved
         )
         .await
@@ -681,7 +681,7 @@ async fn deleting_a_team_revokes_what_it_granted() {
     assert!(
         !user_can_access_app(
             &conn,
-            &oxy_server_authz::Caller::without_credential(member, &member_email),
+            &oxy_access::Caller::without_credential(member, &member_email),
             &saved
         )
         .await
@@ -726,7 +726,7 @@ async fn leaving_a_team_revokes_access_without_touching_the_grant() {
     assert!(
         !user_can_access_app(
             &conn,
-            &oxy_server_authz::Caller::without_credential(member, &member_email),
+            &oxy_access::Caller::without_credential(member, &member_email),
             &saved
         )
         .await
@@ -892,7 +892,7 @@ async fn opening_an_app_to_the_org_keeps_grants_and_their_admin_power() {
     assert_eq!(
         resolve_app_role(
             &conn,
-            &oxy_server_authz::Caller::without_credential(member, &member_email),
+            &oxy_access::Caller::without_credential(member, &member_email),
             &restricted_app
         )
         .await
@@ -927,7 +927,7 @@ async fn opening_an_app_to_the_org_keeps_grants_and_their_admin_power() {
     assert_eq!(
         resolve_app_role(
             &conn,
-            &oxy_server_authz::Caller::without_credential(member, &member_email),
+            &oxy_access::Caller::without_credential(member, &member_email),
             &open_app
         )
         .await
@@ -953,7 +953,7 @@ async fn opening_an_app_to_the_org_keeps_grants_and_their_admin_power() {
     assert_eq!(
         resolve_app_role(
             &conn,
-            &oxy_server_authz::Caller::without_credential(member, &member_email),
+            &oxy_access::Caller::without_credential(member, &member_email),
             &reload(&conn, app.id).await
         )
         .await

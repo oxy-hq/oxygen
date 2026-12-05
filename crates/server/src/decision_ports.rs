@@ -84,7 +84,7 @@ impl DecisionApps for OxyDecisionApps {
             // Stated here, not taken from `oxy-api-custom-apps`: this file is
             // also compiled into `oxy-api-decision`'s tests (`#[path]`).
             oxy_custom_apps::gate::GateAuth {
-                authz: oxy_server_authz::enforcer(),
+                authz: oxy_access::enforcer(),
                 authn: oxy_authn::gate_authn::request_authenticator(
                     oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
                 ),

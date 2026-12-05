@@ -298,7 +298,7 @@ fn app(user: AuthenticatedUser) -> Router {
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                 crate::workspace_request_state::from_parts(
-                    oxy_server_authz::enforcer(),
+                    oxy_access::enforcer(),
                     crate::workspace_ports::platform_db(),
                 ),
                 crate::runtime_host(),
@@ -334,7 +334,7 @@ fn previews_tree() -> Router {
         // The same real ports `AppState` carries (`ApiState::real`).
         .with_state(crate::preview_api_state::ApiState::real())
         .layer(middleware::from_fn_with_state(
-            oxy_server_authz::enforcer(),
+            oxy_access::enforcer(),
             workspace_access_middleware,
         ))
 }

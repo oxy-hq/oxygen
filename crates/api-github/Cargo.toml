@@ -19,7 +19,7 @@ edition.workspace = true
 # wired by oxy-server). Auth is inherited from the seam's apply_middleware,
 # not re-applied here.
 oxy-compile = { workspace = true } # push::PushEvent and the CompileHost the webhook hands a verified push to
-oxy-server-authz = { workspace = true } # enforce_for, OrgContextExtractor
+oxy-access = { workspace = true } # enforce_for, OrgContextExtractor
 oxy-authn = { workspace = true }         # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl (the webhook's public declaration)
 entity = { workspace = true }

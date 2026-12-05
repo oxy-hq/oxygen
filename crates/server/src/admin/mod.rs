@@ -14,7 +14,7 @@
 // arriving through `extracted`.
 /// Assume-role's authority, down in `oxy-surface-core::assume` since decompose G2
 /// (2026-11-22); re-exported at its old path.
-pub use oxy_server_authz::assume;
+pub use oxy_access::assume;
 // `audit` (`/audit*`, the platform audit log) is `oxy-api-admin`'s since
 // the admin split's audit move (2026-11-20): a section behind
 // `PlatformAudit`, arriving through `extracted`.
@@ -45,10 +45,10 @@ use axum::middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 use crate::router::{AdminSection, AppState};
-use oxy_server_authz::Action;
-use oxy_server_authz::oxy_owner_guard;
-use oxy_server_authz::platform_cap_guard;
-use oxy_server_authz::staff::admin_scope;
+use oxy_access::Action;
+use oxy_access::oxy_owner_guard;
+use oxy_access::platform_cap_guard;
+use oxy_access::staff::admin_scope;
 use oxy_surface_core::seams::SectionReach;
 
 /// Admin routes are flat under `/api/admin/*` after the 2026-04-28 redesign.
@@ -176,7 +176,7 @@ use oxy_surface_core::seams::SectionReach;
 /// `oxy-api-identity`'s.
 pub(crate) fn router(
     extracted: Vec<AdminSection>,
-    platform: &oxy_server_authz::PlatformDatabase,
+    platform: &oxy_access::PlatformDatabase,
 ) -> Router<AppState> {
     // route_layer applied per section (in `extracted_sections`) so only an
     // owner-only section gets the strict owner guard; everything else escalates to a
@@ -266,7 +266,7 @@ pub(crate) fn router(
 /// it had.
 fn extracted_sections(
     sections: Vec<AdminSection>,
-    platform: &oxy_server_authz::PlatformDatabase,
+    platform: &oxy_access::PlatformDatabase,
 ) -> Router<AppState> {
     sections.into_iter().fold(Router::new(), |router, section| {
         // A section's routes arrive applied (`Router<()>`, domain S1-6a);
@@ -324,7 +324,7 @@ mod tests {
     //! nested under `route_layer(oxy_owner_guard_middleware)` still rejects with 403.
     //!
     //! `app_admins` was the second such surface and is no longer: it is capability-gated
-    //! plus row-fenced (see `oxy_server_authz::staff::delegation`), and `oxy-api-admin`'s
+    //! plus row-fenced (see `oxy_access::staff::delegation`), and `oxy-api-admin`'s
     //! section since the admin split. These tests build their own router, so they cannot
     //! notice that change — which is exactly why the assertion that the real mount matches
     //! lives in `crates/guards/tests/integration/app_scope_boundary.rs` as a source scan of
@@ -523,7 +523,7 @@ mod tests {
             agentic_state: None,
             semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
             semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
-            authz: oxy_server_authz::enforcer(),
+            authz: oxy_access::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             monitoring: crate::runtime_host::monitoring(),
             compiled_revisions: oxy_compile_runtime::compiled_revisions(),

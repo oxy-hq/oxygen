@@ -190,7 +190,7 @@ mod tests {
     fn person(credential: Option<CredentialContext>) -> Person {
         let user = user().with_credential(credential);
         Person {
-            caller: oxy_server_authz::Caller::from_user(&user),
+            caller: oxy_access::Caller::from_user(&user),
             user_id: user.id,
             email: user.email,
             name: Some(user.name),

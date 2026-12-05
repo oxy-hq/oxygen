@@ -41,7 +41,7 @@ use uuid::Uuid;
 use serde_json::json;
 
 use crate::admin::user_scope;
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::audit;
 use sea_orm::ExprTrait;
 

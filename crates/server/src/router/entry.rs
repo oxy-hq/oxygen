@@ -195,7 +195,7 @@ pub async fn api_router_with_state(
         preagg_renewal_threshold_secs,
         agentic_state: Some(agentic.state.clone()),
         // The composition root wires the one enforcement-port implementation.
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         // ...and the compile runtime's lazy compile (depth E3); the compile
         // dispatcher comes with the rest from `bare_app_state`, which wires it.
         compile_host: crate::runtime_host::compile_host(),
@@ -432,7 +432,7 @@ pub async fn internal_api_router(
         // not needed and explicitly omitted.
         agentic_state: None,
         // The composition root wires the one enforcement-port implementation.
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         // ...and the compile runtime's lazy compile (depth E3); the compile
         // dispatcher comes with the rest from `bare_app_state`, which wires it.
         compile_host: crate::runtime_host::compile_host(),

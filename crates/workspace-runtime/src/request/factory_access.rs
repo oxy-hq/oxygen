@@ -99,7 +99,7 @@ fn workspace_of(parts: &Parts) -> Option<(workspaces::Model, uuid::Uuid)> {
 /// but for the caller's facts, memoized in its extensions where the role guards
 /// read them (`request_facts`), so a Factory route pays for them once, not twice.
 /// The facts are read through `authz`, the host's enforcer (`AppState.authz`):
-/// `AuthzEnforcer::request_facts` is `oxy_server_authz::request_facts`'s body.
+/// `AuthzEnforcer::request_facts` is `oxy_access::request_facts`'s body.
 ///
 /// Returns at once, reading nothing, for the external API and for any route on the
 /// customer list. A route on neither list, or whose entries
@@ -279,7 +279,7 @@ mod tests {
         request.extensions_mut().insert(facts);
         // The shipped enforcer: it answers from the memoized facts above and
         // opens no connection (domain T0-c1).
-        decide(request, oxy_server_authz::enforcer())
+        decide(request, oxy_access::enforcer())
             .await
             .err()
             .map(|refusal| refusal.status())

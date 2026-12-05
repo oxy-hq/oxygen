@@ -47,7 +47,7 @@ use uuid::Uuid;
 
 use agentic_runtime::airway::AirwayLease as Lease;
 use agentic_runtime::drivers::AirwayRuns;
-use oxy_server_authz::role_guards::WorkspaceAdmin;
+use oxy_access::role_guards::WorkspaceAdmin;
 
 /// One lease as the routes answer it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

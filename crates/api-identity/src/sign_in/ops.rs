@@ -80,7 +80,7 @@ pub(super) async fn finalize_login(
         &oxy_platform::ProcessPlatformDb,
         user,
         connection,
-        oxy_server_authz::enforcer(),
+        oxy_access::enforcer(),
     )
     .await
 }

@@ -30,7 +30,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use uuid::Uuid;
 
-use oxy_server_authz::Caller;
+use oxy_access::Caller;
 
 /// What a flat route does with a token.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

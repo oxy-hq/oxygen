@@ -35,7 +35,7 @@ pub fn router() -> Router {
 
 /// `GET /admin/audit/verify/{org_id}` — recompute an org's hash chain.
 pub async fn verify_audit_chain(
-    scope: oxy_server_authz::staff::admin_scope::AdminScope,
+    scope: oxy_access::staff::admin_scope::AdminScope,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<audit::ChainReport>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -59,7 +59,7 @@ pub async fn verify_audit_chain(
 /// recent anchor written to S3 under Object Lock. `configured: false` when no
 /// anchor bucket is set.
 pub async fn verify_audit_anchor(
-    scope: oxy_server_authz::staff::admin_scope::AdminScope,
+    scope: oxy_access::staff::admin_scope::AdminScope,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<oxy_surface_core::audit::anchor::AnchorReport>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -174,7 +174,7 @@ impl From<entity::audit_events::Model> for StaffAuditEventDto {
 /// `?org_id=` outside it returns an empty page, and an event with no org — a
 /// platform-level action — is visible only to an unbounded grant and the Global Owner.
 pub async fn list_audit(
-    scope: oxy_server_authz::staff::admin_scope::AdminScope,
+    scope: oxy_access::staff::admin_scope::AdminScope,
     OriginalUri(uri): OriginalUri,
     Query(q): Query<AuditQuery>,
 ) -> Result<Paged<StaffAuditEventDto>, StatusCode> {

@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::{ApiError, connect, internal};
 use crate::experiment::enqueue::{StartError, StartInput, start_price};
 use crate::experiment::request::PriceBody;
-use oxy_server_authz::role_guards::ExperimentPricer;
+use oxy_access::role_guards::ExperimentPricer;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 /// Index C5's `PriceResponse`.

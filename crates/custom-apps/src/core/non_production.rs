@@ -285,7 +285,7 @@ mod tests {
     /// The wrapper's caller, carrying `ServerAuthz` (server-authz is a
     /// dev-dependency here), as the contract type the doors take.
     fn caller(id: Uuid) -> oxy_authz::Caller {
-        oxy_server_authz::Caller::from_user(&oxy_authz::AuthenticatedUser {
+        oxy_access::Caller::from_user(&oxy_authz::AuthenticatedUser {
             id,
             email: Some("ada@example.com".into()),
             name: "Ada".into(),

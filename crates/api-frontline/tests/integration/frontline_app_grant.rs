@@ -183,7 +183,7 @@ async fn granting_at_enrolment_needs_the_standing_to_manage_app_access() {
     }
     let (_, admin) = standing[0];
     let (_, member) = standing[1];
-    let as_session = oxy_server_authz::Caller::without_credential;
+    let as_session = oxy_access::Caller::without_credential;
     assert!(may_grant_apps(&db, &as_session(admin, "owner@example.com"), fx.org).await);
     assert!(
         !may_grant_apps(&db, &as_session(member, "member@example.com"), fx.org).await,

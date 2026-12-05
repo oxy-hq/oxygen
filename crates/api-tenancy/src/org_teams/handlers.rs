@@ -10,9 +10,9 @@
 use axum::{Json, extract::Path, http::StatusCode};
 use entity::prelude::{OrgMembers, OrgTeamMembers, OrgTeams, Users};
 use entity::{org_members, org_team_members, org_teams, users};
+use oxy_access::role_guards::OrgAdmin;
 use oxy_authz::{Action, Resource};
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::role_guards::OrgAdmin;
 use sea_orm::{
     ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
 };
@@ -42,10 +42,10 @@ fn db_err(e: impl std::fmt::Display) -> StatusCode {
 /// specifically rather than `OrgAdmin`'s any-managing-partner.
 pub(super) async fn enforce_team_manage(
     db: &DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     org_id: Uuid,
 ) -> Result<(), StatusCode> {
-    let allowed = oxy_server_authz::enforce_for(
+    let allowed = oxy_access::enforce_for(
         db,
         caller,
         "org_teams.manage",

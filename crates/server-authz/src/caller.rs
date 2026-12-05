@@ -170,7 +170,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Caller {
 }
 
 /// The two role caps, moved to the port crate in C3a so a domain caps a role
-/// without this crate. Named here so `oxy_server_authz::cap_org_role` and
+/// without this crate. Named here so `oxy_access::cap_org_role` and
 /// `cap_workspace_role` keep resolving.
 pub use oxy_authz::{cap_org_role, cap_workspace_role};
 

@@ -18,7 +18,7 @@ use serde::Deserialize;
 use super::internal_jobs::not_found_row;
 use super::internal_jobs_reach::{deny_out_of_scope_task, run_scope_clause};
 use super::internal_jobs_rows::{ENRICHED_SELECT, EnrichedQueueRowRaw, QueueRowDto, QueueRowRaw};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::{connect, db_err, error_body};
 use oxy_surface_core::pagination::{self, Paged};
 

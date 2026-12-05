@@ -103,7 +103,7 @@ async fn request_thread_scope(
     match &environment {
         AppEnvironment::Production => Ok(ThreadScope::source(PRODUCTION_THREAD_SOURCE.to_string())),
         AppEnvironment::Staging => {
-            let caller = oxy_server_authz::Caller::from_user(user);
+            let caller = oxy_access::Caller::from_user(user);
             let hosts = oxy_host_dispatch::hosts::current();
             staging_app_for((db, &hosts), headers, &caller, project_id)
                 .await

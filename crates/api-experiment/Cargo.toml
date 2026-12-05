@@ -26,7 +26,7 @@ oxy-airlayer-compat = { workspace = true }  # airlayer's engine::experiment (the
 oxy-metric-monitoring = { workspace = true } # the metric-tree fit the read-back reader uses
 oxy-platform = { workspace = true }         # owner notices
 oxy-authn = { workspace = true }             # AuthenticatedUserExtractor
-oxy-server-authz = { workspace = true }     # the Experiment* role guards
+oxy-access = { workspace = true }     # the Experiment* role guards
 oxy-shared = { workspace = true }           # OxyError + fleet_role::RouteRoleDecl
 entity = { workspace = true }
 # The panel's workspace role (`oxy_authz::WorkspaceRole`, domain V3-e1).

@@ -64,7 +64,7 @@ pub fn run_apps(run: &decision_runs::Model) -> Vec<String> {
 pub async fn may_see(
     apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     org_id: Uuid,
     run: &decision_runs::Model,
 ) -> Result<bool, DbErr> {

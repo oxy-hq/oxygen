@@ -38,8 +38,8 @@
 //! override that had nothing to clear writes none.
 
 use entity::{app_builds, apps};
+use oxy_access::Caller;
 use oxy_authz::{Action, Resource};
-use oxy_server_authz::Caller;
 use oxy_surface_core::audit::{AuditEntry, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
@@ -133,7 +133,7 @@ async fn may_override(
     if publish_token || caller.holds_app_publish() {
         return Ok(false);
     }
-    let facts = oxy_server_authz::loader::load_principal_facts_scoped(db, &caller, false)
+    let facts = oxy_access::loader::load_principal_facts_scoped(db, &caller, false)
         .await
         .ok_or_else(|| PromoteError::internal("load who is asking", "facts unavailable"))?;
     let resource = Resource::app(app.id, app.org_id).published_from(app.project_id);

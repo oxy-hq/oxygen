@@ -36,8 +36,8 @@ use sea_orm::{
 use serde::Serialize;
 use uuid::Uuid;
 
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_compile::CompileHost;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 
 pub(crate) fn router() -> Router<CompileHost> {
     Router::new()

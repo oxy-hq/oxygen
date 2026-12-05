@@ -5,12 +5,12 @@ use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use entity::{apps, users};
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_api_custom_apps::admin::apps::catalog_console::{
     DefaultBody, InstallBody, install_into_org, list_catalog, refresh_install, retire, set_default,
 };
 use oxy_authz::AuthenticatedUser;
 use oxy_server::dev::seed::fixture as seed;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use oxy_surface_core::audit::RequestActor;
 use sea_orm::{

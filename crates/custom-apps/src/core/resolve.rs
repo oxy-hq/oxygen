@@ -26,7 +26,7 @@
 //!    (member | grant | staff) rule for production, the staff draft rule for
 //!    any other environment. A token that narrows its bearer is never cached.
 //! 6. **Staff reach**, `platform_reaches(DevelopApps, org)`, which is itself
-//!    memoised per address in `oxy_server_authz::globals` for the same 60 s,
+//!    memoised per address in `oxy_access::globals` for the same 60 s,
 //!    so it costs no query on a warm replica and needs no second cache here.
 //!
 //! Warm steady state is **zero** database round trips for every caller but a

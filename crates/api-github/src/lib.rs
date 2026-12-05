@@ -25,7 +25,7 @@ use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, post};
 
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 pub mod account;
@@ -39,7 +39,7 @@ pub mod webhook;
 /// Org-scoped routes → `/orgs/{org_id}/github/*`. The leading `{org_id}` segment
 /// is captured here (the delete handler reads `Path<(Uuid, Uuid)>` = `(org_id,
 /// id)`), so it must stay in the path when mounted.
-fn org_github_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn org_github_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route("/repositories", get(namespaces::list_repositories))
         .route("/branches", get(namespaces::list_branches))
@@ -54,7 +54,7 @@ fn org_github_routes() -> Router<oxy_server_authz::PlatformDatabase> {
 
 /// Per-user routes → `/user/github/*`. Auth only (inherited from the seam); no
 /// org context, so `org_id` travels in the query/body/signed-state instead.
-fn user_github_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+fn user_github_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
         .route(
             "/account",
@@ -79,7 +79,7 @@ fn user_github_routes() -> Router<oxy_server_authz::PlatformDatabase> {
 /// port, is the one piece of router state the handlers take (`OrgAdmin` reads
 /// its facts through it), and it is applied here, so the router never names
 /// `AppState`. `org_middleware` is mounted with the same port.
-pub fn routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
+pub fn routes(platform: oxy_access::PlatformDatabase) -> Router {
     let org = Router::new()
         .nest("/orgs/{org_id}/github", org_github_routes())
         .layer(from_fn_with_state(platform.clone(), org_middleware));

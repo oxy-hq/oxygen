@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use agentic_core::run_queue::RunQueue;
 use axum::extract::FromRef;
+use oxy_access::PlatformDatabase;
 use oxy_compile::CompileHost;
-use oxy_server_authz::PlatformDatabase;
 use sea_orm::DatabaseTransaction;
 
 /// What the previews routes and the staging compile take from router state.

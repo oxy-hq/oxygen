@@ -26,7 +26,7 @@ oxy-platform = { workspace = true }          # database client
 oxy-authn = { workspace = true }            # AuthenticatedUserExtractor, device-login codes
 # The one authority that decides who runs a workspace (`Action::FactoryUse`), which
 # the catalogue segments by. No role is read by hand in this crate.
-oxy-server-authz = { workspace = true }    # Caller, load_principal_facts
+oxy-access = { workspace = true }    # Caller, load_principal_facts
 oxy-authz = { workspace = true }           # Action, PrincipalFacts, allows, factory::may_use_factory*
 oxy-http = { workspace = true }            # the outbound http builder
 oxy-shared = { workspace = true }          # fleet_role::RouteRoleDecl

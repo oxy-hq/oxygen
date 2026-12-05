@@ -14,8 +14,8 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use oxy_server_authz::org_context::OrgContextExtractor;
-use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_access::org_context::OrgContextExtractor;
+use oxy_access::role_guards::OrgAdmin;
 use oxy_surface_core::audit;
 use oxy_surface_core::member_authz;
 

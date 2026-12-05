@@ -76,10 +76,10 @@ pub async fn list_openable_apps(
     })?;
     // The user AND the credential the request arrived with, so a token's
     // grants and blocked orgs narrow the list as they narrow every answer.
-    let caller = oxy_server_authz::Caller::from_user(&user);
+    let caller = oxy_access::Caller::from_user(&user);
     // Unknown is not empty: an empty list on a database blip would tell the
     // client this person has no apps. 503 says "ask again".
-    let facts = oxy_server_authz::loader::load_principal_facts_scoped(&db, &caller, false)
+    let facts = oxy_access::loader::load_principal_facts_scoped(&db, &caller, false)
         .await
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     let base = extract_link_base_for_authenticated_request(&headers, is_request_secure(&headers));

@@ -38,7 +38,7 @@
 //! viewer is over-refuse for up to a minute after a grant is added; it can
 //! never keep admitting one after a membership, a frontline grant, a partner
 //! ceiling, a lockdown or the workspace's org changed. Staff reach is read
-//! through the caller's enforcer (`oxy_server_authz::globals`), which its own
+//! through the caller's enforcer (`oxy_access::globals`), which its own
 //! writers invalidate on the writing replica and which ages out in 60 s
 //! elsewhere — the bound every guard in the product already has. A token that
 //! narrows its bearer reads and writes no term.

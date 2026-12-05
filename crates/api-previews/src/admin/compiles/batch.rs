@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use super::source::{CompileVia, enqueue_main};
 use super::{BATCH_MAX_IDS, connect, error_body, promote_one};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 
 // POST /admin/compiles/batch/run — enqueue a compile per workspace
 

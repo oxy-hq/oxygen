@@ -150,7 +150,7 @@ async fn publish_app(org: Uuid, guest: Uuid) -> Uuid {
         commit_sha: None,
         published_by: Some(guest),
         published_by_email: Some(LOCAL_GUEST_EMAIL.to_string()),
-        publisher: Some(oxy_server_authz::Caller::without_credential(
+        publisher: Some(oxy_access::Caller::without_credential(
             guest,
             LOCAL_GUEST_EMAIL,
         )),
@@ -205,7 +205,7 @@ fn state() -> AppState {
         agentic_state: None,
         semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
-        authz: oxy_server_authz::enforcer(),
+        authz: oxy_access::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         monitoring: oxy_server::runtime_host::monitoring(),
         compiled_revisions: oxy_compile_runtime::compiled_revisions(),

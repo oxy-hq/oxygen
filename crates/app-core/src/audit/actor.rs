@@ -119,7 +119,7 @@ impl Deref for RequestActor {
 }
 
 /// The actor reads as its user to authorization, exactly as it derefs to one:
-/// `oxy-server-authz`'s fences take `&impl Principal`, and a generic parameter
+/// `oxy-access`'s fences take `&impl Principal`, and a generic parameter
 /// does not deref, so a handler passing `&actor` keeps the answer it had. The
 /// user's own credential, as `Deref` gave it, not [`RequestActor::credential`].
 impl oxy_authz::Principal for RequestActor {

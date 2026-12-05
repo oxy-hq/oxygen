@@ -13,7 +13,7 @@ use uuid::Uuid;
 use super::designs::{RegisterBody, Registered, experiment_or_404, registered};
 use super::{ApiError, connect};
 use crate::experiment::retrospective::create;
-use oxy_server_authz::role_guards::ExperimentRegisterGuard;
+use oxy_access::role_guards::ExperimentRegisterGuard;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 pub async fn post_retrospective(

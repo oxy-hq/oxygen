@@ -416,7 +416,7 @@ async fn publish_app(t: &Tenant, slug: &str, workspace: Uuid) -> Uuid {
         commit_sha: None,
         published_by: Some(t.guest_id),
         published_by_email: Some(LOCAL_GUEST_EMAIL.to_string()),
-        publisher: Some(oxy_server_authz::Caller::without_credential(
+        publisher: Some(oxy_access::Caller::without_credential(
             t.guest_id,
             LOCAL_GUEST_EMAIL,
         )),

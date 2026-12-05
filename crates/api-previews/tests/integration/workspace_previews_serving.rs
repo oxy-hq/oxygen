@@ -268,7 +268,7 @@ fn app(user: AuthenticatedUser) -> Router {
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                 crate::workspace_request_state::from_parts(
-                    oxy_server_authz::enforcer(),
+                    oxy_access::enforcer(),
                     crate::workspace_ports::platform_db(),
                 ),
                 crate::runtime_host(),

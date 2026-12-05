@@ -37,8 +37,8 @@
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
+use oxy_access::Action;
 use oxy_server::router::api_router;
-use oxy_server_authz::Action;
 use oxy_shared::serve_mode::ServeMode;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use tower::ServiceExt;
@@ -206,14 +206,14 @@ async fn as_staff(
     .expect("seed the grant");
     // The grant read is cached per process, and the non-staff pass put the
     // guest's "no grant" in it.
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
     let control = status(router, Method::TRACE, admitted_at).await;
     let got = answers(router, routes).await;
     entity::app_admins::Entity::delete_by_id(grant.id)
         .exec(db)
         .await
         .expect("remove the grant");
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
     (control, got)
 }
 
@@ -257,7 +257,7 @@ async fn no_extractor_admin_handlers_refuse_callers_without_their_guard() {
         .exec(&db)
         .await
         .expect("clear a stale guest grant");
-    oxy_server_authz::globals::invalidate_admin_cache();
+    oxy_access::globals::invalidate_admin_cache();
 
     assert_eq!(
         status(&router, Method::GET, UNMOUNTED).await,

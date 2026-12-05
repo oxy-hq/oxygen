@@ -296,7 +296,7 @@ async fn a_sandbox_data_request_reads_the_pin_of_the_sandboxs_own_build() {
             pin_for(
                 (&conn, &oxy_shared::hosts::HostsConfig::default()),
                 &data_request(app_id, environment),
-                &oxy_server_authz::Caller::without_credential(staff, STAFF),
+                &oxy_access::Caller::without_credential(staff, STAFF),
                 workspace,
             )
             .await
@@ -321,7 +321,7 @@ async fn a_sandbox_data_request_reads_the_pin_of_the_sandboxs_own_build() {
     let customer = pin_for(
         (&conn, &oxy_shared::hosts::HostsConfig::default()),
         &data_request(app_id, "dev-a1"),
-        &oxy_server_authz::Caller::without_credential(Uuid::new_v4(), "customer@example.com"),
+        &oxy_access::Caller::without_credential(Uuid::new_v4(), "customer@example.com"),
         workspace,
     )
     .await
@@ -330,7 +330,7 @@ async fn a_sandbox_data_request_reads_the_pin_of_the_sandboxs_own_build() {
     let elsewhere = pin_for(
         (&conn, &oxy_shared::hosts::HostsConfig::default()),
         &data_request(app_id, "dev-a1"),
-        &oxy_server_authz::Caller::without_credential(staff, STAFF),
+        &oxy_access::Caller::without_credential(staff, STAFF),
         Uuid::new_v4(),
     )
     .await

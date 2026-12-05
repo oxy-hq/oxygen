@@ -180,7 +180,7 @@ pub(super) async fn redirect_legacy_uuid(
         );
         return StatusCode::FORBIDDEN.into_response();
     }
-    let caller = oxy_server_authz::Caller::from_user(&user.with_credential(credential));
+    let caller = oxy_access::Caller::from_user(&user.with_credential(credential));
 
     let db = match establish_connection().await {
         Ok(db) => db,
@@ -253,7 +253,7 @@ pub(super) async fn redirect_legacy_uuid(
 /// denies.
 async fn may_learn_where(
     db: &sea_orm::DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     app: &entity::apps::Model,
 ) -> bool {
     match oxy_custom_apps::auth::user_can_access_app(db, caller, app).await {

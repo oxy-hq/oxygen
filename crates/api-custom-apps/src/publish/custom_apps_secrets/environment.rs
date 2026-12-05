@@ -64,7 +64,7 @@ pub(super) async fn authorize(
     if *environment == AppEnvironment::Production {
         return Ok(());
     }
-    let caller = oxy_server_authz::Caller::from_user(user);
+    let caller = oxy_access::Caller::from_user(user);
     if crate::custom_apps_env_resolve::may_open_non_production(&caller, app).await {
         return Ok(());
     }

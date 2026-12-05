@@ -485,7 +485,7 @@ pub(crate) async fn reach_for_viewer(
     (project_id, app_id): (Uuid, Option<Uuid>),
 ) -> Reach {
     use oxy_surface_core::operating_graph::reach::{Caller, held_by, reach_of};
-    let viewer = oxy_server_authz::Caller::from_user(user);
+    let viewer = oxy_access::Caller::from_user(user);
     let (standing, held) = tokio::join!(
         apps.viewer_standing(db, org_id, viewer.as_contract(), project_id, app_id),
         held_by(db, org_id, user.user_id()),

@@ -1,18 +1,18 @@
 //! The enforcement driver port: what a domain asks of authorization.
 //!
-//! `oxy-server-authz` implements it (`oxy_server_authz::enforcer`), and the
+//! `oxy-access` implements it (`oxy_access::enforcer`), and the
 //! host holds the one implementation on `AppState` as an `Arc<dyn
 //! AuthzEnforcer>`; every [`Caller`] carries one too ([`Caller::authz`]), so code
 //! that holds a caller but no `AppState` reaches it. A domain that enforces
-//! through this trait needs neither `oxy-server-authz` nor `oxy-authn`.
+//! through this trait needs neither `oxy-access` nor `oxy-authn`.
 //!
 //! **The port adds no decision.** Each method is one existing
-//! `oxy-server-authz` function, under its own name, so a call site reads the
+//! `oxy-access` function, under its own name, so a call site reads the
 //! same through the port as it did directly:
 //!
 //! | Method | Delegates to |
 //! | --- | --- |
-//! | [`AuthzEnforcer::enforce_for`] | `oxy_server_authz::enforce_for` |
+//! | [`AuthzEnforcer::enforce_for`] | `oxy_access::enforce_for` |
 //! | [`AuthzEnforcer::load_principal_facts`] | `loader::load_principal_facts` |
 //! | [`AuthzEnforcer::load_principal_facts_scoped`] | `loader::load_principal_facts_scoped` |
 //! | [`AuthzEnforcer::platform_reaches`] | `globals::platform_reaches` |
@@ -62,7 +62,7 @@ use super::error::AuthzError;
 use super::partner::PartnerReach;
 use super::platform::{Checked, PlatformFlags};
 
-/// One ring to enforce: the arguments `oxy_server_authz::enforce_for` takes
+/// One ring to enforce: the arguments `oxy_access::enforce_for` takes
 /// after the database and the caller, grouped.
 #[derive(Clone, Debug)]
 pub struct Enforce<'a> {

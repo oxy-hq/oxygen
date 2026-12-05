@@ -27,7 +27,7 @@ use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
 use chrono::{DateTime, FixedOffset, Utc};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::connect;
 use oxy_surface_core::admin_db::db_err;
 use sea_orm::FromQueryResult;

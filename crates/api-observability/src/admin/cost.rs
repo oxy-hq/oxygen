@@ -19,7 +19,7 @@ use crate::ObservabilityState;
 use axum::extract::{Path, Query};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::connect;
 use oxy_surface_core::admin_db::db_err;
 use oxy_usage_report::llm_usage::price;

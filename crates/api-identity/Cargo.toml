@@ -13,7 +13,7 @@ edition.workspace = true
 [dependencies]
 # No oxy-app, not even as a dev-dependency (below). The role guards, the org
 # middlewares, the session plumbing every sign-in path shares, the staff-scope
-# fence and the seam types come from oxy-surface-core and oxy-server-authz. The
+# fence and the seam types come from oxy-surface-core and oxy-access. The
 # lifecycle audit is oxy-identity's. oxy-app never depends back on this crate.
 oxy-surface-core = { workspace = true }  # AppState, the audit writer, the emails
 oxy-notifications = { workspace = true }  # the CLI approval notice (domain S2)
@@ -22,7 +22,7 @@ oxy-custom-apps = { workspace = true }  # app platform-access approvals, the acc
 oxy-authn = { workspace = true }      # the token, key and OIDC primitives
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port AuthPlatform is built on
 oxy-authz = { workspace = true }
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }    # OxyError, fleet_role::RouteRoleDecl
 oxy-telemetry = { workspace = true } # the OIDC exchange's rejection metric

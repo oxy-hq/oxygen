@@ -15,7 +15,7 @@
 //!   offered. A sandbox is not rolled back: it is published to again.
 
 use entity::{app_builds, apps};
-use oxy_server_authz::Caller;
+use oxy_access::Caller;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Deserializer};

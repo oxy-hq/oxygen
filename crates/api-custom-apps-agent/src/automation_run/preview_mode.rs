@@ -153,7 +153,7 @@ async fn revision_to_read(
     gate: &CustomAppContext,
     target: &PreviewTarget,
 ) -> Result<Option<Uuid>, Response> {
-    let caller = oxy_server_authz::Caller::from_user(&gate.user);
+    let caller = oxy_access::Caller::from_user(&gate.user);
     let app = AppRef::Id(target.app.id);
     let pin = pin_for_environment(db, &caller, gate.project_id, &app, &target.environment)
         .await

@@ -35,7 +35,7 @@
 //!
 //! Nothing here depends on `oxy-app`. [`admin`] takes the `AdminSection` seam and the console's
 //! connect-on-demand DB handle from `oxy-surface-core` too, and the staff-scope
-//! fence from `oxy-server-authz`, never deciding a bounded grant's reach by
+//! fence from `oxy-access`, never deciding a bounded grant's reach by
 //! hand. That dependency on `oxy-app` (2026-11-16) went away in decompose R1
 //! (2026-11-23). Nothing depends back on this crate, so a surface edit still
 //! does not rebuild oxy-app.

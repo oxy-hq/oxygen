@@ -28,7 +28,7 @@ use uuid::Uuid;
 /// org's log it lands in, and which actor tier names it ([`AccessAction`]).
 ///
 /// The surfaces that record one build it from their `OrgContext`
-/// (`oxy_server_authz::org_context`), which sits beside this crate, not below it.
+/// (`oxy_access::org_context`), which sits beside this crate, not below it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuditActor {
     /// The org whose log the row lands in (`OrgContext.org.id`).

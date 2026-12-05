@@ -535,7 +535,7 @@ async fn the_checker_checks_each_environment_by_its_own_action_and_holds_no_reac
         .await
         .unwrap()
         .expect("the app");
-    let caller = oxy_server_authz::Caller::from_user(&actor.user);
+    let caller = oxy_access::Caller::from_user(&actor.user);
 
     assert!(may_check_staging(&t.db, &caller, &app, &AppEnvironment::Staging).await);
     let sandbox = AppEnvironment::parse("dev-a1").expect("a sandbox name");

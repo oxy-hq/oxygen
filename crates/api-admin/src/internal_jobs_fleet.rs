@@ -12,7 +12,7 @@ use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
 use serde::Serialize;
 
 use super::internal_jobs_reach::{deny_out_of_scope_fleet, run_scope_clause};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::{connect, db_err};
 
 // Worker fleet

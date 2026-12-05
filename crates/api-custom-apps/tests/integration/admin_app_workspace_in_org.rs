@@ -141,7 +141,7 @@ async fn patch(
     update_app(
         RefuseSandboxAgent,
         actor(f),
-        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
+        oxy_access::staff::admin_scope::AdminScope::unbounded(),
         Path(f.app_id),
         Json(req),
     )
@@ -183,7 +183,7 @@ async fn create(
     .expect("a valid CreateAppRequest body");
     create_app(
         RefuseSandboxAgent,
-        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
+        oxy_access::staff::admin_scope::AdminScope::unbounded(),
         Json(req),
     )
     .await

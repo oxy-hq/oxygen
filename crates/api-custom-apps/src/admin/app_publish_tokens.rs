@@ -259,8 +259,8 @@ async fn sees_all_tokens(
     db: &sea_orm::DatabaseConnection,
     actor: &oxy_authz::AuthenticatedUser,
 ) -> bool {
-    let caller = oxy_server_authz::Caller::from_user(actor);
-    oxy_server_authz::globals::platform_holds(db, &caller, oxy_authz::Cap::OperatePlatform).await
+    let caller = oxy_access::Caller::from_user(actor);
+    oxy_access::globals::platform_holds(db, &caller, oxy_authz::Cap::OperatePlatform).await
 }
 
 pub async fn list_tokens(

@@ -21,7 +21,7 @@
 //! **Built from the projection, never by hand.** The request's caller comes from
 //! [`crate::caller_parts`], which projects the request's `AuthenticatedUser`
 //! and `CredentialContext` into [`CallerParts`] (`oxy_authz`'s, re-exported
-//! here), and [`Caller::from_parts`]; `oxy_server_authz::Caller::of` and its
+//! here), and [`Caller::from_parts`]; `oxy_access::Caller::of` and its
 //! extractor do exactly that. `from_parts` is public only because that
 //! projection lives in another crate: a caller built from invented parts holds
 //! whatever standing the parts claim, as a [`Caller::without_credential`] built

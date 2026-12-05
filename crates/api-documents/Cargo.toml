@@ -12,7 +12,7 @@ edition.workspace = true
 
 [dependencies]
 # No oxy-app here (decompose R1 S10): the org middlewares + assume-role check
-# are oxy-surface-core's, `OrgAdmin` is oxy-server-authz's, and the ask opens its
+# are oxy-surface-core's, `OrgAdmin` is oxy-access's, and the ask opens its
 # workspace through its own `ports::DocumentWorkspaces`, which oxy-server
 # implements over the workspace runtime (domain S3-3), so this crate does not
 # name oxy-workspace-runtime. Its route-role test moved up to oxy-server
@@ -20,7 +20,7 @@ edition.workspace = true
 oxy-surface-core = { workspace = true }       # pagination
 oxy-custom-apps = { workspace = true }    # the custom-app S3 silo (bucket, presigner)
 oxy-authn = { workspace = true }           # AuthenticatedUserExtractor
-oxy-server-authz = { workspace = true }   # Caller + the OrgAdmin guard
+oxy-access = { workspace = true }   # Caller + the OrgAdmin guard
 oxy-config = { workspace = true }         # WorkingCopySource, the ask agent's config face (`ports`)
 oxy-shared = { workspace = true }         # OxyError + fleet_role::RouteRoleDecl
 agentic-runtime = { workspace = true }    # the ask's headless answer (`AnalyticsRuns`) + PlatformContext

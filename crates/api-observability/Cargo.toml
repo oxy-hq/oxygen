@@ -14,7 +14,7 @@ edition.workspace = true
 # No oxy-app (decompose R1, 2026-11-23; it was a dependency from 2026-11-16 for
 # the `admin/` section). The `AdminSection` seam and the console's
 # connect-on-demand DB handle (`admin_db`) are oxy-surface-core's, and the
-# staff-scope fence is oxy-server-authz's, so the section never decides a
+# staff-scope fence is oxy-access's, so the section never decides a
 # bounded grant's reach by hand. Nothing depends back on this crate, so the
 # catalog note above still holds.
 oxy-surface-core = { workspace = true }            # seams::AdminSection, admin_db
@@ -22,7 +22,7 @@ oxy-platform = { workspace = true }  # ProcessPlatformDb, the port admin_db::con
 oxy-observability = { workspace = true }       # WorkspaceScope, the store's row types, `execution_analytics`' response shapes
 oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
 oxy-authn = { workspace = true }                # AuthenticatedUserExtractor, for the admin section
-oxy-server-authz = { workspace = true }        # staff::scope (the admin section's fence)
+oxy-access = { workspace = true }        # staff::scope (the admin section's fence)
 oxy-authz = { workspace = true }                # Action
 # The storage meter's decided algorithm — `storage::metering::time_weighted_average_bytes`,
 # the one definition of what a GB-month is. The I/O is batched here (one

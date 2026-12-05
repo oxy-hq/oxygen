@@ -10,7 +10,7 @@ use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post};
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::org_context::org_middleware;
 use oxy_shared::fleet_role::RouteRoleDecl;
 use std::sync::Arc;
 
@@ -42,7 +42,7 @@ pub struct DocumentsState {
     pub workspaces: Arc<dyn crate::ports::DocumentWorkspaces>,
     /// The platform database port (domain wave D): the role guards' facts and
     /// `org_middleware`'s org and membership are read through it.
-    pub platform: oxy_server_authz::PlatformDatabase,
+    pub platform: oxy_access::PlatformDatabase,
 }
 
 impl FromRef<DocumentsState> for Arc<dyn crate::ports::DocumentWorkspaces> {
@@ -51,7 +51,7 @@ impl FromRef<DocumentsState> for Arc<dyn crate::ports::DocumentWorkspaces> {
     }
 }
 
-impl FromRef<DocumentsState> for oxy_server_authz::PlatformDatabase {
+impl FromRef<DocumentsState> for oxy_access::PlatformDatabase {
     fn from_ref(state: &DocumentsState) -> Self {
         state.platform.clone()
     }
@@ -61,7 +61,7 @@ impl FromRef<DocumentsState> for oxy_server_authz::PlatformDatabase {
 /// state value. `platform` is the port `org_middleware` is mounted with.
 fn surface_routes(
     drivers: &AgenticDrivers,
-    platform: &oxy_server_authz::PlatformDatabase,
+    platform: &oxy_access::PlatformDatabase,
 ) -> Router<DocumentsState> {
     Router::new()
         .merge(read_routes(drivers))
@@ -141,7 +141,7 @@ fn read_routes(drivers: &AgenticDrivers) -> Router<DocumentsState> {
 ///
 /// Carries `org_middleware`, as oxy-app's `build_org_routes` (where these used
 /// to live) did: it inserts the `OrgContext` the `OrgAdmin` extractor reads.
-fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<DocumentsState> {
+fn org_routes(platform: &oxy_access::PlatformDatabase) -> Router<DocumentsState> {
     Router::new()
         .route("/document-folders", post(manage::create_folder))
         .route("/document-categories", post(categories::create))
@@ -187,7 +187,7 @@ mod tests {
     /// constructing it is enough to catch a duplicate path within this surface.
     /// The platform database port the routes' guards are mounted with: the
     /// process pool, which building a router never opens.
-    fn test_platform() -> oxy_server_authz::PlatformDatabase {
+    fn test_platform() -> oxy_access::PlatformDatabase {
         std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
     }
 

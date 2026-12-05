@@ -26,8 +26,8 @@
 //! without a database; [`admit`] reads the facts.
 
 use entity::{app_members, apps, workspace_oxy_lockdown, workspaces};
+use oxy_access::Caller;
 use oxy_authz::AuthenticatedUser;
-use oxy_server_authz::Caller;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::Query;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};

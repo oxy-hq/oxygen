@@ -31,10 +31,10 @@ use uuid::Uuid;
 /// keep. `existing_allow` is the guard the route already passed.
 pub async fn may_grant_apps(
     db: &DatabaseConnection,
-    caller: &oxy_server_authz::Caller,
+    caller: &oxy_access::Caller,
     org_id: Uuid,
 ) -> bool {
-    oxy_server_authz::enforce_for(
+    oxy_access::enforce_for(
         db,
         caller,
         "frontline.enrol_grants",

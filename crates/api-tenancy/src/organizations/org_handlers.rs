@@ -13,8 +13,8 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use oxy_server_authz::org_context::OrgContextExtractor;
-use oxy_server_authz::role_guards::{OrgAdmin, OrgOwner};
+use oxy_access::org_context::OrgContextExtractor;
+use oxy_access::role_guards::{OrgAdmin, OrgOwner};
 
 use super::dto::*;
 use super::ops::*;
@@ -66,10 +66,10 @@ pub async fn list_orgs(
     // minted for it, list that org at the role the account holds. Without it
     // they listed nothing, and `oxyc --org <slug>` could not resolve the org
     // the token was minted for.
-    let caller = oxy_server_authz::Caller::from_user(&user);
+    let caller = oxy_access::Caller::from_user(&user);
     if let Some(standing) = caller.account_standing()
         && let Some(membership) =
-            oxy_server_authz::org_rows::stored_account_membership(&caller, standing.org_id)
+            oxy_access::org_rows::stored_account_membership(&caller, standing.org_id)
     {
         memberships.push(membership);
     }
@@ -86,7 +86,7 @@ pub async fn list_orgs(
     // closed while acting (`assume::block_admin_while_acting`), which is what
     // broke this. Making the list honest is better than punching a hole in the
     // block: the truth is that you have this org right now.
-    let assumed: Vec<Uuid> = oxy_server_authz::assume::live_sessions_for(&db, &caller)
+    let assumed: Vec<Uuid> = oxy_access::assume::live_sessions_for(&db, &caller)
         .await
         .into_iter()
         .map(|s| s.org_id)
@@ -132,14 +132,11 @@ pub async fn list_orgs(
         let ceiling = caller
             .org_ceiling(org_id)
             .unwrap_or(oxy_authz::RoleCeiling::Viewer);
-        oxy_server_authz::org_rows::cap_stored_org_role(role, ceiling)
+        oxy_access::org_rows::cap_stored_org_role(role, ceiling)
     };
     for org_id in &assumed {
-        if let Some(authority) = oxy_server_authz::assume::may_act_as(&db, &caller, *org_id).await {
-            assumed_role.insert(
-                *org_id,
-                oxy_server_authz::org_rows::stored_acting_role(authority),
-            );
+        if let Some(authority) = oxy_access::assume::may_act_as(&db, &caller, *org_id).await {
+            assumed_role.insert(*org_id, oxy_access::org_rows::stored_acting_role(authority));
         }
     }
 
@@ -155,7 +152,7 @@ pub async fn list_orgs(
             Some((org.id, capped(org.id, role)))
         })
         .collect();
-    let may_provision = oxy_server_authz::workspace_provision_orgs(&db, &caller, &roles).await;
+    let may_provision = oxy_access::workspace_provision_orgs(&db, &caller, &roles).await;
 
     let responses: Vec<OrgResponse> = orgs
         .iter()
@@ -192,13 +189,13 @@ async fn may_provision_workspace(
     user: &oxy_authz::AuthenticatedUser,
     ctx: &oxy_authz::org_context::OrgContext,
 ) -> bool {
-    let caller = oxy_server_authz::Caller::from_user(user);
-    oxy_server_authz::workspace_provision_orgs(
+    let caller = oxy_access::Caller::from_user(user);
+    oxy_access::workspace_provision_orgs(
         db,
         &caller,
         &[(
             ctx.org.id,
-            oxy_server_authz::org_rows::stored_org_role(ctx.membership.role.clone()),
+            oxy_access::org_rows::stored_org_role(ctx.membership.role.clone()),
         )],
     )
     .await
@@ -215,8 +212,8 @@ pub async fn get_org(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     let mut resp = org_response(
-        &oxy_server_authz::org_rows::stored_org_row(&ctx.org),
-        &oxy_server_authz::org_rows::stored_org_role(ctx.membership.role.clone()),
+        &oxy_access::org_rows::stored_org_row(&ctx.org),
+        &oxy_access::org_rows::stored_org_role(ctx.membership.role.clone()),
     );
     resp.may_provision_workspace = Some(may_provision_workspace(&db, &user, &ctx).await);
     Ok(Json(resp))
@@ -234,7 +231,7 @@ pub async fn update_org(
     })?;
 
     let mut active: organizations::ActiveModel =
-        oxy_server_authz::org_rows::stored_org_row(&ctx.org).into();
+        oxy_access::org_rows::stored_org_row(&ctx.org).into();
     if let Some(name) = req.name {
         active.name = ActiveValue::Set(name);
     }
@@ -273,7 +270,7 @@ pub async fn update_org(
 
     let mut resp = org_response(
         &updated,
-        &oxy_server_authz::org_rows::stored_org_role(ctx.membership.role.clone()),
+        &oxy_access::org_rows::stored_org_role(ctx.membership.role.clone()),
     );
     resp.may_provision_workspace = Some(may_provision_workspace(&db, &user, &ctx).await);
     Ok(Json(resp))

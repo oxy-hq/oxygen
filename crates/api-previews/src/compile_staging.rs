@@ -34,7 +34,7 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use oxy_server_authz::role_guards::CompileChecker;
+use oxy_access::role_guards::CompileChecker;
 
 #[derive(Deserialize)]
 pub struct StagingCompileQuery {

@@ -63,7 +63,7 @@ pub async fn viewer_reach(
     project_id: Uuid,
     app_id: Option<Uuid>,
 ) -> Reach {
-    let viewer = oxy_server_authz::Caller::from_user(&ctx.user);
+    let viewer = oxy_access::Caller::from_user(&ctx.user);
     reach_of_viewer(
         oxy_custom_apps::reach::StandingReads {
             db: &ctx.db,

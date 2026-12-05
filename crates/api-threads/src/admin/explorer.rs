@@ -16,7 +16,7 @@
 //! inside the `COUNT(*) OVER()` window, so neither a page nor the total includes a
 //! row from an org the grant does not name. A thread or run whose workspace has no
 //! org (or that has no workspace) is platform-level: unbounded grants and the Global
-//! Owner only. See `oxy_server_authz::staff::admin_scope::AdminScope`.
+//! Owner only. See `oxy_access::staff::admin_scope::AdminScope`.
 //!
 //! Both order by a total order (the id breaks a tie in `created_at`), so an
 //! OFFSET page neither repeats a row nor skips one. Results page on the console's
@@ -47,7 +47,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use axum::response::{IntoResponse, Response};
-use oxy_server_authz::staff::admin_scope::AdminScope;
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::{connect, db_err};
 use oxy_surface_core::pagination::{self, Paged};
 

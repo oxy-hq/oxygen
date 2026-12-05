@@ -1,5 +1,5 @@
 [package]
-name = "oxy-server-authz"
+name = "oxy-access"
 version.workspace = true
 authors.workspace = true
 description = "App-side authorization wiring for Oxy (fact loading, guards, partner tier)"

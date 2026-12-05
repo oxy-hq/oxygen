@@ -75,7 +75,7 @@ pub(super) fn undeclared(app: &str, function: &str) -> String {
 /// whether they may open the target app (`Action::AppCall`).
 #[derive(Clone, Debug)]
 pub struct Person {
-    pub caller: oxy_server_authz::Caller,
+    pub caller: oxy_access::Caller,
     pub user_id: Uuid,
     pub email: Option<String>,
     pub name: Option<String>,

@@ -8,14 +8,14 @@ use serde::{Deserialize, Serialize};
 use tracing::error;
 use uuid::Uuid;
 
+use oxy_access::role_guards::OrgAdmin;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_git::github::client::GitHubClient;
 use oxy_git::github::types::{GitHubBranch, GitHubRepository};
 use oxy_git::github::workspace_token::github_token_for_namespace;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::role_guards::OrgAdmin;
 
-use oxy_server_authz::org_context::OrgContextExtractor;
+use oxy_access::org_context::OrgContextExtractor;
 
 use crate::attach::{AttachError, attach_namespace, callers_installation, connect};
 
@@ -197,9 +197,9 @@ pub async fn delete_git_namespace(
         oxy_authz::OrgRole::Owner | oxy_authz::OrgRole::Admin
     );
     let legacy = is_admin || ns.created_by == user.id;
-    let allowed = oxy_server_authz::enforce_for(
+    let allowed = oxy_access::enforce_for(
         &db,
-        &oxy_server_authz::Caller::from_user(&user),
+        &oxy_access::Caller::from_user(&user),
         "namespace.delete",
         oxy_authz::Action::NamespaceDelete,
         oxy_authz::Resource::namespace_with_creator(ns.id, org_ctx.org.id, Some(ns.created_by)),

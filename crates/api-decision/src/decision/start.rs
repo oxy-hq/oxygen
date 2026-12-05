@@ -8,7 +8,7 @@
 //! empty: the executor pins them on the run's first start.
 
 use entity::apps;
-use oxy_server_authz::Caller;
+use oxy_access::Caller;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;

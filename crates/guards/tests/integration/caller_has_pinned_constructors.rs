@@ -13,7 +13,7 @@
 //!   request's user and credential (`oxy_authz::caller_parts`), never with
 //!   hand-built parts;
 //! - the grant memo (`Caller::grant_memo`, `GrantMemo`) is reached only by the
-//!   platform-standing read in `oxy_server_authz::globals` and its tests;
+//!   platform-standing read in `oxy_access::globals` and its tests;
 //! - a configured service's platform standing is attached to a credential
 //!   (`CredentialContext::with_service_standing`) only by the service-token
 //!   path in `oxy-authn`. It was crate-visible while the type lived there (Q1
@@ -54,13 +54,13 @@ const DOORS: &[Door] = &[
             // credential's projection with the user row) and the surface's
             // enforcer (C3b-2, domain CA5).
             "../custom-apps/src/core/gate_user.rs",
-            // `oxy_server_authz::Caller::of`: the request's caller, from
+            // `oxy_access::Caller::of`: the request's caller, from
             // `oxy_authz::caller_parts`.
             "../server-authz/src/caller.rs",
             // `request_caller`, the workspace middleware's caller: the same
             // projection of the request's user and credential, carrying the
             // host's enforcer (`AppState.authz`), so workspace-runtime
-            // enforces through the port without `oxy-server-authz` (C4b).
+            // enforces through the port without `oxy-access` (C4b).
             "../workspace-runtime/src/request/authz_port.rs",
         ],
     },
@@ -237,7 +237,7 @@ fn each_caller_door_has_exactly_its_pinned_files() {
          A caller built from invented parts, or a grant memo written by hand, holds \
          whatever standing it claims. Build the request's caller with \
          `oxy_authz::Caller::from_parts(oxy_authz::caller_parts(..), authz)` (or \
-         `oxy_server_authz::Caller::of`), leave the memo to `globals` and a service's \
+         `oxy_access::Caller::of`), leave the memo to `globals` and a service's \
          standing to `oxy-authn`'s service-token path. If the new \
          site is one of those, add it to DOORS in \
          crates/guards/tests/integration/caller_has_pinned_constructors.rs with the \

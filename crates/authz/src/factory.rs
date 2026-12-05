@@ -10,9 +10,9 @@
 //! the call that names it for a workspace, and nothing more: it adds no term of its
 //! own, and an empty fact set is refused like any other decision.
 //!
-//! Moved here from `oxy-server-authz` (C3a, 2026-11-28): the checks are pure over
+//! Moved here from `oxy-access` (C3a, 2026-11-28): the checks are pure over
 //! facts, so `oxy-workspace-runtime`'s Factory gate can name them without the
-//! enforcement crate. `oxy_server_authz::factory` re-exports this module.
+//! enforcement crate. `oxy_access::factory` re-exports this module.
 
 use uuid::Uuid;
 

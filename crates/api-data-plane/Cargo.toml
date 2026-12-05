@@ -23,7 +23,7 @@ oxy-platform = { workspace = true }  # establish_connection
 oxy-surface-core = { workspace = true }
 # The staff sections' capabilities (`Action`) and the scope fence
 # (`staff::scope`, `staff::org_filter`).
-oxy-server-authz = { workspace = true }
+oxy-access = { workspace = true }
 entity = { workspace = true }        # org / workspace membership rows
 axum = { workspace = true }
 sea-orm = { workspace = true }

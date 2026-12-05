@@ -143,7 +143,7 @@ pub(crate) fn input(
         publisher: who
             .published_by
             .zip(who.published_by_email.as_deref())
-            .map(|(id, email)| oxy_server_authz::Caller::without_credential(id, email)),
+            .map(|(id, email)| oxy_access::Caller::without_credential(id, email)),
         published_by: who.published_by,
         published_by_email: who.published_by_email,
         machine_app_id: who.machine_app_id,

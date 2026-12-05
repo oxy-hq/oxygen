@@ -22,9 +22,9 @@ Authentication (who you are) is `oxy-authn`. This is authorization (what you may
 | | Lives in | Says |
 | --- | --- | --- |
 | **The model** | `oxy-authz` (this crate) | what a principal is *entitled to* |
-| **The facts** | `oxy-server-authz` (`loader`) | what is *true of* the principal |
+| **The facts** | `oxy-access` (`loader`) | what is *true of* the principal |
 
-The loader stays in `oxy-server-authz` (`oxy-app`'s `server::authz` until it was extracted)
+The loader stays in `oxy-access` (`oxy-app`'s `server::authz` until it was extracted)
 because it reaches app primitives — org membership, partner
 standings, the `app_admins` table. This crate depends on `uuid`, `tracing`, `async-trait`,
 `thiserror`, `chrono`, `serde` and `http` (types only), and nothing else, which is what
@@ -42,9 +42,9 @@ set was `uuid` + `tracing` alone, and the enforcement port lived in its own crat
 
 ## The enforcement port (`src/port/`, the crate `contracts-authz` until V3-f)
 
-`port` is what a **domain** enforces through, so it needs neither `oxy-server-authz` (a
+`port` is what a **domain** enforces through, so it needs neither `oxy-access` (a
 domain-to-domain edge the tiers forbid) nor `oxy-authn`: `Caller` (built from
-`CallerParts` by `Caller::from_parts`), the `AuthzEnforcer` trait `oxy-server-authz`
+`CallerParts` by `Caller::from_parts`), the `AuthzEnforcer` trait `oxy-access`
 implements, the authn port (`RequestAuthenticator`), the role and org-row shapes
 (`roles`, `org_context`), `EffectiveWorkspaceRole`, and `cap_org_role` /
 `cap_workspace_role`. Everything it exports is re-exported at the crate root, so callers
@@ -61,7 +61,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
   `carries_*`), and `role_cap` caps a role a membership row already gave. A decision is
   still `allows()`, and enforcement still `existing_allow && allows(..)`.
 - **Its stored-enum pin lives elsewhere.** That `WorkspaceRole`, `OrgRole` and
-  `UserStatus` serialize as `entity`'s enums do is tested in `oxy-server-authz`
+  `UserStatus` serialize as `entity`'s enums do is tested in `oxy-access`
   (`org_rows.rs`), which names `entity`; this crate may not.
 
 ## Vocabulary
@@ -97,7 +97,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
 - **Request principal** (`src/principal/request_principal.rs`, domain S5) — the `Principal`
   trait (user id, label, `caller_parts`), implemented here for `AuthenticatedUser` (orphan
   rule; `oxy-authn` until Q1 P5) and by `oxy-surface-core` for `RequestActor`, and
-  `RequestPrincipal`, the projection `oxy_authn::attach_user` leaves beside the request's user. `oxy-server-authz` takes
+  `RequestPrincipal`, the projection `oxy_authn::attach_user` leaves beside the request's user. `oxy-access` takes
   `&impl Principal` and reads `RequestPrincipal`, so it never names `oxy-authn`; a request with
   no principal reads as unauthenticated. `stored_row_is_legacy` / `stored_legacy_key_id` are the
   legacy-token-row rule over the row's plain fields.
@@ -106,7 +106,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
   only; the projection that fills them is `oxy_authz::caller_parts` (C3a in `oxy-authn`;
   here since Q1 P5).
 - **`factory`** — `may_use_factory`, `may_check_compile`, `may_use_factory_in_org`: the
-  Factory checks named for a workspace, pure over facts (moved from `oxy-server-authz` in
+  Factory checks named for a workspace, pure over facts (moved from `oxy-access` in
   C3a, re-exported there).
 - **`PlatformStanding`** / **`PlatformRole`** — Oxy-staff standing as `(caps × scope)`, and
   the presets (`GlobalAdmin`, `AppOperator`, `AppChecker`) that name common ones.
@@ -198,7 +198,7 @@ real gate is a *real* owner/admin with the override rejected).
 | `require(facts, action, resource)` | `allows(..)` | No legacy check exists (a new surface), or its legacy term was retired. |
 | `authorize(..)` | `allows(..)`, legacy observed only | **Currently unwired, deliberately.** Drops the fail-safe. |
 
-From the app side, prefer the wrappers in `oxy-server-authz`: `enforce_guard` (in a guard,
+From the app side, prefer the wrappers in `oxy-access`: `enforce_guard` (in a guard,
 memoized facts), `enforce_for` (a call site holding a DB handle + identity),
 `partner_allows` (the partner tier).
 
@@ -221,7 +221,7 @@ existing check, use `require` and say so.
    it lands in the `authz` tracing output.
 3. Map it to a `Ring` in `ring()`. Skipping this fails the build; that exhaustiveness is
    the point of the enum.
-4. Add a case to `oxy_server_authz::differential` asserting the ring matches the shipped
+4. Add a case to `oxy_access::differential` asserting the ring matches the shipped
    check across every caller shape. Reuse an existing ring rather than inventing one —
    two rings that mean the same thing is how drift restarts.
 5. Write its arm in `sandbox_agent::covers`, which will not compile without one. That
@@ -257,7 +257,7 @@ legacy oracle, which is what caught every real bug.
 | Suite | Proves |
 | --- | --- |
 | `crates/authz` unit tests (41) | the model's own arithmetic |
-| `oxy_server_authz::differential` | the ring agrees with the shipped guard across the caller-shape space |
+| `oxy_access::differential` | the ring agrees with the shipped guard across the caller-shape space |
 | `crates/workspace-runtime/tests/integration/authz_loader_differential.rs` | the **real loader** against seeded rows (needs `OXY_DATABASE_URL`; skips without) |
 | `crates/guards/tests/integration/authz_boundaries.rs` | nothing outside the allowlist decides access by hand |
 

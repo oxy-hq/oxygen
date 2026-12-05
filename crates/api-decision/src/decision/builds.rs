@@ -14,7 +14,7 @@
 
 use chrono::Utc;
 use entity::{decision_builds, decision_environments};
-use oxy_server_authz::Caller;
+use oxy_access::Caller;
 use oxy_surface_core::decision_ports::DecisionApps;
 use oxy_surface_core::decision_seam::DECISION_MODULE_PATH;
 use sea_orm::sea_query::OnConflict;

@@ -23,14 +23,14 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use entity::{git_namespaces, github_accounts};
+use oxy_access::Caller;
+use oxy_access::org_context::resolve_org_context;
+use oxy_access::role_guards::OrgAdmin;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::org_context::OrgContext;
 use oxy_git::github::app_auth::GitHubInstallation;
 use oxy_git::github::client::GitHubClient;
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::Caller;
-use oxy_server_authz::org_context::resolve_org_context;
-use oxy_server_authz::role_guards::OrgAdmin;
 use oxy_shared::errors::OxyError;
 
 /// The `code` of the refusal a caller with no usable GitHub account gets.

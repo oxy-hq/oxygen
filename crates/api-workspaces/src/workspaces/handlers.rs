@@ -7,12 +7,12 @@ use uuid::Uuid;
 
 use crate::api_types::{BranchOrigin, BranchType, ProjectBranch};
 use crate::authz;
+use oxy_access::org_context::OrgContextExtractor;
+use oxy_access::role_guards::{OrgAdmin, ensure_org_admin_or_workspace_creator};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::WorkspaceOpener;
 use oxy_git::GitClient;
 use oxy_git::cli::CliGitClient;
-use oxy_server_authz::org_context::OrgContextExtractor;
-use oxy_server_authz::role_guards::{OrgAdmin, ensure_org_admin_or_workspace_creator};
 use oxy_surface_core::sub_states::ServeProfile;
 use oxy_workspace_request::WorkspaceRoleExtractor;
 
@@ -455,7 +455,7 @@ pub async fn build_workspace_details_response(
     )
 )]
 pub async fn list_workspaces(
-    oxy_server_authz::org_context::OrgContextExtractor(ctx): oxy_server_authz::org_context::OrgContextExtractor,
+    oxy_access::org_context::OrgContextExtractor(ctx): oxy_access::org_context::OrgContextExtractor,
     caller: authz::Caller,
 ) -> Result<ResponseJson<Vec<WorkspaceSummary>>, StatusCode> {
     use entity::prelude::Workspaces;

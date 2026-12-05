@@ -332,8 +332,8 @@ async fn pressed_app(user: &AuthenticatedUser, app_id: Uuid) -> Result<load::App
     let db = establish_connection()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
-    let caller = oxy_server_authz::Caller::from_user(user);
-    let facts = oxy_server_authz::loader::load_principal_facts_scoped(&db, &caller, false)
+    let caller = oxy_access::Caller::from_user(user);
+    let facts = oxy_access::loader::load_principal_facts_scoped(&db, &caller, false)
         .await
         .ok_or_else(|| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
     let not_found = || refusal(StatusCode::NOT_FOUND, "NotFound", "no such widget".into());

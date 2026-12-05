@@ -44,7 +44,7 @@ pub async fn app_grant_scope_middleware(
     }
     // One caller for the whole request: the guards after this share its one
     // uncached read of the minter's platform grant (design §4, "Cost").
-    oxy_server_authz::Caller::share_with(request.extensions_mut());
+    oxy_access::Caller::share_with(request.extensions_mut());
     Ok(next.run(request).await)
 }
 

@@ -64,7 +64,7 @@ pub(super) async fn authorize(
     user: &AuthenticatedUser,
     environment: &AppEnvironment,
 ) -> Result<(), Failure> {
-    let caller = oxy_server_authz::Caller::from_user(user);
+    let caller = oxy_access::Caller::from_user(user);
     if is_sandbox(environment) && may_open_environment(db, &caller, app, environment).await {
         Ok(())
     } else {

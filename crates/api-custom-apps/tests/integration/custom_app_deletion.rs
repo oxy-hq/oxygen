@@ -19,6 +19,7 @@ use chrono::Utc;
 use entity::{
     apps, audit_events, custom_app_usage_purges as purges, organizations, users, workspaces,
 };
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_api_custom_apps::admin::apps::handlers::{batch_delete_apps, delete_app};
 use oxy_api_custom_apps::custom_apps_usage_purge::{
     USAGE_PURGE_KIND, UsagePurgeTask, attempt, run,
@@ -26,7 +27,6 @@ use oxy_api_custom_apps::custom_apps_usage_purge::{
 use oxy_authz::AuthenticatedUser;
 use oxy_custom_apps::usage_airhouse::{KIND_VIEW, UsageFact, UsageSink};
 use oxy_custom_apps::usage_fixtures::FakeAirhouse;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use oxy_surface_core::audit::RequestActor;
 use sea_orm::{
@@ -244,7 +244,7 @@ async fn deleting_an_app_writes_an_audit_row_and_queues_the_purge_of_its_facts()
 
     let status = delete_app(
         RefuseSandboxAgent,
-        oxy_server_authz::staff::admin_scope::AdminScope::unbounded(),
+        oxy_access::staff::admin_scope::AdminScope::unbounded(),
         w.actor.clone(),
         Path(w.apps[0]),
     )

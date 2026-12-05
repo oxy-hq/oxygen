@@ -7,7 +7,7 @@
 #[derive(Clone)]
 pub(crate) struct ApiState {
     compile_host: oxy_compile::CompileHost,
-    platform: oxy_server_authz::PlatformDatabase,
+    platform: oxy_access::PlatformDatabase,
     /// The runtime's `RunQueue` adapter the preview-run writes go through, as
     /// `oxy-server` hands it to `PreviewsState` (domain R7).
     run_queue: std::sync::Arc<dyn agentic_core::run_queue::RunQueue<sea_orm::DatabaseTransaction>>,
@@ -30,7 +30,7 @@ impl axum::extract::FromRef<ApiState> for oxy_compile::CompileHost {
     }
 }
 
-impl axum::extract::FromRef<ApiState> for oxy_server_authz::PlatformDatabase {
+impl axum::extract::FromRef<ApiState> for oxy_access::PlatformDatabase {
     fn from_ref(state: &ApiState) -> Self {
         state.platform.clone()
     }

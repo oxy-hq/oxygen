@@ -262,7 +262,7 @@ pub(crate) fn api(user: AuthenticatedUser) -> Router {
         .route("/runs/{run_id}", get(h::get_run))
         .route("/sources", get(h::list_sources).put(h::put_source))
         .layer(middleware::from_fn_with_state(
-            oxy_server_authz::enforcer(),
+            oxy_access::enforcer(),
             workspace_access_middleware,
         ));
     Router::new()

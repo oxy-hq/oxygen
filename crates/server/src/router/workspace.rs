@@ -271,7 +271,7 @@ mod tests {
             agentic_state: None,
             semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
             semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
-            authz: oxy_server_authz::enforcer(),
+            authz: oxy_access::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             monitoring: crate::runtime_host::monitoring(),
             compiled_revisions: oxy_compile_runtime::compiled_revisions(),

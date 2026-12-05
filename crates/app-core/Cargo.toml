@@ -22,7 +22,7 @@ oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
 # The model, and its enforcement port (`decision_ports`) and the
 # login payload's `Caller` (`session`), whose platform-standing flags it reads.
-# Not `oxy-server-authz` since depth D5: the host hands the enforcer in.
+# Not `oxy-access` since depth D5: the host hands the enforcer in.
 oxy-authz = { workspace = true }
 entity = { workspace = true }
 
@@ -74,7 +74,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 # (The test that built an `AppState` over oxy-server's real workspace ports, and
-# with it `oxy`, `oxy-server-authz`, `oxy-compile-runtime`, `oxy-tenancy`,
+# with it `oxy`, `oxy-access`, `oxy-compile-runtime`, `oxy-tenancy`,
 # `oxy-feature-flags` and the connector's `duckdb` feature, left with `AppState`
 # for oxy-server in domain S1-6c.)
 tower = { workspace = true, features = ["util"] }

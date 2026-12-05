@@ -456,10 +456,8 @@ async fn a_seeded_org_home_lists_its_published_app() {
             .expect("query user")
             .expect("owner user row");
 
-        let viewer = &oxy_server_authz::Caller::without_credential(
-            user.id,
-            user.email.as_deref().unwrap_or(""),
-        );
+        let viewer =
+            &oxy_access::Caller::without_credential(user.id, user.email.as_deref().unwrap_or(""));
         let names: Vec<String> =
             workspace_custom_apps::published_app_summaries(&db, home_ws, Some(viewer))
                 .await
@@ -549,7 +547,7 @@ async fn the_restricted_seeded_app_is_hidden_from_an_ungranted_member() {
     let granted_slugs: Vec<String> = workspace_custom_apps::published_app_summaries(
         &db,
         home_ws,
-        Some(&oxy_server_authz::Caller::without_credential(
+        Some(&oxy_access::Caller::without_credential(
             granted_user.id,
             granted_user.email.as_deref().unwrap_or(""),
         )),
@@ -577,10 +575,8 @@ async fn the_restricted_seeded_app_is_hidden_from_an_ungranted_member() {
             .await
             .expect("query user")
             .expect("member user row");
-        let viewer = &oxy_server_authz::Caller::without_credential(
-            user.id,
-            user.email.as_deref().unwrap_or(""),
-        );
+        let viewer =
+            &oxy_access::Caller::without_credential(user.id, user.email.as_deref().unwrap_or(""));
         let slugs: Vec<String> =
             workspace_custom_apps::published_app_summaries(&db, home_ws, Some(viewer))
                 .await

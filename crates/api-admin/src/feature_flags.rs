@@ -25,8 +25,8 @@ use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch};
 use chrono::{DateTime, Utc};
-use oxy_server_authz::org_context::OrgContextExtractor;
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::org_context::OrgContextExtractor;
+use oxy_access::org_context::org_middleware;
 use oxy_surface_core::audit::{AuditEntry, RequestActor, record_best_effort};
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
@@ -108,7 +108,7 @@ pub fn router() -> Router {
 /// `/orgs/{org_id}`, behind `org_middleware` and NOT the subscription guard,
 /// as `build_org_routes` mounted it: the shell reads it on every page, the
 /// paywall included.
-pub fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router {
+pub fn org_routes(platform: &oxy_access::PlatformDatabase) -> Router {
     Router::new().nest(
         "/orgs/{org_id}",
         Router::new()

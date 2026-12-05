@@ -40,7 +40,7 @@ use std::sync::Arc;
 
 use crate::render::{RenderedFile, is_syncable, render_databases};
 use crate::sync_filter::SyncFilter;
-use oxy_server_authz::role_guards::WorkspaceAdmin;
+use oxy_access::role_guards::WorkspaceAdmin;
 use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

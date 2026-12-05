@@ -20,7 +20,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_surface_core::sub_states::ServeProfile;
 
@@ -111,7 +111,7 @@ pub fn routes(state: OnboardingState) -> Router {
 pub struct OnboardingState {
     pub compile_host: oxy_compile::CompileHost,
     pub profile: ServeProfile,
-    pub platform: oxy_server_authz::PlatformDatabase,
+    pub platform: oxy_access::PlatformDatabase,
     pub run_queue: std::sync::Arc<oxy_notifications::ports::DeliveryQueue>,
 }
 
@@ -121,7 +121,7 @@ impl FromRef<OnboardingState> for ServeProfile {
     }
 }
 
-impl FromRef<OnboardingState> for oxy_server_authz::PlatformDatabase {
+impl FromRef<OnboardingState> for oxy_access::PlatformDatabase {
     fn from_ref(state: &OnboardingState) -> Self {
         state.platform.clone()
     }

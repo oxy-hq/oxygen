@@ -9,11 +9,11 @@
 //! whole: a fence that drifted from the listing shows up as one field of one diff.
 
 use axum::http::StatusCode;
-use oxy_authz::AuthenticatedUser;
-use oxy_server_authz::staff::scope::{
+use oxy_access::staff::scope::{
     deny_out_of_scope, deny_out_of_scope_for_workspace, deny_out_of_scope_opt,
     deny_out_of_scope_platform, list_scope,
 };
+use oxy_authz::AuthenticatedUser;
 use sea_orm::ConnectionTrait;
 use uuid::Uuid;
 

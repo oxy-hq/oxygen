@@ -1,7 +1,7 @@
 //! A request's user is attached only through `oxy_authn::attach_user`, which
 //! leaves the kernel's `RequestPrincipal` beside it (domain S5, 2026-12-02).
 //!
-//! `oxy-server-authz` reads the principal, never `AuthenticatedUser`. A few of
+//! `oxy-access` reads the principal, never `AuthenticatedUser`. A few of
 //! its arms admit when there is no principal, because they used to admit when
 //! there was no user: `app_scope_guard`'s pass-through, `enforce_guard`'s
 //! `existing_allow` and the role guards' legacy verdict when facts are
@@ -76,7 +76,7 @@ const ALLOWED: &[Allowed] = &[
     fixture("../api-tenancy/tests/integration/onboarding_write_guards.rs"),
     fixture("../api-threads/tests/integration/queued_chat_run.rs"),
     // `RefuseSandboxAgent`'s tests: app-core reads the user and the marker
-    // itself and never reaches an `oxy-server-authz` read.
+    // itself and never reaches an `oxy-access` read.
     Allowed {
         file: "../app-core/src/agent_refusal.rs",
         layers_principal: false,
@@ -247,7 +247,7 @@ fn a_user_is_attached_only_through_attach_user() {
         unpinned.is_empty() && stale.is_empty(),
         "\nA request's user must be attached through `oxy_authn::attach_user`, which \
          leaves the `RequestPrincipal` authorization reads beside it. A user on its own \
-         reads as unauthenticated to `oxy-server-authz`, and the arms that admit an \
+         reads as unauthenticated to `oxy-access`, and the arms that admit an \
          unauthenticated request then skip the model: fail open.\n\n\
          Inserted outside the pinned files:\n{}\n\nPinned but no longer inserting a user: \
          {stale:?}\n\nUse `attach_user`; a test fixture that must layer the user itself \

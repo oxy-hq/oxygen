@@ -313,7 +313,7 @@ pub fn login_response(
 /// `UserInfo` — so that callers never have to reason about a global role.
 ///
 /// `session` and `platform` are [`create_auth_token`]'s. `authz` is the
-/// enforcement port the session's caller carries (`oxy_server_authz::enforcer()`,
+/// enforcement port the session's caller carries (`oxy_access::enforcer()`,
 /// handed in by the sign-in routes).
 pub async fn finalize_login(
     session: &dyn SessionAuthn,

@@ -231,7 +231,7 @@ pub async fn list_custom_apps(
     // Optional rather than required: the route is mounted behind auth middleware, so
     // a missing user means the middleware was bypassed — and the fail-closed filter
     // below is a better answer to that than a 401 that hides the misconfiguration.
-    let viewer = viewer.as_ref().map(oxy_server_authz::Caller::from_user);
+    let viewer = viewer.as_ref().map(oxy_access::Caller::from_user);
     let mut out = published_app_summaries(&db, workspace_id, viewer.as_ref())
         .await
         .map_err(|e| {
@@ -289,7 +289,7 @@ async fn attach_verdicts(db: &sea_orm::DatabaseConnection, summaries: &mut [Cust
 ///
 /// `None` at the call site means "nobody authenticated", which drops every
 /// restricted app rather than 401ing — see the handler above.
-pub type Viewer<'a> = &'a oxy_server_authz::Caller;
+pub type Viewer<'a> = &'a oxy_access::Caller;
 
 /// Published-app summaries for a workspace, **filtered to what `viewer` may open**.
 /// Shared by the workspace sidebar endpoint above and the custom-app shell-context
@@ -337,7 +337,7 @@ pub async fn published_app_summaries(
     // costs nobody their app. Unrestricted apps are unaffected either way, so the
     // degraded case is exactly today's behavior.
     let facts = match viewer.filter(|_| any_restricted) {
-        Some(v) => oxy_server_authz::loader::load_principal_facts_scoped(db, v, false).await,
+        Some(v) => oxy_access::loader::load_principal_facts_scoped(db, v, false).await,
         None => None,
     };
     let rows: Vec<apps::Model> = rows

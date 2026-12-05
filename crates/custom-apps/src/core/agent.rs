@@ -120,7 +120,7 @@ async fn agent_app_role(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_server_authz::Caller;
+    use oxy_access::Caller;
     use oxy_surface_core::agent_fixture as fixture;
     use uuid::Uuid;
 

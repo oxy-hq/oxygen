@@ -43,8 +43,8 @@ use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, put};
-use oxy_server_authz::PlatformDatabase;
-use oxy_server_authz::org_context::org_middleware;
+use oxy_access::PlatformDatabase;
+use oxy_access::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The api seam's share: the org's workspace list, delete and rename, under
@@ -135,7 +135,7 @@ pub fn workspace_routes(state: WorkspacesState) -> Router {
 pub struct WorkspacesState {
     pub profile: oxy_surface_core::sub_states::ServeProfile,
     pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
-    pub platform: oxy_server_authz::PlatformDatabase,
+    pub platform: oxy_access::PlatformDatabase,
     /// What the workspace details open the working copy's `config.yml`
     /// through, for its protected branches (domain S7-3b(vi); `oxy-server`
     /// wires `oxy`'s opener).
@@ -154,7 +154,7 @@ impl FromRef<WorkspacesState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
     }
 }
 
-impl FromRef<WorkspacesState> for oxy_server_authz::PlatformDatabase {
+impl FromRef<WorkspacesState> for oxy_access::PlatformDatabase {
     fn from_ref(state: &WorkspacesState) -> Self {
         state.platform.clone()
     }

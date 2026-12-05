@@ -26,8 +26,8 @@
 
 use axum::http::StatusCode;
 use entity::{airway_source_config, organizations, workspaces};
+use oxy_access::staff::admin_scope::AdminScope;
 use oxy_authz::AuthenticatedUser;
-use oxy_server_authz::staff::admin_scope::AdminScope;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set,
 };

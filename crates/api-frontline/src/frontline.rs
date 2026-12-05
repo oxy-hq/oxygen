@@ -33,9 +33,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::{Json, http::header};
 use entity::{org_frontline_members, org_role_members, organizations, user_credentials, users};
+use oxy_access::role_guards::OrgAdmin;
 use oxy_authn::frontline::{self, KIND_PIN, PinPolicy, PinVerdict};
 use oxy_platform::db::establish_connection;
-use oxy_server_authz::role_guards::OrgAdmin;
 use oxy_shared::errors::OxyError;
 use oxy_surface_core::audit;
 use oxy_surface_core::operating_graph::assignments;
@@ -1224,7 +1224,7 @@ pub async fn enrol(
     if !apps.is_empty()
         && !crate::frontline_grants::may_grant_apps(
             &db,
-            &oxy_server_authz::Caller::of(&actor.user, actor.credential.as_ref()),
+            &oxy_access::Caller::of(&actor.user, actor.credential.as_ref()),
             org_id,
         )
         .await
