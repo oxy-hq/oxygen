@@ -23,10 +23,13 @@
 //!   headers that say so (back from `oxy_previews::pin` in depth E4).
 //! * `preview_pin_authz` — the pin as the middleware applies it, with the
 //!   staff check it hands [`preview_pin::for_request`].
+//! * `membership_rows` — the person's `org_members` and `workspace_members`
+//!   rows the middleware derives the workspace role from, read at once.
 
 mod authz_port;
 pub mod factory_access;
 pub mod host_state;
+mod membership_rows;
 pub mod preview_pin;
 mod preview_pin_authz;
 pub mod preview_read_only;

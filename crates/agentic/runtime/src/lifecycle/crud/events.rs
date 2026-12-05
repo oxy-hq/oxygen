@@ -30,6 +30,19 @@ pub struct TimedEventRow {
     pub created_at: sea_orm::prelude::DateTimeWithTimeZone,
 }
 
+/// The row without its time, for a reader that shows events rather than
+/// placing them on the clock.
+impl From<TimedEventRow> for EventRow {
+    fn from(row: TimedEventRow) -> Self {
+        Self {
+            seq: row.seq,
+            event_type: row.event_type,
+            payload: row.payload,
+            attempt: row.attempt,
+        }
+    }
+}
+
 /// Columns of one event row, in the order [`insert_events_sql`] binds them.
 const EVENT_COLUMNS: usize = 6;
 

@@ -18,6 +18,10 @@ mod airway;
 use super::visibility::{in_customer_feed, in_production, in_production_sql};
 pub use airway::{AirwayTableSummary, airway_table_summary_for_run};
 
+#[path = "queries_run_logs.rs"]
+mod run_logs;
+pub use run_logs::{RunLog, get_run_logs};
+
 // The daemon list lives in its own module; re-exported here, where it has
 // always been named.
 pub use super::system_sources::SYSTEM_SOURCE_TYPES;
@@ -514,12 +518,9 @@ async fn get_last_run_event(
         .await
 }
 
-fn terminal_error_message(
-    event: Option<&run_event::Model>,
-    fallback: Option<&str>,
-) -> Option<String> {
-    event
-        .and_then(|row| row.payload["message"].as_str())
+fn terminal_error_message(payload: &Value, fallback: Option<&str>) -> Option<String> {
+    payload["message"]
+        .as_str()
         .map(ToOwned::to_owned)
         .or_else(|| fallback.map(ToOwned::to_owned))
 }
@@ -529,14 +530,24 @@ fn effective_run_state_from_last_event(
     run: &run::Model,
     last_event: Option<&run_event::Model>,
 ) -> (String, Option<String>) {
+    effective_run_state(run, last_event.map(|e| (e.event_type.as_str(), &e.payload)))
+}
+
+/// [`effective_run_state_from_last_event`] over the two fields of the last event
+/// it reads, `(event_type, payload)`, so a reader holding [`super::EventRow`]s
+/// derives the same state from them.
+fn effective_run_state(
+    run: &run::Model,
+    last_event: Option<(&str, &Value)>,
+) -> (String, Option<String>) {
     if run.answer.is_some() {
         return ("done".to_string(), None);
     }
-    match last_event.map(|e| e.event_type.as_str()) {
-        Some("done") => ("done".to_string(), None),
-        Some("error") => (
+    match last_event {
+        Some(("done", _)) => ("done".to_string(), None),
+        Some(("error", payload)) => (
             "failed".to_string(),
-            terminal_error_message(last_event, run.error_message.as_deref()),
+            terminal_error_message(payload, run.error_message.as_deref()),
         ),
         _ => (
             user_facing_status(run.task_status.as_deref()).to_string(),

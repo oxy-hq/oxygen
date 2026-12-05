@@ -51,24 +51,20 @@ pub async fn list_runs_by_thread(
                 .map(|e| (e.run_id.clone(), e))
                 .collect();
 
+            // Every run's state and events in one read, not two per run. A failed
+            // read degrades each run as the per-run reads did: its row's state, no events.
+            let logs = crud::get_run_logs(&db, &runs).await.unwrap_or_else(|e| {
+                tracing::warn!(thread_id = %thread_uuid, error = %e, "get_run_logs failed");
+                runs.iter().map(crud::RunLog::unread).collect()
+            });
+
             let mut summaries: Vec<RunSummary> = Vec::with_capacity(runs.len());
-            for r in runs {
-                let (status, error_message) = crud::get_effective_run_state(
-                    &db, &r,
-                )
-                .await
-                .unwrap_or_else(|e| {
-                    tracing::warn!(run_id = %r.id, error = %e, "get_effective_run_state failed");
-                    (
-                        crud::user_facing_status(r.task_status.as_deref())
-                            .to_string(),
-                        r.error_message.clone(),
-                    )
-                });
-                let raw_rows = crud::get_all_events(&db, &r.id).await.unwrap_or_else(|e| {
-                    tracing::warn!(run_id = %r.id, error = %e, "get_all_events failed");
-                    vec![]
-                });
+            for (r, log) in runs.into_iter().zip(logs) {
+                let crud::RunLog {
+                    status,
+                    error_message,
+                    events: raw_rows,
+                } = log;
                 let source = r.source_type.as_deref().unwrap_or("analytics");
                 let mut processor = state.event_registry.stream_processor(source);
                 let mut ui_events: Vec<sse::UiEvent> = Vec::new();

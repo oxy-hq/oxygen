@@ -1153,3 +1153,142 @@ async fn loader_carries_staff_standing_only_on_a_platform_token() {
 // loader, because admission refuses a row that mirrors `api_keys` before a
 // context is built at all (`admission::is_legacy_row`). The nearest live
 // assertion is `legacy_removed`, which pins the refusal itself.
+
+// ── A failed read fails the whole load ───────────────────────────────────────
+//
+// The loader runs the reads that do not consume each other's results at once
+// (`try_join!`). These prove that running them together did not turn a failed
+// read into an absent fact: with any ONE table the loader reads made unreadable,
+// the load is `None` (unknown), never `Some` with that table's set empty, which
+// `enforce` would read as "belongs to nothing".
+//
+// The fault is real, not mocked. For one connection only, the table is shadowed
+// by a same-named table with none of its columns, in a schema ahead of `public`
+// on that connection's `search_path`, so the loader's own query fails in
+// Postgres the way a broken table would. Every other read on that connection
+// still succeeds, which the control case proves.
+
+/// The tables the loader's own reads touch, for a user [`seed_every_read`]
+/// seeds. Not `partner_grants`: `partner_authz` collapses a failed partner read
+/// to "no standing" by design (see the NOTE in the loader), and a user with no
+/// partner org never reaches its other tables.
+const LOADER_TABLES: &[&str] = &[
+    "org_members",
+    "app_admins",
+    "workspace_members",
+    "workspace_factory_grants",
+    "app_members",
+    "org_team_members",
+    "app_team_grants",
+    "org_frontline_members",
+    // The frontline workspace-grant join (`app_members` ⋈ `apps`).
+    "apps",
+];
+
+/// A user for whom every read in [`LOADER_TABLES`] runs: an org member holding
+/// an app directly and through a team (so `app_team_grants` is read), and an
+/// active frontline worker (so the workspace-grant join is read). Fresh each
+/// time, so no cached platform read stands in for the `app_admins` query.
+async fn seed_every_read(conn: &DatabaseConnection) -> (Uuid, String, Uuid, Uuid) {
+    let (user_id, email) = seed_user(conn).await;
+    let org_id = seed_org(conn).await;
+    seed_membership(conn, org_id, user_id, org_members::OrgRole::Member).await;
+    let app_id = seed_app(conn, org_id, true).await;
+    seed_app_member(conn, app_id, user_id, "member").await;
+    let team = seed_team(conn, org_id).await;
+    seed_team_member(conn, team, user_id).await;
+    seed_team_grant(conn, app_id, team, "admin").await;
+    entity::org_frontline_members::ActiveModel {
+        org_id: ActiveValue::Set(org_id),
+        user_id: ActiveValue::Set(user_id),
+        status: ActiveValue::Set(entity::org_frontline_members::STATUS_ACTIVE.into()),
+        ..Default::default()
+    }
+    .insert(conn)
+    .await
+    .expect("seed frontline standing");
+    (user_id, email, org_id, app_id)
+}
+
+/// A connection whose `search_path` puts a fresh schema ahead of `public`, with
+/// `shadowed` (if any) created there as a table the loader cannot read. Returns
+/// the connection and the schema, which [`drop_shadow`] removes.
+async fn connect_shadowing(
+    admin: &DatabaseConnection,
+    shadowed: Option<&str>,
+) -> (DatabaseConnection, String) {
+    use sea_orm::ConnectionTrait;
+    let schema = format!("authz_shadow_{}", Uuid::new_v4().simple());
+    admin
+        .execute_unprepared(&format!(r#"CREATE SCHEMA "{schema}""#))
+        .await
+        .expect("create shadow schema");
+    if let Some(table) = shadowed {
+        admin
+            .execute_unprepared(&format!(
+                r#"CREATE TABLE "{schema}"."{table}" (shadow integer)"#
+            ))
+            .await
+            .expect("create shadow table");
+    }
+    let url = std::env::var("OXY_DATABASE_URL").expect("OXY_DATABASE_URL");
+    let mut options = sea_orm::ConnectOptions::new(url);
+    options
+        .set_schema_search_path(format!("{schema},public"))
+        .max_connections(8);
+    let conn = sea_orm::Database::connect(options)
+        .await
+        .expect("connect with the shadow schema first");
+    (conn, schema)
+}
+
+async fn drop_shadow(admin: &DatabaseConnection, conn: DatabaseConnection, schema: &str) {
+    use sea_orm::ConnectionTrait;
+    conn.close().await.expect("close the shadowed connection");
+    admin
+        .execute_unprepared(&format!(r#"DROP SCHEMA "{schema}" CASCADE"#))
+        .await
+        .expect("drop shadow schema");
+}
+
+#[tokio::test]
+async fn loader_fails_the_whole_load_when_any_one_read_fails() {
+    if db_unavailable() {
+        eprintln!("skipping: OXY_DATABASE_URL not set");
+        return;
+    }
+    let admin = establish_connection().await.expect("connect");
+
+    // Control: the same kind of connection with nothing shadowed loads, and the
+    // seeded user reaches the facts every read in the list feeds.
+    let (user_id, email, org_id, app_id) = seed_every_read(&admin).await;
+    let (conn, schema) = connect_shadowing(&admin, None).await;
+    let facts = load_principal_facts(&conn, user_id, &email).await;
+    drop_shadow(&admin, conn, &schema).await;
+    let facts = facts.expect("with nothing shadowed, every read succeeds");
+    assert!(facts.member_orgs.contains(&org_id));
+    assert!(
+        facts.app_admin_memberships.contains(&app_id),
+        "the team grant was read"
+    );
+    assert!(
+        facts.frontline_orgs.contains(&org_id),
+        "the frontline standing was read"
+    );
+
+    let mut loaded_anyway = Vec::new();
+    for table in LOADER_TABLES {
+        let (user_id, email, _, _) = seed_every_read(&admin).await;
+        let (conn, schema) = connect_shadowing(&admin, Some(table)).await;
+        let facts = load_principal_facts(&conn, user_id, &email).await;
+        drop_shadow(&admin, conn, &schema).await;
+        if facts.is_some() {
+            loaded_anyway.push(*table);
+        }
+    }
+    assert!(
+        loaded_anyway.is_empty(),
+        "a failed read of {loaded_anyway:?} still produced facts: the loader must answer \
+         None (unknown) when any of its reads fails, never facts with that set empty"
+    );
+}

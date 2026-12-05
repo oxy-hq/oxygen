@@ -13,7 +13,7 @@ use uuid::Uuid;
 use super::eviction_safety_test::test_db;
 
 /// A new thread row: a run's `thread_id` must name one.
-async fn new_thread(db: &DatabaseConnection) -> Uuid {
+pub(super) async fn new_thread(db: &DatabaseConnection) -> Uuid {
     let id = Uuid::new_v4();
     let insert = Statement::from_sql_and_values(
         DatabaseBackend::Postgres,

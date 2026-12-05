@@ -18,6 +18,12 @@
 //! short-circuit to empty for the common non-partner user, so a typical request is
 //! three queries: memberships + ws-overrides + app-admins.
 //!
+//! The reads that do not consume each other's results run concurrently
+//! ([`load_principal_facts_scoped`]), so the load costs the longest chain of
+//! dependent reads, not their sum. Concurrency changes no fact: each read is the
+//! same query, results merge in the order they always did, and any failed read
+//! still makes the whole load `None`.
+//!
 //! ## A token caps the facts here, at the source
 //!
 //! The facts are loaded for a [`Caller`], which carries the API token the request
@@ -95,34 +101,98 @@ pub async fn load_principal_facts_scoped(
         return load_platform_facts(db, caller).await;
     }
     let user_id = caller.user_id;
+    // Four independent groups of reads, run at once. Inside a group a read that
+    // consumes another's result still waits for it (see each loader); across
+    // groups nothing is shared, so the order they finish in cannot change a fact.
+    //
+    // A failed read anywhere is UNKNOWN, and the load is `None`, exactly as when
+    // these ran one after the other: `try_join!` stops at the first failure, and
+    // no fact below is built from a partial set or a default in a failed read's
+    // place.
+    //
+    // Each group is boxed: held inline, the four of them (each a join of its own
+    // reads) make this future, and every caller's future around it, large enough
+    // to overflow a 2 MiB thread stack in a debug build.
+    let (tenant, workspace, apps, frontline) = tokio::try_join!(
+        Box::pin(known(load_tenant_facts(db, caller))),
+        Box::pin(known(load_workspace_facts(
+            db,
+            caller,
+            include_workspace_facts
+        ))),
+        // Loaded on BOTH paths, unlike the workspace facts: AppAccess itself reads
+        // these once an app is restricted, and AppAccess is exactly what the scoped
+        // (custom-app hot path) caller enforces. Skipping it there would deny an app
+        // member their own app.
+        Box::pin(known(load_app_memberships(db, user_id))),
+        // Same both-paths reasoning as the app memberships above.
+        Box::pin(known(load_frontline_facts(db, user_id))),
+    )
+    .ok()?;
+    let (ws_admin_override, factory_workspaces) = workspace;
+    let (app_memberships, app_admin_memberships) = apps;
+    let (frontline_orgs, frontline_workspace_grants) = frontline;
+
+    let facts = PrincipalFacts {
+        user_id,
+        owned_orgs: tenant.owned_orgs,
+        admin_orgs: tenant.admin_orgs,
+        member_orgs: tenant.member_orgs,
+        partners: tenant.partners,
+        ws_admin_override,
+        factory_workspaces,
+        app_memberships,
+        app_admin_memberships,
+        frontline_orgs,
+        frontline_workspace_grants,
+        service_account: None,
+        platform: tenant.standing.grant,
+        is_global_owner: tenant.standing.flags.is_global_owner,
+        token: None,
+    };
+    // The cap at the source. A no-op for a session and for a legacy key.
+    Some(caller.narrow(facts))
+}
+
+/// A read of facts that answers `None` when it failed (unknown, not empty), as a
+/// `Result`, so [`tokio::try_join!`] stops at the first failure. The marker
+/// carries nothing: the read that failed has already logged why.
+async fn known<T>(read: impl std::future::Future<Output = Option<T>>) -> Result<T, Unknown> {
+    read.await.ok_or(Unknown)
+}
+
+/// A fact read failed. Never turned into a fact: the whole load is `None`.
+struct Unknown;
+
+/// What the principal holds as a tenant: the org role sets, the platform
+/// standing, and the partner standings that need both.
+struct TenantFacts {
+    owned_orgs: Vec<Uuid>,
+    admin_orgs: Vec<Uuid>,
+    member_orgs: Vec<Uuid>,
+    partners: Vec<PartnerStanding>,
+    standing: oxy_authz::Checked,
+}
+
+/// The org memberships and the platform standing, read at once (neither reads the
+/// other), then the partner standings, which read both. `None` when either of the
+/// first two reads failed.
+async fn load_tenant_facts(db: &DatabaseConnection, caller: &Caller) -> Option<TenantFacts> {
     // One query for every org membership; the org sets and the partner check both read
     // from these rows instead of re-querying per membership.
     //
-    // `Ok(vec![])` (belongs to nothing) and `Err(_)` (we couldn't ask) are different
-    // facts and must not become the same empty Vec — conflating them is what turned a
-    // blip into a 403.
-    let memberships = OrgMembers::find()
-        .filter(entity::org_members::Column::UserId.eq(user_id))
-        .all(db)
-        .await
-        .map_err(|e| {
-            tracing::warn!(
-                target: "authz",
-                error = %e,
-                user = %user_id,
-                "org membership lookup failed — facts are unknown, not empty"
-            );
-        })
-        .ok()?;
+    // Beside it, the platform sources, read ONCE: the partner step needs the staff
+    // verdict to decide whether to look for assume sessions at all, and the facts need
+    // the flags. This runs on the custom-app query hot path. Read for the CALLER, so a
+    // token that does not carry platform standing loads none, and one narrowed to a
+    // list of orgs loads it over those orgs only.
+    let (memberships, standing) = tokio::try_join!(
+        known(load_org_memberships(db, caller.user_id)),
+        known(globals::platform_standing_checked(db, caller)),
+    )
+    .ok()?;
 
     let (owned_orgs, admin_orgs, member_orgs) = derive_org_roles(&memberships);
-    // Read the platform sources ONCE: the partner step needs the staff verdict to decide
-    // whether to look for assume sessions at all, and the facts need the flags. This
-    // runs on the custom-app query hot path.
-    //
-    // Read for the CALLER, so a token that does not carry platform standing loads
-    // none, and one narrowed to a list of orgs loads it over those orgs only.
-    let standing = globals::platform_standing_checked(db, caller).await?;
     // NOTE: partner standings still collapse a failed query to "no standing" inside
     // `partner_authz` (operated_partners / standings_for). Same class as the bug this
     // Option fixes — a blip can still cost a partner their reach — but surfacing it
@@ -135,28 +205,73 @@ pub async fn load_principal_facts_scoped(
         // A token without `partner` holds no partner standing: nothing to load.
         Vec::new()
     };
-    let ws_admin_override = if include_workspace_facts {
-        let elevated = load_ws_admin_override(db, user_id).await?;
-        covered_elevations(db, caller, elevated).await?
-    } else {
-        Vec::new()
+    Some(TenantFacts {
+        owned_orgs,
+        admin_orgs,
+        member_orgs,
+        partners,
+        standing,
+    })
+}
+
+/// Every `org_members` row of the user.
+///
+/// `Some(vec![])` (belongs to nothing) and `None` (we couldn't ask) are different
+/// facts and must not become the same empty Vec — conflating them is what turned a
+/// blip into a 403.
+async fn load_org_memberships(
+    db: &DatabaseConnection,
+    user_id: Uuid,
+) -> Option<Vec<entity::org_members::Model>> {
+    OrgMembers::find()
+        .filter(entity::org_members::Column::UserId.eq(user_id))
+        .all(db)
+        .await
+        .map_err(|e| {
+            tracing::warn!(
+                target: "authz",
+                error = %e,
+                user = %user_id,
+                "org membership lookup failed — facts are unknown, not empty"
+            );
+        })
+        .ok()
+}
+
+/// The workspace facts, `(ws_admin_override, factory_workspaces)`, or two empty
+/// sets when `include_workspace_facts` is off. The two reads run at once; a
+/// narrowing token's covered elevations wait for the elevations they filter.
+/// `None` when any read failed.
+async fn load_workspace_facts(
+    db: &DatabaseConnection,
+    caller: &Caller,
+    include_workspace_facts: bool,
+) -> Option<(Vec<Uuid>, Vec<Uuid>)> {
+    // The Factory grants are workspace facts like the override, and skipped with
+    // it: only `Ring::Factory` reads them, and the custom-app data plane's scoped
+    // load must not pay a query for a ring it never asks.
+    if !include_workspace_facts {
+        return Some((Vec::new(), Vec::new()));
+    }
+    let elevations = async {
+        let elevated = load_ws_admin_override(db, caller.user_id).await?;
+        covered_elevations(db, caller, elevated).await
     };
-    // The Factory grants are workspace facts like the override above, and skipped
-    // with it: only `Ring::Factory` reads them, and the custom-app data plane's
-    // scoped load must not pay a query for a ring it never asks.
-    let factory_workspaces = if include_workspace_facts {
-        load_factory_workspaces(db, user_id).await?
-    } else {
-        Vec::new()
-    };
-    // Loaded on BOTH paths, unlike the workspace override: AppAccess itself reads
-    // these once an app is restricted, and AppAccess is exactly what the scoped
-    // (custom-app hot path) caller enforces. Skipping it there would deny an app
-    // member their own app.
-    let (app_memberships, app_admin_memberships) = load_app_memberships(db, user_id).await?;
-    // Same both-paths reasoning as the app memberships above. `?` rather than a
-    // default: an unreadable standing is UNKNOWN, and collapsing unknown to
-    // "not frontline" would deny a worker mid-shift over a database blip.
+    tokio::try_join!(
+        known(elevations),
+        known(load_factory_workspaces(db, caller.user_id)),
+    )
+    .ok()
+}
+
+/// The frontline facts, `(frontline_orgs, frontline_workspace_grants)`.
+///
+/// `?` rather than a default: an unreadable standing is UNKNOWN, and collapsing
+/// unknown to "not frontline" would deny a worker mid-shift over a database blip.
+async fn load_frontline_facts(
+    db: &DatabaseConnection,
+    user_id: Uuid,
+) -> Option<(Vec<Uuid>, Vec<Uuid>)> {
     let frontline_orgs = load_frontline_orgs(db, user_id).await?;
     // Only a worker can use this fact, so only a worker pays for the join. For
     // everyone else it is an empty Vec, and `Ring::WorkspaceData` never reads it
@@ -166,26 +281,7 @@ pub async fn load_principal_facts_scoped(
     } else {
         load_frontline_workspace_grants(db, user_id).await?
     };
-
-    let facts = PrincipalFacts {
-        user_id,
-        owned_orgs,
-        admin_orgs,
-        member_orgs,
-        partners,
-        ws_admin_override,
-        factory_workspaces,
-        app_memberships,
-        app_admin_memberships,
-        frontline_orgs,
-        frontline_workspace_grants,
-        service_account: None,
-        platform: standing.grant,
-        is_global_owner: standing.flags.is_global_owner,
-        token: None,
-    };
-    // The cap at the source. A no-op for a session and for a legacy key.
-    Some(caller.narrow(facts))
+    Some((frontline_orgs, frontline_workspace_grants))
 }
 
 /// The facts of a **service account** (API-tokens design §3.3) — the loader's other
@@ -375,8 +471,8 @@ fn caps_of(c: &partner_authz::Capabilities) -> Vec<Cap> {
 /// row plus an admin team grant reads as admin (the strongest grant wins — the same
 /// way two org memberships would).
 ///
-/// Two bounded queries on indexed columns (`app_members.user_id`, then
-/// `org_team_members.user_id` joined to `app_team_grants.team_id`).
+/// Bounded queries on indexed columns: `app_members.user_id`, and beside it
+/// `org_team_members.user_id`, then `app_team_grants.team_id` for the teams found.
 ///
 /// `None` = a query errored. Same reasoning as the org sets and the workspace
 /// override: a member of a RESTRICTED app whose lookup blips is not "a user with no
@@ -385,7 +481,42 @@ async fn load_app_memberships(
     db: &DatabaseConnection,
     user_id: Uuid,
 ) -> Option<(Vec<Uuid>, Vec<Uuid>)> {
-    let rows = entity::prelude::AppMembers::find()
+    // The direct rows and the team-reached grants are read at once (neither reads
+    // the other's result), then merged in the order they always were: direct rows
+    // first, so both vectors come out exactly as before.
+    let (rows, team_grants) = tokio::try_join!(
+        known(load_direct_app_members(db, user_id)),
+        known(load_team_grants(db, user_id)),
+    )
+    .ok()?;
+    let mut all = Vec::with_capacity(rows.len());
+    let mut admins = Vec::new();
+    for row in rows {
+        if row.is_admin() {
+            admins.push(row.app_id);
+        }
+        all.push(row.app_id);
+    }
+
+    for grant in team_grants {
+        if grant.is_admin() && !admins.contains(&grant.app_id) {
+            admins.push(grant.app_id);
+        }
+        if !all.contains(&grant.app_id) {
+            all.push(grant.app_id);
+        }
+    }
+
+    Some((all, admins))
+}
+
+/// The user's direct `app_members` rows. `None` = the query errored: unknown, not
+/// empty (see [`load_app_memberships`]).
+async fn load_direct_app_members(
+    db: &DatabaseConnection,
+    user_id: Uuid,
+) -> Option<Vec<entity::app_members::Model>> {
+    entity::prelude::AppMembers::find()
         .filter(entity::app_members::Column::UserId.eq(user_id))
         .all(db)
         .await
@@ -397,26 +528,7 @@ async fn load_app_memberships(
                 "app membership lookup failed — facts are unknown, not empty"
             );
         })
-        .ok()?;
-    let mut all = Vec::with_capacity(rows.len());
-    let mut admins = Vec::new();
-    for row in rows {
-        if row.is_admin() {
-            admins.push(row.app_id);
-        }
-        all.push(row.app_id);
-    }
-
-    for grant in load_team_grants(db, user_id).await? {
-        if grant.is_admin() && !admins.contains(&grant.app_id) {
-            admins.push(grant.app_id);
-        }
-        if !all.contains(&grant.app_id) {
-            all.push(grant.app_id);
-        }
-    }
-
-    Some((all, admins))
+        .ok()
 }
 
 /// Orgs where this user is an **active** frontline worker.

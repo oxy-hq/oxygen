@@ -22,6 +22,9 @@ oxy-shared = { workspace = true }
 
 # Database
 sea-orm = { workspace = true }
+# `loader`: the fact reads that do not consume each other's results run at once
+# (`try_join!`).
+tokio = { workspace = true, features = ["macros"] }
 
 # HTTP (request extensions / middleware / status codes)
 axum = { workspace = true }

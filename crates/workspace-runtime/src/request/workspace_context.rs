@@ -166,12 +166,18 @@ pub async fn workspace_middleware(
     // handler calls). Without this, each reader re-resolves `current_revision_id`
     // independently and a promotion landing mid-request yields a torn read.
     // A preview is pinned by id, so there is nothing to resolve.
+    // The workspace row `authorize_workspace` read for this request answers the
+    // resolver's `current_revision_id` question, so it is handed over rather than
+    // read a second time by primary key.
     let preview_revision = preview.as_ref().map(|p| p.revision_id);
     let pinned_revision = match preview_revision {
         Some(_) => None,
         None => {
-            host.resolve_request_revision(workspace_id, working_copy_branch.as_deref())
-                .await
+            host.resolve_request_revision_for_workspace(
+                &workspace_row,
+                working_copy_branch.as_deref(),
+            )
+            .await
         }
     };
     // Rollups are built from the promoted model, so a preview never gets the
@@ -193,8 +199,10 @@ pub async fn workspace_middleware(
                 Err(refusal) => return Ok(refusal),
             };
         }
-        match workspace_row {
-            Some(workspace_row) => {
+        // A workspace with no configured path has no manager to build
+        // (`authorize_workspace` has already said so in the log).
+        match workspace_row.path {
+            Some(_) => {
                 try_attach_workspace_manager(
                     &workspace_row,
                     working_copy_branch.as_deref(),
@@ -305,10 +313,11 @@ pub async fn workspace_access_middleware(
 }
 
 /// Looks up the workspace, authorizes the caller, and inserts request extensions
-/// (workspace row, effective role, org membership). Returns the workspace row
-/// only when it has a configured path — i.e. when builder construction should follow.
+/// (workspace row, effective role, org membership). Returns the workspace row it
+/// read, path or no path: [`workspace_middleware`] resolves the request's
+/// revision from it, and builds a workspace manager only when it has a path.
 ///
-/// `Ok(None)`: workspace has no configured path (builder construction skipped).
+/// A workspace with no configured path is logged here and still returned.
 /// Fatal: DB unreachable (SERVICE_UNAVAILABLE), workspace not found (NOT_FOUND),
 /// workspace with no `org_id` (FORBIDDEN), caller not in org (FORBIDDEN),
 /// query errors (INTERNAL_SERVER_ERROR).
@@ -317,7 +326,7 @@ async fn authorize_workspace(
     user: &oxy_authz::AuthenticatedUser,
     authz: &std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     request: &mut Request<axum::body::Body>,
-) -> Result<Option<entity::workspaces::Model>, WorkspaceAccessError> {
+) -> Result<entity::workspaces::Model, WorkspaceAccessError> {
     use entity::prelude::Workspaces;
 
     // The user AND the credential the request arrived with: an API token's
@@ -377,10 +386,9 @@ async fn authorize_workspace(
             "Workspace {} has no path configured — continuing without workspace manager",
             workspace_id
         );
-        return Ok(None);
     }
 
-    Ok(Some(workspace_row))
+    Ok(workspace_row)
 }
 
 /// Resolve a caller's effective workspace role.
@@ -406,11 +414,6 @@ pub async fn resolve_effective_role(
     org_id: Uuid,
     caller: &oxy_authz::Caller,
 ) -> Result<(entity::org_members::Model, WorkspaceRole, bool), WorkspaceAccessError> {
-    use entity::org_members::Column as OrgMemberCol;
-    use entity::prelude::{OrgMembers, WorkspaceMembers};
-    use entity::workspace_members::Column as WsMemberCol;
-    use sea_orm::{ColumnTrait, QueryFilter};
-
     // A sandbox agent token holds no role in any workspace (sandbox agent
     // credential design §3.2). Its workspace grant exists so the custom-app
     // paths can find its apps, not to make it an admin here: without this it
@@ -428,25 +431,31 @@ pub async fn resolve_effective_role(
     // A service account's standing is its own row, never `org_members` (design
     // §3.3): a Member or an Admin of its one org, which then derives the
     // workspace role below exactly as a person's org role does. Outside its org
-    // it answers 404, like any workspace a token does not cover.
-    let real_membership = if caller.is_service_account() {
-        Some(stored_account_membership(caller, org_id).ok_or(StatusCode::NOT_FOUND)?)
+    // it answers 404, like any workspace a token does not cover. Nor does it
+    // hold a per-workspace elevation: its org role is the ceiling of anything
+    // it can be given, so neither membership table is read for it.
+    //
+    // A person's two rows are read at once, but their errors are taken in the
+    // order the two reads used to run in: the org read's first, and the
+    // `workspace_members` read's only below, once the org side has admitted
+    // the caller. So a refused non-member is refused whatever that read did.
+    let (real_membership, ws_override) = if caller.is_service_account() {
+        let membership = stored_account_membership(caller, org_id).ok_or(StatusCode::NOT_FOUND)?;
+        (Some(membership), Ok(None))
     } else {
-        OrgMembers::find()
-            .filter(OrgMemberCol::OrgId.eq(org_id))
-            .filter(OrgMemberCol::UserId.eq(user_id))
-            .one(db)
-            .await
-            .map_err(|e| {
-                tracing::error!(
-                    "Failed to query org membership (org={}, user={}, workspace={}): {}",
-                    org_id,
-                    user_id,
-                    workspace_id,
-                    e
-                );
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?
+        let (org_row, ws_row) =
+            super::membership_rows::read(db, workspace_id, org_id, user_id).await;
+        let org_row = org_row.map_err(|e| {
+            tracing::error!(
+                "Failed to query org membership (org={}, user={}, workspace={}): {}",
+                org_id,
+                user_id,
+                workspace_id,
+                e
+            );
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+        (org_row, ws_row)
     };
 
     // Mirror `org_middleware`'s global-operator override: a Global Owner
@@ -541,26 +550,17 @@ pub async fn resolve_effective_role(
         }
     };
 
-    // A service account holds no per-workspace elevation: its org role is the
-    // ceiling of anything it can be given.
-    let ws_override = if caller.is_service_account() {
-        None
-    } else {
-        WorkspaceMembers::find()
-            .filter(WsMemberCol::WorkspaceId.eq(workspace_id))
-            .filter(WsMemberCol::UserId.eq(user_id))
-            .one(db)
-            .await
-            .map_err(|e| {
-                tracing::error!(
-                    "Failed to query workspace member override (workspace={}, user={}): {}",
-                    workspace_id,
-                    user_id,
-                    e
-                );
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?
-    };
+    // The caller is admitted: only now does the `workspace_members` read's
+    // failure count (see the membership reads above).
+    let ws_override = ws_override.map_err(|e| {
+        tracing::error!(
+            "Failed to query workspace member override (workspace={}, user={}): {}",
+            workspace_id,
+            user_id,
+            e
+        );
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
     let org_derived_role = match org_membership.role {
         entity::org_members::OrgRole::Owner => WorkspaceRole::Owner,
