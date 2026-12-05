@@ -62,8 +62,8 @@ oxy-api-billing = { path = "../api-billing" }
 oxy-api-github = { path = "../api-github" }
 oxy-api-tenancy = { path = "../api-tenancy" }
 oxy-api-documents = { path = "../api-documents" }
-oxy-api-frontline = { path = "../api-frontline" }
-oxy-api-identity = { path = "../api-identity" }
+oxy-api-frontline = { path = "../identity/api-frontline" }
+oxy-api-identity = { path = "../identity/api" }
 oxy-api-operating-graph = { path = "../api-operating-graph" }
 # default-features off so the `custom-app-functions` feature above is the one switch for V8.
 oxy-api-custom-apps = { path = "../api-custom-apps", default-features = false }

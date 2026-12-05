@@ -10,14 +10,14 @@
 //! `serial-db`, and `oxy-app`'s `authz::shared_db_registry` fails the build if
 //! that pin drifts.
 
-#[path = "../../../test-utils/harness/mod.rs"]
+#[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
 
 mod admin_membership_audit;
 mod admin_staff_scope;
 mod admin_users_mount;
 
-#[path = "../../../server/src/workspace_ports.rs"]
+#[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;

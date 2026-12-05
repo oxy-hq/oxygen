@@ -59,7 +59,7 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
          promote or rollback goes through `for_request`",
     ),
     (
-        "api-identity/src/oidc_exchange/reject.rs",
+        "identity/api/src/oidc_exchange/reject.rs",
         "a refused OIDC exchange: nothing authenticated, so there is no user and no \
          credential to build a request actor from",
     ),
@@ -74,11 +74,11 @@ const SYSTEM_SINK: &str = "TxnAuditSink::system(";
 /// not a backlog to grow, and an entry whose file stops calling it fails.
 const SYSTEM_SINK_CALLERS: &[(&str, &str)] = &[
     (
-        "api-identity/src/user_tokens/leak.rs",
+        "identity/api/src/user_tokens/leak.rs",
         "a leak report revoking a token: public, nothing authenticated",
     ),
     (
-        "api-identity/src/user_tokens/hygiene.rs",
+        "identity/api/src/user_tokens/hygiene.rs",
         "the token sweeper expiring an unused token, on the global worker's tick",
     ),
     (
@@ -437,7 +437,9 @@ fn test_files_are_recognised() {
     assert!(is_test_file(
         "workspace-runtime/tests/integration/audit_append_only.rs"
     ));
-    assert!(is_test_file("api-identity/src/api_keys/lifecycle_tests.rs"));
-    assert!(!is_test_file("api-identity/src/api_keys/lifecycle.rs"));
-    assert!(!is_test_file("api-frontline/src/frontline_admin.rs"));
+    assert!(is_test_file("identity/api/src/api_keys/lifecycle_tests.rs"));
+    assert!(!is_test_file("identity/api/src/api_keys/lifecycle.rs"));
+    assert!(!is_test_file(
+        "identity/api-frontline/src/frontline_admin.rs"
+    ));
 }

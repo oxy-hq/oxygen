@@ -314,6 +314,7 @@ AREAS = [
     ("crates/api-workspace-config/src/secrets.rs",        "Secrets"),
     # Frontline & crew ops (new 2026-09) — one area, one live prefix.
     ("crates/api-frontline",                              "Frontline & crew ops"),
+    ("crates/identity/api-frontline",                              "Frontline & crew ops"),
     # Pre-extraction paths of what moved into crates/api-frontline/ (#3390,
     # and frontline_admin/frontline_grants with the frontline completion).
     ("crates/app/src/server/api/frontline_admin.rs",      "Frontline & crew ops"),

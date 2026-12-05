@@ -573,7 +573,7 @@ const SEEDS: &[Seed] = &[
 /// webhooks, the worktree registry).
 ///
 /// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/api-tenancy/src`,
-/// `crates/api-documents/src`, `crates/api-frontline/src`, `crates/api-identity/src`,
+/// `crates/api-documents/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/api-operating-graph/src`,
 /// `crates/api-custom-apps{,-agent,-build-checks}/src`, `crates/api-airway/src`,
 /// `crates/api-experiment/src`, `crates/api-decision/src`, `crates/api-notifications/src`,
@@ -612,8 +612,8 @@ pub const DOC_DIRS: &[&str] = &[
     "crates/api-github/src",
     "crates/api-tenancy/src",
     "crates/api-documents/src",
-    "crates/api-frontline/src",
-    "crates/api-identity/src",
+    "crates/identity/api-frontline/src",
+    "crates/identity/api/src",
     "crates/api-operating-graph/src",
     "crates/api-custom-apps/src",
     // The custom-app data plane and agent surface, cut out of the crate
@@ -660,8 +660,8 @@ pub const SOURCE_DIRS: &[&str] = &[
     "crates/api-github/src",
     "crates/api-tenancy/src",
     "crates/api-documents/src",
-    "crates/api-frontline/src",
-    "crates/api-identity/src",
+    "crates/identity/api-frontline/src",
+    "crates/identity/api/src",
     "crates/api-operating-graph/src",
     "crates/api-custom-apps/src",
     // The custom-app data plane and agent surface, cut out of the crate

@@ -484,7 +484,7 @@ fn every_org_scoped_route_resolves_to_a_fenced_handler() {
         // The user directory (admin split, PR 5): parsed out of
         // `staff_surface` until it moved, now required here. Its membership
         // writes are `/users/{user_id}/org-memberships/{org_id}`.
-        "crates/api-identity/src/admin/users_admin.rs",
+        "crates/identity/api/src/admin/users_admin.rs",
         // The platform audit log (admin split, 2026-11-20): parsed out of
         // `staff_surface` until it moved, now required here. Its chain and
         // anchor verifiers are `/audit/{verify,anchor}/{org_id}`.
@@ -633,7 +633,7 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
     // (file, handler, whether the fence must precede a transaction)
     let sites: &[(&str, &[&str])] = &[
         (
-            "crates/api-identity/src/admin/users_admin.rs",
+            "crates/identity/api/src/admin/users_admin.rs",
             &["add_to_org", "update_role", "remove_from_org"],
         ),
         (
@@ -1362,8 +1362,8 @@ fn scoped_admin_reads_on_the_airway_console_filter_by_scope() {
 /// on it fails, and a file on it that no longer calls one fails until its line goes.
 const SELF_READING_SCOPE_BACKLOG: &[&str] = &[
     "crates/api-admin/src/assume.rs",
-    "crates/api-identity/src/admin/user_scope.rs",
-    "crates/api-identity/src/user_tokens/sandbox_staff.rs",
+    "crates/identity/api/src/admin/user_scope.rs",
+    "crates/identity/api/src/user_tokens/sandbox_staff.rs",
 ];
 
 /// `*.rs` under a `src/` beneath `dir`, skipping build output.

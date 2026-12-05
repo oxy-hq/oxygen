@@ -219,7 +219,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // hand-written FleetOk: leaving `RoleRouter::route_fleet` lost the type
         // gate that stopped one of these handlers taking a working copy, so
         // "stays diskless" is the check that is left.
-        "../api-frontline/src",
+        "../identity/api-frontline/src",
         // The operating graph and work items, moved out of `build_global_routes`
         // (2026-11-14) where all nine paths were `route_fleet`. Declared FleetOk
         // by hand in its `route_roles()`; this scan is the type gate that is left.

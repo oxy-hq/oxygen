@@ -175,13 +175,13 @@ const ALLOWED: &[(&str, &str)] = &[
          Lives exactly as long as the claim does; stopping it is the executor's job",
     ),
     (
-        "api-identity/src/sign_in/ops.rs",
+        "identity/api/src/sign_in/ops.rs",
         "backlog: sends the magic-link email after the response; a pod that dies here \
          loses one email and the person requests another. A TaskSpec would make the \
          send durable and retryable",
     ),
     (
-        "api-identity/src/user_tokens/device_login.rs",
+        "identity/api/src/user_tokens/device_login.rs",
         "sub-second fire-and-forget off the request's clock: `tell_approver` counts \
          the pending device logins and queues the notification through \
          `ctx.notify`'s delivery task — the durable part is already on the queue; the \

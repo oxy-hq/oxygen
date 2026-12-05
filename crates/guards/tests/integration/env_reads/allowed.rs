@@ -520,7 +520,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DEV_LOGIN_EMAILS",
-        "crates/api-identity/src/sign_in/dev_login.rs",
+        "crates/identity/api/src/sign_in/dev_login.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -605,7 +605,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_GLOBAL_ADMINS",
-        "crates/api-identity/src/sign_in/dev_login.rs",
+        "crates/identity/api/src/sign_in/dev_login.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -715,7 +715,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OAUTH_REDIRECT_ORIGIN",
-        "crates/api-identity/src/sign_in/ops.rs",
+        "crates/identity/api/src/sign_in/ops.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -895,7 +895,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_SESSION_COOKIE_DOMAIN",
-        "crates/api-frontline/src/frontline_kiosk_cookie.rs",
+        "crates/identity/api-frontline/src/frontline_kiosk_cookie.rs",
         "read at the call site; migrate when the module is next changed",
     ),
     (

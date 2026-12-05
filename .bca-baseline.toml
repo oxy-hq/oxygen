@@ -5037,79 +5037,79 @@ metric = "abc"
 value = 65.27633568147036
 
 [[entry]]
-path = "crates/api-frontline/src/frontline.rs"
+path = "crates/identity/api-frontline/src/frontline.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 864.0
 
 [[entry]]
-path = "crates/api-frontline/src/frontline.rs"
+path = "crates/identity/api-frontline/src/frontline.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1533.0
 
 [[entry]]
-path = "crates/api-frontline/src/frontline.rs"
+path = "crates/identity/api-frontline/src/frontline.rs"
 qualified = "enrol"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/api-frontline/src/frontline.rs"
+path = "crates/identity/api-frontline/src/frontline.rs"
 qualified = "enrol"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/api-frontline/src/frontline_admin.rs"
+path = "crates/identity/api-frontline/src/frontline_admin.rs"
 qualified = "replace_worker_apps"
 metric = "abc"
 value = 53.03772242470448
 
 [[entry]]
-path = "crates/api-frontline/src/frontline_admin.rs"
+path = "crates/identity/api-frontline/src/frontline_admin.rs"
 qualified = "workers_of"
 metric = "abc"
 value = 44.56455991031439
 
 [[entry]]
-path = "crates/api-frontline/src/frontline_devices.rs"
+path = "crates/identity/api-frontline/src/frontline_devices.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1277.0
 
 [[entry]]
-path = "crates/api-frontline/src/frontline_devices.rs"
+path = "crates/identity/api-frontline/src/frontline_devices.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1776.0
 
 [[entry]]
-path = "crates/api-frontline/src/frontline_devices.rs"
+path = "crates/identity/api-frontline/src/frontline_devices.rs"
 qualified = "bind_with_token"
 metric = "abc"
 value = 42.62628297189423
 
 [[entry]]
-path = "crates/api-frontline/src/frontline_devices.rs"
+path = "crates/identity/api-frontline/src/frontline_devices.rs"
 qualified = "create"
 metric = "abc"
 value = 44.14748010928823
 
 [[entry]]
-path = "crates/api-frontline/src/frontline_devices.rs"
+path = "crates/identity/api-frontline/src/frontline_devices.rs"
 qualified = "create"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-frontline/tests/integration/frontline_kiosk_signin.rs"
+path = "crates/identity/api-frontline/tests/integration/frontline_kiosk_signin.rs"
 qualified = "worker"
 metric = "abc"
 value = 46.14108798023731
 
 [[entry]]
-path = "crates/api-frontline/tests/integration/frontline_kiosk_signin.rs"
+path = "crates/identity/api-frontline/tests/integration/frontline_kiosk_signin.rs"
 qualified = "worker"
 metric = "nargs"
 value = 6.0
@@ -5133,187 +5133,187 @@ metric = "abc"
 value = 48.093658625644196
 
 [[entry]]
-path = "crates/api-identity/src/admin/users_admin.rs"
+path = "crates/identity/api/src/admin/users_admin.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1104.0
 
 [[entry]]
-path = "crates/api-identity/src/admin/users_admin.rs"
+path = "crates/identity/api/src/admin/users_admin.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1439.0
 
 [[entry]]
-path = "crates/api-identity/src/admin/users_admin.rs"
+path = "crates/identity/api/src/admin/users_admin.rs"
 qualified = "insert_membership"
 metric = "abc"
 value = 44.294469180700204
 
 [[entry]]
-path = "crates/api-identity/src/admin/users_admin.rs"
+path = "crates/identity/api/src/admin/users_admin.rs"
 qualified = "list_users"
 metric = "abc"
 value = 112.27644454648535
 
 [[entry]]
-path = "crates/api-identity/src/admin/users_admin.rs"
+path = "crates/identity/api/src/admin/users_admin.rs"
 qualified = "remove_from_org"
 metric = "abc"
 value = 65.55913361233506
 
 [[entry]]
-path = "crates/api-identity/src/admin/users_admin.rs"
+path = "crates/identity/api/src/admin/users_admin.rs"
 qualified = "update_role"
 metric = "abc"
 value = 71.49825172687791
 
 [[entry]]
-path = "crates/api-identity/src/lib.rs"
+path = "crates/identity/api/src/lib.rs"
 qualified = "org_api_access_routes"
 metric = "abc"
 value = 55.0
 
 [[entry]]
-path = "crates/api-identity/src/oidc_exchange/reject.rs"
+path = "crates/identity/api/src/oidc_exchange/reject.rs"
 qualified = "Rejection::message"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/account_tokens.rs"
+path = "crates/identity/api/src/org_api_access/account_tokens.rs"
 qualified = "mint"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/account_tokens.rs"
+path = "crates/identity/api/src/org_api_access/account_tokens.rs"
 qualified = "record"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/audit.rs"
+path = "crates/identity/api/src/org_api_access/audit.rs"
 qualified = "record"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/inventory.rs"
+path = "crates/identity/api/src/org_api_access/inventory.rs"
 qualified = "OrgSide::candidates"
 metric = "abc"
 value = 45.552167895721496
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/issuer_trust_policies.rs"
+path = "crates/identity/api/src/org_api_access/issuer_trust_policies.rs"
 qualified = "patch"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/oidc_issuers.rs"
+path = "crates/identity/api/src/org_api_access/oidc_issuers.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 629.0
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/oidc_issuers.rs"
+path = "crates/identity/api/src/org_api_access/oidc_issuers.rs"
 qualified = "CreateIssuerBody::want"
 metric = "abc"
 value = 45.18849411078001
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/oidc_issuers.rs"
+path = "crates/identity/api/src/org_api_access/oidc_issuers.rs"
 qualified = "each_key_source_takes_only_its_own_fields"
 metric = "abc"
 value = 40.11234224026316
 
 [[entry]]
-path = "crates/api-identity/src/org_api_access/oxygen_access/load.rs"
+path = "crates/identity/api/src/org_api_access/oxygen_access/load.rs"
 qualified = "load"
 metric = "abc"
 value = 41.19465984809196
 
 [[entry]]
-path = "crates/api-identity/src/sign_in/handlers.rs"
+path = "crates/identity/api/src/sign_in/handlers.rs"
 qualified = "github_auth"
 metric = "abc"
 value = 46.49731175025068
 
 [[entry]]
-path = "crates/api-identity/src/sign_in/handlers.rs"
+path = "crates/identity/api/src/sign_in/handlers.rs"
 qualified = "google_auth"
 metric = "abc"
 value = 60.4648658313239
 
 [[entry]]
-path = "crates/api-identity/src/sign_in/handlers.rs"
+path = "crates/identity/api/src/sign_in/handlers.rs"
 qualified = "okta_auth"
 metric = "abc"
 value = 46.49731175025068
 
 [[entry]]
-path = "crates/api-identity/src/sign_in/ops.rs"
+path = "crates/identity/api/src/sign_in/ops.rs"
 qualified = "exchange_github_code_for_user_info"
 metric = "abc"
 value = 58.18934610390462
 
 [[entry]]
-path = "crates/api-identity/src/sign_in/ops.rs"
+path = "crates/identity/api/src/sign_in/ops.rs"
 qualified = "exchange_google_code_for_user_info"
 metric = "abc"
 value = 42.76680956068619
 
 [[entry]]
-path = "crates/api-identity/src/sign_in/ops.rs"
+path = "crates/identity/api/src/sign_in/ops.rs"
 qualified = "exchange_okta_code_for_user_info"
 metric = "abc"
 value = 45.73838650411709
 
 [[entry]]
-path = "crates/api-identity/src/sign_in/ops.rs"
+path = "crates/identity/api/src/sign_in/ops.rs"
 qualified = "request_magic_link_inner"
 metric = "abc"
 value = 76.249590162833
 
 [[entry]]
-path = "crates/api-identity/src/user_tokens/browser_session.rs"
+path = "crates/identity/api/src/user_tokens/browser_session.rs"
 qualified = "record_opened"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-identity/src/user_tokens/error.rs"
+path = "crates/identity/api/src/user_tokens/error.rs"
 qualified = "TokenError::parts"
 metric = "abc"
 value = 70.83078426785913
 
 [[entry]]
-path = "crates/api-identity/src/user_tokens/error.rs"
+path = "crates/identity/api/src/user_tokens/error.rs"
 qualified = "TokenError::parts"
 metric = "cyclomatic"
 value = 37.0
 
 [[entry]]
-path = "crates/api-identity/src/user_tokens/error_tests.rs"
+path = "crates/identity/api/src/user_tokens/error_tests.rs"
 qualified = "each_refusal_carries_the_contracts_status_and_code"
 metric = "abc"
 value = 57.0350769263968
 
 [[entry]]
-path = "crates/api-identity/src/user_tokens/options.rs"
+path = "crates/identity/api/src/user_tokens/options.rs"
 qualified = "load"
 metric = "abc"
 value = 42.43819034784589
 
 [[entry]]
-path = "crates/api-identity/src/user_tokens/service.rs"
+path = "crates/identity/api/src/user_tokens/service.rs"
 qualified = "apply_edit"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-identity/src/user_tokens/view.rs"
+path = "crates/identity/api/src/user_tokens/view.rs"
 qualified = "names_for"
 metric = "abc"
 value = 40.13726448077895

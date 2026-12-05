@@ -83,7 +83,7 @@ test("checklist items stay quiet outside their paths and in prose", () => {
 });
 
 test("an unfiltered Sea-ORM read in a handler is a per-request scan; a filtered one is not", () => {
-  const handler = "crates/api-identity/src/users.rs";
+  const handler = "crates/identity/api/src/users.rs";
   assert.ok(
     picked([diffOf(handler, ["let all = User::find().all(db).await?;"])]).includes(
       "per-request-scan"

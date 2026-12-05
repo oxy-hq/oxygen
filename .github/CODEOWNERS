@@ -113,7 +113,7 @@ web-app/src/pages/auth/                            @luong-komorebi @NTtanh
 # settings surfaces over it, uncovered until 2026-10-12. All Luong so far.
 # Since 2026-11-13 the whole surface (personal tokens, legacy keys, org API
 # access, oxyc login, the OIDC exchange) is its own crate, `oxy-api-identity`.
-crates/api-identity/                               @luong-komorebi @hotay
+crates/identity/api/                               @luong-komorebi @hotay
 # Workspace previews' surface (routes, change check, compares, samples, drops,
 # the run sweep), out of `oxy-app` since 2026-11-14. Luong and Tay wrote it.
 crates/api-previews/                               @luong-komorebi @hotay
@@ -151,7 +151,7 @@ web-app/src/components/settings/SettingsDialog/sections/organization/ApiAccess/ 
 # (locations, tenant roles, work items), org chat, and the notification/push
 # seam. Mars backs up: org membership/invites and cross-pod live delivery
 # (#2823) are the adjacent surfaces.
-crates/api-frontline/                              @luong-komorebi @NTtanh
+crates/identity/api-frontline/                              @luong-komorebi @NTtanh
 crates/route-catalog/                              @luong-komorebi @NTtanh
 # Since 2026-11-14 the assignment graph's routes (locations, positions,
 # assignments, work items) are their own crate, `oxy-api-operating-graph`.
@@ -236,7 +236,7 @@ crates/workspace-runtime/                          @luong-komorebi @NTtanh
 # request, out of workspace-runtime's `request` in domain S3 (decision B).
 crates/workspace-request/                          @luong-komorebi @NTtanh
 crates/tenancy/                                    @luong-komorebi @NTtanh
-crates/identity/                                   @luong-komorebi @hotay
+crates/identity/core/                                   @luong-komorebi @hotay
 internal-docs/multi-instance-fleet.md              @luong-komorebi @NTtanh
 internal-docs/compile-boundary.md                  @luong-komorebi @NTtanh
 internal-docs/architecture-review-checklist.md     @luong-komorebi @NTtanh

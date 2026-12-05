@@ -54,7 +54,7 @@ oxy-config = { workspace = true } # the auth config (magic link) and get_oxy_con
 oxy-git = { workspace = true } # github_token_for_namespace
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
 oxy-observability = { workspace = true }  # ObservabilityHandle (the store sign-in records to), and the real `MetricUsage` adapter the tests' state carries
-workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # `no_compiles` (test-utils harness, `#[path]`-included by the tests) and the

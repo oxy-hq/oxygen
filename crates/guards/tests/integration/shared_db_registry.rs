@@ -392,7 +392,7 @@ fn the_scan_is_not_vacuous() {
     // renamed harness path or a broken walk would drop every extracted crate
     // and still pass. `oxy-api-frontline` includes the harness today, so its
     // group must be among what was scanned.
-    let frontline = crates_root().join("api-frontline/tests/integration");
+    let frontline = crates_root().join("identity/api-frontline/tests/integration");
     assert!(
         dirs.get("oxy-api-frontline")
             .is_some_and(|scanned| scanned.contains(&frontline)),
