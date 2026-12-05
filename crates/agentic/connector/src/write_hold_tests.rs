@@ -11,7 +11,7 @@ use super::{
     HeldSink, HeldStatement, HoldScope, active, current, hold_if, hold_in, http_review, scope,
     scope_as,
 };
-use crate::sql_kind::StatementKind;
+use oxy_sql_rules::sql_kind::StatementKind;
 
 /// Records every statement that reaches it.
 #[derive(Default)]

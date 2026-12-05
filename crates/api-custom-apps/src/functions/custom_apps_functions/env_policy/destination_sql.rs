@@ -20,7 +20,7 @@
 //! entry's configured database — never by a production database the mapping
 //! names. Everything else is held unsent: `ALTER`, views, other engines,
 //! `ATTACH`/`USE`/`SET`/`PRAGMA`/`COPY`, several statements in one string, and
-//! SQL that does not parse (`agentic_connector::sql_kind::classify` decides read from
+//! SQL that does not parse (`oxy_sql_rules::sql_kind::classify` decides read from
 //! write, in the connector's dialect).
 //!
 //! Which part of a name is a database is the dialect's: `db.schema.table` for
@@ -48,13 +48,18 @@ use sqlparser::parser::ParserError;
 
 use super::HeldStatement;
 use super::oltp_sql::side_effect;
-use agentic_connector::sql_kind::{StatementKind, classify_parsed, parser_dialect};
+use oxy_sql_rules::sql_kind::{ParseDialect, StatementKind, classify_parsed, parser_dialect};
 
 /// What a write on a mapped connection may name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DestinationFence {
-    /// The mapped connector's dialect — how its SQL parses.
+    /// The mapped connector's dialect — how its target names are qualified
+    /// and compared.
     pub dialect: SqlDialect,
+    /// How its SQL parses: `dialect` through
+    /// `agentic_connector::sql_dialect::parse_dialect`, mapped by whoever
+    /// builds the fence, so this policy names no connector crate.
+    pub parse_dialect: ParseDialect,
     /// What a write target may be qualified by: the mapped entry's configured
     /// database (BigQuery: its datasets), as configured.
     pub mapped: Vec<String>,
@@ -64,11 +69,11 @@ pub struct DestinationFence {
 }
 
 /// `Ok` when `sql` may be sent on the mapped connection. Parsed once, the way
-/// `agentic_connector::sql_kind::classify` parses — SQL nested too deep to check is
+/// `oxy_sql_rules::sql_kind::classify` parses — SQL nested too deep to check is
 /// held unparsed, and the statement is walked and dropped on a stack that
 /// holds it.
 pub fn admit_mapped_statement(fence: &DestinationFence, sql: &str) -> Result<(), HeldStatement> {
-    let dialect = parser_dialect(fence.dialect);
+    let dialect = parser_dialect(fence.parse_dialect);
     with_parsed(dialect.as_ref(), sql, |parsed| {
         let kinds = classify_parsed(dialect.as_ref(), sql, &parsed);
         let statement = one_statement(parsed, &kinds)?;

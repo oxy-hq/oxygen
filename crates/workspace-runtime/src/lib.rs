@@ -126,7 +126,8 @@
 //!
 //! - `write_hold`: the request-scoped write hold of a workspace preview and a
 //!   staging custom app, and the connector backstop that enforces it.
-//! - `sql_kind`: the read/write classifier both halves of the hold share.
+//! - `sql_kind`: the read/write classifier both halves of the hold share
+//!   (`oxy_sql_rules::sql_kind`, kernel since the custom-apps split's B2 prep).
 //!
 //! (Both went on to `agentic_connector` in domain S3-7, CA-b; what stays here
 //! is [`hold_session`], the session a configured database's type calls for.)

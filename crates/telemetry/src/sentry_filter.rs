@@ -173,7 +173,7 @@ fn is_custom_app_namespace(name: &str) -> bool {
 /// (the folded agentic-semantic compile); `oxy_platform::db` is Oxy's own
 /// Postgres, not a tenant warehouse. Prefixes, matched a path segment at a time
 /// by [`is_data_plane_module`].
-const DATA_PLANE_MODULE_PREFIXES: [&str; 12] = [
+const DATA_PLANE_MODULE_PREFIXES: [&str; 13] = [
     // (The old `oxy_app::server::api::projects` prefix is gone with its crate. Its
     // `/query`, `/semantic-query` and metric-tree twins, the agent ask, its run
     // stream and the automation run's handlers moved to `oxy_api_custom_apps`,
@@ -222,6 +222,10 @@ const DATA_PLANE_MODULE_PREFIXES: [&str; 12] = [
     // The Airhouse connector: old path, and its own since agentic-4 P2 (2026-11-30).
     "airhouse::connector",
     "agentic_connector::airhouse",
+    // The read/write classifier, data plane as `agentic_connector::sql_kind`
+    // was, at its kernel path since the custom-apps split's B2 prep (2026-12-05):
+    // sentry_filter_s3_cab_pins_tests.
+    "oxy_sql_rules::sql_kind",
 ];
 
 /// Whether a Rust module path is one of [`DATA_PLANE_MODULE_PREFIXES`] or

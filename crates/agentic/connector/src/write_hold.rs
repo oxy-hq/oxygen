@@ -53,8 +53,8 @@ use futures::future::Either;
 use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
-use crate::sql_kind::StatementKind;
 use connector::{HoldingConnector, Session};
+use oxy_sql_rules::sql_kind::StatementKind;
 
 pub mod connector;
 

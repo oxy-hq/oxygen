@@ -4,10 +4,16 @@
 //! must never write to one. [`classify`] is how it tells a read from a write:
 //! it parses with the connector's own dialect and answers per statement. Both
 //! preview fences read it — the step-level hold (`WorkspaceContext::review_sql`)
-//! and the connector backstop ([`crate::write_hold::connector::HoldingConnector`]) — so the two
+//! and the connector backstop (`agentic_connector::write_hold::connector::HoldingConnector`) — so the two
 //! cannot disagree about what a write is.
 //!
-//! **Fail closed.** `Read` is exactly `airhouse::sql_rules::is_read_only`'s
+//! **In the kernel** since the custom-apps split's B2 prep (out of
+//! `agentic-connector`), so a T1 domain states the policy without naming a
+//! connector. It names no connector vocabulary: a caller hands it a
+//! [`ParseDialect`], and `agentic_connector::sql_dialect::parse_dialect` is the
+//! one mapping from a connector's `SqlDialect`.
+//!
+//! **Fail closed.** `Read` is exactly `oxy_sql_rules::sql_rules::is_read_only`'s
 //! set (`SELECT`/`WITH … SELECT`, `EXPLAIN`, `DESCRIBE`, `SHOW …`), and only
 //! when nothing nested in the statement writes: a data-modifying CTE, the body
 //! of an `EXPLAIN ANALYZE` and `SELECT … INTO` are writes. Every other
@@ -20,7 +26,7 @@
 //! longest operator chain (`a OR b OR …`) or nested type, and parsing, walking
 //! or dropping it recurses that deep, so parsing on a Tokio worker's stack is
 //! what aborted the process.
-//! [`classify`] parses through `airhouse::sql_parse::with_parsed`, as the
+//! [`classify`] parses through `oxy_sql_rules::sql_parse::with_parsed`, as the
 //! Airhouse fences do: SQL nested too deep to check is `Unclassified` (held)
 //! without being parsed, and deep-but-checkable SQL is parsed and classified
 //! on a stack that holds it.
@@ -40,9 +46,8 @@
 
 use std::ops::ControlFlow;
 
-use crate::SqlDialect;
-use oxy_sql_rules::sql_parse::with_parsed;
-use oxy_sql_rules::sql_rules::is_read_only;
+use crate::sql_parse::with_parsed;
+use crate::sql_rules::is_read_only;
 use sqlparser::ast::{
     CopySource, Delete, Expr, FromTable, ObjectName, Query, SetExpr, Statement, TableFactor,
     TableObject, Visit, Visitor,
@@ -79,7 +84,7 @@ impl StatementKind {
 ///
 /// Never empty: SQL with no statement in it answers one `Unclassified`, so
 /// "nothing to classify" can never read as "nothing but reads".
-pub fn classify(dialect: SqlDialect, sql: &str) -> Vec<StatementKind> {
+pub fn classify(dialect: ParseDialect, sql: &str) -> Vec<StatementKind> {
     let parser_dialect = parser_dialect(dialect);
     with_parsed(parser_dialect.as_ref(), sql, |parsed| {
         classify_parsed(parser_dialect.as_ref(), sql, &parsed)
@@ -114,21 +119,34 @@ pub fn first_non_read(kinds: &[StatementKind]) -> Option<&StatementKind> {
     kinds.iter().find(|k| !k.is_read())
 }
 
-/// The sqlparser dialect for a connector's [`SqlDialect`]. ClickHouse is
-/// matched through [`SqlDialect::CLICKHOUSE`], never its label. Shared with
-/// the staging destination fence, so both parse a statement the same way.
-/// `Send + Sync` so a parse can move to the big-stack thread.
-pub fn parser_dialect(dialect: SqlDialect) -> Box<dyn Dialect + Send + Sync> {
-    if dialect == SqlDialect::CLICKHOUSE {
-        return Box::new(ClickHouseDialect {});
-    }
+/// The sqlparser dialect a statement is parsed as: one per connector family
+/// the classifier tells apart. A caller holding a connector's `SqlDialect`
+/// maps it through `agentic_connector::sql_dialect::parse_dialect`, the one
+/// place that mapping is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParseDialect {
+    ClickHouse,
+    Snowflake,
+    BigQuery,
+    Postgres,
+    DuckDb,
+    Sqlite,
+    /// Any other vendor (MySQL, DOMO, …): sqlparser's generic dialect.
+    Generic,
+}
+
+/// The sqlparser dialect for a [`ParseDialect`]. Shared with the staging
+/// destination fence, so both parse a statement the same way. `Send + Sync`
+/// so a parse can move to the big-stack thread.
+pub fn parser_dialect(dialect: ParseDialect) -> Box<dyn Dialect + Send + Sync> {
     match dialect {
-        SqlDialect::Snowflake => Box::new(SnowflakeDialect {}),
-        SqlDialect::BigQuery => Box::new(BigQueryDialect {}),
-        SqlDialect::Postgres => Box::new(PostgreSqlDialect {}),
-        SqlDialect::DuckDb => Box::new(DuckDbDialect {}),
-        SqlDialect::Sqlite => Box::new(SQLiteDialect {}),
-        SqlDialect::Other(_) => Box::new(GenericDialect {}),
+        ParseDialect::ClickHouse => Box::new(ClickHouseDialect {}),
+        ParseDialect::Snowflake => Box::new(SnowflakeDialect {}),
+        ParseDialect::BigQuery => Box::new(BigQueryDialect {}),
+        ParseDialect::Postgres => Box::new(PostgreSqlDialect {}),
+        ParseDialect::DuckDb => Box::new(DuckDbDialect {}),
+        ParseDialect::Sqlite => Box::new(SQLiteDialect {}),
+        ParseDialect::Generic => Box::new(GenericDialect {}),
     }
 }
 

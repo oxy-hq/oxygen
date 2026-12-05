@@ -23,6 +23,8 @@ edition.workspace = true
 # and the JSON row sinks, down in agentic-connector. `preview-airhouse`: the
 # preview connector, its ports and values.
 agentic-connector = { workspace = true, features = ["airhouse", "duckdb", "write-hold", "json-rows", "preview-airhouse"] }
+# `preview_ctx`: the read/write classifier (`oxy_sql_rules::sql_kind`).
+oxy-sql-rules = { workspace = true }
 # Also `project_ctx`'s `ResolvedModelInfo`, `LlmVendor` and `ModelResolver`
 # (`agentic_core::llm`, the LLM contract since domain R4): the project model it
 # resolves for the agents. It takes no `agentic-llm`, the providers.

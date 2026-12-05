@@ -54,9 +54,11 @@ airhouse = ["dep:tokio-postgres", "dep:serde_json", "dep:oxy-sql-rules"]
 # The workspace-preview connector, its ports and values (domain S3-7, out of
 # oxy-workspace-runtime): the workspace runtime and oxy-api-previews.
 preview-airhouse = ["arrow", "dep:oxy-sql-rules", "dep:uuid", "dep:sea-orm", "dep:thiserror"]
-# The write hold and the statement classifier (domain S3-7, out of
-# oxy-workspace-runtime): the workspace runtime and the custom-app surfaces.
-write-hold = ["arrow", "dep:oxy-sql-rules", "dep:sqlparser", "dep:uuid"]
+# The write hold, and the one mapping from a connector's `SqlDialect` to the
+# classifier's `ParseDialect` (domain S3-7, out of oxy-workspace-runtime; the
+# classifier itself is `oxy_sql_rules::sql_kind` since the custom-apps split's
+# B2 prep): the workspace runtime and the custom-app surfaces.
+write-hold = ["arrow", "dep:oxy-sql-rules", "dep:uuid"]
 # A typed row stream collected into JSON rows (domain S3-7).
 json-rows = ["dep:serde_json"]
 
@@ -99,7 +101,6 @@ oxy-config = { workspace = true }
 oxy-sql-rules = { workspace = true, optional = true }
 sea-orm = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
-sqlparser = { workspace = true, features = ["visitor"], optional = true }
 async-stream = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true, features = ["sync", "rt"] }
@@ -158,6 +159,9 @@ sqlx = { workspace = true, optional = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+# `sql_dialect`'s test: each `SqlDialect` parses as the sqlparser dialect it
+# did before the classifier moved to `oxy-sql-rules`.
+sqlparser = { workspace = true }
 # `preagg_equivalence_tests` (out of agentic-semantic in V3-b): the compile
 # that picks the rollup and writes its SQL, and the fixtures around it.
 oxy-airlayer-compat = { workspace = true }

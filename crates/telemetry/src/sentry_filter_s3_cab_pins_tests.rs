@@ -87,6 +87,28 @@ fn the_moved_modules_keep_their_event_classification() {
     }
 }
 
+/// The classifier moved on into the kernel (custom-apps split B2 prep,
+/// 2026-12-05), as `oxy_sql_rules::sql_kind`, and keeps exactly the
+/// classification it had under `agentic_connector`: the data plane, not
+/// dropped, and the same disposition at every level. Its own row in
+/// `DATA_PLANE_MODULE_PREFIXES` holds that, since the rest of
+/// `oxy_sql_rules` is not the data plane.
+#[test]
+fn the_classifier_keeps_its_classification_in_the_kernel() {
+    let (old, new) = ("agentic_connector::sql_kind", "oxy_sql_rules::sql_kind");
+    assert!(is_data_plane_module(new), "{new}");
+    assert!(!drop_log(Some(new)), "{new}");
+    assert_eq!(is_data_plane_module(old), is_data_plane_module(new));
+    for level in &LEVELS {
+        assert_eq!(
+            sentry_disposition(old, level),
+            sentry_disposition(new, level),
+            "{old} -> {new} at {level}"
+        );
+    }
+    assert!(!is_data_plane_module("oxy_sql_rules::sql_rules"));
+}
+
 /// Through `before_send_log` itself: a line from the holding connector's new
 /// path leaves with its shape only. The body and the call's fields (here, the
 /// held statement) go; the module and location stay.

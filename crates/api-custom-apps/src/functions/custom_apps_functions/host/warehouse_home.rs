@@ -42,6 +42,7 @@ impl MappedWrite {
     pub(super) fn fence(&self, dialect: SqlDialect) -> DestinationFence {
         DestinationFence {
             dialect,
+            parse_dialect: agentic_connector::sql_dialect::parse_dialect(dialect),
             mapped: self.mapped.clone(),
             production: self.production.clone(),
         }

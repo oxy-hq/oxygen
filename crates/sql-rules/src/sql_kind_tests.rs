@@ -16,7 +16,7 @@ fn write(verb: &str, targets: &[&str]) -> StatementKind {
     }
 }
 
-fn assert_held(dialect: SqlDialect, sql: &str) -> Vec<StatementKind> {
+fn assert_held(dialect: ParseDialect, sql: &str) -> Vec<StatementKind> {
     let kinds = classify(dialect, sql);
     assert!(!is_all_read(&kinds), "`{sql}` must be held, got {kinds:?}");
     kinds
@@ -28,7 +28,7 @@ fn assert_held(dialect: SqlDialect, sql: &str) -> Vec<StatementKind> {
 /// a table it may not touch.
 #[test]
 fn a_clickhouse_mutation_verb_must_follow_the_table_name() {
-    let ch = SqlDialect::CLICKHOUSE;
+    let ch = ParseDialect::ClickHouse;
     for sql in [
         "ALTER TABLE orders MODIFY SETTING x = 1, DELETE WHERE 1",
         "ALTER TABLE orders ON CLUSTER main MODIFY TTL d + INTERVAL 1 DAY DELETE",
@@ -51,7 +51,7 @@ fn a_clickhouse_mutation_verb_must_follow_the_table_name() {
 
 #[test]
 fn clickhouse_mutations_are_writes() {
-    let ch = SqlDialect::CLICKHOUSE;
+    let ch = ParseDialect::ClickHouse;
     assert_eq!(
         assert_held(
             ch,
@@ -101,7 +101,7 @@ fn clickhouse_mutations_are_writes() {
 
 #[test]
 fn select_into_is_a_write() {
-    let pg = SqlDialect::Postgres;
+    let pg = ParseDialect::Postgres;
     assert_eq!(
         assert_held(pg, "SELECT * INTO scratch.copy FROM public.orders"),
         vec![write("SELECT INTO", &["scratch.copy"])]
@@ -128,7 +128,7 @@ fn select_into_is_a_write() {
 #[test]
 fn multi_statement_with_one_write_is_a_write() {
     let kinds = assert_held(
-        SqlDialect::Postgres,
+        ParseDialect::Postgres,
         "SELECT 1; DELETE FROM orders WHERE id = 1; SELECT 2",
     );
     assert_eq!(
@@ -151,7 +151,7 @@ fn unparseable_is_unclassified() {
         "-- only a comment",
         "/* nothing */",
     ] {
-        let kinds = classify(SqlDialect::Postgres, sql);
+        let kinds = classify(ParseDialect::Postgres, sql);
         assert!(
             matches!(kinds.as_slice(), [StatementKind::Unclassified(_)]),
             "`{sql}` → {kinds:?}"
@@ -165,11 +165,11 @@ fn unparseable_is_unclassified() {
 #[test]
 fn session_and_procedure_statements_are_held() {
     for (dialect, sql, verb) in [
-        (SqlDialect::Snowflake, "USE WAREHOUSE transform_wh", "USE"),
-        (SqlDialect::Postgres, "SET search_path = staging", "SET"),
-        (SqlDialect::Snowflake, "CALL refresh_rollups()", "CALL"),
+        (ParseDialect::Snowflake, "USE WAREHOUSE transform_wh", "USE"),
+        (ParseDialect::Postgres, "SET search_path = staging", "SET"),
+        (ParseDialect::Snowflake, "CALL refresh_rollups()", "CALL"),
         (
-            SqlDialect::Postgres,
+            ParseDialect::Postgres,
             "GRANT SELECT ON orders TO analyst",
             "GRANT",
         ),
@@ -188,37 +188,37 @@ fn session_and_procedure_statements_are_held() {
 fn reads_are_reads() {
     for (dialect, sql) in [
         (
-            SqlDialect::CLICKHOUSE,
+            ParseDialect::ClickHouse,
             "SELECT * FROM toast.orders FINAL WHERE business_date = '2026-09-27'",
         ),
         (
-            SqlDialect::CLICKHOUSE,
+            ParseDialect::ClickHouse,
             "SELECT a, arrayJoin(b) FROM db.t SETTINGS max_threads = 1",
         ),
         (
-            SqlDialect::CLICKHOUSE,
+            ParseDialect::ClickHouse,
             "SELECT toStartOfDay(ts) AS d, count() FROM t GROUP BY d ORDER BY d",
         ),
-        (SqlDialect::CLICKHOUSE, "SELECT * FROM t LIMIT 1 BY a"),
+        (ParseDialect::ClickHouse, "SELECT * FROM t LIMIT 1 BY a"),
         (
-            SqlDialect::CLICKHOUSE,
+            ParseDialect::ClickHouse,
             "WITH x AS (SELECT 1) SELECT * FROM x",
         ),
-        (SqlDialect::CLICKHOUSE, "SHOW TABLES"),
-        (SqlDialect::CLICKHOUSE, "DESCRIBE TABLE toast.orders"),
-        (SqlDialect::CLICKHOUSE, "EXPLAIN SELECT 1"),
-        (SqlDialect::Postgres, "SELECT * FROM orders FOR UPDATE"),
+        (ParseDialect::ClickHouse, "SHOW TABLES"),
+        (ParseDialect::ClickHouse, "DESCRIBE TABLE toast.orders"),
+        (ParseDialect::ClickHouse, "EXPLAIN SELECT 1"),
+        (ParseDialect::Postgres, "SELECT * FROM orders FOR UPDATE"),
         (
-            SqlDialect::Snowflake,
+            ParseDialect::Snowflake,
             "SELECT * FROM db.s.t QUALIFY row_number() OVER (PARTITION BY a ORDER BY b) = 1",
         ),
-        (SqlDialect::BigQuery, "SELECT * FROM `proj.ds.t`"),
+        (ParseDialect::BigQuery, "SELECT * FROM `proj.ds.t`"),
         (
-            SqlDialect::DuckDb,
+            ParseDialect::DuckDb,
             "SELECT * FROM toast_pos.sales_daily_metrics",
         ),
-        (SqlDialect::Sqlite, "SELECT 1"),
-        (SqlDialect::Other("MySQL"), "SELECT 1; SELECT 2"),
+        (ParseDialect::Sqlite, "SELECT 1"),
+        (ParseDialect::Generic, "SELECT 1; SELECT 2"),
     ] {
         let kinds = classify(dialect, sql);
         assert!(
@@ -229,15 +229,15 @@ fn reads_are_reads() {
 }
 
 #[test]
-fn each_connector_dialect_parses_as_itself() {
+fn each_parse_dialect_parses_as_itself() {
     for (dialect, expected) in [
-        (SqlDialect::CLICKHOUSE, TypeId::of::<ClickHouseDialect>()),
-        (SqlDialect::Snowflake, TypeId::of::<SnowflakeDialect>()),
-        (SqlDialect::BigQuery, TypeId::of::<BigQueryDialect>()),
-        (SqlDialect::Postgres, TypeId::of::<PostgreSqlDialect>()),
-        (SqlDialect::DuckDb, TypeId::of::<DuckDbDialect>()),
-        (SqlDialect::Sqlite, TypeId::of::<SQLiteDialect>()),
-        (SqlDialect::Other("MySQL"), TypeId::of::<GenericDialect>()),
+        (ParseDialect::ClickHouse, TypeId::of::<ClickHouseDialect>()),
+        (ParseDialect::Snowflake, TypeId::of::<SnowflakeDialect>()),
+        (ParseDialect::BigQuery, TypeId::of::<BigQueryDialect>()),
+        (ParseDialect::Postgres, TypeId::of::<PostgreSqlDialect>()),
+        (ParseDialect::DuckDb, TypeId::of::<DuckDbDialect>()),
+        (ParseDialect::Sqlite, TypeId::of::<SQLiteDialect>()),
+        (ParseDialect::Generic, TypeId::of::<GenericDialect>()),
     ] {
         assert_eq!(parser_dialect(dialect).dialect(), expected, "{dialect:?}");
     }
@@ -265,13 +265,13 @@ fn a_deep_or_chain_is_held_or_classified_never_aborts() {
         format!("SELECT * FROM orders WHERE {}", terms.join(" OR "))
     };
     let held = where_or(|i| format!("id = {i}"), 50_000);
-    let held = on_a_tokio_sized_stack(move || classify(SqlDialect::Postgres, &held));
+    let held = on_a_tokio_sized_stack(move || classify(ParseDialect::Postgres, &held));
     assert!(
         matches!(held.as_slice(), [StatementKind::Unclassified(why)] if why.contains("nests")),
         "{held:?}"
     );
     let deep = where_or(|_| "flag".to_string(), 30_000);
-    let deep = on_a_tokio_sized_stack(move || classify(SqlDialect::Postgres, &deep));
+    let deep = on_a_tokio_sized_stack(move || classify(ParseDialect::Postgres, &deep));
     assert_eq!(deep, vec![StatementKind::Read]);
 }
 
@@ -291,7 +291,7 @@ fn set_config_is_a_write_however_it_is_spelled() {
         "SELECT * FROM ts_stat('select 1')",
     ] {
         assert_eq!(
-            classify(SqlDialect::Postgres, sql),
+            classify(ParseDialect::Postgres, sql),
             vec![write("SET_CONFIG", &[])],
             "{sql}"
         );
@@ -302,7 +302,7 @@ fn set_config_is_a_write_however_it_is_spelled() {
         "SELECT set_configuration FROM t",
     ] {
         assert_eq!(
-            classify(SqlDialect::Postgres, sql),
+            classify(ParseDialect::Postgres, sql),
             vec![StatementKind::Read],
             "{sql}"
         );

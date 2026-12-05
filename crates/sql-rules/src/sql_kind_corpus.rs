@@ -6,7 +6,7 @@
 //!
 //! ```sh
 //! OXY_PREVIEW_SQL_CORPUS=/path/to/pokehouse-oxy \
-//!   cargo nextest run -p oxy-workspace-runtime --lib --run-ignored only -E 'test(sql_kind::corpus)'
+//!   cargo nextest run -p oxy-sql-rules --lib --run-ignored only -E 'test(sql_kind::corpus)'
 //! ```
 //!
 //! It reads every `execute_sql` step under `oxy/**/*.{procedure,automation}.yml`
@@ -116,7 +116,7 @@ fn check_step(
     };
     let dialect = dialect_for(kind);
     let kinds = classify(dialect, &neutralise_jinja(&sql));
-    let family = if dialect == SqlDialect::CLICKHOUSE {
+    let family = if dialect == ParseDialect::ClickHouse {
         "clickhouse"
     } else {
         kind.as_str()
@@ -135,7 +135,7 @@ fn check_step(
             }
         }
     }
-    if dialect == SqlDialect::CLICKHOUSE && read_shaped(&sql) && !is_all_read(&kinds) {
+    if dialect == ParseDialect::ClickHouse && read_shaped(&sql) && !is_all_read(&kinds) {
         report.problem(file, &name, "a read-shaped ClickHouse step would be held");
     }
 }
@@ -154,14 +154,14 @@ fn step_sql(project: &Path, step: &serde_yaml::Mapping) -> Result<Option<String>
         .map_err(|e| format!("sql_file `{path}`: {e}"))
 }
 
-fn dialect_for(database_type: &str) -> SqlDialect {
+fn dialect_for(database_type: &str) -> ParseDialect {
     match database_type {
-        "clickhouse" => SqlDialect::CLICKHOUSE,
-        "airhouse" | "airhouse_managed" | "duckdb" | "motherduck" => SqlDialect::DuckDb,
-        "postgres" | "postgres_managed" | "redshift" => SqlDialect::Postgres,
-        "snowflake" => SqlDialect::Snowflake,
-        "bigquery" => SqlDialect::BigQuery,
-        _ => SqlDialect::Other("corpus"),
+        "clickhouse" => ParseDialect::ClickHouse,
+        "airhouse" | "airhouse_managed" | "duckdb" | "motherduck" => ParseDialect::DuckDb,
+        "postgres" | "postgres_managed" | "redshift" => ParseDialect::Postgres,
+        "snowflake" => ParseDialect::Snowflake,
+        "bigquery" => ParseDialect::BigQuery,
+        _ => ParseDialect::Generic,
     }
 }
 

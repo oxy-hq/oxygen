@@ -8,12 +8,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::sql_kind::StatementKind;
 use agentic_connector::write_hold::connector::HoldingConnector;
 use agentic_connector::write_hold::{HeldSink, HeldStatement, HoldScope};
 use agentic_connector::{DatabaseConnector, PostgresConnector};
 use agentic_core::result::CellValue;
 use async_trait::async_trait;
+use oxy_sql_rules::sql_kind::StatementKind;
 use uuid::Uuid;
 
 use crate::common::{Schema, fresh_db};

@@ -29,10 +29,11 @@ pub mod local_duckdb_pool;
 /// whose pool-backed `AirhouseBackend` stays there).
 #[cfg(feature = "preview-airhouse")]
 pub mod preview_airhouse;
-/// The read/write statement classifier the write hold and the custom-app
-/// destination policies share (domain S3-7: out of the workspace runtime).
+/// The one mapping from a connector's [`SqlDialect`] to the dialect the
+/// read/write classifier (`oxy_sql_rules::sql_kind`) parses as. The classifier
+/// itself moved to the kernel in the custom-apps split's B2 prep.
 #[cfg(feature = "write-hold")]
-pub mod sql_kind;
+pub mod sql_dialect;
 pub mod telemetry;
 /// A typed row stream collected into JSON rows (domain S3-7: out of the
 /// workspace runtime's `typed_stream`).

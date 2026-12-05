@@ -5,7 +5,7 @@
 //! preview run — an agent's SQL, a semantic query, anything a later change
 //! adds — reaches it through the connector the preview platform hands out, and
 //! [`HoldingConnector`] is that connector: it forwards a statement only when
-//! [`crate::sql_kind`] classifies all of it as a read, and refuses everything
+//! `oxy_sql_rules::sql_kind` classifies all of it as a read, and refuses everything
 //! else without sending a byte.
 //!
 //! **On Postgres the session is read-only too** ([`pg`]): every statement it
@@ -43,7 +43,8 @@ use async_trait::async_trait;
 use tokio::sync::{Mutex, MutexGuard};
 
 use super::{HeldSink, HeldStatement, HoldScope};
-use crate::sql_kind::{StatementKind, classify, first_non_read, is_all_read};
+use crate::sql_dialect::parse_dialect;
+use oxy_sql_rules::sql_kind::{StatementKind, classify, first_non_read, is_all_read};
 
 /// Whether a Postgres-dialect connector's session is made read-only.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -129,7 +130,7 @@ impl HoldingConnector {
         if self.is_session_set(sql) {
             return self.read_only_session(sql).await.map(Some);
         }
-        let kinds = classify(self.inner.dialect(), sql);
+        let kinds = classify(parse_dialect(self.inner.dialect()), sql);
         if !is_all_read(&kinds) {
             if let Some(kind) = first_non_read(&kinds) {
                 self.note(kind).await;

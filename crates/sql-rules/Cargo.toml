@@ -29,6 +29,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `preview_sql::copy_refill_tests`: the refill's SQL run against an in-process
 # DuckDB standing in for Airhouse.
 duckdb = { workspace = true }
+# `sql_kind::corpus`, the hand-run corpus check: reads a workspace's
+# automation YAML.
+serde_yaml = { workspace = true }
 
 [lints]
 workspace = true

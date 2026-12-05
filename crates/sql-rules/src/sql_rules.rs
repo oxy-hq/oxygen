@@ -450,7 +450,7 @@ impl Checker {
 /// ANALYZE`'s body) is visited and classified on its own.
 ///
 /// Public because it is also the read set of the workspace-preview hold
-/// classifier (`oxy-app`'s `server::previews::sql_kind`), so what "read" means
+/// classifier ([`crate::sql_kind`]), so what "read" means
 /// is decided once for both fences. Widening it widens what a preview lets
 /// reach a customer warehouse.
 pub fn is_read_only(statement: &Statement) -> bool {

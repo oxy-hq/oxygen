@@ -18,8 +18,9 @@ use oxy_config::model::DatabaseType;
 use super::airhouse_writes::{PreviewAirhouse, Step};
 use super::{PreviewPlatformContext, airhouse, names};
 use crate::string_literal::string_literal_of;
-use agentic_connector::sql_kind::{StatementKind, classify, first_non_read, is_all_read};
+use agentic_connector::sql_dialect::parse_dialect;
 use agentic_connector::write_hold::connector::HoldingConnector;
+use oxy_sql_rules::sql_kind::{StatementKind, classify, first_non_read, is_all_read};
 
 impl PreviewPlatformContext {
     /// The connector for `name` (scoped to this run or unscoped), built once
@@ -263,7 +264,7 @@ impl WorkspaceHost for PreviewPlatformContext {
     /// that is not a read is held.
     async fn review_sql(&self, database: &str, sql: &str) -> Result<SqlReview, String> {
         let name = self.own_name(database)?;
-        let kinds = classify(self.dialect_of(name)?, sql);
+        let kinds = classify(parse_dialect(self.dialect_of(name)?), sql);
         if let Some(airhouse) = self.preview_airhouse(name)? {
             return Ok(match airhouse.review(sql, !is_all_read(&kinds)).await? {
                 Step::Review(review) => review,

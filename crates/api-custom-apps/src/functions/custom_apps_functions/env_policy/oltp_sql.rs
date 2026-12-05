@@ -6,7 +6,7 @@
 //! lift it (`SET TRANSACTION READ WRITE` as the first statement, before a
 //! snapshot exists) — both reproduced against Postgres in the Phase 3 review.
 //! So every statement is classified first, with the previews classifier
-//! (`agentic_connector::sql_kind::classify`, Postgres dialect), and only a single
+//! (`oxy_sql_rules::sql_kind::classify`, Postgres dialect), and only a single
 //! `Read` is sent. Transaction control, session statements, `DO`, `CALL`,
 //! `COPY`, `LOCK`, `LISTEN`/`NOTIFY`, several statements in one string, and
 //! SQL that does not parse are all held.
@@ -29,11 +29,10 @@
 //! Nothing here sees inside an app-defined function; the OLTP staging branch
 //! (previews P4b) is what ends it, by giving staging a database of its own.
 
-use agentic_connector::SqlDialect;
 use sqlparser::dialect::{Dialect, PostgreSqlDialect};
 use sqlparser::tokenizer::{Token, Tokenizer};
 
-use agentic_connector::sql_kind::{StatementKind, classify};
+use oxy_sql_rules::sql_kind::{ParseDialect, StatementKind, classify};
 
 /// A statement held rather than sent. `verb` and `table` go in the held row
 /// (identifiers only); `why` finishes the error the function sees.
@@ -75,7 +74,7 @@ pub(super) const SQL_TEXT_PREFIXES: &[&str] = &["query_to_xml"];
 /// `Ok` when `sql` may be sent: exactly one statement, a read, calling no
 /// side-effect function.
 pub fn admit_oltp_statement(sql: &str) -> Result<(), HeldStatement> {
-    let kinds = classify(SqlDialect::Postgres, sql);
+    let kinds = classify(ParseDialect::Postgres, sql);
     match kinds.as_slice() {
         [StatementKind::Read] => held_for_a_read(sql),
         // The shared classifier also names `set_config` and the SQL-text

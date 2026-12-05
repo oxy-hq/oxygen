@@ -25,6 +25,11 @@ pub mod sql_retarget;
 /// when nested too deep, and parsed on a stack that holds the tree.
 pub mod sql_parse;
 
+/// Which statements in a SQL string write: the read/write classifier a
+/// workspace preview's write hold and a custom app's staging fences share.
+/// Out of `agentic-connector` (custom-apps split, B2 prep).
+pub mod sql_kind;
+
 /// An upper bound on a statement's tree depth, read from its tokens.
 mod sql_depth;
 

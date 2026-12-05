@@ -5,6 +5,7 @@ use super::*;
 fn fence(dialect: SqlDialect, mapped: &[&str], production: &[&str]) -> DestinationFence {
     DestinationFence {
         dialect,
+        parse_dialect: agentic_connector::sql_dialect::parse_dialect(dialect),
         mapped: mapped.iter().map(|s| s.to_string()).collect(),
         production: production.iter().map(|s| s.to_string()).collect(),
     }

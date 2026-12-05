@@ -89,6 +89,8 @@ agentic-connector = { workspace = true, features = [
 # through `oxy_cameras::airhouse`'s re-export until domain wave D).
 airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
 sqlparser = { workspace = true, features = ["visitor"] }
+# `env_policy`: the read/write classifier (`oxy_sql_rules::sql_kind`).
+oxy-sql-rules = { workspace = true }
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
 # `AirwayPipelineSpec`: the admin data-flow view reads each compiled pipeline
