@@ -137,17 +137,32 @@ pub async fn read_pod(addr: SocketAddr) -> Result<PodReading, StatsError> {
 /// One pool, read pod by pod. `pods` is the error when the pool's host did not
 /// resolve; a pod that did not answer keeps its place with its own error.
 #[derive(Debug)]
-pub struct PoolReading {
+pub struct PoolRead<T> {
     pub pool: DataPlanePool,
-    pub pods: Result<Vec<(SocketAddr, Result<PodReading, StatsError>)>, String>,
+    pub pods: Result<Vec<(SocketAddr, T)>, String>,
 }
+
+pub type PoolReading = PoolRead<Result<PodReading, StatsError>>;
 
 /// Read every pod of every pool at once. One slow pod costs its own timeout,
 /// not one per pod.
 pub async fn read_pools(pools: Vec<DataPlanePool>) -> Vec<PoolReading> {
+    read_pools_with(pools, read_pod).await
+}
+
+/// [`read_pools`] with the read of one pod chosen by the caller, so each admin
+/// page asks its pods for what it needs and keeps the same bounds: every pool
+/// and every pod at once, at most [`MAX_PODS_PER_POOL`] pods per pool.
+pub async fn read_pools_with<T, F, Fut>(pools: Vec<DataPlanePool>, read: F) -> Vec<PoolRead<T>>
+where
+    T: Send + 'static,
+    F: Fn(SocketAddr) -> Fut + Clone + Send + 'static,
+    Fut: std::future::Future<Output = T> + Send + 'static,
+{
     let mut tasks = tokio::task::JoinSet::new();
     for (index, pool) in pools.into_iter().enumerate() {
-        tasks.spawn(async move { (index, read_pool(pool).await) });
+        let read = read.clone();
+        tasks.spawn(async move { (index, read_pool(pool, read).await) });
     }
     let mut out = Vec::new();
     while let Some(joined) = tasks.join_next().await {
@@ -161,14 +176,20 @@ pub async fn read_pools(pools: Vec<DataPlanePool>) -> Vec<PoolReading> {
     out.into_iter().map(|(_, reading)| reading).collect()
 }
 
-async fn read_pool(pool: DataPlanePool) -> PoolReading {
+async fn read_pool<T, F, Fut>(pool: DataPlanePool, read: F) -> PoolRead<T>
+where
+    T: Send + 'static,
+    F: Fn(SocketAddr) -> Fut + Clone + Send + 'static,
+    Fut: std::future::Future<Output = T> + Send + 'static,
+{
     let addrs = match pod_addresses(&pool).await {
         Ok(addrs) => addrs,
-        Err(e) => return PoolReading { pool, pods: Err(e) },
+        Err(e) => return PoolRead { pool, pods: Err(e) },
     };
     let mut tasks = tokio::task::JoinSet::new();
     for addr in addrs {
-        tasks.spawn(async move { (addr, read_pod(addr).await) });
+        let read = read.clone();
+        tasks.spawn(async move { (addr, read(addr).await) });
     }
     let mut pods = Vec::new();
     while let Some(joined) = tasks.join_next().await {
@@ -177,7 +198,7 @@ async fn read_pool(pool: DataPlanePool) -> PoolReading {
         }
     }
     pods.sort_by_key(|(addr, _)| *addr);
-    PoolReading {
+    PoolRead {
         pool,
         pods: Ok(pods),
     }

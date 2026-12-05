@@ -41,6 +41,16 @@ pub use rotate_sa::{RotatedSa, rotate_service_account};
 mod stats;
 pub use stats::{AirhouseStats, stats};
 
+/// `GET /admin/airhouse/monitor/...`: the same question answered from
+/// Airhouse's versioned monitoring API (`/api/v1`), one endpoint per page of
+/// the console.
+mod monitor;
+pub use monitor::{
+    ActivityPage, MaintenancePage, OverviewPage, PodsPage, TenantPage, TenantsPage,
+    monitor_activity, monitor_maintenance, monitor_overview, monitor_pods, monitor_tenant,
+    monitor_tenants,
+};
+
 /// Ceiling on one fleet read. Large enough that no real deployment notices,
 /// small enough that a runaway one cannot page the whole workspaces table into
 /// a JSON response.

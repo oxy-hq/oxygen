@@ -13,7 +13,8 @@ import { describe, expect, it } from "vitest";
  * 2. **Every admin page is drawn with the kit.** Its `index.tsx` names a frame
  *    (`AdminPage`, `AdminPageBar`, a column browser) and a loading/failed/empty
  *    state (`AdminAsync`, or `useAdminList`). Pages that compose children which do
- *    their own fetching are a backlog that only shrinks.
+ *    their own fetching are a backlog that only shrinks. A page whose index routes to
+ *    pages of its own keeps them in `pages/`, and every one of those states its own.
  */
 
 const SRC = path.resolve(__dirname, "../..");
@@ -70,6 +71,23 @@ const pages = readdirSync(ADMIN)
     }
   });
 
+/**
+ * The files that must state loading, failure and empty: the index, or, for a page whose
+ * index routes to pages of its own, every file in its `pages/`.
+ */
+function stateFiles(name: string): string[] {
+  const routed = path.join(ADMIN, name, "pages");
+  try {
+    const files = readdirSync(routed)
+      .filter((file) => /\.tsx$/.test(file) && !/\.test\.tsx$/.test(file))
+      .map((file) => path.join(routed, file));
+    if (files.length > 0) return files;
+  } catch {
+    // No `pages/`: the index is the page.
+  }
+  return [path.join(ADMIN, name, "index.tsx")];
+}
+
 describe("admin pages use the kit", () => {
   it("finds the pages it checks", () => {
     expect(pages.length).toBeGreaterThan(15);
@@ -81,13 +99,17 @@ describe("admin pages use the kit", () => {
   });
 
   it.each(pages)("%s states loading, failure and empty through the kit", (name) => {
-    const src = readFileSync(path.join(ADMIN, name, "index.tsx"), "utf8");
-    const usesKit = /\b(AdminAsync|useAdminList)\b/.test(src);
+    const without = stateFiles(name)
+      .filter((file) => !/\b(AdminAsync|useAdminList)\b/.test(readFileSync(file, "utf8")))
+      .map((file) => path.relative(ADMIN, file).split(path.sep).join("/"));
     if (NO_ASYNC_BACKLOG.includes(name)) {
       // Fixed: take it off the backlog.
-      expect(usesKit, `${name} now uses the kit; delete it from NO_ASYNC_BACKLOG`).toBe(false);
+      expect(
+        without.length,
+        `${name} now uses the kit; delete it from NO_ASYNC_BACKLOG`
+      ).toBeGreaterThan(0);
     } else {
-      expect(usesKit, `${name}/index.tsx renders no AdminAsync`).toBe(true);
+      expect(without, "these render no AdminAsync").toEqual([]);
     }
   });
 

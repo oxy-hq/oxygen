@@ -154,7 +154,9 @@ decided once, there:
   `adminListGuard.test.ts` fails a second `Link` parser anywhere in `src`, and an index
   page that names no kit frame (`AdminPage`, `AdminPageBar`, `AdminDetailHeader` or a
   column browser) or draws its states without `AdminAsync` / `useAdminList`, apart from
-  the composite pages in its shrink-only `NO_ASYNC_BACKLOG`.
+  the composite pages in its shrink-only `NO_ASYNC_BACKLOG`. A page whose index routes to
+  pages of its own (`AdminAirhouseStats`) keeps them in `pages/`, and each one is held
+  to the same rule.
 - **A read that still returns a whole list has a cap and says when it cut**
   (`/admin/airhouse`, `/admin/oltp`, `/admin/observability/fleet`, the catalog's install
   lists: 500 rows, ordered, with a total or a `truncated` flag the page states).

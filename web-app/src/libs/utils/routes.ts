@@ -147,6 +147,13 @@ const ROUTES = {
     AIRHOUSE: "/admin/airhouse",
     /** What Airhouse reports about itself: storage, compaction, writers, the pods. */
     AIRHOUSE_STATS: "/admin/airhouse/stats",
+    /** The pages of the Airhouse monitoring console, under `AIRHOUSE_STATS`. */
+    AIRHOUSE_STATS_TENANTS: "/admin/airhouse/stats/tenants",
+    AIRHOUSE_STATS_TENANT: (tenantId: string) =>
+      `/admin/airhouse/stats/tenants/${encodeURIComponent(tenantId)}`,
+    AIRHOUSE_STATS_ACTIVITY: "/admin/airhouse/stats/activity",
+    AIRHOUSE_STATS_PODS: "/admin/airhouse/stats/pods",
+    AIRHOUSE_STATS_MAINTENANCE: "/admin/airhouse/stats/maintenance",
     APP_ADMINS: "/admin/app-admins",
     /**
      * Every long-lived credential staff can mint or revoke — app publish tokens,

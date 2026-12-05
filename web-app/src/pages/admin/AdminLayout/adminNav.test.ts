@@ -225,6 +225,11 @@ describe("adminPageGroup", () => {
     // Under the warehouses list's path, and its own entry all the same.
     expect(adminPageGroup(ROUTES.ADMIN.AIRHOUSE_STATS)).toBe("health");
     expect(adminPageTitle(ROUTES.ADMIN.AIRHOUSE_STATS)).toBe("Airhouse stats");
+    // Every page of the monitoring console is the same rail entry.
+    expect(adminPageTitle(ROUTES.ADMIN.AIRHOUSE_STATS_TENANT("oxy-ws-acme"))).toBe(
+      "Airhouse stats"
+    );
+    expect(adminPageGroup(ROUTES.ADMIN.AIRHOUSE_STATS_PODS)).toBe("health");
     expect(adminPageTitle(ROUTES.ADMIN.AIRHOUSE)).toBe("Airhouse warehouses");
     expect(adminPageGroup(ROUTES.ADMIN.OBSERVABILITY)).toBe("cost");
     expect(adminPageGroup(ROUTES.ADMIN.AUDIT)).toBe("access");

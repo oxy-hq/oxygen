@@ -1,7 +1,8 @@
 //! Read-only client for the numbers an Airhouse deployment reports about itself.
 //!
-//! Not the Admin API ([`crate::admin`]): these endpoints sit at the server root,
-//! take no token, and change nothing. The control plane serves the per-tenant
+//! Not the Admin API ([`crate::admin`]): these endpoints sit at the server root
+//! and change nothing. They take no token, except the monitoring API ([`v1`])
+//! on an Airhouse that sets one (`AIRHOUSE_MONITORING_TOKEN`). The control plane serves the per-tenant
 //! reports (`/api/maintenance`, `/api/usage`, `/api/maintenance/history`,
 //! `/api/compaction/events`); every process serves its own counters
 //! (`/api/stats`, `/metrics`), which is how the data-plane pods are read
@@ -10,6 +11,7 @@
 pub mod data_planes;
 pub mod prometheus;
 pub mod types;
+pub mod v1;
 
 use std::time::Duration;
 
@@ -35,7 +37,13 @@ pub enum StatsError {
     Unreachable(String),
     /// Airhouse answered with a failure, and usually says why.
     #[error("Airhouse answered {status}: {reason}")]
-    Status { status: u16, reason: String },
+    Status {
+        status: u16,
+        reason: String,
+        /// The v1 API's `error.code` (`not_found`, `history_disabled`, ...),
+        /// when the answer carried one.
+        code: Option<String>,
+    },
     #[error("could not read Airhouse's answer: {0}")]
     Decode(String),
 }
@@ -45,14 +53,24 @@ pub enum StatsError {
 pub struct StatsEndpoint {
     client: reqwest::Client,
     base_url: String,
+    /// Sent as a bearer on `/api/v1` requests only.
+    monitoring_token: Option<String>,
 }
 
 impl StatsEndpoint {
+    /// The monitoring token comes from `AIRHOUSE_MONITORING_TOKEN`.
     pub fn new(base_url: impl Into<String>) -> Self {
         Self {
             client: oxy_http::client(),
             base_url: base_url.into().trim_end_matches('/').to_string(),
+            monitoring_token: v1::monitoring_token_from_env(),
         }
+    }
+
+    /// Replaces the token read from the environment.
+    pub fn with_monitoring_token(mut self, token: Option<String>) -> Self {
+        self.monitoring_token = token;
+        self
     }
 
     pub async fn maintenance(&self) -> Result<MaintenanceReport, StatsError> {
@@ -78,7 +96,7 @@ impl StatsEndpoint {
 
     /// The process's `/metrics`, as Prometheus text.
     pub async fn metrics_text(&self) -> Result<String, StatsError> {
-        let resp = self.send("/metrics", QUICK_TIMEOUT).await?;
+        let resp = self.send("/metrics", QUICK_TIMEOUT, None).await?;
         resp.text()
             .await
             .map_err(|e| StatsError::Decode(e.to_string()))
@@ -89,18 +107,27 @@ impl StatsEndpoint {
         path: &str,
         timeout: Duration,
     ) -> Result<T, StatsError> {
-        let resp = self.send(path, timeout).await?;
+        Self::decode(self.send(path, timeout, None).await?).await
+    }
+
+    async fn decode<T: DeserializeOwned>(resp: reqwest::Response) -> Result<T, StatsError> {
         resp.json::<T>()
             .await
             .map_err(|e| StatsError::Decode(e.to_string()))
     }
 
-    async fn send(&self, path: &str, timeout: Duration) -> Result<reqwest::Response, StatsError> {
+    async fn send(
+        &self,
+        path: &str,
+        timeout: Duration,
+        bearer: Option<&str>,
+    ) -> Result<reqwest::Response, StatsError> {
         let url = format!("{}{path}", self.base_url);
-        let resp = self
-            .client
-            .get(url)
-            .timeout(timeout)
+        let mut request = self.client.get(url).timeout(timeout);
+        if let Some(token) = bearer {
+            request = request.bearer_auth(token);
+        }
+        let resp = request
             .send()
             .await
             .map_err(|e| StatsError::Unreachable(e.without_url().to_string()))?;
@@ -109,20 +136,27 @@ impl StatsEndpoint {
         }
         let status = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
+        let (code, reason) = failure(&body);
         Err(StatsError::Status {
             status,
-            reason: failure_reason(&body),
+            reason,
+            code,
         })
     }
 }
 
-/// Airhouse's failures are `{"available": false, "reason": "..."}`. Anything
-/// else is passed on cut short, so an HTML error page does not fill the screen.
-fn failure_reason(body: &str) -> String {
-    serde_json::from_str::<serde_json::Value>(body)
-        .ok()
-        .and_then(|v| v.get("reason")?.as_str().map(str::to_string))
-        .unwrap_or_else(|| body.chars().take(200).collect())
+/// Airhouse's failures are `{"available": false, "reason": "..."}`, and the v1
+/// API's are `{"error": {"code": "...", "message": "..."}}`. Anything else is
+/// passed on cut short, so an HTML error page does not fill the screen.
+fn failure(body: &str) -> (Option<String>, String) {
+    let json = serde_json::from_str::<serde_json::Value>(body).ok();
+    let text = |v: &serde_json::Value, key: &str| v.get(key)?.as_str().map(str::to_string);
+    let code = json.as_ref().and_then(|v| text(v.get("error")?, "code"));
+    let reason = json
+        .as_ref()
+        .and_then(|v| text(v, "reason").or_else(|| text(v.get("error")?, "message")))
+        .unwrap_or_else(|| body.chars().take(200).collect());
+    (code, reason)
 }
 
 #[cfg(test)]

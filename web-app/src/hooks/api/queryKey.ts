@@ -445,7 +445,14 @@ const airhouseKeys = {
   // The admin console's fleet read. Separate root from the member-facing keys
   // above because it is a different resource — every workspace, not mine.
   adminFleet: () => ["admin", "airhouse", "fleet"] as const,
-  adminStats: () => ["admin", "airhouse", "stats"] as const
+  adminStats: () => ["admin", "airhouse", "stats"] as const,
+  // The monitoring console's pages, one key each under one root so a refresh can
+  // reload whichever are on screen.
+  adminMonitorAll: () => ["admin", "airhouse", "monitor"] as const,
+  adminMonitor: (page: "overview" | "tenants" | "activity" | "pods" | "maintenance") =>
+    [...airhouseKeys.adminMonitorAll(), page] as const,
+  adminMonitorTenant: (tenantId: string) =>
+    [...airhouseKeys.adminMonitorAll(), "tenant", tenantId] as const
 };
 
 const oltpKeys = {

@@ -44,7 +44,8 @@ const MAX_OWNER_ROWS: u64 = 2000;
 /// Whether one upstream read answered.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Source {
-    /// `ok`, `unavailable` or `not_configured`.
+    /// `ok`, `unavailable`, `not_configured` or `unsupported` (this Airhouse
+    /// predates the monitoring API).
     pub state: &'static str,
     /// Why not, in the upstream's own words when it gave any.
     pub reason: Option<String>,
@@ -66,6 +67,12 @@ impl Source {
     pub(super) fn not_configured(reason: impl Into<String>) -> Self {
         Self {
             state: "not_configured",
+            reason: Some(reason.into()),
+        }
+    }
+    pub(super) fn unsupported(reason: impl Into<String>) -> Self {
+        Self {
+            state: "unsupported",
             reason: Some(reason.into()),
         }
     }
@@ -320,7 +327,7 @@ pub async fn stats(
 
 /// Every Airhouse tenant Oxy has a row for, keyed by its Airhouse-side id.
 /// Three queries joined in memory, as the fleet read does.
-async fn owners(db: &DatabaseConnection) -> Result<HashMap<String, Owner>, DbErr> {
+pub(super) async fn owners(db: &DatabaseConnection) -> Result<HashMap<String, Owner>, DbErr> {
     let tenants = AirhouseTenants::find()
         .limit(MAX_OWNER_ROWS)
         .all(db)

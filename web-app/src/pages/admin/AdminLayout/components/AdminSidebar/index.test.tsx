@@ -32,10 +32,15 @@ function Where() {
   return <output data-testid='where'>{location.pathname + location.search}</output>;
 }
 
-function renderAs(isOwner: boolean, capabilities: PlatformCapability[], open = true) {
+function renderAs(
+  isOwner: boolean,
+  capabilities: PlatformCapability[],
+  open = true,
+  at = "/admin/apps"
+) {
   user.value = { is_owner: isOwner, platform_capabilities: capabilities };
   render(
-    <MemoryRouter initialEntries={["/admin/apps"]}>
+    <MemoryRouter initialEntries={[at]}>
       <AdminSidebar open={open} onToggle={() => {}} />
       <Routes>
         <Route path='*' element={<Where />} />
@@ -144,6 +149,26 @@ describe("AdminSidebar's entries", () => {
     expect(screen.getByRole("link", { name: "Feature flags" }).getAttribute("aria-current")).toBe(
       "page"
     );
+  });
+});
+
+describe("AdminSidebar on the Airhouse monitoring pages", () => {
+  beforeEach(() => {
+    cleanup();
+    health.value = undefined;
+  });
+
+  it.each([
+    "/admin/airhouse/stats",
+    "/admin/airhouse/stats/tenants",
+    "/admin/airhouse/stats/tenants/oxy-ws-acme",
+    "/admin/airhouse/stats/activity?view=slow"
+  ])("keeps Airhouse stats current on %s, and not the warehouses list", (at) => {
+    renderAs(true, [], true, at);
+    const current = (name: string) =>
+      screen.getByRole("link", { name }).getAttribute("aria-current");
+    expect(current("Airhouse stats")).toBe("page");
+    expect(current("Airhouse warehouses")).toBeNull();
   });
 });
 

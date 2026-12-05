@@ -120,6 +120,15 @@ async fn airhouse_admin_routes_are_mounted_on_the_real_router() {
     for (method, path) in [
         ("GET", "/admin/airhouse".to_string()),
         ("GET", "/admin/airhouse/stats".to_string()),
+        ("GET", "/admin/airhouse/monitor".to_string()),
+        ("GET", "/admin/airhouse/monitor/tenants".to_string()),
+        (
+            "GET",
+            "/admin/airhouse/monitor/tenants/pokehouse".to_string(),
+        ),
+        ("GET", "/admin/airhouse/monitor/activity".to_string()),
+        ("GET", "/admin/airhouse/monitor/pods".to_string()),
+        ("GET", "/admin/airhouse/monitor/maintenance".to_string()),
         ("POST", format!("/admin/workspaces/{ws}/airhouse/provision")),
         ("POST", format!("/admin/workspaces/{ws}/airhouse/rotate-sa")),
     ] {

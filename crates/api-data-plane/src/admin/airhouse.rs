@@ -40,6 +40,12 @@ where
     Router::new()
         .route("/airhouse", get(list_fleet))
         .route("/airhouse/stats", get(stats))
+        .route("/airhouse/monitor", get(monitor_overview))
+        .route("/airhouse/monitor/tenants", get(monitor_tenants))
+        .route("/airhouse/monitor/tenants/{tenant_id}", get(monitor_tenant))
+        .route("/airhouse/monitor/activity", get(monitor_activity))
+        .route("/airhouse/monitor/pods", get(monitor_pods))
+        .route("/airhouse/monitor/maintenance", get(monitor_maintenance))
         .route(
             "/workspaces/{workspace_id}/airhouse/provision",
             post(provision),
@@ -98,6 +104,40 @@ pub async fn stats(
 ) -> Result<Json<inner::AirhouseStats>, StatusCode> {
     let org_scope = scope.org_vec();
     inner::stats(&user, org_scope.as_deref()).await
+}
+
+/// The monitor endpoints answer from Airhouse's `/api/v1`, filtered like
+/// [`stats`]: each takes the `AdminScope` the staff gate resolved, so a grant
+/// that could not be read is refused rather than read as unbounded.
+pub async fn monitor_overview(scope: AdminScope) -> Result<Json<inner::OverviewPage>, StatusCode> {
+    inner::monitor_overview(scope.org_vec().as_deref()).await
+}
+
+pub async fn monitor_tenants(scope: AdminScope) -> Result<Json<inner::TenantsPage>, StatusCode> {
+    inner::monitor_tenants(scope.org_vec().as_deref()).await
+}
+
+pub async fn monitor_tenant(
+    scope: AdminScope,
+    Path(tenant_id): Path<String>,
+) -> Result<Json<inner::TenantPage>, StatusCode> {
+    inner::monitor_tenant(&tenant_id, scope.org_vec().as_deref()).await
+}
+
+pub async fn monitor_activity(scope: AdminScope) -> Result<Json<inner::ActivityPage>, StatusCode> {
+    inner::monitor_activity(scope.org_vec().as_deref()).await
+}
+
+/// Pod counters belong to no tenant, so the scope filters nothing here. It is
+/// still taken, so an unreadable grant is refused on this route as on the others.
+pub async fn monitor_pods(_scope: AdminScope) -> Result<Json<inner::PodsPage>, StatusCode> {
+    inner::monitor_pods().await
+}
+
+pub async fn monitor_maintenance(
+    scope: AdminScope,
+) -> Result<Json<inner::MaintenancePage>, StatusCode> {
+    inner::monitor_maintenance(scope.org_vec().as_deref()).await
 }
 
 /// Audited, like every other staff mutation on this console.

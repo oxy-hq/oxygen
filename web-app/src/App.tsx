@@ -674,8 +674,9 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
             <Route path='admin/explorer' element={<AdminExplorer />} />
             <Route path='admin/audit' element={<AdminAudit />} />
             <Route path='admin/airhouse' element={<AdminAirhouse />} />
-            {/* ROUTES.ADMIN.AIRHOUSE_STATS */}
-            <Route path='admin/airhouse/stats' element={<AdminAirhouseStats />} />
+            {/* ROUTES.ADMIN.AIRHOUSE_STATS and the console pages under it, which the
+                page routes itself. */}
+            <Route path='admin/airhouse/stats/*' element={<AdminAirhouseStats />} />
             {/* ROUTES.ADMIN.EXPLORER */}
             <Route path='admin/app-admins' element={<AdminAppAdmins />} />
             {/* ROUTES.ADMIN.TOKENS — every credential staff can mint or revoke, one
