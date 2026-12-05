@@ -15,7 +15,8 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use super::{AdminUserRow, NO_ORG_FILTER, PlatformGrantRef, UserPartnerRef, sql_placeholders};
+use super::directory::sql_placeholders;
+use super::dto::{AdminUserRow, NO_ORG_FILTER, PlatformGrantRef, UserPartnerRef};
 
 /// `?filter=`: `no-org` keeps the active people who belong to no org (service accounts
 /// are in none by design, so they are left out). Absent or blank filters nothing; any

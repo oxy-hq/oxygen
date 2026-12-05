@@ -304,7 +304,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-tenancy ----
     (
-        "tenancy/api/src/admin/orgs.rs",
+        "tenancy/api/src/admin/orgs/create.rs",
         "backlog: sends the first owner's invitation email after the org is created. \
          The invitation row is committed; the send is best effort and should be a \
          durable delivery task",

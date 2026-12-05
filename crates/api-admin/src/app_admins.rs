@@ -45,18 +45,18 @@ use axum::routing::{delete, get};
 use entity::prelude::AppAdmins;
 use entity::{app_admin_scope_orgs, app_admins};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
-use oxy_authz::{PlatformRole, Scope, may_delegate};
+use oxy_authz::PlatformRole;
 use oxy_platform::db::establish_connection;
-use sea_orm::{
-    ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
-};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use oxy_surface_core::audit;
+
+use crate::app_admin_write::{GrantRequest, write_grant};
 use oxy_access::globals::invalidate_admin_cache;
 use oxy_access::staff::delegation;
 use oxy_access::staff::stored_grant::delegatable;
-use oxy_surface_core::audit;
 
 pub fn router() -> Router {
     Router::new()
@@ -209,6 +209,11 @@ fn requested_role(role: Option<&str>) -> Result<PlatformRole, StatusCode> {
     }
 }
 
+/// `POST /api/admin/app-admins` — grant (or re-grant) a platform role.
+///
+/// Thin transport: parse and validate the body, then [`write_grant`] — which holds the
+/// delegation bound, the locked read of the row being overwritten, the upsert and its
+/// in-transaction audit row (`app_admin_write`) — then serialize what was written.
 pub async fn create_app_admin(
     actor: oxy_surface_core::audit::RequestActor,
     Json(body): Json<CreateAppAdminBody>,
@@ -224,249 +229,22 @@ pub async fn create_app_admin(
     })?;
 
     let role = requested_role(body.role.as_deref())?;
-    let scope_all = body.scope_org_ids.is_none();
-    let scope_org_ids = body.scope_org_ids.unwrap_or_default();
-    let scope = if scope_all {
-        Scope::All
-    } else {
-        Scope::Orgs(scope_org_ids.clone())
+    let request = GrantRequest {
+        email,
+        role,
+        scope_org_ids: body.scope_org_ids,
     };
-
-    // ── The delegation bound, both halves ────────────────────────────────────────
-    //
-    // This endpoint is an upsert, so it is two operations wearing one name: it issues a
-    // grant, and — when the email already holds one — it destroys the grant that was
-    // there. Each needs its own authorization, against a different pair of values.
-    //
-    // Checking only the incoming values is the mistake worth naming: a Global Admin
-    // POSTing `{email: <a peer global_admin>, role: "app_operator"}` writes something
-    // admissible (app_operator is below them) on top of something that is not (a peer's
-    // global_admin row). One check, and demoting every peer is a single request.
-    let facts = delegation::actor_facts(&db, &actor).await?;
-    delegation::refuse(
-        may_delegate(&facts, role, &scope),
-        actor.email.as_deref().unwrap_or(""),
-    )?;
-
-    // **Upsert, not create-or-ignore.** This used to return the existing row untouched,
-    // which made a grant permanently unchangeable: with no PATCH on the router, there
-    // was no way to downgrade a Global Admin to App Operator or bound an unbounded
-    // grant — and the call answered 200 with the OLD role, so the caller was told a
-    // change landed that never did. Enforcement with no usable write path is the exact
-    // failure this whole model exists to correct; a half-present one is worse, because
-    // it lies.
-    //
-    // `ON CONFLICT (email) DO UPDATE` rather than read-then-branch: the check-then-write
-    // shape let two concurrent POSTs for a new email both see "absent", both insert, and
-    // one die on the unique index. Rare and owner-only, but the atomic form is no harder
-    // to read and has no such window.
-    //
-    // `granted_by` follows the most recent decision — the audit question an owner asks
-    // is "who set it to THIS", not "who first granted anything" — and `updated_at`
-    // records when, which `created_at` can no longer answer now that rows mutate.
-    //
-    // Both timestamps come from the SAME instant. Leaving `created_at` NotSet lets it
-    // fall to the column default `now()` — the DATABASE clock, evaluated when the
-    // statement runs — while `updated_at` carries the app clock, read before the
-    // statement was even sent. The two never match, so "never changed" (rendered as an
-    // em-dash) became unreachable for every console-issued grant, and a brand-new one
-    // typically showed Changed *earlier* than Added.
-    //
-    // The other two write paths hid it: the migration backfills the two equal, and the
-    // env bootstrap leaves both NotSet so they share one transaction timestamp. Only
-    // this path — the one the column was added for — got it wrong, which is why
-    // verifying the migration against a real database said nothing about it.
-    let txn = db.begin().await.map_err(|e| {
-        tracing::error!("create_app_admin begin failed: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    // What is there now — the row this upsert would destroy, read INSIDE the transaction
-    // and locked (`SELECT … FOR UPDATE`), so the authorization decision below and the
-    // write that acts on it see the same row.
-    //
-    // Read on `&db` before the transaction opened, this was a decision made against a
-    // snapshot the write did not hold: a concurrent promotion between the two turned an
-    // authorized overwrite of an `app_operator` row into an unauthorized overwrite of a
-    // `global_admin` one. Narrow — it requires racing another grant write on the same
-    // address — but it is the whole check, so a narrow window is still the wrong shape.
-    //
-    // What this does NOT close, stated rather than implied: an email with no row yet has
-    // nothing to lock, so two concurrent creates still resolve by `ON CONFLICT` with only
-    // the first one's authorization considered. And the actor's own standing comes from
-    // the TTL-cached `platform_grant_checked`, so a demotion elsewhere lags by up to that
-    // TTL — a wider window than this one, shared with every capability decision in the
-    // console, and not this endpoint's to fix.
-    let existing = AppAdmins::find()
-        .filter(app_admins::Column::Email.eq(email.clone()))
-        .lock_exclusive()
-        .one(&txn)
-        .await
-        .map_err(|e| {
-            tracing::error!("create_app_admin existing-grant read failed: {e}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-    // Bound outside the `if let` because the audit row below needs it too: recording a
-    // `before` of `{role, scope_all}` alone makes a re-scope illegible — Orgs([acme]) →
-    // Orgs([globex]) writes an identical before/after shape, and re-scoping is the most
-    // likely edit this console sees.
-    let mut prev_scope_orgs: Vec<Uuid> = Vec::new();
-    if let Some(prev) = &existing {
-        if !prev.scope_all {
-            prev_scope_orgs = app_admin_scope_orgs::Entity::find()
-                .filter(app_admin_scope_orgs::Column::AppAdminId.eq(prev.id))
-                .all(&txn)
-                .await
-                .map_err(|e| {
-                    tracing::error!("create_app_admin existing-scope read failed: {e}");
-                    StatusCode::INTERNAL_SERVER_ERROR
-                })?
-                .into_iter()
-                .map(|r| r.org_id)
-                .collect();
-        }
-        delegation::refuse(
-            delegatable(&facts, &prev.role, prev.scope_all, &prev_scope_orgs),
-            actor.email.as_deref().unwrap_or(""),
-        )?;
-    }
-
-    let now = chrono::Utc::now().fixed_offset();
-    app_admins::Entity::insert(app_admins::ActiveModel {
-        id: ActiveValue::Set(Uuid::new_v4()),
-        email: ActiveValue::Set(email.clone()),
-        granted_by: ActiveValue::Set(Some(actor.id)),
-        created_at: ActiveValue::Set(now),
-        role: ActiveValue::Set(role.as_str().to_string()),
-        scope_all: ActiveValue::Set(scope_all),
-        updated_at: ActiveValue::Set(now),
-    })
-    .on_conflict(
-        sea_orm::sea_query::OnConflict::column(app_admins::Column::Email)
-            .update_columns([
-                app_admins::Column::Role,
-                app_admins::Column::ScopeAll,
-                app_admins::Column::GrantedBy,
-                app_admins::Column::UpdatedAt,
-            ])
-            .to_owned(),
-    )
-    .exec(&txn)
-    .await
-    .map_err(|e| {
-        tracing::error!("create_app_admin upsert failed: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    // Re-read rather than trust the insert's returned id: on the conflict path the row
-    // keeps its ORIGINAL id, and the scope rows below are keyed by it.
-    let model = AppAdmins::find()
-        .filter(app_admins::Column::Email.eq(email.clone()))
-        .one(&txn)
-        .await
-        .map_err(|e| {
-            tracing::error!("create_app_admin read-back failed: {e}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?
-        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
-    let admin_id = model.id;
-
-    // Scope is REPLACED, never merged: the request states the whole reach, so stale rows
-    // from a previous bounding must go or a re-scoped grant keeps orgs the owner just
-    // removed. Delete-then-insert in that order — the window between them reaches
-    // fewer orgs, never more.
-    app_admin_scope_orgs::Entity::delete_many()
-        .filter(app_admin_scope_orgs::Column::AppAdminId.eq(admin_id))
-        .exec(&txn)
-        .await
-        .map_err(|e| {
-            tracing::error!("create_app_admin scope clear failed: {e}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-
-    // Scope rows go in AFTER the grant row (FK) and only when bounded.
-    //
-    // This used to run outside a transaction, arguing that the partial state (bounded
-    // grant, no scope rows) reaches NOTHING and is therefore the safe one. True, but it
-    // stopped being the whole story once the audit row below joined the write: "the
-    // grant changed and nothing recorded it" is not a safe partial state, and this is
-    // now a write more than one person can make. All-or-nothing is both safe AND
-    // leaves no half-state to explain.
-    if !scope_all && !scope_org_ids.is_empty() {
-        let rows: Vec<_> = scope_org_ids
-            .iter()
-            .map(|org_id| app_admin_scope_orgs::ActiveModel {
-                id: ActiveValue::Set(Uuid::new_v4()),
-                app_admin_id: ActiveValue::Set(admin_id),
-                org_id: ActiveValue::Set(*org_id),
-                created_at: ActiveValue::NotSet,
-                created_by: ActiveValue::Set(Some(actor.id)),
-            })
-            .collect();
-        app_admin_scope_orgs::Entity::insert_many(rows)
-            .exec(&txn)
-            .await
-            .map_err(|e| {
-                tracing::error!("create_app_admin scope insert failed: {e}");
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?;
-    }
-
-    // In the SAME transaction as the grant. A platform grant is the most consequential
-    // write on this console — it is the authority to reach other tenants — and until
-    // now it recorded nothing at all. That was survivable while only the Global Owner
-    // could make it; with Global Admins delegating, "who made this person staff" needs
-    // an answer that is not "check the logs".
-    //
-    // `before`/`after` carry the full (role, scope) pair on both sides, so a re-scope
-    // is legible as a change and not merely as "touched".
-    audit::record_in_txn(
-        &txn,
-        audit::AuditEntry::for_request(
-            &actor,
-            if existing.is_some() {
-                "platform.grant.updated"
-            } else {
-                "platform.grant.created"
-            },
-        )
-        .target("platform_grant", admin_id.to_string(), email.clone())
-        .change(
-            match &existing {
-                Some(prev) => serde_json::json!({
-                    "role": prev.role,
-                    "scope_all": prev.scope_all,
-                    "scope_org_ids": prev_scope_orgs,
-                }),
-                None => serde_json::Value::Null,
-            },
-            serde_json::json!({
-                "role": role.as_str(),
-                "scope_all": scope_all,
-                "scope_org_ids": scope_org_ids,
-            }),
-        ),
-    )
-    .await
-    .map_err(|e| {
-        tracing::error!("create_app_admin audit write failed: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    txn.commit().await.map_err(|e| {
-        tracing::error!("create_app_admin commit failed: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    let written = write_grant(&db, &actor, request).await?;
 
     // AFTER commit: invalidating earlier lets a concurrent read repopulate the cache
     // from the pre-commit snapshot and pin the stale grant for a full TTL.
     invalidate_admin_cache();
-    let mut response: AppAdminResponse = model.into();
+    let mut response: AppAdminResponse = written.model.into();
     // The response must describe what was just WRITTEN — `From<Model>` defaults
     // `scope_org_ids` to empty, which would render an unbounded-looking reach for a
     // grant that is in fact bounded. No branch on `scope_all` needed: it is exactly
     // `body.scope_org_ids.is_none()`, so this vector is already empty when it's true.
-    response.scope_org_ids = scope_org_ids;
+    response.scope_org_ids = written.scope_org_ids;
     // The write just cleared the bound, so this row is writable by definition. Leaving
     // the fail-closed default here would ship a payload contradicting the list the
     // mutation is about to invalidate.

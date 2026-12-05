@@ -43,6 +43,7 @@
 // `crates/server/src/recursion_limit_guard.rs`).
 #![recursion_limit = "256"]
 
+mod app_admin_write;
 pub mod app_admins;
 pub mod assume;
 pub mod audit;

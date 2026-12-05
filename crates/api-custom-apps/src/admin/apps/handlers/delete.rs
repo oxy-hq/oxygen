@@ -1,0 +1,61 @@
+//! `DELETE /admin/apps/{id}`: deletion, once scope is checked.
+
+use axum::extract::Path;
+use axum::http::StatusCode;
+use entity::prelude::Apps;
+use oxy_access::staff::admin_scope::AdminScope;
+use oxy_platform::db::establish_connection;
+use sea_orm::EntityTrait;
+use uuid::Uuid;
+
+use crate::admin::apps::dto::*;
+use crate::admin::apps::ops::*;
+
+// `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
+// client's app through these.
+// `pub`, beside `publish_one`: whoever calls it says who records the audit row.
+use crate::custom_apps_promote::audit::deleted_entry;
+
+pub async fn delete_app(
+    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    scope: AdminScope,
+    actor: oxy_surface_core::audit::RequestActor,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiErr> {
+    let db = establish_connection().await.map_err(internal)?;
+    // Resolve the app's org BEFORE deleting it, so a bounded grant can't delete an app
+    // it cannot see. `delete_one` 404s on a missing id, which is the same answer an
+    // out-of-scope id gets.
+    let row = Apps::find_by_id(id)
+        .one(&db)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "App not found."))?;
+    scope.require(row.org_id).map_err(|s| {
+        // Status-aware so a 500 doesn't read as "App not found." The 404 IS the
+        // intended scope-hiding answer for out-of-scope.
+        let msg = if s == StatusCode::NOT_FOUND {
+            "App not found."
+        } else {
+            "Could not verify access to this app."
+        };
+        api_err(s, msg)
+    })?;
+    delete_app_unscoped(id, &actor).await
+}
+
+/// Deletion, once [`delete_app`] has checked scope. Private for the same reason
+/// as [`create_app_unscoped`].
+async fn delete_app_unscoped(
+    id: Uuid,
+    actor: &oxy_surface_core::audit::RequestActor,
+) -> Result<StatusCode, ApiErr> {
+    let db = establish_connection().await.map_err(internal)?;
+    // Surface the AppOpError's message (not just its status) so the OLTP-store
+    // refusal reaches the operator with its "deprovision first" instruction.
+    let deleted = delete_one(&db, id)
+        .await
+        .map_err(|e| api_err(e.status, e.message))?;
+    oxy_surface_core::audit::record_best_effort(&db, deleted_entry(actor, &deleted)).await;
+    Ok(StatusCode::NO_CONTENT)
+}

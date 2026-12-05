@@ -98,6 +98,13 @@ const ALLOWED: &[(&str, &str)] = &[
          invalidation) and renames only the display `name`, never the slug",
     ),
     (
+        // Was part of `tenancy/api/src/admin/orgs.rs`, which also renamed orgs
+        // and so called the invalidator, until the admin handler split.
+        "tenancy/api/src/admin/orgs/provision.rs",
+        "creates an org with its owner membership or invitation — a miss is \
+         never cached, and it never updates a slug nor deletes a row",
+    ),
+    (
         // Was `airhouse/src/local_seed.rs` until crate-depth B2, then
         // `server/src/commands/local_seed.rs` until domain G-root-a. Not under
         // `commands/src/dev/seed/` (SEED_PREFIXES): `serve` runs it on boot.

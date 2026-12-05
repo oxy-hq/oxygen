@@ -234,7 +234,7 @@ fn every_app_route_tree_wears_the_stack_that_carries_the_scope_guard() {
 /// cross-tenant delete with no discovery step.
 #[test]
 fn every_batch_endpoint_fences_its_ids_by_scope() {
-    let src = read("crates/api-custom-apps/src/admin/apps/handlers.rs");
+    let src = read("crates/api-custom-apps/src/admin/apps/handlers/batch.rs");
 
     let mut checked = 0;
     for chunk in src.split("pub async fn ").skip(1) {
@@ -279,12 +279,14 @@ fn every_batch_endpoint_fences_its_ids_by_scope() {
 /// `app_scope_guard`'s module docs and in `internal-docs/roles-and-authorization.md`.
 #[test]
 fn the_documented_scope_exceptions_keep_their_checks() {
-    let handlers = read("crates/api-custom-apps/src/admin/apps/handlers.rs");
+    // Registration is `handlers/create.rs`, the listing `handlers/read.rs`.
+    let create = read("crates/api-custom-apps/src/admin/apps/handlers/create.rs");
+    let listing = read("crates/api-custom-apps/src/admin/apps/handlers/read.rs");
     let oxy_access = read("crates/api-custom-apps/src/admin/oxy_access.rs");
 
     // #1 — registration takes its org from the body.
     assert!(
-        squash(&handlers).contains("scope.require(req.org_id)"),
+        squash(&create).contains("scope.require(req.org_id)"),
         "`create_app` no longer checks the body's `org_id` against the caller's scope. \
          A bounded grant could register an app in an org it cannot reach, then reach it \
          legitimately ever after — scope would be bypassable by creating your way in."
@@ -292,7 +294,7 @@ fn the_documented_scope_exceptions_keep_their_checks() {
 
     // #3 — the two listing routes have no single app to key on.
     assert!(
-        handlers.contains("fn list_apps_scoped") && handlers.contains("apps::Column::OrgId.is_in"),
+        listing.contains("fn list_apps_scoped") && listing.contains("apps::Column::OrgId.is_in"),
         "the apps registry no longer filters rows by scope; a bounded grant would see \
          every tenant's apps."
     );
@@ -317,7 +319,7 @@ fn the_documented_scope_exceptions_keep_their_checks() {
 /// failure is silent.
 #[test]
 fn scope_write_paths_use_the_fallible_helper() {
-    let src = read("crates/api-custom-apps/src/admin/apps/handlers.rs");
+    let src = read("crates/api-custom-apps/src/admin/apps/handlers/batch.rs");
 
     // `deny_out_of_scope` moved to the shared `admin::scope` module when the org and
     // workspace handlers needed it too — a third copy would have been the wrong answer.
@@ -410,6 +412,12 @@ fn scope_fence(body: &str) -> Option<usize> {
 const DELEGATES: &[&str] = &[
     "crates/tenancy/api/src/org_logo.rs",
     "crates/tenancy/api/src/admin/workspace_transfer.rs",
+    // The org section's handlers, beside its router in `admin/orgs.rs`.
+    "crates/tenancy/api/src/admin/orgs/detail.rs",
+    "crates/tenancy/api/src/admin/orgs/manage.rs",
+    // The user directory's membership writes, beside its router in
+    // `admin/users_admin.rs`: `/users/{user_id}/org-memberships/{org_id}`.
+    "crates/identity/api/src/admin/users_admin/memberships.rs",
 ];
 
 /// Every org-scoped route on the admin surface must resolve to a fenced handler.
@@ -633,19 +641,18 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
     // (file, handler, whether the fence must precede a transaction)
     let sites: &[(&str, &[&str])] = &[
         (
-            "crates/identity/api/src/admin/users_admin.rs",
+            "crates/identity/api/src/admin/users_admin/memberships.rs",
             &["add_to_org", "update_role", "remove_from_org"],
         ),
         (
             // The most destructive verbs on the console. `delete_org` had no lookup at
             // all — it went straight to `delete_by_id`.
-            "crates/tenancy/api/src/admin/orgs.rs",
-            &[
-                "delete_org",
-                "rename_org",
-                "transfer_ownership",
-                "get_org_detail",
-            ],
+            "crates/tenancy/api/src/admin/orgs/manage.rs",
+            &["delete_org", "rename_org", "transfer_ownership"],
+        ),
+        (
+            "crates/tenancy/api/src/admin/orgs/detail.rs",
+            &["get_org_detail"],
         ),
         (
             "crates/tenancy/api/src/admin/workspaces.rs",
@@ -1041,17 +1048,52 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
     // Per function, not file-wide: `app_admins.rs` has three handlers and a file-wide
     // needle is satisfied by any one of them. That is the defect this suite has now
     // found four times.
-    for name in ["create_app_admin", "delete_app_admin"] {
-        assert!(
-            body_of(name).contains("delegatable("),
-            "`{name}` writes the grant table without asking the delegation bound — a \
-             Global Admin can re-role or revoke a peer, or widen their own grant"
-        );
-        assert!(
-            body_of(name).contains("delegation::refuse"),
-            "`{name}` computes a verdict but never refuses on it"
-        );
-    }
+    //
+    // The create path lives in `app_admin_write.rs`, which holds only that path: the
+    // handler parses, `write_grant` authorizes the incoming pair, and
+    // `lock_and_authorize_existing` authorizes the row being overwritten. Each is read
+    // as its own function.
+    let write = read("crates/api-admin/src/app_admin_write.rs");
+    let write_fn = |name: &str| -> String {
+        write
+            .split(&format!("fn {name}("))
+            .nth(1)
+            .unwrap_or_else(|| panic!("`{name}` not found in app_admin_write"))
+            .split("\n}\n")
+            .next()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let write_grant = write_fn("write_grant");
+    let overwritten = write_fn("lock_and_authorize_existing");
+    assert!(
+        body_of("create_app_admin").contains("write_grant("),
+        "`create_app_admin` no longer routes through `write_grant`, which holds the \
+         delegation bound"
+    );
+    assert!(
+        overwritten.contains("delegatable("),
+        "`lock_and_authorize_existing` overwrites the grant table without asking the \
+         delegation bound — a Global Admin can re-role a peer"
+    );
+    assert!(
+        overwritten.contains("delegation::refuse"),
+        "`lock_and_authorize_existing` computes a verdict but never refuses on it"
+    );
+    assert!(
+        write_grant.contains("may_delegate(") && write_grant.contains("delegation::refuse"),
+        "`write_grant` writes the incoming (role, scope) without asking the delegation \
+         bound, or computes a verdict and never refuses on it"
+    );
+    assert!(
+        body_of("delete_app_admin").contains("delegatable("),
+        "`delete_app_admin` writes the grant table without asking the delegation bound — a \
+         Global Admin can revoke a peer"
+    );
+    assert!(
+        body_of("delete_app_admin").contains("delegation::refuse"),
+        "`delete_app_admin` computes a verdict but never refuses on it"
+    );
     // `delegatable` is a spelling; this is the assertion that it still routes to the
     // model rather than having grown a local opinion about who out-ranks whom. It lives
     // beside the stored grant shape in `oxy-access` since the admin split's PR 3.
@@ -1068,10 +1110,11 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
     // The upsert authorizes TWO pairs: the values being written, and the grant being
     // overwritten. Checking only the first lets a Global Admin demote a peer by POSTing
     // an admissible role over their row. Two call sites is the observable difference.
-    let create = body_of("create_app_admin");
     assert!(
-        create.matches("delegation::refuse").count() >= 2,
-        "`create_app_admin` refuses only once — an upsert that replaces an existing \
+        write_grant.matches("delegation::refuse").count()
+            + overwritten.matches("delegation::refuse").count()
+            >= 2,
+        "the create path refuses only once — an upsert that replaces an existing \
          grant must authorize the row it destroys as well as the one it writes"
     );
 
@@ -1088,13 +1131,16 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
 
     // Both writes are audited, in-transaction. A grant is the authority to reach other
     // tenants; "who made this person staff" must not answer "check the logs".
-    for name in ["create_app_admin", "delete_app_admin"] {
-        assert!(
-            body_of(name).contains("audit::record_in_txn"),
-            "`{name}` does not record an in-transaction audit row — a best-effort or \
-             absent one means the grant can change with nothing recording it"
-        );
-    }
+    assert!(
+        write_fn("record_change").contains("audit::record_in_txn"),
+        "the create path does not record an in-transaction audit row — a best-effort or \
+         absent one means the grant can change with nothing recording it"
+    );
+    assert!(
+        body_of("delete_app_admin").contains("audit::record_in_txn"),
+        "`delete_app_admin` does not record an in-transaction audit row — a best-effort or \
+         absent one means the grant can change with nothing recording it"
+    );
 }
 
 /// An unnameable stored role denies everyone EXCEPT the Global Owner.
@@ -1141,9 +1187,20 @@ fn an_unexpandable_stored_role_denies_everyone_but_the_owner() {
 
     // One decision function, used by every caller. Two copies is how the list came to
     // disagree with the writes about whether a row was writable.
-    for caller in ["create_app_admin", "delete_app_admin", "list_app_admins"] {
+    //
+    // The create path's decision sits in `app_admin_write.rs`.
+    let write = read("crates/api-admin/src/app_admin_write.rs");
+    for (caller, src, sig) in [
+        (
+            "lock_and_authorize_existing",
+            &write,
+            "async fn lock_and_authorize_existing(",
+        ),
+        ("delete_app_admin", &src, "pub async fn delete_app_admin("),
+        ("list_app_admins", &src, "pub async fn list_app_admins("),
+    ] {
         let f = src
-            .split(&format!("pub async fn {caller}("))
+            .split(sig)
             .nth(1)
             .unwrap_or_else(|| panic!("`{caller}` not found"))
             .split("\n}\n")
@@ -1176,14 +1233,39 @@ fn both_grant_writes_lock_their_target_and_hold_one_connection() {
             .unwrap_or_default()
     };
 
-    for name in ["create_app_admin", "delete_app_admin"] {
-        let body = body_of(name);
+    // The create path: `write_grant` opens the transaction and only then calls the
+    // function that takes the row lock, so both are read as functions of the module.
+    let write = read("crates/api-admin/src/app_admin_write.rs");
+    let write_fn = |sig: &str| -> String {
+        write
+            .split(sig)
+            .nth(1)
+            .unwrap_or_else(|| panic!("`{sig}` not found in app_admin_write"))
+            .split("\n}\n")
+            .next()
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert!(
+        write_fn("async fn lock_and_authorize_existing(").contains("lock_exclusive()"),
+        "`lock_and_authorize_existing` reads the target grant without a row lock"
+    );
+    let create_body = write_fn("pub async fn write_grant(");
+    let lock_call = create_body
+        .find("lock_and_authorize_existing(")
+        .expect("`write_grant` no longer takes the row lock through `lock_and_authorize_existing`");
+
+    for (name, body, lock) in [
+        ("create_app_admin", create_body.as_str(), Some(lock_call)),
+        ("delete_app_admin", body_of("delete_app_admin"), None),
+    ] {
         let begin = body
             .find("db.begin()")
             .unwrap_or_else(|| panic!("`{name}` no longer opens a transaction"));
-        let lock = body
-            .find("lock_exclusive()")
-            .unwrap_or_else(|| panic!("`{name}` reads the target grant without a row lock"));
+        let lock = lock.unwrap_or_else(|| {
+            body.find("lock_exclusive()")
+                .unwrap_or_else(|| panic!("`{name}` reads the target grant without a row lock"))
+        });
         assert!(
             begin < lock,
             "`{name}` locks before opening its transaction, so the lock is not held for \
@@ -1232,18 +1314,27 @@ fn the_grant_audit_records_scope_on_both_sides() {
             .unwrap_or_default()
     };
 
-    let create = body_of("create_app_admin");
-    let change = create
-        .split(".change(")
+    // The create path's audit entry is `record_change` in `app_admin_write.rs`: its
+    // `before` and `after` payloads are built in that function and handed to `.change(`.
+    let write = read("crates/api-admin/src/app_admin_write.rs");
+    let create = write
+        .split("async fn record_change(")
         .nth(1)
-        .expect("`create_app_admin` no longer records a before/after");
+        .expect("`record_change` not found in app_admin_write")
+        .split("\n}\n")
+        .next()
+        .unwrap_or_default();
+    assert!(
+        create.contains(".change("),
+        "the create path no longer records a before/after"
+    );
     // The quoted JSON key, not the bare identifier: the identifier also names the local
     // bindings and the response field further down the function, which is how this
     // counted five and proved nothing.
     assert_eq!(
-        change.matches("\"scope_org_ids\":").count(),
+        create.matches("\"scope_org_ids\":").count(),
         2,
-        "`create_app_admin`'s audit entry must carry `scope_org_ids` on BOTH sides; a \
+        "the create path's audit entry must carry `scope_org_ids` on BOTH sides; a \
          re-scope is invisible with it on only one"
     );
 
