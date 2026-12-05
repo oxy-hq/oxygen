@@ -38,8 +38,8 @@ Camera fleet domain crate. Owns:
   the org's secret store (UniFi API key, Slack bot token)
   `ports::org_secrets` (adapter `oxy_api_cameras::org_secrets`).
   Services take the port as a required argument; the routes get it from a
-  layer, the loops from `spawn`. Nothing is left in the `[domain_edges]`
-  backlog in `scripts/ci/crate-layers.toml` for this crate.
+  layer, the loops from `spawn`. The crate names no infrastructure crate: a
+  domain core and infrastructure are both T1, so the tier check refuses it.
 - **Device secrets are sealed through the kernel port**
   (`entity::platform_db::PlatformDb`, installed by `oxy-server` at boot), not
   `oxy-platform`: see `src/secrets.rs`. Nothing installed fails closed, so a

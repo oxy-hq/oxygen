@@ -19,15 +19,22 @@
 # ---------------------------------------------------------------------------
 # Tiers and depth: the whole workspace, not only agentic.
 #
-# Every workspace crate sits in one of five tiers, and a dependency may only
-# point to a LOWER tier. With no sideways edges, the longest chain from
-# oxy-server to a leaf is at most 4 edges, through the agentic stack too
+# Every workspace crate sits in one of four tiers, and a dependency may only
+# point to a LOWER tier: T0 kernel, T1 domains and infrastructure side by side,
+# T2 adapters, T3 oxy-server. There were five until the domain flip
+# (2026-12-05), which merged infrastructure (T1) and the domain cores (T2), so a
+# tier number in a comment dated before it means the old map (T2 domains, T3
+# adapters, T4 the binary). With no sideways edges, the longest chain from
+# oxy-server to a leaf is at most 3 edges, through the agentic stack too
 # (`[depth]` below). The rule and the reasons are in
 # internal-docs/crate-tiers.md (the plan) and backend-architecture.md ("Crate
 # tiers and depth").
 #
-# The graph meets it since depth G6 (2026-12-01): depth 4, non-agentic 4, no
-# sideways or upward dependency left. Three things keep it there: `[depth] max`
+# The graph meets 3 since the domain flip (2026-12-05), down from 4 (depth G6,
+# 2026-12-01): depth 3, non-agentic 3, no sideways or upward dependency left.
+# What allowed 3 was the domain-edge backlog emptying (no domain depends on
+# infrastructure, so the two tiers could merge) and the last of the `# V3`
+# kernel -> kernel edges going flat. Three things keep it there: `[depth] max`
 # fails when the longest chain gets longer (a shorter one prints a notice to
 # lower it), `[depth] non_agentic_max` does the same for the chains with no
 # agentic crate in them, and `[tier_edges] allowed`, now empty, would name any
@@ -38,18 +45,19 @@
 [depth]
 # Longest chain of internal normal + build dependencies, counted in edges.
 # Dev-dependencies are exempt, as for the rules below.
-max = 4
-# Where the ratchet ends: 4 for every chain, reached in depth G6. The agentic
-# chains got there in agentic-4 C1 (agentic-pipeline became the T3 composition,
-# under oxy-server alone); the rest in wave G, when `oxy` became the T2 config
-# adapter over the `oxy-config` ports.
-target = 4
+max = 3
+# Where the ratchet ends: 3 for every chain, reached in the domain flip
+# (2026-12-05). It was 4 from depth G6, where the agentic chains got in agentic-4
+# C1 (agentic-pipeline became the T3 composition, under oxy-server alone) and the
+# rest in wave G, when `oxy` became the T2 config adapter over the `oxy-config`
+# ports.
+target = 3
 # The same ratchet over the chains that contain NO agentic crate: the graph with
 # every crate in `agentic` below removed. A chain with any agentic crate in it
 # is held to `max` only; a non-agentic crate below one still counts here from
 # itself down.
-non_agentic_max = 4
-non_agentic_target = 4
+non_agentic_max = 3
+non_agentic_target = 3
 # Pinned, and checked: it must equal the crates whose manifest is under
 # crates/agentic/. Moving a crate in or out changes which cap its chains fall
 # under, so it is a reviewed change to this list, never a silent relabelling.
@@ -78,9 +86,9 @@ exclude = ["workspace-hack"]
 # agentic-semantic (the semantic model and its query compile), and
 # contracts-authz (the authorization driver port). Every domain names them, so
 # at T1 each use was a domain -> infra line; here they are vocabulary the
-# domains share. One still names a kernel crate, which T0 forbids: that
-# edge is `[tier_edges]`' `# V3` backlog until the V3 folds flatten
-# it (DOMAIN-DESIGN §17). oxy-semantic names none since V3-a moved its
+# domains share. Each named a kernel crate, which T0 forbids, so those edges
+# were `[tier_edges]`' `# V3` backlog until the V3 folds flattened them
+# (DOMAIN-DESIGN §17); none is left. oxy-semantic names none since V3-a moved its
 # metric tree module into oxy-airlayer-compat, and agentic-semantic is gone:
 # V3-b folded it into oxy-airlayer-compat as its `query` module (2026-12-03).
 # contracts-authz is gone too: V3-f folded it into oxy-authz as its `port`
@@ -96,39 +104,37 @@ t0 = [
   # `oxy-shared`, so a domain states them without the Airhouse client.
   "oxy-sql-rules",
 ]
-# T1 infrastructure: technology clients and the adapters' shared plumbing. A
-# domain's driver ports (contracts-*) and oxy-config, whose ports `oxy`
-# implements, moved to T0 in domain T0.
-# oxy-app-core left for T2 in depth D5, and oxy-host-dispatch (the host
-# cluster it held) took its place here, over the kernel only.
+# T1 domains and infrastructure, side by side (the domain flip, 2026-12-05;
+# DOMAIN-DESIGN §22.2). Before it, infrastructure was T1 and the domain cores T2,
+# and a domain -> infra dependency was legal debt, named in a `[domain_edges]`
+# backlog that only shrank. At the flip that backlog was empty, the two tiers
+# merged, and the same dependency is now a same-tier edge the tier check
+# refuses: a domain that needs infrastructure owns a port, and a T2 adapter
+# implements it. Which T1 crate is a domain and which is infrastructure is
+# `[layers]` `domain_cores` and `infrastructure` below; the self-test holds
+# their union equal to this list.
 t1 = [
+  # Infrastructure: technology clients and the adapters' shared plumbing.
+  # oxy-host-dispatch took the host cluster out of oxy-app-core in depth D5.
+  # oxy-exec-types (domain S7, user decision G, 2026-12-02) is the run-output
+  # vocabulary the eval, Slack and thread surfaces share, down from `oxy`, over
+  # the kernel only.
   "agentic-connector", "agentic-llm", "agentic-runtime",
   "airhouse", "migration", "omni",
   "oxy-auth", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi",
-  # oxy-workspace-request sits here since domain S3 (user decision B,
-  # 2026-12-02): the shared axum extractors over what the workspace middleware
-  # leaves on a request. It names the kernel only, and the middleware writes
-  # kernel values it reads. oxy-workspace-runtime (T3) names it for the SQL
-  # wire types (`SQLParams`, `SqlExecuteError`, ...) since B17, a legal T3 -> T1
-  # edge; the middleware itself still reads only kernel values.
+  # oxy-workspace-request (domain S3, user decision B, 2026-12-02): the shared
+  # axum extractors over what the workspace middleware leaves on a request. It
+  # names the kernel only.
   "oxy-workspace-request",
-  # oxy-exec-types sits here since domain S7 (user decision G, 2026-12-02): the
-  # run-output vocabulary (run events and outputs, chat content blocks, the
-  # renderer) the eval, Slack and thread surfaces share, down from `oxy`. It
-  # names the kernel only (oxy-config's model types, oxy-shared), and nothing
-  # in `oxy` names it, so `oxy` can leave for T3 without taking it along.
-]
-# T2 domains: never depend on another domain; a domain calls another through
-# its driver port (contracts-*, T0 since domain T0) or a queued task (no event bus). A domain's
-# own driven ports live in its `ports` module.
-# oxy-feature-flags sits here since domain K7 (2026-12-01): it is the flag
-# store's adapter behind the kernel's `FeatureFlags` port
-# (`oxy_shared::feature_flags`), so a domain reads flags through the port and
-# only oxy-server (which wires it) and a surface name the crate.
-t2 = [
+  # Domain cores, one per domain. A domain depends on neither another domain
+  # nor infrastructure (both same-tier): it calls another domain through that
+  # domain's driver port (T0) or a queued task (no event bus), and owns its
+  # driven ports in its `ports` module. oxy-feature-flags (domain K7) is the
+  # flag store's adapter behind the kernel's `FeatureFlags` port, so a domain
+  # reads flags through the port.
   "agentic-airway", "agentic-analytics", "agentic-automation",
   "oxy-app-core", "oxy-cameras",
   "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
@@ -137,14 +143,15 @@ t2 = [
   "oxy-workspace-health",
   "oxy-world-model",
 ]
-# T3 adapters: a domain's driving adapters (the oxy-api-* HTTP crates) and its
-# driven adapters (its adapters/ crate, implementing the core's ports).
+# T2 adapters: a domain's driving adapters (the oxy-api-* HTTP crates) and its
+# driven adapters (its adapters/ crate, implementing the core's ports). T3 until
+# the domain flip (2026-12-05).
 # agentic-pipeline sits here since depth agentic-4 C1: it is the agentic
 # composition (executor dispatch, recovery, ticks, the event registry, the
 # driver ports' one implementation), and only oxy-server depends on it. Its
 # callers name the driver ports in agentic-runtime (T1) instead (domain R5:
 # agentic-ports dissolved).
-t3 = [
+t2 = [
   # oxy-airform (Airform, dbt-style modeling) sits here since depth G2e, and
   # nothing depends on it. Kept, not deleted (user, 2026-11-30). Since domain
   # S7-4 it reads the workspace through the `oxy-config` ports
@@ -172,15 +179,15 @@ t3 = [
   # config adapter, the loader behind the `oxy-config` ports, and no domain.
   # S7-3 moved every surface onto the ports (the workspace-manager extractors
   # are oxy-workspace-request's), so only oxy-server names it, and the move
-  # deleted its last three `# S7` `[domain_edges]` lines. At T3 the tiers no
-  # longer refuse it a T2 domain core; rule `config-adapter-names-no-domain`
-  # does.
+  # deleted its last three `# S7` `[domain_edges]` lines. As an adapter the
+  # tiers no longer refuse it a domain core (T1); rule
+  # `config-adapter-names-no-domain` does.
   "oxy",
   "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
   "oxy-api-admin", "oxy-api-airway", "oxy-api-automations", "oxy-commands",
   # oxy-api-custom-apps-agent sits here since domain CA3 (2026-12-02): the
   # first piece cut out of oxy-api-custom-apps (the data plane, the agent ask,
-  # the automation run). A sibling surface, so it names no tier-3 crate: the
+  # the automation run). A sibling surface, so it names no other adapter: the
   # `app.staging.held` writer it needs from oxy-api-custom-apps arrives as the
   # `oxy_custom_apps::staging_held::HeldLog` port, which oxy-server wires.
   # oxy-api-custom-apps-build-checks too (domain CA3, the second cut: the
@@ -197,15 +204,16 @@ t3 = [
   "oxy-api-semantic", "oxy-api-slack", "oxy-api-tenancy", "oxy-api-threads",
   "oxy-api-workspace-config", "oxy-api-workspace-health", "oxy-api-workspaces",
   "oxy-api-world-model", "oxy-guards",
-  # oxy-test-utils sits here since domain T0 prep (2026-12-02), not at T2
-  # (depth F4): it is test tooling, not a domain, so its one internal
-  # dependency (`migration`, T1) is no domain -> infra debt. Every crate that
+  # oxy-test-utils sits here since domain T0 prep (2026-12-02), not with the
+  # domains (depth F4): it is test tooling, not a domain, so its one internal
+  # dependency (`migration`, T1 infrastructure) is legal. Every crate that
   # uses it does so as a dev-dependency, which the tiers exempt. A normal
   # dependency on it is a tier line like any other.
   "oxy-test-utils",
 ]
-# T4 the binary: the composition root, which wires every adapter.
-t4 = ["oxy-server"]
+# T3 the binary: the composition root, which wires every adapter (T4 until
+# the domain flip).
+t3 = ["oxy-server"]
 
 [tier_edges]
 # Every dependency that points sideways or up (to the same tier or a higher one),
@@ -230,42 +238,14 @@ t4 = ["oxy-server"]
 # parts; compat's `LayerSource` loads them), and its `oxy-shared` line with V3-d1 to
 # d6 (`SecretResolver` moved in, `ConfigError` with a kind-code seam). The V3
 # backlog is cleared: oxy-config dropped oxy-shared in domain V3-d6 and
-# contracts-authz folded into oxy-authz in V3-f, so the list is empty. Depth stays
-# 4/4 until the tier map flips.
-allowed = []
-
-[domain_edges]
-# The domain phase's backlog (crate_domain.py; decision F12(a), 2026-12-01).
-# In the target onion a domain and an infrastructure crate sit side by side,
-# and a domain may not depend on infrastructure: it owns a port (in the domain
-# or the kernel), and an adapter above both implements it. Today's tiers still
-# allow T2 -> T1, so every such dependency is debt to pay before the tier map
-# flips. Each one is named below. This list only shrinks.
-# - A T2 -> T1 dependency NOT listed here fails the check. Never add one to make
-#   a build pass: invert it instead (a port, with the adapter at T3).
-# - A listed one that is no longer T2 -> T1 also fails: the PR that removed it,
-#   or re-tiered one of its ends, deletes its line.
-# Dev-dependencies are exempt. The trailing comment names the wave that removes
-# each line (internal-docs/crate-tiers.md, "The domain phase"): T0 re-tiers the
-# contracts to the kernel, R1-R4 agentic contracts, R5 agentic-ports dissolves,
-# S5 authn types, S6 compile-runtime split, S2 app-core, S3 workspace-runtime
-# split, S7 oxy split, D domain inversions, CA custom-apps core.
-# 98 lines from 21 crates on 2026-12-01, after H0a (#4736). Domain T0
-# (2026-12-02) deleted 18 by re-tiering the contracts to T0 (the `# T0` lines,
-# and three each of S2, S3 and S7's), 52 -> 34. Domain S3-7 (2026-12-04)
-# deleted the last seven S3 lines by re-tiering oxy-workspace-runtime to T3,
-# 12 -> 5, and domain D the `oxy-previews -> airhouse` line, 5 -> 4. Domain
-# S7-5 (2026-12-04) deleted the last three S7 lines by re-tiering `oxy` to T3,
-# 4 -> 1. Q1 P5 (2026-12-05) deleted the last, `oxy-app-core -> oxy-auth`, by
-# moving `AuthenticatedUser` and `CredentialContext` into `oxy-authz`, 1 -> 0.
-from = "t2"
-to = "t1"
+# contracts-authz folded into oxy-authz in V3-f, so the list is empty. Depth held
+# 4/4 until the tier map flipped (2026-12-05); it is 3/3 since.
 allowed = []
 
 [reexports]
 # Re-export leaks (crate_reexports.py), the one coupling the graph above cannot
 # show: a bare `pub use` of another workspace crate hands that crate's item to the
-# exporter's dependents. Allowed by rule: an exporter in T4, or a T0 item, unless
+# exporter's dependents. Allowed by rule: an exporter in T3 (the binary), or a T0 item, unless
 # a consumer that a `[[rules]]` rule forbids to depend on the owner imports it
 # through the exporter. Every other one is listed, one line per item, in the
 # backlog file below, which only shrinks: an unlisted one fails, and a listed one
@@ -395,10 +375,10 @@ platform = ["oxy", "oxy-config", "oxy-shared"]
 
 # There is no name rule for who may name `oxy` any more (the old
 # "one-upward-dependency" rule, retired in depth G6, user decision 2026-12-01).
-# It sits at T3 since domain S7-5, so the tiers refuse it to every crate but
-# oxy-server: the kernel, infrastructure and the domains point up to it, and the
-# other T3 crates (the surfaces, the composition, the transport, the workspace
-# runtime) sideways. (`oxy-project`, which sat beside it, was deleted in domain
+# It is a T2 adapter (since domain S7-5), so the tiers refuse it to every crate
+# but oxy-server: the kernel, infrastructure and the domains point up to it, and
+# the other T2 crates (the surfaces, the composition, the transport, the
+# workspace runtime) sideways. (`oxy-project`, which sat beside it, was deleted in domain
 # S7-1.) The rule that goes the other way, `config-adapter-names-no-domain`,
 # holds what `oxy` itself may name.
 
@@ -408,8 +388,10 @@ agentic_core = ["agentic-core"]
 # Execution infrastructure: run rows, events, suspensions, the task queue.
 agentic_runtime = ["agentic-runtime"]
 
-# Infrastructure the domains sit on. (agentic-semantic sat here until V3-b
-# folded it into oxy-airlayer-compat, 2026-12-03.)
+# Infrastructure the domains sit on. Both are T1, beside the domains, so the
+# tiers refuse a domain -> infra edge too; the agentic rules stay as the named
+# reasons. (agentic-semantic sat here until V3-b folded it into
+# oxy-airlayer-compat, 2026-12-03.)
 agentic_infra = ["agentic-connector", "agentic-llm"]
 
 # Sibling domains. None may import another; cross-domain delegation goes
@@ -417,7 +399,7 @@ agentic_infra = ["agentic-connector", "agentic-llm"]
 # its dependencies (core + runtime), not by the table in crates/agentic/CLAUDE.md.
 agentic_domain = ["agentic-analytics", "agentic-automation", "agentic-airway"]
 
-# The composition. agentic-pipeline (T3, used by oxy-server alone) may depend
+# The composition. agentic-pipeline (T2, used by oxy-server alone) may depend
 # on every agentic crate; a domain may not import it. What its callers name
 # (the platform handle, the driver ports in `AgenticDrivers`, the domain-free
 # run vocabulary) was agentic-ports' (depth agentic-4) and is agentic-runtime's
@@ -433,16 +415,18 @@ airlayer_owner = ["oxy-airlayer-compat"]
 # The workspace runtime, alone (rule workspace-runtime-names-no-oxy). From
 # depth G6 the tiers refused it `oxy` (both T2); from domain S3-7 it was T3,
 # where `oxy` (T2) was legal, so this rule held that line. Since domain S7-5
-# both are T3 and the tiers refuse it again (sideways); the rule stays as the
-# named reason.
+# both are adapters (T2 since the domain flip) and the tiers refuse it again
+# (sideways); the rule stays as the named reason.
 workspace_runtime = ["oxy-workspace-runtime"]
 
 # The config adapter, alone (rule config-adapter-names-no-domain).
 config_adapter = ["oxy"]
 
-# Every T2 crate, the domain cores. The checker's self-test asserts this equals
-# the `t2` tier above, so a crate added to one and not the other fails it: the
-# rule below cannot fail open on a new domain.
+# The domain cores and the infrastructure, the two halves of the `t1` tier
+# since the domain flip (2026-12-05; until then domain_cores was the `t2`
+# tier). The checker's self-test asserts the two are disjoint and together equal
+# `t1`, so a new T1 crate must be classified as one or the other: rule
+# config-adapter-names-no-domain cannot fail open on a new domain.
 domain_cores = [
   "agentic-airway", "agentic-analytics", "agentic-automation",
   "oxy-app-core", "oxy-cameras",
@@ -451,6 +435,14 @@ domain_cores = [
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",
   "oxy-workspace-health",
   "oxy-world-model",
+]
+infrastructure = [
+  "agentic-connector", "agentic-llm", "agentic-runtime",
+  "airhouse", "migration", "omni",
+  "oxy-auth", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
+  "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
+  "oxy-slack-client", "oxy-telemetry",
+  "oxy-unifi", "oxy-workspace-request",
 ]
 
 [[rules]]
@@ -506,4 +498,4 @@ why = "The workspace runtime reads a workspace through the oxy_config::workspace
 name = "config-adapter-names-no-domain"
 from = "config_adapter"
 forbid = ["domain_cores"]
-why = "oxy is the config adapter: it implements the oxy-config ports over its loader, on the kernel and infrastructure only. A T3 adapter may name its own domain's core and no other (backend-architecture.md, 'Where a crate lives'); the config domain's core is oxy-config (T0), so oxy names no T2 crate. From depth G6 the tiers held this (oxy and the domains were both T2); since domain S7-5 oxy is T3, where a T2 crate is legal, so this rule holds it."
+why = "oxy is the config adapter: it implements the oxy-config ports over its loader, on the kernel and infrastructure only. An adapter (T2) may name its own domain's core and no other (backend-architecture.md, 'Where a crate lives'); the config domain's core is oxy-config (T0), so oxy names no domain core (T1). From depth G6 the tiers held this (oxy and the domains were then both T2); since domain S7-5 oxy is an adapter, a tier above the domain cores, so this rule holds it."

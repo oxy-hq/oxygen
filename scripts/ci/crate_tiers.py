@@ -1,8 +1,8 @@
 """Tier and depth checks for check-crate-layering.py.
 
-Every workspace crate sits in one of five tiers (crate-layers.toml `[tiers]`),
-and a dependency may only point to a lower tier. Two things hold the line until
-the workspace gets there:
+Every workspace crate sits in one of four tiers (crate-layers.toml `[tiers]`;
+five until the domain flip, 2026-12-05), and a dependency may only point to a
+lower tier. Three things hold the line:
 
 - `[depth] max`, the longest chain of internal dependencies in edges. A run
   fails when the chain gets longer. A shorter one prints a notice to lower the
@@ -29,7 +29,9 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-TIER_NAMES = ("t0", "t1", "t2", "t3", "t4")
+TIER_NAMES = ("t0", "t1", "t2", "t3")
+# The binary, oxy-server: nothing depends on it.
+BINARY_TIER = len(TIER_NAMES) - 1
 ARROW = " -> "
 
 
@@ -90,6 +92,10 @@ def load_tiers(raw: dict) -> TierConfig:
     depth, tiers, edges = raw.get("depth"), raw.get("tiers"), raw.get("tier_edges")
     if not (depth and tiers and edges is not None):
         raise TierConfigError("crate-layers.toml needs [depth], [tiers] and [tier_edges]")
+    unknown = sorted(set(tiers) - set(TIER_NAMES))
+    if unknown:
+        # A tier the loader does not read would leave its crates unplaced.
+        raise TierConfigError(f"[tiers] has unknown tier(s) {', '.join(unknown)}")
     tier_of: dict[str, int] = {}
     for level, name in enumerate(TIER_NAMES):
         for crate in tiers.get(name, []):
@@ -463,6 +469,9 @@ def _self_test_config_errors() -> int:
     passed += 1
     for bad, why in (
         ({"tiers": {"t0": ["a"], "t1": ["a"]}, "tier_edges": {}}, "listed in two tiers"),
+        # The fifth tier retired at the domain flip; a leftover one must not
+        # silently leave its crates unplaced.
+        ({"tiers": {"t0": ["a"], "t4": ["b"]}, "tier_edges": {}}, "unknown tier"),
         ({"tiers": {"t0": ["a"]}, "tier_edges": {"allowed": ["a->"]}},
          "is not 'crate -> crate'"),
         ({"tiers": {"t0": ["a"]}, "tier_edges": {"allowed": ["a -> b", "a -> b"]}},

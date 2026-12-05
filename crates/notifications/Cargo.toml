@@ -7,8 +7,8 @@ documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
 
-# A domain (T2, scripts/ci/crate-layers.toml): it names the kernel only, so it
-# adds no `[domain_edges]` line. Out of `oxy-app-core` in domain phase S2.
+# A domain core (T1, scripts/ci/crate-layers.toml): it names the kernel only,
+# as the tiers require. Out of `oxy-app-core` in domain phase S2.
 [dependencies]
 entity = { workspace = true }
 oxy-shared = { workspace = true }

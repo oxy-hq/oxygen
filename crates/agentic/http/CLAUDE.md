@@ -34,7 +34,7 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
 
 - **Never import domain crates or `agentic-pipeline`.** A start, resume, retry, drive or
   analytics/automation/airway read goes through a driver port (`agentic_runtime::drivers::AgenticDrivers`).
-  Both this crate and the pipeline are T3, so the tier check refuses the edge.
+  Both this crate and the pipeline are T2, so the tier check refuses the edge.
 - **The drivers are a required router argument**: `router(state, drivers)`,
   `automation_router(state, drivers)`, `airway_router(state, drivers)`. A handler that needs them
   takes `State<AgenticRoutes>` (`state.rs`), never an `Extension` and never an `Option`, so an
@@ -45,9 +45,8 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
   status and terminal event as before. `workspace-runtime`'s `analytics_start_failure_sse` pins
   each pre-loop failure kind.
 - **No `oxy::*` imports today.** Host-project state comes via `Extension<Arc<dyn PlatformContext>>`
-  (`agentic_runtime::platform`); the DB connection lives on `AgenticState::db`. The tiers would
-  permit `oxy` here (this crate is T3, `oxy` T2), but `oxy` is the config adapter, and
-  `oxy-server` wires it.
+  (`agentic_runtime::platform`); the DB connection lives on `AgenticState::db`. This crate and `oxy`
+  are both T2, so the tiers refuse it; `oxy` is the config adapter, and `oxy-server` wires it.
 - **Never import `entity` crate.** Thread ownership queries go through `AgenticState::thread_owner` (`ThreadOwnerLookup`).
 - `db.rs` is pure re-exports from runtime — no custom logic.
 - `sse.rs` is domain-agnostic — `UiEvent`, `squash_deltas`, `is_terminal` only.

@@ -128,7 +128,6 @@ jobs:
             # one short job on a CI-only PR, not the suites `oxy-ci` buys.
             crate-layering:
               - "scripts/ci/check-crate-layering.py"
-              - "scripts/ci/crate_domain.py"
               - "scripts/ci/crate_kernel.py"
               - "scripts/ci/crate_reexports.py"
               - "scripts/ci/crate_tiers.py"

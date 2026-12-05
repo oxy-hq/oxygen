@@ -26,7 +26,7 @@ crates/
                             #   background drivers, and the long-lived commands serve/start/worker.
                             #   Default member.
   commands/                 # (oxy-commands) recovery drivers + local/dev seeding moved out of oxy-server;
-                            #   only oxy-server depends on it (T3)
+                            #   only oxy-server depends on it (T2)
   api-<context>/            # (oxy-api-*) HTTP surface crates oxy-server mounts — one bounded context
                             #   each (github, tenancy, documents, frontline, custom-apps, airway,
                             #   experiment, decision); no surface depends on another. Placement rules S1–S7 and the
@@ -38,11 +38,11 @@ crates/
   tenancy/                  # (oxy-tenancy) Tenancy domain logic shared across contexts: org teams +
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
   core/                     # (oxy) Config adapter: implements the oxy-config ports (the loader)
-                            #   and publishes the workspace to requests. T3, named by oxy-server
+                            #   and publishes the workspace to requests. T2, named by oxy-server
                             #   only; package name "oxy", internal, not published
   config/                   # (oxy-config) The config language: config.yml model, parsing,
                             #   validation, LLM config schema, and the workspace ports
-                            #   (workspace_source, which oxy implements). T1 over the kernel only
+                            #   (workspace_source, which oxy implements). T0, names no internal crate
   auth/                     # (oxy-auth) Authentication — who you are
   authz/                    # (oxy-authz) Authorization — what you may do. THE authority model
   entity/  migration/       # Sea-ORM entities / migrations

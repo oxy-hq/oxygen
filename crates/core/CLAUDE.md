@@ -11,21 +11,21 @@ deleted in domain S7-5). The config types and the ports themselves live in `oxy-
 
 ## Layering
 
-`oxy` is a T3 crate, an adapter (domain S7-5, 2026-12-04; T2 from depth G6;
-`scripts/ci/crate-layers.toml`). Only `oxy-server` depends on it normally; a surface's
+`oxy` is a T2 crate, an adapter (domain S7-5, 2026-12-04; T2 is the old T3 since
+the domain flip, 2026-12-05; `scripts/ci/crate-layers.toml`). Only `oxy-server` depends on it normally; a surface's
 tests may take it as a dev-dependency:
 
 ```
-oxy-server  ── may import →  oxy (T3)  ── imports →  oxy-compile, oxy-git, oxy-platform (T1);
+oxy-server  ── may import →  oxy (T2)  ── imports →  oxy-compile, oxy-git, oxy-platform (T1);
                                                      kernel, oxy-config, oxy-semantic (T0)
 ```
 
 - **Inner tiers take ports from `oxy-config`, never the `oxy` adapter; only `oxy-server`
   wires it.** The tiers enforce it: any crate but `oxy-server` that depends on `oxy`
-  fails the layering check (T0–T2 point up to it, the other T3 crates sideways). A
+  fails the layering check (T0–T1 point up to it, the other T2 crates sideways). A
   surface takes the workspace through `oxy_workspace_request::workspace_manager`.
-- **`oxy` names no domain core** (no T2 crate). At T3 the tiers would allow it, so the
-  rule `config-adapter-names-no-domain` refuses it.
+- **`oxy` names no domain core** (T1, beside the infrastructure it may name). The tiers
+  would allow it, so the rule `config-adapter-names-no-domain` refuses it.
 - **`oxy` must NOT import any `agentic-*` crate** (Platform → Agentic is banned; see
   `internal-docs/backend-architecture.md`).
 - Cross-cutting utilities and error types live in `oxy-shared`; import `oxy_shared`

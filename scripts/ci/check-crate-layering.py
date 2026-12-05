@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Fail if a crate depends across a layer boundary it may not cross.
 
-It also holds the whole workspace to the five-tier rule (crate_tiers.py): the
+It also holds the whole workspace to the four-tier rule (crate_tiers.py): the
 longest internal dependency chain may only get shorter, the longest chain with
 no agentic crate in it may only get shorter under its own cap, and every
 dependency that breaks the tiers must be named in the config's allowed list,
 which only shrinks. And it holds the kernel (T0) crates to vocabulary only
 (crate_kernel.py): their third-party dependencies are allowlisted, with a
-backlog that only shrinks. And it names every domain -> infra (T2 -> T1)
-dependency the domain phase must still invert (crate_domain.py), in a backlog
-that only shrinks too. And it reads the sources for the one coupling the graph
+backlog that only shrinks. (A domain -> infra dependency needs no check of its
+own since the domain flip, 2026-12-05: both sit in T1, so the tier rule refuses
+it; crate_domain.py and its `[domain_edges]` backlog retired then.) And it reads
+the sources for the one coupling the graph
 cannot show, a `pub use` of another workspace crate (crate_reexports.py), held
 to rules and a backlog of its own that only shrinks.
 
@@ -38,7 +39,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).parent))
-import crate_domain  # noqa: E402  (a sibling module, not an installed package)
 import crate_reexports  # noqa: E402  (a sibling module, not an installed package)
 import crate_kernel  # noqa: E402  (a sibling module, not an installed package)
 import crate_tiers  # noqa: E402  (a sibling module, not an installed package)
@@ -264,9 +264,6 @@ def main(argv: list[str]) -> int:
     )
     failures += kernel_failures
     summary += "".join(f". Notice: {notice}" for notice in kernel_notices)
-    domain_failures, backlog = _check_domain(raw, tier_config, graph)
-    failures += domain_failures
-    summary += f"; {backlog} domain -> infra dependencies in the backlog"
     reexport_failures, reexports = crate_reexports.run(
         crate_reexports.backlog_path(raw, RULES_PATH.parent),
         metadata, tier_config.tier_of, tier_config.exclude,
@@ -276,13 +273,13 @@ def main(argv: list[str]) -> int:
     summary += f"; {reexports} re-exports in the backlog"
     if failures:
         print(
-            "Crate tiers, depth, kernel purity, the domain backlog and re-exports:",
+            "Crate tiers, depth, kernel purity and re-exports:",
             file=sys.stderr,
         )
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         print(
-            "\nThe tiers, kernel purity, the domain backlog and why: "
+            "\nThe tiers, kernel purity and why: "
             "internal-docs/crate-tiers.md; re-exports: backend-architecture.md, "
             "\"Crate tiers and depth\". A new "
             f"crate goes in a tier in {RULES_PATH.name}; never raise a ratchet number "
@@ -314,16 +311,6 @@ def _forbids(
         return None
 
     return forbids
-
-
-def _check_domain(
-    raw: dict, tiers: crate_tiers.TierConfig, graph: dict[str, frozenset[str]]
-) -> tuple[list[str], int]:
-    """The domain backlog over the internal graph, by the shipped tier map."""
-    internal = crate_tiers.internal_graph(graph, tiers.exclude)
-    return crate_domain.check_domain(
-        crate_domain.load_domain(raw), tiers.tier_of, internal
-    )
 
 
 # --- self-test -------------------------------------------------------------
@@ -437,9 +424,14 @@ def _self_test_shipped_tiers() -> int:
 
     These were the cases of the retired "one-upward-dependency" name rule. The
     tiers hold the same line now, so the cases run against the real map: moving
-    `oxy` down a tier, or an agentic crate up one, fails here. Since domain
-    S7-5 `oxy` is T3, so the composition, the transport and the surfaces sit
-    beside it and are refused it too (sideways); only the binary may take it.
+    `oxy` down a tier, or an agentic crate up one, fails here. `oxy` is a T2
+    adapter (T3 from domain S7-5 until the domain flip), so the composition,
+    the transport and the surfaces sit beside it and are refused it too
+    (sideways); only the binary may take it.
+
+    Since the domain flip it also holds what crate_domain.py held: a domain
+    core and an infrastructure crate are both T1, so a dependency either way
+    is refused by the tiers, and a dev-dependency stays exempt.
     """
     with open(RULES_PATH, "rb") as f:
         raw = tomllib.load(f)
@@ -467,16 +459,40 @@ def _self_test_shipped_tiers() -> int:
     found = crate_tiers.tier_violations(config, _edge("oxy-server", "oxy"))
     assert found == [], f"oxy-server -> oxy: {found}"
     passed += 1
-    # `config-adapter-names-no-domain` forbids a hand-listed layer, so it must
-    # list exactly the `t2` tier: a new domain missing from it would be a T2
-    # crate `oxy` (T3) could name with no check refusing it.
-    t2 = set(raw["tiers"]["t2"])
+    # `config-adapter-names-no-domain` forbids a hand-listed layer. Since the
+    # flip, T1 holds the domain cores and infrastructure side by side, and `oxy`
+    # (T2) may name infrastructure but no domain core. So every T1 crate must be
+    # classified as exactly one: a new T1 crate in neither list fails here,
+    # rather than being a domain `oxy` could name with no check refusing it.
+    t1 = set(raw["tiers"]["t1"])
     cores = set(raw["layers"]["domain_cores"])
-    assert cores == t2, (
-        "[layers] domain_cores in crate-layers.toml must list exactly the t2 tier: "
-        f"missing {sorted(t2 - cores)}, not T2 {sorted(cores - t2)}"
+    infra = set(raw["layers"]["infrastructure"])
+    assert not cores & infra, (
+        f"[layers] domain_cores and infrastructure overlap: {sorted(cores & infra)}"
+    )
+    assert cores | infra == t1, (
+        "[layers] domain_cores and infrastructure in crate-layers.toml must "
+        f"together list exactly the t1 tier: unclassified {sorted(t1 - cores - infra)}, "
+        f"not T1 {sorted((cores | infra) - t1)}"
     )
     passed += 1
+    # Domain -> infra and infra -> domain are same-tier edges, so the tiers
+    # refuse both (what [domain_edges] was the backlog for until the flip).
+    for source, target in (("oxy-cameras", "oxy-git"), ("oxy-git", "oxy-cameras")):
+        found = crate_tiers.tier_violations(config, _edge(source, target))
+        assert found == [(source, target)], f"{source} -> {target}: {found}"
+        passed += 1
+    # A dev-dependency never reaches the graph, so it stays exempt; a normal or
+    # build one is refused.
+    for kind, expect in (("dev", 0), (None, 1), ("build", 1)):
+        metadata = {"packages": [
+            {"name": "oxy-cameras",
+             "dependencies": [{"name": "oxy-git", "kind": kind}]},
+            {"name": "oxy-git", "dependencies": []},
+        ]}
+        found = crate_tiers.tier_violations(config, graph_from_metadata(metadata))
+        assert len(found) == expect, (kind, found)
+        passed += 1
     return passed
 
 
@@ -590,25 +606,6 @@ def _self_test_parsing() -> int:
     return passed
 
 
-def _self_test_domain_dev_deps() -> int:
-    """A T2 -> T1 dev-dependency is exempt; a normal or build one is debt."""
-    with open(RULES_PATH, "rb") as f:
-        raw = tomllib.load(f)
-    tiers = crate_tiers.load_tiers(raw)
-    empty = {"domain_edges": {"from": "t2", "to": "t1", "allowed": []}}
-    passed = 0
-    for kind, expect in (("dev", 0), (None, 1), ("build", 1)):
-        metadata = {"packages": [
-            {"name": "oxy-cameras",
-             "dependencies": [{"name": "oxy-git", "kind": kind}]},
-            {"name": "oxy-git", "dependencies": []},
-        ]}
-        failures, count = _check_domain(empty, tiers, graph_from_metadata(metadata))
-        assert count == expect and len(failures) == expect, (kind, failures)
-        passed += 1
-    return passed
-
-
 def _self_test_config() -> int:
     """The ways the layer map and the rule file can be wrong."""
     passed = 0
@@ -656,7 +653,6 @@ def _self_test() -> int:
     passed = _self_test_rules() + _self_test_shipped_tiers()
     passed += _self_test_parsing() + _self_test_config()
     passed += crate_tiers.self_test() + crate_kernel.self_test()
-    passed += crate_domain.self_test() + _self_test_domain_dev_deps()
     passed += crate_reexports.self_test()
     # The shipped rules forbid the edge the re-export check exists to catch.
     layers, rules = load_rules(RULES_PATH)
@@ -668,11 +664,10 @@ def _self_test() -> int:
         raw = tomllib.load(f)
     crate_tiers.load_tiers(raw)  # the shipped tier map parses
     crate_kernel.load_kernel(raw)  # and so does the shipped kernel allowlist
-    crate_domain.load_domain(raw)  # and the shipped domain backlog
     crate_reexports.load_backlog(  # and the shipped re-export backlog
         crate_reexports.backlog_path(raw, RULES_PATH.parent)
     )
-    passed += 4
+    passed += 3
     print(f"self-test: {passed} cases passed")
     return 0
 

@@ -200,10 +200,11 @@ core, not the runtime. It is pure: no I/O. The stores that do I/O stay in
 `event_registry` (`EventRegistry`, `DomainHandler`) moved the same way from
 `agentic_runtime::lifecycle`.
 
-It keeps agentic-core over the 10k code-line cap (about 12.8k with the loop's
-tests). A person accepted that until the Flip (2026-12-02): a separate
-`agentic-react` crate fits no tier today (at T0 it would depend on core, at T1
-analytics and the runtime would point sideways or inward at it).
+It keeps agentic-core over the 10k code-line cap (about 18.3k `src` lines). A
+person accepted that until the Flip (2026-12-02), and at the flip (2026-12-05)
+for now: a separate `agentic-react` crate fits no tier (at T0 it would depend on
+core, at T1 analytics and the runtime would point sideways at it). Follow-up:
+retire `agentic-analytics` and build on `agentic-react`.
 
 ## The chat port (`llm::LlmChat`, `llm::LlmClientFactory`)
 

@@ -14,7 +14,7 @@ counts: telling one apart needs the whole module tree, and the fix for it is
 `pub(crate) use` anyway, so the check stays syntactic.
 
 Allowed by rule:
-- the exporter is T4 (oxy-server): nothing depends on the binary.
+- the exporter is T3 (oxy-server): nothing depends on the binary.
 - the exportee is T0: kernel vocabulary is free to name from anywhere, so a
   second path to it hides no edge the tiers would refuse.
 Neither rule holds for a **laundered** re-export: one that a consumer imports
@@ -30,7 +30,7 @@ alias, and anything under `tests/`.
 Everything else is listed in reexport-backlog.toml, one line per item, keyed
 `<exporter>[::<module>] <- <source path>`. An unlisted one fails with its
 file:line; a listed one that is gone, or now allowed by rule, fails until its
-line is deleted, as in `[domain_edges]`. Why: backend-architecture.md, "Crate
+line is deleted, as in `[tier_edges]`. Why: backend-architecture.md, "Crate
 tiers and depth".
 """
 
@@ -40,6 +40,8 @@ import re
 import tomllib
 from pathlib import Path
 from typing import Callable, Iterable, NamedTuple
+
+import crate_tiers
 
 # The default, and where messages point; crate-layers.toml `[reexports] backlog`
 # names the file, relative to scripts/ci/.
@@ -390,7 +392,8 @@ def check_reexports(
     """(failures, backlog size)."""
     needs: dict[str, list[ReExport]] = {}
     for item in reexports:
-        by_rule = tier_of.get(item.exporter) == 4 or tier_of.get(item.exportee) == 0
+        exporter, exportee = tier_of.get(item.exporter), tier_of.get(item.exportee)
+        by_rule = exporter == crate_tiers.BINARY_TIER or exportee == 0
         if by_rule and item not in laundered:
             continue
         needs.setdefault(item.key, []).append(item)
@@ -500,7 +503,7 @@ _SRC = {
         "        },\n    };\n}\n"
     ),
     "t/src/lib.rs": "use d::facade::D;\n",  # forbidden from k: launders Deep
-    "s/src/lib.rs": "pub use d::Client;\n",  # T4: allowed by rule
+    "s/src/lib.rs": "pub use d::Client;\n",  # T3, the binary: allowed by rule
 }
 
 
@@ -516,7 +519,7 @@ def _crates() -> dict[str, Crate]:
     }
 
 
-_TIER = {"k": 0, "i": 1, "d": 2, "t": 3, "s": 4}
+_TIER = {"k": 0, "i": 1, "d": 2, "t": 2, "s": crate_tiers.BINARY_TIER}
 
 
 def _run(src: dict[str, str], allowed: set[str], forbid=("t", "k")):
