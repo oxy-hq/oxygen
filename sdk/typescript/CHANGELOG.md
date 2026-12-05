@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`useQuery` and `useSemanticQuery` take their first-screen data from the page when the platform
+  fetched it.** If the runtime script left `window.__OXY_BOOT__` (`{ v: 1, get(id), done }`), a hook
+  asks it for its query before fetching and uses a 2xx answer (checked like any read, shared by
+  every hook with the same query); a non-2xx answer, a rejection or no entry fetches as before. A
+  boot answer is used once: `refetch` and later changes fetch. Without `__OXY_BOOT__`, nothing
+  changes. The queries hooks start in the first 3 s are recorded (text and params, at most 12, never
+  rows) in `localStorage["oxy-boot:<project>:<pathname>"]` for the next load, and
+  `performance.mark("oxy-data-ready")` fires when they have settled. Exported
+  `semanticQueryKey(projectId, body)` names a semantic query.
+
 ## [2.36.0] - 2026-12-03
 
 Everything since 2.35.0 on main, including the 2.35.1 fix below (many apps open at once no longer

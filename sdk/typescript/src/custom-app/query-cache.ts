@@ -3,6 +3,7 @@
 // is intentionally NOT aborted on a single consumer's unmount — others may
 // still need it; consumers guard their own setState with a `cancelled` flag.
 
+import { claimBoot, noteQuery } from "./boot-store";
 import { apiErrorFromResponse, OxyApiError } from "./errors";
 import type { SentQueryParam } from "./query-params";
 
@@ -93,12 +94,32 @@ export function getCached(
  *  `params` are sent beside `sql`, not written into it: the server
  *  substitutes each `{{ params.X }}` placeholder and quotes a string by the
  *  rule of the engine that will read it (see ./query-params). */
-export async function sharedQuery(
+export function sharedQuery(
   fetcher: Fetcher,
   projectId: string,
   sql: string,
   db: string | undefined,
   opts: { force?: boolean; params?: QueryParams } = {}
+): Promise<QueryResult> {
+  const p = sharedQueryInner(fetcher, projectId, sql, db, opts);
+  if (!opts.force) {
+    const id = queryKey(projectId, db, sql, opts.params);
+    noteQuery(projectId, { id, kind: "query", body: queryBody(sql, db, opts.params) }, p);
+  }
+  return p;
+}
+
+/** The JSON body POSTed to `/query`, as an object. */
+function queryBody(sql: string, db: string | undefined, params?: QueryParams) {
+  return { sql, ...(db ? { database: db } : {}), ...(params ? { params } : {}) };
+}
+
+async function sharedQueryInner(
+  fetcher: Fetcher,
+  projectId: string,
+  sql: string,
+  db: string | undefined,
+  opts: { force?: boolean; params?: QueryParams }
 ): Promise<QueryResult> {
   const key = queryKey(projectId, db, sql, opts.params);
   if (!opts.force) {
@@ -108,12 +129,15 @@ export async function sharedQuery(
   const existing = inflight.get(key);
   if (existing) return existing;
 
-  const body = JSON.stringify({
-    sql,
-    ...(db ? { database: db } : {}),
-    ...(opts.params ? { params: opts.params } : {})
-  });
+  const body = JSON.stringify(queryBody(sql, db, opts.params));
   const p = (async () => {
+    // The page's boot request may already hold this answer; only a 2xx is used.
+    const boot = opts.force ? undefined : await claimBoot(key);
+    if (boot) {
+      const data = checkRows<QueryResult>(boot.body, boot.status);
+      cache.set(key, { at: Date.now(), data });
+      return data;
+    }
     const resp = await fetcher(`/api/projects/${projectId}/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },

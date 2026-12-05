@@ -42,8 +42,9 @@ import {
   type ResolvedCustomAppManifest
 } from "./manifest";
 import { isSafeLinkHref, isTableStart, splitTableRow } from "./markdown";
-import { checkRows, getCached, sharedQuery } from "./query-cache";
+import { getCached, sharedQuery } from "./query-cache";
 import { paramsToSend, type QueryParam } from "./query-params";
+import { loadSemanticRows } from "./semantic-load";
 import { newTraceparent, withInvocationIds } from "./traceparent";
 import { holdUpdates, withClientBuild } from "./updates";
 
@@ -701,47 +702,16 @@ export function useSemanticQuery<Row = Record<string, unknown>>(
     let cancelled = false;
     setState((s) => ({ ...s, loading: true, error: null }));
 
-    // `v: 1` is the customer-apps-platform body versioning convention
-    // (see custom_apps_gates.rs::parse_versioned_body). Pinning it
-    // here means a future v2 server can reject this stale client
-    // cleanly instead of silently misinterpreting it.
-    const body = JSON.stringify({
-      v: 1,
-      topic: input.topic,
-      dimensions: input.dimensions ?? [],
-      measures: input.measures ?? [],
-      time_dimensions: input.time_dimensions ?? [],
-      filters: input.filters ?? [],
-      ...(input.limit != null ? { limit: input.limit } : {}),
-      ...(input.scope ? { scope: input.scope, ...(appId ? { app: appId } : {}) } : {})
-    });
-
-    const url = `/api/projects/${projectId}/semantic-query${debug ? "?debug=1" : ""}`;
-    fetcher(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body,
+    const rowsP = loadSemanticRows({
+      fetcher,
+      projectId,
+      appId,
+      input,
+      debug,
+      useBoot: nonce === 0,
       signal: ctrl.signal
-    })
-      .then(async (resp) => {
-        if (!resp.ok) {
-          throw await apiErrorFromResponse(resp);
-        }
-        // Checked before mapping, as useQuery's reads are: a 200 without rows is
-        // a failed read with a message, not `rows.map` of undefined.
-        return checkRows<{
-          columns: string[];
-          rows: unknown[][];
-          truncated: boolean;
-          sql?: string;
-        }>(
-          await resp.json().catch((e: unknown) => {
-            if (e instanceof SyntaxError) return undefined;
-            throw e;
-          }),
-          resp.status
-        );
-      })
+    });
+    rowsP
       .then(({ columns, rows, truncated, sql }) => {
         if (cancelled) return;
         const objects = rows.map(
