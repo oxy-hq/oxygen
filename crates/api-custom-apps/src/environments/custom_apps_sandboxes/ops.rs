@@ -25,9 +25,9 @@ pub use super::delete::{Deletion, Expect, begin_delete, delete, delete_if};
 use super::view::{View, is_sandbox};
 use super::{EnvironmentDto, MAX_SANDBOXES_PER_APP, MAX_SANDBOXES_PER_TOKEN, SandboxError};
 use crate::custom_apps_env_branch::planes as branch_planes;
-use crate::custom_apps_env_resolve::load_environment_builds;
-use crate::custom_apps_environments::{EnvAction, record_move};
 use crate::custom_apps_migrations::{AirhouseHome, schema_owner};
+use oxy_custom_apps::env_resolve::load_environment_builds;
+use oxy_custom_apps::environments::{EnvAction, record_move};
 
 /// `environment`, when it is a sandbox; `NotASandbox` for production and
 /// staging, which are never created or deleted.

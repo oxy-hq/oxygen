@@ -45,6 +45,17 @@ pub trait OltpInstalls: Send + Sync {
         catalog_app_id: Uuid,
         build_pk: Uuid,
     ) -> Vec<(Uuid, MigrationError)>;
+
+    /// Bring one install of a listed catalog app to that catalog app's
+    /// production files, in its own org: what installing, a refresh and the
+    /// sweep do. Nothing for a row that is not such an install (custom-apps
+    /// split C6-prep: the console's catalog installs reach the migrations
+    /// through here).
+    async fn migrate_new_install(
+        &self,
+        db: &DatabaseConnection,
+        install: &apps::Model,
+    ) -> Result<Applied, MigrationError>;
 }
 
 /// The build a promote applies to production's stores, and whose: the ids
@@ -179,6 +190,18 @@ pub trait ScheduleReconcile: Send + Sync {
         app: &apps::Model,
         environment: &AppEnvironment,
     ) -> Result<Vec<String>, DbErr>;
+
+    /// Remove every row of `environment` of `app_id`, whatever its switch: an
+    /// environment's teardown, and the dev seed clearing an app. How many rows
+    /// went; `Err` names the first that could not be read or removed
+    /// (custom-apps split C6-prep).
+    async fn retire_environment(
+        &self,
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+        app_id: Uuid,
+        environment: &AppEnvironment,
+    ) -> Result<usize, String>;
 }
 
 /// The event subscriptions that follow the build an environment serves.

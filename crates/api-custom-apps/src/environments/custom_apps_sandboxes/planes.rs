@@ -56,7 +56,7 @@ use super::{EnvironmentDto, SandboxError};
 use super::{copies, copy_build};
 use crate::custom_apps_env_branch::planes as branch_planes;
 use crate::custom_apps_env_branch::wants_branch;
-use crate::custom_apps_env_resolve::resolve_function_environment;
+use oxy_custom_apps::env_resolve::resolve_function_environment;
 use oxy_custom_apps::nonproduction_destinations::{
     check_overrides, destinations_from_build_manifest,
 };

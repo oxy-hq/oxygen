@@ -5,11 +5,11 @@
 //! implements. No routes, no entities, no migrator.
 //!
 //! - [`token_lifecycle`]: the personal-token lifecycle audit. Written by the
-//!   token routes and by the custom-app sandbox sweep, two surfaces that may
-//!   not import each other; too context-owned for `oxy-surface-core` (S9).
-//! - [`user_labels`]: a set of user ids to their display labels, for the
-//!   "created by" columns of the workspace's secrets listing
-//!   (`oxy-api-workspace-config`) and a custom app's (`oxy-api-custom-apps`).
+//!   token routes and, through the custom-apps `SandboxTokenAudit` port that
+//!   `oxy-server` wires, by the custom-app sandbox sweep; too context-owned
+//!   for `oxy-surface-core` (S9).
+//!
+//! The user display labels (`user_labels`) are `oxy-tenancy`'s since
+//! custom-apps split C6-prep.
 
 pub mod token_lifecycle;
-pub mod user_labels;

@@ -12,6 +12,7 @@ use oxy_api_custom_apps::custom_apps_functions::{RouteInvocation, invoke_admitte
 use oxy_api_custom_apps::serve::function_request::{FunctionCall, FunctionInvoker};
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps_data::ports::AppEventsHost;
+use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;
 use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// Runs a placed call on the function host, over the data plane a function's
@@ -21,18 +22,23 @@ pub struct HostFunctionInvoker {
     query_exec: Arc<dyn FunctionQueryExecutor>,
     usage_sink: Arc<dyn UsageSink>,
     app_events: Arc<dyn AppEventsHost>,
+    env_homes: Arc<dyn EnvBranchHomes>,
 }
 
 impl HostFunctionInvoker {
+    /// `env_homes` is where a sandbox's own OLTP branch is read from
+    /// (`custom_apps_env_branch_homes()`).
     pub fn new(
         query_exec: Arc<dyn FunctionQueryExecutor>,
         usage_sink: Arc<dyn UsageSink>,
         app_events: Arc<dyn AppEventsHost>,
+        env_homes: Arc<dyn EnvBranchHomes>,
     ) -> Self {
         Self {
             query_exec,
             usage_sink,
             app_events,
+            env_homes,
         }
     }
 }
@@ -64,6 +70,7 @@ impl FunctionInvoker for HostFunctionInvoker {
             usage_sink: self.usage_sink.clone(),
             app_events: self.app_events.clone(),
             preagg,
+            env_homes: self.env_homes.clone(),
         })
         .await
     }

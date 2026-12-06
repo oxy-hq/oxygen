@@ -20,6 +20,8 @@ oxy-sql-rules = { workspace = true }
 oxy-shared = { workspace = true }
 
 async-trait = { workspace = true }
+# A sandbox's recorded OLTP state carries its times (`oltp_state`).
+chrono = { workspace = true }
 sea-orm = { workspace = true }
 sentry = { workspace = true }
 serde = { workspace = true }
@@ -37,7 +39,6 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-chrono = { workspace = true }
 # Tests only: the differential test's stand-ins for the secret manager and the
 # app emailer (`env_policy::differential`).
 oxy-platform = { workspace = true }

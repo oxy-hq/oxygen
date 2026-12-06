@@ -65,7 +65,7 @@ pub(super) async fn authorize(
         return Ok(());
     }
     let caller = oxy_access::Caller::from_user(user);
-    if crate::custom_apps_env_resolve::may_open_non_production(&caller, app).await {
+    if oxy_custom_apps::env_resolve::may_open_non_production(&caller, app).await {
         return Ok(());
     }
     Err((
@@ -210,7 +210,7 @@ async fn ensure_exists(
     if !matches!(environment, AppEnvironment::Dev { .. }) {
         return Ok(());
     }
-    let row = crate::custom_apps_env_resolve::sandbox_row(db, app.id, environment)
+    let row = oxy_custom_apps::env_resolve::sandbox_row(db, app.id, environment)
         .await
         .map_err(|e| {
             tracing::error!(app_id = %app.id, "sandbox lookup failed: {e}");

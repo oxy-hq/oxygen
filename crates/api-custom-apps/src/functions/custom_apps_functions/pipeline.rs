@@ -41,7 +41,7 @@ use crate::custom_apps_env_resolve::{
     ResolvedEnvironment, resolve_function_environment, resolve_function_environment_cached,
 };
 use crate::custom_apps_telemetry::{self, FunctionEvent, InvocationMeters};
-use oxy_custom_apps_runtime::env_policy::EnvPolicy;
+use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, EnvPolicy};
 
 /// What a catalog install's function may not declare yet: a data home, or a
 /// power an admin approves per install.
@@ -109,6 +109,9 @@ pub(super) struct PreparedRun {
     /// For an install, the OLTP writer named after its catalog app
     /// (`oxy_oltp::catalog_writer`); `None` for any other app.
     pub(super) install_store: Option<String>,
+    /// Where a sandbox's own OLTP branch is read from: the port the policy was
+    /// decided through, handed on to the run's host for a `ctx.call` it makes.
+    pub(super) env_homes: Arc<dyn EnvBranchHomes>,
 }
 
 /// Why a run did not reach the isolate, rendered by each door in its own
@@ -374,7 +377,7 @@ async fn refuse_an_install_not_ready(
 /// its artifact — before any invocation row is written, so a failed lookup
 /// leaves none.
 pub(super) async fn prepare(
-    db: &DatabaseConnection,
+    (db, env_homes): (&DatabaseConnection, &Arc<dyn EnvBranchHomes>),
     app: &apps::Model,
     admission: Admission,
     run_build: RunBuild,
@@ -386,7 +389,7 @@ pub(super) async fn prepare(
     // the whole invocation: outside production, where `ctx.oltp` lands, the
     // semantic model the build pins, the `env` keys it shares with production
     // and where its warehouse writes are mapped. Production asks nothing.
-    let policy = run_policy::build(db, admission, app, &build)
+    let policy = run_policy::build((db, &**env_homes), admission, app, &build)
         .await
         .map_err(|e| match e {
             GateError::Refused(refused) => PrepareError::Refused(refused),
@@ -402,6 +405,7 @@ pub(super) async fn prepare(
         policy,
         artifact_js: String::from_utf8_lossy(&artifact).into_owned(),
         install_store: install_store(app, run_build),
+        env_homes: env_homes.clone(),
     })
 }
 

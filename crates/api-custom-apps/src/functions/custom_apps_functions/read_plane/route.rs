@@ -30,7 +30,7 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use super::super::manifest_entry::FunctionManifestEntry;
+use super::super::manifest_entry::{FunctionManifestEntry, ManifestEntryExt};
 use super::super::pipeline::{Admitted, Recorded};
 use super::super::{RouteRequest, json_error, sse_response, success_sse_body, wants_refresh};
 use super::cache::MAX_BODY_BYTES;

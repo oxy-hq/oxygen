@@ -5,7 +5,9 @@
 //! Lowered out of `oxy-app`'s `server/api/secrets.rs` on 2026-11-15, when that
 //! handler module left for `oxy-api-workspace-config`: the custom-app secrets
 //! listing (`oxy-api-custom-apps`) shares it, and two surfaces may not reach
-//! each other (S3). A read of the User aggregate, so Identity's.
+//! each other (S3). In `oxy-tenancy` since custom-apps split C6-prep (it was
+//! `oxy_identity::user_labels`): a shared core both surfaces may name, so
+//! neither carries a cross-domain edge for one lookup.
 
 use std::collections::HashMap;
 

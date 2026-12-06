@@ -322,7 +322,6 @@ allowed = [
   "oxy-api-admin -> oxy-custom-apps",  # fix: cluster B: planes/storage leaves the custom-apps core
   "oxy-api-billing -> oxy-custom-apps",  # fix: usage_reads and UsageSink move into oxy-usage-report
   "oxy-api-custom-apps -> agentic-airway",  # fix: airway spec types are vocabulary: move to the kernel (oxy-config)
-  "oxy-api-custom-apps -> oxy-identity",  # fix: sandboxes_queued into custom-apps; user_labels to oxy-tenancy
   "oxy-api-custom-apps -> oxy-notifications",  # fix: widgets and send paths move to api-notifications; a kernel Notify port for send (largest edge)
   "oxy-api-custom-apps -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
   "oxy-api-custom-apps -> oxy-usage-report",  # fix: pure llm_usage (price, RUN_TOKENS) to the kernel; the rest are pure helpers
@@ -350,7 +349,6 @@ allowed = [
   "oxy-api-tenancy -> oxy-notifications",  # fix: kernel delivery-queue port
   "oxy-api-tenancy -> oxy-workspace-health",  # fix: health_rollup and WorkspaceHealthRow to the kernel or oxy-tenancy
   "oxy-api-workspace-config -> oxy-custom-apps",  # fix: secret grants/audit move to oxy-platform (org secret store) or oxy-access
-  "oxy-api-workspace-config -> oxy-identity",  # fix: user_labels::resolve_user_emails moves to oxy-tenancy
   "oxy-api-workspace-health -> agentic-analytics",  # fix: MetricTreeRunner behind a driver port in agentic-runtime AgenticDrivers
   "oxy-api-workspaces -> oxy-custom-apps",  # fix: cluster A: invalidation port in the kernel
   "oxy-api-world-model -> oxy-cameras",  # fix: event sink port in the kernel (set_sink)

@@ -378,6 +378,7 @@ impl Publisher {
                     self.t.db.clone(),
                     crate::usage_sink(),
                     crate::app_events_host(),
+                    crate::env_homes(),
                 ),
                 Vec::new(),
                 self.workspace,

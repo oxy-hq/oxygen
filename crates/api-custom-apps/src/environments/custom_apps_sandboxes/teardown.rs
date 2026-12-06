@@ -46,8 +46,8 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use super::lock::SandboxLock;
+use super::oltp_home;
 pub use super::teardown_executor::SandboxTeardownExecutor;
-use super::{oltp_home, oltp_state};
 use crate::custom_apps_env_schedules::reconcile::retire_environment;
 use crate::custom_apps_migrations::{
     AirhouseDrop, DropOutcome, SandboxOltpDrop, drop_environment_schema,
@@ -56,9 +56,10 @@ use crate::custom_apps_nonproduction::staging_task_executor::{
     BUSY_RETRY_DELAYS, HUNG_APPLY_BACKSTOP, bounded, retry_busy,
 };
 use crate::custom_apps_secrets::delete_environment_secrets;
-use crate::custom_apps_storage::delete_environment_assets;
 use oxy_custom_apps::app_migrations::types::MigrationError;
+use oxy_custom_apps::storage::delete_environment_assets;
 use oxy_custom_apps_runtime::env_policy::airhouse_overlay::overlay_key;
+use oxy_custom_apps_runtime::oltp_state;
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type` — a platform
 /// daemon's, so the coordinator feed and workspace health both leave it out.

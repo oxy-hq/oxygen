@@ -238,7 +238,10 @@ async fn response(
 /// way: provisioning the store is an operator's act, and an install no longer
 /// waits for it (§2.6). Any other new row passes through.
 pub(super) async fn set_up_install_store(
-    db: &DatabaseConnection,
+    (db, oltp): (
+        &DatabaseConnection,
+        &dyn oxy_custom_apps::publisher::OltpInstalls,
+    ),
     created: Json<super::dto::AppResponse>,
 ) -> Result<Json<super::dto::AppResponse>, ApiErr> {
     if created.source_type != oxy_custom_apps::source::CATALOG_SOURCE_TYPE {
@@ -249,7 +252,7 @@ pub(super) async fn set_up_install_store(
         .await
         .map_err(internal)?
         .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "App not found."))?;
-    crate::catalog_installs::refresh_store(db, &row)
+    crate::catalog_installs::refresh_store((db, oltp), &row)
         .await
         .map_err(internal)?;
     Ok(created)

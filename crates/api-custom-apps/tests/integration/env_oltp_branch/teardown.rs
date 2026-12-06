@@ -203,7 +203,9 @@ async fn expiry_counts_from_the_fork_not_activity() {
         // Both were used a moment ago: activity is not what expires them.
         assert!(!is_deleting(&app, row.id, ENVIRONMENT).await);
 
-        let queued = sweep(&app.t.db, now).await.expect("sweep");
+        let queued = sweep((&app.t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep");
 
         assert!(queued >= 1, "the 31-day-old fork is queued");
         assert!(is_deleting(&app, row.id, ENVIRONMENT).await);
@@ -233,7 +235,9 @@ async fn a_sandbox_with_no_forking_plane_does_not_expire() {
         // The control: the same age, with a plane that does copy rows.
         let control = app_with_a_branch_sandbox_control(&app, &row).await;
 
-        sweep(&app.t.db, now).await.expect("sweep");
+        sweep((&app.t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep");
 
         for name in [ENVIRONMENT, SIBLING] {
             assert!(!is_deleting(&app, row.id, name).await, "{name}");
@@ -277,7 +281,9 @@ async fn leftover_airhouse_copies_expire_from_the_fork() {
         overlay_row(&app, &row, ENVIRONMENT, "shadow").await;
         overlay_row(&app, &row, SIBLING, "dropped").await;
 
-        sweep(&app.t.db, now).await.expect("sweep");
+        sweep((&app.t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep");
 
         assert!(is_deleting(&app, row.id, ENVIRONMENT).await, "holds a copy");
         let reason = queued_reason(&app, row.id, ENVIRONMENT).await;
@@ -351,7 +357,9 @@ async fn the_sweep_deletes_a_branch_no_sandbox_holds() {
             .await
             .expect("drop the sandbox's row");
 
-        sweep(&app.t.db, Utc::now()).await.expect("sweep");
+        sweep((&app.t.db, crate::token_audit()), Utc::now())
+            .await
+            .expect("sweep");
 
         let found = find_for_app(&app.t.db, row.id, ENVIRONMENT).await.unwrap();
         assert!(found.is_none(), "the orphaned branch row is gone");

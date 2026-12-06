@@ -6,10 +6,6 @@
 //! out as one crate later (domain phase CA3). Each module is re-exported at the
 //! crate root, so `oxy_api_custom_apps::<module>` paths still resolve.
 
-/// Whether a catalog app's install has its OLTP store (domain CA4). Beside
-/// the migrations, whose catalog install reads it (custom-apps split C5-prep,
-/// out of the `oltp` group).
-pub(crate) mod catalog_store;
 pub mod custom_apps_env_branch;
 pub mod custom_apps_env_schedules;
 /// A bundle's OLTP and Airhouse migrations: a sandbox's schema, a staging or
@@ -21,4 +17,3 @@ pub mod custom_apps_nonproduction;
 pub mod custom_apps_sandboxes;
 pub mod custom_apps_secrets;
 pub mod custom_apps_staging_held;
-pub mod staging_held;

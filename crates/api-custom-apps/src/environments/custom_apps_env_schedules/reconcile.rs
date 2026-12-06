@@ -26,9 +26,10 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
-use crate::custom_apps_env_resolve::resolve_function_environment;
-use crate::custom_apps_functions::function_task_policy;
-use crate::custom_apps_functions::queued_admission::declared_schedule;
+use oxy_custom_apps::env_resolve::resolve_function_environment;
+use oxy_custom_apps::platform_access::PlatformActionSpecs;
+use oxy_custom_apps_runtime::function_manifest::function_task_policy;
+use oxy_custom_apps_runtime::function_trigger::declared_schedule;
 
 /// Whose rows one reconcile owns: production's, or one environment's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,7 +77,7 @@ pub(super) fn wanted(
                 function_name: name,
             };
             let timezone = spec.get("timezone").and_then(|v| v.as_str());
-            let variables = function_task_policy(spec)
+            let variables = function_task_policy::<PlatformActionSpecs>(spec)
                 .and_then(|p| serde_json::to_value(&p).ok())
                 .map(|p| serde_json::json!({ "task_policy": p }));
             Some(ScheduleInput {
@@ -168,7 +169,7 @@ async fn wanted_specs(
 /// read, or one that could not be deleted — fails the teardown's step, so the
 /// sandbox stays `deleting` and its teardown is retried rather than leaving
 /// rows nothing else can remove.
-pub(crate) async fn retire_environment(
+pub async fn retire_environment(
     db: &DatabaseConnection,
     workspace_id: Uuid,
     app_id: Uuid,

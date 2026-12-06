@@ -2,6 +2,7 @@
 
 use chrono::Utc;
 use entity::{apps, organizations, workspaces};
+use oxy_custom_apps::publisher::OltpInstalls;
 use oxy_custom_apps::source::{CATALOG_SOURCE_TYPE, SourceSpec};
 use sea_orm::sea_query::Expr;
 use sea_orm::{
@@ -32,7 +33,7 @@ pub enum Ensured {
 /// slug included, keeps it. Two callers racing for one org make one row; the
 /// loser reads it as [`Ensured::Existing`].
 pub async fn ensure_install(
-    db: &DatabaseConnection,
+    (db, oltp): (&DatabaseConnection, &dyn OltpInstalls),
     catalog: &apps::Model,
     org_id: Uuid,
 ) -> Result<Ensured, DbErr> {
@@ -56,7 +57,7 @@ pub async fn ensure_install(
         match insert_install(db, catalog, &org, workspace, &slug).await {
             Ok(row) => {
                 oxy_custom_apps::cache::invalidate_app_resolution_cache();
-                super::refresh_store(db, &row).await?;
+                super::refresh_store((db, oltp), &row).await?;
                 return Ok(Ensured::Created(row));
             }
             Err(e) if oxy_platform::db::is_unique_violation(&e) => {

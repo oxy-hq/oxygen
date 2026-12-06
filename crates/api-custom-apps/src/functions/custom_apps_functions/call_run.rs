@@ -136,11 +136,13 @@ pub(crate) async fn run_call(
     mut call: CallRun,
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
-    // The query executor, the usage sink and app events, all the caller's.
-    (query_exec, usage_sink, app_events): (
+    // The query executor, the usage sink, app events and the sandbox branch
+    // homes, all the caller's.
+    (query_exec, usage_sink, app_events, env_homes): (
         std::sync::Arc<dyn super::seam::FunctionQueryExecutor>,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
         std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+        std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     ),
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
 ) -> Result<QueuedReport, CallFailure> {
@@ -158,7 +160,7 @@ pub(crate) async fn run_call(
         )
     })?;
     let admission = admitted.admission.clone();
-    let prepared = pipeline::prepare(db, app, admission, admitted.build(), function)
+    let prepared = pipeline::prepare((db, &env_homes), app, admission, admitted.build(), function)
         .await
         .map_err(|e| failure_of(e, app, function))?;
     let owner_id = super::org_owner(db, app.org_id)

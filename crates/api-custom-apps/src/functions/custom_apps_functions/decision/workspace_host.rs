@@ -36,10 +36,11 @@ pub(super) fn label(req: &OpenDecisionModule) -> String {
 
 /// The loaders' host for `req`.
 pub(super) async fn loader_host(
-    (executor, usage_sink, app_events): (
+    (executor, usage_sink, app_events, env_homes): (
         &Arc<dyn FunctionQueryExecutor>,
         &Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
         &Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+        &Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     ),
     req: &OpenDecisionModule,
 ) -> Result<Arc<dyn FunctionHost>, DecisionHostError> {
@@ -81,7 +82,12 @@ pub(super) async fn loader_host(
         ProjectFunctionHost::new(
             proj_ctx,
             executor.clone(),
-            (db, usage_sink.clone(), app_events.clone()),
+            (
+                db,
+                usage_sink.clone(),
+                app_events.clone(),
+                env_homes.clone(),
+            ),
             Vec::new(),
             req.project_id,
             // No app: the decision's own namespace stands in for the id an app's

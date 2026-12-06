@@ -182,7 +182,7 @@ async fn create(
     }))
     .expect("a valid CreateAppRequest body");
     create_app(
-        RefuseSandboxAgent,
+        (RefuseSandboxAgent, axum::extract::State(crate::publisher())),
         oxy_access::staff::admin_scope::AdminScope::unbounded(),
         Json(req),
     )

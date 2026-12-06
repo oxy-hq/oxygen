@@ -59,6 +59,7 @@ pub mod admission;
 pub mod bus;
 pub mod handler;
 pub mod listener;
+pub mod outbox;
 pub mod recheck;
 pub mod resume;
 pub mod stream;

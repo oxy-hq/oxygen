@@ -17,7 +17,9 @@
 //! queued together with the `token.expired_sandboxes_queued` audit event, so
 //! the event is written once per token, in the transaction of the change. It
 //! has one row per org of the token's granted apps, and each row names only
-//! that org's sandboxes (`oxy_identity::token_lifecycle::sandboxes_queued`). A second replica's
+//! that org's sandboxes (written through the `SandboxTokenAudit` port,
+//! `oxy_custom_apps::sandbox_token_audit`, whose one implementation is the
+//! identity domain's token lifecycle). A second replica's
 //! pass finds the rows already deleting and writes nothing.
 //!
 //! The rule is stated twice — [`ended_at`] and [`is_due`] in Rust for the look
@@ -37,7 +39,7 @@ use uuid::Uuid;
 
 use super::delete::{self, Expect};
 use super::{SandboxError, TeardownReason};
-use oxy_identity::token_lifecycle::sandboxes_queued::{self, QueuedSandbox};
+use oxy_custom_apps::sandbox_token_audit::{QueuedTeardown, SandboxTokenAudit};
 
 /// Ended tokens handled per pass; the next pass continues. Each holds at most
 /// `MAX_SANDBOXES_PER_TOKEN` sandboxes.
@@ -123,10 +125,13 @@ async fn ended_tokens<C: ConnectionTrait>(
 /// One pass at `now`; how many teardowns it queued. A token whose sandboxes
 /// cannot be deleted is logged and left for the next pass; only a failed read
 /// of the list fails the pass.
-pub(super) async fn sweep(db: &DatabaseConnection, now: DateTime<Utc>) -> Result<usize, DbErr> {
+pub(super) async fn sweep(
+    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
+    now: DateTime<Utc>,
+) -> Result<usize, DbErr> {
     let mut queued = 0;
     for (token_id, sandboxes) in ended_tokens(db, now - grace(), TOKENS_PER_PASS).await? {
-        match delete_sandboxes_of(db, token_id, &sandboxes, now).await {
+        match delete_sandboxes_of((db, audit), token_id, &sandboxes, now).await {
             Ok(count) => queued += count,
             Err(e) => {
                 tracing::warn!(%token_id, error = %e,
@@ -148,7 +153,7 @@ struct Queued {
 /// sandboxes that is still what the pass selected, and record the event.
 /// Answers how many teardowns were queued; none writes nothing.
 async fn delete_sandboxes_of(
-    db: &DatabaseConnection,
+    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
     token_id: Uuid,
     sandboxes: &[Selected],
     now: DateTime<Utc>,
@@ -174,11 +179,12 @@ async fn delete_sandboxes_of(
     if queued.is_empty() {
         return Ok(0);
     }
-    let named: Vec<QueuedSandbox> = queued.iter().map(Queued::named).collect();
+    let named: Vec<QueuedTeardown> = queued.iter().map(Queued::named).collect();
     // The system wrote it, on the global worker's tick, in this transaction.
     let context = AuditContext::default();
     let sink = TxnAuditSink::system(&txn, &context);
-    sandboxes_queued::record(&txn, &sink, &token, ended, &named)
+    audit
+        .record_queued(&txn, &sink, &token, ended, &named)
         .await
         .map_err(|e| SandboxError::db("record the ended token's sandboxes", format!("{e:?}")))?;
     txn.commit()
@@ -191,8 +197,8 @@ async fn delete_sandboxes_of(
 }
 
 impl Queued {
-    fn named(&self) -> QueuedSandbox {
-        QueuedSandbox {
+    fn named(&self) -> QueuedTeardown {
+        QueuedTeardown {
             org_id: self.app.org_id,
             app_id: self.app.id,
             environment: self.environment.name(),

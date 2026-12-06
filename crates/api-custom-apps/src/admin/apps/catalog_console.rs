@@ -26,12 +26,14 @@
 use std::collections::{HashMap, HashSet};
 
 use axum::extract::Path;
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use entity::prelude::{Apps, CatalogApps, Organizations};
 use entity::{apps, catalog_apps};
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::catalog::install_state::{self, StoreState};
+use oxy_custom_apps::publisher::Publisher;
 use oxy_platform::db::establish_connection;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
@@ -395,7 +397,7 @@ pub async fn set_default(
 
 /// `POST /api/customer-apps/{id}/catalog/installs`.
 pub async fn install_into_org(
-    _: RefuseSandboxAgent,
+    (_, State(publisher)): (RefuseSandboxAgent, State<Publisher>),
     // One tuple extractor: who is asking and what they reach.
     (scope, actor): (AdminScope, RequestActor),
     marker: Option<Extension<AppPublishTokenAuth>>,
@@ -412,7 +414,7 @@ pub async fn install_into_org(
         ));
     }
     let (app, _) = listed_app(&db, id).await?;
-    let install = match ensure_install(&db, &app, body.org_id)
+    let install = match ensure_install((&db, &*publisher.oltp), &app, body.org_id)
         .await
         .map_err(internal)?
     {
@@ -464,7 +466,7 @@ async fn row_of(db: &DatabaseConnection, install: &apps::Model) -> Result<Instal
 
 /// `POST /api/customer-apps/{id}/catalog/installs/{install_id}/refresh`.
 pub async fn refresh_install(
-    _: RefuseSandboxAgent,
+    (_, State(publisher)): (RefuseSandboxAgent, State<Publisher>),
     scope: AdminScope,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, install_id)): Path<(Uuid, Uuid)>,
@@ -480,7 +482,9 @@ pub async fn refresh_install(
             row.source_config["catalog_app_id"] == json!(id) && reaches(&scope, row.org_id)
         })
         .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "No such install of this app."))?;
-    let state: StoreState = refresh_store(&db, &install).await.map_err(internal)?;
+    let state: StoreState = refresh_store((&db, &*publisher.oltp), &install)
+        .await
+        .map_err(internal)?;
     tracing::info!(install_id = %install.id, store = state.as_str(), "refreshed a catalog install's store");
     row_of(&db, &install).await.map(Json)
 }

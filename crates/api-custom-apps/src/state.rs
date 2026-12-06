@@ -10,6 +10,7 @@ use oxy_access::PlatformDatabase;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps_data::ports::OltpChangeStatus;
+use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_surface_core::app_lifecycle::AppLifecycle;
@@ -49,6 +50,11 @@ pub struct CustomAppsState {
     /// required, and set by `oxy-server` to the one adapter, the `oltp`
     /// group's `oltp_changes::PlatformOltpChangeStatus`.
     pub oltp_status: Arc<dyn OltpChangeStatus>,
+    /// Where the console's app-data browser reads a sandbox's own OLTP branch
+    /// from, as the function gate does (custom-apps split C6-prep): required,
+    /// and set by `oxy-server` to the one adapter,
+    /// `custom_apps_env_branch_homes()`.
+    pub env_homes: Arc<dyn EnvBranchHomes>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -96,5 +102,11 @@ impl FromRef<CustomAppsState> for Arc<dyn AppLifecycle> {
 impl FromRef<CustomAppsState> for Arc<dyn OltpChangeStatus> {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.oltp_status.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn EnvBranchHomes> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.env_homes.clone()
     }
 }

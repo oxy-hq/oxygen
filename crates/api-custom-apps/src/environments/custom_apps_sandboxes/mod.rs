@@ -27,7 +27,7 @@
 //! * [`migrations_task`] — a sandbox build's Airhouse migrations, queued;
 //! * [`oltp_task`] — the sandbox's own schema on the org's OLTP staging
 //!   branch, seeded and migrated, queued; [`oltp_home`] its steps and
-//!   [`oltp_state`] what the row records of it;
+//!   `oxy_custom_apps_runtime::oltp_state` what the row records of it;
 //! * [`oxy_custom_apps::sandbox_retention`] — which builds a publish may prune, sandbox builds apart;
 //! * [`teardown`] — the second half of a delete, on the worker fleet;
 //! * [`maintenance`] — the loop that expires idle sandboxes (and those 30 days
@@ -53,11 +53,9 @@ pub mod maintenance;
 pub mod migrations_task;
 pub mod oltp_branch_dto;
 pub mod oltp_home;
-pub mod oltp_state;
 pub mod oltp_task;
 pub mod ops;
 mod orphan_branches;
-pub mod outbox;
 pub mod planes;
 pub(crate) mod planes_pin;
 pub mod publish;
@@ -128,7 +126,7 @@ pub struct EnvironmentDto {
     pub url: Option<String>,
     /// A sandbox's own schema on the org's OLTP staging branch, once a
     /// publish has queued it; `null` otherwise.
-    pub oltp_schema: Option<oltp_state::OltpSchemaDto>,
+    pub oltp_schema: Option<oxy_custom_apps_runtime::oltp_state::OltpSchemaDto>,
     /// A sandbox's own OLTP branch (`planes.oltp` `branch` or `empty`), from
     /// the moment its cut is recorded; `null` for a sandbox on `schema`, for
     /// production and for staging.

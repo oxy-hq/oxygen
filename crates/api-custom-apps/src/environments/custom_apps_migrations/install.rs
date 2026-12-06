@@ -88,7 +88,7 @@ async fn migrate_install(
 /// production build, to that build's files: what installing, a refresh and the
 /// sweep do. Production is the catalog app's own pointer, never the build a
 /// failed install is pinned to. Nothing for any other row.
-pub(crate) async fn migrate_new_install(
+pub async fn migrate_new_install(
     db: &DatabaseConnection,
     install: &apps::Model,
 ) -> Result<Applied, MigrationError> {
@@ -203,12 +203,29 @@ async fn record_outcome(
     let pinned = state_of(db, install.id)
         .await?
         .and_then(|row| row.pinned_build_id);
-    if crate::environments::catalog_store::has_store(db, install, catalog_app_id).await {
+    if has_store(db, install, catalog_app_id).await {
         let pin = pinned.or(previous);
         record(db, install, StoreState::Failed, pin, Some(e.to_string())).await
     } else {
         record(db, install, StoreState::NeedsStore, pinned, None).await
     }
+}
+
+/// Whether `install`'s org has the store its catalog app's writer names. A
+/// read that fails counts as having one, so the failure is shown, not hidden
+/// as a store still to provision. A private copy of the console's
+/// (`catalog_installs::store`), so the migrations name no console code when
+/// they go with the environments (custom-apps split C6-prep). Change both
+/// together.
+async fn has_store(db: &DatabaseConnection, install: &apps::Model, catalog_app_id: Uuid) -> bool {
+    let Ok(writer) = oxy_shared::oltp_writer::WriterRef::app(
+        oxy_shared::oltp_writer::catalog_writer_name(catalog_app_id),
+    ) else {
+        return true;
+    };
+    oxy_oltp::resolver::writer_is_provisioned(db, install.org_id, &writer)
+        .await
+        .unwrap_or(true)
 }
 
 /// The listed catalog app's release and its installs; `None` when the app is

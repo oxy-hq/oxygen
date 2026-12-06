@@ -194,38 +194,26 @@ use crate::custom_apps_auth::AuthOutcome;
 use manifest_entry::FunctionManifestEntry;
 use run_outcome::RunOutcome;
 
-/// Resolve the durable-queue `TaskPolicy` for a background function job from its
-/// raw manifest JSON (the `app_functions.manifest_json` value). `None` when the
-/// function requests no retries. Single construction site for both the scheduled
-/// fire (serialized into the schedule's `variables` at publish) and the manual
-/// trigger (built in-host) — so the two paths can't drift.
+/// The durable-queue `TaskPolicy` of a background function job, from its raw
+/// manifest JSON: `oxy_custom_apps_runtime::function_manifest::
+/// function_task_policy` (the one construction site, in the runtime since
+/// custom-apps split C6-prep), with the `oxygen` block read as it always was.
 pub(crate) fn function_task_policy(
     manifest: &serde_json::Value,
 ) -> Option<agentic_core::delegation::TaskPolicy> {
-    let entry: FunctionManifestEntry = serde_json::from_value(manifest.clone()).ok()?;
-    let retry = entry.retry_policy()?;
-    Some(agentic_core::delegation::TaskPolicy {
-        retry: Some(retry),
-        fallback_targets: Vec::new(),
-    })
+    oxy_custom_apps_runtime::function_manifest::function_task_policy::<
+        oxy_custom_apps::platform_access::PlatformActionSpecs,
+    >(manifest)
 }
 
-/// The webhook contract a function declares, from its raw `manifest_json`.
-///
-/// `None` means the function did not declare one, which the route treats as
-/// "not a webhook endpoint" — a 404, not a 401. Telling an anonymous caller
-/// apart "wrong signature" from "no such endpoint" is a small thing, but the
-/// route is unauthenticated, so it is the only thing separating a probe from a
-/// map of every function an app has.
+/// The webhook contract a function declares, from its raw `manifest_json`:
+/// `oxy_custom_apps_runtime::function_manifest::function_webhook_contract`,
+/// parsed as [`function_task_policy`] parses it. `None` is "not a webhook
+/// endpoint", a 404.
 pub(crate) fn function_webhook_contract(manifest: &serde_json::Value) -> Option<WebhookContract> {
-    let entry: FunctionManifestEntry = serde_json::from_value(manifest.clone()).ok()?;
-    let w = entry.webhook?;
-    Some(WebhookContract {
-        secret_var: w.secret_var?,
-        signature_header: w.signature_header?,
-        encoding: w.encoding.unwrap_or_else(|| "hex".to_string()),
-        signature_prefix: w.signature_prefix.filter(|p| !p.is_empty()),
-    })
+    oxy_custom_apps_runtime::function_manifest::function_webhook_contract::<
+        oxy_custom_apps::platform_access::PlatformActionSpecs,
+    >(manifest)
 }
 
 /// The resolved contract [`function_webhook_contract`] answers:
@@ -682,6 +670,9 @@ pub struct RouteInvocation<'a> {
     /// App events, as the host reaches them (custom-apps split C5-prep).
     pub app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    /// Where a sandbox's own OLTP branch is read from
+    /// (`env_policy::EnvBranchHomes`), as the serve route was handed it.
+    pub env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
 }
 
 /// Admit, run and answer a route call the serve route has authenticated and
@@ -711,6 +702,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
         usage_sink,
         app_events,
         preagg,
+        env_homes,
     } = invocation;
     let app = &outcome.app;
     let request = RouteRequest {
@@ -735,9 +727,15 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
         read_plane::route::refuse_writer(&request, &admitted.manifest)?;
         let call = admit_route_call(&db, &outcome, &admitted, &request).await?;
         let admission = admitted.admission.clone();
-        let prepared = pipeline::prepare(&db, app, admission, admitted.build(), function_name)
-            .await
-            .map_err(|e| e.into_response(function_name))?;
+        let prepared = pipeline::prepare(
+            (&db, &env_homes),
+            app,
+            admission,
+            admitted.build(),
+            function_name,
+        )
+        .await
+        .map_err(|e| e.into_response(function_name))?;
         // A query-mode call is looked up after the rate limit; a hit answers
         // here, with no invocation row (`read_plane::route`).
         let policy = &prepared.policy;
@@ -1022,6 +1020,7 @@ async fn isolate_route(
         query_exec: run.query_exec,
         usage_sink: run.usage_sink,
         app_events: run.app_events,
+        env_homes: prepared.env_homes.clone(),
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -1233,11 +1232,13 @@ pub(crate) async fn run_scheduled_function(
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
     events: Option<RunEventSink>,
-    // The query executor and the usage sink, from the node draining the queue.
-    (query_exec, usage_sink, app_events): (
+    // The query executor, the usage sink, app events and the sandbox branch
+    // homes, from the node draining the queue.
+    (query_exec, usage_sink, app_events, env_homes): (
         std::sync::Arc<dyn seam::FunctionQueryExecutor>,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
         std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+        std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     ),
     // Layer-1 preagg cache from the node draining the queue, so a scheduled
     // `ctx.semantic` resolves rollups like its HTTP-invoked twin.
@@ -1261,9 +1262,15 @@ pub(crate) async fn run_scheduled_function(
     .await
     .map_err(|e| e.into_message(function_name))?;
     let admission = admitted.admission.clone();
-    let prepared = pipeline::prepare(db, &app, admission, admitted.build(), function_name)
-        .await
-        .map_err(|e| e.into_message(function_name))?;
+    let prepared = pipeline::prepare(
+        (db, &env_homes),
+        &app,
+        admission,
+        admitted.build(),
+        function_name,
+    )
+    .await
+    .map_err(|e| e.into_message(function_name))?;
     let owner_id = org_owner(db, app.org_id).await?;
     let parent = event_run
         .as_ref()
@@ -1524,6 +1531,7 @@ fn system_run_args<'a>(
         query_exec: run.query_exec,
         usage_sink: run.usage_sink,
         app_events: run.app_events,
+        env_homes: prepared.env_homes.clone(),
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -1710,6 +1718,9 @@ struct RunArgs<'a> {
     /// The usage sink `ctx.platform.facts` reads page views through (CA8).
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+    /// Where a sandbox's own OLTP branch is read from, for a `ctx.call` the
+    /// run makes (`env_policy::EnvBranchHomes`).
+    env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     app: &'a entity::apps::Model,
     artifact_js: String,
     body: Vec<u8>,
@@ -1800,19 +1811,21 @@ struct RunArgs<'a> {
 
 #[cfg(feature = "custom-app-functions")]
 impl RunArgs<'_> {
-    /// The platform database, the usage sink and app events, as the host
-    /// takes them.
+    /// The platform database, the usage sink, app events and the sandbox
+    /// branch homes, as the host takes them.
     fn store(
         &self,
     ) -> (
         sea_orm::DatabaseConnection,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
         std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+        std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     ) {
         (
             self.db.clone(),
             self.usage_sink.clone(),
             self.app_events.clone(),
+            self.env_homes.clone(),
         )
     }
 }

@@ -8,7 +8,8 @@
 //! Since custom-apps split B2 prep it also holds what a domain needs to say
 //! where an environment's OLTP lives, again without the store client: a branch
 //! cut ([`BranchCut`], [`CutScope`]), a sandbox's schema name on the staging
-//! branch ([`SandboxSchema`]) and which store's outbox to read
+//! branch ([`SandboxSchema`]), what its seed copied ([`SeedReport`], since
+//! custom-apps split C6-prep) and which store's outbox to read
 //! ([`OutboxTarget`]). These are imported from here, not through `oxy-oltp`.
 
 use std::fmt;
@@ -18,9 +19,11 @@ use uuid::Uuid;
 
 mod branch_cut;
 pub mod sandbox_schema;
+mod seed_report;
 
 pub use self::branch_cut::{BranchCut, CutScope};
 pub use self::sandbox_schema::{SandboxNameError, SandboxSchema};
+pub use self::seed_report::SeedReport;
 
 /// Postgres identifiers are capped at 63 bytes. Role names are the longest
 /// derived form (`<prefix>_<name>_rw`), so the raw name is bounded well below.

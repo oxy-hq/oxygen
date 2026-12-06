@@ -871,6 +871,7 @@ impl Duck {
                 self.db.clone(),
                 crate::usage_sink(),
                 crate::app_events_host(),
+                crate::env_homes(),
             ),
             writes,
             Uuid::new_v4(),

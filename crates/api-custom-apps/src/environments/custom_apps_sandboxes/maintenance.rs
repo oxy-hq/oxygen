@@ -44,11 +44,13 @@
 //! at once queue one teardown between them; and a teardown holds the
 //! sandbox's lock for its whole run (`super::lock`).
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use entity::{app_environments, apps};
 use oxy_custom_apps::sandbox_activity as activity;
+use oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit;
 use oxy_oltp::env_branches::EXPIRY_DAYS;
 use oxy_shared::custom_apps_planes::{AirhouseMode, OltpMode, ResolvedPlanes};
 use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
@@ -98,7 +100,10 @@ impl MaintenanceConfig {
 
 /// Spawn the detached loop. Pure DB work, so it runs on any node regardless
 /// of `--no-workers`; the queued teardowns run wherever the worker fleet does.
-pub fn spawn(config: MaintenanceConfig) {
+///
+/// `audit` writes the event of a pass over sandboxes whose token ended
+/// (`SandboxTokenAudit`; `oxy-server` hands its one implementation).
+pub fn spawn(config: MaintenanceConfig, audit: Arc<dyn SandboxTokenAudit>) {
     tokio::spawn(async move {
         let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
@@ -119,7 +124,7 @@ pub fn spawn(config: MaintenanceConfig) {
         tick.tick().await; // skip the startup storm, as previews::maintenance does
         loop {
             tick.tick().await;
-            match sweep(&db, Utc::now()).await {
+            match sweep((&db, &*audit), Utc::now()).await {
                 Ok(0) => {}
                 Ok(queued) => tracing::info!(queued, "sandbox_maintenance: teardowns queued"),
                 Err(e) => tracing::warn!(error = %e, "sandbox_maintenance: sweep failed"),
@@ -155,14 +160,17 @@ pub fn expires_from_fork(planes: &ResolvedPlanes) -> bool {
 /// branches no sandbox holds.
 /// Answers how many teardowns it queued. A sandbox that cannot be deleted is
 /// logged and left for the next pass; only a failed read fails the pass.
-pub async fn sweep(db: &DatabaseConnection, now: DateTime<Utc>) -> Result<usize, DbErr> {
-    sweep_with(db, now, expires_from_fork).await
+pub async fn sweep(
+    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
+    now: DateTime<Utc>,
+) -> Result<usize, DbErr> {
+    sweep_with((db, audit), now, expires_from_fork).await
 }
 
 /// [`sweep`], with the rule for which planes expire from the fork passed in:
 /// the seam the tests use to force it `true`.
 pub async fn sweep_with(
-    db: &DatabaseConnection,
+    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
     now: DateTime<Utc>,
     expires: fn(&ResolvedPlanes) -> bool,
 ) -> Result<usize, DbErr> {
@@ -174,7 +182,7 @@ pub async fn sweep_with(
         .map(|(app_id, name)| (app_id, name, idle_since))
         .collect();
     let mut queued = delete_each(db, idle, TeardownReason::Expired).await;
-    queued += super::token_ended::sweep(db, now).await?;
+    queued += super::token_ended::sweep((db, audit), now).await?;
     let stale = stale_teardowns(db, now - stale_teardown(), SANDBOXES_PER_PASS).await?;
     queued += delete_each(db, stale, TeardownReason::Retried).await;
     let cutoff = now - chrono::Duration::days(EXPIRY_DAYS);

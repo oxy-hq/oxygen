@@ -2,7 +2,7 @@
 //! `internal-docs/catalog-apps.md` §2.6), against the real handlers.
 
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use entity::{apps, users};
 use oxy_access::staff::admin_scope::AdminScope;
@@ -57,7 +57,7 @@ async fn installs_of(db: &DatabaseConnection, app_id: Uuid) -> Vec<apps::Model> 
 
 async fn install_into(c: &Catalog, org_id: Uuid) -> Result<Uuid, StatusCode> {
     install_into_org(
-        RefuseSandboxAgent,
+        (RefuseSandboxAgent, State(crate::publisher())),
         (scope_of(&c.db, &c.staff).await, actor(&c.staff)),
         None,
         Path(c.app.id),
@@ -139,7 +139,7 @@ async fn default_on_installs_everywhere() {
     assert_eq!(status, StatusCode::ACCEPTED);
     assert!(entry.is_default);
     // Nothing starts from the request: the fleet-claimed sweep installs it.
-    oxy_api_custom_apps::catalog_installs::sweep::sweep_once(&c.db)
+    oxy_api_custom_apps::catalog_installs::sweep::sweep_once(&c.db, crate::oltp())
         .await
         .expect("sweep");
     assert!(
@@ -171,7 +171,7 @@ async fn default_on_is_refused_to_a_grant_that_does_not_reach_every_org() {
         .expect("listing")
         .expect("listed");
     assert!(!listing.is_default, "the flag is unchanged");
-    oxy_api_custom_apps::catalog_installs::sweep::sweep_once(&c.db)
+    oxy_api_custom_apps::catalog_installs::sweep::sweep_once(&c.db, crate::oltp())
         .await
         .expect("sweep");
     assert!(installs_of(&c.db, c.app.id).await.is_empty(), "no installs");
@@ -207,7 +207,7 @@ async fn refresh_answers_the_installs_state() {
     seed_workspace(&c.db, org.id).await;
     let id = install_into(&c, org.id).await.expect("install");
     let Json(row) = refresh_install(
-        RefuseSandboxAgent,
+        (RefuseSandboxAgent, State(crate::publisher())),
         scope_of(&c.db, &c.staff).await,
         None,
         Path((c.app.id, id)),
@@ -216,7 +216,7 @@ async fn refresh_answers_the_installs_state() {
     .expect("refresh");
     assert_eq!(row.store, "ready");
     let other = refresh_install(
-        RefuseSandboxAgent,
+        (RefuseSandboxAgent, State(crate::publisher())),
         scope_of(&c.db, &c.staff).await,
         None,
         Path((Uuid::new_v4(), id)),

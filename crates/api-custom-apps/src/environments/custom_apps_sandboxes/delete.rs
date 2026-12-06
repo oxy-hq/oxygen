@@ -29,7 +29,7 @@ use super::expiry_audit::expiry_entry;
 use super::ops::require_sandbox;
 use super::teardown::{self, SandboxTeardownTask};
 use super::{SandboxError, TeardownReason};
-use crate::custom_apps_environments::{self, EnvAction};
+use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
 
 /// Mark the sandbox deleting, clear its pointer and queue its teardown;
 /// answers the teardown's run id. See [`delete`].
@@ -329,7 +329,7 @@ async fn mark_deleting_and_queue<C: ConnectionTrait>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::custom_apps_agent_fixture as fixture;
+    use oxy_surface_core::agent_fixture as fixture;
 
     const TOKEN: Uuid = Uuid::from_u128(0x70);
 

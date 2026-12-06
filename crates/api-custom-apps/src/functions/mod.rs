@@ -22,6 +22,10 @@ pub(crate) mod notify_ports;
 /// The org directory `ctx.org.*` reads (out of the `serve` group with
 /// custom-apps split B5: the host is its one caller).
 pub mod org_directory;
+/// The one `app.staging.held` writer: the function host's held log, and the
+/// agent piece through the `HeldLog` port (out of the `environments` group
+/// with custom-apps split C6-prep).
+pub mod staging_held;
 /// The provider webhooks that queue a function run (out of the `events` group
 /// with custom-apps split C5-prep: they read the function's webhook contract
 /// and enqueue through `FunctionRuns`, nothing of app events).

@@ -18,8 +18,8 @@ use sea_orm::DatabaseConnection;
 use super::planes::fork_point;
 use super::task::{BranchOp, EnvBranchTask, enqueue};
 use super::wants_branch;
-use crate::custom_apps_env_resolve::sandbox_row;
 use crate::custom_apps_sandboxes::publish::SandboxBuild;
+use oxy_custom_apps::env_resolve::sandbox_row;
 
 /// The warnings of queueing the branch task for `build`'s sandbox, or `None`
 /// when the sandbox does not ask for a branch (the caller queues its schema

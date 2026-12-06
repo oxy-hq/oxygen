@@ -105,6 +105,10 @@ pub struct ProjectFunctionHost {
     /// write's nudge and `ctx.tables.changes` (custom-apps split C5-prep).
     /// Required; handed in beside `db`.
     app_events: Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+    /// Where a sandbox's own OLTP branch is read from, which a `ctx.apps.call`
+    /// hands its callee's admission (`env_policy::EnvBranchHomes`). Required;
+    /// handed in beside `db`.
+    env_homes: Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     http: reqwest::Client,
     /// §11.3 allowlist — database names `ctx.warehouse.*` may write to. Empty →
     /// the function may not write to any database (fail-closed).
@@ -510,10 +514,11 @@ impl ProjectFunctionHost {
     pub fn new(
         proj_ctx: Arc<dyn FunctionProjectContext>,
         query_exec: Arc<dyn FunctionQueryExecutor>,
-        (db, usage_sink, app_events): (
+        (db, usage_sink, app_events, env_homes): (
             DatabaseConnection,
             Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
             Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+            Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
         ),
         write_destinations: Vec<String>,
         project_id: Uuid,
@@ -557,6 +562,7 @@ impl ProjectFunctionHost {
             db,
             usage_sink,
             app_events,
+            env_homes,
             write_destinations,
             project_id,
             app_id,

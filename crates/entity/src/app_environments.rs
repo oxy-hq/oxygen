@@ -32,7 +32,7 @@ pub struct Model {
     pub deleting_at: Option<DateTimeWithTimeZone>,
     /// A sandbox's own schema on the org's OLTP staging branch, as the
     /// platform last left it: its name, `seeding` / `ready` / `failed`, and
-    /// the branch cut it was seeded on (`custom_apps_sandboxes::oltp_state`).
+    /// the branch cut it was seeded on (`oxy_custom_apps_runtime::oltp_state`).
     /// `None` until a publish to the sandbox queues it, and always for
     /// `production` and `staging`.
     #[sea_orm(column_type = "JsonBinary", nullable)]

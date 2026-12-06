@@ -30,7 +30,7 @@ use sea_orm::DatabaseConnection;
 use super::environment_gate::{self, Admission, GateError};
 use oxy_custom_apps::nonproduction_destinations::destinations_from_build_manifest;
 use oxy_custom_apps::shared_env::effective_shared_env;
-use oxy_custom_apps_runtime::env_policy::{EnvPolicy, SecretsHome};
+use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, EnvPolicy, SecretsHome};
 
 /// The policy `admission`'s run of `build` executes under.
 ///
@@ -40,7 +40,7 @@ use oxy_custom_apps_runtime::env_policy::{EnvPolicy, SecretsHome};
 /// this build and production's mark `shared`, and the build's
 /// `nonProduction.destinations`.
 pub(crate) async fn build(
-    db: &DatabaseConnection,
+    (db, homes): (&DatabaseConnection, &dyn EnvBranchHomes),
     admission: Admission,
     app: &apps::Model,
     build: &app_builds::Model,
@@ -51,7 +51,7 @@ pub(crate) async fn build(
     // The planes first: the one place both are called, so every path that
     // runs a function reads the row before it asks where `ctx.oltp` lands.
     let admission = environment_gate::with_planes(db, admission, app).await?;
-    let admission = environment_gate::with_oltp_home(db, admission, app).await?;
+    let admission = environment_gate::with_oltp_home((db, homes), admission, app).await?;
     let manifest = build.manifest_json.as_ref();
     // An environment on its own secrets path reads nothing from production,
     // so there is no build of production's to consult.
@@ -171,6 +171,23 @@ mod tests {
         .expect("admitted")
     }
 
+    /// Neither test reaches a sandbox's own branch: production asks nothing,
+    /// and staging never has a branch of its own.
+    struct UnusedHomes;
+
+    #[async_trait::async_trait]
+    impl EnvBranchHomes for UnusedHomes {
+        async fn home_for(
+            &self,
+            _: &DatabaseConnection,
+            _: &apps::Model,
+            _: &AppEnvironment,
+            _: oxy_shared::custom_apps_planes::OltpMode,
+        ) -> Result<oxy_custom_apps_runtime::env_policy::OltpHome, sea_orm::DbErr> {
+            unreachable!("no environment here has an OLTP branch of its own")
+        }
+    }
+
     /// Production is the admission's policy untouched, with no query: the
     /// connection is disconnected, so any statement panics. The build's pin,
     /// shared keys and mapping are all there to be (wrongly) picked up.
@@ -184,7 +201,7 @@ mod tests {
             },
         ] {
             let policy = build(
-                &db,
+                (&db, &UnusedHomes),
                 admitted(AppEnvironment::Production, entrance),
                 &app_row(),
                 &build_row(),
@@ -210,9 +227,14 @@ mod tests {
                 non_production_reach: true,
             },
         );
-        let outcome = std::panic::AssertUnwindSafe(build(&db, staging, &app_row(), &build_row()))
-            .catch_unwind()
-            .await;
+        let outcome = std::panic::AssertUnwindSafe(build(
+            (&db, &UnusedHomes),
+            staging,
+            &app_row(),
+            &build_row(),
+        ))
+        .catch_unwind()
+        .await;
         assert!(
             !matches!(outcome, Ok(Ok(_))),
             "a staging policy needs the OLTP branch lookup; without it the run must not start"

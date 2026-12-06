@@ -33,7 +33,7 @@ use super::copy_build;
 use super::env_diff::{EnvDiffDto, environment_diff};
 use super::planes_pin::{self, Pinner};
 use super::{EnvironmentDto, SandboxError, TeardownReason, ops};
-use crate::custom_apps_env_resolve::{
+use oxy_custom_apps::env_resolve::{
     may_open_environment, may_open_new_sandbox, may_open_non_production,
 };
 
@@ -370,7 +370,7 @@ pub async fn delete(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::custom_apps_agent_fixture as fixture;
+    use oxy_surface_core::agent_fixture as fixture;
 
     /// A sandbox agent token deletes a sandbox and nothing else, whatever it
     /// may open: the delete door refuses it production and staging by name.

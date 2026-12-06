@@ -28,7 +28,7 @@ agentic-core = { workspace = true }
 oxy-platform = { workspace = true }      # SecretManagerService, the secret stores
 oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
 oxy-custom-apps = { workspace = true }   # an app secret's audit and its grants
-oxy-identity = { workspace = true }      # the created-by email lookup
+oxy-tenancy = { workspace = true }       # the created-by email lookup (`user_labels`)
 oxy-looker = { workspace = true }        # the Looker client the credentials check signs in with
 # The OAuth connects (`integrations`, out of oxy-app 2026-11-21): the state
 # row (`quickbooks_oauth_states`), the vendor's token exchange and the nonce.

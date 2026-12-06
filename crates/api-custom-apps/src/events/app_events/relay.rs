@@ -145,12 +145,13 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::custom_apps_functions::function_task_policy;
+use oxy_custom_apps::platform_access::PlatformActionSpecs;
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
 use oxy_custom_apps_data::event_store::is_relayed;
 use oxy_custom_apps_data::event_store::subscriptions::{Listener, listeners};
 use oxy_custom_apps_data::events::marks;
 use oxy_custom_apps_data::events::table::is_table_event_type;
+use oxy_custom_apps_runtime::function_manifest::function_task_policy;
 
 // Which store an environment's events wait in, and what a store vouches for.
 mod vouch;
@@ -262,10 +263,12 @@ pub struct RelayedEvent {
 /// attempt included), or 5 attempts backing off from 10 s to 10 minutes.
 pub fn listener_task_policy(function_manifest: &Value) -> TaskPolicy {
     if function_manifest.pointer("/retries/maxAttempts").is_some() {
-        return function_task_policy(function_manifest).unwrap_or(TaskPolicy {
-            retry: None,
-            fallback_targets: Vec::new(),
-        });
+        return function_task_policy::<PlatformActionSpecs>(function_manifest).unwrap_or(
+            TaskPolicy {
+                retry: None,
+                fallback_targets: Vec::new(),
+            },
+        );
     }
     TaskPolicy {
         retry: Some(RetryPolicy {

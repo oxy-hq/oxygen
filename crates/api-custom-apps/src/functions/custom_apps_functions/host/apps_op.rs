@@ -182,19 +182,21 @@ pub(super) struct Target {
 }
 
 impl ProjectFunctionHost {
-    /// The query executor, the usage sink and app events a call hands its
-    /// callee: this host's own.
+    /// The query executor, the usage sink, app events and the sandbox branch
+    /// homes a call hands its callee: this host's own.
     fn call_ports(
         &self,
     ) -> (
         std::sync::Arc<dyn super::FunctionQueryExecutor>,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
         std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+        std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     ) {
         (
             self.query_exec.clone(),
             self.usage_sink.clone(),
             self.app_events.clone(),
+            self.env_homes.clone(),
         )
     }
 

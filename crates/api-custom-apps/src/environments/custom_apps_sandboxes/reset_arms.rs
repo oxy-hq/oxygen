@@ -24,8 +24,8 @@ use super::airhouse_overlay::reset_airhouse_overlay;
 use super::reset::{PlaneReset, ResetStatus, ResetTarget};
 use crate::custom_apps_migrations::AirhouseDrop;
 use crate::custom_apps_secrets::delete_environment_secrets;
-use crate::custom_apps_storage::{delete_environment_assets, delete_environment_prefix};
 use oxy_custom_apps::planes::environment_planes;
+use oxy_custom_apps::storage::{delete_environment_assets, delete_environment_prefix};
 use oxy_shared::custom_apps_planes::outbox::PREFIX;
 use oxy_shared::custom_apps_planes::{AirhouseMode, Plane};
 

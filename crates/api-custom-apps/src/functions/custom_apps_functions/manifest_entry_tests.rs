@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::FunctionManifestEntry;
+use super::{FunctionManifestEntry, ManifestEntryExt};
 
 fn entry(json: serde_json::Value) -> FunctionManifestEntry {
     serde_json::from_value(json).expect("an entry")

@@ -19,9 +19,17 @@
 //!   every other caller queues a run through (domain CA3, B4).
 //! - [`function_trigger`]: why a one-off function job was queued, what the
 //!   queue reads back, and the `FunctionRuns` port's vocabulary.
+//! - [`function_manifest`]: what a function's manifest entry declares, as the
+//!   host, the environment schedules and the app events read it, and the
+//!   retry policy and webhook contract it resolves to (custom-apps split
+//!   C6-prep).
+//! - [`oltp_state`]: a sandbox's own OLTP schema as its row records it, and
+//!   the `ctx.oltp` home that makes (custom-apps split C6-prep).
 
 pub mod env_policy;
+pub mod function_manifest;
 pub mod function_runs;
 pub mod function_trigger;
 pub mod log_line;
+pub mod oltp_state;
 pub mod tail;

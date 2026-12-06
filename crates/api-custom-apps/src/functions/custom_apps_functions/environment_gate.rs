@@ -34,7 +34,7 @@
 //! the modes of its planes ([`with_planes`]), then where its `ctx.oltp` lands
 //! ([`with_oltp_home`], P4b). The org has at most one OLTP staging branch;
 //! staging runs in the app's schema there, and a sandbox in a schema of its
-//! own, when its row records one ready (`custom_apps_sandboxes::oltp_state`).
+//! own, when its row records one ready (`oxy_custom_apps_runtime::oltp_state`).
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -42,11 +42,12 @@ use entity::app_environments;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DbErr, EntityTrait};
 
-use crate::custom_apps_env_branch::home::{home_for, own_branch_mode};
 use crate::custom_apps_env_resolve::{ResolvedEnvironment, may_open_non_production};
 use crate::custom_apps_staging_pin::PinNotReady;
 use oxy_custom_apps::planes::planes_from_row;
-use oxy_custom_apps_runtime::env_policy::{EnvPolicy, OltpHome, SandboxUnready};
+use oxy_custom_apps_runtime::env_policy::{
+    EnvBranchHomes, EnvPolicy, OltpHome, SandboxUnready, own_branch_mode,
+};
 use oxy_shared::custom_apps_planes::ResolvedPlanes;
 
 /// How a run reached the gate.
@@ -287,10 +288,11 @@ fn planes_for(
 /// always writes its own database and pays no lookup. Outside production, one
 /// lookup of the org's staging branch ([`oltp_home_for`]); a sandbox in an
 /// org that has one also reads its own row ([`sandbox_oltp_home`]). A sandbox
-/// whose planes ask for an OLTP branch of its own (`home::own_branch_mode`) skips
-/// the staging lookup and takes `custom_apps_env_branch::home::home_for`.
+/// whose planes ask for an OLTP branch of its own (`env_policy::own_branch_mode`)
+/// skips the staging lookup and asks `homes` (`EnvBranchHomes`, the environment
+/// branches' reading, which `oxy-server` wires).
 pub(crate) async fn with_oltp_home(
-    db: &sea_orm::DatabaseConnection,
+    (db, homes): (&sea_orm::DatabaseConnection, &dyn EnvBranchHomes),
     mut admission: Admission,
     app: &entity::apps::Model,
 ) -> Result<Admission, sea_orm::DbErr> {
@@ -298,7 +300,9 @@ pub(crate) async fn with_oltp_home(
         return Ok(admission);
     }
     if let Some(mode) = own_branch_mode(&admission.policy) {
-        let home = home_for(db, app, admission.policy.environment(), mode).await?;
+        let home = homes
+            .home_for(db, app, admission.policy.environment(), mode)
+            .await?;
         admission.policy = admission.policy.with_oltp_home(home);
         return Ok(admission);
     }
@@ -328,7 +332,7 @@ async fn sandbox_oltp_home(
     environment: &AppEnvironment,
     cut: &oxy_shared::oltp_writer::BranchCut,
 ) -> Result<OltpHome, sea_orm::DbErr> {
-    use crate::custom_apps_sandboxes::oltp_state;
+    use oxy_custom_apps_runtime::oltp_state;
     let Some(schema) = sandbox_schema_of(&app.slug, environment) else {
         return Ok(OltpHome::SandboxUnready(SandboxUnready::NoSchemaName));
     };

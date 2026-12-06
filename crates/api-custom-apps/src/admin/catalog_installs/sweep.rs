@@ -16,6 +16,8 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use super::{Ensured, ensure_install, refresh_store};
+use oxy_custom_apps::publisher::OltpInstalls;
+use std::sync::Arc;
 
 pub const SWEEP_JOB: &str = "catalog_installs_sweep";
 pub const SWEEP_INTERVAL: Duration = Duration::from_secs(300);
@@ -40,8 +42,11 @@ impl std::ops::AddAssign for SweepReport {
 }
 
 /// One pass: install every default app where it is missing, then refresh every
-/// install that is not `ready`.
-pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
+/// install that is not `ready`. A store is migrated through `oltp`.
+pub async fn sweep_once(
+    db: &DatabaseConnection,
+    oltp: &dyn OltpInstalls,
+) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
     let defaults = catalog_apps::Entity::find()
         .filter(catalog_apps::Column::IsDefault.eq(true))
@@ -51,16 +56,16 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
         let Some(app) = apps::Entity::find_by_id(listing.app_id).one(db).await? else {
             continue;
         };
-        report += install_default_everywhere(db, &app).await?;
+        report += install_default_everywhere((db, oltp), &app).await?;
     }
-    report.refreshed += refresh_waiting(db).await?;
+    report.refreshed += refresh_waiting(db, oltp).await?;
     Ok(report)
 }
 
 /// Install `catalog` in every org that has a workspace and no install of it,
 /// its publisher's own org aside (it holds the app itself).
 pub async fn install_default_everywhere(
-    db: &DatabaseConnection,
+    (db, oltp): (&DatabaseConnection, &dyn OltpInstalls),
     catalog: &apps::Model,
 ) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
@@ -74,7 +79,7 @@ pub async fn install_default_everywhere(
         if org_id == catalog.org_id || installed.contains(&org_id) {
             continue;
         }
-        match ensure_install(db, catalog, org_id).await {
+        match ensure_install((db, oltp), catalog, org_id).await {
             Ok(Ensured::Created(_)) => report.installed += 1,
             Ok(Ensured::Existing(_)) => {}
             Ok(Ensured::NoWorkspace | Ensured::SlugTaken) => report.skipped += 1,
@@ -103,7 +108,7 @@ pub(crate) async fn orgs_with_a_workspace(db: &DatabaseConnection) -> Result<Vec
 /// Refresh every install whose store is not `ready`; how many became so. One
 /// still waiting for its store costs a control-plane read; only one whose store
 /// now exists, or that failed, reads the release's files.
-async fn refresh_waiting(db: &DatabaseConnection) -> Result<u32, DbErr> {
+async fn refresh_waiting(db: &DatabaseConnection, oltp: &dyn OltpInstalls) -> Result<u32, DbErr> {
     let waiting = catalog_install_state::Entity::find()
         .filter(catalog_install_state::Column::Store.ne(StoreState::Ready.as_str()))
         .all(db)
@@ -115,12 +120,11 @@ async fn refresh_waiting(db: &DatabaseConnection) -> Result<u32, DbErr> {
         };
         // Still no store: one control-plane read, not the bundle's files.
         if StoreState::parse(&row.store) == Some(StoreState::NeedsStore)
-            && !crate::environments::catalog_store::has_store(db, &install, row.catalog_app_id)
-                .await
+            && !super::store::has_store(db, &install, row.catalog_app_id).await
         {
             continue;
         }
-        match refresh_store(db, &install).await {
+        match refresh_store((db, oltp), &install).await {
             Ok(StoreState::Ready) => refreshed += 1,
             Ok(_) => {}
             Err(e) => {
@@ -132,8 +136,13 @@ async fn refresh_waiting(db: &DatabaseConnection) -> Result<u32, DbErr> {
 }
 
 /// Run [`sweep_once`] once per [`SWEEP_INTERVAL`] across the fleet until
-/// shutdown; the fleet claim lets one replica sweep per interval.
-pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
+/// shutdown; the fleet claim lets one replica sweep per interval. `oltp` is
+/// the migrations' port, `oxy-server`'s `OltpStoreInstalls`.
+pub fn spawn_sweep(
+    db: DatabaseConnection,
+    shutdown: CancellationToken,
+    oltp: Arc<dyn OltpInstalls>,
+) {
     let pass_db = db.clone();
     tokio::spawn(run_claimed(
         db,
@@ -142,8 +151,9 @@ pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
         shutdown.cancelled_owned(),
         move || {
             let db = pass_db.clone();
+            let oltp = oltp.clone();
             async move {
-                match sweep_once(&db).await {
+                match sweep_once(&db, &*oltp).await {
                     Ok(report) if report != SweepReport::default() => {
                         info!(?report, "catalog installs sweep");
                     }

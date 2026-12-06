@@ -16,6 +16,7 @@
 
 pub mod ensure;
 pub mod refresh;
+mod store;
 pub mod sweep;
 
 pub use ensure::{Ensured, ensure_install};

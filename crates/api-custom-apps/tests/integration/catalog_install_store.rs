@@ -155,11 +155,15 @@ async fn install_then_provision(
         .ensure_extra_writer(&install_writer(catalog_app_id), workspace)
         .await;
     // The sweep finds the store and applies the catalog app's files.
-    sweep_once(&installer.db).await.expect("sweep");
+    sweep_once(&installer.db, crate::oltp())
+        .await
+        .expect("sweep");
     assert_eq!(store_state(installer, install_id).await, StoreState::Ready);
     let row = install_row(installer, install_id).await;
     assert_eq!(
-        refresh_store(&installer.db, &row).await.expect("refresh"),
+        refresh_store((&installer.db, crate::oltp()), &row)
+            .await
+            .expect("refresh"),
         StoreState::Ready,
         "a refresh of a ready install stays ready"
     );
@@ -302,7 +306,9 @@ async fn a_release_skips_storeless_installs_and_pins_failed_ones() {
 
         // A sweep (or Retry) brings the store to production's files, not the
         // pinned build's: still failing, it stays failed and pinned.
-        sweep_once(&with_store.db).await.expect("sweep");
+        sweep_once(&with_store.db, crate::oltp())
+            .await
+            .expect("sweep");
         assert_eq!(
             store_state(&with_store, with_store_install).await,
             StoreState::Failed

@@ -1,6 +1,7 @@
 //! `POST /admin/apps`: registration, with the body's org checked against the caller's scope.
 
 use axum::Json;
+use axum::extract::State;
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::apps;
@@ -22,7 +23,10 @@ use oxy_custom_apps::app_names::{is_valid_slug, validate_display_name};
 // `pub`, beside `publish_one`: whoever calls it says who records the audit row.
 
 pub async fn create_app(
-    _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    (_, State(publisher)): (
+        oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+        State<oxy_custom_apps::publisher::Publisher>,
+    ),
     scope: AdminScope,
     Json(req): Json<CreateAppRequest>,
 ) -> Result<Json<AppResponse>, ApiErr> {
@@ -63,7 +67,7 @@ pub async fn create_app(
     }
 
     let created = create_app_unscoped(Json(req)).await?;
-    crate::admin::apps::catalog::set_up_install_store(&db, created).await
+    crate::admin::apps::catalog::set_up_install_store((&db, &*publisher.oltp), created).await
 }
 
 /// The workspace a new row names belongs to its org; and an install

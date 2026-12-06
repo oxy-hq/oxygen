@@ -290,6 +290,7 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         function_runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns),
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
         oltp_status: Arc::new(oxy_api_custom_apps::oltp_changes::PlatformOltpChangeStatus),
+        env_homes: custom_apps_env_branch_homes(),
     }
 }
 
@@ -447,7 +448,72 @@ pub fn custom_apps_function_invoker(
         query_exec,
         custom_apps_usage_sink(),
         custom_apps_app_events_host(),
+        custom_apps_env_branch_homes(),
     ))
+}
+
+/// Where the function gate reads a sandbox's own OLTP branch from
+/// (`oxy_custom_apps_runtime::env_policy::EnvBranchHomes`, custom-apps split
+/// C6-prep): the environment branches' own reading.
+pub fn custom_apps_env_branch_homes() -> Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>
+{
+    Arc::new(OltpEnvBranchHomes)
+}
+
+/// What the sandboxes' maintenance sweep records an ended token's event
+/// through (`oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit`,
+/// custom-apps split C6-prep): the identity domain's token lifecycle.
+pub fn custom_apps_sandbox_token_audit()
+-> Arc<dyn oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit> {
+    Arc::new(LifecycleSandboxTokenAudit)
+}
+
+/// [`custom_apps_sandbox_token_audit`]' one implementation: forwards to
+/// `oxy_identity::token_lifecycle::sandboxes_queued::record`, the one writer of
+/// `token.expired_sandboxes_queued`.
+struct LifecycleSandboxTokenAudit;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit for LifecycleSandboxTokenAudit {
+    async fn record_queued(
+        &self,
+        txn: &sea_orm::DatabaseTransaction,
+        sink: &dyn entity::audit_sink::AuditSink,
+        token: &entity::api_tokens::Model,
+        ended_at: chrono::DateTime<chrono::Utc>,
+        queued: &[oxy_custom_apps::sandbox_token_audit::QueuedTeardown],
+    ) -> Result<(), oxy_shared::errors::OxyError> {
+        use oxy_identity::token_lifecycle::sandboxes_queued::{self, QueuedSandbox};
+        let named: Vec<QueuedSandbox> = queued
+            .iter()
+            .map(|sandbox| QueuedSandbox {
+                org_id: sandbox.org_id,
+                app_id: sandbox.app_id,
+                environment: sandbox.environment.clone(),
+                run_id: sandbox.run_id.clone(),
+            })
+            .collect();
+        sandboxes_queued::record(txn, sink, token, ended_at, &named).await
+    }
+}
+
+/// [`custom_apps_env_branch_homes`]' one implementation: forwards to
+/// `custom_apps_env_branch::home::home_for`, so the gate admits a run to the
+/// same home it always did.
+struct OltpEnvBranchHomes;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps_runtime::env_policy::EnvBranchHomes for OltpEnvBranchHomes {
+    async fn home_for(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        app: &entity::apps::Model,
+        environment: &oxy_shared::custom_app_environment::AppEnvironment,
+        mode: oxy_shared::custom_apps_planes::OltpMode,
+    ) -> Result<oxy_custom_apps_runtime::env_policy::OltpHome, sea_orm::DbErr> {
+        oxy_api_custom_apps::custom_apps_env_branch::home::home_for(db, app, environment, mode)
+            .await
+    }
 }
 
 /// The relay a function invocation this pod cannot run takes to the Factory
@@ -477,6 +543,7 @@ pub(crate) fn decision_host(
         query_executor(drivers),
         custom_apps_usage_sink(),
         custom_apps_app_events_host(),
+        custom_apps_env_branch_homes(),
     )
 }
 
@@ -509,7 +576,10 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
         BackgroundSeam {
             name: "custom_app_sandbox_maintenance",
             start: |_| {
-                maintenance::spawn(maintenance::MaintenanceConfig::from_env());
+                maintenance::spawn(
+                    maintenance::MaintenanceConfig::from_env(),
+                    custom_apps_sandbox_token_audit(),
+                );
                 None
             },
         },
@@ -714,7 +784,11 @@ pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
         FleetJobSeam {
             name: catalog_installs_sweep::SWEEP_JOB,
             start: |deps| {
-                catalog_installs_sweep::spawn_sweep(deps.db.clone(), deps.shutdown.clone())
+                catalog_installs_sweep::spawn_sweep(
+                    deps.db.clone(),
+                    deps.shutdown.clone(),
+                    custom_apps_publisher().oltp,
+                )
             },
         },
         // The read plane's lake sweep. Claimed per interval.

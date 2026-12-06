@@ -53,6 +53,7 @@ async fn loaders_answer(app: &OltpApp) -> Value {
         crate::query_executor(),
         crate::usage_sink(),
         crate::app_events_host(),
+        crate::env_homes(),
     );
     let opened = host
         .open(OpenDecisionModule {

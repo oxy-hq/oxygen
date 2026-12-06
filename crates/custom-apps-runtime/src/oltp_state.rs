@@ -3,6 +3,10 @@
 //! `ctx.oltp` (`internal-docs/per-org-oltp-postgres.md` → Sandbox schemas on
 //! the staging branch).
 //!
+//! Down from `oxy-api-custom-apps` (`custom_apps_sandboxes::oltp_state`) in
+//! custom-apps split C6-prep: the function gate reads it as the sandboxes
+//! write it, so it sits below both.
+//!
 //! The schema lives in the org's staging branch database, where only a queued
 //! task creates it and a reset of the branch destroys it. Two readers must
 //! know its state without connecting there: a function's admission
@@ -14,15 +18,15 @@
 
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::app_environments;
-use oxy_oltp::sandbox_schema::seed::SeedReport;
+use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_shared::oltp_writer::BranchCut;
 use oxy_shared::oltp_writer::SandboxSchema;
-use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_shared::oltp_writer::SeedReport;
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_custom_apps_runtime::env_policy::{OltpHome, SandboxHome, SandboxUnready};
+use crate::env_policy::{OltpHome, SandboxHome, SandboxUnready};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -282,7 +286,7 @@ impl OltpSchemaDto {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_oltp::WriterRef;
+    use oxy_shared::oltp_writer::WriterRef;
 
     fn schema() -> SandboxSchema {
         SandboxSchema::for_writer(&WriterRef::app("store").expect("a writer"), "dev_a1")

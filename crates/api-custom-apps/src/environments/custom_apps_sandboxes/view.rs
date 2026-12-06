@@ -14,7 +14,8 @@ use uuid::Uuid;
 
 use super::copies::{copies_expire_at, holding_copies, overlay_key_of};
 use super::oltp_branch_dto::OltpBranchDto;
-use super::{EnvironmentDto, OwnerDto, oltp_state};
+use super::{EnvironmentDto, OwnerDto};
+use oxy_custom_apps_runtime::oltp_state;
 use oxy_shared::custom_apps_planes::{PlaneSpec, default_parent};
 
 /// What the rows of one app need looked up to be shown.

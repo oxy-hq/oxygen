@@ -29,6 +29,7 @@ struct WorkspaceLoaderHosts(
     Arc<dyn FunctionQueryExecutor>,
     Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+    Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
 );
 
 #[async_trait::async_trait]
@@ -37,7 +38,7 @@ impl LoaderHosts for WorkspaceLoaderHosts {
         &self,
         req: &OpenDecisionModule,
     ) -> Result<Arc<dyn FunctionHost>, DecisionHostError> {
-        workspace_host::loader_host((&self.0, &self.1, &self.2), req).await
+        workspace_host::loader_host((&self.0, &self.1, &self.2, &self.3), req).await
     }
 }
 
@@ -50,14 +51,19 @@ pub struct DecisionHost {
 impl DecisionHost {
     /// `executor` is the data-plane query executor a function's host uses,
     /// `usage_sink` the usage store it reads through (CA8), `app_events` app
-    /// events as a function's host reaches them (custom-apps split C5-prep).
+    /// events as a function's host reaches them (custom-apps split C5-prep),
+    /// `env_homes` the sandbox branch homes every function host carries
+    /// (`env_policy::EnvBranchHomes`, C6-prep).
     pub fn new(
         executor: Arc<dyn FunctionQueryExecutor>,
         usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
         app_events: Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+        env_homes: Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     ) -> Self {
         Self {
-            loaders: Arc::new(WorkspaceLoaderHosts(executor, usage_sink, app_events)),
+            loaders: Arc::new(WorkspaceLoaderHosts(
+                executor, usage_sink, app_events, env_homes,
+            )),
         }
     }
 

@@ -73,7 +73,7 @@ async fn declaring_build(
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<Option<Uuid>, String> {
-    crate::custom_apps_env_resolve::resolve_function_environment(db, app, environment)
+    oxy_custom_apps::env_resolve::resolve_function_environment(db, app, environment)
         .await
         .map(|resolved| resolved.build_id)
         .map_err(|e| e.to_string())

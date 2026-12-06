@@ -10,10 +10,19 @@
 //! to queue one (custom-apps split B4): [`Asked`] and [`TriggerError`], the
 //! vocabulary of the [`FunctionRuns`](crate::function_runs::FunctionRuns)
 //! port, and [`WebhookContract`], what a function's `webhook` block resolves
-//! to for the route that verifies a delivery before queueing it.
+//! to for the route that verifies a delivery before queueing it. And
+//! [`declared_schedule`], the cron a function's manifest declares, which the
+//! queued admission and the environment schedules both read (custom-apps split
+//! C6-prep).
 
 use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
+
+/// The cron a function's manifest declares, if any — the same reading the
+/// schedule rows are registered from.
+pub fn declared_schedule(manifest: &serde_json::Value) -> Option<&str> {
+    manifest.get("schedule").and_then(serde_json::Value::as_str)
+}
 
 /// Why a one-off function job was enqueued.
 ///

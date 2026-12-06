@@ -26,9 +26,9 @@ use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait};
 use uuid::Uuid;
 
 use super::Failure;
-use crate::custom_apps_agent_body::Refusal;
-use crate::custom_apps_env_resolve::may_open_environment;
+use oxy_custom_apps::env_resolve::may_open_environment;
 use oxy_custom_apps::sandbox_own::lock_own;
+use oxy_surface_core::agent_body::Refusal;
 
 /// The sandbox agent token `user` authenticated with, if that is their
 /// credential.
@@ -159,7 +159,7 @@ fn is_jwt(piece: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::custom_apps_agent_fixture as fixture;
+    use oxy_surface_core::agent_fixture as fixture;
 
     fn agent() -> AuthenticatedUser {
         let token =

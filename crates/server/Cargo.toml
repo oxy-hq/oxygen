@@ -211,6 +211,9 @@ oxy-authn = { workspace = true }
 # The tenancy membership adapter `workspace_ports` wires into `AppState`
 # (domain K6).
 oxy-tenancy = { workspace = true }
+# `token.expired_sandboxes_queued`, which the sandbox token audit port's one
+# adapter writes (`custom_apps_seams`, custom-apps split C6-prep).
+oxy-identity = { workspace = true }
 oxy-shared = { workspace = true }
 sea-orm = { workspace = true }
 # The health probes and route discovery (`core_routes`): their bodies, their

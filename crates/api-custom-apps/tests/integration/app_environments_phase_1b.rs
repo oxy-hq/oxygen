@@ -475,6 +475,7 @@ async fn a_queued_task_for_staging_is_refused_not_run() {
         executor: crate::query_executor(),
         usage_sink: crate::usage_sink(),
         app_events: crate::app_events_host(),
+        env_homes: crate::env_homes(),
     };
     let assignment = TaskAssignment {
         task_id: "t1".into(),

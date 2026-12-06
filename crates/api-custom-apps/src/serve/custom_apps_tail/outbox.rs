@@ -10,6 +10,10 @@
 //! `?limit=` is a whole number of at least 1; more than
 //! [`MAX_LIMIT`](oxy_custom_apps::outbox::MAX_LIMIT) answers that many.
 //! The answer is `{"messages": [...], "has_more": bool}`.
+//!
+//! Beside the tail's door since custom-apps split C6-prep (it was
+//! `custom_apps_sandboxes::outbox`); its production refusal is the one the
+//! sandboxes answer, word for word (`SandboxError::ProductionHasNoPlanes`).
 
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -21,8 +25,7 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::SandboxError;
-use crate::custom_apps_tail::admission::{self, TailError};
+use super::admission::{self, TailError};
 use oxy_custom_apps::outbox::{self as outbox, DEFAULT_LIMIT, MAX_LIMIT};
 
 #[derive(Debug, Deserialize)]
@@ -36,8 +39,10 @@ pub struct OutboxQuery {
 pub enum OutboxError {
     #[error(transparent)]
     Refused(#[from] TailError),
-    #[error(transparent)]
-    Sandbox(#[from] SandboxError),
+    /// `409 production_has_no_planes`, as the sandboxes' own refusal of the
+    /// same thing reads.
+    #[error("production has no planes: only staging and sandboxes choose their planes' modes")]
+    ProductionHasNoPlanes,
     #[error("limit must be a whole number of at least 1 (at most {MAX_LIMIT} are answered)")]
     InvalidLimit,
     #[error("the outbox could not be read; retry shortly")]
@@ -49,7 +54,7 @@ impl IntoResponse for OutboxError {
         let message = self.to_string();
         let (status, code) = match self {
             Self::Refused(refused) => return refused.into_response(),
-            Self::Sandbox(refused) => return refused.into_response(),
+            Self::ProductionHasNoPlanes => (StatusCode::CONFLICT, "production_has_no_planes"),
             Self::InvalidLimit => (StatusCode::BAD_REQUEST, "invalid_limit"),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "outbox_unavailable"),
         };
@@ -87,7 +92,7 @@ pub async fn list(
     let environment = AppEnvironment::parse(&admitted.target.environment)
         .ok_or_else(|| TailError::InvalidEnvironment(name.clone()))?;
     if environment == AppEnvironment::Production {
-        return Err(SandboxError::ProductionHasNoPlanes.into());
+        return Err(OutboxError::ProductionHasNoPlanes);
     }
     outbox::list_newest_first(
         &outbox::silo(id, &environment),
@@ -122,5 +127,25 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    /// Production is refused as the sandboxes refuse it: `409` and
+    /// `{"error": "production_has_no_planes", "message": …}`, the same words.
+    #[tokio::test]
+    async fn production_is_refused_as_the_sandboxes_refuse_it() {
+        let response = OutboxError::ProductionHasNoPlanes.into_response();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("a body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "error": "production_has_no_planes",
+                "message": "production has no planes: only staging and sandboxes choose their \
+                            planes' modes",
+            })
+        );
     }
 }

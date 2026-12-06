@@ -19,7 +19,6 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use super::FixtureError;
-use crate::custom_apps_env_schedules::reconcile::retire_environment;
 use crate::{custom_apps_build_store, custom_apps_cache, custom_apps_storage};
 
 /// Remove `app` (already proven to be the fixture's). Answers whether a row
@@ -35,7 +34,9 @@ pub async fn remove(
     if let Some(first) = warnings.into_iter().next() {
         return Err(FixtureError::step("retire production's schedules", first));
     }
-    retire_environment(db, app.project_id, app.id, &AppEnvironment::Staging)
+    publisher
+        .schedules
+        .retire_environment(db, app.project_id, app.id, &AppEnvironment::Staging)
         .await
         .map_err(|e| FixtureError::step("retire staging's schedules", e))?;
     custom_apps_build_store::delete_app(app.id)

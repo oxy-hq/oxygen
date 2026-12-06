@@ -24,8 +24,8 @@ use uuid::Uuid;
 
 use super::SandboxError;
 use super::publish::{SandboxBuild, queue_migrations};
-use crate::custom_apps_env_resolve::load_environment_builds;
 use oxy_custom_apps::declared_migrations::declared_in_build;
+use oxy_custom_apps::env_resolve::load_environment_builds;
 
 /// The build `parent` serves: production's or staging's pointer as resolution
 /// reads it (the row, or the legacy column where a row is missing), or a

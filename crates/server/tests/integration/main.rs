@@ -171,7 +171,7 @@ mod unconfigured_preview_airhouse;
 #[cfg(feature = "dev-tools")]
 #[allow(unused_imports)]
 pub(crate) use custom_app_functions_fixture::{
-    function_invoker, function_relay, serve_state, usage_sink,
+    function_invoker, function_relay, serve_state, token_audit, usage_sink,
 };
 // This group's own since domain CA3: it starts the agent piece's ask.
 #[cfg(feature = "dev-tools")]

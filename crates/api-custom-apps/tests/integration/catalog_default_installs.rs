@@ -42,7 +42,10 @@ async fn ensure_installs_once_published_in_the_orgs_workspace() {
     let (db, app) = catalog().await;
     let org = seed_org(&db, "built-in").await;
     let workspace = seed_workspace(&db, org.id).await;
-    let Ensured::Created(row) = ensure_install(&db, &app, org.id).await.expect("ensure") else {
+    let Ensured::Created(row) = ensure_install((&db, crate::oltp()), &app, org.id)
+        .await
+        .expect("ensure")
+    else {
         panic!("the first ensure creates the install");
     };
     assert_eq!(row.slug, app.slug);
@@ -57,7 +60,7 @@ async fn ensure_installs_once_published_in_the_orgs_workspace() {
         .expect("a state row");
     assert_eq!(StoreState::parse(&state.store), Some(StoreState::Ready));
     assert_eq!(
-        ensure_install(&db, &app, org.id)
+        ensure_install((&db, crate::oltp()), &app, org.id)
             .await
             .expect("ensure again"),
         Ensured::Existing(row)
@@ -71,7 +74,10 @@ async fn ensure_takes_the_app_suffix_when_the_slug_is_taken() {
     let org = seed_org(&db, "taken").await;
     let workspace = seed_workspace(&db, org.id).await;
     seed_app(&db, org.id, workspace, &app.slug, "s3").await;
-    let Ensured::Created(row) = ensure_install(&db, &app, org.id).await.expect("ensure") else {
+    let Ensured::Created(row) = ensure_install((&db, crate::oltp()), &app, org.id)
+        .await
+        .expect("ensure")
+    else {
         panic!("a free suffix installs");
     };
     assert_eq!(row.slug, format!("{}-app", app.slug));
@@ -88,7 +94,9 @@ async fn ensure_takes_the_app_suffix_when_the_slug_is_taken() {
     )
     .await;
     assert_eq!(
-        ensure_install(&db, &app, crowded.id).await.expect("ensure"),
+        ensure_install((&db, crate::oltp()), &app, crowded.id)
+            .await
+            .expect("ensure"),
         Ensured::SlugTaken
     );
     assert!(installs_in(&db, crowded.id).await.is_empty());
@@ -103,7 +111,10 @@ async fn ensure_finds_a_hand_made_install_under_another_slug() {
     let by_hand = install(&staff, app.id, org.id, workspace, "our-copy")
         .await
         .expect("install by hand");
-    let Ensured::Existing(row) = ensure_install(&db, &app, org.id).await.expect("ensure") else {
+    let Ensured::Existing(row) = ensure_install((&db, crate::oltp()), &app, org.id)
+        .await
+        .expect("ensure")
+    else {
         panic!("the hand-made install counts");
     };
     assert_eq!(row.id, by_hand);
@@ -116,8 +127,8 @@ async fn a_lost_race_reads_as_existing() {
     let org = seed_org(&db, "race").await;
     seed_workspace(&db, org.id).await;
     let (a, b) = tokio::join!(
-        ensure_install(&db, &app, org.id),
-        ensure_install(&db, &app, org.id)
+        ensure_install((&db, crate::oltp()), &app, org.id),
+        ensure_install((&db, crate::oltp()), &app, org.id)
     );
     let outcomes = [a.expect("first"), b.expect("second")];
     let created = outcomes
@@ -139,7 +150,9 @@ async fn an_org_without_a_workspace_is_skipped() {
     let (db, app) = catalog().await;
     let org = seed_org(&db, "empty").await;
     assert_eq!(
-        ensure_install(&db, &app, org.id).await.expect("ensure"),
+        ensure_install((&db, crate::oltp()), &app, org.id)
+            .await
+            .expect("ensure"),
         Ensured::NoWorkspace
     );
 }
@@ -175,7 +188,7 @@ async fn sweep_installs_default_apps_into_every_org_with_a_workspace_and_not_oth
     seed_workspace(&db, second.id).await;
     let bare = seed_org(&db, "bare").await;
 
-    let report = sweep_once(&db).await.expect("sweep");
+    let report = sweep_once(&db, crate::oltp()).await.expect("sweep");
     assert!(report.installed >= 2, "{report:?}");
     for org in [&first, &second] {
         let installs = installs_in(&db, org.id).await;
@@ -202,13 +215,13 @@ async fn turning_default_off_keeps_existing_installs() {
     set_default(&db, app.id, true).await;
     let org = seed_org(&db, "kept").await;
     seed_workspace(&db, org.id).await;
-    sweep_once(&db).await.expect("sweep");
+    sweep_once(&db, crate::oltp()).await.expect("sweep");
     assert_eq!(installs_in(&db, org.id).await.len(), 1);
 
     set_default(&db, app.id, false).await;
     let later = seed_org(&db, "later").await;
     seed_workspace(&db, later.id).await;
-    sweep_once(&db).await.expect("sweep again");
+    sweep_once(&db, crate::oltp()).await.expect("sweep again");
     assert_eq!(installs_in(&db, org.id).await.len(), 1, "an install stays");
     assert!(installs_in(&db, later.id).await.is_empty(), "no new ones");
 }

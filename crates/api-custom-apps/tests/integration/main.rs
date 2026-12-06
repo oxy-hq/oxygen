@@ -347,6 +347,14 @@ pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {
     oxy_server::custom_apps_publisher()
 }
 
+/// The publisher's OLTP port (`oxy-server`'s `OltpStoreInstalls`), for the
+/// catalog-install tests that migrate an install's store directly.
+pub(crate) fn oltp() -> &'static dyn oxy_custom_apps::publisher::OltpInstalls {
+    static OLTP: std::sync::LazyLock<std::sync::Arc<dyn oxy_custom_apps::publisher::OltpInstalls>> =
+        std::sync::LazyLock::new(|| publisher().oltp);
+    &**OLTP
+}
+
 /// The demo seed's moves through the publish saga that `oxy-server`'s seam
 /// builds (`SeedMoves`, custom-apps split C10a), for the demo-fixture tests
 /// that seed directly.
@@ -358,5 +366,6 @@ pub(crate) fn seed_moves() -> std::sync::Arc<dyn oxy_api_custom_apps::seed::Seed
 /// tests mount. In `custom_app_functions_fixture`, which has no tests of its
 /// own, so `oxy-server`'s group can include it (depth E6, 5/5).
 pub(crate) use custom_app_functions_fixture::{
-    app_events_host, function_invoker, function_relay, query_executor, serve_state, usage_sink,
+    app_events_host, env_homes, function_invoker, function_relay, query_executor, serve_state,
+    token_audit, usage_sink,
 };

@@ -119,7 +119,9 @@ async fn turning_on_an_airhouse_copy_starts_its_clock_now() {
         let shown = instant(&listed(row.id, ENVIRONMENT).await["copies_expire_at"]);
         assert!(close(shown, now + Duration::days(30)), "{shown}");
 
-        sweep(&app.t.db, now).await.expect("sweep");
+        sweep((&app.t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep");
         assert!(
             !is_deleting(&app, row.id, ENVIRONMENT).await,
             "a fresh copy"
@@ -349,14 +351,18 @@ async fn the_sweep_drops_a_branch_no_sandbox_asks_for() {
         set_planes(&app, &row, SIBLING, json!({"oltp": "bogus"})).await;
         age_branch(&app, &row, SIBLING, Duration::hours(7)).await;
 
-        sweep(&app.t.db, Utc::now()).await.expect("sweep");
+        sweep((&app.t.db, crate::token_audit()), Utc::now())
+            .await
+            .expect("sweep");
         assert!(
             queued(&app, row.id).await.is_empty(),
             "nothing has sat still yet"
         );
 
         age_branch(&app, &row, ENVIRONMENT, Duration::hours(7)).await;
-        sweep(&app.t.db, Utc::now()).await.expect("sweep");
+        sweep((&app.t.db, crate::token_audit()), Utc::now())
+            .await
+            .expect("sweep");
         assert_eq!(
             queued(&app, row.id).await,
             [(ENVIRONMENT.to_string(), json!({"op": "drop"}))]

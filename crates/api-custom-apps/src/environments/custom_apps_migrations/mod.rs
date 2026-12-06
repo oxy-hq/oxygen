@@ -132,7 +132,7 @@ pub(crate) use branch::BRANCH_APPLY_TIMEOUT;
 pub use branch::apply_to_resolved_branch;
 pub(crate) use branch::{apply_to_staging_branch, branch_warning};
 pub use install::migrate_installs;
-pub(crate) use install::migrate_new_install;
+pub use install::migrate_new_install;
 pub use sandbox_schema::{
     SandboxOltp, SandboxOltpDrop, apply as apply_to_sandbox_schema,
     create_and_seed as create_and_seed_sandbox_schema, drop_schema as drop_sandbox_schema,

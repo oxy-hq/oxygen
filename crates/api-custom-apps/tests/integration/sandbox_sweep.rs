@@ -180,7 +180,12 @@ async fn the_sweep_expires_an_idle_sandbox_and_spares_one_invoked_recently() {
         );
     }
 
-    assert_eq!(sweep(&t.db, now).await.expect("sweep"), 1);
+    assert_eq!(
+        sweep((&t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep"),
+        1
+    );
     assert_eq!(
         sandboxes(&t.db, app.id).await,
         vec![
@@ -214,7 +219,12 @@ async fn the_sweep_expires_an_idle_sandbox_and_spares_one_invoked_recently() {
     assert_eq!(teardowns(&t.db, app.id).await.len(), 1);
 
     // The next pass finds nothing new: a sandbox just marked is not stale.
-    assert_eq!(sweep(&t.db, now).await.expect("sweep again"), 0);
+    assert_eq!(
+        sweep((&t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep again"),
+        0
+    );
     assert_eq!(teardowns(&t.db, app.id).await.len(), 1);
 }
 
@@ -261,7 +271,12 @@ async fn the_sweep_requeues_a_teardown_stuck_for_six_hours() {
     .await
     .expect("backdate the queued run with its row");
 
-    assert_eq!(sweep(&t.db, now).await.expect("sweep"), 1);
+    assert_eq!(
+        sweep((&t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep"),
+        1
+    );
     assert_eq!(
         teardowns(&t.db, app.id).await,
         vec![
@@ -288,7 +303,12 @@ async fn the_sweep_requeues_a_teardown_stuck_for_six_hours() {
         .expect("read the audit log");
     assert!(audited.is_empty(), "{audited:?}");
 
-    assert_eq!(sweep(&t.db, Utc::now()).await.expect("sweep again"), 0);
+    assert_eq!(
+        sweep((&t.db, crate::token_audit()), Utc::now())
+            .await
+            .expect("sweep again"),
+        0
+    );
     assert_eq!(teardowns(&t.db, app.id).await.len(), 2);
 }
 
@@ -325,7 +345,12 @@ async fn the_sweep_never_selects_staging_or_production() {
         .await
         .expect("select the idle");
     assert_eq!(idle, vec![(app.id, "dev-idle".to_string())]);
-    assert_eq!(sweep(&t.db, now).await.expect("sweep"), 1);
+    assert_eq!(
+        sweep((&t.db, crate::token_audit()), now)
+            .await
+            .expect("sweep"),
+        1
+    );
     assert_eq!(
         teardowns(&t.db, app.id).await,
         vec![("dev-idle".to_string(), "expired".to_string())]

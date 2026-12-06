@@ -102,6 +102,7 @@ mod destination_override_tests;
 pub mod destination_sql;
 #[cfg(test)]
 mod differential;
+mod env_branch_homes;
 #[cfg(test)]
 mod env_branch_tests;
 #[cfg(test)]
@@ -123,6 +124,7 @@ mod provider_fetch;
 mod tests;
 mod upload;
 
+pub use env_branch_homes::{EnvBranchHomes, own_branch_mode};
 pub use held::{
     HELD_LABEL, REFUSED_LABEL, branch_held_message, branch_refused_message, held_email_result,
     held_fetch_response, held_message, held_notify_result, held_statement_message, is_read_method,

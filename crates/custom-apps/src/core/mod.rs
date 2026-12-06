@@ -54,6 +54,9 @@ pub mod sandbox_instance;
 pub mod sandbox_own;
 pub mod sandbox_reach;
 pub mod sandbox_retention;
+/// The audit event a sandbox agent token's sweep writes through
+/// (`SandboxTokenAudit`, custom-apps split C6-prep).
+pub mod sandbox_token_audit;
 pub mod secret_audit;
 /// The secrets a build's `oxy-app.json` declares (domain CA3).
 pub mod secret_declared;

@@ -1,5 +1,7 @@
 //! Where a sandbox's `ctx.oltp` lands when its planes ask for a branch of its
-//! own: decided once, at admission (`environment_gate::with_oltp_home`).
+//! own: decided once, at admission (`environment_gate::with_oltp_home`, which
+//! asks through `oxy_custom_apps_runtime::env_policy::EnvBranchHomes`; which
+//! sandboxes ask is `env_policy::own_branch_mode`).
 //!
 //! One answer per invocation, read from the same resolver the call connects
 //! through (`oxy_oltp::resolver::resolve_env_branch_writer_for_org`, accepting
@@ -21,16 +23,7 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
-use oxy_custom_apps_runtime::env_policy::{EnvBranchHome, EnvBranchUnready, EnvPolicy, OltpHome};
-
-/// The mode of a sandbox whose planes ask for an OLTP branch of its own
-/// (`branch` or `empty`). Staging never does, and neither does a sandbox on
-/// `schema`: both keep the org's staging branch.
-pub(crate) fn own_branch_mode(policy: &EnvPolicy) -> Option<OltpMode> {
-    let mode = policy.planes()?.oltp;
-    let sandbox = matches!(policy.environment(), AppEnvironment::Dev { .. });
-    (sandbox && mode != OltpMode::Schema).then_some(mode)
-}
+use oxy_custom_apps_runtime::env_policy::{EnvBranchHome, EnvBranchUnready, OltpHome};
 
 /// The branch mode `mode` asks for; `None` for `schema`, which asks for none.
 fn branch_mode(mode: OltpMode) -> Option<EnvBranchMode> {
@@ -191,41 +184,6 @@ mod tests {
             OltpHome::EnvironmentBranchUnready(why) => why,
             other => panic!("a refusal must never be a home: {other:?}"),
         }
-    }
-
-    /// The plane decides for a sandbox alone: `branch` and `empty` of a
-    /// sandbox ask for a branch; `schema` does not; staging and production
-    /// never do, whatever the planes they are handed say.
-    #[test]
-    fn only_a_sandbox_on_branch_or_empty_asks_for_its_own_branch() {
-        use oxy_custom_apps_runtime::env_policy::EnvPolicy;
-        use oxy_shared::custom_apps_planes::PlaneSpec;
-        let policy = |environment: AppEnvironment, oltp: &str| {
-            let planes = PlaneSpec::parse(&serde_json::json!({ "oltp": oltp }))
-                .expect("a mode")
-                .resolve(&environment)
-                .expect("planes");
-            EnvPolicy::for_environment(environment).with_planes(planes)
-        };
-        let sandbox = || AppEnvironment::parse("dev-a1").expect("a sandbox");
-        for (oltp, asks) in [
-            ("branch", Some(OltpMode::Branch)),
-            ("empty", Some(OltpMode::Empty)),
-            ("schema", None),
-        ] {
-            assert_eq!(own_branch_mode(&policy(sandbox(), oltp)), asks, "{oltp}");
-            assert_eq!(
-                own_branch_mode(&policy(AppEnvironment::Staging, oltp)),
-                None,
-                "staging {oltp}"
-            );
-        }
-        let production = EnvPolicy::production();
-        assert_eq!(
-            own_branch_mode(&production),
-            None,
-            "production has no planes"
-        );
     }
 
     #[test]

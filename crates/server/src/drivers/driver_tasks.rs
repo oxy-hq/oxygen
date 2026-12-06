@@ -125,6 +125,8 @@ pub(super) fn register(
             // App events, as a run's host and an event delivery's start reach
             // them (custom-apps split C5-prep).
             app_events: crate::custom_apps_seams::custom_apps_app_events_host(),
+            // Where a sandbox's own OLTP branch is read from (C6-prep).
+            env_homes: crate::custom_apps_seams::custom_apps_env_branch_homes(),
         }),
     );
     // A workspace preview's Airway sample, queued by the run queue's step.

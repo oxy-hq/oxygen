@@ -28,7 +28,7 @@ use crate::custom_apps_functions::environment_gate::{
     Admission, GateError, with_oltp_home, with_planes,
 };
 use crate::custom_apps_functions::oltp_connection::writer_connection;
-use oxy_custom_apps_runtime::env_policy::{EnvPolicy, OltpHome};
+use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, EnvPolicy, OltpHome};
 
 /// Where an environment's data is.
 #[derive(Debug)]
@@ -53,9 +53,10 @@ fn absent(code: &'static str, reason: impl Into<String>) -> Store {
     })
 }
 
-/// The store `environment` of `app` reads and writes.
+/// The store `environment` of `app` reads and writes. A sandbox's own branch
+/// is read through `homes`, as the function gate reads it.
 pub async fn store_for(
-    db: &DatabaseConnection,
+    (db, homes): (&DatabaseConnection, &dyn EnvBranchHomes),
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<Store, ScopeError> {
@@ -68,7 +69,7 @@ pub async fn store_for(
     if *environment == AppEnvironment::Production {
         return production(db, app, &writer).await;
     }
-    let home = match home_of(db, app, environment).await? {
+    let home = match home_of((db, homes), app, environment).await? {
         Ok(home) => home,
         Err(refused) => return Ok(refused),
     };
@@ -117,7 +118,7 @@ async fn production(
 /// The home a function run in `environment` would be admitted to, or the
 /// absence that says why it has none.
 async fn home_of(
-    db: &DatabaseConnection,
+    (db, homes): (&DatabaseConnection, &dyn EnvBranchHomes),
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<Result<OltpHome, Store>, ScopeError> {
@@ -135,7 +136,7 @@ async fn home_of(
         }
         Err(GateError::Db(e)) => return Err(ScopeError::internal("app data: read planes", e)),
     };
-    let admission = with_oltp_home(db, admission, app)
+    let admission = with_oltp_home((db, homes), admission, app)
         .await
         .map_err(|e| ScopeError::internal("app data: decide the OLTP home", e))?;
     Ok(Ok(admission.policy.oltp_home().clone()))

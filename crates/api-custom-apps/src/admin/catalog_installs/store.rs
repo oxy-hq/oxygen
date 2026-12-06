@@ -1,8 +1,9 @@
 //! Whether a catalog app's install has the OLTP store its writer names: a read
-//! of the store's role registry (`oxy_oltp::resolver`), so it sits in this
-//! surface since domain CA4 rather than in the domain, which names no store
-//! client. Its three callers (the install's migrations, the sweep, the refresh)
-//! are this crate's.
+//! of the store's role registry (`oxy_oltp::resolver`). The refresh and the
+//! sweep ask it. A private copy: the migrations, which go with the
+//! environments when they are cut out, keep their own
+//! (`custom_apps_migrations::install`), so neither crate names the other
+//! (custom-apps split C6-prep). Change both together.
 
 use entity::apps;
 use sea_orm::DatabaseConnection;

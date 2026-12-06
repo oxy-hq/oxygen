@@ -14,15 +14,15 @@ use entity::app_environments;
 use oxy_oltp::OltpBranch;
 use oxy_oltp::entity::branches::BranchStatus;
 use oxy_oltp::sandbox_schema::exists_on_branch;
-use oxy_oltp::sandbox_schema::seed::{SeedCaps, SeedReport};
+use oxy_oltp::sandbox_schema::seed::SeedCaps;
 use oxy_oltp::schema::WriterRef;
 use oxy_shared::oltp_writer::BranchCut;
 use oxy_shared::oltp_writer::SandboxSchema;
+use oxy_shared::oltp_writer::SeedReport;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use super::oltp_state::{self, OltpSchemaState};
 use crate::custom_apps_migrations::{
     SandboxOltp, SandboxOltpDrop, apply_to_sandbox_schema, create_and_seed_sandbox_schema,
     drop_sandbox_schema,
@@ -31,6 +31,7 @@ use crate::custom_apps_nonproduction::staging_task_executor::{
     BUSY_RETRY_DELAYS, HUNG_APPLY_BACKSTOP, bounded, retry_busy,
 };
 use oxy_custom_apps::app_migrations::types::{DeclaredMigration, MigrationError};
+use oxy_custom_apps_runtime::oltp_state::{self, OltpSchemaState};
 
 /// How long a seed, or one apply, may take before it is dropped — which
 /// closes its connection and rolls its transaction back.

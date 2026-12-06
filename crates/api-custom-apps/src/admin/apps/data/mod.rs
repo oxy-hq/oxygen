@@ -33,8 +33,11 @@ mod page;
 mod read;
 
 use axum::Json;
-use axum::extract::{Extension, Path, Query};
+use std::sync::Arc;
+
+use axum::extract::{Extension, Path, Query, State};
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;
 use oxy_surface_core::audit::RequestActor;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -97,7 +100,7 @@ pub struct RowsResponse {
 
 /// The app's tables in the environment, or why it has none.
 pub async fn list_tables(
-    actor: RequestActor,
+    (actor, State(homes)): (RequestActor, State<Arc<dyn EnvBranchHomes>>),
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     Query(query): Query<EnvironmentQuery>,
@@ -109,7 +112,7 @@ pub async fn list_tables(
         app,
         environment,
     } = &admitted;
-    let (store, tables) = match store_for(db, app, environment).await? {
+    let (store, tables) = match store_for((db, &*homes), app, environment).await? {
         Store::Absent(why) => (StoreState::Absent(why), Vec::new()),
         Store::Ready(connection) => {
             let tables = read::tables(&connection).await;
@@ -135,7 +138,7 @@ pub async fn list_tables(
 
 /// One page of one of the app's tables in the environment.
 pub async fn list_rows(
-    actor: RequestActor,
+    (actor, State(homes)): (RequestActor, State<Arc<dyn EnvBranchHomes>>),
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     Query(query): Query<RowsQuery>,
@@ -153,7 +156,7 @@ pub async fn list_rows(
         app,
         environment,
     } = &admitted;
-    let connection = match store_for(db, app, environment).await? {
+    let connection = match store_for((db, &*homes), app, environment).await? {
         Store::Ready(connection) => connection,
         Store::Absent(why) => return Err(error::no_store(&why.reason)),
     };

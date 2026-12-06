@@ -32,7 +32,7 @@ use std::time::Duration;
 use entity::custom_app_migrations as ledger;
 use oxy_oltp::OltpBranch;
 use oxy_oltp::resolver::BranchWriter;
-use oxy_oltp::sandbox_schema::seed::{SeedCaps, SeedReport, seed};
+use oxy_oltp::sandbox_schema::seed::{SeedCaps, seed};
 use oxy_oltp::sandbox_schema::{
     Dropped, SandboxSchemaError, create_on_branch, drop_on_branch,
     resolve_branch_sandbox_writer_for_org,
@@ -40,6 +40,7 @@ use oxy_oltp::sandbox_schema::{
 use oxy_oltp::schema::WriterRef;
 use oxy_shared::oltp_writer::BranchCut;
 use oxy_shared::oltp_writer::SandboxSchema;
+use oxy_shared::oltp_writer::SeedReport;
 use sea_orm::{
     ActiveValue, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
     QueryFilter, TransactionTrait,

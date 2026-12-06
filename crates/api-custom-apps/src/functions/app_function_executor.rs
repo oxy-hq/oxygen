@@ -143,6 +143,10 @@ pub struct AppFunctionTaskExecutor {
     /// App events, as a run's host and an event delivery's start reach them
     /// (custom-apps split C5-prep).
     pub app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+    /// Where a sandbox's own OLTP branch is read from
+    /// (`env_policy::EnvBranchHomes`); set by `oxy-server` to
+    /// `custom_apps_env_branch_homes()`.
+    pub env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
 }
 
 #[async_trait]
@@ -202,6 +206,7 @@ impl AppFunctionTaskExecutor {
             executor: self.executor.clone(),
             usage_sink: self.usage_sink.clone(),
             app_events: self.app_events.clone(),
+            env_homes: self.env_homes.clone(),
             app_id,
             environment,
             credential_token_id,
@@ -255,6 +260,7 @@ struct JobArgs {
     executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+    env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     app_id: uuid::Uuid,
     environment: AppEnvironment,
     credential_token_id: Option<uuid::Uuid>,
@@ -359,6 +365,7 @@ async fn run_function(
             job.executor.clone(),
             job.usage_sink.clone(),
             job.app_events.clone(),
+            job.env_homes.clone(),
         ),
         job.preagg.clone(),
     )
@@ -385,6 +392,7 @@ async fn run_function(
             &job.executor,
             &job.usage_sink,
             &job.app_events,
+            &job.env_homes,
             &job.cancel,
             job.trigger,
             &job.mode,

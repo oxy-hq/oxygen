@@ -55,6 +55,6 @@ fn caps_runaway_retry_count() {
         function_task_policy(&json!({ "retries": { "maxAttempts": 9999 } })).expect("policy");
     assert_eq!(
         policy.retry.unwrap().max_retries,
-        super::manifest_entry::MAX_JOB_RETRIES
+        oxy_custom_apps_runtime::function_manifest::MAX_JOB_RETRIES
     );
 }

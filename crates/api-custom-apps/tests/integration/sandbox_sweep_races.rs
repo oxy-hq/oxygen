@@ -60,7 +60,7 @@ async fn a_publish_between_the_sweeps_selection_and_its_delete_saves_the_sandbox
 
     let held = hold_row(app.id, "dev-first").await;
     let db = t.db.clone();
-    let pass = tokio::spawn(async move { sweep(&db, now).await });
+    let pass = tokio::spawn(async move { sweep((&db, crate::token_audit()), now).await });
     until_blocked(&t.db, || pass.is_finished()).await;
     envs::record_move(
         &t.db,
@@ -111,7 +111,7 @@ async fn a_retry_never_deletes_a_sandbox_created_again_under_the_name() {
 
     let held = hold_row(app.id, "dev-first").await;
     let db = t.db.clone();
-    let pass = tokio::spawn(async move { sweep(&db, now).await });
+    let pass = tokio::spawn(async move { sweep((&db, crate::token_audit()), now).await });
     until_blocked(&t.db, || pass.is_finished()).await;
     // dev-second's own teardown finishes, and the name is created again.
     t.db.execute_raw(Statement::from_sql_and_values(

@@ -17,7 +17,7 @@
 //! buffer empty and closes it without spawning anything.
 //!
 //! The row itself is built by the one `app.staging.held` writer,
-//! [`custom_apps_staging_held::record_held`], which the console's held list
+//! [`staging_held::record_held`], which the console's held list
 //! reads back; this log decides only *when* it is written.
 
 use std::sync::Arc;
@@ -27,7 +27,7 @@ use sentry::SentryFutureExt;
 use uuid::Uuid;
 
 use super::super::data_audit::{InvocationIdentity, WriteBuffer, WriteRecord};
-use crate::custom_apps_staging_held::{self, HeldActor, HeldRow};
+use crate::staging_held::{self, HeldActor, HeldRow};
 
 /// Everything a held row is written from, cloneable onto a task.
 #[derive(Clone)]
@@ -83,7 +83,7 @@ impl RowWriter {
         let task = tokio::spawn(
             async move {
                 let row = writer.row(held, trace_id);
-                custom_apps_staging_held::record_held(&writer.db, row).await;
+                staging_held::record_held(&writer.db, row).await;
             }
             // Outlives the invocation's request hub, so it carries that hub.
             .bind_hub(sentry::Hub::current()),
@@ -145,7 +145,7 @@ impl HeldLog {
             async move {
                 let held = log.buffer.lock().await.drain();
                 let row = log.writer.row(held, trace_id);
-                custom_apps_staging_held::record_held(&log.writer.db, row).await;
+                staging_held::record_held(&log.writer.db, row).await;
             }
             .bind_hub(sentry::Hub::current()),
         );
@@ -170,7 +170,7 @@ impl Drop for HeldLog {
         let row = self.writer.row(held, None);
         let db = self.writer.db.clone();
         handle.spawn(
-            async move { custom_apps_staging_held::record_held(&db, row).await }
+            async move { staging_held::record_held(&db, row).await }
                 // The invocation's hub, captured when the log was made (see
                 // `RowWriter::hub`), not whatever is current where it drops.
                 .bind_hub(Arc::clone(&self.writer.hub)),

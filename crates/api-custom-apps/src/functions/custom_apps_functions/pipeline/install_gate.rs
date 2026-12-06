@@ -32,6 +32,7 @@
 //! and the semantic layer, `ctx.fetch`, `ctx.storage`, `ctx.env`) is the
 //! installing org's own already.
 
+use super::super::manifest_entry::ManifestEntryExt;
 use super::FunctionManifestEntry;
 
 /// The manifest key of the first power `entry` declares that an install

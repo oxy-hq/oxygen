@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use uuid::Uuid;
 
 use super::*;
-use crate::custom_apps_agent_fixture as fixture;
+use oxy_surface_core::agent_fixture as fixture;
 
 fn keys(keys: &[&str]) -> Vec<String> {
     keys.iter().map(|key| key.to_string()).collect()
@@ -44,22 +44,38 @@ fn target<'a>(
         environment,
         actor,
         at: None,
-        // The one process-wide cache, which no test here fills, through the
-        // same call the production adapter makes (`oxy-server`'s
-        // `custom_apps_publisher_adapters::FunctionsEnvCache` since custom-apps
-        // split B7b; a lib test cannot name it without a second copy of this
-        // crate, whose cache would be another static).
-        env_cache: &ProcessEnvCache,
+        // A recording stand-in for the function runtime's `ctx.env` cache
+        // (`oxy-server`'s `FunctionsEnvCache` in production): a refused reset
+        // must leave it untouched.
+        env_cache: &ENV_CACHE,
     }
 }
 
-/// Forwards to the function runtime's `ctx.env` cache, as `oxy-server`'s
-/// `FunctionsEnvCache` does.
-struct ProcessEnvCache;
+/// Records every invalidation it is asked for, so a test can say a refused
+/// reset asked for none.
+struct RecordingEnvCache {
+    invalidated: std::sync::Mutex<Vec<(Uuid, String)>>,
+}
 
-impl oxy_custom_apps::publisher::EnvCache for ProcessEnvCache {
+static ENV_CACHE: RecordingEnvCache = RecordingEnvCache {
+    invalidated: std::sync::Mutex::new(Vec::new()),
+};
+
+impl RecordingEnvCache {
+    fn invalidated(&self) -> Vec<(Uuid, String)> {
+        self.invalidated
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl oxy_custom_apps::publisher::EnvCache for RecordingEnvCache {
     fn invalidate(&self, app_id: Uuid, environment: &AppEnvironment) {
-        crate::custom_apps_functions::env_cache::invalidate(app_id, environment);
+        self.invalidated
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push((app_id, environment.name()));
     }
 }
 
@@ -88,6 +104,10 @@ async fn the_other_planes_cannot_be_reset_yet() {
         refused.insert(plane.key());
     }
     assert_eq!(refused.len(), Plane::ALL.len() - RESETTABLE.len());
+    assert!(
+        ENV_CACHE.invalidated().is_empty(),
+        "a refused reset invalidates nothing"
+    );
 }
 
 /// Staging's files and secrets are the team's: neither is reset from here,

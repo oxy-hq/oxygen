@@ -64,6 +64,14 @@ impl OltpInstalls for OltpStoreInstalls {
         oxy_api_custom_apps::custom_apps_migrations::migrate_installs(db, catalog_app_id, build_pk)
             .await
     }
+
+    async fn migrate_new_install(
+        &self,
+        db: &DatabaseConnection,
+        install: &apps::Model,
+    ) -> Result<Applied, MigrationError> {
+        oxy_api_custom_apps::custom_apps_migrations::migrate_new_install(db, install).await
+    }
 }
 
 /// The environment schedules' rows (`custom_apps_env_schedules::reconcile`).
@@ -96,6 +104,22 @@ impl ScheduleReconcile for EnvScheduleRows {
         oxy_api_custom_apps::custom_apps_env_schedules::reconcile::reconcile_environment(
             db,
             app,
+            environment,
+        )
+        .await
+    }
+
+    async fn retire_environment(
+        &self,
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+        app_id: Uuid,
+        environment: &AppEnvironment,
+    ) -> Result<usize, String> {
+        oxy_api_custom_apps::custom_apps_env_schedules::reconcile::retire_environment(
+            db,
+            workspace_id,
+            app_id,
             environment,
         )
         .await

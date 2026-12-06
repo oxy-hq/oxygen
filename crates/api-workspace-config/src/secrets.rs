@@ -14,8 +14,8 @@ use oxy_platform::secrets::secret_manager::{
 use oxy_surface_core::audit::{PoolAuditSink, RequestActor};
 // Lowered out of this file on 2026-11-15: the custom-app secrets listing
 // shares it, and S3 keeps that surface out of this one.
-use oxy_identity::user_labels::resolve_user_emails;
 use oxy_shared::errors::OxyError;
+use oxy_tenancy::user_labels::resolve_user_emails;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;

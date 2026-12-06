@@ -28,6 +28,7 @@ use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
 
 use crate::custom_apps_env_resolve::ResolvedEnvironment;
 use oxy_custom_apps::sandbox_activity as activity;
+use oxy_custom_apps_runtime::function_trigger::declared_schedule;
 
 pub(crate) use oxy_custom_apps_runtime::function_trigger::QueuedTrigger;
 
@@ -60,12 +61,6 @@ impl Declared {
                 .unwrap_or(false),
         }
     }
-}
-
-/// The cron a function's manifest declares, if any — the same reading the
-/// schedule rows are registered from.
-pub(crate) fn declared_schedule(manifest: &serde_json::Value) -> Option<&str> {
-    manifest.get("schedule").and_then(serde_json::Value::as_str)
 }
 
 /// Whether a manifest's `on` names at least one event or table: a non-empty

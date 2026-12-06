@@ -207,7 +207,7 @@ async fn a_reset_restarts_the_forks_expiry_clock() {
         ));
 
         // Day 31 from creation.
-        sweep(&app.t.db, now + Duration::days(2))
+        sweep((&app.t.db, crate::token_audit()), now + Duration::days(2))
             .await
             .expect("sweep");
 

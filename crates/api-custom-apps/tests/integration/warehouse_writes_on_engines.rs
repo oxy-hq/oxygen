@@ -252,6 +252,7 @@ async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bo
             sea_orm::DatabaseConnection::default(),
             crate::usage_sink(),
             crate::app_events_host(),
+            crate::env_homes(),
         ),
         destinations.iter().map(|d| d.to_string()).collect(),
         Uuid::new_v4(),

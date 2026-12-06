@@ -94,13 +94,13 @@ pub use admin::custom_apps_agent_refusal;
 pub use environments::{
     custom_apps_env_branch, custom_apps_env_schedules, custom_apps_migrations,
     custom_apps_nonproduction, custom_apps_sandboxes, custom_apps_secrets,
-    custom_apps_staging_held, staging_held,
+    custom_apps_staging_held,
 };
 pub use events::app_events;
 pub(crate) use functions::app_function_agent;
 pub use functions::{
-    app_function_executor, custom_apps_functions, function_runtime, org_directory, webhooks,
-    write_record_audit,
+    app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
+    webhooks, write_record_audit,
 };
 pub use oltp::oltp_changes;
 pub use publish::custom_apps_agent_built;
@@ -413,10 +413,10 @@ pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes) -> Router {
                     // instead of sending (its messages plane's `capture`),
                     // newest first: objects of its own storage silo, read
                     // from the object store. FleetOk with the nest, and the
-                    // tail's door: `custom_apps_sandboxes::outbox`.
+                    // tail's door: `custom_apps_tail::outbox`.
                     .route(
                         "/{id}/environments/{name}/outbox",
-                        get(custom_apps_sandboxes::outbox::list),
+                        get(custom_apps_tail::outbox::list),
                     )
                     // A non-production environment's schedules switch (off by
                     // default) and its rows: read it back, or flip it and
