@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use entity::organizations;
 use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
-use oxy_api_custom_apps::custom_apps_functions::env_policy::HostOp;
 use oxy_api_custom_apps::custom_apps_functions::host::platform_facts::{
     UNAVAILABLE, admit, build_platform_facts, cached_reply, load_reply,
 };
@@ -18,6 +17,7 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
+use oxy_custom_apps::env_policy::HostOp;
 use oxy_surface_core::internal_orgs::INTERNAL_ORGS_ENV;
 use oxy_surface_core::operating_graph::reach::Reach;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};

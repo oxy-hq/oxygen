@@ -56,10 +56,10 @@ impl EnvironmentRefused {
 #[cfg(feature = "custom-app-functions")]
 pub(crate) async fn with_effective_pin(
     db: &sea_orm::DatabaseConnection,
-    policy: super::env_policy::EnvPolicy,
+    policy: oxy_custom_apps::env_policy::EnvPolicy,
     app_id: uuid::Uuid,
     build_id: uuid::Uuid,
-) -> Result<super::env_policy::EnvPolicy, EnvironmentRefused> {
+) -> Result<oxy_custom_apps::env_policy::EnvPolicy, EnvironmentRefused> {
     use crate::custom_apps_staging_pin::{
         EnvironmentPin, effective_pin, environment_pin, pinned_revision_for,
     };

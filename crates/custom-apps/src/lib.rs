@@ -64,6 +64,8 @@
 //!   `app_sandbox` table, the public routes' answers, the matcher) and the
 //!   serve tree's fence, `serve_tree_refuses`; `oxy-app` keeps the `/api`
 //!   middleware that reads the table.
+//! - `env_policy`: what a function may do in the environment it runs in, one
+//!   decision per host op, and the SQL fences of its isolated homes.
 
 // The usage sink's chained connector futures (`usage_airhouse`) exceed the
 // default type-layout query depth of 128, as the same code did in `oxy-app`.
@@ -79,6 +81,7 @@ pub mod bundles;
 pub mod core;
 pub mod data;
 pub mod planes;
+pub mod runtime;
 pub mod usage;
 
 pub use self::bundles::{
@@ -97,6 +100,7 @@ pub use self::core::{
 };
 pub use self::data::event_store;
 pub use self::planes::{outbox, storage};
+pub use self::runtime::env_policy;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{

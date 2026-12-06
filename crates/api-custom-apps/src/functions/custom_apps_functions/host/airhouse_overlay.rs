@@ -23,13 +23,13 @@ use airhouse::sql_rules::Access;
 use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
-use super::super::env_policy::airhouse_overlay::{
-    overlay_key, pin_refusal, reset_fix, snapshot_window,
-};
-use super::super::env_policy::homes::AirhouseWrite;
-use super::super::env_policy::{self, Decision, HostOp, Target};
 use super::airhouse_ops::{checked_statement, required_str};
 use super::*;
+use oxy_custom_apps::env_policy::airhouse_overlay::{
+    overlay_key, pin_refusal, reset_fix, snapshot_window,
+};
+use oxy_custom_apps::env_policy::homes::AirhouseWrite;
+use oxy_custom_apps::env_policy::{self, Decision, HostOp, Target};
 
 /// The key under which the reader connection is cached beside the writers'
 /// (`airhouse_conn` is keyed by schema, which never holds a colon).

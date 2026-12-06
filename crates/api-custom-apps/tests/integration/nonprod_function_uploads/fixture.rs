@@ -13,13 +13,13 @@
 use std::sync::Arc;
 
 use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
-use oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy;
 use oxy_api_custom_apps::custom_apps_functions::host::{
     FunctionCapabilities, ProjectFunctionHost, into_arc,
 };
 use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_storage::{RetentionPolicy, Silo, get_upload_url};
+use oxy_custom_apps::env_policy::EnvPolicy;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};

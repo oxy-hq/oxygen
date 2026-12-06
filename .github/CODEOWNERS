@@ -50,6 +50,8 @@ crates/custom-apps/                                @luong-komorebi @NTtanh
 # Functions and the template moved into oxy-api-custom-apps 2026-10-21 (#3717);
 # the old oxy-app paths no longer exist.
 crates/api-custom-apps/src/functions/custom_apps_functions/  @luong-komorebi @hotay
+# The functions' environment policy sank into the core (custom-apps split B2b).
+crates/custom-apps/src/runtime/                    @luong-komorebi @hotay
 crates/api-custom-apps/src/publish/custom_app_template/    @luong-komorebi @NTtanh
 sdk/create-oxy-app/                                @luong-komorebi @NTtanh
 internal-docs/customer-apps*.md                    @luong-komorebi @NTtanh

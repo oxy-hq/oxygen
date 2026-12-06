@@ -45,10 +45,10 @@
 use sqlparser::dialect::PostgreSqlDialect;
 use sqlparser::tokenizer::{Token, Tokenizer};
 
-use super::super::env_policy::{self, Decision, HostOp, Target};
 use super::super::host_call_attrs::QuerySummary;
 use super::env_guard::{HeldTarget, holds};
 use super::*;
+use oxy_custom_apps::env_policy::{self, Decision, HostOp, Target};
 
 /// The platform's events schema (`oxy_oltp::platform::EVENTS_SCHEMA`).
 const PLATFORM_EVENTS_SCHEMA: &str = oxy_oltp::platform::EVENTS_SCHEMA;

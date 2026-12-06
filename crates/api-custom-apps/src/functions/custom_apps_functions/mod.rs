@@ -58,10 +58,6 @@ pub(crate) mod data_audit;
 /// stamp read over the app's secret rows in place of listing and fetching
 /// each secret on every run. The secrets write path invalidates it.
 pub(crate) mod env_cache;
-/// What each host op may do in the environment a function runs in: one
-/// exhaustive decision per `HostOp` (production allows all; staging holds
-/// every write).
-pub mod env_policy;
 /// The one place a function run is admitted or refused by its environment,
 /// and where its `EnvPolicy` comes from.
 pub(crate) mod environment_gate;
@@ -82,6 +78,12 @@ pub mod host;
 /// payload) — the helpers behind `runtime`'s per-op spans.
 #[cfg(feature = "custom-app-functions")]
 mod host_call_attrs;
+/// Renders `host-contract.gen.ts` (the op list, gates, limits and dialect facts
+/// the SDK and `oxyc` copy) from the host's compiled values and fails when the
+/// committed file is stale. `host` and `tx` are behind the feature, hence the gate.
+/// The policy it reads is `oxy_custom_apps::env_policy` (custom-apps split B2b).
+#[cfg(all(test, feature = "custom-app-functions"))]
+mod host_contract_gen;
 /// A failed host call or invocation as a kind beside its text — the text is
 /// still the wire-and-classification contract.
 pub mod host_error;
@@ -96,6 +98,10 @@ pub mod limits;
 /// This run's lines to a live tail of its environment (`custom_apps_tail`).
 #[cfg(feature = "custom-app-functions")]
 mod live_tail;
+/// The connection `ctx.oltp` opens for its admitted home
+/// (`oxy_custom_apps::env_policy::OltpHome`); out of the V8-gated `host`
+/// (decompose DEL), since the console's data browser reads it too.
+pub mod oltp_connection;
 /// The semantic-pin half of that gate: which model a non-production run reads
 /// and the `503` when it is not ready.
 pub(crate) mod pin_gate;
@@ -2438,7 +2444,7 @@ struct RunArgs<'a> {
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// What each host op may do in the environment this run was admitted to
     /// (`environment_gate::Admission`). Handed to the host at construction.
-    policy: env_policy::EnvPolicy,
+    policy: oxy_custom_apps::env_policy::EnvPolicy,
     /// The event whose delivery started this run, which a publish from it
     /// chains from. `None` for a route call, a schedule, an Airway step and a
     /// manual run.

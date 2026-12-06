@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::{
     Request, action_of, not_approved, parse, pipeline_not_approved, pipeline_not_declared,
 };
-use crate::custom_apps_functions::env_policy::HostOp;
+use oxy_custom_apps::env_policy::HostOp;
 
 #[test]
 fn every_platform_op_is_one_approved_action_and_no_other_op_is() {

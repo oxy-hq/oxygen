@@ -1,5 +1,5 @@
 use super::*;
-use crate::custom_apps_functions::env_policy::{Decision, HostOp};
+use oxy_custom_apps::env_policy::{Decision, HostOp};
 
 fn resolved(environment: AppEnvironment) -> ResolvedEnvironment {
     ResolvedEnvironment {

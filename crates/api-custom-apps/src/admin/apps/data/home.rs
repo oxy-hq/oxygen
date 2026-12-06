@@ -24,11 +24,11 @@ use serde::Serialize;
 
 use super::super::environment_scope::ScopeError;
 use crate::custom_apps_env_resolve::ResolvedEnvironment;
-use crate::custom_apps_functions::env_policy::oltp_connection::writer_connection;
-use crate::custom_apps_functions::env_policy::{EnvPolicy, OltpHome};
 use crate::custom_apps_functions::environment_gate::{
     Admission, GateError, with_oltp_home, with_planes,
 };
+use crate::custom_apps_functions::oltp_connection::writer_connection;
+use oxy_custom_apps::env_policy::{EnvPolicy, OltpHome};
 
 /// Where an environment's data is.
 #[derive(Debug)]
@@ -163,7 +163,7 @@ fn unready(home: &OltpHome, environment: &AppEnvironment) -> Option<Store> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::custom_apps_functions::env_policy::{EnvBranchUnready, SandboxUnready};
+    use oxy_custom_apps::env_policy::{EnvBranchUnready, SandboxUnready};
 
     fn code(store: Option<Store>) -> Option<&'static str> {
         match store {

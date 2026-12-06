@@ -77,9 +77,9 @@ pub(super) fn refused_message(function_name: &str, power: &str) -> String {
 #[cfg(feature = "custom-app-functions")]
 pub(in crate::functions::custom_apps_functions) fn refuse_op(
     catalog_install: bool,
-    op: crate::custom_apps_functions::env_policy::HostOp,
+    op: oxy_custom_apps::env_policy::HostOp,
 ) -> Result<(), crate::custom_apps_functions::host_error::HostError> {
-    use crate::custom_apps_functions::env_policy::HostOp;
+    use oxy_custom_apps::env_policy::HostOp;
     if !catalog_install || op != HostOp::AirwayRun {
         return Ok(());
     }

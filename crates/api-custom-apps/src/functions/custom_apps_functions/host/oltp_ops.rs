@@ -36,10 +36,10 @@
 //! closed when the invocation ends (`agentic_connector::postgres_tx::sessions`).
 //! A publish and `ctx.oltp.tx` still connect for each transaction.
 
-use super::super::env_policy::HostOp;
 use super::super::host_call_attrs::QuerySummary;
 use super::*;
 use agentic_connector::postgres_tx::SessionTarget;
+use oxy_custom_apps::env_policy::HostOp;
 
 /// What one statement returned, and the rows it reported.
 type StatementOutcome = Result<(serde_json::Value, u64), String>;

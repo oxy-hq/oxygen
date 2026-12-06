@@ -7,9 +7,9 @@
 use tracing::Span;
 use tracing::field::Empty;
 
-use super::super::env_policy::Family;
 use super::super::host_call_attrs::{HOST_CALL_TARGET, db_query_summary, fetch_target};
 use super::host_call::HostCall;
+use oxy_custom_apps::env_policy::Family;
 
 /// An op whose arguments carry nothing a span records. A macro, because the
 /// span's name must be a literal.

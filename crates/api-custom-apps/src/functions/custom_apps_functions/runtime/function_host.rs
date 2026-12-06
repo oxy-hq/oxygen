@@ -1,9 +1,9 @@
 //! The host-side data plane a function's `ctx.*` calls reach — the broker
 //! calls these; the isolate never does.
 
-use super::super::env_policy::{EnvPolicy, HeldTarget, HostOp};
 use super::super::host::FunctionCapabilities;
 use super::super::host_error::HostError;
+use oxy_custom_apps::env_policy::{EnvPolicy, HeldTarget, HostOp};
 
 /// Host-side data plane the isolate calls back into. Implemented in
 /// `mod.rs` against the resolved project context (connectors) + an HTTP
@@ -158,7 +158,7 @@ pub trait FunctionHost: MathHost + Send + Sync {
     /// fail-closed default as `org_people`.
     async fn app_action(
         &self,
-        _op: crate::custom_apps_functions::env_policy::HostOp,
+        _op: oxy_custom_apps::env_policy::HostOp,
         _payload: serde_json::Value,
     ) -> Result<serde_json::Value, HostError> {
         Err(HostError::backend(

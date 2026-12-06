@@ -31,9 +31,10 @@ pub(super) fn classify_host_error_typed(
 
 #[cfg(test)]
 mod tests {
-    use super::super::env_policy::{EnvPolicy, HostOp};
     use super::super::host::{FunctionCapabilities, WriterCapability};
+    use super::super::host_error::PolicyErrors;
     use super::*;
+    use oxy_custom_apps::env_policy::{EnvPolicy, HostOp};
 
     /// The typed route and the text route give one answer for each message.
     fn agree(error: &HostError, expected: &str) {

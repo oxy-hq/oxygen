@@ -22,7 +22,10 @@
 //!
 //! [`Display`]: std::fmt::Display
 
-use super::env_policy::{HELD_LABEL, REFUSED_LABEL};
+use oxy_custom_apps::env_policy::{
+    EnvPolicy, HELD_LABEL, HostOp, REFUSED_LABEL, branch_held_message, branch_refused_message,
+    held_message, refused_message,
+};
 
 /// What a function sees when the isolate's own code threw, ahead of the
 /// message (`RuntimeError::Js`).
@@ -289,3 +292,32 @@ impl PartialEq<&str> for HostError {
 #[cfg(test)]
 #[path = "host_error_tests.rs"]
 mod tests;
+
+/// The [`HostError`] a policy's held or refused op throws. The policy is the
+/// custom-apps core's (`oxy_custom_apps::env_policy`), which names no host
+/// type; this is the host's half, so its error stays here.
+pub trait PolicyErrors {
+    /// What a held `op` throws here: the environment's hold, or a preview's
+    /// when a production run reads a branch.
+    fn held_error(&self, op: HostOp) -> HostError;
+
+    /// What a refused `op` throws here, with `fix`: the environment's
+    /// refusal, or a preview's.
+    fn refusal(&self, op: HostOp, fix: &str) -> HostError;
+}
+
+impl PolicyErrors for EnvPolicy {
+    fn held_error(&self, op: HostOp) -> HostError {
+        HostError::held(match self.branch_reason() {
+            Some(reason) => branch_held_message(op, &reason),
+            None => held_message(op, self.environment()),
+        })
+    }
+
+    fn refusal(&self, op: HostOp, fix: &str) -> HostError {
+        HostError::refused(match self.branch_reason() {
+            Some(reason) => branch_refused_message(op, &reason, fix),
+            None => refused_message(op, self.environment(), fix),
+        })
+    }
+}

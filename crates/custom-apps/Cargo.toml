@@ -64,6 +64,10 @@ reqwest = { workspace = true, features = ["json"] }
 rayon = { workspace = true }
 sea-orm = { workspace = true }
 sentry = { workspace = true }
+# The environment policy's SQL fences walk the parsed statement
+# (`env_policy::{destination_sql, oltp_sql, oltp_branch_sql, oltp_sandbox_sql}`,
+# custom-apps split B2b).
+sqlparser = { workspace = true, features = ["visitor"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # The secret keys a function's source writes (`shared_env::written_secret_keys`).

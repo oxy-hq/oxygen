@@ -19,7 +19,7 @@ use oxy_custom_apps::events::table::TableRef;
 use sqlparser::ast::ObjectNamePart;
 use sqlparser::dialect::DuckDbDialect;
 
-use crate::custom_apps_functions::env_policy::destination_sql::write_targets;
+use oxy_custom_apps::env_policy::destination_sql::write_targets;
 
 /// A table a statement writes, as the statement names it.
 #[derive(Debug, Clone, PartialEq, Eq)]

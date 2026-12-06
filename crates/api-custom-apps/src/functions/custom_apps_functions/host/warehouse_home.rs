@@ -18,13 +18,13 @@
 //! database, or a write qualified by any database but the mapped one's, is
 //! held unsent.
 
-use super::super::env_policy::destination_sql::{
-    DestinationFence, admit_mapped_statement, mapped_statement_suffix,
-};
-use super::super::env_policy::homes::{self, Routed};
-use super::super::env_policy::{self, HostOp};
 use super::env_guard::HeldTarget;
 use super::*;
+use oxy_custom_apps::env_policy::destination_sql::{
+    DestinationFence, admit_mapped_statement, mapped_statement_suffix,
+};
+use oxy_custom_apps::env_policy::homes::{self, Routed};
+use oxy_custom_apps::env_policy::{self, HostOp};
 use oxy_custom_apps::nonproduction_destinations::{
     Unresolved, chain_refusal, configured_names, identity,
 };

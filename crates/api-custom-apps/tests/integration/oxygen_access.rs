@@ -12,7 +12,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 use entity::prelude::AuditEvents;
 use entity::{app_builds, apps, audit_events, organizations, users, workspaces};
 use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
-use oxy_api_custom_apps::custom_apps_functions::env_policy::HostOp;
 use oxy_api_custom_apps::custom_apps_functions::host::{
     FunctionCapabilities, ProjectFunctionHost, into_arc,
 };
@@ -20,6 +19,7 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_authn::token::app_access::ApprovedAction;
 use oxy_authz::Action;
+use oxy_custom_apps::env_policy::HostOp;
 use oxy_surface_core::app_platform_seam::{
     self, AppPlatformActions, FrontlineDevicesOp, PlatformActionError, PlatformFuture,
     ResolvedPipeline, SourceReport,
@@ -227,7 +227,7 @@ fn host(
     project: Arc<dyn oxy_api_custom_apps::custom_apps_functions::seam::FunctionProjectContext>,
     mode: &str,
     person: Option<Uuid>,
-    policy: oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy,
+    policy: oxy_custom_apps::env_policy::EnvPolicy,
 ) -> Arc<dyn FunctionHost> {
     into_arc(ProjectFunctionHost::new(
         project,
@@ -464,7 +464,7 @@ async fn a_disabled_account_or_another_orgs_app_gets_nothing() {
 /// what it changes has no copy per environment.
 #[test]
 fn outside_production_every_oxygen_op_is_refused() {
-    use oxy_api_custom_apps::custom_apps_functions::env_policy::{Decision, Staged};
+    use oxy_custom_apps::env_policy::{Decision, Staged};
     let _ = staging(&[]);
     for op in [
         HostOp::FrontlineDevicesList,

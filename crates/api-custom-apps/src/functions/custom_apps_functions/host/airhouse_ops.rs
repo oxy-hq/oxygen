@@ -14,9 +14,9 @@
 
 use airhouse::sql_rules::{self, Access};
 
-use super::super::env_policy::homes::{self, AirhouseWrite, Routed};
 use super::env_guard::HeldTarget;
 use super::*;
+use oxy_custom_apps::env_policy::homes::{self, AirhouseWrite, Routed};
 
 /// What a function without the `airhouse` capability sees
 /// (`FunctionCapabilities::refuse`).
@@ -116,10 +116,10 @@ impl ProjectFunctionHost {
             Routed::NotRun(decided) => Err(match self.admit_decided(op, decided, target).await {
                 Err(held) => held,
                 // A `NotRun` is never `Allow`; if it were, nothing runs.
-                Ok(()) => super::super::env_policy::refused_message(
+                Ok(()) => oxy_custom_apps::env_policy::refused_message(
                     op,
                     self.policy.environment(),
-                    super::super::env_policy::MISROUTED_FIX,
+                    oxy_custom_apps::env_policy::MISROUTED_FIX,
                 ),
             }),
         }

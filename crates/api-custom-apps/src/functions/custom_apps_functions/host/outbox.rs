@@ -15,8 +15,8 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::super::data_audit::InvocationIdentity;
-use super::super::env_policy::HostOp;
 use super::ProjectFunctionHost;
+use oxy_custom_apps::env_policy::HostOp;
 use oxy_custom_apps::outbox::{self as outbox, Message};
 
 impl ProjectFunctionHost {

@@ -16,11 +16,11 @@ use oxy_surface_core::operating_graph::reach::{Caller, reach_of};
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
-use super::super::env_policy::EnvPolicy;
 use super::super::host::{FunctionCapabilities, ProjectFunctionHost, into_arc};
 use super::super::runtime::FunctionHost;
 use super::super::seam::FunctionQueryExecutor;
 use super::super::{InvocationIdentity, org_owner};
+use oxy_custom_apps::env_policy::EnvPolicy;
 
 /// The `mode` a loader's reads are traced and audited under.
 const MODE: &str = "decision";
@@ -108,7 +108,7 @@ pub(super) fn loader_caps() -> FunctionCapabilities {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::custom_apps_functions::env_policy::Capability;
+    use oxy_custom_apps::env_policy::Capability;
 
     #[test]
     fn decision_loaders_open_no_app_store() {

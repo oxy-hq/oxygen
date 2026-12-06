@@ -16,10 +16,10 @@
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 
-use super::super::env_policy::{Decision, FetchCall, HostOp, MintedUpload, Target};
 use super::provider_fetch::CallFacts;
 use super::*;
 use crate::custom_apps_storage::{Silo, UploadUrl};
+use oxy_custom_apps::env_policy::{Decision, FetchCall, HostOp, MintedUpload, Target};
 
 /// How many minted uploads one invocation keeps. Past it the oldest is
 /// forgotten, so a run that mints and uploads in a loop is never affected,

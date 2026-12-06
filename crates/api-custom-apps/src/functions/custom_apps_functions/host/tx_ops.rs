@@ -22,10 +22,10 @@
 //! is sent only when it is a single read, a publish is held, and `commit`
 //! rolls back.
 
-use super::super::env_policy::destination_sql::DestinationFence;
-use super::super::env_policy::{HostOp, Target};
 use super::super::host_call_attrs::QuerySummary;
 use super::*;
+use oxy_custom_apps::env_policy::destination_sql::DestinationFence;
+use oxy_custom_apps::env_policy::{HostOp, Target};
 
 impl ProjectFunctionHost {
     /// Dispatch one `ctx.tx` verb — see `FunctionHost::tx`.

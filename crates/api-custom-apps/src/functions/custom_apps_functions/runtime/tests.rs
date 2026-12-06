@@ -24,9 +24,9 @@ use crate::custom_apps_functions::host_error::HostError;
 // What `runtime.rs` had in scope before it was split, and the topic modules
 // still reach through `use super::*`. Kept as one block so the split moved
 // names, not meanings.
-use super::super::env_policy::{EnvPolicy, HeldTarget, HostOp};
 use super::super::host::FunctionCapabilities;
 use super::host_call::HostCall;
+use oxy_custom_apps::env_policy::{EnvPolicy, HeldTarget, HostOp};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Test host: `ctx.query` returns one row and `ctx.email.send` records what

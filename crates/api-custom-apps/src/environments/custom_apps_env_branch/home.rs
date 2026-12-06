@@ -21,9 +21,7 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
-use crate::custom_apps_functions::env_policy::{
-    EnvBranchHome, EnvBranchUnready, EnvPolicy, OltpHome,
-};
+use oxy_custom_apps::env_policy::{EnvBranchHome, EnvBranchUnready, EnvPolicy, OltpHome};
 
 /// The mode of a sandbox whose planes ask for an OLTP branch of its own
 /// (`branch` or `empty`). Staging never does, and neither does a sandbox on
@@ -200,7 +198,7 @@ mod tests {
     /// never do, whatever the planes they are handed say.
     #[test]
     fn only_a_sandbox_on_branch_or_empty_asks_for_its_own_branch() {
-        use crate::custom_apps_functions::env_policy::EnvPolicy;
+        use oxy_custom_apps::env_policy::EnvPolicy;
         use oxy_custom_apps::planes::PlaneSpec;
         let policy = |environment: AppEnvironment, oltp: &str| {
             let planes = PlaneSpec::parse(&serde_json::json!({ "oltp": oltp }))

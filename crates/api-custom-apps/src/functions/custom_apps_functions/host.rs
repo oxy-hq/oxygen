@@ -65,8 +65,8 @@ mod uploads;
 mod warehouse_home;
 
 pub use super::audience::{Audience, app_audience};
-pub use super::env_policy::oltp_connection::writer_connection;
-use super::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
+pub use super::oltp_connection::writer_connection;
+use oxy_custom_apps::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
 
 // Visible to the rest of custom_apps_functions so the preflight judges live
 // manifests with the host's own write rule, not a copy of it.
@@ -187,7 +187,7 @@ pub struct ProjectFunctionHost {
     /// where this host was built folded in — host calls run on tasks of their
     /// own, which do not inherit it. Every op asks it; none re-derives the
     /// environment. Production allows everything.
-    policy: super::env_policy::EnvPolicy,
+    policy: oxy_custom_apps::env_policy::EnvPolicy,
     /// Every call the policy held or refused this invocation, written as one
     /// `app.staging.held` audit row (`held_log`). Empty in production.
     held: Arc<held_log::HeldLog>,
@@ -236,10 +236,10 @@ struct TxAudit {
     /// The isolated home `begin` opened the handle into; `None` when it was
     /// opened as asked. Every statement on the handle is decided by it
     /// (`EnvPolicy::decide_on_handle`).
-    opened_into: Option<super::env_policy::Target>,
+    opened_into: Option<oxy_custom_apps::env_policy::Target>,
     /// For a handle on a mapped destination, the fence every statement on it
     /// passes before it is sent (`env_policy::destination_sql`).
-    fence: Option<super::env_policy::destination_sql::DestinationFence>,
+    fence: Option<oxy_custom_apps::env_policy::destination_sql::DestinationFence>,
     /// Whether `tx.events.publish` wrote an outbox row on this handle: its
     /// commit then queues the relay (`tx_finish`).
     published: bool,
@@ -510,7 +510,7 @@ impl ProjectFunctionHost {
         preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
         reach: oxy_surface_core::operating_graph::reach::Reach,
         identity: InvocationIdentity,
-        policy: super::env_policy::EnvPolicy,
+        policy: oxy_custom_apps::env_policy::EnvPolicy,
     ) -> Self {
         let policy = policy.within_scope_pin(crate::custom_apps_staging_pin::current_staging_pin());
         Self {

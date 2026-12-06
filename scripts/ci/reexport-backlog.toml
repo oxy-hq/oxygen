@@ -216,8 +216,6 @@ allowed = [
   "oxy-api-custom-apps::environments::staging_held <- oxy_custom_apps::staging_held::HeldLog",
   "oxy-api-custom-apps::environments::staging_held <- oxy_custom_apps::staging_held::HeldRow",
   "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_custom_apps::write_record",
-  "oxy-api-custom-apps::functions::custom_apps_functions::env_policy::airhouse_overlay <- oxy_custom_apps::planes::airhouse::pin_refusal",
-  "oxy-api-custom-apps::functions::custom_apps_functions::env_policy::airhouse_overlay <- oxy_custom_apps::planes::airhouse::snapshot_window",
   "oxy-api-custom-apps::oltp::custom_apps_migrations::stored <- oxy_custom_apps::app_migrations::declared::StoredMigrations",
   "oxy-api-custom-apps::oltp::custom_apps_migrations::stored <- oxy_custom_apps::app_migrations::declared::files_not_in",
   "oxy-api-custom-apps::oltp::custom_apps_migrations::stored <- oxy_custom_apps::declared_migrations::declared_in_build",

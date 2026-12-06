@@ -173,7 +173,7 @@ pub(super) fn classify_host_error_for(message: &str, environment_labels: bool) -
 /// `held` / `refused` for a message `env_policy` wrote, matched on its label
 /// at the head, case and all — the labels are the policy's own constants.
 fn environment_decision_kind(message: &str) -> Option<&'static str> {
-    use super::env_policy::{HELD_LABEL, REFUSED_LABEL};
+    use oxy_custom_apps::env_policy::{HELD_LABEL, REFUSED_LABEL};
     let label = message.split_once(": ").map(|(head, _)| head)?;
     if label == HELD_LABEL {
         Some("held")
@@ -564,7 +564,7 @@ pub(super) fn counts_toward_paging(kind: &str) -> bool {
 /// on it is exercised by a step of the platform canary
 /// (`customer-apps/examples/platform-canary`) or exempted there with a reason.
 /// A name added here without either fails that test.
-pub const HOST_OPS: &[&str] = super::env_policy::HostOp::NAMES;
+pub const HOST_OPS: &[&str] = oxy_custom_apps::env_policy::HostOp::NAMES;
 
 /// Row count and truncation flag from a `ctx.query` reply, when the reply
 /// has the `{ rows: [...], truncated: bool }` shape.

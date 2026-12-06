@@ -30,7 +30,6 @@ use tracing::error;
 use uuid::Uuid;
 
 use super::check_run::QueuedError;
-use super::env_policy::EnvPolicy;
 use super::environment_gate::{self, Admission, EnvironmentRefused, GateError};
 use super::queued_admission::{self, QueuedRefused, QueuedTrigger};
 use super::{
@@ -42,6 +41,7 @@ use crate::custom_apps_env_resolve::{
     ResolvedEnvironment, resolve_function_environment, resolve_function_environment_cached,
 };
 use crate::custom_apps_telemetry::{self, FunctionEvent, InvocationMeters};
+use oxy_custom_apps::env_policy::EnvPolicy;
 
 /// What a catalog install's function may not declare yet: a data home, or a
 /// power an admin approves per install.

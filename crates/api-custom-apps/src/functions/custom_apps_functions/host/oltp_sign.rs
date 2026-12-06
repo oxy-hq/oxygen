@@ -22,8 +22,8 @@ mod nudge;
 
 use uuid::Uuid;
 
-use super::super::env_policy::EnvPolicy;
 use super::*;
+use oxy_custom_apps::env_policy::EnvPolicy;
 use oxy_custom_apps::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQL, TXID_SQL};
 
 /// Whether a transaction of this run is signed: its build declares a table to

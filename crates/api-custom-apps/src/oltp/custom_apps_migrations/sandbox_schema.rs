@@ -50,7 +50,7 @@ use uuid::Uuid;
 use super::apply::{Destination, apply_to, open_locked, read_ledger};
 use super::plan::plan;
 use super::types::{Applied, DeclaredMigration, MigrationError, MigrationTarget, STORE_OLTP};
-use crate::custom_apps_functions::env_policy::{SandboxFence, schema_named_in};
+use oxy_custom_apps::env_policy::{SandboxFence, schema_named_in};
 
 /// How long one statement of a seed or a sandbox apply waits for a lock.
 const LOCK_TIMEOUT: Duration = Duration::from_secs(5);

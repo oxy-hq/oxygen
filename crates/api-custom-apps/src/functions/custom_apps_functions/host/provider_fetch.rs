@@ -19,9 +19,9 @@ use base64::Engine as _;
 use serde_json::{Map, Value};
 
 use super::super::data_audit::{SENT_NOTE, SentCall};
-use super::super::env_policy::{Decision, HostOp, Target};
 pub(super) use super::fallback_secrets::FallbackSecrets;
 use super::*;
+use oxy_custom_apps::env_policy::{Decision, HostOp, Target};
 use oxy_custom_apps::planes::{SandboxAdmits, provider_sandbox};
 use reqwest::Url;
 

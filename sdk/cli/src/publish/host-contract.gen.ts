@@ -1,6 +1,6 @@
 // GENERATED: do not edit. The host's Rust source is the truth and this file is
 // rendered from it by `host_contract_gen.rs` in
-// crates/api-custom-apps/src/functions/custom_apps_functions/env_policy/. A unit test
+// crates/api-custom-apps/src/functions/custom_apps_functions/. A unit test
 // there fails when this file is stale; `just gen-host-contract` rewrites it.
 
 /** Every name the host pages an op under: the registry's closed list, in its order. */

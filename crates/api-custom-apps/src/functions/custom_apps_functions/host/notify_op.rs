@@ -18,8 +18,8 @@
 
 use serde_json::{Value, json};
 
-use super::super::env_policy::{self, HostOp, Target};
 use super::ProjectFunctionHost;
+use oxy_custom_apps::env_policy::{self, HostOp, Target};
 use oxy_notifications::compose;
 use oxy_notifications::input::{self, EmailRequest, NotifyInput};
 use oxy_notifications::recipients::{self, Skipped};
