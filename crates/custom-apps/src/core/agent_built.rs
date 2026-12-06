@@ -28,7 +28,7 @@
 //!    as any build does.
 //!
 //! The mark is set on every build a sandbox agent token publishes
-//! (`custom_apps_sandboxes::agent_publish::author`) and is never updated, so
+//! (`custom_apps_agent_publish::author`) and is never updated, so
 //! both rules read `NULL` — and change nothing — for every build a person or
 //! a CI job published. Nothing a sandbox does with its own build reads it: a
 //! sandbox serves what its row names.

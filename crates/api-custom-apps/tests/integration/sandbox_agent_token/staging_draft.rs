@@ -1,5 +1,5 @@
 //! A draft publish by a sandbox agent token granted an app's staging
-//! (`custom_apps_sandboxes::agent_draft`; sandbox agent credential design,
+//! (`custom_apps_agent_draft`; sandbox agent credential design,
 //! "Staging option"), through the routers production mounts.
 //!
 //! The draft moves staging's pointer and nothing else of the app: the row

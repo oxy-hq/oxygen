@@ -7,13 +7,13 @@ use std::collections::HashSet;
 
 use super::*;
 use crate::custom_apps_agent_fixture as fixture;
+use crate::custom_apps_agent_publish::AgentPublish;
 use crate::custom_apps_publish::PublishTarget;
 use crate::custom_apps_publish_refusal::PublishRefusal;
-use crate::custom_apps_sandboxes::agent_publish::AgentPublish;
-use crate::custom_apps_sandboxes::publish::PublishCredential::{
+use crate::custom_apps_sandbox_publish::PublishCredential::{
     Other, PublishToken, SandboxAgent, StagingAgent,
 };
-use crate::custom_apps_sandboxes::publish::{PublishCredential, target_of};
+use crate::custom_apps_sandbox_publish::{PublishCredential, target_of};
 use axum::response::IntoResponse;
 use oxy_access::Caller;
 use oxy_custom_apps::sandbox_retention as retention;

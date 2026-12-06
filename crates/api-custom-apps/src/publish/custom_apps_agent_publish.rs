@@ -80,7 +80,7 @@ impl AgentPublish {
                 environment: environment.name(),
             })),
             PublishTarget::AgentDraft => {
-                super::agent_draft::refuse_shape(input)?;
+                crate::custom_apps_agent_draft::refuse_shape(input)?;
                 Ok(Some(Self {
                     environment: AppEnvironment::Staging.name(),
                 }))
@@ -93,7 +93,7 @@ impl AgentPublish {
     /// sandbox it named, or — for a draft — the staging it was not granted.
     fn not_found(&self) -> PublishError {
         if self.environment == AppEnvironment::Staging.name() {
-            return super::agent_draft::AgentDraftRefusal::NotFound.into();
+            return crate::custom_apps_agent_draft::AgentDraftRefusal::NotFound.into();
         }
         PublishError::UnknownEnvironment {
             name: self.environment.clone(),
@@ -131,15 +131,15 @@ pub(crate) async fn audit(db: &DatabaseConnection, actor: &RequestActor, result:
         return;
     };
     let entry = AuditEntry::for_request(actor, "app.environment.published");
-    let entry = super::ops::scoped(entry, &app, &environment)
+    let entry = crate::custom_apps_sandboxes::ops::scoped(entry, &app, &environment)
         .metadata(serde_json::json!({ "build_id": result.build_id }));
     audit::record_best_effort(db, entry).await;
 }
 
 #[cfg(test)]
-#[path = "agent_publish_tests.rs"]
+#[path = "custom_apps_agent_publish_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "agent_publish_mark_tests.rs"]
+#[path = "custom_apps_agent_publish_mark_tests.rs"]
 mod mark_tests;

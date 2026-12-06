@@ -40,14 +40,14 @@ use serde::Serialize;
 use tar::Archive;
 use uuid::Uuid;
 
+use crate::custom_apps_agent_draft as sandbox_agent_draft;
+use crate::custom_apps_agent_publish as sandbox_agent_publish;
 use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
 use crate::custom_apps_nonproduction::staging_task;
 use crate::custom_apps_publish_form::PublishForm;
 use crate::custom_apps_publish_refusal::PublishRefusal;
-use crate::custom_apps_sandboxes::{
-    agent_draft as sandbox_agent_draft, agent_publish as sandbox_agent_publish,
-    publish as sandbox_publish,
-};
+use crate::custom_apps_sandbox_publish as sandbox_publish;
+use crate::custom_apps_sandboxes::publish as sandbox_queue;
 use crate::{
     custom_apps_asset_manifest as asset_manifest, custom_apps_auth,
     custom_apps_build_store as store, custom_apps_bundle_cache as cache,
@@ -397,7 +397,7 @@ pub enum PublishError {
     EnvironmentDeleting { name: String },
     /// A sandbox agent token's draft to staging, refused by one of its own
     /// guards. Status and code are the refusal's
-    /// (`custom_apps_sandboxes::agent_draft`); answered as JSON with the code.
+    /// (`custom_apps_agent_draft`); answered as JSON with the code.
     #[error("{0}")]
     AgentDraft(sandbox_agent_draft::AgentDraftRefusal),
     /// The org has registered as many apps as this deployment allows
@@ -441,7 +441,7 @@ pub enum PublishTarget {
     Sandbox(AppEnvironment),
     /// Staging's pointer, for a sandbox agent token granted the app's
     /// staging: a draft of an app that is already live, which never writes
-    /// the app row and never promotes (`custom_apps_sandboxes::agent_draft`).
+    /// the app row and never promotes (`custom_apps_agent_draft`).
     /// Made by `sandbox_publish::target_of` alone.
     AgentDraft,
 }
@@ -1656,7 +1656,7 @@ pub struct PublishOptions {
 /// Store `input`'s bundle as a build and point `target` at it.
 ///
 /// A [`PublishTarget::Sandbox`] publish stores and records the build exactly
-/// as any other, and differs only where `custom_apps_sandboxes::publish` says:
+/// as any other, and differs only where `custom_apps_sandbox_publish` says:
 /// it is admitted as staging is opened, never writes the app row or another
 /// environment's pointer, registers no schedule, applies no migration to
 /// production or to staging, and queues the sandbox's own instead of
@@ -1668,7 +1668,7 @@ pub struct PublishOptions {
 /// target is a sandbox and the publish does not promote, or it is a draft to
 /// the staging the token was granted ([`PublishTarget::AgentDraft`]) —
 /// whoever the caller of this function is
-/// (`custom_apps_sandboxes::agent_publish`).
+/// (`custom_apps_agent_publish`).
 ///
 /// `steps` is what the publish runs around the pointer move (domain CA3): the
 /// OLTP store's change capture, the catalog installs, the schedules and the
@@ -1832,7 +1832,7 @@ async fn queue_migrations_for(
             staging_task::queue_staging_migrations(db, built, oltp, airhouse).await
         }
         PublishTarget::Sandbox(environment) => {
-            let sandbox_build = sandbox_publish::SandboxBuild {
+            let sandbox_build = sandbox_queue::SandboxBuild {
                 app_id: built.app_id,
                 app_slug: built.app_slug,
                 workspace_id: built.workspace_id,
@@ -1840,7 +1840,7 @@ async fn queue_migrations_for(
                 build_pk: built.build_pk,
                 environment,
             };
-            sandbox_publish::queue_migrations(db, sandbox_build, oltp, airhouse).await
+            sandbox_queue::queue_migrations(db, sandbox_build, oltp, airhouse).await
         }
     }
 }

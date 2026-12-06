@@ -265,5 +265,5 @@ pub async fn move_draft_pointer(
 }
 
 #[cfg(test)]
-#[path = "agent_draft_tests.rs"]
+#[path = "custom_apps_agent_draft_tests.rs"]
 mod tests;

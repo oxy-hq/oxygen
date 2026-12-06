@@ -14,7 +14,7 @@
 //!
 //! * **A session, a legacy API key or an API token.** `for_request` names it,
 //!   so the row is the one the sandbox agent token's publish already wrote
-//!   (`custom_apps_sandboxes::agent_publish::audit`), unchanged and shared.
+//!   (`custom_apps_agent_publish::audit`), unchanged and shared.
 //! * **An app publish token** (`oxypublish_`). It is not an API token: the
 //!   request carries an [`AppPublishTokenAuth`] marker and no
 //!   `CredentialContext`, so `for_request` alone would record its minter as a
@@ -34,8 +34,8 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Map, Value, json};
 
 use crate::app_events::gate;
+use crate::custom_apps_agent_publish as agent_publish;
 use crate::custom_apps_publish::PublishResult;
-use crate::custom_apps_sandboxes::agent_publish;
 
 pub(crate) const PUBLISHED: &str = "app.environment.published";
 /// `metadata.token_kind` of a row an `oxypublish_` token wrote. Not one of

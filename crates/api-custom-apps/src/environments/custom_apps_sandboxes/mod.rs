@@ -40,8 +40,6 @@
 //! staging) on top of the staff console's own guards, and refuses a publish
 //! token. Ownership is recorded and shown, not enforced.
 
-pub mod agent_draft;
-pub(crate) mod agent_publish;
 pub mod airhouse_overlay;
 pub mod branch;
 mod copies;

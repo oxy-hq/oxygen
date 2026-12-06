@@ -257,7 +257,7 @@ impl CredentialContext {
     }
 
     /// Whether the token was granted staging of any app. What a check made
-    /// before the app is known reads (`custom_apps_sandboxes::publish`).
+    /// before the app is known reads (`custom_apps_sandbox_publish::PublishCredential::of`).
     pub fn stages_any_app(&self) -> bool {
         self.app_sandbox.iter().any(|g| g.staging)
     }

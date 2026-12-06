@@ -9,6 +9,10 @@ pub mod custom_app_template;
 /// What a build a sandbox agent token published may not do: the mark, and the
 /// promote refusal (out of the `agent` group with domain CA3, 2026-12-02).
 pub mod custom_apps_agent_built;
+/// A sandbox agent token's draft to staging (moved from the sandboxes, B6a).
+pub mod custom_apps_agent_draft;
+/// The mark a sandbox agent token's publish leaves on its build, and its audit.
+pub(crate) mod custom_apps_agent_publish;
 pub mod custom_apps_build_history;
 /// `oxyc promote` / `oxyc rollback`, and the one function that moves
 /// production's pointer for every writer.
@@ -19,6 +23,7 @@ pub(crate) mod custom_apps_publish_audit;
 pub mod custom_apps_publish_form;
 pub mod custom_apps_publish_oidc;
 pub mod custom_apps_publish_refusal;
+pub mod custom_apps_sandbox_publish;
 pub mod custom_apps_scaffold;
 pub mod custom_apps_secrets;
 pub mod publisher_adapters;
