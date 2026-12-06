@@ -6,7 +6,8 @@ use serde_json::{Map, json};
 use uuid::Uuid;
 
 use super::{Message, PREFIX, captured_at_of_key, list_newest_first, newest_keys, silo, write};
-use crate::storage::{ListPage, RetentionPolicy, Silo, StorageError, StoredObject};
+use crate::storage::{ListPage, RetentionPolicy, StoredObject};
+use oxy_shared::custom_apps_planes::storage::{Silo, StorageError};
 
 const APP: Uuid = Uuid::from_u128(7);
 

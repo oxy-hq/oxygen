@@ -9,8 +9,8 @@
 
 use super::env_guard::HeldTarget;
 use super::*;
-use crate::custom_apps_storage::Silo;
 use oxy_custom_apps::env_policy::{self, Decision, HostOp, Target};
+use oxy_shared::custom_apps_planes::storage::Silo;
 use oxy_surface_core::emails::app_emailer::{AppEmailer, EmailSendInput};
 
 /// `Refuse` fix for `ctx.secrets.set` on a key this run read from another

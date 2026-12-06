@@ -425,7 +425,7 @@ pub async fn browse(
 
     let (policy, retention_rules) = app_retention(&db, &app).await;
     let page = match storage::list(
-        &storage::Silo::production(app_id),
+        &oxy_shared::custom_apps_planes::storage::Silo::production(app_id),
         q.prefix.as_deref(),
         q.limit,
         q.cursor,
@@ -496,12 +496,19 @@ pub async fn delete_objects(
     // `storage::delete` re-validates every key against this app's silo, so a key
     // belonging to another app is refused here rather than trusted because it
     // arrived from an admin session.
-    match storage::delete(&storage::Silo::production(app_id), &body.keys).await {
+    match storage::delete(
+        &oxy_shared::custom_apps_planes::storage::Silo::production(app_id),
+        &body.keys,
+    )
+    .await
+    {
         Ok(deleted) => {
             tracing::info!(%app_id, deleted, "admin deleted custom-app assets");
             Json(DeleteResponse { deleted }).into_response()
         }
-        Err(storage::StorageError::Denied(m)) => err(StatusCode::FORBIDDEN, "KeyDenied", &m),
+        Err(oxy_shared::custom_apps_planes::storage::StorageError::Denied(m)) => {
+            err(StatusCode::FORBIDDEN, "KeyDenied", &m)
+        }
         Err(e) => err(
             StatusCode::BAD_GATEWAY,
             "StorageDeleteFailed",

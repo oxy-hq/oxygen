@@ -12,8 +12,9 @@ use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 use entity::app_environments;
-use oxy_custom_apps::planes::{AirhouseMode, ResolvedPlanes, planes_from_row};
+use oxy_custom_apps::planes::planes_from_row;
 use oxy_oltp::env_branches::EXPIRY_DAYS;
+use oxy_shared::custom_apps_planes::{AirhouseMode, ResolvedPlanes};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DbErr, Statement};
 

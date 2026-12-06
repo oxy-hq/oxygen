@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use oxy_shared::custom_app_environment::AppEnvironment;
+use crate::custom_app_environment::AppEnvironment;
 use serde_json::json;
 
 use super::super::{PlaneContext, PlaneSpec, WarehouseMode};
@@ -15,6 +15,11 @@ fn map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 
 fn spec(warehouse: serde_json::Value) -> PlaneSpec {
     PlaneSpec::parse(&json!({ "warehouse": warehouse })).expect("a valid spec")
+}
+
+/// The snapshot window `snapshot_window` reads when its variable is unset.
+fn day() -> chrono::Duration {
+    chrono::Duration::hours(24)
 }
 
 fn staging() -> PlaneContext {
@@ -102,10 +107,10 @@ fn the_plane_still_lists_one_mode_and_reports_it() {
 #[test]
 fn validate_accepts_overrides_that_name_a_separate_database() {
     spec(json!({ "mode": "mapped", "destinations": { "ch": "ch_dev" } }))
-        .validate(&staging())
+        .validate(&staging(), day())
         .expect("a mapping onto another database");
     spec(json!("mapped"))
-        .validate(&staging())
+        .validate(&staging(), day())
         .expect("no overrides");
 }
 
@@ -113,7 +118,7 @@ fn validate_accepts_overrides_that_name_a_separate_database() {
 #[test]
 fn validate_refuses_the_production_database() {
     let error = spec(json!({ "mode": "mapped", "destinations": { "ch": "ch" } }))
-        .validate(&staging())
+        .validate(&staging(), day())
         .expect_err("onto itself");
     assert!(
         error.0.contains("`ch`") && error.0.contains("itself"),
@@ -123,7 +128,7 @@ fn validate_refuses_the_production_database() {
         "mode": "mapped",
         "destinations": { "a": "b", "b": "c" }
     }))
-    .validate(&staging())
+    .validate(&staging(), day())
     .expect_err("b is a production database");
     assert!(chain.0.contains("`b`"), "{chain}");
 }
@@ -136,7 +141,7 @@ fn validate_refuses_a_name_that_names_no_database() {
         json!({ "ch": "  " }),
     ] {
         let error = spec(json!({ "mode": "mapped", "destinations": destinations }))
-            .validate(&staging())
+            .validate(&staging(), day())
             .expect_err("both must name a database");
         assert!(error.0.contains("must name a database"), "{error}");
     }
@@ -151,9 +156,11 @@ fn validate_carries_the_refusal_the_workspace_check_found() {
         ..staging()
     };
     let overrides = spec(json!({ "mode": "mapped", "destinations": { "ch": "ch_dev" } }));
-    let error = overrides.validate(&refused).expect_err("the refusal");
+    let error = overrides
+        .validate(&refused, day())
+        .expect_err("the refusal");
     assert!(error.0.contains("same host and user"), "{error}");
     spec(json!("mapped"))
-        .validate(&refused)
+        .validate(&refused, day())
         .expect("no overrides, nothing to refuse");
 }

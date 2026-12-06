@@ -8,7 +8,7 @@ use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, EntityTrait};
 use uuid::Uuid;
 
-use super::{PlaneSpec, ResolvedPlanes};
+use oxy_shared::custom_apps_planes::{PlaneSpec, ResolvedPlanes};
 
 /// The planes `environment` runs with, from its `row`: the row's choices over
 /// the defaults for its kind. A staging environment with no row resolves the
@@ -102,7 +102,7 @@ mod tests {
             .expect("a sandbox has planes");
         assert_eq!(
             planes.workspace_actions,
-            super::super::WorkspaceActionsMode::Held
+            oxy_shared::custom_apps_planes::WorkspaceActionsMode::Held
         );
     }
 

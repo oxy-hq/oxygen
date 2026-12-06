@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use super::airhouse_overlay::*;
 use super::*;
-use crate::planes::AirhouseMode;
+use oxy_shared::custom_apps_planes::AirhouseMode;
 
 const MODES: [AirhouseMode; 3] = [
     AirhouseMode::WriteOnly,

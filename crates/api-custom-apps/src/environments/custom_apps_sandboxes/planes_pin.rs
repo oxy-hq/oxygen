@@ -24,8 +24,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::SandboxError;
-use oxy_custom_apps::planes::{PlaneSpec, RequestedPlanes};
 use oxy_custom_apps::publisher::CompiledWorkspaceConfig;
+use oxy_shared::custom_apps_planes::{PlaneSpec, RequestedPlanes};
 
 /// The pinner a request found, if the composition root installed one.
 pub(crate) type Pinner<'a> = Option<&'a Arc<dyn SemanticPinner>>;

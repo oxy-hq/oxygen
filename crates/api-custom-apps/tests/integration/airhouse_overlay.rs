@@ -27,7 +27,7 @@ use oxy_config::workspace_origin::OnMissing;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_custom_apps::env_policy::EnvPolicy;
 use oxy_custom_apps::env_policy::airhouse_overlay::overlay_key;
-use oxy_custom_apps::planes::{AirhouseMode, PlaneSpec};
+use oxy_shared::custom_apps_planes::{AirhouseMode, PlaneSpec};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};

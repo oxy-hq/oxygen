@@ -30,8 +30,9 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use crate::non_production::{may_open_environment, may_open_non_production};
-use crate::planes::{WorkspaceActionsMode, environment_planes};
+use crate::planes::environment_planes;
 use crate::staging_pin::request::{find_app, staging_app_ref};
+use oxy_shared::custom_apps_planes::WorkspaceActionsMode;
 
 /// The mode of `environment`'s `workspace-actions` plane for app `app_id`.
 /// `Err` carries why the plane cannot be read: the caller answers `409`, and

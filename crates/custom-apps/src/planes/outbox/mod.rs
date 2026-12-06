@@ -22,10 +22,9 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::sandbox_instance::is_of_instance;
-use crate::storage::{self as storage, ListPage, Silo, StorageError};
-
-/// Where an environment's captured messages sit, relative to its silo.
-pub const PREFIX: &str = "_outbox/";
+use crate::storage::{self as storage, ListPage};
+use oxy_shared::custom_apps_planes::outbox::PREFIX;
+use oxy_shared::custom_apps_planes::storage::{Silo, StorageError};
 
 /// What `GET …/outbox` answers when `?limit=` is absent.
 pub const DEFAULT_LIMIT: usize = 50;

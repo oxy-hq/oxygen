@@ -9,7 +9,7 @@ use super::MintedUpload;
 use crate::env_policy::{
     Decision, EnvPolicy, FetchCall, HostOp, NOTE_NO_TEST_KEY, NOTE_NOT_LISTED, Target,
 };
-use crate::storage::Silo;
+use oxy_shared::custom_apps_planes::storage::Silo;
 
 const SENT: Decision = Decision::Isolate(Target::StorageSilo);
 const SIGNATURE: &str = "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc123&x-id=PutObject";

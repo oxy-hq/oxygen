@@ -70,7 +70,7 @@ pub mod environment;
 mod ops;
 pub(crate) use oxy_custom_apps::secret_audit as project_routes;
 pub(crate) mod required;
-pub(crate) use oxy_custom_apps::secret_scope as scope;
+pub(crate) use oxy_shared::custom_apps_planes::secret_scope as scope;
 pub(crate) mod shared_env;
 pub mod workspace_shared;
 

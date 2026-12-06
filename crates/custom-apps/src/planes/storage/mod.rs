@@ -52,7 +52,7 @@
 //! Every operation takes the [`Silo`] it works in. Production's is the one
 //! above; staging (and any other non-production environment) works in a
 //! sibling `customer-app-storage/<app_id>~<env>/`, reading production's same
-//! key as a read-only fallback — see [`silo`]. Usage metering and app deletion
+//! key as a read-only fallback — see `oxy_shared::custom_apps_planes::storage::silo`. Usage metering and app deletion
 //! cover every silo of the app ([`environments`]).
 //!
 //! ## Local dev
@@ -75,7 +75,6 @@ mod ops;
 pub mod quota;
 pub mod retention;
 pub mod s3;
-pub mod silo;
 #[cfg(test)]
 mod silo_empty_tests;
 #[cfg(test)]
@@ -95,35 +94,10 @@ pub use ops::{
     get_download_url, get_upload_url, head, list, put,
 };
 pub use retention::{RetentionPolicy, RetentionRule};
-pub use silo::Silo;
-
-#[derive(Debug, thiserror::Error)]
-pub enum StorageError {
-    #[error("s3 error: {0}")]
-    S3(String),
-    #[error("filesystem storage error: {0}")]
-    Io(String),
-    /// A key/pathname that escapes the invoking app's silo, or an unsafe name.
-    #[error("storage access denied: {0}")]
-    Denied(String),
-    /// Over a configured size ceiling.
-    #[error("storage payload too large: {0}")]
-    TooLarge(String),
-    /// The target already exists and `allow_overwrite` was not set.
-    #[error("storage conflict: {0}")]
-    AlreadyExists(String),
-    /// A copy names a source that was never written. `get` and `head` answer
-    /// that with `Ok(None)`; a copy has nothing to answer with, so it is an
-    /// error — one both stores raise in this shape, which the host-call
-    /// classifier reads as `not_found` (control flow) rather than a failure.
-    #[error("storage object not found: {0}")]
-    NotFound(String),
-    /// A presign was requested but no object-store bucket is configured.
-    #[error("object storage not configured: {0}")]
-    NotConfigured(String),
-    #[error("invalid storage request: {0}")]
-    Invalid(String),
-}
+// The silo, the error and the key checks are the kernel's vocabulary
+// (`oxy_shared::custom_apps_planes::storage`); the stores here act on them.
+use oxy_shared::custom_apps_planes::storage::silo;
+use oxy_shared::custom_apps_planes::storage::{Silo, StorageError, normalize_in, validate_in};
 
 // ── Config ──────────────────────────────────────────────────────────────────
 
@@ -226,26 +200,6 @@ fn retention_tag_in(silo: &Silo, key: &str, policy: &RetentionPolicy) -> Option<
         .map(retention::TtlClass::tagging_header)
 }
 
-/// Sanitize one path segment: keep `[A-Za-z0-9._-]`, collapse anything else to
-/// `_`, strip leading dots (no `..` or hidden-file surprises), bound the length.
-fn sanitize_segment(segment: &str) -> String {
-    let mut out: String = segment
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    while out.starts_with('.') {
-        out.remove(0);
-    }
-    out.truncate(120);
-    out
-}
-
 /// Normalize a caller-chosen pathname into a full, validated key inside the app's
 /// silo. Each segment is sanitized independently so `/` still nests (an app can
 /// organize `generated/2026/q1.pdf`) while `..` can never escape.
@@ -261,70 +215,11 @@ pub fn normalize_pathname(
     normalize_in(&Silo::production(app_id), pathname, add_random_suffix)
 }
 
-/// `normalize_pathname` into `silo`. Outside production a production key is
-/// re-rooted here, so a write never lands in production's silo.
-pub fn normalize_in(
-    silo: &Silo,
-    pathname: &str,
-    add_random_suffix: bool,
-) -> Result<String, StorageError> {
-    let trimmed = pathname.trim().trim_start_matches('/');
-    // Accept an already-prefixed key so a round-tripped key from list()/put() can
-    // be handed straight back in.
-    let prefix = silo.prefix();
-    let relative = silo.relative(trimmed).unwrap_or(trimmed);
-    if relative.is_empty() {
-        return Err(StorageError::Invalid(
-            "pathname must not be empty".to_string(),
-        ));
-    }
-    let mut segments: Vec<String> = relative
-        .split('/')
-        .filter(|s| !s.is_empty() && *s != ".")
-        .map(sanitize_segment)
-        .filter(|s| !s.is_empty())
-        .collect();
-    if segments.is_empty() {
-        return Err(StorageError::Invalid(format!(
-            "pathname '{pathname}' has no usable segments"
-        )));
-    }
-    if add_random_suffix {
-        let last = segments.pop().expect("non-empty checked above");
-        let suffix = Uuid::new_v4().simple().to_string()[..8].to_string();
-        segments.push(match last.rsplit_once('.') {
-            // Keep the extension last so content-type sniffing still works.
-            Some((stem, ext)) if !stem.is_empty() => format!("{stem}-{suffix}.{ext}"),
-            _ => format!("{last}-{suffix}"),
-        });
-    }
-    Ok(format!("{prefix}{}", segments.join("/")))
-}
-
 /// The cross-tenant defense: a key handed back to us MUST sit inside the invoking
 /// app's prefix and carry no traversal. Returns the normalized key.
 #[cfg(test)]
 pub fn validate_key(app_id: Uuid, key: &str) -> Result<String, StorageError> {
     validate_in(&Silo::production(app_id), key)
-}
-
-/// `validate_key` against `silo`, returning the key in `silo`. Outside
-/// production a production key is accepted and re-rooted: a delete of it
-/// removes the environment's copy, never production's object.
-pub fn validate_in(silo: &Silo, key: &str) -> Result<String, StorageError> {
-    let key = key.trim().trim_start_matches('/');
-    let relative = silo.relative(key).ok_or_else(|| {
-        StorageError::Denied(format!("key '{key}' is outside this app's storage"))
-    })?;
-    if relative.split('/').any(|seg| seg == ".." || seg == ".") {
-        return Err(StorageError::Denied(format!(
-            "key '{key}' contains a path traversal"
-        )));
-    }
-    if relative.is_empty() {
-        return Err(StorageError::Invalid("key must name an object".to_string()));
-    }
-    Ok(silo.key(relative))
 }
 
 /// Resolve an optional caller sub-prefix for [`list`], confined to the app silo.

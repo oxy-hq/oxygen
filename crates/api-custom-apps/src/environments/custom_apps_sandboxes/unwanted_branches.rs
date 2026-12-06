@@ -25,7 +25,7 @@ use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, Statement
 use super::maintenance::{SANDBOXES_PER_PASS, stale_teardown};
 use crate::custom_apps_env_branch::task::{BranchOp, EnvBranchTask, enqueue};
 use crate::custom_apps_env_branch::wants_branch;
-use oxy_custom_apps::planes::PlaneSpec;
+use oxy_shared::custom_apps_planes::PlaneSpec;
 
 /// One pass: how many drops were queued. Never fails the sweep: a failed read
 /// or queue is logged and left for the next pass.

@@ -24,9 +24,9 @@ pub(crate) mod publish;
 pub mod queue;
 pub mod task;
 
-use oxy_custom_apps::planes::{OltpMode, PlaneSpec};
 use oxy_oltp::OltpProvisioner;
 use oxy_oltp::entity::env_branches::EnvBranchMode;
+use oxy_shared::custom_apps_planes::{OltpMode, PlaneSpec};
 use sea_orm::DatabaseConnection;
 
 /// The provisioner for the process's `OXY_OLTP_*` environment, as `oxy oltp`

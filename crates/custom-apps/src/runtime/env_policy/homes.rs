@@ -31,7 +31,7 @@ use uuid::Uuid;
 use super::{
     Decision, EnvPolicy, HostOp, MISROUTED_FIX, SecretsHome, StorageHome, Target, held_message,
 };
-use crate::storage::Silo;
+use oxy_shared::custom_apps_planes::storage::Silo;
 
 /// The P5b half of the policy: the homes a call's names pick, and the
 /// decisions that depend on them. None turns an `Isolate` row into `Allow`;
@@ -206,7 +206,7 @@ impl EnvPolicy {
     /// The secret-path segment an op isolated to [`Target::EnvSecrets`]
     /// writes under: `apps/<app_id>/<segment>/<KEY>`. `None` in production.
     pub fn secret_segment(&self) -> Option<String> {
-        crate::secret_scope::environment_segment(&self.environment)
+        oxy_shared::custom_apps_planes::secret_scope::environment_segment(&self.environment)
     }
 
     /// The silo `op` of `app_id` works in here: production's when the op runs

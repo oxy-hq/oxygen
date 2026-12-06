@@ -18,7 +18,7 @@ use entity::audit_sink::{AuditRow, AuditSink};
 use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
-use crate::secret_scope as scope;
+use oxy_shared::custom_apps_planes::secret_scope as scope;
 
 /// The subject of a `custom_app.secret.*` audit row: which key of which app,
 /// in which environment, and the sink that writes it as the request's actor

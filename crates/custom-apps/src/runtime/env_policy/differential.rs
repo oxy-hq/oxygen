@@ -20,7 +20,7 @@ use oxy_sql_rules::sql_rules::{self, Access};
 use super::homes::{Routed, airhouse_write, warehouse_database};
 use super::tests::isolated_writes;
 use super::*;
-use crate::storage::{normalize_in, validate_in};
+use oxy_shared::custom_apps_planes::storage::{normalize_in, validate_in};
 use oxy_surface_core::emails::app_emailer::EmailSendInput;
 
 const APP_SCHEMA: &str = "app_store_ops";
@@ -155,7 +155,13 @@ fn notify_recipients(policy: &EnvPolicy) -> BTreeSet<String> {
 fn outbox_writes(policy: &EnvPolicy) -> BTreeSet<String> {
     policy
         .outbox_silo(APP)
-        .map(|silo| format!("{}{}", silo.prefix(), crate::outbox::PREFIX))
+        .map(|silo| {
+            format!(
+                "{}{}",
+                silo.prefix(),
+                oxy_shared::custom_apps_planes::outbox::PREFIX
+            )
+        })
         .into_iter()
         .collect()
 }

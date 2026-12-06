@@ -66,7 +66,7 @@
 //!
 //! **A provider's sandbox is the other home a fetch can reach.** An
 //! environment whose `planes.fetch` is `allow` lists provider sandbox hosts
-//! (`crate::planes::PROVIDER_SANDBOXES`), and a call to one of them is
+//! (`oxy_shared::custom_apps_planes::PROVIDER_SANDBOXES`), and a call to one of them is
 //! `Isolate(Target::ProviderSandbox)`: sent to the third party's sandbox, which
 //! has no production data to reach. The op-level decision names the home;
 //! [`EnvPolicy::decide_on_fetch`] checks the call itself against the registry
@@ -156,8 +156,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
-use crate::planes::{PlaneSpec, ResolvedPlanes};
 use decide::{non_production, production_on_branch};
+use oxy_shared::custom_apps_planes::{PlaneSpec, ResolvedPlanes};
 
 /// The registry — one row per op, read by the policy below and by the broker
 /// (`runtime::host_call`), which enforces each row's capability and, for an

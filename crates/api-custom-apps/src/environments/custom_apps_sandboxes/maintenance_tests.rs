@@ -35,7 +35,7 @@ fn the_interval_is_fifteen_minutes_unless_overridden_and_never_under_one() {
 /// never a reason.
 #[test]
 fn only_a_plane_that_copies_production_rows_expires_from_the_fork() {
-    use oxy_custom_apps::planes::{PlaneSpec, StorageMode};
+    use oxy_shared::custom_apps_planes::{PlaneSpec, StorageMode};
     let planes = |oltp: Option<OltpMode>| {
         let spec = PlaneSpec {
             oltp,

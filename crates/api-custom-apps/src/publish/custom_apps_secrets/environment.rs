@@ -95,7 +95,7 @@ pub(super) async fn mark_inherited(
     // An environment on its own secrets path reads nothing from another one.
     if let Ok(Some(planes)) =
         oxy_custom_apps::planes::environment_planes(db, app.id, environment).await
-        && planes.secrets == oxy_custom_apps::planes::SecretsMode::Empty
+        && planes.secrets == oxy_shared::custom_apps_planes::SecretsMode::Empty
     {
         return;
     }

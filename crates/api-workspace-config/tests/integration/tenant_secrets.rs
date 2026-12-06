@@ -11,7 +11,7 @@
 //! handlers left `oxy-app` (2026-11-15): S3 forbids that crate depending on
 //! this one even for tests. Their fixture published an app and set its values
 //! through the staff surface; what these handlers decide reads the secret's
-//! NAME alone (`oxy_custom_apps::secret_scope`) and, for the audit, the app row
+//! NAME alone (`oxy_shared::custom_apps_planes::secret_scope`) and, for the audit, the app row
 //! the name points at. So the rows are written with the writer the staff
 //! surface's handlers call (`SecretManagerService::set_app_secret_in`, which
 //! owns the `apps/<id>/[<env>/]KEY` names), beside a bare `apps` row in the

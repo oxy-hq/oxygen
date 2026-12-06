@@ -25,7 +25,7 @@
 //!
 //! Production never has an environment pin; callers skip the read for it.
 
-use crate::planes::PlaneSpec;
+use oxy_shared::custom_apps_planes::PlaneSpec;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 

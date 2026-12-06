@@ -5,7 +5,7 @@
 //! [`HostOpSpec`].
 
 use super::{Decision, HostOp};
-use crate::planes::Plane;
+use oxy_shared::custom_apps_planes::Plane;
 
 /// The surface a call arrives on — one per `HostCall` variant, and so per
 /// `op_ctx_*` op in the bootstrap. A family with sub-ops (`warehouse`,

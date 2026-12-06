@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use oxy_shared::custom_app_environment::AppEnvironment;
+use crate::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::{EnvLookup, plan_env};

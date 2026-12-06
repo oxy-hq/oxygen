@@ -244,7 +244,7 @@ pub async fn bulk_create_secrets(
 /// tenant routes neither list it nor reach it by id — it answers 404 as a row
 /// that does not exist would.
 fn staff_only(name: &str) -> bool {
-    oxy_custom_apps::secret_scope::is_non_production_app_secret(name)
+    oxy_shared::custom_apps_planes::secret_scope::is_non_production_app_secret(name)
 }
 
 /// List all secrets (without values)

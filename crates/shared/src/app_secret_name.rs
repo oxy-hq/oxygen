@@ -1,6 +1,6 @@
 //! The storage name of a custom app's secret. One definition, shared by the
 //! secret manager that writes it (`oxy_platform::secrets::secret_manager`) and
-//! the app domain that scopes and reads it (`oxy_custom_apps::secret_scope`),
+//! the app domain that scopes and reads it (`custom_apps_planes::secret_scope`),
 //! so the two cannot drift. Moved down from the secret manager (domain CA7) so
 //! the domain names no platform crate for a string format.
 

@@ -2,7 +2,7 @@
 //! (`internal-docs/2026-11-02-custom-app-branches-design.md` §3).
 
 use super::{EnvPolicy, HostOp, PlaneHomes};
-use crate::planes::{Plane, ResolvedPlanes};
+use oxy_shared::custom_apps_planes::{Plane, ResolvedPlanes};
 
 impl EnvPolicy {
     /// The same policy running its planes in `planes`: the environment's row

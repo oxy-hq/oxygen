@@ -46,7 +46,8 @@ use crate::custom_apps_env_branch::home::{home_for, own_branch_mode};
 use crate::custom_apps_env_resolve::{ResolvedEnvironment, may_open_non_production};
 use crate::custom_apps_staging_pin::PinNotReady;
 use oxy_custom_apps::env_policy::{EnvPolicy, OltpHome, SandboxUnready};
-use oxy_custom_apps::planes::{ResolvedPlanes, planes_from_row};
+use oxy_custom_apps::planes::planes_from_row;
+use oxy_shared::custom_apps_planes::ResolvedPlanes;
 
 /// How a run reached the gate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

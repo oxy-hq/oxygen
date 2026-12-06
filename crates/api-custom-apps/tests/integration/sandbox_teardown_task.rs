@@ -13,11 +13,10 @@ use oxy_api_custom_apps::custom_apps_sandboxes::teardown::{
     self, SANDBOX_TEARDOWN_KIND, SandboxTeardownExecutor, SandboxTeardownTask,
 };
 use oxy_api_custom_apps::custom_apps_sandboxes::{SandboxError, TeardownReason, ops};
-use oxy_api_custom_apps::custom_apps_storage::{
-    self as storage, PutOptions, RetentionPolicy, Silo,
-};
+use oxy_api_custom_apps::custom_apps_storage::{self as storage, PutOptions, RetentionPolicy};
 use oxy_custom_apps::declared_migrations::declare_airhouse;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_shared::custom_apps_planes::storage::Silo;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,

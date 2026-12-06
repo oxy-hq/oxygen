@@ -10,13 +10,13 @@
 //! production.
 
 use entity::apps;
-use oxy_custom_apps::planes::OltpMode;
 use oxy_oltp::WriterRef;
 use oxy_oltp::entity::env_branches::EnvBranchMode;
 use oxy_oltp::env_branches::find_for_app;
 use oxy_oltp::resolver::{
     EnvBranchAccept, ResolveError, WriterConnection, resolve_env_branch_writer_for_org,
 };
+use oxy_shared::custom_apps_planes::OltpMode;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn only_a_sandbox_on_branch_or_empty_asks_for_its_own_branch() {
         use oxy_custom_apps::env_policy::EnvPolicy;
-        use oxy_custom_apps::planes::PlaneSpec;
+        use oxy_shared::custom_apps_planes::PlaneSpec;
         let policy = |environment: AppEnvironment, oltp: &str| {
             let planes = PlaneSpec::parse(&serde_json::json!({ "oltp": oltp }))
                 .expect("a mode")

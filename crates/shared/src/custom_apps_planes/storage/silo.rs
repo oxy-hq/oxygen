@@ -28,7 +28,7 @@
 //! and answered through the fallback for a read; a key of another app is
 //! refused in every environment.
 
-use oxy_shared::custom_app_environment::AppEnvironment;
+use crate::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 /// Every silo of every app lives under this root.
@@ -106,7 +106,7 @@ impl Silo {
     /// The app-relative part of `key` when it names an object of this silo —
     /// or, outside production, of production's, which this silo re-roots.
     /// `None` for a key of any other silo or app.
-    pub(super) fn relative<'k>(&self, key: &'k str) -> Option<&'k str> {
+    pub fn relative<'k>(&self, key: &'k str) -> Option<&'k str> {
         key.strip_prefix(self.prefix().as_str()).or_else(|| {
             (!self.is_production())
                 .then(|| Silo::production(self.app_id))
@@ -115,7 +115,7 @@ impl Silo {
     }
 
     /// `relative` as a key of this silo.
-    pub(super) fn key(&self, relative: &str) -> String {
+    pub fn key(&self, relative: &str) -> String {
         format!("{}{relative}", self.prefix())
     }
 }

@@ -7,8 +7,8 @@
 //! The first turns what the request said into a spec and the object to store;
 //! the second asks the facts a mode depends on, which are not in the request.
 
-use chrono::{DateTime, Utc};
-use oxy_shared::custom_app_environment::AppEnvironment;
+use crate::custom_app_environment::AppEnvironment;
+use chrono::{DateTime, Duration, Utc};
 use serde_json::{Map, Value};
 
 use super::spec::{OltpMode, PRESET_FULL, PlaneSpec};
@@ -109,7 +109,15 @@ impl PlaneSpec {
     /// a plane added to [`PlaneSpec`] does not compile until it has a line
     /// here. A plane with nothing to check yet is bound to `_`; a phase whose
     /// mode needs a check binds it and checks it.
-    pub fn validate(&self, ctx: &PlaneContext) -> Result<(), PlaneError> {
+    ///
+    /// `snapshot_window` is how long an Airhouse `snapshot` pin stays readable,
+    /// which the caller reads (`oxy_custom_apps::planes::airhouse::snapshot_window`)
+    /// so this crate reads no environment.
+    pub fn validate(
+        &self,
+        ctx: &PlaneContext,
+        snapshot_window: Duration,
+    ) -> Result<(), PlaneError> {
         let PlaneSpec {
             build: _,
             semantic: _,
@@ -136,8 +144,14 @@ impl PlaneSpec {
         }
         validate_oltp(*oltp, ctx)?;
         if let Some(mode) = airhouse {
-            super::airhouse::check(*mode, &ctx.environment, ctx.requested_at, ctx.now)
-                .map_err(PlaneError)?;
+            super::airhouse::check(
+                *mode,
+                &ctx.environment,
+                ctx.requested_at,
+                ctx.now,
+                snapshot_window,
+            )
+            .map_err(PlaneError)?;
         }
         if let Some(setting) = fetch {
             validate_fetch(setting).map_err(PlaneError)?;
@@ -178,13 +192,13 @@ fn validate_oltp(oltp: Option<OltpMode>, ctx: &PlaneContext) -> Result<(), Plane
         ));
     }
     if ctx.other_oltp_branches >= ctx.max_oltp_branches {
-        return Err(PlaneError(oxy_shared::oltp_branch_limits::cap_refusal(
+        return Err(PlaneError(crate::oltp_branch_limits::cap_refusal(
             ctx.other_oltp_branches,
             ctx.max_oltp_branches,
         )));
     }
     match ctx.requested_at {
-        Some(at) => oxy_shared::oltp_branch_limits::check_fork_at(at, ctx.now).map_err(PlaneError),
+        Some(at) => crate::oltp_branch_limits::check_fork_at(at, ctx.now).map_err(PlaneError),
         None => Ok(()),
     }
 }

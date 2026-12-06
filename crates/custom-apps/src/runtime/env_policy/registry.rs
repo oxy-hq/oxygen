@@ -18,7 +18,7 @@
 
 use super::op_kinds::{Capability, Family, HoldBy, HostOpSpec, Staged, Verb};
 use super::{Decision, Target};
-use crate::planes::Plane;
+use oxy_shared::custom_apps_planes::Plane;
 
 /// Declares [`HostOp`], its closed list [`HostOp::ALL`] and one
 /// [`HostOpSpec`] per variant, so the list cannot miss a row.

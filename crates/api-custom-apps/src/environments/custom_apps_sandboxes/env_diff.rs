@@ -15,9 +15,9 @@
 //! ([`branch_for`]); a diff of a half-migrated branch would be a wrong answer.
 
 use entity::{app_environments, apps};
-use oxy_custom_apps::planes::OltpMode;
 use oxy_oltp::WriterRef;
 use oxy_oltp::resolver::{WriterConnection, resolve_writer_connection_for_org};
+use oxy_shared::custom_apps_planes::OltpMode;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Serialize;
@@ -25,7 +25,7 @@ use serde::Serialize;
 use super::SandboxError;
 use crate::custom_apps_env_branch::diff::{CatalogColumn, OltpDiff, diff, read_catalog};
 use crate::custom_apps_env_branch::home::branch_for;
-use oxy_custom_apps::planes::PlaneSpec;
+use oxy_shared::custom_apps_planes::PlaneSpec;
 
 /// The response: the environment, and its differences by plane key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

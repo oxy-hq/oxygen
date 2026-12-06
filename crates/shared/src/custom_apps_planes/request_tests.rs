@@ -1,5 +1,5 @@
+use crate::custom_app_environment::AppEnvironment;
 use chrono::{Duration, TimeZone, Utc};
-use oxy_shared::custom_app_environment::AppEnvironment;
 use serde_json::json;
 
 use super::super::{AirhouseMode, MessagesMode, SecretsMode};
@@ -18,6 +18,11 @@ fn context(environment: AppEnvironment) -> PlaneContext {
         max_oltp_branches: 8,
         warehouse_refusal: None,
     }
+}
+
+/// The snapshot window `snapshot_window` reads when its variable is unset.
+fn day() -> Duration {
+    Duration::hours(24)
 }
 
 fn sandbox() -> AppEnvironment {
@@ -103,9 +108,10 @@ fn the_full_preset_validates_on_a_sandbox_only() {
     let full = PlaneSpec::from_request(Some("full"), None)
         .expect("full")
         .spec;
-    full.validate(&context(sandbox())).expect("a sandbox");
+    full.validate(&context(sandbox()), day())
+        .expect("a sandbox");
     let refused = full
-        .validate(&context(AppEnvironment::Staging))
+        .validate(&context(AppEnvironment::Staging), day())
         .expect_err("staging");
     assert!(refused.0.contains("sandboxes"), "{refused}");
 }
@@ -170,13 +176,20 @@ fn every_default_mode_validates_on_every_kind() {
         AppEnvironment::parse("dev-a1").expect("a sandbox"),
     ] {
         let ctx = context(environment.clone());
-        PlaneSpec::default().validate(&ctx).expect("the defaults");
+        PlaneSpec::default()
+            .validate(&ctx, day())
+            .expect("the defaults");
         let defaults = PlaneSpec::default()
             .resolve(&environment)
             .expect("a non-production environment has planes");
         for (plane, mode) in defaults.entries() {
             let spec = PlaneSpec::parse(&json!({ plane.key(): mode })).expect("a real mode");
-            assert_eq!(spec.validate(&ctx), Ok(()), "{} = {mode}", plane.key());
+            assert_eq!(
+                spec.validate(&ctx, day()),
+                Ok(()),
+                "{} = {mode}",
+                plane.key()
+            );
         }
     }
 }
@@ -184,7 +197,11 @@ fn every_default_mode_validates_on_every_kind() {
 #[test]
 fn a_sandbox_may_have_an_oltp_branch_of_either_mode() {
     for mode in ["schema", "branch", "empty"] {
-        assert_eq!(oltp(mode).validate(&context(sandbox())), Ok(()), "{mode}");
+        assert_eq!(
+            oltp(mode).validate(&context(sandbox()), day()),
+            Ok(()),
+            "{mode}"
+        );
     }
 }
 
@@ -192,7 +209,7 @@ fn a_sandbox_may_have_an_oltp_branch_of_either_mode() {
 fn staging_refuses_oltp_branch() {
     for mode in ["branch", "empty"] {
         let error = oltp(mode)
-            .validate(&context(AppEnvironment::Staging))
+            .validate(&context(AppEnvironment::Staging), day())
             .expect_err(mode);
         assert_eq!(
             error.0,
@@ -201,7 +218,7 @@ fn staging_refuses_oltp_branch() {
         );
     }
     assert_eq!(
-        oltp("schema").validate(&context(AppEnvironment::Staging)),
+        oltp("schema").validate(&context(AppEnvironment::Staging), day()),
         Ok(())
     );
 }
@@ -211,10 +228,10 @@ fn an_org_with_no_oltp_database_refuses_a_branch_but_not_schema() {
     let mut ctx = context(sandbox());
     ctx.org_has_oltp = false;
     for mode in ["branch", "empty"] {
-        let error = oltp(mode).validate(&ctx).expect_err(mode);
+        let error = oltp(mode).validate(&ctx, day()).expect_err(mode);
         assert!(error.0.contains("no OLTP database"), "{error}");
     }
-    assert_eq!(oltp("schema").validate(&ctx), Ok(()));
+    assert_eq!(oltp("schema").validate(&ctx, day()), Ok(()));
 }
 
 /// The cap is checked against the org's *other* branches, so an environment
@@ -225,10 +242,14 @@ fn the_cap_refuses_at_the_limit_and_names_schema_mode() {
     let mut ctx = context(sandbox());
     ctx.max_oltp_branches = 3;
     ctx.other_oltp_branches = 2;
-    assert_eq!(oltp("branch").validate(&ctx), Ok(()), "one below the limit");
+    assert_eq!(
+        oltp("branch").validate(&ctx, day()),
+        Ok(()),
+        "one below the limit"
+    );
     ctx.other_oltp_branches = 3;
     for mode in ["branch", "empty"] {
-        let error = oltp(mode).validate(&ctx).expect_err(mode);
+        let error = oltp(mode).validate(&ctx, day()).expect_err(mode);
         assert_eq!(
             error.0,
             "this org has 3 sandbox OLTP branches, the most OXY_APP_ENV_OLTP_BRANCHES_MAX \
@@ -236,7 +257,7 @@ fn the_cap_refuses_at_the_limit_and_names_schema_mode() {
         );
     }
     assert_eq!(
-        oltp("schema").validate(&ctx),
+        oltp("schema").validate(&ctx, day()),
         Ok(()),
         "schema is the cheap mode"
     );
@@ -248,17 +269,19 @@ fn an_at_outside_the_history_window_is_refused() {
     let now = ctx.now;
     // Only the write's own `at` is checked: an old stored fork point is not.
     ctx.fork_at = Some(now - Duration::hours(2 * 24));
-    assert_eq!(oltp("branch").validate(&ctx), Ok(()));
+    assert_eq!(oltp("branch").validate(&ctx, day()), Ok(()));
     ctx.requested_at = Some(now - Duration::hours(23));
-    assert_eq!(oltp("branch").validate(&ctx), Ok(()));
+    assert_eq!(oltp("branch").validate(&ctx, day()), Ok(()));
     ctx.requested_at = Some(now - Duration::hours(2 * 24));
-    let old = oltp("branch").validate(&ctx).expect_err("too old");
+    let old = oltp("branch").validate(&ctx, day()).expect_err("too old");
     assert!(old.0.contains("hours of history"), "{old}");
     ctx.requested_at = Some(now + Duration::hours(1));
-    let future = oltp("empty").validate(&ctx).expect_err("in the future");
+    let future = oltp("empty")
+        .validate(&ctx, day())
+        .expect_err("in the future");
     assert!(future.0.contains("future"), "{future}");
     // A mode with no branch has no fork point to check.
-    assert_eq!(oltp("schema").validate(&ctx), Ok(()));
+    assert_eq!(oltp("schema").validate(&ctx, day()), Ok(()));
 }
 
 /// The same for an Airhouse `snapshot`: only a create's `at` is held to the
@@ -270,9 +293,9 @@ fn only_a_requested_at_is_held_to_the_snapshot_window() {
     let mut ctx = context(sandbox());
     let now = ctx.now;
     ctx.fork_at = Some(now - Duration::hours(2 * 24));
-    assert_eq!(snapshot.validate(&ctx), Ok(()));
+    assert_eq!(snapshot.validate(&ctx, day()), Ok(()));
     ctx.requested_at = Some(now - Duration::hours(2 * 24));
-    let old = snapshot.validate(&ctx).expect_err("too old");
+    let old = snapshot.validate(&ctx, day()).expect_err("too old");
     assert!(old.0.contains("--at within the last"), "{old}");
 }
 
@@ -288,20 +311,22 @@ fn a_plane_error_displays_its_message() {
 fn a_semantic_branch_validates_only_against_a_checked_one() {
     let spec = PlaneSpec::parse(&json!({"semantic": "branch:feat-x"})).expect("a valid spec");
     let ctx = context(AppEnvironment::Staging);
-    let unchecked = spec.validate(&ctx).expect_err("the branch was not checked");
+    let unchecked = spec
+        .validate(&ctx, day())
+        .expect_err("the branch was not checked");
     assert!(unchecked.0.contains("feat-x"), "{unchecked}");
     let other = spec
-        .validate(&ctx.clone().with_existing_branch("main"))
+        .validate(&ctx.clone().with_existing_branch("main"), day())
         .expect_err("a different branch was checked");
     assert!(other.0.contains("feat-x"), "{other}");
     assert_eq!(
-        spec.validate(&ctx.clone().with_existing_branch("feat-x")),
+        spec.validate(&ctx.clone().with_existing_branch("feat-x"), day()),
         Ok(())
     );
     // build-pin and no choice name no branch, so there is nothing to check.
     for names_none in [json!({"semantic": "build-pin"}), json!({})] {
         let spec = PlaneSpec::parse(&names_none).expect("a valid spec");
-        assert_eq!(spec.validate(&ctx), Ok(()), "{names_none}");
+        assert_eq!(spec.validate(&ctx, day()), Ok(()), "{names_none}");
     }
 }
 
@@ -316,23 +341,25 @@ fn validate_refuses_a_fetch_setting_validate_fetch_refuses() {
         let ctx = context(environment);
         let bad = PlaneSpec::parse(&json!({"fetch": {"mode": "allow", "hosts": ["example.com"]}}))
             .expect("it parses");
-        let error = bad.validate(&ctx).expect_err("not a registered sandbox");
+        let error = bad
+            .validate(&ctx, day())
+            .expect_err("not a registered sandbox");
         let expected = validate_fetch(bad.fetch.as_ref().expect("fetch is set"))
             .expect_err("validate_fetch refuses it");
         assert_eq!(error, PlaneError(expected));
         assert!(error.0.contains("example.com"), "{error}");
         let no_hosts = PlaneSpec::parse(&json!({"fetch": "allow"})).expect("it parses");
         assert_eq!(
-            no_hosts.validate(&ctx),
+            no_hosts.validate(&ctx, day()),
             Err(PlaneError("fetch: allow needs at least one host".into()))
         );
         let good = PlaneSpec::parse(
             &json!({"fetch": {"mode": "allow", "hosts": ["connect.squareupsandbox.com"]}}),
         )
         .expect("it parses");
-        assert_eq!(good.validate(&ctx), Ok(()));
+        assert_eq!(good.validate(&ctx, day()), Ok(()));
         let held = PlaneSpec::parse(&json!({"fetch": "held-writes"})).expect("it parses");
-        assert_eq!(held.validate(&ctx), Ok(()));
+        assert_eq!(held.validate(&ctx, day()), Ok(()));
     }
 }
 
@@ -343,5 +370,8 @@ fn from_request_accepts_what_only_validate_refuses() {
     let sent = json!({"fetch": {"mode": "allow", "hosts": ["example.com"]}});
     let requested = PlaneSpec::from_request(None, Some(&sent)).expect("it parses");
     let ctx = context(AppEnvironment::Staging);
-    requested.spec.validate(&ctx).expect_err("validate refuses");
+    requested
+        .spec
+        .validate(&ctx, day())
+        .expect_err("validate refuses");
 }

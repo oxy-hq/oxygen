@@ -54,9 +54,10 @@
 //!   invocation as a timed record (the console's waterfall), and its table.
 //! - `custom_domains`: customer-owned hostnames for an app — claim, DNS proof,
 //!   removal — and the sign-in handoff that gives a browser a session on one.
-//! - `planes`: the planes of a custom app, the modes an environment's row chooses for them,
-//!   and the one read that resolves them (`environment_planes`), for `oxy-app` as well as the
-//!   surface crate.
+//! - `planes`: the one read that resolves an environment's planes (`environment_planes`)
+//!   and the snapshot window read (`planes::airhouse::snapshot_window`). The planes and
+//!   their modes, the storage silo, the outbox prefix and the secret paths are kernel
+//!   vocabulary, `oxy_shared::custom_apps_planes`.
 //! - `updates`: how a long-open tab picks up a new build (the platform mode,
 //!   an app's `autoUpdate`, the `/fn` build handshake headers).
 //! - `automation_run`: an automation run's row state machine (`settle`: begin,
@@ -98,8 +99,8 @@ pub use self::core::{
     gate, gate_user, manifest, non_production, nonproduction_destinations, platform_access,
     promotion, publish_authz, publisher, reach, read_only_sql, resolve, sandbox_activity,
     sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_declared,
-    secret_grants, secret_scope, shared_env, source, staging_build, staging_held, staging_pin,
-    sync, thread_source, usage_probe, workspace_actions, write_record,
+    secret_grants, shared_env, source, staging_build, staging_held, staging_pin, sync,
+    thread_source, usage_probe, workspace_actions, write_record,
 };
 pub use self::planes::{outbox, storage};
 pub use self::runtime::{env_policy, log_line, tail};

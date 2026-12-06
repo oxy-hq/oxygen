@@ -14,6 +14,7 @@ pub mod app_secret_name;
 pub mod burn_rate;
 pub mod claude_pricing;
 pub mod custom_app_environment;
+pub mod custom_apps_planes;
 pub mod db_pool_metrics;
 pub mod domain;
 pub mod ducklake_sql;

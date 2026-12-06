@@ -401,7 +401,7 @@ async fn seed_objects(app_id: Uuid, profile: Profile) -> Result<(), OxyError> {
         // them would make a local run's lifecycle behaviour differ from what the
         // app's own manifest declares.
         storage::put(
-            &storage::Silo::production(app_id),
+            &oxy_shared::custom_apps_planes::storage::Silo::production(app_id),
             path,
             body,
             opts,

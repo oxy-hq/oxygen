@@ -27,7 +27,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use crate::secret_scope::{EnvEntry, EnvLookup, environment_segment};
+use oxy_shared::custom_apps_planes::secret_scope::{EnvEntry, EnvLookup, environment_segment};
 
 /// Whether a stored secret name is a workspace secret that may be shared — a
 /// plain name. An app's own row (`apps/<app_id>/<KEY>`, or an environment's
@@ -157,7 +157,7 @@ pub async fn revoke_all<C: ConnectionTrait>(db: &C, secret_id: Uuid) -> Result<V
 }
 
 /// The shared workspace secrets `ctx.env` adds to `plan` (the app's own keys,
-/// [`crate::secret_scope::plan_env`]), each under its own name. Pure, so the
+/// [`oxy_shared::custom_apps_planes::secret_scope::plan_env`]), each under its own name. Pure, so the
 /// layering is testable without a database.
 ///
 /// - **The app's own value wins**: a key `plan` already holds is not added.

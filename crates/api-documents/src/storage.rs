@@ -25,7 +25,8 @@ use std::time::Duration;
 
 use uuid::Uuid;
 
-use oxy_custom_apps::storage::{StorageError, bucket, s3};
+use oxy_custom_apps::storage::{bucket, s3};
+use oxy_shared::custom_apps_planes::storage::StorageError;
 
 /// Long enough for a browser to finish an upload it has already started, short
 /// enough that a link captured from the network tab is stale by the time it is

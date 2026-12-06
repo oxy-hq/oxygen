@@ -24,8 +24,8 @@
 
 use std::collections::BTreeSet;
 
-use oxy_shared::app_secret_name::app_secret_name;
-use oxy_shared::custom_app_environment::AppEnvironment;
+use crate::app_secret_name::app_secret_name;
+use crate::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 /// The environment segment of a secret path: `None` for production.

@@ -4,7 +4,7 @@ use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::{is_shareable, plan_granted};
-use crate::secret_scope::{EnvLookup, plan_env};
+use oxy_shared::custom_apps_planes::secret_scope::{EnvLookup, plan_env};
 
 fn app() -> Uuid {
     Uuid::from_u128(7)

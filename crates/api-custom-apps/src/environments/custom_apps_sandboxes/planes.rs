@@ -60,8 +60,9 @@ use oxy_custom_apps::env_policy::EnvPolicy;
 use oxy_custom_apps::nonproduction_destinations::{
     check_overrides, destinations_from_build_manifest,
 };
-use oxy_custom_apps::planes::{PlaneContext, PlaneSpec, RequestedPlanes};
+use oxy_custom_apps::planes::airhouse::snapshot_window;
 use oxy_custom_apps::publisher::{CompiledWorkspaceConfig, Publisher};
+use oxy_shared::custom_apps_planes::{PlaneContext, PlaneSpec, RequestedPlanes};
 
 /// The audit action of a change of planes.
 const ACTION: &str = "app.environment.planes_set";
@@ -213,7 +214,7 @@ pub(super) async fn validate_choice(
         ctx.warehouse_refusal =
             check_overrides(compiled, app.project_id, &merged, &warehouse.destinations).await;
     }
-    spec.validate(&ctx)
+    spec.validate(&ctx, snapshot_window())
         .map_err(|e| SandboxError::InvalidPlanes(e.to_string()))
 }
 

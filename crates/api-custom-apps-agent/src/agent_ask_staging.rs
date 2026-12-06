@@ -46,12 +46,12 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use agentic_runtime::crud::PREVIEW_STAMP_KEY as RUN_STAMP;
-use oxy_custom_apps::planes::WorkspaceActionsMode;
 use oxy_custom_apps::staging_held::{HeldActor, HeldLog, HeldRow};
 use oxy_custom_apps::thread_source::{
     PRODUCTION_THREAD_SOURCE, sandbox_thread_source, staging_thread_source,
 };
 use oxy_custom_apps::write_record::{WriteRecord, plane_for_dialect};
+use oxy_shared::custom_apps_planes::WorkspaceActionsMode;
 
 use agentic_connector::write_hold::{HeldSink, HeldStatement, HoldScope};
 use oxy_host_dispatch::custom_app_env_request::{environment_refused, planes_unreadable};

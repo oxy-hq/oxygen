@@ -10,10 +10,10 @@
 //!   the sibling; every other table is read live from production.
 //! - `snapshot`: `branch`, with every table the overlay does not hold read at
 //!   the environment's pin, a DuckLake point in time no more than
-//!   [`snapshot_window`] old.
+//!   `snapshot_window` old (`oxy_custom_apps::planes::airhouse`).
 //!
 //! Both overlay modes are for sandboxes only (`PlaneSpec::validate` refuses
-//! them on staging, `crate::planes::airhouse`).
+//! them on staging, `oxy_shared::custom_apps_planes::airhouse`).
 //!
 //! The overlay always sits on production, never on a parent environment's
 //! overlay (§2): its shadow rows are keyed by this environment alone.
@@ -22,9 +22,7 @@ use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::{Decision, Target};
-use crate::planes::AirhouseMode;
-
-pub use crate::planes::airhouse::{pin_refusal, snapshot_window};
+use oxy_shared::custom_apps_planes::AirhouseMode;
 
 /// What `ctx.airhouse.query` does under `mode`. `write-only` reads
 /// production as it always has; the overlay modes read through the sibling.
