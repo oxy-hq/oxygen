@@ -2723,7 +2723,7 @@ jobs:
       # web-app dist embed — `web-app/dist/vite.svg` is committed, so
       # `include_dir!` compiles and the binary serves the API and the app
       # bundles, which is all the canary reads — and the BigQuery key).
-      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
         if: needs.cargo-check-and-test.result == 'skipped'
         name: Create GitHub App Token (build path)
         id: app-token
