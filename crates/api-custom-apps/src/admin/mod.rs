@@ -34,5 +34,8 @@ pub mod custom_apps_shell_context;
 /// The console's custom-domain routes and the session port implementation they use.
 pub mod custom_domains_admin;
 pub mod home_widgets;
+/// The operator read side of per-app debuggability: `/logs`, `/errors` and the
+/// slug-keyed `/invocations` listing, moved from `serve` (domain CA8b, 2026-12-06).
+pub mod logs;
 pub mod me_apps;
 pub mod workspace_custom_apps;

@@ -79,7 +79,6 @@ pub mod function_request;
 pub mod health;
 pub mod html_cache;
 pub(crate) mod invocation_placement;
-pub mod logs;
 pub mod sourcemap;
 
 use headers::*;

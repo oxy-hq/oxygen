@@ -78,7 +78,7 @@ pub use usage::{availability, open_builds};
 pub use admin::{
     appearance, catalog_installs, custom_apps_activity, custom_apps_debug, custom_apps_gates,
     custom_apps_shell_context, custom_apps_usage_backfill, custom_apps_usage_purge,
-    custom_domains_admin, home_widgets, me_apps, seed, seed_apps, seed_fixture, seed_storage,
+    custom_domains_admin, home_widgets, logs, me_apps, seed, seed_apps, seed_fixture, seed_storage,
     workspace_custom_apps,
 };
 // The agent ask, its run stream, the automation run, the bundle's thread
@@ -110,8 +110,7 @@ pub use publish::{
     custom_apps_scaffold, custom_apps_secrets, publisher_adapters,
 };
 pub use serve::{
-    app_lifecycle, beacon, client, custom_apps_tail, custom_domains, health, html_cache, logs,
-    sourcemap,
+    app_lifecycle, beacon, client, custom_apps_tail, custom_domains, health, html_cache, sourcemap,
 };
 
 // ── the names the moved modules reach their neighbours by ─────────────────────

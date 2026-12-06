@@ -584,7 +584,7 @@ mod tests {
             // The serving lift: the crate name carries the marker, so the modules
             // that left `oxy-app` stay behind the barrier.
             "oxy_api_custom_apps::serve",
-            "oxy_api_custom_apps::serve::logs",
+            "oxy_api_custom_apps::admin::logs",
             // The data plane's query routes, out of `oxy-app` on 2026-11-13: an
             // `error!` on a warehouse failure sends nothing to Sentry from here.
             "oxy_api_custom_apps::agent::data_plane::query",
