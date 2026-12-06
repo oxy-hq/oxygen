@@ -207,7 +207,9 @@ fn guarded_admin() -> Router {
             .route(HELD_ROUTE, get(held_writes::get_held_writes))
             .route(CALLS_ROUTE, get(invocation_calls::get_invocation_calls)),
         &crate::workspace_ports::platform_db(),
-    );
+    )
+    // Run now queues through the function-runs port the mount wires.
+    .with_state(crate::custom_apps_state().function_runs);
     Router::new().nest("/api/customer-apps", apps)
 }
 

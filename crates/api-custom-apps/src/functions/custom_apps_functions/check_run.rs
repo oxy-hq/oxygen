@@ -32,44 +32,9 @@ use super::queued_admission::{
 use super::{FunctionJobTrigger, function_task_policy};
 use crate::custom_apps_env_resolve::{ResolvedEnvironment, resolve_function_environment};
 
-/// Why a run was not queued.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum TriggerError {
-    #[error("app not found")]
-    AppNotFound,
-    #[error("the {0} environment of this app has no build")]
-    NoBuild(AppEnvironment),
-    #[error("function '{0}' not found in the build the environment serves")]
-    FunctionNotFound(String),
-    #[error(
-        "function '{function}' is not marked `\"check\": true` in the build the {environment} \
-         environment serves; outside production only a check runs as a job"
-    )]
-    NotACheck {
-        function: String,
-        environment: AppEnvironment,
-    },
-    #[error(
-        "function '{function}' declares no `schedule` in the build the {environment} environment \
-         serves, so it cannot run as a schedule"
-    )]
-    NotScheduled {
-        function: String,
-        environment: AppEnvironment,
-    },
-    #[error(
-        "function '{function}' declares no `webhook` block in the build the {environment} \
-         environment serves"
-    )]
-    NoWebhook {
-        function: String,
-        environment: AppEnvironment,
-    },
-    #[error("failed to enqueue function job: {0}")]
-    Enqueue(String),
-    #[error("{0}")]
-    Db(String),
-}
+/// Why a run was not queued, and what queued it: the port's vocabulary,
+/// `oxy-custom-apps`' since custom-apps split B4.
+pub(crate) use oxy_custom_apps::function_trigger::{Asked, TriggerError};
 
 /// The variant name of a database or queue error, and nothing it carries.
 ///
@@ -243,18 +208,6 @@ pub(crate) struct QueuedBy<'a> {
     pub credential_token_id: Option<Uuid>,
 }
 
-/// What queued a run, where it runs, and the token that asked for it.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Asked<'a> {
-    pub trigger: FunctionJobTrigger,
-    pub environment: &'a AppEnvironment,
-    /// The sandbox agent token that asked, when one did. It rides the task,
-    /// and the worker admits it again before the run starts
-    /// (`app_function_agent::recheck`): a run queued by a token that has
-    /// since been revoked, or whose minter lost reach, is cancelled.
-    pub credential_token_id: Option<Uuid>,
-}
-
 /// Queue a one-off run of `function_name` of app `app_id`, as `asked`.
 /// See `custom_apps_functions::trigger_function_job_in`, the entry point.
 ///
@@ -302,6 +255,25 @@ pub(crate) async fn trigger(
         .map_err(|e| TriggerError::Enqueue(error_kind(&e)))?;
     txn.commit().await.map_err(enqueue_err)?;
     Ok(run_id)
+}
+
+/// The [`FunctionRuns`](oxy_custom_apps::function_runs::FunctionRuns) port's
+/// one adapter (custom-apps split B4): [`trigger`], for the callers outside
+/// the function runtime that queue a run (a webhook delivery, the console's
+/// Run now). Wired by `oxy-server` into the surface's state.
+pub struct QueuedFunctionRuns;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps::function_runs::FunctionRuns for QueuedFunctionRuns {
+    async fn queue(
+        &self,
+        db: &DatabaseConnection,
+        (app_id, name): (Uuid, &str),
+        input: Option<serde_json::Value>,
+        asked: Asked<'_>,
+    ) -> Result<String, TriggerError> {
+        trigger(db, app_id, name, input, asked).await
+    }
 }
 
 /// The promote checks' [`CheckRuns`](oxy_custom_apps::function_runs::CheckRuns)

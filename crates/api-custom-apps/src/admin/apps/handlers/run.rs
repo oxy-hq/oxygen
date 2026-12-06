@@ -1,12 +1,16 @@
 //! `POST /admin/apps/{id}/functions/{name}/runs`: a one-off function run.
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use entity::prelude::AppFunctions;
 use entity::{app_functions, apps};
+use oxy_custom_apps::function_runs::FunctionRuns;
+use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::admin::apps::dto::*;
@@ -22,7 +26,7 @@ use crate::admin::apps::dto::*;
 /// an empty body runs it with no params. Enqueues a durable task on the global
 /// fleet and returns its `run_id`; the caller watches it in the orchestrator
 /// dashboard. Thin transport: parse input → enqueue → serialize (the work is in
-/// `custom_apps_functions::trigger_function_job`).
+/// the function runtime, through the `FunctionRuns` port).
 ///
 /// `?environment=<name>` queues the run in that app environment instead
 /// (`environment_scope::run_in_environment`): it resolves that environment's
@@ -33,6 +37,8 @@ use crate::admin::apps::dto::*;
 /// `?as=schedule` runs a scheduled function once as its schedule would, in
 /// production or the named environment (`run_as_schedule`).
 pub async fn run_function_job(
+    // What the run is queued through: the function runtime's trigger.
+    State(runs): State<Arc<dyn FunctionRuns>>,
     // The authenticated user, with the key or token the request used: what
     // the queued run is audited as, whatever the credential (`run_audit`).
     actor: oxy_surface_core::audit::RequestActor,
@@ -40,8 +46,11 @@ pub async fn run_function_job(
     // an app's **checks** and nothing else — see `machine_may_run` below — and
     // only in production: `environment_scope` refuses it anywhere else.
     marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
-    Path((id, name)): Path<(Uuid, String)>,
-    Query(q): Query<crate::admin::apps::run_as_schedule::RunJobQuery>,
+    // The function, and where and how to run it (`?environment=`, `?as=`).
+    (Path((id, name)), Query(q)): (
+        Path<(Uuid, String)>,
+        Query<crate::admin::apps::run_as_schedule::RunJobQuery>,
+    ),
     body: axum::body::Bytes,
 ) -> Result<Json<RunFunctionJobResponse>, crate::admin::apps::environment_scope::RouteError> {
     let marker = marker.as_ref().map(|axum::Extension(marker)| marker);
@@ -53,7 +62,7 @@ pub async fn run_function_job(
             run_as,
             body: &body,
         };
-        return crate::admin::apps::run_as_schedule::queue(&actor, marker, request)
+        return crate::admin::apps::run_as_schedule::queue(runs.as_ref(), &actor, marker, request)
             .await
             .map(Json);
     }
@@ -67,9 +76,10 @@ pub async fn run_function_job(
         marker,
     };
     let target = (id, name.as_str());
+    let queue = (&db, runs.as_ref());
     match q.environment.as_deref() {
-        None => run_production(&db, asked, target, input).await,
-        Some(raw) => run_named_environment(&db, asked, target, raw, input).await,
+        None => run_production(queue, asked, target, input).await,
+        Some(raw) => run_named_environment(queue, asked, target, raw, input).await,
     }
 }
 
@@ -85,7 +95,7 @@ fn parse_input(body: &[u8]) -> Result<Option<serde_json::Value>, StatusCode> {
 
 /// No environment named is production.
 async fn run_production(
-    db: &sea_orm::DatabaseConnection,
+    (db, runs): (&sea_orm::DatabaseConnection, &dyn FunctionRuns),
     asked: crate::admin::apps::run_audit::Asked<'_>,
     (id, name): (Uuid, &str),
     input: Option<serde_json::Value>,
@@ -99,14 +109,14 @@ async fn run_production(
     if let Some(marker) = asked.marker {
         machine_may_run(db, marker, id, name).await?;
     }
-    let queued = run_in_production(db, id, name, input).await?;
+    let queued = run_in_production((db, runs), id, name, input).await?;
     let run = (name, queued.run_id.as_str());
     crate::admin::apps::run_audit::run_queued_in_production(db, asked, id, run).await;
     Ok(Json(queued))
 }
 
 async fn run_named_environment(
-    db: &sea_orm::DatabaseConnection,
+    (db, runs): (&sea_orm::DatabaseConnection, &dyn FunctionRuns),
     asked: crate::admin::apps::run_audit::Asked<'_>,
     (id, name): (Uuid, &str),
     raw: &str,
@@ -128,7 +138,8 @@ async fn run_named_environment(
         machine_may_run(db, marker, id, name).await?;
     }
     let queued =
-        environment_scope::run_in_environment(db, &app, &environment, name, input, agent).await?;
+        environment_scope::run_in_environment((db, runs), &app, &environment, name, input, agent)
+            .await?;
     let run = (name, queued.run_id.as_str());
     crate::admin::apps::run_audit::run_queued(db, asked, &app, &environment, run).await;
     Ok(Json(queued))
@@ -137,26 +148,26 @@ async fn run_named_environment(
 /// Run now as it has always been: production, by the trigger that names no
 /// environment, answering a bare `400` for anything it cannot queue.
 async fn run_in_production(
-    db: &sea_orm::DatabaseConnection,
+    (db, runs): (&sea_orm::DatabaseConnection, &dyn FunctionRuns),
     id: Uuid,
     name: &str,
     input: Option<serde_json::Value>,
 ) -> Result<RunFunctionJobResponse, StatusCode> {
-    let run_id = crate::custom_apps_functions::trigger_function_job(
-        db,
-        id,
-        name,
-        input,
-        crate::custom_apps_functions::FunctionJobTrigger::Manual,
-    )
-    .await
-    .map_err(|e| {
-        tracing::warn!("run_function_job failed for {id}/{name}: {e}");
-        StatusCode::BAD_REQUEST
-    })?;
+    let asked = Asked {
+        trigger: FunctionJobTrigger::Manual,
+        environment: &AppEnvironment::Production,
+        credential_token_id: None,
+    };
+    let run_id = runs
+        .queue(db, (id, name), input, asked)
+        .await
+        .map_err(|e| {
+            tracing::warn!("run_function_job failed for {id}/{name}: {e}");
+            StatusCode::BAD_REQUEST
+        })?;
     Ok(RunFunctionJobResponse {
         run_id,
-        environment: oxy_surface_core::custom_app_environment::AppEnvironment::Production.name(),
+        environment: AppEnvironment::Production.name(),
     })
 }
 
@@ -227,9 +238,9 @@ pub(in crate::admin::apps) async fn machine_may_run(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    // The one reader of the flag (`check_run`), shared with the rule that
-    // admits a check run outside production.
-    if !crate::custom_apps_functions::check_run::manifest_marks_check(row.manifest_json.as_ref()) {
+    // The one reader of the flag (`oxy-custom-apps`'), shared with the rule
+    // that admits a check run outside production.
+    if !oxy_custom_apps::function_runs::manifest_marks_check(row.manifest_json.as_ref()) {
         tracing::warn!(
             app = %id,
             function = %name,

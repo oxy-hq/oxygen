@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 use oxy_access::PlatformDatabase;
+use oxy_custom_apps::function_runs::FunctionRuns;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_shared::domain::tenancy::TenancyMembership;
@@ -32,6 +33,10 @@ pub struct CustomAppsState {
     /// workspace's Airhouse, domain CA8): required, and set by `oxy-server` to
     /// the one implementation, `AirhouseUsageSink`. A test sets its fake here.
     pub usage_sink: Arc<dyn UsageSink>,
+    /// What a webhook delivery and the console's Run now queue a function run
+    /// through (custom-apps split B4): required, and set by `oxy-server` to
+    /// the function runtime's one adapter, `QueuedFunctionRuns`.
+    pub function_runs: Arc<dyn FunctionRuns>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -61,5 +66,11 @@ impl FromRef<CustomAppsState> for Publisher {
 impl FromRef<CustomAppsState> for Arc<dyn UsageSink> {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.usage_sink.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn FunctionRuns> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.function_runs.clone()
     }
 }

@@ -264,7 +264,9 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
 /// `oxy-api-custom-apps`' state (domain S1): the platform database port its
 /// guards read, the tenancy membership port the shell context asks, and the
 /// Layer-1 preagg cache a home widget's function compiles through, copied out
-/// of `AppState`'s own fields, and the publish saga's [`custom_apps_publisher`].
+/// of `AppState`'s own fields, the publish saga's [`custom_apps_publisher`],
+/// and the function runtime's run trigger (`QueuedFunctionRuns`), which a
+/// webhook delivery and the console's Run now queue through.
 /// Public so a sibling surface's tests build the state the mount builds.
 pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsState {
     oxy_api_custom_apps::CustomAppsState {
@@ -276,6 +278,7 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         },
         publisher: custom_apps_publisher(),
         usage_sink: custom_apps_usage_sink(),
+        function_runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns),
     }
 }
 

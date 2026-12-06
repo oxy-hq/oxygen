@@ -33,8 +33,8 @@ use uuid::Uuid;
 
 use super::dto::RunFunctionJobResponse;
 use crate::custom_apps_env_resolve::may_open_non_production;
-use crate::custom_apps_functions::FunctionJobTrigger;
-use crate::custom_apps_functions::check_run::{self, Asked, TriggerError};
+use oxy_custom_apps::function_runs::FunctionRuns;
+use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger, TriggerError};
 use oxy_custom_apps::non_production::may_read_non_production;
 
 /// `?environment=<name>` on a verify or read-back route.
@@ -325,7 +325,7 @@ pub(crate) async fn admit(
 /// its credential: it rides the task, and the worker admits it again before
 /// the run starts.
 pub(crate) async fn run_in_environment(
-    db: &DatabaseConnection,
+    (db, runs): (&DatabaseConnection, &dyn FunctionRuns),
     app: &apps::Model,
     environment: &AppEnvironment,
     name: &str,
@@ -337,7 +337,7 @@ pub(crate) async fn run_in_environment(
         environment,
         credential_token_id: asked_by_token,
     };
-    let run_id = check_run::trigger(db, app.id, name, input, asked).await?;
+    let run_id = runs.queue(db, (app.id, name), input, asked).await?;
     Ok(RunFunctionJobResponse {
         run_id,
         environment: environment.name(),

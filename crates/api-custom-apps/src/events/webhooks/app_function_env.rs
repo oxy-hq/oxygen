@@ -29,7 +29,9 @@
 //! (`custom_apps_functions::queued_admission`), as the system identity.
 
 use axum::body::Bytes;
-use axum::extract::Path;
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
@@ -40,10 +42,9 @@ use super::app_function::{
     no_such_webhook, payload_of, resolve_app, secret_not_configured, verify_signature,
 };
 use crate::custom_apps_env_resolve::{resolve_function_environment, sandbox_row};
-use crate::custom_apps_functions::check_run::{self, Asked, TriggerError};
-use crate::custom_apps_functions::{
-    FunctionJobTrigger, WebhookContract, function_webhook_contract,
-};
+use crate::custom_apps_functions::function_webhook_contract;
+use oxy_custom_apps::function_runs::FunctionRuns;
+use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger, TriggerError, WebhookContract};
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
 use oxy_custom_apps::secret_scope::secret_name;
 
@@ -61,6 +62,7 @@ struct Endpoint {
 /// `POST /api/webhooks/apps-env/{environment}/{org_slug}/{app_slug}/{function_name}`
 #[tracing::instrument(skip_all, fields(environment = %path.0, org = %path.1, app = %path.2, function = %path.3))]
 pub async fn app_function_env_webhook(
+    State(runs): State<Arc<dyn FunctionRuns>>,
     Path(path): Path<(String, String, String, String)>,
     headers: HeaderMap,
     body: Bytes,
@@ -87,7 +89,7 @@ pub async fn app_function_env_webhook(
         contract.signature_prefix.as_deref(),
         &keys,
     )?;
-    enqueue(&db, &endpoint, &body).await
+    enqueue((&db, runs.as_ref()), &endpoint, &body).await
 }
 
 /// The environment a path segment names, when this route serves it: any
@@ -181,7 +183,7 @@ async fn environment_secret(endpoint: &Endpoint, secret_var: &str) -> Result<Str
 /// answer at once. A build that moved under the request is the same `404`;
 /// failing to record the job is ours, a `500` the provider retries.
 async fn enqueue(
-    db: &DatabaseConnection,
+    (db, runs): (&DatabaseConnection, &dyn FunctionRuns),
     endpoint: &Endpoint,
     body: &[u8],
 ) -> Result<StatusCode, Refusal> {
@@ -191,7 +193,8 @@ async fn enqueue(
         credential_token_id: None,
     };
     let payload = Some(payload_of(body));
-    match check_run::trigger(db, endpoint.app.id, &endpoint.function, payload, asked).await {
+    let target = (endpoint.app.id, endpoint.function.as_str());
+    match runs.queue(db, target, payload, asked).await {
         Ok(run_id) => {
             tracing::info!(app = %endpoint.app.id, environment = %endpoint.environment, run = %run_id, "app webhook accepted");
             Ok(StatusCode::ACCEPTED)

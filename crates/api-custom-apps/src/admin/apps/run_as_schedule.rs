@@ -24,8 +24,8 @@ use uuid::Uuid;
 
 use super::dto::RunFunctionJobResponse;
 use super::environment_scope::{self, RouteError, ScopeError};
-use crate::custom_apps_functions::FunctionJobTrigger;
-use crate::custom_apps_functions::check_run::{self, Asked};
+use oxy_custom_apps::function_runs::FunctionRuns;
+use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger};
 
 /// The query of `POST …/functions/{name}/runs`: the environment, and how to
 /// run the function there.
@@ -73,6 +73,7 @@ fn validate(run_as: &str, body: &[u8]) -> Result<(), ScopeError> {
 /// Queue the run. The body of `handlers::run_function_job` when `?as=` is
 /// present.
 pub(super) async fn queue(
+    runs: &dyn FunctionRuns,
     actor: &RequestActor,
     marker: Option<&AppPublishTokenAuth>,
     request: ScheduleNowRequest<'_>,
@@ -95,7 +96,8 @@ pub(super) async fn queue(
         environment: &environment,
         credential_token_id: super::agent_scope::token_of(&actor.user),
     };
-    let run_id = check_run::trigger(&db, app.id, request.name, None, asked)
+    let run_id = runs
+        .queue(&db, (app.id, request.name), None, asked)
         .await
         .map_err(ScopeError::from)?;
     let audited = super::run_audit::Asked { actor, marker };

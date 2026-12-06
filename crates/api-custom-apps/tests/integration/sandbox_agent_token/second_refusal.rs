@@ -207,7 +207,11 @@ async fn a_production_run_is_refused_with_no_allow_list_in_front() {
             .header("authorization", agent.bearer())
             .body(Body::empty())
             .expect("request");
-        let (status, body) = sent(unfenced(path, post(run_function_job)), request).await;
+        // Run now queues through the function-runs port the mount wires.
+        let router = Router::new()
+            .route(path, post(run_function_job))
+            .with_state(crate::custom_apps_state().function_runs);
+        let (status, body) = sent(authenticated(router), request).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{query:?}: {body}");
     }
     assert_eq!(

@@ -35,7 +35,8 @@ pub(super) async fn queue_real_runs(
     conn: &DatabaseConnection,
     app_id: Uuid,
 ) -> Result<usize, String> {
-    use crate::custom_apps_functions::{FunctionJobTrigger, trigger_function_job};
+    use crate::custom_apps_functions::trigger_function_job;
+    use oxy_custom_apps::function_trigger::FunctionJobTrigger;
     for (name, input) in RUNS {
         let input: serde_json::Value = serde_json::from_str(input).map_err(|e| e.to_string())?;
         trigger_function_job(conn, app_id, name, Some(input), FunctionJobTrigger::Manual)

@@ -5,6 +5,15 @@
 //! step 3). [`FunctionJobTrigger`] is what a caller states when it queues a job;
 //! [`QueuedTrigger`] is what the runner reads back from the label. They stay
 //! together because [`FunctionJobTrigger::queued`] maps one to the other.
+//!
+//! Beside them, what a caller says and hears when it asks the function runtime
+//! to queue one (custom-apps split B4): [`Asked`] and [`TriggerError`], the
+//! vocabulary of the [`FunctionRuns`](crate::function_runs::FunctionRuns)
+//! port, and [`WebhookContract`], what a function's `webhook` block resolves
+//! to for the route that verifies a delivery before queueing it.
+
+use oxy_shared::custom_app_environment::AppEnvironment;
+use uuid::Uuid;
 
 /// Why a one-off function job was enqueued.
 ///
@@ -89,6 +98,75 @@ impl QueuedTrigger {
             Some(_) => Self::Unknown,
         }
     }
+}
+
+/// What queued a run, where it runs, and the token that asked for it.
+#[derive(Clone, Copy, Debug)]
+pub struct Asked<'a> {
+    pub trigger: FunctionJobTrigger,
+    pub environment: &'a AppEnvironment,
+    /// The sandbox agent token that asked, when one did. It rides the task,
+    /// and the worker admits it again before the run starts
+    /// (`app_function_agent::recheck`): a run queued by a token that has
+    /// since been revoked, or whose minter lost reach, is cancelled.
+    pub credential_token_id: Option<Uuid>,
+}
+
+/// Why a run was not queued.
+#[derive(Debug, thiserror::Error)]
+pub enum TriggerError {
+    #[error("app not found")]
+    AppNotFound,
+    #[error("the {0} environment of this app has no build")]
+    NoBuild(AppEnvironment),
+    #[error("function '{0}' not found in the build the environment serves")]
+    FunctionNotFound(String),
+    #[error(
+        "function '{function}' is not marked `\"check\": true` in the build the {environment} \
+         environment serves; outside production only a check runs as a job"
+    )]
+    NotACheck {
+        function: String,
+        environment: AppEnvironment,
+    },
+    #[error(
+        "function '{function}' declares no `schedule` in the build the {environment} environment \
+         serves, so it cannot run as a schedule"
+    )]
+    NotScheduled {
+        function: String,
+        environment: AppEnvironment,
+    },
+    #[error(
+        "function '{function}' declares no `webhook` block in the build the {environment} \
+         environment serves"
+    )]
+    NoWebhook {
+        function: String,
+        environment: AppEnvironment,
+    },
+    /// Holds only the error's kind, never its text: an enqueue failure's text
+    /// can quote the row it was writing, a webhook's body included
+    /// (`oxy-api-custom-apps`' `check_run::error_kind`).
+    #[error("failed to enqueue function job: {0}")]
+    Enqueue(String),
+    #[error("{0}")]
+    Db(String),
+}
+
+/// A function's declared webhook contract, resolved: every field the route
+/// needs to verify a delivery, defaults applied. Read from a function's
+/// manifest by the function runtime (`function_webhook_contract`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebhookContract {
+    /// The app secret holding the signing key(s), comma-separated for rotation.
+    pub secret_var: String,
+    /// The header carrying the signature.
+    pub signature_header: String,
+    /// `hex` or `base64`.
+    pub encoding: String,
+    /// A provider prefix before the digest (`sha256=`), or none.
+    pub signature_prefix: Option<String>,
 }
 
 #[cfg(test)]

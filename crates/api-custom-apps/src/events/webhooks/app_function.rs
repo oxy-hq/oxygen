@@ -20,7 +20,7 @@
 //!
 //! Providers retry on non-2xx — Uber ~7 times with exponential backoff — so the
 //! answer has to be fast and must not depend on the work succeeding. The job is
-//! durable (`trigger_function_job`), so it survives instance death and inherits
+//! durable (queued through the `FunctionRuns` port), so it survives instance death and inherits
 //! the queue's retry, and the caller gets `202` as soon as the sender is proven.
 //!
 //! ## What the function can and cannot do
@@ -33,14 +33,19 @@
 //! does resolve a role, do the warehouse write.
 
 use axum::body::Bytes;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
-use crate::custom_apps_functions::{WebhookContract, function_webhook_contract};
+use std::sync::Arc;
+
+use crate::custom_apps_functions::function_webhook_contract;
+use oxy_custom_apps::function_runs::FunctionRuns;
+use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger, WebhookContract};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 type HmacSha256 = Hmac<Sha256>;
@@ -61,6 +66,7 @@ pub(super) fn secret_not_configured() -> (StatusCode, String) {
 /// `POST /api/webhooks/apps/{org_slug}/{app_slug}/{function_name}`
 #[tracing::instrument(skip_all, fields(org = %org_slug, app = %app_slug, function = %function_name))]
 pub async fn app_function_webhook(
+    State(runs): State<Arc<dyn FunctionRuns>>,
     Path((org_slug, app_slug, function_name)): Path<(String, String, String)>,
     headers: HeaderMap,
     body: Bytes,
@@ -89,7 +95,7 @@ pub async fn app_function_webhook(
         &keys,
     )?;
 
-    enqueue(&db, &app, &function_name, &body).await
+    enqueue((&db, runs.as_ref()), &app, &function_name, &body).await
 }
 
 /// The signing key(s) a declared `secretVar` resolves to.
@@ -129,21 +135,22 @@ pub(super) fn payload_of(body: &[u8]) -> serde_json::Value {
 /// also what makes the provider retry, and a retry is exactly the recovery we
 /// want for a job we failed to record.
 async fn enqueue(
-    db: &DatabaseConnection,
+    (db, runs): (&DatabaseConnection, &dyn FunctionRuns),
     app: &entity::apps::Model,
     function_name: &str,
     body: &[u8],
 ) -> Result<StatusCode, (StatusCode, String)> {
     let payload = payload_of(body);
-
-    match crate::custom_apps_functions::trigger_function_job(
-        db,
-        app.id,
-        function_name,
-        Some(payload),
-        crate::custom_apps_functions::FunctionJobTrigger::Webhook,
-    )
-    .await
+    // A job runs in production: a provider webhook on this route addresses the
+    // live app, and the task names no environment.
+    let asked = Asked {
+        trigger: FunctionJobTrigger::Webhook,
+        environment: &AppEnvironment::Production,
+        credential_token_id: None,
+    };
+    match runs
+        .queue(db, (app.id, function_name), Some(payload), asked)
+        .await
     {
         Ok(run_id) => {
             tracing::info!(app = %app.id, function = %function_name, run = %run_id, "app webhook accepted");

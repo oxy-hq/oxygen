@@ -44,8 +44,9 @@ mod capabilities;
 /// A queued run in a named app environment: how one is triggered, and the
 /// admission [`queued_admission`] decides for it.
 pub(crate) mod check_run;
-/// The promote checks' check-run port adapter, which `oxy-server` wires.
-pub use check_run::StagingCheckRuns;
+/// The promote checks' check-run port adapter, and the function-runs port's,
+/// which `oxy-server` wires.
+pub use check_run::{QueuedFunctionRuns, StagingCheckRuns};
 #[cfg(test)]
 mod cli_capabilities_drift;
 // Settles a route invocation as `cancelled` when its caller hangs up mid-run.
@@ -708,19 +709,9 @@ pub(crate) fn function_webhook_contract(manifest: &serde_json::Value) -> Option<
     })
 }
 
-/// A function's declared webhook contract, resolved: every field the route
-/// needs to verify a delivery, defaults applied.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct WebhookContract {
-    /// The app secret holding the signing key(s), comma-separated for rotation.
-    pub(crate) secret_var: String,
-    /// The header carrying the signature.
-    pub(crate) signature_header: String,
-    /// `hex` or `base64`.
-    pub(crate) encoding: String,
-    /// A provider prefix before the digest (`sha256=`), or none.
-    pub(crate) signature_prefix: Option<String>,
-}
+/// The resolved contract [`function_webhook_contract`] answers:
+/// `oxy-custom-apps`' vocabulary since custom-apps split B4.
+pub(crate) use oxy_custom_apps::function_trigger::WebhookContract;
 
 pub(crate) use oxy_custom_apps::function_trigger::FunctionJobTrigger;
 

@@ -66,10 +66,10 @@ async fn run_as(
         run_as: None,
     });
     let outcome = handlers::run_function_job(
+        axum::extract::State(crate::custom_apps_state().function_runs),
         oxy_surface_core::audit::RequestActor::session(caller.0),
         token,
-        Path((app_id, function.to_string())),
-        query,
+        (Path((app_id, function.to_string())), query),
         Bytes::new(),
     )
     .await;

@@ -23,10 +23,18 @@
 //! checks start one through** ([`CheckRuns`]): starting a run admits it the way
 //! every queued run is admitted, which is the function runtime's, so the
 //! checks ask it rather than name it.
+//!
+//! **The port every other caller queues a run through** ([`FunctionRuns`],
+//! custom-apps split B4): a webhook delivery and the console's Run now ask the
+//! function runtime to queue a run, and hear at once whether it was queued,
+//! because their answer (`202`, the one `404`, a retryable `500`, the run's
+//! id) depends on it.
 
 use agentic_core::run_store::{RunStore, RunStoreError};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
+
+use crate::function_trigger::{Asked, TriggerError};
 
 /// A run's effective status, its answer and error, and the invocation it
 /// wrote.
@@ -172,4 +180,26 @@ pub trait CheckRuns: Send + Sync {
         app_id: Uuid,
         name: &str,
     ) -> Result<String, String>;
+}
+
+/// Queues one run of a custom-app function, as asked: the function runtime's
+/// trigger (`oxy-api-custom-apps`' `check_run::trigger`), which validates the
+/// app, the environment's build and what the function declares there, then
+/// seeds the run and its `app_function` task in one transaction. A required
+/// port: `oxy-server` hands the surface the one adapter,
+/// `QueuedFunctionRuns`.
+///
+/// The run itself is the queued task the function runtime's executor picks
+/// up; only queueing it is synchronous, because the caller answers with it.
+#[async_trait::async_trait]
+pub trait FunctionRuns: Send + Sync {
+    /// Queue a run of the function `name` of `app_id` with `input`, as
+    /// `asked`. The run's id, or why it was not queued.
+    async fn queue(
+        &self,
+        db: &DatabaseConnection,
+        (app_id, name): (Uuid, &str),
+        input: Option<serde_json::Value>,
+        asked: Asked<'_>,
+    ) -> Result<String, TriggerError>;
 }
