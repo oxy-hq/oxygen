@@ -182,44 +182,48 @@ fn session_and_procedure_statements_are_held() {
     }
 }
 
+/// Reads across the dialects, each of which must classify as a read. Shared
+/// with `read_tables`' differential test as its starting corpus.
+pub(crate) const READ_CORPUS: &[(ParseDialect, &str)] = &[
+    (
+        ParseDialect::ClickHouse,
+        "SELECT * FROM toast.orders FINAL WHERE business_date = '2026-09-27'",
+    ),
+    (
+        ParseDialect::ClickHouse,
+        "SELECT a, arrayJoin(b) FROM db.t SETTINGS max_threads = 1",
+    ),
+    (
+        ParseDialect::ClickHouse,
+        "SELECT toStartOfDay(ts) AS d, count() FROM t GROUP BY d ORDER BY d",
+    ),
+    (ParseDialect::ClickHouse, "SELECT * FROM t LIMIT 1 BY a"),
+    (
+        ParseDialect::ClickHouse,
+        "WITH x AS (SELECT 1) SELECT * FROM x",
+    ),
+    (ParseDialect::ClickHouse, "SHOW TABLES"),
+    (ParseDialect::ClickHouse, "DESCRIBE TABLE toast.orders"),
+    (ParseDialect::ClickHouse, "EXPLAIN SELECT 1"),
+    (ParseDialect::Postgres, "SELECT * FROM orders FOR UPDATE"),
+    (
+        ParseDialect::Snowflake,
+        "SELECT * FROM db.s.t QUALIFY row_number() OVER (PARTITION BY a ORDER BY b) = 1",
+    ),
+    (ParseDialect::BigQuery, "SELECT * FROM `proj.ds.t`"),
+    (
+        ParseDialect::DuckDb,
+        "SELECT * FROM toast_pos.sales_daily_metrics",
+    ),
+    (ParseDialect::Sqlite, "SELECT 1"),
+    (ParseDialect::Generic, "SELECT 1; SELECT 2"),
+];
+
 /// The other half of the contract: a fence that held every read would be
 /// useless, and would teach people to turn it off.
 #[test]
 fn reads_are_reads() {
-    for (dialect, sql) in [
-        (
-            ParseDialect::ClickHouse,
-            "SELECT * FROM toast.orders FINAL WHERE business_date = '2026-09-27'",
-        ),
-        (
-            ParseDialect::ClickHouse,
-            "SELECT a, arrayJoin(b) FROM db.t SETTINGS max_threads = 1",
-        ),
-        (
-            ParseDialect::ClickHouse,
-            "SELECT toStartOfDay(ts) AS d, count() FROM t GROUP BY d ORDER BY d",
-        ),
-        (ParseDialect::ClickHouse, "SELECT * FROM t LIMIT 1 BY a"),
-        (
-            ParseDialect::ClickHouse,
-            "WITH x AS (SELECT 1) SELECT * FROM x",
-        ),
-        (ParseDialect::ClickHouse, "SHOW TABLES"),
-        (ParseDialect::ClickHouse, "DESCRIBE TABLE toast.orders"),
-        (ParseDialect::ClickHouse, "EXPLAIN SELECT 1"),
-        (ParseDialect::Postgres, "SELECT * FROM orders FOR UPDATE"),
-        (
-            ParseDialect::Snowflake,
-            "SELECT * FROM db.s.t QUALIFY row_number() OVER (PARTITION BY a ORDER BY b) = 1",
-        ),
-        (ParseDialect::BigQuery, "SELECT * FROM `proj.ds.t`"),
-        (
-            ParseDialect::DuckDb,
-            "SELECT * FROM toast_pos.sales_daily_metrics",
-        ),
-        (ParseDialect::Sqlite, "SELECT 1"),
-        (ParseDialect::Generic, "SELECT 1; SELECT 2"),
-    ] {
+    for &(dialect, sql) in READ_CORPUS {
         let kinds = classify(dialect, sql);
         assert!(
             is_all_read(&kinds),

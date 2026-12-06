@@ -30,6 +30,10 @@ pub mod sql_parse;
 /// Out of `agentic-connector` (custom-apps split, B2 prep).
 pub mod sql_kind;
 
+/// Which tables a read statement reads, or that it cannot say: the relations a
+/// function result cache drops an answer on.
+pub mod read_tables;
+
 /// An upper bound on a statement's tree depth, read from its tokens.
 mod sql_depth;
 

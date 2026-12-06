@@ -369,7 +369,7 @@ fn unparsed(dialect: &dyn Dialect, sql: &str, error: &str) -> StatementKind {
 
 #[cfg(test)]
 #[path = "sql_kind_tests.rs"]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
 #[path = "sql_kind_corpus.rs"]
