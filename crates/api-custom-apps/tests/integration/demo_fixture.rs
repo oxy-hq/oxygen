@@ -50,7 +50,12 @@ async fn build(db: &DatabaseConnection) -> seed_fixture::Built {
 /// minute, so a case comparing two seeds' rows gives both the same `now`.
 async fn build_at(db: &DatabaseConnection, now: chrono::DateTime<Utc>) -> seed_fixture::Built {
     match seed_fixture::seed_at(
-        (db, &crate::publisher(), &QueuedFunctionRuns),
+        (
+            db,
+            &crate::publisher(),
+            &QueuedFunctionRuns,
+            &*crate::seed_moves(),
+        ),
         demo_workspace_id(),
         true,
         seed::facts(),
@@ -281,7 +286,12 @@ async fn demo_fixture_a_second_run_finds_it_present_and_writes_nothing() {
     let app = fixture_app_id(LOCAL_ORG_ID);
     let first = footprint(&db, app).await;
     let again = seed_fixture::seed(
-        (&db, &crate::publisher(), &QueuedFunctionRuns),
+        (
+            &db,
+            &crate::publisher(),
+            &QueuedFunctionRuns,
+            &*crate::seed_moves(),
+        ),
         demo_workspace_id(),
         true,
         seed::facts(),
@@ -419,7 +429,12 @@ async fn demo_fixture_leaves_a_developers_own_pulse_demo_alone() {
     .await
     .expect("a developer's own app");
     let outcome = seed_fixture::seed(
-        (&db, &crate::publisher(), &QueuedFunctionRuns),
+        (
+            &db,
+            &crate::publisher(),
+            &QueuedFunctionRuns,
+            &*crate::seed_moves(),
+        ),
         demo_workspace_id(),
         true,
         seed::facts(),

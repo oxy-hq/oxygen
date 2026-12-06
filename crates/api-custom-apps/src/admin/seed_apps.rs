@@ -33,17 +33,14 @@ use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter,
-    QueryOrder, TransactionTrait,
+    QueryOrder,
 };
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::custom_apps_asset_manifest as asset_manifest;
 use crate::custom_apps_build_store as store;
-use crate::custom_apps_promote::ProductionMove;
-use crate::custom_apps_promote::production::lock_app;
-use crate::custom_apps_promote::production::move_locked;
-use oxy_custom_apps::publisher::Publisher;
+use crate::seed::SeedMoves;
 
 type Conn = sea_orm::DatabaseConnection;
 
@@ -218,7 +215,7 @@ fn bundle_dir(workspace_path: &str) -> PathBuf {
 /// isn't present — `--workspace-path` can point at any directory, and a seed
 /// shouldn't fail because the developer's own workspace has no example app in it.
 pub(crate) async fn seed_example_apps(
-    (conn, publisher): (&Conn, &Publisher),
+    (conn, moves): (&Conn, &dyn SeedMoves),
     workspace_path: &str,
     targets: &[AppTarget],
 ) -> Result<usize, OxyError> {
@@ -239,14 +236,7 @@ pub(crate) async fn seed_example_apps(
 
     let mut deployed = 0;
     for target in targets {
-        deploy(
-            (conn, publisher),
-            target,
-            &files,
-            &build_id,
-            manifest.clone(),
-        )
-        .await?;
+        deploy((conn, moves), target, &files, &build_id, manifest.clone()).await?;
         // An org's home page is its SUBDOMAIN, and those are opt-in: without an
         // enabled `org_subdomains` row the host 302s to the app root, so a seeded
         // org had no home for its seeded app to appear on. Enable it here, pointed
@@ -430,7 +420,7 @@ async fn apply_seed_visibility(conn: &Conn, target: &AppTarget) -> Result<bool, 
 /// names a build whose bytes are already stored, so a half-finished seed leaves
 /// the previous build live rather than a 404.
 async fn deploy(
-    (conn, publisher): (&Conn, &Publisher),
+    (conn, moves): (&Conn, &dyn SeedMoves),
     target: &AppTarget,
     files: &[(String, Vec<u8>)],
     build_id: &str,
@@ -456,7 +446,7 @@ async fn deploy(
         .map_err(|e| OxyError::RuntimeError(format!("store example app bundle: {e}")))?;
 
     let build_pk = upsert_build(conn, app_id, build_id, &prefix, manifest).await?;
-    point_app_at((conn, publisher), app_id, build_pk).await?;
+    point_app_at((conn, moves), app_id, build_pk).await?;
     Ok(())
 }
 
@@ -586,98 +576,17 @@ async fn ensure_app(conn: &Conn, target: &AppTarget, app_id: Uuid) -> Result<(),
     Ok(())
 }
 
-/// Make `build_pk` live on both channels and publish the app.
-///
-/// `published_at` is what the launcher filters on. Without it the app still
-/// serves on a direct URL — `resolve_channel` falls back to the draft channel —
-/// but never appears on the home grid. That half-state reads as "the launcher is
-/// broken" rather than "the app isn't published", so the seed always sets it.
-///
-/// Production moves through [`move_locked`], the locked half of the one
-/// production move (`custom_apps_promote`): the seed records staging's own
-/// `publish` event first, in the same transaction, as a promoting publish does
-/// — the evidence invariant 1 then finds — and production's pointer and
-/// `published_at` are written by that one function rather than here. Not [`move_production`](crate::custom_apps_promote::move_production):
-/// that applies the build's declared migrations to the org's stores, which a
-/// seed must not do, and the seed's build is validated and a person's by
-/// construction, so the admission it asks again cannot refuse it.
+/// Make build `build_pk` the app's live build: production's pointer and
+/// `published_at`, which the launcher filters on. The seed's move goes through
+/// the publish saga's own functions, behind the seed's port
+/// ([`SeedMoves::point_live`], moved there verbatim in custom-apps split C10a,
+/// where the reasons it takes the locked move are written).
 async fn point_app_at(
-    (conn, publisher): (&Conn, &Publisher),
+    (conn, moves): (&Conn, &dyn SeedMoves),
     app_id: Uuid,
     build_pk: Uuid,
 ) -> Result<(), OxyError> {
-    let db_err = |what: &str, e: &dyn std::fmt::Display| {
-        OxyError::DBError(format!("{what} for app {app_id}: {e}"))
-    };
-    // The seed goes live through the same gate as every production move, before
-    // it writes anything (no override: a seed never breaks a listener).
-    let gated = async {
-        let app = Apps::find_by_id(app_id).one(conn).await?;
-        let build = entity::app_builds::Entity::find_by_id(build_pk)
-            .one(conn)
-            .await?;
-        Ok::<_, sea_orm::DbErr>(app.zip(build))
-    }
-    .await
-    .map_err(|e| db_err("read the app and build to gate", &e))?;
-    if let Some((app, build)) = gated {
-        crate::custom_apps_promote::production::event_gate(
-            (conn, publisher),
-            &app,
-            &build,
-            crate::custom_apps_environments::EnvAction::Promote,
-            false,
-        )
-        .await
-        .map_err(|e| db_err("gate the build", &e))?;
-    }
-    let txn = conn
-        .begin()
-        .await
-        .map_err(|e| db_err("begin pointer move", &e))?;
-    let row = lock_app(&txn, app_id)
-        .await
-        .map_err(|e| OxyError::RuntimeError(format!("app {app_id} vanished mid-deploy: {e}")))?;
-    let mut active = row.into_active_model();
-    active.updated_at = ActiveValue::Set(Utc::now().fixed_offset());
-    let row = active
-        .update(&txn)
-        .await
-        .map_err(|e| db_err("stamp the app", &e))?;
-    crate::custom_apps_environments::record_move(
-        &txn,
-        app_id,
-        &oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
-        Some(build_pk),
-        crate::custom_apps_environments::EnvAction::Publish,
-        None,
-    )
-    .await
-    .map_err(|e| db_err("point staging at the build", &e))?;
-    move_locked(&txn, row, &seed_promote(app_id, build_pk))
-        .await
-        .map_err(|e| db_err("make the build live", &e))?;
-    txn.commit()
-        .await
-        .map_err(|e| db_err("commit pointer move", &e))?;
-    Ok(())
-}
-
-/// The seed's move of production to `build_pk`: a promote by nobody.
-fn seed_promote(app_id: Uuid, build_pk: Uuid) -> ProductionMove {
-    ProductionMove {
-        app_id,
-        build: build_pk.into(),
-        action: crate::custom_apps_environments::EnvAction::Promote,
-        actor: None,
-        actor_via: None,
-        expect_current: None,
-        refuse_same: false,
-        break_listeners: false,
-        // The platform's own example app: nobody promotes it and no runner
-        // checks it, so the promote checks gate does not hold it.
-        checks: crate::custom_apps_promote::ChecksAsk::fixture(),
-    }
+    moves.point_live(conn, app_id, build_pk).await
 }
 
 /// Every app **this seed** created: one of the two seeded slugs, each carrying

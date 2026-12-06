@@ -11,6 +11,7 @@ use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_shared::domain::tenancy::TenancyMembership;
+use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// What the custom-app routes take from router state.
@@ -37,6 +38,11 @@ pub struct CustomAppsState {
     /// through (custom-apps split B4): required, and set by `oxy-server` to
     /// the function runtime's one adapter, `QueuedFunctionRuns`.
     pub function_runs: Arc<dyn FunctionRuns>,
+    /// The publish saga's side of the console's production moves, *Make
+    /// Live*, *Unpublish*, rollback and the batches (custom-apps split C10a):
+    /// required, and set by `oxy-server` to the one adapter, the publish
+    /// group's `app_lifecycle::Lifecycle`, as it hands the partner console.
+    pub lifecycle: Arc<dyn AppLifecycle>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -72,5 +78,11 @@ impl FromRef<CustomAppsState> for Arc<dyn UsageSink> {
 impl FromRef<CustomAppsState> for Arc<dyn FunctionRuns> {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.function_runs.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn AppLifecycle> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.lifecycle.clone()
     }
 }

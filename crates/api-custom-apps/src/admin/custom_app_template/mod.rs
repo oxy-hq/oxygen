@@ -85,6 +85,9 @@ fn collect_template_files(
     rel_prefix: &str,
     out: &mut Vec<(String, String)>,
 ) {
+    // bca: suppress(cognitive) -- moved unchanged from `publish/` (custom-apps
+    // split C10a); its baseline entry (cognitive 16) is keyed on the old path,
+    // and re-keying it would re-judge the whole tree
     for entry in dir.entries() {
         let name = entry
             .path()

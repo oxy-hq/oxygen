@@ -47,19 +47,20 @@ struct Write {
     handler: Router,
 }
 
-/// Over the publisher the publish, promote and rollback handlers take from
-/// router state (domain CA3), as the seam builds it.
+/// Over the surface's state as the seam builds it: the publisher the publish,
+/// promote and rollback handlers take (domain CA3), and the console port the
+/// console's moves reach the saga through (custom-apps split C10a).
 fn write(
     method: &'static str,
     path: &'static str,
-    handler: MethodRouter<oxy_custom_apps::publisher::Publisher>,
+    handler: MethodRouter<oxy_api_custom_apps::CustomAppsState>,
 ) -> Write {
     Write {
         method,
         path,
         handler: Router::new()
             .route(path, handler)
-            .with_state(crate::publisher()),
+            .with_state(crate::custom_apps_state()),
     }
 }
 

@@ -547,9 +547,9 @@ async fn an_additive_schema_change_passes() {
 #[tokio::test]
 async fn console_make_live_is_refused_over_a_production_listener() {
     use axum::response::IntoResponse;
-    use oxy_api_custom_apps::custom_apps_agent_built::PromoteRefusal;
     use oxy_api_custom_apps::custom_apps_console_moves as console_moves;
     use oxy_custom_apps::promotion::AuditedBy;
+    use oxy_surface_core::app_lifecycle::PromoteRefusal;
 
     let (t, app_id) = listened_to().await;
     let live = production_build(&t.db, app_id).await;

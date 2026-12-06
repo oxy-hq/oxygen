@@ -352,7 +352,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOMER_APPS_REPO",
-        "@ca/publish/custom_apps_scaffold.rs",
+        "@ca/admin/custom_apps_scaffold.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

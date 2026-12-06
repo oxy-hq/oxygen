@@ -727,9 +727,9 @@ async fn protected_build_ids_lists_every_environment_build() {
 
 // ── The shared transitions move the environments ────────────────────────────
 
-use oxy_api_custom_apps::custom_apps_agent_built::PromoteRefusal;
 use oxy_api_custom_apps::custom_apps_console_moves as console_moves;
 use oxy_custom_apps::promotion::AuditedBy;
+use oxy_surface_core::app_lifecycle::PromoteRefusal;
 
 /// `user` as a request's actor: a browser session, no key or token.
 fn session_of(user: Uuid) -> oxy_surface_core::audit::RequestActor {

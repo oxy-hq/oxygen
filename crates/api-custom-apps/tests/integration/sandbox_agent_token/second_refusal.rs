@@ -35,16 +35,17 @@ use crate::sandbox_publish::{input, queued, sandbox};
 
 /// A handler behind authentication alone: no route allow-list.
 ///
-/// Over the publisher the publish handler takes from router state (domain
-/// CA3), as the seam builds it.
+/// Over the surface's state as the seam builds it: the publisher the publish
+/// handler takes (domain CA3), and the console port the console's moves reach
+/// the saga through (custom-apps split C10a).
 pub(super) fn unfenced(
     path: &str,
-    handler: axum::routing::MethodRouter<oxy_custom_apps::publisher::Publisher>,
+    handler: axum::routing::MethodRouter<oxy_api_custom_apps::CustomAppsState>,
 ) -> Router {
     authenticated(
         Router::new()
             .route(path, handler)
-            .with_state(crate::publisher()),
+            .with_state(crate::custom_apps_state()),
     )
 }
 

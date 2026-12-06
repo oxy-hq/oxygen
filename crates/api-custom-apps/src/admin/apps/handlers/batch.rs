@@ -1,29 +1,25 @@
 //! Batch endpoints: ids travel in the request body, so each one fences them itself
-//! through [`split_by_scope`].
+//! through [`split_by_scope`]. The moves reach the publish saga through the
+//! console port (`oxy_surface_core::app_lifecycle::AppLifecycle`, custom-apps
+//! split C10a), each id's move writing its own audit row.
+
+use std::sync::Arc;
 
 use axum::Json;
+use axum::extract::State;
 use axum::http::StatusCode;
 use entity::apps;
 use entity::prelude::Apps;
 use oxy_access::staff::admin_scope::AdminScope;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::app_lifecycle::{AppLifecycle, ConsoleChecks};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use crate::admin::apps::dto::*;
 use crate::admin::apps::ops::*;
 
-// `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
-// client's app through these.
-use crate::custom_apps_console_moves::{promote_latest_one, publish_one_asking, unpublish_one};
-// `pub`, beside `publish_one`: whoever calls it says who records the audit row.
-use crate::custom_apps_promote::MoveChecks;
-use crate::custom_apps_promote::audit::deleted_entry;
-use oxy_custom_apps::promotion::AuditedBy;
-
-// refuses with — the coded `409` for a build a sandbox agent token published,
-// not its bare status. The partner console takes it from here, the one module
-// of this crate it already promotes through.
+use super::delete::deleted_entry;
 
 /// Scope exception #2 (see `app_scope_guard`): **batch** ids travel in the request body,
 /// where the path-based guard cannot see them. Without this, `batch/delete` would happily
@@ -81,8 +77,8 @@ async fn split_by_scope(
 /// `POST /api/customer-apps/batch/publish` — publish many apps at once.
 pub async fn batch_publish_apps(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
-    // What each move runs its steps through (domain CA3).
-    axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
+    // The saga's side of each move, the console port (custom-apps split C10a).
+    State(lifecycle): State<Arc<dyn AppLifecycle>>,
     actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
@@ -93,13 +89,12 @@ pub async fn batch_publish_apps(
     let (ids, mut results) = split_by_scope(&db, &scope, req.ids)
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
-    let checks = MoveChecks {
-        override_checks: req.override_checks.as_ref(),
+    let checks = ConsoleChecks {
+        override_reason: req.override_checks.as_ref().map(|o| o.reason.as_str()),
         publish_token: false,
     };
     for id in ids {
-        let published =
-            publish_one_asking((&db, &publisher), id, &actor, AuditedBy::Move, checks).await;
+        let published = lifecycle.batch_publish(&db, id, &actor, checks).await;
         results.push(match published {
             Ok(_) => BatchItemResult::ok(id),
             Err(e) => BatchItemResult::refused(id, e),
@@ -120,8 +115,8 @@ pub async fn batch_publish_apps(
 /// per-item failure.
 pub async fn batch_promote_latest_apps(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
-    // What each move runs its steps through (domain CA3).
-    axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
+    // The saga's side of each move, the console port (custom-apps split C10a).
+    State(lifecycle): State<Arc<dyn AppLifecycle>>,
     actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
@@ -132,13 +127,14 @@ pub async fn batch_promote_latest_apps(
     let (ids, mut results) = split_by_scope(&db, &scope, req.ids)
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
-    let checks = MoveChecks {
-        override_checks: req.override_checks.as_ref(),
+    let checks = ConsoleChecks {
+        override_reason: req.override_checks.as_ref().map(|o| o.reason.as_str()),
         publish_token: false,
     };
     for id in ids {
-        let promoted =
-            promote_latest_one((&db, &publisher), id, &actor, AuditedBy::Move, checks).await;
+        let promoted = lifecycle
+            .batch_promote_latest(&db, id, &actor, checks)
+            .await;
         results.push(match promoted {
             Ok(_) => BatchItemResult::ok(id),
             Err(e) => BatchItemResult::refused(id, e),
@@ -153,6 +149,7 @@ pub async fn batch_promote_latest_apps(
 /// `POST /api/customer-apps/batch/unpublish` — unpublish many apps at once.
 pub async fn batch_unpublish_apps(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    State(lifecycle): State<Arc<dyn AppLifecycle>>,
     actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
     Json(req): Json<BatchIdsRequest>,
@@ -164,12 +161,10 @@ pub async fn batch_unpublish_apps(
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
     for id in ids {
-        results.push(
-            match unpublish_one(&db, id, &actor, AuditedBy::Move).await {
-                Ok(_) => BatchItemResult::ok(id),
-                Err(e) => BatchItemResult::failed(id, e.message),
-            },
-        );
+        results.push(match lifecycle.batch_unpublish(&db, id, &actor).await {
+            Ok(_) => BatchItemResult::ok(id),
+            Err(e) => BatchItemResult::failed(id, e.message),
+        });
     }
     if results.iter().any(|r| r.ok) {
         crate::custom_apps_auth::invalidate_access_cache();

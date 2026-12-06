@@ -11,11 +11,6 @@ use uuid::Uuid;
 use crate::admin::apps::dto::*;
 use crate::admin::apps::ops::*;
 
-// `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
-// client's app through these.
-// `pub`, beside `publish_one`: whoever calls it says who records the audit row.
-use crate::custom_apps_promote::audit::deleted_entry;
-
 pub async fn delete_app(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
@@ -58,4 +53,20 @@ async fn delete_app_unscoped(
         .map_err(|e| api_err(e.status, e.message))?;
     oxy_surface_core::audit::record_best_effort(&db, deleted_entry(actor, &deleted)).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The row of an app's deletion: the app, its builds and its usage facts are
+/// gone afterwards, so the row is what says it existed and who removed it. Its
+/// slug and workspace go in the metadata because the target no longer resolves.
+/// Admin's own (moved from `custom_apps_promote::audit`, custom-apps split
+/// C10a): only the single and batch delete write it.
+pub(super) fn deleted_entry(
+    actor: &oxy_surface_core::audit::RequestActor,
+    app: &entity::apps::Model,
+) -> oxy_surface_core::audit::AuditEntry {
+    oxy_surface_core::audit::AuditEntry::for_request(actor, "app.deleted")
+        .org(app.org_id)
+        .workspace(app.project_id)
+        .target("app", app.id.to_string(), app.name.clone())
+        .metadata(serde_json::json!({ "slug": app.slug }))
 }

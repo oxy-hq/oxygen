@@ -12,6 +12,10 @@ pub mod oxy_access;
 
 // The rest of the `admin` group (domain phase CA3), re-exported at the crate root.
 pub mod catalog_installs;
+/// The bundled app templates and the GitHub scaffold an app create opens: app
+/// create is their only caller (moved from `publish`, custom-apps split C10a).
+pub mod custom_app_template;
+pub mod custom_apps_scaffold;
 /// The task that copies a workspace's usage history into its Airhouse, and the
 /// sweep that queues it.
 pub mod custom_apps_usage_backfill;

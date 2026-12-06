@@ -263,6 +263,10 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
     fn function_runs() -> Arc<dyn oxy_custom_apps_runtime::function_runs::FunctionRuns> {
         Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns)
     }
+
+    fn moves() -> Arc<dyn oxy_api_custom_apps::seed::SeedMoves> {
+        crate::custom_apps_console_ports::custom_apps_seed_moves()
+    }
 }
 
 /// `oxy-api-custom-apps`' state (domain S1): the platform database port its
@@ -270,8 +274,8 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
 /// Layer-1 preagg cache a home widget's function compiles through, copied out
 /// of `AppState`'s own fields, the publish saga's [`custom_apps_publisher`],
 /// and the function runtime's run trigger (`QueuedFunctionRuns`), which a
-/// webhook delivery and the console's Run now queue through.
-/// Public so a sibling surface's tests build the state the mount builds.
+/// webhook delivery and the console's Run now queue through, and the console
+/// port (`app_lifecycle`). Public so a sibling surface's tests build the state the mount builds.
 pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsState {
     oxy_api_custom_apps::CustomAppsState {
         platform: state.platform_db.clone(),
@@ -283,6 +287,7 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         publisher: custom_apps_publisher(),
         usage_sink: custom_apps_usage_sink(),
         function_runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns),
+        lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
     }
 }
 
@@ -459,13 +464,6 @@ pub(crate) fn decision_host(
         query_executor(drivers),
         custom_apps_usage_sink(),
     )
-}
-
-/// The staff console's publish and unpublish, for the partner console to call.
-pub(crate) fn app_lifecycle() -> Arc<dyn oxy_surface_core::app_lifecycle::AppLifecycle> {
-    Arc::new(oxy_api_custom_apps::app_lifecycle::Lifecycle {
-        publisher: custom_apps_publisher(),
-    })
 }
 
 /// The pin a planes write calls to point an environment's semantic plane at a

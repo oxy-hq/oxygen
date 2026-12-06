@@ -1,18 +1,22 @@
 //! The console's moves of one app's production pointer: *Make Live*
-//! ([`publish_one`], [`publish_one_asking`]), *Unpublish* ([`unpublish_one`])
-//! and *promote latest* ([`promote_latest_one`]), and the one error they share
-//! ([`AppOpError`]). The admin console's single and batch handlers and the
-//! partner console's port (`app_lifecycle`) call them; each goes through the
-//! one production-pointer function (`custom_apps_promote::move_production_audited`)
+//! ([`publish_one`], [`publish_one_asking`]), *Unpublish* ([`unpublish_one`]),
+//! *promote latest* ([`promote_latest_one`]) and the console's rollback
+//! ([`rollback_one`]), and how a refused move becomes the error they share
+//! (`oxy_surface_core::app_lifecycle::AppOpError`). Both consoles reach them
+//! through that port (`app_lifecycle`); each goes through the one
+//! production-pointer function (`custom_apps_promote::move_production_audited`)
 //! or its unpublish twin. Moved here from `admin::apps::ops` (custom-apps split
-//! B6b) unchanged, so the saga's entry points live with the saga.
+//! B6b) unchanged, so the saga's entry points live with the saga; the error
+//! went down to the port, and the rollback's move came out of its handler, in
+//! C10a.
 
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::apps;
 use entity::prelude::{AppBuilds, Apps};
-use oxy_custom_apps::promotion::AuditedBy;
+use oxy_custom_apps::promotion::{AuditedBy, OverrideRequest};
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::app_lifecycle::{AppOpError, ConsoleMoved, PromoteRefusal};
 use oxy_surface_core::audit::{self, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::ActiveModelTrait;
@@ -25,96 +29,12 @@ use sea_orm::QueryOrder;
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
 
-use crate::custom_apps_agent_built::{self as agent_built, AgentBuilt, PromoteRefusal};
+use crate::custom_apps_agent_built as agent_built;
 use crate::custom_apps_environments::{self, EnvAction};
 use crate::custom_apps_promote::audit::published_entry;
 use crate::custom_apps_promote::{
     self as promote, BuildRef, MoveAudit, MoveChecks, MoveRow, ProductionMove, PromoteError,
 };
-
-/// Shared failure type for the single-app and batch mutation paths. `status`
-/// drives the one-shot routes' HTTP code; `message` names the failure in a
-/// batch result row.
-pub struct AppOpError {
-    pub status: StatusCode,
-    pub(crate) message: String,
-    /// Set for a promote of a build a sandbox agent token published
-    /// (`custom_apps_agent_built`), whose body is its own.
-    pub(super) agent_built: Option<Box<AgentBuilt>>,
-    /// The code of a refusal a client branches on that the production move
-    /// added (`custom_apps_promote`): `staging_never_served`,
-    /// `migration_failed`. `None` for every failure that was always a bare
-    /// status.
-    pub(crate) code: Option<&'static str>,
-}
-
-impl AppOpError {
-    pub(crate) fn of(status: StatusCode, message: impl Into<String>) -> Self {
-        Self {
-            status,
-            message: message.into(),
-            agent_built: None,
-            code: None,
-        }
-    }
-
-    fn coded(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self {
-            code: Some(code),
-            ..Self::of(status, message)
-        }
-    }
-
-    pub(crate) fn not_found() -> Self {
-        Self::of(StatusCode::NOT_FOUND, "App not found.")
-    }
-
-    pub(crate) fn internal() -> Self {
-        Self::of(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error.")
-    }
-
-    /// A build can't be promoted because its recorded validation status is not
-    /// `passed` (the validator-can't-be-bypassed gate).
-    fn validation_failed(detail: impl Into<String>) -> Self {
-        Self::of(StatusCode::UNPROCESSABLE_ENTITY, detail)
-    }
-
-    /// A build can't be promoted because a sandbox agent token published it
-    /// and nobody has approved it: `409 draft_published_by_agent`.
-    fn agent_built(built: AgentBuilt) -> Self {
-        Self {
-            status: StatusCode::CONFLICT,
-            message: built.message(),
-            agent_built: Some(Box::new(built)),
-            code: None,
-        }
-    }
-
-    /// The code of a refusal that has one; `None` for every failure that was
-    /// always a status and a sentence.
-    pub(crate) fn code(&self) -> Option<&'static str> {
-        match &self.agent_built {
-            Some(_) => Some(agent_built::PROMOTE_REFUSED),
-            None => self.code,
-        }
-    }
-}
-
-/// What a one-shot promote route answers: the bare status it always did — or,
-/// for a coded refusal, its JSON body.
-impl From<AppOpError> for PromoteRefusal {
-    fn from(failure: AppOpError) -> Self {
-        match (failure.agent_built, failure.code) {
-            (Some(built), _) => Self::AgentBuilt(built),
-            (None, Some(code)) => Self::Coded {
-                status: failure.status,
-                code,
-                message: failure.message,
-            },
-            (None, None) => Self::Status(failure.status),
-        }
-    }
-}
 
 /// A refused production move, as the console's promote paths have always
 /// answered what they share with it — a failed validation a bare `422`, a
@@ -125,7 +45,7 @@ impl From<PromoteError> for AppOpError {
     fn from(refused: PromoteError) -> Self {
         let validation = |b: &promote::Blocker| b.code == promote::error::VALIDATION_NOT_PASSED;
         match refused {
-            PromoteError::AgentBuilt(built) => Self::agent_built(*built),
+            PromoteError::AgentBuilt(built) => agent_built::refused(*built),
             PromoteError::Blocked(blockers) if blockers.iter().any(validation) => {
                 let detail = blockers
                     .iter()
@@ -347,6 +267,73 @@ pub(crate) async fn promote_latest_one(
             AppOpError::from(e)
         })?;
     Ok(moved.app)
+}
+
+/// The console's rollback of `row`'s production to `build`, one of its
+/// builds, as `admin::apps::handlers::promote::rollback_app` made it before
+/// C10a: a build production never served is held by the promote checks like a
+/// promote, and the request may carry the override (a publish token never
+/// reaches this route); then the one production-pointer function. Writes no
+/// audit row: the handler records it ([`record_rollback`]) after its own reads.
+pub async fn rollback_one(
+    (db, publisher): (&DatabaseConnection, &Publisher),
+    actor: &RequestActor,
+    (row, build): (&apps::Model, &entity::app_builds::Model),
+    override_reason: Option<&str>,
+) -> Result<ConsoleMoved, PromoteRefusal> {
+    let id = row.id;
+    let override_checks = override_reason.map(|reason| OverrideRequest {
+        reason: reason.to_string(),
+    });
+    let checks = MoveChecks {
+        override_checks: override_checks.as_ref(),
+        publish_token: false,
+    };
+    let checks = checks
+        .ask(db, actor, row)
+        .await
+        .map_err(|e| PromoteRefusal::from(AppOpError::from(e)))?;
+    let mv = ProductionMove {
+        app_id: id,
+        build: build.id.into(),
+        action: EnvAction::Rollback,
+        actor: Some(actor.user.id),
+        actor_via: promote::second_person::via_of(&actor.user),
+        expect_current: None,
+        refuse_same: false,
+        break_listeners: false,
+        checks,
+    };
+    let moved = promote::move_production(db, publisher, &mv)
+        .await
+        .map_err(|e| {
+            tracing::warn!("rollback_app {id} refused: {e}");
+            PromoteRefusal::from(AppOpError::from(e))
+        })?;
+    Ok(ConsoleMoved {
+        app: moved.app,
+        warnings: moved.warnings,
+    })
+}
+
+/// The `app.rolled_back` row of a [`rollback_one`] that moved production to
+/// `builds.0` from `builds.1`, through `act::record_move`.
+pub async fn record_rollback(
+    db: &DatabaseConnection,
+    actor: &RequestActor,
+    rolled_back: &ConsoleMoved,
+    builds: (Uuid, Option<Uuid>),
+) {
+    promote::act::record_move(
+        db,
+        actor,
+        promote::blockers::Act::Rollback,
+        (&rolled_back.app, &AppEnvironment::Production),
+        None,
+        builds,
+        &rolled_back.warnings,
+    )
+    .await;
 }
 
 #[cfg(test)]

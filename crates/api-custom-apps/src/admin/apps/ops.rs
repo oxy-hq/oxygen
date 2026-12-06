@@ -1,8 +1,8 @@
 //! Internal helpers for the customer-apps admin endpoints. Pure logic behind
 //! the HTTP handlers in `handlers.rs`; the serde DTOs they operate on live in
-//! `dto.rs`. The error the single-app moves share ([`AppOpError`]) and the
-//! moves themselves (`publish_one`, `unpublish_one`, `promote_latest_one`)
-//! are the publish group's (`custom_apps_console_moves`).
+//! `dto.rs`. The error the single-app moves share ([`AppOpError`]) is the
+//! console port's (`oxy_surface_core::app_lifecycle`), and the moves
+//! themselves are reached through it (custom-apps split C10a).
 
 use axum::Json;
 use axum::http::StatusCode;
@@ -19,9 +19,9 @@ use sea_orm::QuerySelect;
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
 
-use crate::custom_apps_console_moves::AppOpError;
 use crate::custom_apps_usage_purge as usage_purge;
 use oxy_custom_apps::app_names::RESERVED_APP_SLUGS;
+use oxy_surface_core::app_lifecycle::AppOpError;
 use oxy_surface_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
 use super::dto::{ApiErr, AppResponse, ErrorBody};

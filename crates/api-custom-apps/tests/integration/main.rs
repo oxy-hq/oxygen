@@ -342,6 +342,13 @@ pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {
     oxy_server::custom_apps_publisher()
 }
 
+/// The demo seed's moves through the publish saga that `oxy-server`'s seam
+/// builds (`SeedMoves`, custom-apps split C10a), for the demo-fixture tests
+/// that seed directly.
+pub(crate) fn seed_moves() -> std::sync::Arc<dyn oxy_api_custom_apps::seed::SeedMoves> {
+    oxy_server::custom_apps_seed_moves()
+}
+
 /// The serve route's required state and the data-plane query executor the
 /// tests mount. In `custom_app_functions_fixture`, which has no tests of its
 /// own, so `oxy-server`'s group can include it (depth E6, 5/5).

@@ -1,5 +1,5 @@
 //! Publish, promote and rollback, their audit and refusals, build history,
-//! scaffolds and templates, and an app's secrets.
+//! and an app's secrets.
 //!
 //! A group of `oxy-api-custom-apps` modules, kept together because they are cut
 //! out as one crate later (domain phase CA3). Each module is re-exported at the
@@ -8,7 +8,6 @@
 /// The staff console's publish and unpublish, as the port the partner console
 /// calls (moved from the serve group, custom-apps split B6b).
 pub mod app_lifecycle;
-pub mod custom_app_template;
 /// What a build a sandbox agent token published may not do: the mark, and the
 /// promote refusal (out of the `agent` group with domain CA3, 2026-12-02).
 pub mod custom_apps_agent_built;
@@ -31,8 +30,11 @@ pub mod custom_apps_publish_form;
 pub mod custom_apps_publish_oidc;
 pub mod custom_apps_publish_refusal;
 pub mod custom_apps_sandbox_publish;
-pub mod custom_apps_scaffold;
 pub mod custom_apps_secrets;
+/// The dev seed's moves through the saga: the example app made live, and the
+/// demo fixture's releases published and promoted (moved from the admin
+/// group's seed, custom-apps split C10a).
+pub mod custom_apps_seed_moves;
 
 /// What a move queues a build's checks through (domain CA3): the org's flags
 /// and the durable run queue. Publish and promote have no surface state to

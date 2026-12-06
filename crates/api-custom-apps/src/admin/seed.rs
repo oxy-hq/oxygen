@@ -9,10 +9,12 @@
 use std::sync::Arc;
 
 use airhouse::LOCAL_ORG_ID;
+use async_trait::async_trait;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
+use oxy_surface_core::audit::RequestActor;
 use oxy_surface_core::seams::{DemoSeedFacts, ExampleAppsSeam};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -33,7 +35,7 @@ use crate::seed_storage::{clear_storage_usage, seed_storage_usage};
 /// `facts` is what the seed knows: Acme's seeded workspace, and whether the
 /// database is one a seed may touch.
 pub async fn deploy_example_apps(
-    (conn, publisher): (&DatabaseConnection, &Publisher),
+    (conn, moves): (&DatabaseConnection, &dyn SeedMoves),
     workspace_id: Uuid,
     path: &str,
     acme_restricted_team: Option<Uuid>,
@@ -61,7 +63,7 @@ pub async fn deploy_example_apps(
         Err(e) => println!("{} could not resolve Acme's workspace: {e}", "⚠️".warning()),
     }
 
-    if let Err(e) = seed_example_apps((conn, publisher), path, &targets).await {
+    if let Err(e) = seed_example_apps((conn, moves), path, &targets).await {
         println!(
             "{} example app not deployed: {e}\n  \
              Everything else seeded. Re-run `oxy dev seed` once the cause is fixed.",
@@ -91,6 +93,57 @@ pub trait SeedPublisher {
     /// (`QueuedFunctionRuns`), which the demo fixture's real runs queue
     /// through as the console's Run now does.
     fn function_runs() -> Arc<dyn FunctionRuns>;
+
+    /// The seed's moves through the publish saga ([`SeedMoves`]).
+    fn moves() -> Arc<dyn SeedMoves>;
+}
+
+/// The seed's moves through the publish saga (custom-apps split C10a): the
+/// example app made live, and the demo fixture's releases published and
+/// promoted. The saga's functions are another group's (and, after the split,
+/// a crate only `oxy-server` may depend on), so the seed asks through this
+/// port. `oxy-server` implements it over the publish group's
+/// `custom_apps_seed_moves`, whose bodies are the seed's own, moved; one
+/// implemented in publish would make the saga name this group.
+#[async_trait]
+pub trait SeedMoves: Send + Sync {
+    /// Make the example app's build `build_pk` live: the event gate, staging's
+    /// `publish` event and production's move, in one transaction.
+    async fn point_live(
+        &self,
+        conn: &DatabaseConnection,
+        app_id: Uuid,
+        build_pk: Uuid,
+    ) -> Result<(), OxyError>;
+
+    /// Publish one fixture release to staging as `actor`, with the publish
+    /// audit row the HTTP handler writes. A refusal is its sentence.
+    async fn publish_release(
+        &self,
+        db: &DatabaseConnection,
+        actor: &RequestActor,
+        release: FixtureRelease<'_>,
+    ) -> Result<(), String>;
+
+    /// Promote one fixture release to production as `actor`. `release` is
+    /// `(build_id, expect_current)`: the build, and what production serves
+    /// until then. A refusal is its sentence.
+    async fn promote_release(
+        &self,
+        db: &DatabaseConnection,
+        actor: &RequestActor,
+        app_id: Uuid,
+        release: (&str, Option<Uuid>),
+    ) -> Result<(), String>;
+}
+
+/// One demo fixture release, as [`SeedMoves::publish_release`] publishes it.
+pub struct FixtureRelease<'a> {
+    pub org_id: Uuid,
+    pub workspace_id: Uuid,
+    pub app_slug: &'a str,
+    pub build_id: &'a str,
+    pub tarball: Vec<u8>,
 }
 
 /// The seam `oxy dev seed` and the integration-test fixture pass to the seed,
@@ -99,16 +152,17 @@ pub fn example_apps<P: SeedPublisher>() -> ExampleAppsSeam {
     ExampleAppsSeam {
         deploy: |conn, workspace_id, path, team, facts| {
             Box::pin(async move {
-                let publisher = P::publisher();
-                deploy_example_apps((conn, &publisher), workspace_id, path, team, facts).await
+                let moves = P::moves();
+                deploy_example_apps((conn, moves.as_ref()), workspace_id, path, team, facts).await
             })
         },
         fixtures: |conn, workspace_id, compiled, facts| {
             Box::pin(async move {
                 let publisher = P::publisher();
                 let runs = P::function_runs();
+                let moves = P::moves();
                 seed_fixture::seed_demo_fixture(
-                    (conn, &publisher, runs.as_ref()),
+                    (conn, &publisher, runs.as_ref(), moves.as_ref()),
                     workspace_id,
                     compiled,
                     facts,

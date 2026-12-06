@@ -59,7 +59,7 @@ crates/api-custom-apps/src/functions/custom_apps_functions/  @luong-komorebi @ho
 crates/custom-apps-runtime/                        @luong-komorebi @hotay
 crates/custom-apps-runtime/src/function_runs.rs    @luong-komorebi @NTtanh
 crates/custom-apps-runtime/src/function_trigger.rs @luong-komorebi @NTtanh
-crates/api-custom-apps/src/publish/custom_app_template/    @luong-komorebi @NTtanh
+crates/api-custom-apps/src/admin/custom_app_template/      @luong-komorebi @NTtanh
 sdk/create-oxy-app/                                @luong-komorebi @NTtanh
 internal-docs/customer-apps*.md                    @luong-komorebi @NTtanh
 # `custom-app*` and `customer-apps*` are both in use as doc prefixes; the

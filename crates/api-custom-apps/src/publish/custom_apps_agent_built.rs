@@ -1,6 +1,8 @@
 //! The axum-facing half of the sandbox-agent-built rules: [`AgentBuilt`], the
-//! `409 draft_published_by_agent` body a promote or rollback refuses with, and
-//! [`PromoteRefusal`], what the promote routes answer with.
+//! `409 draft_published_by_agent` body a promote or rollback refuses with.
+//! What the promote routes answer with, [`PromoteRefusal`], is the console
+//! port's (`oxy_surface_core::app_lifecycle`) since custom-apps split C10a, so
+//! the staff console renders it without naming the saga; the body stays here.
 //!
 //! The mark itself (which builds a sandbox agent token published, its cache,
 //! and production's fallback rule) lives in `oxy_custom_apps::agent_built`,
@@ -10,6 +12,7 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::{api_tokens, app_builds, app_environment_events, users};
+use oxy_surface_core::app_lifecycle::{AppOpError, PromoteRefusal};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder};
 use uuid::Uuid;
 
@@ -60,7 +63,13 @@ impl AgentBuilt {
 
     /// `409`, as JSON a client can branch on.
     pub fn into_response(self) -> Response {
-        let body = serde_json::json!({
+        (StatusCode::CONFLICT, Json(self.body())).into_response()
+    }
+
+    /// The refusal's JSON body, defined once: the response above, and the
+    /// console's refusal parts ([`refused`]) carry the same.
+    fn body(&self) -> serde_json::Value {
+        serde_json::json!({
             "code": PROMOTE_REFUSED,
             "error": PROMOTE_REFUSED,
             "message": self.message(),
@@ -69,53 +78,27 @@ impl AgentBuilt {
             "token_id": self.token_id,
             "token_name": self.token_name,
             "minter": self.minter,
-        });
-        (StatusCode::CONFLICT, Json(body)).into_response()
+        })
     }
 }
 
-/// What a promote or a rollback route refuses with: the bare status it has
-/// always answered, or — for a build a sandbox agent token published — the
-/// coded `409`, or a refusal the one production move added
-/// (`custom_apps_promote`: `staging_never_served`, `migration_failed`) as
-/// `{"code","error","message"}`. One type, so a route gains a coded answer
-/// without its other answers changing by a byte.
-#[derive(Debug)]
-pub enum PromoteRefusal {
-    Status(StatusCode),
-    AgentBuilt(Box<AgentBuilt>),
-    Coded {
-        status: StatusCode,
-        code: &'static str,
-        message: String,
-    },
-}
-
-impl From<StatusCode> for PromoteRefusal {
-    fn from(status: StatusCode) -> Self {
-        Self::Status(status)
+/// A build a sandbox agent token published that nobody approved, as the
+/// console's refusal parts: `409 draft_published_by_agent`, its sentence, and
+/// its body.
+pub(crate) fn refused(built: AgentBuilt) -> AppOpError {
+    AppOpError {
+        status: StatusCode::CONFLICT,
+        message: built.message(),
+        code: Some(PROMOTE_REFUSED),
+        body: Some(Box::new(built.body())),
     }
 }
 
 impl From<AgentBuilt> for PromoteRefusal {
     fn from(built: AgentBuilt) -> Self {
-        Self::AgentBuilt(Box::new(built))
-    }
-}
-
-impl IntoResponse for PromoteRefusal {
-    fn into_response(self) -> Response {
-        match self {
-            Self::Status(status) => status.into_response(),
-            Self::AgentBuilt(built) => built.into_response(),
-            Self::Coded {
-                status,
-                code,
-                message,
-            } => {
-                let body = serde_json::json!({ "code": code, "error": code, "message": message });
-                (status, Json(body)).into_response()
-            }
+        Self::Body {
+            status: StatusCode::CONFLICT,
+            body: Box::new(built.body()),
         }
     }
 }

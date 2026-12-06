@@ -100,6 +100,9 @@ pub async fn scaffold_pr(
     org: &organizations::Model,
     template_id: &str,
 ) -> Result<String, ScaffoldError> {
+    // bca: suppress(abc) -- moved unchanged from `publish/` (custom-apps split
+    // C10a); its baseline entry (abc 45.2) is keyed on the old path, and
+    // re-keying it would re-judge the whole tree
     // `OXY_CUSTOMER_APPS_REPO` defaults to the canonical oxy-hq monorepo
     // so admins running against the standard infra don't have to set it.
     // Override only when forking the repo or testing against a sandbox.

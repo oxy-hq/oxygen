@@ -1,25 +1,23 @@
 //! Publish, unpublish and rollback: the moves of an app's production pointer.
+//! Each reaches the publish saga through the console port
+//! (`oxy_surface_core::app_lifecycle::AppLifecycle`, custom-apps split C10a),
+//! which fixes who records the audit row as these handlers always did: the
+//! handler, after the move.
+
+use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use entity::apps;
 use entity::prelude::{AppBuilds, Apps};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::app_lifecycle::{AppLifecycle, ConsoleChecks, PromoteRefusal};
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
 use crate::admin::apps::dto::*;
 use crate::admin::apps::ops::*;
-
-// `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
-// client's app through these.
-use crate::custom_apps_console_moves::{AppOpError, publish_one_asking, unpublish_one};
-// `pub`, beside `publish_one`: whoever calls it says who records the audit row.
-use crate::custom_apps_agent_built::PromoteRefusal;
-use crate::custom_apps_promote::MoveChecks;
-use crate::custom_apps_promote::audit::{published_entry, unpublished_entry};
-use oxy_custom_apps::promotion::AuditedBy;
 
 /// Publish: point the published channel at the current draft build (see
 /// [`publish_one`]) and stamp `published_at = now()` so the customer-facing
@@ -28,10 +26,10 @@ use oxy_custom_apps::promotion::AuditedBy;
 /// The body is optional: `{"override_checks": {"reason": "…"}}` makes the draft
 /// live past the promote checks gate (`custom_apps_promote::checks_override`).
 pub async fn publish_app(
-    // With what the move runs its steps through (domain CA3).
-    (_, axum::extract::State(publisher)): (
+    // The saga's side of the move, the console port (custom-apps split C10a).
+    (_, State(lifecycle)): (
         oxy_surface_core::agent_refusal::RefuseSandboxAgent,
-        axum::extract::State<oxy_custom_apps::publisher::Publisher>,
+        State<Arc<dyn AppLifecycle>>,
     ),
     user: oxy_surface_core::audit::RequestActor,
     marker: Option<axum::Extension<oxy_authn::types::AppPublishTokenAuth>>,
@@ -47,14 +45,13 @@ pub async fn publish_app(
         tracing::error!("publish_app DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let checks = MoveChecks {
-        override_checks: asked.override_checks.as_ref(),
+    let checks = ConsoleChecks {
+        override_reason: asked.override_checks.as_ref().map(|o| o.reason.as_str()),
         publish_token: marker.is_some(),
     };
     // A bare status, as always — but for a draft a sandbox agent token
     // published, which is `409 draft_published_by_agent` with who and what to do.
-    let updated =
-        publish_one_asking((&db, &publisher), id, &user, AuditedBy::Caller, checks).await?;
+    let updated = lifecycle.make_live(&db, id, &user, checks).await?;
     crate::custom_apps_auth::invalidate_access_cache();
     let org = load_org(&db, updated.org_id).await?;
 
@@ -62,7 +59,8 @@ pub async fn publish_app(
     // the trail recorded the delegated tier and was blind to the privileged one —
     // backwards. Publishing puts an app in front of a customer's users; who did it
     // is exactly the question an incident asks first.
-    oxy_surface_core::audit::record_best_effort(&db, published_entry(&user, &updated)).await;
+    let entry = lifecycle.published_entry(&user, &updated);
+    oxy_surface_core::audit::record_best_effort(&db, entry).await;
 
     Ok(Json(promote_response(&db, updated, &org.slug).await))
 }
@@ -99,6 +97,7 @@ async fn promote_response(
 /// next request; the bundle itself stays untouched.
 pub async fn unpublish_app(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    State(lifecycle): State<Arc<dyn AppLifecycle>>,
     user: oxy_surface_core::audit::RequestActor,
     Path(id): Path<Uuid>,
 ) -> Result<Json<AppResponse>, StatusCode> {
@@ -106,14 +105,13 @@ pub async fn unpublish_app(
         tracing::error!("unpublish_app DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let updated = unpublish_one(&db, id, &user, AuditedBy::Caller)
-        .await
-        .map_err(|e| e.status)?;
+    let updated = lifecycle.unpublish(&db, id, &user).await?;
     crate::custom_apps_auth::invalidate_access_cache();
     let org = load_org(&db, updated.org_id).await.map_err(|e| e.status)?;
 
     // Taking a customer's app DOWN is at least as auditable as putting it up.
-    oxy_surface_core::audit::record_best_effort(&db, unpublished_entry(&user, &updated)).await;
+    let entry = lifecycle.unpublished_entry(&user, &updated);
+    oxy_surface_core::audit::record_best_effort(&db, entry).await;
 
     Ok(Json(AppResponse::from_model_with_org(updated, &org.slug)))
 }
@@ -133,8 +131,12 @@ pub async fn unpublish_app(
 /// `404 build_not_found`. One `app.rolled_back` audit row.
 pub async fn rollback_app(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
-    // What the move runs its steps through (domain CA3).
-    axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
+    // The saga's side of the move, the console port (custom-apps split C10a),
+    // and what reconciles production's listeners after it (domain CA3).
+    (State(lifecycle), State(publisher)): (
+        State<Arc<dyn AppLifecycle>>,
+        State<oxy_custom_apps::publisher::Publisher>,
+    ),
     actor: oxy_surface_core::audit::RequestActor,
     Path(id): Path<Uuid>,
     Json(req): Json<RollbackRequest>,
@@ -170,32 +172,11 @@ pub async fn rollback_app(
         })?;
     // A build production never served is held by the promote checks like a
     // promote; the request may carry the override. A publish token never
-    // reaches this route.
-    let checks = MoveChecks {
-        override_checks: req.override_checks.as_ref(),
-        publish_token: false,
-    };
-    let checks = checks
-        .ask(&db, &actor, &row)
-        .await
-        .map_err(|e| PromoteRefusal::from(AppOpError::from(e)))?;
-    let mv = crate::custom_apps_promote::ProductionMove {
-        app_id: id,
-        build: build.id.into(),
-        action: crate::custom_apps_environments::EnvAction::Rollback,
-        actor: Some(actor.user.id),
-        actor_via: crate::custom_apps_promote::second_person::via_of(&actor.user),
-        expect_current: None,
-        refuse_same: false,
-        break_listeners: false,
-        checks,
-    };
-    let moved = crate::custom_apps_promote::move_production(&db, &publisher, &mv)
-        .await
-        .map_err(|e| {
-            tracing::warn!("rollback_app {id} refused: {e}");
-            PromoteRefusal::from(AppOpError::from(e))
-        })?;
+    // reaches this route. Then the one production-pointer function.
+    let reason = req.override_checks.as_ref().map(|o| o.reason.as_str());
+    let moved = lifecycle
+        .rollback(&db, &actor, (&row, &build), reason)
+        .await?;
     crate::custom_apps_auth::invalidate_access_cache();
     // A rollback is never refused over listeners (the move's `Rollback` gate):
     // what it breaks is logged, as the promote route's plan warns it.
@@ -211,19 +192,9 @@ pub async fn rollback_app(
         tracing::warn!("rollback_app {id}: {warning}");
     }
     let org = load_org(&db, moved.app.org_id).await?;
-    crate::custom_apps_promote::act::record_move(
-        &db,
-        &actor,
-        crate::custom_apps_promote::blockers::Act::Rollback,
-        (
-            &moved.app,
-            &oxy_surface_core::custom_app_environment::AppEnvironment::Production,
-        ),
-        None,
-        (build.id, previous),
-        &moved.warnings,
-    )
-    .await;
+    lifecycle
+        .record_rollback(&db, &actor, &moved, (build.id, previous))
+        .await;
     let mut response = promote_response(&db, moved.app, &org.slug).await;
     response.warnings = moved.warnings;
     Ok(Json(response))

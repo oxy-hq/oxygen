@@ -76,10 +76,10 @@ pub use usage::{availability, open_builds};
 
 // Every grouped module at the root, where its paths have always been.
 pub use admin::{
-    appearance, catalog_installs, custom_apps_activity, custom_apps_debug, custom_apps_gates,
-    custom_apps_shell_context, custom_apps_usage_backfill, custom_apps_usage_purge,
-    custom_domains_admin, home_widgets, logs, me_apps, seed, seed_apps, seed_fixture, seed_storage,
-    workspace_custom_apps,
+    appearance, catalog_installs, custom_app_template, custom_apps_activity, custom_apps_debug,
+    custom_apps_gates, custom_apps_scaffold, custom_apps_shell_context, custom_apps_usage_backfill,
+    custom_apps_usage_purge, custom_domains_admin, home_widgets, logs, me_apps, seed, seed_apps,
+    seed_fixture, seed_storage, workspace_custom_apps,
 };
 // The agent ask, its run stream, the automation run, the bundle's thread
 // history and the data plane's query twins are `oxy-api-custom-apps-agent`'s
@@ -107,10 +107,10 @@ pub use publish::custom_apps_agent_draft;
 pub(crate) use publish::custom_apps_agent_publish;
 pub(crate) use publish::custom_apps_publish_audit;
 pub use publish::{
-    app_lifecycle, custom_app_template, custom_apps_build_history, custom_apps_console_moves,
-    custom_apps_promote, custom_apps_publish, custom_apps_publish_form, custom_apps_publish_oidc,
-    custom_apps_publish_refusal, custom_apps_sandbox_publish, custom_apps_scaffold,
-    custom_apps_secrets,
+    app_lifecycle, custom_apps_build_history, custom_apps_console_moves, custom_apps_promote,
+    custom_apps_publish, custom_apps_publish_form, custom_apps_publish_oidc,
+    custom_apps_publish_refusal, custom_apps_sandbox_publish, custom_apps_secrets,
+    custom_apps_seed_moves,
 };
 pub use serve::{beacon, client, custom_apps_tail, custom_domains, health, html_cache, sourcemap};
 

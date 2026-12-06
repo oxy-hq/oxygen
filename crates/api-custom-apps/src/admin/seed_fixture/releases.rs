@@ -12,7 +12,6 @@
 
 use entity::{app_builds, organizations};
 use oxy_authz::AuthenticatedUser;
-use oxy_custom_apps::publisher::Publisher;
 use oxy_surface_core::audit::RequestActor;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
@@ -20,15 +19,13 @@ use uuid::Uuid;
 use super::bundle::Release;
 use super::calendar::LIVE;
 use super::{APP_SLUG, FixtureError};
-use crate::custom_apps_promote::act;
-use crate::custom_apps_promote::resolve::PromoteRequest;
-use crate::custom_apps_publish::{OrgRef, PublishInput, PublishTarget, publish_to};
-use crate::custom_apps_publish_audit;
+use crate::seed::{FixtureRelease, SeedMoves};
 
 /// Publish every release and promote the first [`LIVE`]; the `app_builds.id`
-/// of each, in release order.
+/// of each, in release order. The publishes and promotes are the saga's,
+/// reached through the seed's port (`SeedMoves`, custom-apps split C10a).
 pub async fn run(
-    (db, publisher): (&DatabaseConnection, &Publisher),
+    (db, moves): (&DatabaseConnection, &dyn SeedMoves),
     operator: &AuthenticatedUser,
     org: &organizations::Model,
     workspace_id: Uuid,
@@ -39,23 +36,18 @@ pub async fn run(
     let mut builds = Vec::with_capacity(releases.len());
     let mut production: Option<Uuid> = None;
     for release in releases {
-        let input = input(operator, org, workspace_id, release);
-        let published = publish_to(publisher, input, PublishTarget::Channels)
+        let input = input(org, workspace_id, release);
+        moves
+            .publish_release(db, &actor, input)
             .await
             .map_err(|e| FixtureError::step(format!("publish {}", release.label()), e))?;
-        custom_apps_publish_audit::published(db, &actor, None, &published).await;
         let build = build_pk(db, app_id, &release.build_id).await?;
         builds.push(build);
         if release.index > LIVE {
             continue;
         }
-        let request = PromoteRequest {
-            from: "staging".to_string(),
-            build: Some(release.build_id.clone()),
-            expect_current: Some(production),
-            ..Default::default()
-        };
-        act::promote((db, publisher), &actor, app_id, "production", &request)
+        moves
+            .promote_release(db, &actor, app_id, (&release.build_id, production))
             .await
             .map_err(|e| FixtureError::step(format!("promote {}", release.label()), e))?;
         production = Some(build);
@@ -63,32 +55,17 @@ pub async fn run(
     Ok(builds)
 }
 
-fn input(
-    operator: &AuthenticatedUser,
+fn input<'a>(
     org: &organizations::Model,
     workspace_id: Uuid,
-    release: &Release,
-) -> PublishInput {
-    PublishInput {
-        org_ref: Some(OrgRef::Id(org.id)),
-        app_slug: APP_SLUG.to_string(),
-        project_id: workspace_id,
-        branch: None,
-        build_id: release.build_id.clone(),
-        name: None,
-        promote: false,
+    release: &'a Release,
+) -> FixtureRelease<'a> {
+    FixtureRelease {
+        org_id: org.id,
+        workspace_id,
+        app_slug: APP_SLUG,
+        build_id: &release.build_id,
         tarball: release.tarball(),
-        manifest: None,
-        source_repo: None,
-        commit_sha: None,
-        published_by: Some(operator.id),
-        published_by_email: operator.email.clone(),
-        publisher: Some(oxy_access::Caller::from_user(operator)),
-        machine_app_id: None,
-        published_via: None,
-        semantic_revision_id: None,
-        confirm_schedule_removals: Vec::new(),
-        sdk_version: None,
     }
 }
 

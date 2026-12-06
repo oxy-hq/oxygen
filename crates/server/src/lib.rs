@@ -42,8 +42,10 @@ pub mod cli;
 mod commands;
 pub mod compile_dispatcher;
 mod core_routes;
+mod custom_apps_console_ports;
 mod custom_apps_publisher_adapters;
 mod custom_apps_seams;
+pub use custom_apps_console_ports::custom_apps_seed_moves;
 mod threads_seams;
 pub use custom_apps_seams::{
     custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_function_invoker,
@@ -170,7 +172,7 @@ fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> axum::Route
         // depend on another).
         .merge(
             oxy_api_tenancy::partner_console::routes()
-                .layer(axum::Extension(custom_apps_seams::app_lifecycle())),
+                .layer(axum::Extension(custom_apps_console_ports::app_lifecycle())),
         )
         .merge(oxy_api_frontline::routes(platform.clone()))
         .merge(oxy_api_identity::routes(platform.clone()))

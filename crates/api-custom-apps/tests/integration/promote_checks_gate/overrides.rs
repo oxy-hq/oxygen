@@ -134,7 +134,10 @@ async fn an_override_needs_a_caller_who_may() {
     });
     let body = Bytes::from(overriding(json!({}), REASON).to_string());
     let refused = admin::publish_app(
-        (RefuseSandboxAgent, axum::extract::State(crate::publisher())),
+        (
+            RefuseSandboxAgent,
+            axum::extract::State(crate::custom_apps_state().lifecycle),
+        ),
         agent.t.guest(),
         Some(marker),
         Path(agent.app.id),

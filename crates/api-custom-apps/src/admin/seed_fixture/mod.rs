@@ -63,12 +63,23 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::custom_apps_cache;
+use crate::seed::SeedMoves;
 
 pub use bundle::{RELEASES, Release, releases as bundle_releases};
 pub use calendar::{Calendar, LIVE, Stretch};
 pub use history::{R4_STORE_ERROR, Seeded, invocations as seeded_invocations};
 pub use runs::QUEUED_RUNS;
 pub use vitals::{MIN_SESSIONS, PageLoad, SCREENS, VITALS_KEYS, page_loads};
+
+/// What the fixture's steps run through: the database, the publisher its
+/// clear runs through, the run trigger, and the seed's moves through the
+/// publish saga (custom-apps split C10a).
+pub type Steps<'a> = (
+    &'a DatabaseConnection,
+    &'a Publisher,
+    &'a dyn FunctionRuns,
+    &'a dyn SeedMoves,
+);
 
 /// The fixture's slug.
 pub const APP_SLUG: &str = "pulse-demo";
@@ -133,11 +144,12 @@ pub struct Built {
 /// what happened. Warns instead of failing, like the seed's other extras.
 /// `facts` is what the seed knows (`ExampleAppsSeam::fixtures`).
 ///
-/// `steps` carries the publisher its publishes, promotes and clear run through
-/// (domain CA3) and the `FunctionRuns` port its real runs queue through
-/// (custom-apps split B4b), handed in by the seam.
+/// `steps` carries the publisher its clear runs through (domain CA3), the
+/// `FunctionRuns` port its real runs queue through (custom-apps split B4b) and
+/// the seed's port its publishes and promotes go through (`SeedMoves`,
+/// custom-apps split C10a), handed in by the seam.
 pub async fn seed_demo_fixture(
-    steps: (&DatabaseConnection, &Publisher, &dyn FunctionRuns),
+    steps: Steps<'_>,
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
@@ -156,7 +168,7 @@ pub async fn seed_demo_fixture(
 /// what the seed knows: whether the database is local, and who its App
 /// Operator is.
 pub async fn seed(
-    steps: (&DatabaseConnection, &Publisher, &dyn FunctionRuns),
+    steps: Steps<'_>,
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
@@ -168,7 +180,7 @@ pub async fn seed(
 /// `now` ([`Calendar::at`]), so two seeds given the same `now` write the same
 /// fixture, row for row, whichever minute each actually runs in.
 pub async fn seed_at(
-    (conn, publisher, runs): (&DatabaseConnection, &Publisher, &dyn FunctionRuns),
+    (conn, publisher, runs, moves): Steps<'_>,
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
@@ -207,7 +219,7 @@ pub async fn seed_at(
     };
     let fixture = Fixture {
         conn,
-        publisher,
+        moves,
         runs,
         org: &org,
         workspace_id,
@@ -285,7 +297,7 @@ async fn state(
 
 struct Fixture<'a> {
     conn: &'a DatabaseConnection,
-    publisher: &'a Publisher,
+    moves: &'a dyn SeedMoves,
     runs: &'a dyn FunctionRuns,
     org: &'a organizations::Model,
     workspace_id: Uuid,
@@ -303,7 +315,7 @@ impl Fixture<'_> {
         let cal = Calendar::at(now);
         self.insert_app_row().await?;
         let builds = releases::run(
-            (self.conn, self.publisher),
+            (self.conn, self.moves),
             self.operator,
             self.org,
             self.workspace_id,

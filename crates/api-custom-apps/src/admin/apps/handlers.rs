@@ -30,10 +30,9 @@ pub use update::update_app;
 
 pub(super) use run::{machine_may_run, token_names_app};
 
-// The moves these handlers make (`publish_one`, `unpublish_one`,
-// `promote_latest_one`), the error they share and `PromoteRefusal` are the
-// publish group's (`custom_apps_console_moves`, `custom_apps_agent_built`); the
-// vocabulary `AuditedBy` is `oxy_custom_apps::promotion`'s (custom-apps split B6b).
+// The moves these handlers make reach the publish saga through the console
+// port, `oxy_surface_core::app_lifecycle::AppLifecycle`, whose `AppOpError` and
+// `PromoteRefusal` they answer with (custom-apps split C10a).
 
 #[cfg(test)]
 #[path = "handlers_tests.rs"]

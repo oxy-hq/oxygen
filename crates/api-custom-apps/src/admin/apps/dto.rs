@@ -556,7 +556,7 @@ impl BatchItemResult {
 
     /// [`Self::failed`] for an app operation's failure: its sentence, and its
     /// code when it has one.
-    pub(super) fn refused(id: Uuid, failure: crate::custom_apps_console_moves::AppOpError) -> Self {
+    pub(super) fn refused(id: Uuid, failure: oxy_surface_core::app_lifecycle::AppOpError) -> Self {
         Self {
             code: failure.code(),
             ..Self::failed(id, failure.message)

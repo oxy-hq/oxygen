@@ -6,6 +6,7 @@
 use axum::response::IntoResponse;
 
 use super::*;
+use crate::custom_apps_agent_built::AgentBuilt;
 
 async fn answered(failure: AppOpError) -> (StatusCode, Vec<u8>) {
     let response = PromoteRefusal::from(failure).into_response();
@@ -18,7 +19,7 @@ async fn answered(failure: AppOpError) -> (StatusCode, Vec<u8>) {
 
 #[tokio::test]
 async fn a_promote_refused_for_a_tokens_build_keeps_its_body() {
-    let refused = AppOpError::agent_built(AgentBuilt {
+    let refused = agent_built::refused(AgentBuilt {
         build_id: "agent-draft-1".into(),
         environment: Some("staging".into()),
         token_id: Uuid::from_u128(0x70),
