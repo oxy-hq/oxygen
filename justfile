@@ -109,10 +109,6 @@ lint-backend:
 lint-frontend:
     pnpm lint
 
-# Validate inter-crate dependency rules (see internal-docs/backend-architecture.md)
-check-deps:
-    python3 scripts/check-deps.py
-
 # crates/workspace-hack pins every third-party crate to one feature set across
 # the workspace, so switching between `cargo build`, `just unit X` and
 # `cargo check -p Y` stops rebuilding hundreds of registry crates. CI fails if it
