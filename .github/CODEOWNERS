@@ -501,7 +501,7 @@ internal-docs/ide-git.md                           @NTtanh @nresh
 # Client shell (deploy/stale-chunk recovery, shell context, .agents config)
 # shell_context moved into oxy-api-custom-apps 2026-10-21 (#3717); this override
 # sits below the crates/api-custom-apps/ rule, so it wins.
-crates/api-custom-apps/src/serve/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
+crates/api-custom-apps/src/admin/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
 web-app/.agents/                                   @NTtanh @luong-komorebi
 
 # Native mobile apps (new 2026-10) — iOS + Android on the Oxygen design system:

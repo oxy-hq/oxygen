@@ -31,7 +31,7 @@ use oxy_api_custom_apps::custom_apps_agent_refusal::REFUSED_WRITES;
 use oxy_api_custom_apps::custom_apps_env_schedules::handlers as env_schedules;
 use oxy_api_custom_apps::custom_apps_promote::handlers as promote;
 use oxy_api_custom_apps::custom_apps_publish_oidc::{delete_publisher, register_publisher};
-use oxy_api_custom_apps::custom_domains::admin as domains;
+use oxy_api_custom_apps::custom_domains_admin as domains;
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;

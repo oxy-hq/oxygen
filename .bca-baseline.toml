@@ -3133,7 +3133,7 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/custom_apps_activity.rs"
+path = "crates/api-custom-apps/src/admin/custom_apps_activity.rs"
 qualified = "post_event"
 metric = "cyclomatic"
 value = 18.0
@@ -3777,7 +3777,7 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/home_widgets/mod.rs"
+path = "crates/api-custom-apps/src/admin/home_widgets/mod.rs"
 qualified = "press"
 metric = "nargs"
 value = 6.0

@@ -229,8 +229,8 @@ allowed = [
   "oxy-api-custom-apps::publish::custom_apps_promote::schedules <- oxy_custom_apps::promotion::ScheduleChanges",
   "oxy-api-custom-apps::publish::custom_apps_promote::unattended_audit <- oxy_custom_apps::promotion::Unattended",
   "oxy-api-custom-apps::publish::custom_apps_publish <- oxy_custom_apps::catalog::CATALOG_INSTALL_CODE",
-  "oxy-api-custom-apps::serve::custom_apps_gates <- oxy_custom_apps::gate::CustomAppContext",
-  "oxy-api-custom-apps::serve::custom_apps_gates <- oxy_custom_apps::gate::frontline_worker_with_app_grant",
+  "oxy-api-custom-apps::admin::custom_apps_gates <- oxy_custom_apps::gate::CustomAppContext",
+  "oxy-api-custom-apps::admin::custom_apps_gates <- oxy_custom_apps::gate::frontline_worker_with_app_grant",
   "oxy-api-custom-apps::usage::telemetry <- oxy_custom_apps::call_trace::InvocationMeters",
   # oxy-api-custom-apps -> oxy-notifications (1): the surface over a lower crate: old
   # paths kept when the code moved down to oxy-notifications. Remove: callers import

@@ -69,27 +69,18 @@ mod sources;
 
 // The rest of the `serve` group (domain phase CA3), re-exported at the crate root.
 pub mod app_lifecycle;
-/// A person's light/dark mode, which Oxygen and every app follow.
-pub mod appearance;
 pub mod beacon;
 pub mod bundle_cache;
 pub mod client;
-pub mod custom_apps_activity;
-pub mod custom_apps_debug;
-pub mod custom_apps_gates;
-pub mod custom_apps_shell_context;
 pub mod custom_apps_tail;
 pub mod custom_domains;
 pub mod function_relay;
 pub mod function_request;
 pub mod health;
-pub mod home_widgets;
 pub mod html_cache;
 pub(crate) mod invocation_placement;
 pub mod logs;
-pub mod me_apps;
 pub mod sourcemap;
-pub mod workspace_custom_apps;
 
 use headers::*;
 use resolve::{AppRequest, Refusal, resolve_page_request};

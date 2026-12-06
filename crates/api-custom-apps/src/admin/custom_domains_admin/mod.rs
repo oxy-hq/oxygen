@@ -3,6 +3,8 @@
 //! guard stack and the app's org scope have run before any handler here.
 //! Transport only — the rules are `oxy_custom_apps::custom_domains`.
 
+pub mod sessions;
+
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -154,7 +156,10 @@ pub async fn add_domain(
 ) -> Result<(StatusCode, Json<DomainView>), DomainHttpError> {
     let db = app_db(app_id).await?;
     let row = custom_domains::claim(
-        (&db, &super::routes::HostDispatchDomainRoutes),
+        (
+            &db,
+            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
+        ),
         app_id,
         &body.domain,
         actor.id,
@@ -172,7 +177,10 @@ pub async fn verify_domain(
     let db = app_db(app_id).await?;
     let resolver = DohResolver::from_env();
     let row = custom_domains::verify(
-        (&db, &super::routes::HostDispatchDomainRoutes),
+        (
+            &db,
+            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
+        ),
         &resolver,
         app_id,
         domain_id,
@@ -194,8 +202,8 @@ pub async fn remove_domain(
     let row = custom_domains::remove(
         (
             &db,
-            &super::sessions::OxyAuthDomainSessions,
-            &super::routes::HostDispatchDomainRoutes,
+            &sessions::OxyAuthDomainSessions,
+            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
         ),
         app_id,
         domain_id,

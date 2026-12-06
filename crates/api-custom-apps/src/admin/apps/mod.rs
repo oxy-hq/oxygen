@@ -264,16 +264,16 @@ fn core_routes() -> Router<CustomAppsState> {
         // per verify — FleetOk with the nest.
         .route(
             "/{id}/domains",
-            get(crate::custom_domains::admin::list_domains)
-                .post(crate::custom_domains::admin::add_domain),
+            get(crate::custom_domains_admin::list_domains)
+                .post(crate::custom_domains_admin::add_domain),
         )
         .route(
             "/{id}/domains/{domain_id}",
-            axum::routing::delete(crate::custom_domains::admin::remove_domain),
+            axum::routing::delete(crate::custom_domains_admin::remove_domain),
         )
         .route(
             "/{id}/domains/{domain_id}/verify",
-            post(crate::custom_domains::admin::verify_domain),
+            post(crate::custom_domains_admin::verify_domain),
         )
         .route("/{id}/members", get(access::list_app_org_members))
         // "Test notifications": the kinds the live build declares, and one sent

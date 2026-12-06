@@ -224,7 +224,7 @@ async fn save_update(
     // so end those sessions and let the next visit open one on the new one.
     // In the move's transaction: a failed revoke fails the move, which can be
     // retried, rather than leaving twelve-hour sessions that reach nothing.
-    let sessions = &crate::serve::custom_domains::sessions::OxyAuthDomainSessions;
+    let sessions = &crate::custom_domains_admin::sessions::OxyAuthDomainSessions;
     let routes = &crate::serve::custom_domains::routes::HostDispatchDomainRoutes;
     let revoked = if moves_workspace {
         revoke_for_app(
@@ -255,7 +255,7 @@ async fn save_update(
 /// minted while the move was in flight committed a token the sweep in the
 /// transaction could not see. Best effort — the move itself has landed.
 async fn sweep_after_move(db: &sea_orm::DatabaseConnection, id: Uuid, actor_id: Uuid) {
-    let sessions = &crate::serve::custom_domains::sessions::OxyAuthDomainSessions;
+    let sessions = &crate::custom_domains_admin::sessions::OxyAuthDomainSessions;
     let routes = &crate::serve::custom_domains::routes::HostDispatchDomainRoutes;
     match revoke_for_app(db, sessions, id, (Some(actor_id), revoke_reason::APP_MOVED)).await {
         Ok(late) => late.forget(sessions, routes),

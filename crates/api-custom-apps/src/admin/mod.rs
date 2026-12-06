@@ -20,3 +20,19 @@ pub mod seed;
 pub mod seed_apps;
 pub mod seed_fixture;
 pub mod seed_storage;
+
+// The launcher reads and the console's custom-domain routes (domain CA8,
+// 2026-12-06), from `serve`: the workspace launcher, the home widgets, the
+// shell context, the person's appearance, the activity and debug reads and
+// the data-plane gate chain they share.
+/// A person's light/dark mode, which Oxygen and every app follow.
+pub mod appearance;
+pub mod custom_apps_activity;
+pub mod custom_apps_debug;
+pub mod custom_apps_gates;
+pub mod custom_apps_shell_context;
+/// The console's custom-domain routes and the session port implementation they use.
+pub mod custom_domains_admin;
+pub mod home_widgets;
+pub mod me_apps;
+pub mod workspace_custom_apps;

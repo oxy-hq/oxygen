@@ -46,6 +46,7 @@ AREAS = [
     # must win over the crate-wide "serve" prefix below; old paths keep the history.
     ("crates/api-custom-apps/src/functions/custom_apps_functions",  "Custom Apps — functions"),
     ("crates/api-custom-apps/src/publish/custom_app_template",    "Custom Apps — template"),
+    ("crates/api-custom-apps/src/admin/custom_apps_shell_context.rs", "Client shell context"),
     ("crates/api-custom-apps/src/serve/custom_apps_shell_context.rs", "Client shell context"),
     # The same three before the CA0 module grouping (2026-12-01); kept for history.
     ("crates/api-custom-apps/src/custom_apps_functions",  "Custom Apps — functions"),

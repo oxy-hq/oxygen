@@ -10,8 +10,8 @@
 use async_trait::async_trait;
 use entity::prelude::{ApiTokenGrants, ApiTokens};
 use entity::{api_token_grants, api_tokens};
+use oxy_api_custom_apps::custom_domains_admin::sessions::OxyAuthDomainSessions;
 use oxy_api_custom_apps::serve::custom_domains::routes::HostDispatchDomainRoutes;
-use oxy_api_custom_apps::serve::custom_domains::sessions::OxyAuthDomainSessions;
 use oxy_authn::token::custom_domain_session::{self as auth_session, DomainTarget, RedeemError};
 use oxy_custom_apps::custom_domains::dns::{LookupError, TxtResolver};
 use oxy_custom_apps::custom_domains::session;
