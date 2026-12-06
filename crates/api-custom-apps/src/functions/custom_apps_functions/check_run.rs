@@ -209,7 +209,7 @@ pub(crate) struct QueuedBy<'a> {
 }
 
 /// Queue a one-off run of `function_name` of app `app_id`, as `asked`.
-/// See `custom_apps_functions::trigger_function_job_in`, the entry point.
+/// See [`QueuedFunctionRuns`], the entry point.
 ///
 /// Production queues the task it always queued, naming no environment. Any
 /// other environment's task names it, so the worker resolves that
@@ -261,6 +261,13 @@ pub(crate) async fn trigger(
 /// one adapter (custom-apps split B4): [`trigger`], for the callers outside
 /// the function runtime that queue a run (a webhook delivery, the console's
 /// Run now). Wired by `oxy-server` into the surface's state.
+///
+/// **Any function in the build can be queued this way, a route-only one
+/// included.** It runs on the background/system path a scheduled fire uses:
+/// the org-owner identity and whatever `input` the caller gave as the request
+/// body, empty when none. A function written to require a request body or
+/// caller will see an empty body, so author functions meant to run as jobs to
+/// read from `ctx`/secrets instead.
 pub struct QueuedFunctionRuns;
 
 #[async_trait::async_trait]

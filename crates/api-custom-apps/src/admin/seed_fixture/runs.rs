@@ -5,7 +5,10 @@
 //! need the functions runtime, so a binary built without it queues none and
 //! says so rather than reporting runs that will never execute.
 
+use oxy_custom_apps::function_runs::FunctionRuns;
+use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger};
 use oxy_shared::theme::StyledText;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -32,14 +35,19 @@ pub const QUEUED_RUNS: usize = RUNS.len();
 
 #[cfg(feature = "custom-app-functions")]
 pub(super) async fn queue_real_runs(
-    conn: &DatabaseConnection,
+    (conn, runs): (&DatabaseConnection, &dyn FunctionRuns),
     app_id: Uuid,
 ) -> Result<usize, String> {
-    use crate::custom_apps_functions::trigger_function_job;
-    use oxy_custom_apps::function_trigger::FunctionJobTrigger;
+    // As the console's Run now queues them: a manual run on production's
+    // build, asked by no sandbox token.
+    let asked = Asked {
+        trigger: FunctionJobTrigger::Manual,
+        environment: &AppEnvironment::Production,
+        credential_token_id: None,
+    };
     for (name, input) in RUNS {
         let input: serde_json::Value = serde_json::from_str(input).map_err(|e| e.to_string())?;
-        trigger_function_job(conn, app_id, name, Some(input), FunctionJobTrigger::Manual)
+        runs.queue(conn, (app_id, name), Some(input), asked)
             .await
             .map_err(|e| format!("queue {name}: {e}"))?;
     }
@@ -48,7 +56,7 @@ pub(super) async fn queue_real_runs(
 
 #[cfg(not(feature = "custom-app-functions"))]
 pub(super) async fn queue_real_runs(
-    _conn: &DatabaseConnection,
+    _: (&DatabaseConnection, &dyn FunctionRuns),
     _app_id: Uuid,
 ) -> Result<usize, String> {
     Err("the functions runtime is not built into this binary (custom-app-functions)".into())

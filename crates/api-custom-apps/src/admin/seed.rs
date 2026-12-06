@@ -6,7 +6,10 @@
 //! seed itself (decompose SD, 2026-11-24). The integration-test fixture that
 //! composes the two is `oxy_server::dev::seed::fixture`.
 
+use std::sync::Arc;
+
 use airhouse::LOCAL_ORG_ID;
+use oxy_custom_apps::function_runs::FunctionRuns;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
@@ -83,6 +86,11 @@ pub trait SeedPublisher {
     /// The publisher the demo fixture's publishes, promotes and clear run
     /// their steps through.
     fn publisher() -> Publisher;
+
+    /// The function runtime's run trigger, the one `FunctionRuns` adapter
+    /// (`QueuedFunctionRuns`), which the demo fixture's real runs queue
+    /// through as the console's Run now does.
+    fn function_runs() -> Arc<dyn FunctionRuns>;
 }
 
 /// The seam `oxy dev seed` and the integration-test fixture pass to the seed,
@@ -95,8 +103,14 @@ pub fn example_apps<P: SeedPublisher>() -> ExampleAppsSeam {
         fixtures: |conn, workspace_id, compiled, facts| {
             Box::pin(async move {
                 let publisher = P::publisher();
-                seed_fixture::seed_demo_fixture((conn, &publisher), workspace_id, compiled, facts)
-                    .await
+                let runs = P::function_runs();
+                seed_fixture::seed_demo_fixture(
+                    (conn, &publisher, runs.as_ref()),
+                    workspace_id,
+                    compiled,
+                    facts,
+                )
+                .await
             })
         },
         clear_storage: |conn| Box::pin(clear_storage_usage(conn)),

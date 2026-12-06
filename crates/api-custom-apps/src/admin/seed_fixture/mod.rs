@@ -52,6 +52,7 @@ use airhouse::LOCAL_ORG_ID;
 use chrono::{DateTime, Utc};
 use entity::{app_builds, apps, custom_app_event, org_members, organizations, users, workspaces};
 use oxy_authz::AuthenticatedUser;
+use oxy_custom_apps::function_runs::FunctionRuns;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_shared::theme::StyledText;
 use oxy_surface_core::seams::DemoSeedFacts;
@@ -133,9 +134,10 @@ pub struct Built {
 /// `facts` is what the seed knows (`ExampleAppsSeam::fixtures`).
 ///
 /// `steps` carries the publisher its publishes, promotes and clear run through
-/// (domain CA3), handed in by the seam.
+/// (domain CA3) and the `FunctionRuns` port its real runs queue through
+/// (custom-apps split B4b), handed in by the seam.
 pub async fn seed_demo_fixture(
-    steps: (&DatabaseConnection, &Publisher),
+    steps: (&DatabaseConnection, &Publisher, &dyn FunctionRuns),
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
@@ -154,7 +156,7 @@ pub async fn seed_demo_fixture(
 /// what the seed knows: whether the database is local, and who its App
 /// Operator is.
 pub async fn seed(
-    steps: (&DatabaseConnection, &Publisher),
+    steps: (&DatabaseConnection, &Publisher, &dyn FunctionRuns),
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
@@ -166,7 +168,7 @@ pub async fn seed(
 /// `now` ([`Calendar::at`]), so two seeds given the same `now` write the same
 /// fixture, row for row, whichever minute each actually runs in.
 pub async fn seed_at(
-    (conn, publisher): (&DatabaseConnection, &Publisher),
+    (conn, publisher, runs): (&DatabaseConnection, &Publisher, &dyn FunctionRuns),
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
@@ -206,6 +208,7 @@ pub async fn seed_at(
     let fixture = Fixture {
         conn,
         publisher,
+        runs,
         org: &org,
         workspace_id,
         operator: &operator,
@@ -283,6 +286,7 @@ async fn state(
 struct Fixture<'a> {
     conn: &'a DatabaseConnection,
     publisher: &'a Publisher,
+    runs: &'a dyn FunctionRuns,
     org: &'a organizations::Model,
     workspace_id: Uuid,
     operator: &'a AuthenticatedUser,
@@ -316,7 +320,7 @@ impl Fixture<'_> {
         let invocations =
             history::write_invocations(self.conn, self.app_id, &builds, &rows).await?;
         let queued = if compiled {
-            runs::queue_real_runs(self.conn, self.app_id).await
+            runs::queue_real_runs((self.conn, self.runs), self.app_id).await
         } else {
             Err("the demo workspace was not compiled, and every function queries it".into())
         };

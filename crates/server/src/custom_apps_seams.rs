@@ -259,6 +259,10 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
     fn publisher() -> oxy_custom_apps::publisher::Publisher {
         custom_apps_publisher()
     }
+
+    fn function_runs() -> Arc<dyn oxy_custom_apps::function_runs::FunctionRuns> {
+        Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns)
+    }
 }
 
 /// `oxy-api-custom-apps`' state (domain S1): the platform database port its

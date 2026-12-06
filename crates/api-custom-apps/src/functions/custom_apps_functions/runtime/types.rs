@@ -96,7 +96,7 @@ pub struct CtxTeam {
 /// human cause it". Every background path runs under the org **owner's**
 /// `user_id` (the invocation row needs a non-null FK, and `ctx.secrets` needs a
 /// `created_by`) and carries no caller — including an operator's manual
-/// **Run now**, which `trigger_function_job` deliberately routes down the same
+/// **Run now**, which `QueuedFunctionRuns` deliberately routes down the same
 /// system path under the owner identity, with no caller context beyond whatever
 /// `input` the trigger was given. So a person may well have clicked; the platform
 /// simply did not carry who through the task queue.
