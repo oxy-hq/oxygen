@@ -2,7 +2,8 @@
 //! through the SDK, same-origin, behind the customer-app gate.
 //!
 //! - [`data_plane`]: `POST /projects/{project_id}/query` and
-//!   `/semantic-query`, and the metric tree's analysis twins
+//!   `/semantic-query`, `/boot` (a first screen's reads of both in one
+//!   request, streamed back as NDJSON), and the metric tree's analysis twins
 //!   (`/semantic/metric-tree*`), with the result caches keyed `project_id`
 //!   first and read after the gate (`oxy-customer-apps-perf`).
 //! - [`agent_ask`], [`agent_ask_staging`], [`agent_run_stream`]: the one-shot
@@ -169,7 +170,9 @@ fn data_plane_compression() -> CompressionLayer<And<DefaultPredicate, SuccessOnl
 }
 
 /// The data plane's query routes and the metric tree's twins (`data_plane`).
-/// Every one answers a complete JSON body, so the whole router is compressed.
+/// Every one answers a complete JSON body except `/boot`, whose NDJSON stream
+/// the layer compresses and flushes line by line, so the whole router is
+/// compressed.
 fn data_plane_routes() -> Router<CustomAppsAgentState> {
     Router::new()
         // The data plane's query routes (`data_plane`): SQL and semantic
@@ -183,6 +186,13 @@ fn data_plane_routes() -> Router<CustomAppsAgentState> {
         .route(
             "/projects/{project_id}/semantic-query",
             post(data_plane::semantic_query::run_semantic_query),
+        )
+        // NDJSON, streamed through the compression below on purpose: the
+        // encoder flushes each time the stream waits for its next line
+        // (`data_plane::boot`, and `compression_tests` here).
+        .route(
+            "/projects/{project_id}/boot",
+            post(data_plane::boot::run_boot),
         )
         // The metric tree's analysis ops for bundles (`data_plane::metric_tree*`)
         // — drivers / what-if / RCA / opportunity sizing / the scenario
@@ -289,7 +299,7 @@ fn agent_routes(
         )
 }
 
-/// The data plane's two documented operations, merged into the served OpenAPI
+/// The data plane's documented operations, merged into the served OpenAPI
 /// document by `build_openapi_doc` through `SurfaceSeams::openapi`. They are
 /// what an agent builds a request for (`oxyc schema /projects/{id}/query`).
 pub fn openapi() -> utoipa::openapi::OpenApi {
@@ -298,6 +308,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
         .routes(utoipa_axum::routes!(
             data_plane::semantic_query::run_semantic_query
         ))
+        .routes(utoipa_axum::routes!(data_plane::boot::run_boot))
         .into_openapi()
 }
 
@@ -313,6 +324,7 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
     const ROLES: &[RouteRoleDecl] = &[
         fleet("/projects/{project_id}/query"),
         fleet("/projects/{project_id}/semantic-query"),
+        fleet("/projects/{project_id}/boot"),
         fleet("/projects/{project_id}/semantic/metric-tree"),
         fleet("/projects/{project_id}/semantic/metric-tree/{measure_id}/sensitivity"),
         fleet("/projects/{project_id}/semantic/metric-tree/predict"),
@@ -413,6 +425,113 @@ mod compression_tests {
         let res = app.oneshot(req).await.unwrap();
         assert!(res.headers().get(header::CONTENT_ENCODING).is_none());
         assert_eq!(res.body().size_hint().exact(), Some(len));
+    }
+
+    /// A partial stream's decoder: what the client has been able to read so
+    /// far.
+    enum Decoder {
+        Gzip(flate2::write::GzDecoder<Vec<u8>>),
+        Br(Box<brotli::DecompressorWriter<Vec<u8>>>),
+    }
+
+    impl Decoder {
+        fn new(encoding: &str) -> Self {
+            match encoding {
+                "gzip" => Self::Gzip(flate2::write::GzDecoder::new(Vec::new())),
+                _ => Self::Br(Box::new(brotli::DecompressorWriter::new(Vec::new(), 4096))),
+            }
+        }
+
+        fn push(&mut self, chunk: &[u8]) {
+            let writer: &mut dyn std::io::Write = match self {
+                Self::Gzip(d) => d,
+                Self::Br(d) => d.as_mut(),
+            };
+            writer.write_all(chunk).unwrap();
+            writer.flush().unwrap();
+        }
+
+        fn decoded(&self) -> &[u8] {
+            match self {
+                Self::Gzip(d) => d.get_ref(),
+                Self::Br(d) => d.get_ref(),
+            }
+        }
+    }
+
+    /// A data-plane route answering NDJSON as fast as the test sends lines:
+    /// the sender, and the router behind `data_plane_compression()`. Fused,
+    /// because the encoder polls the body once more after it ends.
+    fn streaming_route() -> (tokio::sync::mpsc::UnboundedSender<bytes::Bytes>, Router) {
+        use futures::StreamExt as _;
+
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
+        let rx = Arc::new(std::sync::Mutex::new(Some(rx)));
+        let handler = move || {
+            let rx = rx.lock().unwrap().take().expect("one request");
+            let lines = futures::stream::unfold(rx, |mut rx| async move {
+                let line = rx.recv().await?;
+                Some((Ok::<_, std::convert::Infallible>(line), rx))
+            })
+            .fuse();
+            async move {
+                (
+                    [(header::CONTENT_TYPE, data_plane::boot::NDJSON)],
+                    Body::from_stream(lines),
+                )
+            }
+        };
+        let app = Router::new()
+            .route("/boot", get(handler))
+            .layer(data_plane_compression());
+        (tx, app)
+    }
+
+    const FIRST: &str = "{\"id\":\"fast\",\"status\":200,\"body\":{\"rows\":[[1]]}}\n";
+    const SECOND: &str = "{\"id\":\"slow\",\"status\":400,\"body\":{\"message\":\"no\"}}\n";
+
+    /// `/boot`'s NDJSON rides the compressed router because the encoder
+    /// flushes whenever the body waits for its next line: line one decodes on
+    /// the client before line two exists. Were it buffered, a first screen
+    /// would wait for its slowest query, which `/boot` exists to avoid. The
+    /// timeout only turns a buffering encoder's hang into a failure.
+    #[tokio::test]
+    async fn ndjson_lines_leave_compressed_as_they_are_written() {
+        use futures::StreamExt as _;
+
+        for encoding in ["gzip", "br"] {
+            let (tx, app) = streaming_route();
+            let req = Request::get("/boot")
+                .header(header::ACCEPT_ENCODING, encoding)
+                .body(Body::empty())
+                .unwrap();
+            let res = app.oneshot(req).await.unwrap();
+            assert_eq!(res.headers()[header::CONTENT_ENCODING], encoding);
+            let mut body = res.into_body().into_data_stream();
+            let mut decoder = Decoder::new(encoding);
+
+            tx.send(bytes::Bytes::from_static(FIRST.as_bytes()))
+                .unwrap();
+            let line_one = async {
+                while decoder.decoded().len() < FIRST.len() {
+                    let chunk = body.next().await.expect("the body outlives line one");
+                    decoder.push(&chunk.unwrap());
+                }
+            };
+            tokio::time::timeout(std::time::Duration::from_secs(10), line_one)
+                .await
+                .unwrap_or_else(|_| panic!("{encoding}: line one never left before line two"));
+            assert_eq!(decoder.decoded(), FIRST.as_bytes(), "{encoding}");
+
+            tx.send(bytes::Bytes::from_static(SECOND.as_bytes()))
+                .unwrap();
+            drop(tx);
+            while let Some(chunk) = body.next().await {
+                decoder.push(&chunk.unwrap());
+            }
+            let both = format!("{FIRST}{SECOND}");
+            assert_eq!(decoder.decoded(), both.as_bytes(), "{encoding}");
+        }
     }
 }
 

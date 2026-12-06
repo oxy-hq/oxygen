@@ -84,19 +84,22 @@ pub(crate) async fn fixture() -> Fixture {
 /// after it is on disk only, which a compiled read never sees.
 pub(crate) async fn fixture_with(files: &[(&str, &str)]) -> Fixture {
     let t = seeded_tenant().await;
-    let dir = tempfile::tempdir().expect("workspace dir");
-    std::fs::write(dir.path().join("config.yml"), "databases: []\nmodels: []\n")
-        .expect("write config.yml");
-    std::fs::create_dir_all(dir.path().join("procedures")).expect("mkdir procedures");
-    std::fs::write(
-        dir.path().join("procedures/greet.automation.yml"),
-        GREET_AUTOMATION,
-    )
-    .expect("write automation");
-    for (path, contents) in files {
-        std::fs::write(dir.path().join(path), contents).expect("write a fixture file");
+    let (workspace_id, dir) = compiled_workspace(&t, files).await;
+    Fixture {
+        t,
+        workspace_id,
+        _workspace_dir: dir,
     }
+}
 
+/// One more workspace (project) in `t`'s org, with `files`, compiled and
+/// promoted as [`fixture_with`]'s is: a second project in the same database,
+/// which a second `seeded_tenant` cannot give. Keep the directory alive.
+pub(crate) async fn compiled_workspace(
+    t: &Tenant,
+    files: &[(&str, &str)],
+) -> (Uuid, tempfile::TempDir) {
+    let dir = workspace_dir(files);
     let workspace_id = Uuid::new_v4();
     workspaces::ActiveModel {
         id: ActiveValue::Set(workspace_id),
@@ -128,11 +131,30 @@ pub(crate) async fn fixture_with(files: &[(&str, &str)]) -> Fixture {
         "the start handler reads the promoted revision; failures: {:?}",
         outcome.failures
     );
-    Fixture {
-        t,
-        workspace_id,
-        _workspace_dir: dir,
+    (workspace_id, dir)
+}
+
+/// A workspace directory: an empty `config.yml`, the `greet` automation, then
+/// `files` (which may replace `config.yml`).
+fn workspace_dir(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("workspace dir");
+    std::fs::write(dir.path().join("config.yml"), "databases: []\nmodels: []\n")
+        .expect("write config.yml");
+    std::fs::create_dir_all(dir.path().join("procedures")).expect("mkdir procedures");
+    std::fs::write(
+        dir.path().join("procedures/greet.automation.yml"),
+        GREET_AUTOMATION,
+    )
+    .expect("write automation");
+    for (path, contents) in files {
+        let path = dir.path().join(path);
+        // A nested path (`semantics/orders.view.yml`) gets its directory.
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).expect("mkdir a fixture file's directory");
+        }
+        std::fs::write(path, contents).expect("write a fixture file");
     }
+    dir
 }
 
 pub(crate) async fn send(app: &Router, request: Request<Body>) -> (StatusCode, Value) {

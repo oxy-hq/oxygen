@@ -24,26 +24,26 @@
 use std::sync::Arc;
 
 use agentic_connector::{ConnectorError, DatabaseConnector};
-use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
 use indexmap::IndexMap;
-use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
+use super::admitted::{Admitted, ResultKey, connector_for};
 use crate::CustomAppsAgentState;
-use crate::ports::Flight;
+use crate::ports::{AgentContext, Flight};
 
 use crate::custom_apps_gates::check_custom_app_read_gates;
 use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
 use oxy_shared::pin_scope::scope_for;
-use oxy_workspace_request::custom_app_http::parse_versioned_body;
+// `{ message }`, the envelope this endpoint has always answered errors in.
+use oxy_workspace_request::custom_app_http::{err, parse_versioned_body, wants_refresh};
 use utoipa::ToSchema;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -52,23 +52,6 @@ use utoipa::ToSchema;
 /// outer subquery with this limit so the cap is applied at the warehouse, not
 /// after materialising the full result set in memory.
 const MAX_ROWS: usize = 10_000;
-
-// ── Error helper ─────────────────────────────────────────────────────────────
-
-#[derive(Serialize)]
-struct ApiErr {
-    message: String,
-}
-
-fn err(status: StatusCode, msg: impl Into<String>) -> Response {
-    (
-        status,
-        Json(ApiErr {
-            message: msg.into(),
-        }),
-    )
-        .into_response()
-}
 
 // ── Request / Response shapes ────────────────────────────────────────────────
 
@@ -152,133 +135,106 @@ pub async fn run_query(
     // origin checks always run before any extractor-shaped error
     // leaks route existence or body schema to an unauthenticated
     // caller.
-    let ctx = match check_custom_app_read_gates(&headers, project_id).await {
+    let gate = match check_custom_app_read_gates(&headers, project_id).await {
         Ok(c) => c,
         Err(resp) => return resp,
     };
+    let admitted = Admitted::new(state, gate, project_id);
+    answer_query(&admitted, &body, wants_refresh(uri.query())).await
+}
 
+/// `/query`'s answer to `body` for a request the gate already admitted:
+/// exactly the response the endpoint gives, success or error. `/boot` runs
+/// each of its `query` items through here, so an item and the single request
+/// share every rule below and every cache entry.
+pub(crate) async fn answer_query(admitted: &Admitted, body: &[u8], refresh: bool) -> Response {
+    match query_answer(admitted, body, refresh).await {
+        Ok(answer) | Err(answer) => answer,
+    }
+}
+
+async fn query_answer(
+    admitted: &Admitted,
+    body: &[u8],
+    refresh: bool,
+) -> Result<Response, Response> {
     // ── 2. Parse + validate body ─────────────────────────────────────────
-    let req: QueryRequest = match parse_versioned_body(&body) {
-        Ok(r) => r,
-        Err(resp) => return resp,
-    };
+    let req: QueryRequest = parse_versioned_body(body)?;
     if req.sql.trim().is_empty() {
-        return err(StatusCode::BAD_REQUEST, "`sql` must be non-empty");
+        return Err(err(StatusCode::BAD_REQUEST, "`sql` must be non-empty"));
     }
 
     // ── 3. Build workspace context ────────────────────────────────────────
-    let proj_ctx = match state.workspaces.context(ctx.gated()).await {
-        Ok(ctx) => ctx,
-        Err(resp) => return resp,
-    };
+    let proj_ctx = admitted.context().await?;
 
     // ── 4. Resolve connector ──────────────────────────────────────────────
-    let db_name = match database_name(req.database.as_deref(), &*proj_ctx.source()) {
-        Ok(name) => name,
-        Err(resp) => return resp,
-    };
-    let db_name = db_name.as_str();
+    let db_name = database_name(req.database.as_deref(), &*proj_ctx.source())?;
 
     // ── 4a. Write the caller's params into the SQL ────────────────────────
-    // By the rule of this database's engine, read from `config.yml`: no
-    // connector is built to quote a value, and the cache below is keyed by
-    // the SQL that will run. A database `config.yml` does not hold is
-    // answered as step 4 would answer it, not as an engine nobody named —
-    // every configured engine has a rule.
     let sql = match &req.params {
-        Some(params) => {
-            let config = proj_ctx.source();
-            let literal = match config.resolve_database(db_name) {
-                Ok(database) => state.workspaces.string_literal(&database.database_type),
-                Err(oxy_config::ConfigError::Configuration(msg)) => {
-                    return err(StatusCode::BAD_REQUEST, msg);
-                }
-                Err(e) => {
-                    // Not the caller's to fix: the same class step 4 answers 500.
-                    error!("resolve database '{db_name}' to quote params: {e}");
-                    return err(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        format!("could not read database '{db_name}' from config.yml"),
-                    );
-                }
-            };
-            match super::query_params::bind_params(&req.sql, params, literal) {
-                Ok(bound) => bound,
-                Err(why) => return err(StatusCode::BAD_REQUEST, why),
-            }
-        }
+        Some(params) => bind_sql(admitted, &*proj_ctx, &db_name, &req.sql, params)?,
         None => req.sql,
     };
-    let refresh = uri
-        .query()
-        .map(|q| {
-            q.split('&')
-                .any(|kv| kv == "refresh" || kv.starts_with("refresh="))
-        })
-        .unwrap_or(false);
-    // `untyped` selects a different execution path (`execute_query_full_untyped`
-    // returns every cell as text), so the two produce different bodies for the
-    // same SQL. They must never share a cache entry or whichever caller writes
-    // first wins and the other reads the wrong cell types. Namespace by the flag,
-    // exactly as `semantic_query` does for its `?debug=1` shape.
-    let cache_ns = if req.untyped {
-        "query-untyped"
-    } else {
-        "query"
+    let key = ResultKey {
+        // `untyped` selects a different execution path (`execute_query_full_untyped`
+        // returns every cell as text), so the two produce different bodies for the
+        // same SQL. They must never share a cache entry or whichever caller writes
+        // first wins and the other reads the wrong cell types. Namespace by the flag,
+        // exactly as `semantic_query` does for its `?debug=1` shape.
+        ns: if req.untyped {
+            "query-untyped"
+        } else {
+            "query"
+        },
+        // A pinned staging request may resolve a different `config.yml` (its
+        // branch's databases), so it gets its own partition.
+        scope: format!("{db_name}{}", scope_for(admitted.gate.staging_pin())),
+        key: sql,
     };
-    // A pinned staging request may resolve a different `config.yml` (its
-    // branch's databases), so it gets its own partition.
-    let cache_db = format!("{db_name}{}", scope_for(ctx.staging_pin()));
     // Held until after the cache write below (and dropped on every early
     // return), so concurrent identical queries wait for this one.
-    let _flight = match state
-        .workspaces
-        .flight(project_id, cache_ns, &cache_db, &sql, refresh)
-        .await
-    {
-        Flight::Hit(body) => return json_body(body),
+    let _flight = match admitted.flight(&key, refresh).await {
+        Flight::Hit(body) => return Ok(json_body(body)),
         lead_or_run => lead_or_run,
     };
-    let connector = match proj_ctx.connector(db_name).await {
-        Ok(c) => c,
-        Err(OxyError::ConfigurationError(msg)) => {
-            return err(StatusCode::BAD_REQUEST, msg);
-        }
-        Err(e) => {
-            // The previous generic "could not resolve database 'X'" body
-            // hid the real cause (connection refused / auth failure /
-            // TLS error) inside the server log. Bundle authors hitting
-            // a 500 had no actionable signal without `kubectl logs`.
-            // Surface the underlying error directly — agentic_connector
-            // formats these as host/protocol diagnostics (e.g.
-            // "authentication failed for user 'oxy'", "connection
-            // refused (os error 61)"); none contain secret values.
-            error!("connector build failed for '{db_name}': {e}");
-            return err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("failed to connect to database '{db_name}': {e}"),
-            );
-        }
-    };
+    let connector = connector_for(&*proj_ctx, &db_name).await?;
 
     // ── 5. Execute query ─────────────────────────────────────────────────
-    match run_sql_query(connector, &sql, req.untyped).await {
-        Ok(response) => {
-            let bytes = match serde_json::to_vec(&response) {
-                Ok(b) => b,
-                Err(e) => {
-                    error!("serialize query response: {e}");
-                    return Json(response).into_response();
-                }
-            };
-            let body = Bytes::from(bytes);
-            state
-                .workspaces
-                .cache(project_id, cache_ns, &cache_db, &sql, body.clone());
-            json_body(body)
+    let response = run_sql_query(connector, &key.key, req.untyped).await?;
+    Ok(admitted.store(&key, &response, "query"))
+}
+
+/// `sql` with the caller's `params` written in, by the rule of `db_name`'s
+/// engine, read from `config.yml`: no connector is built to quote a value,
+/// and the cache is keyed by the SQL that will run. A database `config.yml`
+/// does not hold is answered as resolving the connector would answer it, not
+/// as an engine nobody named — every configured engine has a rule.
+fn bind_sql(
+    admitted: &Admitted,
+    proj_ctx: &dyn AgentContext,
+    db_name: &str,
+    sql: &str,
+    params: &serde_json::Map<String, JsonValue>,
+) -> Result<String, Response> {
+    let literal = match proj_ctx.source().resolve_database(db_name) {
+        Ok(database) => admitted
+            .state
+            .workspaces
+            .string_literal(&database.database_type),
+        Err(oxy_config::ConfigError::Configuration(msg)) => {
+            return Err(err(StatusCode::BAD_REQUEST, msg));
         }
-        Err(resp) => resp,
-    }
+        Err(e) => {
+            // Not the caller's to fix: the same class step 4 answers 500.
+            error!("resolve database '{db_name}' to quote params: {e}");
+            return Err(err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("could not read database '{db_name}' from config.yml"),
+            ));
+        }
+    };
+    super::query_params::bind_params(sql, params, literal)
+        .map_err(|why| err(StatusCode::BAD_REQUEST, why))
 }
 
 /// An already-serialised JSON body as the response.

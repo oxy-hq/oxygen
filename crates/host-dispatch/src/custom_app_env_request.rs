@@ -97,10 +97,12 @@ pub fn is_write_method(method: &Method) -> bool {
 }
 
 /// The custom-app data plane's `POST`s that only read: a query, a semantic
-/// query, and the semantic analyses. They are `POST` for their request bodies,
-/// and every one sits behind `check_custom_app_gates` and runs read-only (the
-/// `/query` path refuses anything but a `SELECT`/`WITH`). A staging page reads
-/// production data through them (§4.2), so they are not writes here.
+/// query, a boot (a first screen's queries and semantic queries in one
+/// request, each run as its single endpoint runs it), and the semantic
+/// analyses. They are `POST` for their request bodies, and every one sits
+/// behind `check_custom_app_gates` and runs read-only (the `/query` path
+/// refuses anything but a `SELECT`/`WITH`). A staging page reads production
+/// data through them (§4.2), so they are not writes here.
 pub fn is_read_only_post(path: &str) -> bool {
     let Some(rest) = path.strip_prefix("/api/projects/") else {
         return false;
@@ -108,10 +110,12 @@ pub fn is_read_only_post(path: &str) -> bool {
     let Some((_, endpoint)) = rest.split_once('/') else {
         return false;
     };
-    matches!(endpoint, "query" | "semantic-query" | "semantic/cohort")
-        || endpoint
-            .strip_prefix("semantic/metric-tree/")
-            .is_some_and(|op| !op.is_empty() && !op.contains('/'))
+    matches!(
+        endpoint,
+        "query" | "semantic-query" | "boot" | "semantic/cohort"
+    ) || endpoint
+        .strip_prefix("semantic/metric-tree/")
+        .is_some_and(|op| !op.is_empty() && !op.contains('/'))
 }
 
 /// The workspace actions an environment's `workspace-actions` plane can hold:
@@ -497,6 +501,7 @@ mod tests {
         for path in [
             "/api/projects/p1/query",
             "/api/projects/p1/semantic-query",
+            "/api/projects/p1/boot",
             "/api/projects/p1/semantic/cohort",
             "/api/projects/p1/semantic/metric-tree/explain",
         ] {
@@ -505,6 +510,7 @@ mod tests {
         for path in [
             "/api/customer-apps/a1/events",
             "/api/projects/p1/threads",
+            "/api/projects/p1/boot/x",
             "/api/projects/p1/procedures/x/runs",
             "/api/projects/p1/semantic/metric-tree/",
             "/api/projects/p1/semantic/metric-tree/a/b",

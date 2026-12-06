@@ -26,57 +26,35 @@
 use std::sync::Arc;
 
 use agentic_connector::{ConnectorError, DatabaseConnector};
-use axum::Json;
 use axum::extract::{Path, Query as AxumQuery, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
-use axum::response::{IntoResponse, Response};
-use oxy_airlayer_compat::query::compile::CompiledQuery;
+use axum::response::Response;
+use oxy_airlayer_compat::query::compile::{CompiledQuery, PreaggContext, PreaggSource};
 use oxy_airlayer_compat::query::config::SemanticQueryConfig;
-use oxy_shared::errors::OxyError;
+use oxy_airlayer_compat::{DatabaseConfig, SemanticLayer};
+use oxy_config::scan_dir::ScanDir;
+use oxy_surface_core::operating_graph::binding::ScopeError;
+use oxy_surface_core::operating_graph::reach::Reach;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use tracing::{error, instrument, warn};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::admitted::{Admitted, ResultKey, connector_for};
 use super::query::{QueryResponse, json_body, json_objects_to_table};
+use super::rollup_source::redact_parquet_sources;
 use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::check_custom_app_read_gates;
-use crate::ports::Flight;
+use crate::ports::{AgentContext, Flight};
 use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use oxy_shared::pin_scope::scope_for;
-use oxy_workspace_request::custom_app_http::parse_versioned_body;
+// `{ message, code? }`, the envelope this endpoint has always answered errors in.
+use oxy_workspace_request::custom_app_http::{
+    err, err_with_code, parse_versioned_body, wants_refresh,
+};
 
 const MAX_ROWS: usize = 10_000;
-
-#[derive(Serialize)]
-struct ApiErr {
-    message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    code: Option<&'static str>,
-}
-
-fn err(status: StatusCode, msg: impl Into<String>) -> Response {
-    (
-        status,
-        Json(ApiErr {
-            message: msg.into(),
-            code: None,
-        }),
-    )
-        .into_response()
-}
-
-fn err_with_code(status: StatusCode, msg: impl Into<String>, code: &'static str) -> Response {
-    (
-        status,
-        Json(ApiErr {
-            message: msg.into(),
-            code: Some(code),
-        }),
-    )
-        .into_response()
-}
 
 #[derive(Debug, Deserialize, Default)]
 pub struct DebugQuery {
@@ -167,78 +145,163 @@ pub async fn run_semantic_query(
     body: axum::body::Bytes,
 ) -> Response {
     // 1. Shared gates.
-    let ctx = match check_custom_app_read_gates(&headers, project_id).await {
+    let gate = match check_custom_app_read_gates(&headers, project_id).await {
         Ok(c) => c,
         Err(resp) => return resp,
     };
-
-    // 2. Parse versioned body.
-    let mut req: SemanticQueryConfig = match parse_versioned_body(&body) {
-        Ok(r) => r,
-        Err(resp) => return resp,
+    let admitted = Admitted::new(state, gate, project_id);
+    let opts = SemanticOpts {
+        include_sql: matches!(debug.debug, Some(1)),
+        refresh: wants_refresh(uri.query()),
     };
-    // 2b. `scope: "reach"` — oxy's, not the query's. Read off the raw body
-    //     (the config ignores keys it does not know), decided per viewer
-    //     below, and folded into the cache key so two viewers with different
-    //     reach never share an entry.
-    let scope = serde_json::from_slice::<serde_json::Value>(&body)
-        .ok()
-        .and_then(|v| v.get("scope").and_then(|s| s.as_str().map(str::to_string)));
-    let viewer_reach = match scope.as_deref() {
-        None | Some("") => None,
-        Some("reach") => {
-            let app = serde_json::from_slice::<serde_json::Value>(&body)
-                .ok()
-                .and_then(|v| {
-                    v.get("app")
-                        .and_then(|a| a.as_str().and_then(|a| a.parse().ok()))
-                });
-            Some(
-                crate::custom_apps_gates::viewer_reach(
-                    &ctx,
-                    state.tenancy.as_ref(),
-                    project_id,
-                    app,
-                )
-                .await,
-            )
-        }
-        Some(other) => {
-            return err_with_code(
-                StatusCode::BAD_REQUEST,
-                &format!("unknown scope `{other}`; the one scope is `reach`"),
-                "semantic_scope_unknown",
-            );
-        }
+    answer_semantic(&admitted, &body, opts).await
+}
+
+/// What the single endpoint reads off its query string. A `/boot` item has
+/// neither: no `?debug`, no `?refresh`.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct SemanticOpts {
+    /// `?debug=1`: answer with the compiled `sql` too.
+    pub(crate) include_sql: bool,
+    /// `?refresh`: skip the result cache's read and wait (the answer is
+    /// still stored).
+    pub(crate) refresh: bool,
+}
+
+/// `/semantic-query`'s answer to `body` for a request the gate already
+/// admitted: exactly the response the endpoint gives, success or error.
+/// `/boot` runs each of its `semantic` items through here, so an item and the
+/// single request share every rule below and, for the same body text, the
+/// same cache entry.
+pub(crate) async fn answer_semantic(
+    admitted: &Admitted,
+    body: &[u8],
+    opts: SemanticOpts,
+) -> Response {
+    match semantic_answer(admitted, body, opts).await {
+        Ok(answer) | Err(answer) => answer,
+    }
+}
+
+async fn semantic_answer(
+    admitted: &Admitted,
+    body: &[u8],
+    opts: SemanticOpts,
+) -> Result<Response, Response> {
+    // 2. Parse versioned body.
+    let mut req: SemanticQueryConfig = parse_versioned_body(body)?;
+    // 2b. `scope: "reach"`, decided per viewer and folded into the cache key
+    //     below, so two viewers with different reach never share an entry.
+    let viewer_reach = match requested_scope(body)? {
+        Some(app) => Some(admitted.reach(app).await),
+        None => None,
     };
 
     // 3. Body validation. The compile step would also reject these
     //    but we want sharper error codes the SDK can pattern-match.
+    validate_selection(&req)?;
+
+    // 3b. Result cache read-through. Gates and body validation must run
+    //     first (above), so malformed bodies still 400 and unauthenticated
+    //     callers still 401/403. `?refresh` bypasses the cache to force a
+    //     warehouse round-trip.
+    let key = result_key(
+        body,
+        viewer_reach.as_ref(),
+        opts.include_sql,
+        admitted.gate.staging_pin(),
+    );
+    // Held (a local) until after the cache write at the end, and dropped on
+    // every early return, so concurrent identical queries wait for this one.
+    let _flight = match admitted.flight(&key, opts.refresh).await {
+        Flight::Hit(body) => return Ok(json_body(body)),
+        lead_or_run => lead_or_run,
+    };
+
+    // 4. Build workspace context — needed for the semantic scan path
+    //    and the database connector.
+    let proj_ctx = admitted.context().await?;
+
+    // 5. Compile via airlayer, against the scan this request resolved.
+    let plan = compile_plan(
+        admitted,
+        &*proj_ctx,
+        semantic_scan(admitted, &*proj_ctx).await?,
+    );
+
+    // 5a. Pin a scoped query to the viewer's reach before it compiles.
+    let scoped_layer = match &viewer_reach {
+        Some(reach) => Some(scope_to_reach(admitted, reach, &plan, &mut req).await?),
+        None => None,
+    };
+    let compiled = compile(admitted, plan, req, scoped_layer).await?;
+
+    // 6–7. Read the rollup when one covered the request, else the warehouse.
+    let rows = read_compiled(&*proj_ctx, compiled).await?;
+    Ok(admitted.store(&key, &rows.answer(opts.include_sql), "semantic"))
+}
+
+/// `scope: "reach"` — oxy's, not the query's. Read off the raw body (the
+/// config ignores keys it does not know). `Some(app)` asks for the viewer's
+/// reach in `app` (`None` when the body names no app); any other scope is the
+/// caller's 400.
+fn requested_scope(body: &[u8]) -> Result<Option<Option<Uuid>>, Response> {
+    let raw = serde_json::from_slice::<JsonValue>(body).ok();
+    let field = |name: &str| {
+        raw.as_ref()
+            .and_then(|v| v.get(name))
+            .and_then(JsonValue::as_str)
+    };
+    match field("scope") {
+        None | Some("") => Ok(None),
+        Some("reach") => Ok(Some(field("app").and_then(|a| a.parse().ok()))),
+        Some(other) => Err(err_with_code(
+            StatusCode::BAD_REQUEST,
+            format!("unknown scope `{other}`; the one scope is `reach`"),
+            "semantic_scope_unknown",
+        )),
+    }
+}
+
+/// The apps a semantic `body` asks the viewer's reach in, for `/boot` to read
+/// before any item runs: none for an unscoped body, and none for one whose
+/// scope is refused (that item answers its own 400).
+pub(crate) fn reach_app(body: &[u8]) -> Option<Option<Uuid>> {
+    requested_scope(body).ok().flatten()
+}
+
+fn validate_selection(req: &SemanticQueryConfig) -> Result<(), Response> {
     if req.topic.as_deref().unwrap_or("").trim().is_empty() {
-        return err_with_code(
+        return Err(err_with_code(
             StatusCode::BAD_REQUEST,
             "`topic` is required",
             "semantic_topic_missing",
-        );
+        ));
     }
     if req.dimensions.is_empty() && req.measures.is_empty() && req.time_dimensions.is_empty() {
-        return err_with_code(
+        return Err(err_with_code(
             StatusCode::BAD_REQUEST,
             "at least one of dimensions, measures, or time_dimensions must be non-empty",
             "semantic_selection_empty",
-        );
+        ));
     }
+    Ok(())
+}
 
-    // 3b. Result cache read-through. Key on the raw request body so any
-    //     change in topic/dimensions/measures/filters is a cache miss.
-    //     Gates and body validation must run first (above), so malformed
-    //     bodies still 400 and unauthenticated callers still 401/403.
-    //     `?refresh` bypasses the cache to force a warehouse round-trip.
-    let cache_sql = match &viewer_reach {
-        None => String::from_utf8_lossy(&body).into_owned(),
+/// Where a semantic answer is cached. Keyed on the raw request body, so any
+/// change in topic/dimensions/measures/filters is a miss, plus the viewer's
+/// reach when the body is scoped to it.
+fn result_key(
+    body: &[u8],
+    reach: Option<&Reach>,
+    include_sql: bool,
+    staging_pin: Option<Uuid>,
+) -> ResultKey {
+    let body = String::from_utf8_lossy(body);
+    let key = match reach {
+        None => body.into_owned(),
         Some(reach) => format!(
-            "{}\n#reach:{}:{}",
-            String::from_utf8_lossy(&body),
+            "{body}\n#reach:{}:{}",
             reach.everywhere,
             reach
                 .locations
@@ -248,55 +311,39 @@ pub async fn run_semantic_query(
                 .join(",")
         ),
     };
-    // `?debug=1` populates the compiled `sql` in the response body (see below), so a
-    // debug response must never share a cache entry with a plain one — otherwise a
-    // plain caller could read a cached debug body (leaking the compiled warehouse
-    // SQL, which DebugQuery deliberately withholds), or a debug caller could read a
-    // plain body missing its `sql`. Namespace by the flag so the two never collide.
-    let include_sql = matches!(debug.debug, Some(1));
-    let cache_ns = if include_sql {
-        "semantic-debug"
-    } else {
-        "semantic"
-    };
-    let refresh = uri.query().is_some_and(|q| {
-        q.split('&')
-            .any(|kv| kv == "refresh" || kv.starts_with("refresh="))
-    });
-    let staging_pin = ctx.staging_pin();
-    let cache_scope = scope_for(staging_pin);
-    // Held (a local) until after the cache write at the end, and dropped on
-    // every early return, so concurrent identical queries wait for this one.
-    let _flight = match state
-        .workspaces
-        .flight(project_id, cache_ns, &cache_scope, &cache_sql, refresh)
-        .await
-    {
-        Flight::Hit(body) => return json_body(body),
-        lead_or_run => lead_or_run,
-    };
+    ResultKey {
+        // `?debug=1` populates the compiled `sql` in the response body, so a
+        // debug response must never share a cache entry with a plain one —
+        // otherwise a plain caller could read a cached debug body (leaking the
+        // compiled warehouse SQL, which DebugQuery deliberately withholds), or
+        // a debug caller could read a plain body missing its `sql`. Namespace
+        // by the flag so the two never collide.
+        ns: if include_sql {
+            "semantic-debug"
+        } else {
+            "semantic"
+        },
+        scope: scope_for(staging_pin),
+        key,
+    }
+}
 
-    // 4. Build workspace context — needed for the semantic scan path
-    //    and the database connector.
-    let proj_ctx = match state.workspaces.context(ctx.gated()).await {
-        Ok(ctx) => ctx,
-        Err(resp) => return resp,
-    };
-
-    // 5. Compile via airlayer. Off-thread because compile is
-    //    blocking-CPU work (parses every .view.yml / .topic.yml under
-    //    the workspace scan path); same pattern the IDE handler uses.
-    //
-    // When the compile boundary is enabled, scan the promoted revision's
-    // semantic_views / semantic_topics rows instead of the workspace dir. They
-    // are materialised into a tempdir once per revision per process and cached
-    // (`oxy_config_loader::config::scan`); this handle keeps that tempdir alive until the
-    // request is done.
+/// The scan the compile reads.
+///
+/// When the compile boundary is enabled, scan the promoted revision's
+/// semantic_views / semantic_topics rows instead of the workspace dir. They
+/// are materialised into a tempdir once per revision per process and cached
+/// (`oxy_config_loader::config::scan`); this handle keeps that tempdir alive until the
+/// request is done.
+async fn semantic_scan(
+    admitted: &Admitted,
+    proj_ctx: &dyn AgentContext,
+) -> Result<ScanDir, Response> {
     let materialised = match proj_ctx.source().scan_dir().await {
         Ok(scan) => Some(scan),
         Err(e) => {
             tracing::warn!(
-                project_id = %project_id,
+                project_id = %admitted.project_id,
                 error = %e,
                 "semantic scan: no scan directory available"
             );
@@ -318,24 +365,41 @@ pub async fn run_semantic_query(
     // The predicate is the manager's, not `role == Serve`: a Worker is equally
     // diskless and fell straight through to a scan path that is not there.
     if materialised.is_none() && !proj_ctx.source().can_read_disk() {
-        enqueue_lazy_compile(&*state.workspaces, project_id).await;
-        let mut response = err_with_code(
-            StatusCode::SERVICE_UNAVAILABLE,
-            format!(
-                "workspace {project_id} has no compiled semantic model available on this \
-                 stateless replica; a (re)compile has been enqueued — retry shortly"
-            ),
-            "semantic_needs_recompile",
-        );
-        if let Ok(val) = axum::http::HeaderValue::from_str(&project_id.to_string()) {
-            response.headers_mut().insert("x-oxy-needs-recompile", val);
-        }
-        return response;
+        return Err(needs_recompile(admitted).await);
     }
-    let scan = match materialised {
-        Some(m) => m,
-        None => proj_ctx.working_copy_scan(),
-    };
+    Ok(materialised.unwrap_or_else(|| proj_ctx.working_copy_scan()))
+}
+
+/// The stateless-fleet refusal: a deduped lazy compile, then the 503 whose
+/// `X-Oxy-Needs-Recompile` header is the FE's retry signal.
+async fn needs_recompile(admitted: &Admitted) -> Response {
+    let project_id = admitted.project_id;
+    enqueue_lazy_compile(&*admitted.state.workspaces, project_id).await;
+    let mut response = err_with_code(
+        StatusCode::SERVICE_UNAVAILABLE,
+        format!(
+            "workspace {project_id} has no compiled semantic model available on this \
+             stateless replica; a (re)compile has been enqueued — retry shortly"
+        ),
+        "semantic_needs_recompile",
+    );
+    if let Ok(val) = axum::http::HeaderValue::from_str(&project_id.to_string()) {
+        response.headers_mut().insert("x-oxy-needs-recompile", val);
+    }
+    response
+}
+
+/// What the compile reads besides the query.
+struct CompilePlan {
+    scan: ScanDir,
+    /// The source the scan actually read, which the engine cache keys on.
+    source_revision: Option<Uuid>,
+    databases: Vec<DatabaseConfig>,
+    /// The rollup short-circuit, when this request may take one.
+    preagg: Option<PreaggContext>,
+}
+
+fn compile_plan(admitted: &Admitted, proj_ctx: &dyn AgentContext, scan: ScanDir) -> CompilePlan {
     // The engine cache keys on the source that was actually read, so derive it
     // from the scan itself: `is_compiled()` distinguishes a compiled revision
     // from the working copy, which `revision_id()` cannot.
@@ -344,7 +408,7 @@ pub async fn run_semantic_query(
     } else {
         None
     };
-    let databases: Vec<oxy_airlayer_compat::DatabaseConfig> = proj_ctx
+    let databases = proj_ctx
         .source()
         .list_databases()
         .iter()
@@ -356,101 +420,125 @@ pub async fn run_semantic_query(
         // dialect map and `resolve` silently falls back to the map default,
         // i.e. whichever database happens to be listed first in config.yml. A
         // workspace running airhouse alongside ClickHouse then gets ClickHouse
-        // SQL compiled for its DuckDB views, and step 6 below dutifully routes
+        // SQL compiled for its DuckDB views, and step 7 below dutifully routes
         // that SQL to the airhouse connector.
         .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
         .collect();
+    CompilePlan {
+        scan,
+        source_revision,
+        databases,
+        preagg: rollups(admitted, proj_ctx),
+    }
+}
 
-    // 5b. Attach the rollup short-circuit.
-    //
-    // This route is `route_fleet` (`router/public.rs`), so any replica may
-    // answer it, and the short-circuit is simply inert on one whose process
-    // holds no preagg cache or rollup Parquet. Nothing here forces a rollup:
-    // `preagg_context` yields `None` when the process has no cache (the
-    // internal API router, or no workspace path), and `try_resolve_preagg`
-    // yields `None` when no rollup covers the request or the manifest is
-    // stale. Both fall through to the warehouse path below.
-    //
-    // The threshold is resolved from THIS workspace's own
-    // `pre_aggregations.refresh_worker.renewal_threshold` when the process
-    // carries no global value, matching what `workspace_context` does for the
-    // IDE — the read side and the rebuild side must resolve one setting, or a
-    // workspace configuring `10m` silently gets 120s on every query.
+/// 5b. The rollup short-circuit.
+///
+/// This route is `route_fleet` (`router/public.rs`), so any replica may
+/// answer it, and the short-circuit is simply inert on one whose process
+/// holds no preagg cache or rollup Parquet. Nothing here forces a rollup:
+/// `preagg_context` yields `None` when the process has no cache (the
+/// internal API router, or no workspace path), and `try_resolve_preagg`
+/// yields `None` when no rollup covers the request or the manifest is
+/// stale. Both fall through to the warehouse path below.
+///
+/// The threshold is resolved from THIS workspace's own
+/// `pre_aggregations.refresh_worker.renewal_threshold` when the process
+/// carries no global value, matching what `workspace_context` does for the
+/// IDE — the read side and the rebuild side must resolve one setting, or a
+/// workspace configuring `10m` silently gets 120s on every query.
+///
+/// Not under a staging pin. Rollups are built from the PROMOTED model and
+/// matched by `(view, rollup, rollup_hash)`; a branch that changes a view's
+/// SQL but not its rollup declaration would be answered from a rollup of
+/// the old model, under a badge that is honest about the tier and wrong
+/// about the model. Staging compiles to warehouse SQL: slower, always right.
+fn rollups(admitted: &Admitted, proj_ctx: &dyn AgentContext) -> Option<PreaggContext> {
+    let state = &admitted.state;
     let preagg_ctx = oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx {
         cache: state.caches.preagg_cache.clone(),
         renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
     };
-    //
-    // Not under a staging pin. Rollups are built from the PROMOTED model and
-    // matched by `(view, rollup, rollup_hash)`; a branch that changes a view's
-    // SQL but not its rollup declaration would be answered from a rollup of
-    // the old model, under a badge that is honest about the tier and wrong
-    // about the model. Staging compiles to warehouse SQL: slower, always right.
-    let preagg = staging_pin
-        .is_none()
-        .then(|| {
-            state.workspaces.preagg_context(
-                project_id,
-                preagg_ctx.cache.clone(),
-                Some(preagg_ctx.renewal_threshold_secs_or(&*proj_ctx.source())),
-                // A read surface: the route badges its answer **Pre-aggregated**, so a
-                // rollup a cycle behind is a labelled number, not a wrong one.
-                oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
-            )
-        })
-        .flatten();
-
-    // 5a. Pin a scoped query to the viewer's reach before it compiles. The
-    //     layer comes from the process cache the workspace handlers share —
-    //     keyed on the source this request actually read — and is handed to
-    //     the compile below, so a scoped request walks the model at most
-    //     once, and only on a cache miss.
-    let mut scoped_layer: Option<std::sync::Arc<oxy_airlayer_compat::SemanticLayer>> = None;
-    if let Some(reach) = &viewer_reach {
-        let layers = oxy_workspace_request::SemanticLayerCacheCtx {
-            cache: state.caches.semantic_layer_cache.clone(),
-            workspace_id: project_id,
-            engine_cache: state.caches.semantic_engine_cache.clone(),
-        };
-        let layer = match layers.get_or_load(source_revision, scan.clone()).await {
-            Ok(layer) => layer,
-            Err(e) => {
-                return err_with_code(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &format!("semantic layer failed to load: {e}"),
-                    "semantic_layer_load_failed",
-                );
-            }
-        };
-        if let Err(e) = oxy_surface_core::operating_graph::binding::apply_reach_scope(
-            &ctx.db, ctx.org_id, &layer, reach, &mut req,
-        )
-        .await
-        {
-            let (status, code) = match e {
-                oxy_surface_core::operating_graph::binding::ScopeError::NoBoundView => {
-                    (StatusCode::BAD_REQUEST, "semantic_scope_unbound")
-                }
-                oxy_surface_core::operating_graph::binding::ScopeError::Db(_) => {
-                    (StatusCode::INTERNAL_SERVER_ERROR, "semantic_scope_failed")
-                }
-            };
-            return err_with_code(status, &e.to_string(), code);
-        }
-        scoped_layer = Some(layer);
+    if admitted.gate.staging_pin().is_some() {
+        return None;
     }
-    let req_clone = req;
+    state.workspaces.preagg_context(
+        admitted.project_id,
+        preagg_ctx.cache.clone(),
+        Some(preagg_ctx.renewal_threshold_secs_or(&*proj_ctx.source())),
+        // A read surface: the route badges its answer **Pre-aggregated**, so a
+        // rollup a cycle behind is a labelled number, not a wrong one.
+        oxy_airlayer_compat::query::rollup_freshness::RollupFreshness::ServeStale,
+    )
+}
+
+/// Pin a scoped query to the viewer's reach before it compiles. The layer
+/// comes from the process cache the workspace handlers share — keyed on the
+/// source this request actually read — and is handed to the compile, so a
+/// scoped request walks the model at most once, and only on a cache miss.
+async fn scope_to_reach(
+    admitted: &Admitted,
+    reach: &Reach,
+    plan: &CompilePlan,
+    req: &mut SemanticQueryConfig,
+) -> Result<Arc<SemanticLayer>, Response> {
+    let layers = oxy_workspace_request::SemanticLayerCacheCtx {
+        cache: admitted.state.caches.semantic_layer_cache.clone(),
+        workspace_id: admitted.project_id,
+        engine_cache: admitted.state.caches.semantic_engine_cache.clone(),
+    };
+    let layer = layers
+        .get_or_load(plan.source_revision, plan.scan.clone())
+        .await
+        .map_err(|e| {
+            err_with_code(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("semantic layer failed to load: {e}"),
+                "semantic_layer_load_failed",
+            )
+        })?;
+    let gate = &admitted.gate;
+    oxy_surface_core::operating_graph::binding::apply_reach_scope(
+        &gate.db,
+        gate.org_id,
+        &layer,
+        reach,
+        req,
+    )
+    .await
+    .map_err(|e| {
+        let (status, code) = match &e {
+            ScopeError::NoBoundView => (StatusCode::BAD_REQUEST, "semantic_scope_unbound"),
+            ScopeError::Db(_) => (StatusCode::INTERNAL_SERVER_ERROR, "semantic_scope_failed"),
+        };
+        err_with_code(status, e.to_string(), code)
+    })?;
+    Ok(layer)
+}
+
+/// Compile `req` via airlayer. Off-thread because compile is blocking-CPU
+/// work (parses every .view.yml / .topic.yml under the scan path); same
+/// pattern the IDE handler uses.
+async fn compile(
+    admitted: &Admitted,
+    plan: CompilePlan,
+    req: SemanticQueryConfig,
+    scoped_layer: Option<Arc<SemanticLayer>>,
+) -> Result<CompiledQuery, Response> {
     // The custom-app data plane is the highest-QPS semantic surface there is,
     // and it was rebuilding the join graph on every request. Keyed on the
     // revision this request resolved, so a bundle reading a promoted revision
     // never shares an entry with an IDE reader on the working copy.
-    let engine_cache = state.caches.semantic_engine_cache.clone();
+    let engine_cache = admitted.state.caches.semantic_engine_cache.clone();
     // Keyed on the source the scan actually read. `revision_id()` reports the
     // revision the request is PINNED to and is `Some` even on a node reading
     // its own working copy, so keying by it would let this plane share an
     // engine with the IDE's working-copy readers.
-    let engine_key =
-        oxy_airlayer_compat::EngineKey::for_source(project_id, source_revision, &databases);
+    let engine_key = oxy_airlayer_compat::EngineKey::for_source(
+        admitted.project_id,
+        plan.source_revision,
+        &plan.databases,
+    );
     // The layer a scoped request already holds is handed to the compile only
     // when the engine cache has nothing under this key — that is the one case
     // the compile would otherwise walk the model again, and cloning a whole
@@ -463,55 +551,101 @@ pub async fn run_semantic_query(
     // so a panic in the compile is captured under the custom-app surface tag
     // (`middlewares::sentry_surface`) and not on the pool thread's bare hub.
     let hub = sentry::Hub::current();
-    let compiled = match tokio::task::spawn_blocking(move || {
+    let compiled = tokio::task::spawn_blocking(move || {
         sentry::Hub::run(hub, || {
             oxy_airlayer_compat::query::compile::resolve_and_compile_cached(
                 &engine_cache,
                 engine_key,
                 &oxy_airlayer_compat::layer_source::LayerSource::from_parts(
-                    scan.directory(),
-                    scan.compiled_yaml(),
+                    plan.scan.directory(),
+                    plan.scan.compiled_yaml(),
                 ),
-                &databases,
-                &req_clone,
-                preagg.as_ref(),
+                &plan.databases,
+                &req,
+                plan.preagg.as_ref(),
                 pre_loaded_layer,
             )
         })
     })
-    .await
-    {
-        Ok(Ok(c)) => c,
+    .await;
+    match compiled {
+        Ok(Ok(c)) => Ok(c),
         Ok(Err(e)) => {
             // Airlayer compile errors are caller-input problems —
             // unknown topic, dimension typo, malformed filter. Map
             // to 400 with the airlayer message in the detail so the
             // bundle author sees exactly what to fix.
             warn!(error = %e, "semantic-query compile failed");
-            return err_with_code(
+            Err(err_with_code(
                 StatusCode::BAD_REQUEST,
                 e.to_string(),
                 "semantic_compile_failed",
-            );
+            ))
         }
         Err(e) => {
             error!("semantic compile task panicked: {e}");
-            return err(
+            Err(err(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "semantic compile task panicked",
-            );
+            ))
         }
-    };
+    }
+}
 
-    // 6. Read the rollup when one covered the request.
-    //
-    // A rollup that won't read is not a failed query: the same question has a
-    // warehouse answer, and the `Preaggregation` variant carries the SQL for
-    // it. Surfacing the DuckDB/HTTP error instead would turn a routine state —
-    // a manifest listing a rollup whose object hasn't been mirrored to this
-    // node yet — into a 500 on exactly the nodes the blob tier exists to
-    // serve. Same posture as the IDE's `/semantic` route.
-    let mut rollup: Option<(JsonValue, String)> = None;
+/// The rows a compiled query answered with, before they are shaped for the
+/// bundle, and the SQL that produced them (pre-wrap).
+struct Rows {
+    columns: Vec<String>,
+    rows: Vec<Vec<JsonValue>>,
+    truncated: bool,
+    executed_sql: String,
+}
+
+impl Rows {
+    fn answer(self, include_sql: bool) -> SemanticQueryResponse {
+        // Airlayer emits column aliases as `view__member` (dot in the
+        // member path → double underscore in the result column).
+        // Bundle authors think in member names (`store_id`,
+        // `total_store_sales`), not view-prefixed names. Strip the
+        // `view__` prefix when doing so doesn't introduce a collision
+        // with another column in the same row. Multi-view queries that
+        // would collide keep the qualified form so the bundle never sees
+        // ambiguous data.
+        //
+        // Applied to BOTH paths on purpose. `generate_reagg_sql` aliases its
+        // projection the same `view__member` way the warehouse SQL does, and a
+        // bundle must not see its row keys change depending on whether a rollup
+        // happened to cover the request — that break would be silent and
+        // intermittent.
+        let (columns, rows) = strip_view_prefix(self.columns, self.rows);
+        SemanticQueryResponse {
+            columns,
+            rows,
+            truncated: self.truncated,
+            // Under `?debug=1` this is the compiled SQL — the rollup's
+            // re-aggregation when one served the request, the warehouse SQL
+            // otherwise. Both are pre-wrap: neither carries the outer
+            // `LIMIT MAX_ROWS + 1` that actually executed, so the transport is
+            // invisible on both paths rather than one. A caller comparing the two
+            // is the only way to tell from outside that a rollup answered.
+            sql: include_sql.then(|| redact_parquet_sources(&self.executed_sql)),
+        }
+    }
+}
+
+/// 6. Read the rollup when one covered the request; 7. execute on the
+/// warehouse otherwise.
+///
+/// A rollup that won't read is not a failed query: the same question has a
+/// warehouse answer, and the `Preaggregation` variant carries the SQL for
+/// it. Surfacing the DuckDB/HTTP error instead would turn a routine state —
+/// a manifest listing a rollup whose object hasn't been mirrored to this
+/// node yet — into a 500 on exactly the nodes the blob tier exists to
+/// serve. Same posture as the IDE's `/semantic` route.
+async fn read_compiled(
+    proj_ctx: &dyn AgentContext,
+    compiled: CompiledQuery,
+) -> Result<Rows, Response> {
     let (sql, database_name) = match compiled {
         CompiledQuery::Warehouse { sql, database_name } => (sql, database_name),
         CompiledQuery::Preaggregation {
@@ -520,139 +654,93 @@ pub async fn run_semantic_query(
             warehouse_sql,
             warehouse_database,
         } => {
-            // Push the row cap into the rollup SQL the same way the warehouse
-            // branch does. Without it DuckDB drains every row of a
-            // high-cardinality `group_by` and builds a `serde_json::Value` per
-            // cell before `preagg_columns_and_rows` throws the excess away —
-            // and this connection holds a bounded `memory_limit` shared by
-            // every read (`oxy_duckdb_limits`), so a wide result spills or
-            // fails on memory the cap never needed.
-            // `MAX_ROWS + 1` so the overflow is still visible as `truncated`.
-            let read_sql = wrap_with_limit(&preagg_sql, MAX_ROWS + 1);
-            // `?debug=1` gets the SQL *without* the wrap, matching what the
-            // warehouse branch returns. The wrapper is transport, and showing
-            // it on one path only would be a second incidental tell for which
-            // path answered.
-            let executed_preagg_sql = preagg_sql.clone();
-            let src = source.clone();
-            // The request's hub, not the blocking pool's — as for the compile above.
-            let hub = sentry::Hub::current();
-            match tokio::task::spawn_blocking(move || {
-                sentry::Hub::run(hub, || {
-                    agentic_connector::rollup::execute_preagg_sql(
-                        &read_sql,
-                        super::rollup_source::rollup_source(&src),
-                    )
-                })
-            })
-            .await
-            {
-                Ok(Ok(value)) => rollup = Some((value, executed_preagg_sql)),
-                Ok(Err(e)) => warn!(
-                    remote = source.is_remote(),
-                    error = %e,
-                    "preagg rollup read failed; answering from the warehouse instead"
-                ),
-                Err(e) => warn!(
-                    error = %e,
-                    "preagg task panicked; answering from the warehouse instead"
-                ),
+            if let Some(rows) = read_rollup(preagg_sql, source).await {
+                return Ok(rows);
             }
             (warehouse_sql, warehouse_database)
         }
     };
-
-    // 7. Execute, unless step 6 already answered. The warehouse branch keeps
-    //    the outer-LIMIT wrap `/query` uses so a semantic query producing
-    //    millions of rows still respects the row cap; the rollup branch caps
-    //    in `preagg_columns_and_rows` for the same reason, so a bundle sees
-    //    one row ceiling however the question was answered.
-    let (raw_columns, raw_rows, truncated, executed_sql) = match rollup {
-        Some((value, preagg_sql)) => {
-            let (columns, rows, truncated) = preagg_columns_and_rows(value, MAX_ROWS);
-            (columns, rows, truncated, preagg_sql)
-        }
-        None => {
-            // Resolve connector for the database the topic compiled against.
-            // airlayer's resolver may pick a different db than the project's
-            // default if the topic's first view declares `datasource:` — honor
-            // that decision. Only reached on the warehouse path: a rollup read
-            // never needs a warehouse connection.
-            let connector = match proj_ctx.connector(&database_name).await {
-                Ok(c) => c,
-                Err(OxyError::ConfigurationError(msg)) => {
-                    return err(StatusCode::BAD_REQUEST, msg);
-                }
-                Err(e) => {
-                    // Surface the underlying error to the bundle author —
-                    // mirrors `query.rs`. Agentic-connector error strings are
-                    // host/protocol diagnostics, no secret values.
-                    error!("connector build failed for '{database_name}': {e}");
-                    return err(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        format!("failed to connect to database '{database_name}': {e}"),
-                    );
-                }
-            };
-            // `MAX_ROWS + 1` for the same reason the rollup branch uses it:
-            // asking for one row past the cap makes `truncated` exact instead
-            // of a `len() == MAX_ROWS` guess that fires on a result which
-            // happens to be exactly MAX_ROWS rows. Both paths now answer the
-            // question the same way.
-            let limited_sql = wrap_with_limit(&sql, MAX_ROWS + 1);
-            let response = match execute_compiled_sql(connector, &limited_sql).await {
-                Ok(r) => r,
-                Err(resp) => return resp,
-            };
-            (response.columns, response.rows, response.truncated, sql)
-        }
-    };
-
-    // Airlayer emits column aliases as `view__member` (dot in the
-    // member path → double underscore in the result column).
-    // Bundle authors think in member names (`store_id`,
-    // `total_store_sales`), not view-prefixed names. Strip the
-    // `view__` prefix when doing so doesn't introduce a collision
-    // with another column in the same row. Multi-view queries that
-    // would collide keep the qualified form so the bundle never sees
-    // ambiguous data.
+    // 7. The warehouse branch keeps the outer-LIMIT wrap `/query` uses so a
+    //    semantic query producing millions of rows still respects the row
+    //    cap; the rollup branch caps in `preagg_columns_and_rows` for the
+    //    same reason, so a bundle sees one row ceiling however the question
+    //    was answered.
     //
-    // Applied to BOTH paths on purpose. `generate_reagg_sql` aliases its
-    // projection the same `view__member` way the warehouse SQL does, and a
-    // bundle must not see its row keys change depending on whether a rollup
-    // happened to cover the request — that break would be silent and
-    // intermittent.
-    let (columns, rows) = strip_view_prefix(raw_columns, raw_rows);
+    // Resolve connector for the database the topic compiled against.
+    // airlayer's resolver may pick a different db than the project's
+    // default if the topic's first view declares `datasource:` — honor
+    // that decision. Only reached on the warehouse path: a rollup read
+    // never needs a warehouse connection.
+    let connector = connector_for(proj_ctx, &database_name).await?;
+    // `MAX_ROWS + 1` for the same reason the rollup branch uses it:
+    // asking for one row past the cap makes `truncated` exact instead
+    // of a `len() == MAX_ROWS` guess that fires on a result which
+    // happens to be exactly MAX_ROWS rows. Both paths now answer the
+    // question the same way.
+    let limited_sql = wrap_with_limit(&sql, MAX_ROWS + 1);
+    let response = execute_compiled_sql(connector, &limited_sql).await?;
+    Ok(Rows {
+        columns: response.columns,
+        rows: response.rows,
+        truncated: response.truncated,
+        executed_sql: sql,
+    })
+}
 
-    let semantic_response = SemanticQueryResponse {
-        columns,
-        rows,
-        truncated,
-        // Under `?debug=1` this is the compiled SQL — the rollup's
-        // re-aggregation when one served the request, the warehouse SQL
-        // otherwise. Both are pre-wrap: neither carries the outer
-        // `LIMIT MAX_ROWS + 1` that actually executed, so the transport is
-        // invisible on both paths rather than one. A caller comparing the two
-        // is the only way to tell from outside that a rollup answered.
-        sql: if include_sql {
-            Some(redact_parquet_sources(&executed_sql))
-        } else {
-            None
-        },
-    };
-
-    let bytes = match serde_json::to_vec(&semantic_response) {
-        Ok(b) => b,
-        Err(e) => {
-            error!("serialize semantic response: {e}");
-            return Json(semantic_response).into_response();
+/// The rollup's rows for `preagg_sql`, or `None` when the read failed and
+/// the warehouse should answer instead.
+async fn read_rollup(preagg_sql: String, source: PreaggSource) -> Option<Rows> {
+    // Push the row cap into the rollup SQL the same way the warehouse
+    // branch does. Without it DuckDB drains every row of a
+    // high-cardinality `group_by` and builds a `serde_json::Value` per
+    // cell before `preagg_columns_and_rows` throws the excess away —
+    // and this connection holds a bounded `memory_limit` shared by
+    // every read (`oxy_duckdb_limits`), so a wide result spills or
+    // fails on memory the cap never needed.
+    // `MAX_ROWS + 1` so the overflow is still visible as `truncated`.
+    let read_sql = wrap_with_limit(&preagg_sql, MAX_ROWS + 1);
+    let remote = source.is_remote();
+    // The request's hub, not the blocking pool's — as for the compile.
+    let hub = sentry::Hub::current();
+    let read = tokio::task::spawn_blocking(move || {
+        sentry::Hub::run(hub, || {
+            agentic_connector::rollup::execute_preagg_sql(
+                &read_sql,
+                super::rollup_source::rollup_source(&source),
+            )
+        })
+    })
+    .await;
+    match read {
+        Ok(Ok(value)) => {
+            let (columns, rows, truncated) = preagg_columns_and_rows(value, MAX_ROWS);
+            // `?debug=1` gets the SQL *without* the wrap, matching what the
+            // warehouse branch returns. The wrapper is transport, and showing
+            // it on one path only would be a second incidental tell for which
+            // path answered.
+            Some(Rows {
+                columns,
+                rows,
+                truncated,
+                executed_sql: preagg_sql,
+            })
         }
-    };
-    let body = bytes::Bytes::from(bytes);
-    state
-        .workspaces
-        .cache(project_id, cache_ns, &cache_scope, &cache_sql, body.clone());
-    json_body(body)
+        Ok(Err(e)) => {
+            warn!(
+                remote,
+                error = %e,
+                "preagg rollup read failed; answering from the warehouse instead"
+            );
+            None
+        }
+        Err(e) => {
+            warn!(
+                error = %e,
+                "preagg task panicked; answering from the warehouse instead"
+            );
+            None
+        }
+    }
 }
 
 /// Reshape `execute_preagg_sql`'s result into the bundle's row-major form.
@@ -752,76 +840,6 @@ fn bare_member_name(col: &str) -> Option<&str> {
 
 pub(crate) use oxy_surface_core::semantic_limit::wrap_with_limit;
 
-/// Replace the argument of every `read_parquet('...')` with a placeholder.
-///
-/// `?debug=1` exists to show the *shape* of the query that ran, not where the
-/// bytes live: a rollup's SQL embeds an `s3://<bucket>/<key>` URI or an
-/// absolute state-dir path, neither of which the bundle author needs and both
-/// of which describe server-side storage layout. No credentials appear in the
-/// string either way — this keeps the disclosure surface the same as the
-/// warehouse path's.
-fn redact_parquet_sources(sql: &str) -> String {
-    let mut out = String::with_capacity(sql.len());
-    let mut rest = sql;
-    // The call-site search itself is quote-unaware: a string literal whose
-    // *contents* were `read_parquet(` would start a redaction. Caller-supplied
-    // filter values DO reach this string — airlayer inlines them as literals,
-    // there are no bind parameters — so a bundle can inject that text. It
-    // can't hide anything, though: `generate_reagg_sql` puts the real
-    // `read_parquet(` in the `FROM`, ahead of any `WHERE` literal, so the
-    // genuine path is always consumed first and an injected call can only
-    // mangle the caller's own `?debug=1` output. Left as is on that basis —
-    // and the `None` arm below redacts rather than emitting the remainder, so
-    // the argument does not have to assume airlayer keeps emitting exactly one
-    // call the way it does today.
-    while let Some(idx) = rest.find("read_parquet(") {
-        let (head, tail) = rest.split_at(idx + "read_parquet(".len());
-        out.push_str(head);
-        // Balance parens rather than stopping at the first `)`: airlayer emits
-        // a single quoted path today, but a list or glob helper
-        // (`read_parquet(list_value('a','b'))`) would otherwise be cut mid-call
-        // and leave unbalanced SQL in the response.
-        let mut depth = 1usize;
-        let mut in_quote = false;
-        let mut end = None;
-        for (i, c) in tail.char_indices() {
-            // Parens inside a string literal are path characters, not
-            // structure: `read_parquet('/data/a)b.parquet')` would otherwise
-            // close at the quoted `)` and leak the rest of the path.
-            match c {
-                '\'' => in_quote = !in_quote,
-                '(' if !in_quote => depth += 1,
-                ')' if !in_quote => {
-                    depth -= 1;
-                    if depth == 0 {
-                        end = Some(i);
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        match end {
-            Some(close) => {
-                out.push_str("'<redacted>'");
-                rest = &tail[close..];
-            }
-            // Unbalanced input — an injected filter literal can leave the
-            // quote state stuck. Redact and stop: emitting the remainder
-            // verbatim would disclose every later `read_parquet(` path to a
-            // request that controls the injection. Debug SQL is best-effort by
-            // then, so a truncation is the right trade.
-            None => {
-                out.push_str("'<redacted>'");
-                rest = "";
-                break;
-            }
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
 /// Apply the row cap to a warehouse result and say whether anything was cut.
 ///
 /// The caller wraps in `LIMIT MAX_ROWS + 1`, so an extra row is evidence, not
@@ -892,253 +910,5 @@ async fn enqueue_lazy_compile(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wrap_with_limit_appends_outer_limit() {
-        let wrapped = wrap_with_limit("SELECT 1", 100);
-        assert!(wrapped.starts_with("SELECT * FROM (\nSELECT 1\n)"));
-        assert!(wrapped.ends_with("LIMIT 100"));
-    }
-
-    #[test]
-    fn wrap_with_limit_strips_trailing_semicolon() {
-        let wrapped = wrap_with_limit("SELECT 1;", 100);
-        assert!(!wrapped.contains("SELECT 1;"));
-    }
-
-    #[test]
-    fn strip_view_prefix_simplifies_single_view() {
-        let cols = vec![
-            "store_performance__store_id".to_string(),
-            "store_performance__total_sales".to_string(),
-        ];
-        let rows = vec![vec![JsonValue::from(1), JsonValue::from(100.0)]];
-        let (new_cols, new_rows) = strip_view_prefix(cols, rows);
-        assert_eq!(new_cols, vec!["store_id", "total_sales"]);
-        // Rows are unchanged in order; column positions match.
-        assert_eq!(new_rows[0][0], JsonValue::from(1));
-        assert_eq!(new_rows[0][1], JsonValue::from(100.0));
-    }
-
-    #[test]
-    fn strip_view_prefix_keeps_collisions_qualified() {
-        // Two views both contribute a `store_id` dimension → keep
-        // both qualified so the bundle gets unambiguous data.
-        let cols = vec![
-            "sales__store_id".to_string(),
-            "inventory__store_id".to_string(),
-        ];
-        let rows = vec![vec![JsonValue::from(1), JsonValue::from(2)]];
-        let (new_cols, _) = strip_view_prefix(cols.clone(), rows);
-        assert_eq!(new_cols, cols, "collisions must keep view prefix");
-    }
-
-    #[test]
-    fn strip_view_prefix_leaves_already_bare_alone() {
-        let cols = vec!["count".to_string(), "id".to_string()];
-        let rows = vec![vec![JsonValue::from(1), JsonValue::from(2)]];
-        let (new_cols, _) = strip_view_prefix(cols.clone(), rows);
-        assert_eq!(new_cols, cols);
-    }
-
-    #[test]
-    fn strip_view_prefix_mixed_strips_only_uncollided() {
-        let cols = vec![
-            "sales__amount".to_string(),   // bare `amount` available, no collision
-            "sales__store_id".to_string(), // bare `store_id` would collide with next
-            "inventory__store_id".to_string(),
-        ];
-        let rows = vec![vec![
-            JsonValue::from(10),
-            JsonValue::from(1),
-            JsonValue::from(2),
-        ]];
-        let (new_cols, _) = strip_view_prefix(cols, rows);
-        assert_eq!(
-            new_cols,
-            vec!["amount", "sales__store_id", "inventory__store_id"]
-        );
-    }
-
-    #[test]
-    fn bare_member_name_handles_unexpected_shapes() {
-        assert_eq!(bare_member_name("view__member"), Some("member"));
-        assert_eq!(bare_member_name("no_underscore"), None);
-        // Defensive: airlayer doesn't emit triple-underscored names,
-        // but if it ever does, the parser bails out rather than guess.
-        assert_eq!(bare_member_name("view__weird__name"), None);
-    }
-
-    #[test]
-    fn preagg_columns_and_rows_reshapes_to_positional() {
-        let value = serde_json::json!({
-            "columns": ["store_id", "total"],
-            "rows": [
-                { "store_id": 1, "total": 10.5 },
-                { "store_id": 2, "total": 20.0 },
-            ],
-        });
-        let (cols, rows, truncated) = preagg_columns_and_rows(value, 10);
-        assert_eq!(cols, vec!["store_id", "total"]);
-        assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0], vec![JsonValue::from(1), JsonValue::from(10.5)]);
-        assert_eq!(rows[1], vec![JsonValue::from(2), JsonValue::from(20.0)]);
-        assert!(!truncated);
-    }
-
-    #[test]
-    fn preagg_columns_and_rows_fills_missing_keys_with_null() {
-        // The desync guard: a row object lacking a column must yield an
-        // explicit null, not a short row that shifts every later column.
-        let value = serde_json::json!({
-            "columns": ["a", "b", "c"],
-            "rows": [ { "a": 1, "c": 3 } ],
-        });
-        let (_, rows, _) = preagg_columns_and_rows(value, 10);
-        assert_eq!(
-            rows[0],
-            vec![JsonValue::from(1), JsonValue::Null, JsonValue::from(3)]
-        );
-    }
-
-    #[test]
-    fn preagg_columns_and_rows_truncates_at_the_boundary() {
-        let mk = |n: usize| {
-            serde_json::json!({
-                "columns": ["a"],
-                "rows": (0..n).map(|i| serde_json::json!({ "a": i })).collect::<Vec<_>>(),
-            })
-        };
-        // Exactly at the cap: kept whole, not flagged.
-        let (_, rows, truncated) = preagg_columns_and_rows(mk(3), 3);
-        assert_eq!(rows.len(), 3);
-        assert!(!truncated);
-        // One over — which is what the `MAX_ROWS + 1` SQL limit produces.
-        let (_, rows, truncated) = preagg_columns_and_rows(mk(4), 3);
-        assert_eq!(rows.len(), 3);
-        assert!(truncated);
-    }
-
-    #[test]
-    fn preagg_columns_and_rows_tolerates_a_shapeless_value() {
-        let (cols, rows, truncated) = preagg_columns_and_rows(serde_json::json!({}), 10);
-        assert!(cols.is_empty());
-        assert!(rows.is_empty());
-        assert!(!truncated);
-    }
-
-    #[test]
-    fn preagg_sql_limit_uses_the_same_wrapper_as_the_warehouse_path() {
-        // Parity: both branches cap in SQL, and the rollup asks for one extra
-        // row so `preagg_columns_and_rows` can still see the overflow.
-        let wrapped = wrap_with_limit("SELECT 1", MAX_ROWS + 1);
-        assert!(wrapped.ends_with(&format!("LIMIT {}", MAX_ROWS + 1)));
-    }
-
-    #[test]
-    fn redact_parquet_sources_hides_storage_locations() {
-        let sql = "SELECT a FROM read_parquet('s3://bucket/key/part.parquet') GROUP BY a";
-        let out = redact_parquet_sources(sql);
-        assert!(!out.contains("s3://"), "{out}");
-        assert_eq!(
-            out, "SELECT a FROM read_parquet('<redacted>') GROUP BY a",
-            "the query shape must survive redaction"
-        );
-    }
-
-    #[test]
-    fn cap_and_flag_matches_the_rollup_boundary() {
-        let obj = |i: usize| JsonValue::from(i);
-        // Exactly at the cap: kept whole, not flagged — the same boundary
-        // `preagg_columns_and_rows_truncates_at_the_boundary` asserts.
-        let (rows, truncated) = cap_and_flag((0..MAX_ROWS).map(obj).collect(), false);
-        assert_eq!(rows.len(), MAX_ROWS);
-        assert!(!truncated);
-        // One over, which is what the `MAX_ROWS + 1` wrap produces: flagged,
-        // and the evidence row is dropped rather than served.
-        let (rows, truncated) = cap_and_flag((0..MAX_ROWS + 1).map(obj).collect(), false);
-        assert_eq!(rows.len(), MAX_ROWS);
-        assert!(truncated);
-    }
-
-    #[test]
-    fn cap_and_flag_honours_the_connector_backstop() {
-        // A wide-row byte truncation stops below MAX_ROWS; the length check
-        // alone would call that a complete result.
-        let (rows, truncated) = cap_and_flag(vec![JsonValue::from(1)], true);
-        assert_eq!(rows.len(), 1);
-        assert!(truncated);
-    }
-
-    #[test]
-    fn redact_parquet_sources_ignores_parens_inside_the_path() {
-        // A `)` in an S3 key or state-dir path is structure to a naive counter
-        // and would leak the rest of the path.
-        let out = redact_parquet_sources("SELECT 1 FROM read_parquet('/data/a)b.parquet')");
-        assert_eq!(out, "SELECT 1 FROM read_parquet('<redacted>')");
-        assert!(!out.contains("b.parquet"));
-    }
-
-    #[test]
-    fn redact_parquet_sources_balances_nested_parens() {
-        // Not a shape airlayer emits today, but a list/glob helper would
-        // otherwise be cut mid-call and leave unbalanced SQL in the response.
-        let out = redact_parquet_sources("SELECT 1 FROM read_parquet(list_value('a','b')) t");
-        assert_eq!(out, "SELECT 1 FROM read_parquet('<redacted>') t");
-    }
-
-    #[test]
-    fn redact_parquet_sources_handles_several_and_leaves_other_sql_alone() {
-        let sql = "SELECT * FROM read_parquet('/a.parquet')                    JOIN read_parquet('/b.parquet') USING (id)";
-        let out = redact_parquet_sources(sql);
-        assert_eq!(out.matches("'<redacted>'").count(), 2);
-        assert!(!out.contains(".parquet"));
-        assert_eq!(redact_parquet_sources("SELECT 1"), "SELECT 1");
-        // Malformed input must not loop forever — and must not fall back to
-        // emitting the remainder, which is how an injected unbalanced quote
-        // would disclose a later real path.
-        assert_eq!(
-            redact_parquet_sources("read_parquet('unclosed"),
-            "read_parquet('<redacted>'"
-        );
-        assert_eq!(
-            redact_parquet_sources(
-                "SELECT * FROM read_parquet('/real.parquet') \
-                 WHERE a = 'read_parquet('x'"
-            ),
-            "SELECT * FROM read_parquet('<redacted>') WHERE a = 'read_parquet('<redacted>'",
-            "an injected unbalanced quote truncates instead of leaking the rest"
-        );
-    }
-
-    #[test]
-    fn airhouse_managed_reports_the_dialect_it_actually_speaks() {
-        // The invariant this file's fix rests on. `database_type` names the
-        // config keyword; `dialect()` names the engine. Handing airlayer the
-        // keyword is why a DuckDB view compiled as ClickHouse: `from_str`
-        // cannot classify "airhouse_managed", so the datasource is dropped
-        // from the dialect map and silently inherits whichever dialect
-        // config.yml happens to list first.
-        use oxy_config::model::{AirhouseManaged, Database, DatabaseType};
-
-        let db = Database {
-            name: "july_airhouse".to_string(),
-            database_type: DatabaseType::AirhouseManaged(AirhouseManaged {}),
-        };
-
-        assert_eq!(db.database_type.to_string(), "airhouse_managed");
-        assert_eq!(db.dialect(), "duckdb");
-        // Deliberately NOT asserting that airlayer cannot parse the raw keyword.
-        // oxy-hq/airlayer#93 teaches it exactly that, so the assertion would be
-        // a tripwire that fires on the pin-bump PR -- the change least equipped
-        // to interpret it, and the one where `dialect()` is still correct
-        // anyway. What matters is the mapping below, which survives the bump.
-        assert_eq!(
-            oxy_airlayer_compat::Dialect::from_str(&db.dialect()),
-            Some(oxy_airlayer_compat::Dialect::DuckDB),
-            "dialect() must land on the engine airhouse actually speaks"
-        );
-    }
-}
+#[path = "semantic_query_tests.rs"]
+mod tests;

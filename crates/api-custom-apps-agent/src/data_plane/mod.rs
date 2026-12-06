@@ -6,6 +6,11 @@
 //! - `POST /api/projects/{project_id}/semantic-query`
 //!   ([`semantic_query::run_semantic_query`]) — a semantic query compiled from
 //!   the promoted revision's model.
+//! - `POST /api/projects/{project_id}/boot` ([`boot::run_boot`]) — a first
+//!   screen's `/query` and `/semantic-query` reads in one request, behind one
+//!   gate, each answer streamed as an NDJSON line when it finishes. Each read
+//!   runs through its single endpoint's own answer on the admitted request
+//!   (`admitted`), so the rules and the cache entries are theirs.
 //! - `/api/projects/{project_id}/semantic/metric-tree*` ([`metric_tree`],
 //!   [`metric_tree_projection`]) — the metric tree's analysis ops, the twins of
 //!   the IDE's workspace routes, entered through the semantic boundary
@@ -30,6 +35,8 @@
 //! lines reach the platform logs; the warehouse connector's own lines
 //! (`agentic_connector`) are still shaped in Sentry Logs.
 
+mod admitted;
+pub mod boot;
 pub mod metric_tree;
 pub mod metric_tree_projection;
 pub mod query;

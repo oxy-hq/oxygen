@@ -71,7 +71,7 @@ pub async fn check_custom_app_gates(
 
 /// [`check_custom_app_gates`] for the reads that also admit the platform
 /// checker on an app's staging and its production (`/query`,
-/// `/semantic-query`, `shell-context`):
+/// `/semantic-query`, `/boot`, `shell-context`):
 /// `oxy_custom_apps::gate::check_custom_app_read_gates`.
 pub async fn check_custom_app_read_gates(
     headers: &HeaderMap,

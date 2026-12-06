@@ -41,7 +41,9 @@ axum = { workspace = true }
 chrono = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# `raw_value`: a `/boot` item's body is kept as the JSON text the caller sent,
+# so a semantic item is cached under the same key as its single request.
+serde_json = { workspace = true, features = ["raw_value"] }
 tokio = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
@@ -74,6 +76,9 @@ agentic-pipeline = { workspace = true }
 oxy-config-loader = { workspace = true }
 tempfile = { workspace = true }
 tower = { workspace = true, features = ["util"] }
+# `compression_tests`: decode a compressed NDJSON stream as it arrives.
+flate2 = { workspace = true }
+brotli = { workspace = true }
 # The in-source DB tests' harness (`oxy_test_utils::db`).
 oxy-test-utils = { workspace = true }
 

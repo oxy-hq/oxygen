@@ -92,6 +92,8 @@ mod custom_app_agent_ask_cancel;
 #[cfg(feature = "dev-tools")]
 mod custom_app_agent_ask_queue;
 #[cfg(feature = "dev-tools")]
+mod custom_app_boot;
+#[cfg(feature = "dev-tools")]
 mod custom_app_procedure_run_attempts;
 #[cfg(feature = "dev-tools")]
 mod custom_app_procedure_run_queue;

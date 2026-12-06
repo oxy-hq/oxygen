@@ -266,6 +266,7 @@ async fn the_served_openapi_document_includes_the_surfaces() {
     for path in [
         "/projects/{project_id}/query",
         "/projects/{project_id}/semantic-query",
+        "/projects/{project_id}/boot",
     ] {
         let item = doc
             .paths
