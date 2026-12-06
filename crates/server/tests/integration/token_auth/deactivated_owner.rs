@@ -42,18 +42,17 @@ fn function_surface() -> Router {
         )
         .with_state(custom_apps_serve::ServeState::new(
             custom_apps_serve::ServeParts {
-                query_exec: Arc::new(
+                preagg: PreaggCacheCtx::default(),
+                compile: oxy_server::runtime_host::compile_host(),
+                revisions: oxy_compile_runtime::compiled_revisions(),
+                relay: crate::function_relay(),
+                invoker: crate::function_invoker(Arc::new(
                     oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor::new(
                         oxy_server::runtime_host::runtime_host(),
                         // Detached driver ports: nothing here seeds an Airway run.
                         oxy_server::agentic_surface::detached_drivers().airway,
                     ),
-                ),
-                preagg: PreaggCacheCtx::default(),
-                compile: oxy_server::runtime_host::compile_host(),
-                usage_sink: crate::usage_sink(),
-                revisions: oxy_compile_runtime::compiled_revisions(),
-                relay: crate::function_relay(),
+                )),
             },
         ))
 }

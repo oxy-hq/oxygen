@@ -5,10 +5,10 @@
 //!
 //! | Module | Owns |
 //! | --- | --- |
-//! | [`event`] | the events (`start` / `log` / `finish`) and their `NOTIFY` wire form |
-//! | [`producer`] | one follower per invocation, wherever the isolate runs |
-//! | [`gate`] | "is this pair watched?", read at most once a second per process |
-//! | [`watchers`] | the `app_environment_tails` leases a stream holds |
+//! | `oxy_custom_apps::tail::event` | the events (`start` / `log` / `finish`) and their `NOTIFY` wire form |
+//! | `oxy_custom_apps::tail::producer` | one follower per invocation, wherever the isolate runs |
+//! | `oxy_custom_apps::tail::gate` | "is this pair watched?", read at most once a second per process |
+//! | `oxy_custom_apps::tail::watchers` | the `app_environment_tails` leases a stream holds |
 //! | [`listener`] | this process's `LISTEN` connection, opened on the first tail |
 //! | [`bus`] | this process's subscribers, a bounded ring per pair |
 //! | [`stream`] | one stream's events and their SSE framing |
@@ -29,7 +29,7 @@
 //!   this process's subscribers ([`bus::deliver_local`]). The same primitive
 //!   chat (`chat::delivery`) and the task router already ride — no new
 //!   infrastructure. Unlike chat, the payload **is** the content (a batch of
-//!   lines, each cut to [`event::MAX_MESSAGE_BYTES`], the envelope under
+//!   lines, each cut to `event::MAX_MESSAGE_BYTES`, the envelope under
 //!   Postgres's 8000-byte limit): there is no durable store of lines to
 //!   re-read when capture is off, which is the case this route exists for.
 //! - **Gate:** producers `NOTIFY` only for an `(app, environment)` someone is
@@ -39,7 +39,7 @@
 //!   pairs at most once a second and checks it locally. Without the gate every
 //!   production invocation would `NOTIFY`, and each `NOTIFY` serialises its
 //!   transaction's commit on a database-wide lock. A stream says `open` only
-//!   after [`gate::SETTLE`], so every call started after `open` is tailed.
+//!   after `gate::SETTLE`, so every call started after `open` is tailed.
 //! - **Not guaranteed:** `NOTIFY` is fire-and-forget. A listener reconnect
 //!   loses what was sent meanwhile (the stream says so with a `dropped`
 //!   marker), and a resume replays invocation **outcomes** from
@@ -53,16 +53,12 @@
 //! behind loses the oldest events and is told how many, as a
 //! [`bus::Frame::Dropped`] marker — the buffer never grows. A producer sends
 //! at most the isolate's own capped log buffer, every
-//! [`producer::FOLLOW_EVERY`], and only while its pair is watched.
+//! `producer::FOLLOW_EVERY`, and only while its pair is watched.
 
 pub mod admission;
 pub mod bus;
-pub mod event;
-pub mod gate;
 pub mod handler;
 pub mod listener;
-pub mod producer;
 pub mod recheck;
 pub mod resume;
 pub mod stream;
-pub mod watchers;

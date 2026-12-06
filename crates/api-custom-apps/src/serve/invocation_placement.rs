@@ -97,7 +97,7 @@ fn place(holds_working_copy: bool, servability: Servability, factory_reachable: 
 /// Boxed, by a plain `fn`, so the caller holds a pointer. An inline `.await`
 /// of an `async fn` reserves the callee's whole future in the caller's poll
 /// frame in a debug build, and the function handler's frame
-/// (`custom_apps_functions::invoke_function`) stays on the stack for the
+/// (`function_request::invoke_function`) stays on the stack for the
 /// entire run, nested under everything that awaits it. Awaited inline, this
 /// one (the relay is a reqwest send) grew that frame by 21 KB and pushed a
 /// test thread that runs a function past its 2 MiB stack. A `Box::pin` at the

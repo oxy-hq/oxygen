@@ -1,6 +1,6 @@
 //! The stages every function invocation walks, whichever door it came in by.
 //!
-//! A route call (`invoke_function`) and a queued run (`run_scheduled_function`
+//! A route call (`invoke_admitted`) and a queued run (`run_scheduled_function`
 //! — a schedule, a webhook, a Run now, an Airway step) used to re-implement
 //! the same preparation side by side: resolve the environment, admit the run,
 //! find the function in its build, load the build record and the policy the

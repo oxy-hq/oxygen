@@ -14,3 +14,9 @@ pub mod custom_apps_functions;
 // `oxy-server`'s (`surface_contexts::custom_apps`, domain S3-7).
 pub mod function_runtime;
 pub(crate) mod notify_ports;
+/// The org directory `ctx.org.*` reads (out of the `serve` group with
+/// custom-apps split B5: the host is its one caller).
+pub mod org_directory;
+/// The audit entries a custom app's writes and held calls are recorded as
+/// (out of the `serve` group with custom-apps split B5).
+pub mod write_record_audit;

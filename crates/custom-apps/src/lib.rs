@@ -66,6 +66,9 @@
 //!   middleware that reads the table.
 //! - `env_policy`: what a function may do in the environment it runs in, one
 //!   decision per host op, and the SQL fences of its isolated homes.
+//! - `log_line`, `tail`: a function run's captured log line, and the producing
+//!   half of an environment's live tail (events, follower, watched gate,
+//!   leases); the serve surface holds the route that streams it.
 
 // The usage sink's chained connector futures (`usage_airhouse`) exceed the
 // default type-layout query depth of 128, as the same code did in `oxy-app`.
@@ -100,7 +103,7 @@ pub use self::core::{
 };
 pub use self::data::event_store;
 pub use self::planes::{outbox, storage};
-pub use self::runtime::env_policy;
+pub use self::runtime::{env_policy, log_line, tail};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{

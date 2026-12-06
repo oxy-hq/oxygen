@@ -222,12 +222,11 @@ fn serve_with_rollups() -> Router {
         )
         .with_state(custom_apps_serve::ServeState::new(
             custom_apps_serve::ServeParts {
-                query_exec: crate::query_executor(),
                 preagg,
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                usage_sink: crate::usage_sink(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: crate::function_relay(),
+                invoker: crate::function_invoker(crate::query_executor()),
             },
         ))
 }

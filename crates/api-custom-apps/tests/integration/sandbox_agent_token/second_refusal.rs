@@ -20,11 +20,12 @@ use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use axum::routing::post;
 use axum::{Router, middleware};
 use oxy_api_custom_apps::admin::apps::handlers::run_function_job;
-use oxy_api_custom_apps::custom_apps_functions::handle_function_request;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_publish::{PublishError, PublishTarget, publish_handler};
+use oxy_api_custom_apps::serve::function_request::handle_function_request;
 use oxy_authn::middleware::{AuthState, auth_middleware};
 use oxy_authn::token::SandboxAgent;
+use oxy_surface_core::function_seam::FunctionRequest;
 use serde_json::Value;
 use tower::ServiceExt;
 
@@ -158,18 +159,19 @@ async fn call_unfenced(agent: &Agent, environment: Option<&str>) -> StatusCode {
         headers.insert("x-oxy-app-env", environment.parse().expect("a header"));
     }
     let uri = format!("/customer-apps/{}/{APP}/fn/whoami", agent.t.org_slug);
-    handle_function_request(
-        &agent.t.org_slug,
-        APP,
-        "whoami",
-        Method::POST,
-        uri.parse().expect("a uri"),
+    let state = crate::serve_state();
+    let request = FunctionRequest {
+        org_slug: &agent.t.org_slug,
+        app_slug: APP,
+        function_name: "whoami",
+        method: Method::POST,
+        uri: uri.parse().expect("a uri"),
         headers,
-        axum::body::Bytes::from_static(b"{}"),
-        crate::serve_state(),
-    )
-    .await
-    .status()
+        body: axum::body::Bytes::from_static(b"{}"),
+        // The serve state's own: no preagg cache in a test process.
+        preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
+    };
+    handle_function_request(request, state).await.status()
 }
 
 /// A production call, and a staging one: the function gate refuses the

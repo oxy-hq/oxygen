@@ -42,7 +42,9 @@
 //! (`crates/app/src/integrations/**` too, until its last request path, the OAuth
 //! connects, left for `oxy-api-workspace-config` on 2026-11-21), and the request-path
 //! cores in `crates/world-model/src/{graph,cohort}/**` that the World Model handlers
-//! call into: the handler layer, the surface crates `oxy-server` mounts, and the
+//! call into, and `crates/custom-apps/src/runtime/tail/**`, the live tail's producing
+//! half the `/fn` route and the tail stream run (lowered out of
+//! `oxy-api-custom-apps`' `serve::custom_apps_tail` by custom-apps split B5): the handler layer, the surface crates `oxy-server` mounts, and the
 //! handler bodies lowered out of them. Test code is out:
 //! files under a `tests/` directory, `tests.rs` and `*_tests.rs` modules, the few
 //! `#[cfg(test)] mod x;` files named in [`TEST_ONLY_FILES`], and every
@@ -442,19 +444,19 @@ const ALLOWED: &[(&str, &str)] = &[
         "a queue executor's own task: `SandboxTeardownExecutor::execute`",
     ),
     (
-        "@ca/serve/custom_apps_tail/listener.rs",
-        "process-wide LISTEN connection for the function log tail, started once, plus \
-         its connection driver. Per-process by nature: it feeds this pod's streams",
-    ),
-    (
-        "@ca/serve/custom_apps_tail/producer.rs",
+        "@ca/runtime/tail/producer.rs",
         "only pumps this request's own SSE stream: follows one invocation's log for \
          the stream that opened it, under that request's hub",
     ),
     (
-        "@ca/serve/custom_apps_tail/watchers.rs",
+        "@ca/runtime/tail/watchers.rs",
         "holds the watcher row's lease for as long as the request's stream is open; \
          the renewals belong to that request and stop with it",
+    ),
+    (
+        "@ca/serve/custom_apps_tail/listener.rs",
+        "process-wide LISTEN connection for the function log tail, started once, plus \
+         its connection driver. Per-process by nature: it feeds this pod's streams",
     ),
     (
         "@ca/admin/custom_apps_usage_backfill.rs",
@@ -542,6 +544,12 @@ fn scan_roots() -> Vec<PathBuf> {
         // process plumbing, not a handler, and stays outside.
         crates.join("world-model/src/graph"),
         crates.join("world-model/src/cohort"),
+        // The live tail's producing half, lowered out of the custom-apps
+        // surface's `serve::custom_apps_tail` into `oxy-custom-apps` (custom-apps
+        // split B5): the follower every `/fn` call starts and the lease a tail
+        // stream holds are still request paths. The rest of that crate is not
+        // walked.
+        crates.join("custom-apps/src/runtime/tail"),
     ];
     let mut surfaces: Vec<PathBuf> = crate::surface_crates()
         .into_iter()

@@ -346,5 +346,5 @@ pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {
 /// tests mount. In `custom_app_functions_fixture`, which has no tests of its
 /// own, so `oxy-server`'s group can include it (depth E6, 5/5).
 pub(crate) use custom_app_functions_fixture::{
-    function_relay, query_executor, serve_state, usage_sink,
+    function_invoker, function_relay, query_executor, serve_state, usage_sink,
 };

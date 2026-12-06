@@ -57,7 +57,7 @@ use oxy_host_dispatch::custom_domain_host::CustomDomainCtx;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use oxy_custom_apps::env_resolve::{EnvironmentBuilds, resolve_environment};
-use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRequest};
+use oxy_surface_core::function_seam::FunctionRequest;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 mod credential_refusal;
@@ -81,16 +81,15 @@ pub mod custom_apps_shell_context;
 pub mod custom_apps_tail;
 pub mod custom_domains;
 pub mod function_relay;
+pub mod function_request;
 pub mod health;
 pub mod home_widgets;
 pub mod html_cache;
 pub(crate) mod invocation_placement;
 pub mod logs;
 pub mod me_apps;
-pub mod org_directory;
 pub mod sourcemap;
 pub mod workspace_custom_apps;
-pub mod write_record_audit;
 
 use headers::*;
 use resolve::{AppRequest, Refusal, resolve_page_request};
@@ -144,57 +143,54 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
 /// What the `/customer-apps/{*path}` route needs from the composition root, as router state, not
 /// request extensions: a missing wire is a compile error at the mount, not a 500 on a call.
 ///
-/// Every field is required. `query_exec` is the shared data plane a function's `ctx.query` runs
-/// through (`oxy-server` builds `DataPlaneQueryExecutor`; this crate's runtime never imports
-/// `data_plane::query`). `preagg` is the Layer-1 preagg cache the API router owns; a composition
-/// that runs no rebuild worker (tests, any node without one) passes `PreaggCacheCtx::default()`,
-/// whose empty fields are the deliberate "no cache" case, and `ctx.semantic` then compiles straight
-/// to warehouse SQL. `compile` is what an invocation with nothing promoted asks its lazy compile
-/// through (domain wave S6). `usage_sink` is where `ctx.platform.facts` reads the page views (CA8).
-/// `relay` replays an invocation this pod cannot run to the Factory (S2-j).
+/// Every field is required. `preagg` is the Layer-1 preagg cache the API router owns; a
+/// composition that runs no rebuild worker (tests, any node without one) passes
+/// `PreaggCacheCtx::default()`, whose empty fields are the deliberate "no cache" case, and
+/// `ctx.semantic` then compiles straight to warehouse SQL. `compile` is what an invocation with
+/// nothing promoted asks its lazy compile through (domain wave S6). `relay` replays an invocation
+/// this pod cannot run to the Factory (S2-j). `invoker` runs a call placed here: the function host,
+/// behind [`function_request::FunctionInvoker`], which `oxy-server` builds over the shared data
+/// plane (`DataPlaneQueryExecutor`) and the usage sink (custom-apps split B5).
 #[derive(Clone)]
 pub struct ServeState {
-    pub(crate) query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
     pub(crate) preagg: PreaggCacheCtx,
     pub(crate) compile: oxy_compile::CompileHost,
-    pub(crate) usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     /// The compiled-revision resolver an invocation asks whether this pod can
     /// serve its workspace through (`servability`, domain S2-f).
     pub(crate) revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     /// Where an invocation this pod cannot run is replayed: the Factory, over
     /// `oxy-server`'s relay ([`function_relay`], domain S2-j).
     pub(crate) relay: std::sync::Arc<dyn function_relay::FunctionRelay>,
+    /// What runs a function call this pod takes (custom-apps split B5).
+    pub(crate) invoker: std::sync::Arc<dyn function_request::FunctionInvoker>,
 }
 
 /// Everything a [`ServeState`] is built from, each one required (the fields
-/// are [`ServeState`]'s, documented there). A struct rather than six
+/// are [`ServeState`]'s, documented there). A struct rather than five
 /// arguments, so a mount names each part.
 pub struct ServeParts {
-    pub query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
     pub preagg: PreaggCacheCtx,
     pub compile: oxy_compile::CompileHost,
-    pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     pub relay: std::sync::Arc<dyn function_relay::FunctionRelay>,
+    pub invoker: std::sync::Arc<dyn function_request::FunctionInvoker>,
 }
 
 impl ServeState {
     pub fn new(parts: ServeParts) -> Self {
         let ServeParts {
-            query_exec,
             preagg,
             compile,
-            usage_sink,
             revisions,
             relay,
+            invoker,
         } = parts;
         Self {
-            query_exec,
             preagg,
             compile,
-            usage_sink,
             revisions,
             relay,
+            invoker,
         }
     }
 }
@@ -277,17 +273,17 @@ pub async fn serve_dispatch(
                 return oxy_surface_core::agent_body::status_response(&headers, refused);
             }
         };
-        return crate::custom_apps_functions::handle_function_request(
-            first,
+        let request = FunctionRequest {
+            org_slug: first,
             app_slug,
             function_name,
             method,
             uri,
             headers,
-            body_bytes,
-            state,
-        )
-        .await;
+            body: body_bytes,
+            preagg: state.preagg.clone(),
+        };
+        return function_request::handle_function_request(request, state).await;
     }
 
     let request = ServeRequest {

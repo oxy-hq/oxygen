@@ -106,9 +106,10 @@ const ALLOWED: &[(&str, &str)] = &[
          carries the port and resolves nothing.",
     ),
     (
-        "@ca/functions/function_runtime.rs",
+        "@ca/serve/function_request.rs",
         "The function `Runtime` carries the port into the `ServeState` it \
-         builds (domain S2-f). It resolves nothing.",
+         builds (domain S2-f; out of `functions/function_runtime.rs` with \
+         custom-apps split B5). It resolves nothing.",
     ),
     (
         "@ca/serve/invocation_placement.rs",

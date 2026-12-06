@@ -224,13 +224,19 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "outer").contains(
-            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{query_exec:query_executor(drivers),preagg:preagg_ctx,compile:crate::runtime_host::compile_host(),usage_sink:custom_apps_usage_sink(),revisions:oxy_compile_runtime::compiled_revisions(),relay:custom_apps_function_relay(),}))"
+            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{preagg:preagg_ctx,compile:crate::runtime_host::compile_host(),revisions:oxy_compile_runtime::compiled_revisions(),relay:custom_apps_function_relay(),invoker:custom_apps_function_invoker(query_executor(drivers)),}))"
         ),
         "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
-         `DataPlaneQueryExecutor` (`query_executor(drivers)`), the API router's Layer-1 \
-         preagg cache (`preagg_ctx`), the binary's compile host (`compile_host()`), the usage \
-         sink (`custom_apps_usage_sink()`), the compiled-revision resolver \
-         (`compiled_revisions()`) and the relay to the Factory (`custom_apps_function_relay()`)"
+         API router's Layer-1 preagg cache (`preagg_ctx`), the binary's compile host \
+         (`compile_host()`), the compiled-revision resolver (`compiled_revisions()`), the \
+         relay to the Factory (`custom_apps_function_relay()`) and the function host over the \
+         `DataPlaneQueryExecutor` (`custom_apps_function_invoker(query_executor(drivers))`)"
+    );
+    assert!(
+        fn_body(&server, "custom_apps_function_invoker")
+            .contains("HostFunctionInvoker::new(query_exec,custom_apps_usage_sink()"),
+        "`custom_apps_seams::custom_apps_function_invoker` no longer builds the function host \
+         over the executor it is handed and the binary's usage sink (`custom_apps_usage_sink()`)"
     );
     assert!(
         fn_body(&server, "query_executor").contains(
@@ -281,11 +287,15 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     // group, which includes the fixture too).
     let tests = code("crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs");
     assert!(
-        fn_body(&tests, "serve_state").contains(
-            "ServeState::new(oxy_api_custom_apps::serve::ServeParts{query_exec:query_executor(),"
-        ),
+        fn_body(&tests, "serve_state").contains("invoker:function_invoker(query_executor()),"),
         "the tests' `serve_state()` no longer carries the `DataPlaneQueryExecutor` production \
          mounts; the functions tests would run `ctx.query` through something production does not"
+    );
+    assert!(
+        fn_body(&tests, "function_invoker")
+            .contains("HostFunctionInvoker::new(query_exec,usage_sink()"),
+        "the tests' `function_invoker()` no longer builds production's function host \
+         (`oxy_server::function_invoker::HostFunctionInvoker`)"
     );
 }
 

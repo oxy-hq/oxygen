@@ -23,7 +23,8 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 
-use super::{bus, event};
+use super::bus;
+use oxy_custom_apps::tail::event;
 
 /// Whether this process is listening, and how many times it has attached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

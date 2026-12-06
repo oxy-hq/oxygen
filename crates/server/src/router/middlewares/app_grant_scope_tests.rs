@@ -69,7 +69,9 @@ fn only_four_entry_points_admit_a_sandbox_agent_token() {
     assert_eq!(
         admitting,
         [
-            "@ca/functions/custom_apps_functions/mod.rs",
+            // The `/fn` route's authentication (custom-apps split B5 moved it
+            // out of `functions/custom_apps_functions/mod.rs`).
+            "@ca/serve/function_request.rs",
             "@ca/serve/logs.rs",
             "@ca/serve/mod.rs",
             "server/src/router/protected.rs",

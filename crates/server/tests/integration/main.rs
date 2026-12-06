@@ -168,7 +168,9 @@ mod unconfigured_preview_airhouse;
 // The fixture's serve router mounts `crate::serve_state()`, as in its own group.
 #[cfg(feature = "dev-tools")]
 #[allow(unused_imports)]
-pub(crate) use custom_app_functions_fixture::{function_relay, serve_state, usage_sink};
+pub(crate) use custom_app_functions_fixture::{
+    function_invoker, function_relay, serve_state, usage_sink,
+};
 // This group's own since domain CA3: it starts the agent piece's ask.
 #[cfg(feature = "dev-tools")]
 #[allow(dead_code)]

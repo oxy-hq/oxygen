@@ -95,7 +95,10 @@ pub use environments::{
 };
 pub use events::{app_events, webhooks};
 pub(crate) use functions::app_function_agent;
-pub use functions::{app_function_executor, custom_apps_functions, function_runtime};
+pub use functions::{
+    app_function_executor, custom_apps_functions, function_runtime, org_directory,
+    write_record_audit,
+};
 pub use oltp::{custom_apps_migrations, oltp_changes};
 pub use publish::custom_apps_agent_built;
 pub(crate) use publish::custom_apps_publish_audit;
@@ -104,12 +107,10 @@ pub use publish::{
     custom_apps_publish_form, custom_apps_publish_oidc, custom_apps_publish_refusal,
     custom_apps_scaffold, custom_apps_secrets, publisher_adapters,
 };
-pub(crate) use serve::invocation_placement;
 pub use serve::{
     app_lifecycle, appearance, beacon, client, custom_apps_activity, custom_apps_debug,
     custom_apps_gates, custom_apps_shell_context, custom_apps_tail, custom_domains, health,
-    home_widgets, html_cache, logs, me_apps, org_directory, sourcemap, workspace_custom_apps,
-    write_record_audit,
+    home_widgets, html_cache, logs, me_apps, sourcemap, workspace_custom_apps,
 };
 
 // ── the names the moved modules reach their neighbours by ─────────────────────

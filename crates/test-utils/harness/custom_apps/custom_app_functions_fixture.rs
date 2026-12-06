@@ -495,18 +495,29 @@ pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
         .expect("finish gzip")
 }
 
-/// The serve route's required state as the tests mount it: the data-plane
-/// executor below, no preagg cache (no rebuild worker runs here),
-/// production's usage sink and production's relay to the Factory.
+/// The serve route's required state as the tests mount it: no preagg cache
+/// (no rebuild worker runs here), production's relay to the Factory, and
+/// production's function host over the data-plane executor below and
+/// production's usage sink.
 pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
     oxy_api_custom_apps::serve::ServeState::new(oxy_api_custom_apps::serve::ServeParts {
-        query_exec: query_executor(),
         preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        usage_sink: usage_sink(),
         revisions: oxy_compile_runtime::compiled_revisions(),
         relay: function_relay(),
+        invoker: function_invoker(query_executor()),
     })
+}
+
+/// Production's function host (custom-apps split B5: `oxy-server`'s
+/// `HostFunctionInvoker`), over `query_exec` and production's usage sink.
+pub(crate) fn function_invoker(
+    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
+) -> std::sync::Arc<dyn oxy_api_custom_apps::serve::function_request::FunctionInvoker> {
+    std::sync::Arc::new(oxy_server::function_invoker::HostFunctionInvoker::new(
+        query_exec,
+        usage_sink(),
+    ))
 }
 
 /// Production's relay to the Factory (domain S2-j: `oxy-server`'s

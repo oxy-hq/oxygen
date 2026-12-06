@@ -1,71 +1,10 @@
-//! The function runtime as the object `oxy-app` calls it through, and the boot
-//! step that publishes its limits.
+//! The boot step that publishes the function limits, and the decision host.
+//! The runtime `oxy-app` runs a `/fn` request through is the serve route's
+//! (`serve::function_request::Runtime`, custom-apps split B5).
 
 use std::sync::Arc;
 
-use oxy_surface_core::function_seam::{
-    FunctionQueryExecutor, FunctionRequest, FunctionResponse, FunctionRuntime,
-};
-
-/// Runs a `/fn/<name>` request through the runtime with `executor` as the
-/// data-plane query executor.
-///
-/// Built by `oxy-server`'s router assembly over its driver ports, for the handlers
-/// there that run a function on a person's behalf (a notification's function
-/// action); this crate's own serve route calls the runtime directly.
-pub struct Runtime {
-    executor: Arc<dyn FunctionQueryExecutor>,
-    /// The compile host an invocation on a workspace with nothing promoted
-    /// asks for its lazy compile through (domain wave S6).
-    compile: oxy_compile::CompileHost,
-    /// Where a function's `ctx.platform.facts` reads page views (CA8).
-    usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    /// The compiled-revision resolver the invocation's placement reads
-    /// (domain S2-f).
-    revisions: Arc<dyn oxy_compile::CompiledRevisions>,
-    /// Where an invocation this pod cannot run is replayed (domain S2-j).
-    relay: Arc<dyn crate::serve::function_relay::FunctionRelay>,
-}
-
-impl Runtime {
-    pub fn new(
-        executor: Arc<dyn FunctionQueryExecutor>,
-        compile: oxy_compile::CompileHost,
-        usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-        revisions: Arc<dyn oxy_compile::CompiledRevisions>,
-        relay: Arc<dyn crate::serve::function_relay::FunctionRelay>,
-    ) -> Self {
-        Self {
-            executor,
-            compile,
-            usage_sink,
-            revisions,
-            relay,
-        }
-    }
-}
-
-impl FunctionRuntime for Runtime {
-    fn handle<'a>(&'a self, request: FunctionRequest<'a>) -> FunctionResponse<'a> {
-        crate::custom_apps_functions::handle_function_request(
-            request.org_slug,
-            request.app_slug,
-            request.function_name,
-            request.method,
-            request.uri,
-            request.headers,
-            request.body,
-            crate::serve::ServeState::new(crate::serve::ServeParts {
-                query_exec: self.executor.clone(),
-                preagg: request.preagg,
-                compile: self.compile.clone(),
-                usage_sink: self.usage_sink.clone(),
-                revisions: self.revisions.clone(),
-                relay: self.relay.clone(),
-            }),
-        )
-    }
-}
+use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// Opens decision modules for `oxy-app`'s decision runs
 /// (`SurfaceSeams::decision_host`), their loaders reading through `executor`

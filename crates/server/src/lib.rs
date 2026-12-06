@@ -45,8 +45,8 @@ mod core_routes;
 mod custom_apps_seams;
 mod threads_seams;
 pub use custom_apps_seams::{
-    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_function_relay,
-    custom_apps_publisher, custom_apps_state,
+    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_function_invoker,
+    custom_apps_function_relay, custom_apps_publisher, custom_apps_state,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
@@ -54,6 +54,9 @@ pub use custom_apps_seams::{
 pub mod dev;
 mod drivers;
 pub mod experiment_seams;
+/// `oxy-api-custom-apps`' `FunctionInvoker` port over the function host
+/// (custom-apps split B5).
+pub mod function_invoker;
 /// `oxy-api-custom-apps`' `FunctionRelay` port over `ide_proxy` (domain S2-j).
 pub mod function_relay;
 #[cfg(test)]

@@ -69,7 +69,7 @@ pub(crate) async fn may_call_as_checked(
         site,
         &facts,
         oxy_authz::Action::AppCall,
-        &crate::workspace_custom_apps::app_access_resource(app).published_from(app.project_id),
+        &oxy_custom_apps::auth::app_access_resource(app).published_from(app.project_id),
         existing,
     ))
 }

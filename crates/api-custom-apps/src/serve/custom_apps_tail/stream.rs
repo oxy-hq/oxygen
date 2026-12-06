@@ -25,7 +25,8 @@ use uuid::Uuid;
 use super::bus::{self, Frame};
 use super::listener::{self, Link};
 use super::recheck::{REAUTHENTICATE_AFTER, RECHECK_EVERY, Recheck};
-use super::{gate, resume, watchers};
+use super::resume;
+use oxy_custom_apps::tail::{gate, watchers};
 
 /// How often an idle stream sends a comment, so proxies and clients keep it.
 pub const KEEP_ALIVE: Duration = Duration::from_secs(15);
@@ -293,7 +294,7 @@ async fn sleep_until(deadline: Option<tokio::time::Instant>) {
     }
 }
 
-fn event_data(event: &super::event::TailEvent) -> Value {
+fn event_data(event: &oxy_custom_apps::tail::event::TailEvent) -> Value {
     serde_json::to_value(event).unwrap_or(Value::Null)
 }
 

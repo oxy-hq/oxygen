@@ -96,7 +96,7 @@ mod host_error_class;
 /// thread and heap count the per-isolate ceiling cannot.
 #[cfg(feature = "custom-app-functions")]
 pub mod limits;
-/// This run's lines to a live tail of its environment (`custom_apps_tail`).
+/// This run's lines to a live tail of its environment (`oxy_custom_apps::tail`).
 #[cfg(feature = "custom-app-functions")]
 mod live_tail;
 /// The connection `ctx.oltp` opens for its admitted home
@@ -175,10 +175,6 @@ use entity::app_function_invocations;
 use entity::prelude::AppFunctionInvocations;
 use futures::future::BoxFuture;
 use host_error::HostErrorKind;
-use oxy_host_dispatch::custom_app_env_request::{
-    check_origin, env_request_error_response, origin_refused_response, request_environment,
-};
-use oxy_platform::db::establish_connection;
 use oxy_shared::utils::request_id::from_headers as request_id_from_headers;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 
@@ -189,8 +185,7 @@ use serde::Deserialize;
 use tracing::error;
 use uuid::Uuid;
 
-use crate::custom_apps_auth::{AuthOutcome, authenticate_and_authorize};
-use crate::invocation_placement;
+use crate::custom_apps_auth::AuthOutcome;
 
 // ── Manifest entry shape (subset relevant to invocation) ────────────────────
 
@@ -1208,96 +1203,64 @@ async fn acquire_invocation(
 
 // ── Handler ──────────────────────────────────────────────────────────────
 
-/// Entry point called from `custom_apps_serve::serve_dispatch` when `rest`
-/// begins with `fn/`.
-///
-/// Boxed, by a plain `fn`, for the reason `invocation_placement::elsewhere`
-/// is. This is the largest future the custom-app route awaits (71 KB in a
-/// debug build). Awaited inline, it was reserved twice in `serve_dispatch`'s
-/// poll frame and set the size of `serve_dispatch`'s own future, which every
-/// frame above it reserves in turn, on every request to the route, bundle
-/// bytes included. Behind a box the dispatcher holds a pointer.
-pub fn handle_function_request<'a>(
-    org_slug: &'a str,
-    app_slug: &'a str,
-    function_name: &'a str,
-    method: Method,
-    uri: axum::http::Uri,
-    headers: HeaderMap,
-    body: axum::body::Bytes,
-    ports: crate::serve::ServeState,
-) -> BoxFuture<'a, Response> {
-    // A new-format API token's call is counted as its `/api` requests are
-    // (`custom_apps_agent`); read from the presented prefix, so a session, an
-    // anonymous call and a legacy key run the handler untouched.
-    //
-    // The invocation is boxed BEFORE it is handed on, for the reason above:
-    // the wrapper then holds a pointer, not the future. Held by value it was
-    // moved through two more frames, and every test that called a function
-    // overflowed its stack.
-    let probe = crate::custom_apps_agent::UsageProbe::of(&headers);
-    // A refusal is a response like any other; `Err` only lets the stages
-    // above answer early with `?`.
-    let invocation: BoxFuture<'a, Response> = Box::pin(async move {
-        invoke_function(
-            org_slug,
-            app_slug,
-            function_name,
-            method,
-            uri,
-            headers,
-            body,
-            ports,
-        )
-        .await
-        .unwrap_or_else(|refused| refused)
-    });
-    Box::pin(probe.counted(agent_gate::FN_ROUTE, invocation))
+/// A route call the serve route has authenticated and placed on this pod
+/// (`oxy_api_custom_apps::serve::function_request`, custom-apps split B5):
+/// what the rest of the call reads. `oxy-server`'s `HostFunctionInvoker`
+/// builds it from the serve route's `FunctionCall`, with the data plane and the
+/// usage sink it holds.
+pub struct RouteInvocation<'a> {
+    pub db: sea_orm::DatabaseConnection,
+    pub outcome: AuthOutcome,
+    pub environment: AppEnvironment,
+    pub method: &'a Method,
+    /// The URI the outer stack routed on, kept whole: `?refresh` is read from it.
+    pub uri: &'a axum::http::Uri,
+    pub headers: &'a HeaderMap,
+    pub body: &'a axum::body::Bytes,
+    pub function_name: &'a str,
+    /// The query executor, the usage sink and the Layer-1 preagg cache
+    /// (default: no rollup short-circuit, so `ctx.semantic` compiles to
+    /// warehouse SQL), as the serve route was handed them.
+    pub query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
 }
 
-async fn invoke_function(
-    org_slug: &str,
-    app_slug: &str,
-    function_name: &str,
-    method: Method,
-    // The URI the outer stack routed on, kept whole: `?refresh` is read from
-    // it, and it is what a replica replays to the Factory (`invocation_placement`).
-    uri: axum::http::Uri,
-    headers: HeaderMap,
-    body: axum::body::Bytes,
-    // The query executor, the Layer-1 preagg cache (default: no rollup
-    // short-circuit, so `ctx.semantic` compiles to warehouse SQL) and the
-    // compile host, injected at the serve router (`ServeState`).
-    ports: crate::serve::ServeState,
-) -> Result<Response, Response> {
-    let environment = route_preflight(&method, &headers)?;
-    let outcome = match authenticate_and_authorize(
-        &headers,
-        org_slug,
-        app_slug,
-        oxy_authn::token::SandboxAgent::Admit,
-    )
-    .await
-    {
-        Ok(o) => o,
-        // The bare status, for everyone but a sandbox agent token: it is told
-        // an app that is not its own in the body the gate below tells it a
-        // sandbox that is not its own, so the two read the same.
-        Err(status) => {
-            return Err(crate::custom_apps_agent_body::status_response(
-                &headers, status,
-            ));
-        }
-    };
+/// Admit, run and answer a route call the serve route has authenticated and
+/// placed here. `Err` is a refusal, a response like any other.
+///
+/// Boxed, by a plain `fn`, for the reason the serve route's placement
+/// (`invocation_placement::elsewhere`) is: this is the largest future the
+/// custom-app route awaits (71 KB in a debug build), and behind a box its
+/// caller holds a pointer.
+pub fn invoke_admitted(
+    invocation: RouteInvocation<'_>,
+) -> BoxFuture<'_, Result<Response, Response>> {
+    Box::pin(run_admitted(invocation))
+}
+
+async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Response> {
+    let RouteInvocation {
+        db,
+        outcome,
+        environment,
+        method,
+        uri,
+        headers,
+        body,
+        function_name,
+        query_exec,
+        usage_sink,
+        preagg,
+    } = invocation;
     let app = &outcome.app;
     let request = RouteRequest {
-        method: &method,
-        uri: &uri,
-        headers: &headers,
-        body: &body,
+        method,
+        uri,
+        headers,
+        body,
         function_name,
     };
-    let db = connect_and_place(app, &request, &ports).await?;
     // admit → route gates → prepare → acquire → run → record → answer.
     let door = pipeline::Door::Route {
         caller: &outcome.caller,
@@ -1326,9 +1289,9 @@ async fn invoke_function(
             admitted: &admitted,
             call: &call,
             invocation_id,
-            query_exec: ports.query_exec,
-            usage_sink: ports.usage_sink,
-            preagg: ports.preagg,
+            query_exec,
+            usage_sink,
+            preagg,
         };
         Ok(run_route(run, prepared).await)
     }
@@ -1361,63 +1324,6 @@ async fn admit_route(
             Err(build_handshake::with_live_build(answer, build))
         }
         Err(e) => Err(e.into_response(function_name)),
-    }
-}
-
-/// The checks a route call passes before it is authenticated: they read
-/// headers only.
-fn route_preflight(method: &Method, headers: &HeaderMap) -> Result<AppEnvironment, Response> {
-    // §11.10 — POST-only, before any gate/runtime work.
-    if *method != Method::POST {
-        return Err(json_error(
-            StatusCode::METHOD_NOT_ALLOWED,
-            "MethodNotAllowed",
-            "functions are invoked with POST",
-        ));
-    }
-    // §3.2: the environment this call addresses (host label, or the header on a
-    // bearer request — 400 if it cannot be honoured), and, for a call riding the
-    // session cookie, that the page sending it lives in that same environment.
-    // Without the second, a staging page could post here with a production
-    // viewer's cookie. Both before authentication: they read headers only.
-    let environment = request_environment(headers).map_err(|e| env_request_error_response(&e))?;
-    check_origin(headers, &environment).map_err(|refused| origin_refused_response(&refused))?;
-    Ok(environment)
-}
-
-/// The database, once this replica knows the call is its own to run: any
-/// replica runs it — unless the workspace needs a working copy this pod does
-/// not hold, in which case the Factory does and the answer is its reply.
-async fn connect_and_place(
-    app: &entity::apps::Model,
-    request: &RouteRequest<'_>,
-    ports: &crate::serve::ServeState,
-) -> Result<sea_orm::DatabaseConnection, Response> {
-    let db = establish_connection().await.map_err(|e| {
-        error!("db connection failed: {e}");
-        json_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "DatabaseUnavailable",
-            "could not reach the database; retry shortly",
-        )
-    })?;
-    let arrived = invocation_placement::Arrived {
-        method: request.method,
-        uri: request.uri,
-        headers: request.headers,
-        body: request.body,
-    };
-    match invocation_placement::elsewhere(
-        &db,
-        app.project_id,
-        arrived,
-        (&ports.compile, ports.revisions.as_ref()),
-        ports.relay.as_ref(),
-    )
-    .await
-    {
-        Some(response) => Err(response),
-        None => Ok(db),
     }
 }
 
@@ -1716,7 +1622,7 @@ async fn isolate_route(
 #[cfg(feature = "custom-app-functions")]
 async fn run_stage(args: RunArgs<'_>) -> RunOutcome {
     let semantic_pin = args.policy.semantic_pin();
-    // Boxed for the reason `handle_function_request` gives: this is the
+    // Boxed for the reason `invoke_admitted` gives: this is the
     // largest future on the path, and every door's future would otherwise
     // reserve it inline, test stacks included.
     let run = Box::pin(run_with_runtime(args));
@@ -2286,15 +2192,9 @@ async fn emit_run_events(
         .await;
 }
 
-/// A captured `ctx.log` / `console.*` line from a function run, surfaced back to
-/// the app (as SSE `log` frames) so a developer sees output without opening the
-/// oxy server logs. Defined here (un-gated) so the handler can hold the buffer
-/// regardless of the `custom-app-functions` feature.
-#[derive(Clone, serde::Serialize)]
-pub struct LogLine {
-    pub level: String,
-    pub message: String,
-}
+/// A captured `ctx.log` / `console.*` line from a function run: the live tail's
+/// producer reads the same buffer, so the type is the core's (custom-apps split B5).
+pub(crate) use oxy_custom_apps::log_line::LogLine;
 
 /// Whether to look up the invoking user's workspace role before building the
 /// project context.
@@ -2722,7 +2622,7 @@ async fn run_with_runtime_inner(args: RunArgs<'_>) -> RunOutcome {
     // Boxed: `join!` holds every branch at once, and this one carries the
     // project-context build, the largest future on the path. Inline it would
     // add its whole size to the invocation future every frame above reserves
-    // — the overflow `handle_function_request` boxes against.
+    // — the overflow `invoke_admitted` boxes against.
     let human = args.identity_kind == runtime::CtxIdentityKind::User;
     // Where this run sits in a chain of calls and events, and what it may
     // spend: its timeout from now, and a token that ends every call it made

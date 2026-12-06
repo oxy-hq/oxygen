@@ -5,7 +5,7 @@ use sea_orm::entity::prelude::*;
 /// tells every producing process to `NOTIFY` that environment's function
 /// output. One row per stream, renewed while it lives and deleted when it
 /// ends; a row past `expires_at` no longer counts. Control plane only — no
-/// line of output is stored here (`server::api::custom_apps_tail::watchers`).
+/// line of output is stored here (`oxy_custom_apps::tail::watchers`).
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "app_environment_tails")]

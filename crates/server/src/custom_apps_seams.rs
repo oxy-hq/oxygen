@@ -403,12 +403,23 @@ pub(crate) fn custom_apps_admin_sections(
 /// over the process's driver ports (`router::entry`, depth agentic-4 B4b),
 /// and layered onto the API tree as an `Extension` there.
 pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRuntime> {
-    Arc::new(oxy_api_custom_apps::function_runtime::Runtime::new(
-        query_executor(drivers),
+    Arc::new(oxy_api_custom_apps::serve::function_request::Runtime::new(
         crate::runtime_host::compile_host(),
-        custom_apps_usage_sink(),
         oxy_compile_runtime::compiled_revisions(),
         custom_apps_function_relay(),
+        custom_apps_function_invoker(query_executor(drivers)),
+    ))
+}
+
+/// What runs a function call the serve route placed on this pod: the host
+/// (`oxy_api_custom_apps::serve::function_request::FunctionInvoker`,
+/// custom-apps split B5), over `query_exec` and this binary's usage sink.
+pub fn custom_apps_function_invoker(
+    query_exec: Arc<dyn FunctionQueryExecutor>,
+) -> Arc<dyn oxy_api_custom_apps::serve::function_request::FunctionInvoker> {
+    Arc::new(crate::function_invoker::HostFunctionInvoker::new(
+        query_exec,
+        custom_apps_usage_sink(),
     ))
 }
 
@@ -740,23 +751,22 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
                     )),
             ),
         )
-        // The function query executor (the shared data plane) and the Layer-1
-        // preagg cache the API router owns, and the compile host an invocation
-        // on a workspace with nothing promoted asks for its lazy compile
-        // through, the usage sink, the revision resolver and the relay to the
-        // Factory, as required router state: a mount without any of them does
-        // not compile. `custom_apps_functions` runs
-        // `ctx.query` through the trait without importing `data_plane::query`,
-        // and a function's `ctx.semantic` compiles through the same rollup-aware
-        // path as `/api/projects/{id}/semantic-query`.
+        // The Layer-1 preagg cache the API router owns, the compile host an
+        // invocation on a workspace with nothing promoted asks for its lazy
+        // compile through, the revision resolver, the relay to the Factory and
+        // the function host (over the shared data plane and the usage sink), as
+        // required router state: a mount without any of them does not compile.
+        // `custom_apps_functions` runs `ctx.query` through the trait without
+        // importing `data_plane::query`, and a function's `ctx.semantic`
+        // compiles through the same rollup-aware path as
+        // `/api/projects/{id}/semantic-query`.
         .with_state(custom_apps_serve::ServeState::new(
             custom_apps_serve::ServeParts {
-                query_exec: query_executor(drivers),
                 preagg: preagg_ctx,
                 compile: crate::runtime_host::compile_host(),
-                usage_sink: custom_apps_usage_sink(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: custom_apps_function_relay(),
+                invoker: custom_apps_function_invoker(query_executor(drivers)),
             },
         ))
 }

@@ -1,6 +1,6 @@
 //! The producing side: one [`Follower`] per function invocation, wherever the
 //! isolate runs — the replica that took a `/fn` call, or a worker draining a
-//! check run or a schedule (`custom_apps_functions::run_with_runtime`).
+//! check run or a schedule (`oxy_api_custom_apps::custom_apps_functions::run_with_runtime`).
 //!
 //! While the invocation's `(app, environment)` is watched ([`gate`]), the
 //! follower sends a `start`, then every [`FOLLOW_EVERY`] the lines the
@@ -24,7 +24,7 @@ use uuid::Uuid;
 pub use super::event::Outcome;
 use super::event::{self, TailEvent};
 use super::gate;
-use crate::custom_apps_functions::LogLine;
+use crate::log_line::LogLine;
 
 /// How often a running invocation's new lines are sent.
 pub const FOLLOW_EVERY: Duration = Duration::from_millis(250);
