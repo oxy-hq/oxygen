@@ -13,6 +13,9 @@
 // Result *caching* is a separate, opt-in, server-side feature (a function
 // declares `cache: { ttlSeconds }` in oxy-app.json) — never a client default.
 
+import { applyInvalidatedHeader } from "./function-query";
+import { FN_INVALIDATED_HEADER } from "./read-plane-wire";
+
 const inflight = new Map<string, Promise<unknown>>();
 
 /**
@@ -42,4 +45,24 @@ export function sharedFunctionInvoke<Data>(key: string, run: () => Promise<Data>
 /** Test-only: reset in-flight state between tests. */
 export function __clearInflightFunctions(): void {
   inflight.clear();
+}
+
+/** A `/fn` call: `…/customer-apps/<org>/<slug>/fn/<name>`. */
+const FN_URL = /\/customer-apps\/[^/]+\/[^/]+\/fn\//;
+
+/**
+ * Read-your-writes. A function that wrote answers with `x-oxy-fn-invalidated`,
+ * the tags (or `*`) it invalidated; the page's `useFunctionQuery` results that
+ * depend on them are stale from this moment, before the platform's own
+ * invalidation stream says so, and the mounted ones refetch at once. This is
+ * the only thing read here: the `useFunction` API and behaviour are unchanged.
+ */
+export function withFunctionInvalidation(base: typeof fetch): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const resp = await base(input, init);
+    if (typeof input === "string" && FN_URL.test(input)) {
+      applyInvalidatedHeader(resp.headers?.get?.(FN_INVALIDATED_HEADER));
+    }
+    return resp;
+  }) as typeof fetch;
 }

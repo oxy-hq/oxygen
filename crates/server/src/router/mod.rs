@@ -215,6 +215,7 @@ pub use oxy_workspace_request::WorkspaceExtractor;
 /// deployments. (When whitelabelling lands, per-app allowed origins
 /// belong in the DB, not a global env var.)
 pub fn build_cors_layer() -> CorsLayer {
+    use oxy_api_custom_apps::custom_apps_functions::read_plane::wire as fn_wire;
     CorsLayer::new()
         .allow_private_network(true)
         .allow_origin(AllowOrigin::predicate(|origin, parts| {
@@ -254,6 +255,11 @@ pub fn build_cors_layer() -> CorsLayer {
             // dev frontend calls the API cross-origin, so it needs a preflight
             // pass like any other non-safelisted header.
             HeaderName::from_static(oxy_workspace_runtime::request::preview_pin::REQUEST_HEADER),
+            // `useFunctionQuery` (the function read plane): the query-mode
+            // marker and the conditional request. A cross-origin custom app
+            // (`backendUrl`) preflights both; refused, every query fails.
+            HeaderName::from_static(fn_wire::MODE_HEADER),
+            header::IF_NONE_MATCH,
         ])
         // `Link` carries `rel="next"` on the paginated list endpoints
         // (`oxy_surface_core::pagination`). A response header is invisible to a
@@ -284,6 +290,14 @@ pub fn build_cors_layer() -> CorsLayer {
             HeaderName::from_static(crate::router::middlewares::request_id::REQUEST_ID_HEADER),
             HeaderName::from_static(oxy_workspace_runtime::request::preview_pin::RESPONSE_HEADER),
             HeaderName::from_static(agentic_http::routes::airway_not_servable::HEADER_ERROR_CODE),
+            // The read plane's answer: the etag a revalidation sends back, and
+            // the dependency, freshness and invalidation headers the page's
+            // query store reads. Unreadable cross-origin without this.
+            header::ETAG,
+            HeaderName::from_static(fn_wire::CACHE_HEADER),
+            HeaderName::from_static(fn_wire::DEPS_HEADER),
+            HeaderName::from_static(fn_wire::MAX_AGE_HEADER),
+            HeaderName::from_static(fn_wire::INVALIDATED_HEADER),
         ])
 }
 

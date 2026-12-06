@@ -228,3 +228,83 @@ async fn airway_error_code_header_is_readable_cross_origin() {
         "`{HEADER_ERROR_CODE}` is missing from Access-Control-Expose-Headers: {exposed}"
     );
 }
+
+fn lists(header_value: &str, name: &str) -> bool {
+    header_value.split(',').map(str::trim).any(|h| h == name)
+}
+
+/// The read plane's request headers pass a cross-origin preflight: the real
+/// layer, with the names the server itself reads (`read_plane::wire`), so the
+/// two cannot drift.
+#[tokio::test]
+async fn read_plane_request_headers_pass_a_cross_origin_preflight() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use axum::routing::post;
+    use oxy_api_custom_apps::custom_apps_functions::read_plane::wire as fn_wire;
+    use tower::ServiceExt;
+
+    let router = Router::new()
+        .route("/", post(|| async { "" }))
+        .layer(build_cors_layer());
+    let preflight = Request::builder()
+        .method("OPTIONS")
+        .uri("/")
+        .header("origin", "http://localhost:3005")
+        .header("host", "localhost:3000")
+        .header("access-control-request-method", "POST")
+        .header(
+            "access-control-request-headers",
+            format!("{},if-none-match", fn_wire::MODE_HEADER),
+        )
+        .body(Body::empty())
+        .unwrap();
+    let resp = router.oneshot(preflight).await.expect("oneshot");
+    let allowed = resp
+        .headers()
+        .get(header::ACCESS_CONTROL_ALLOW_HEADERS)
+        .expect("the preflight lists the allowed request headers")
+        .to_str()
+        .unwrap();
+    for name in [fn_wire::MODE_HEADER, "if-none-match"] {
+        assert!(lists(allowed, name), "`{name}` is not allowed: {allowed}");
+    }
+}
+
+/// ... and the read plane's response headers are readable cross-origin.
+#[tokio::test]
+async fn read_plane_response_headers_are_readable_cross_origin() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use axum::routing::post;
+    use oxy_api_custom_apps::custom_apps_functions::read_plane::wire as fn_wire;
+    use tower::ServiceExt;
+
+    let router = Router::new()
+        .route("/", post(|| async { "" }))
+        .layer(build_cors_layer());
+    let req = Request::builder()
+        .method("POST")
+        .uri("/")
+        .header("origin", "http://localhost:3005")
+        .header("host", "localhost:3000")
+        .body(Body::empty())
+        .unwrap();
+    let resp = router.oneshot(req).await.expect("oneshot");
+    let exposed = resp
+        .headers()
+        .get(header::ACCESS_CONTROL_EXPOSE_HEADERS)
+        .expect("the layer exposes response headers")
+        .to_str()
+        .unwrap();
+    let names = [
+        "etag",
+        fn_wire::DEPS_HEADER,
+        fn_wire::MAX_AGE_HEADER,
+        fn_wire::INVALIDATED_HEADER,
+        fn_wire::CACHE_HEADER,
+    ];
+    for name in names {
+        assert!(lists(exposed, name), "`{name}` is not exposed: {exposed}");
+    }
+}

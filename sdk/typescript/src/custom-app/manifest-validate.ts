@@ -22,6 +22,7 @@
 // Nothing past ES2020.
 
 import { checkFunctionSchemas } from "./function-schema";
+import { readPlaneRule } from "./manifest-read-plane-rule";
 import {
   CALLS_MAX_PAIRS,
   FUNCTION_NAME_RULE,
@@ -119,7 +120,13 @@ export function validateOxyAppManifest(raw: unknown): ManifestIssue[] {
     });
   }
 
-  issues.push(...surfaceRule(raw), ...eventsRule(raw), ...callsRule(raw), ...oltpChangesRule(raw));
+  issues.push(
+    ...surfaceRule(raw),
+    ...eventsRule(raw),
+    ...callsRule(raw),
+    ...oltpChangesRule(raw),
+    ...readPlaneRule(raw)
+  );
 
   // The catalogue's checks know more about `notifications` than the schema does
   // (which categories exist, which kinds a function sends), so where both speak

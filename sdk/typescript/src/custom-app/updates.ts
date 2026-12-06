@@ -9,6 +9,7 @@
 // Everything here degrades to a no-op when the runtime is absent (local
 // `pnpm dev`, tests, a page oxy did not serve).
 
+import { withFunctionInvalidation } from "./function-invoke";
 import { readInjectedAppConfig } from "./inject";
 
 /** What the injected runtime reports about updates. */
@@ -72,12 +73,21 @@ type Fetcher = typeof fetch;
  *
  * Skipped when `backendUrl` is set, for the same reason as `withAppHeader`: a
  * custom header on a cross-origin call forces a CORS preflight.
+ *
+ * Every `/fn` answer also passes through `withFunctionInvalidation`, which
+ * applies a write's `x-oxy-fn-invalidated` to the page's cached queries; it
+ * reads a response header and changes nothing else, so it needs neither a
+ * build id nor a same-origin backend.
  */
 export function withClientBuild(
   base: Fetcher,
   backendUrl?: string,
   buildId: string | undefined = readInjectedAppConfig()?.buildId
 ): Fetcher {
+  return withFunctionInvalidation(withBuildHeader(base, backendUrl, buildId));
+}
+
+function withBuildHeader(base: Fetcher, backendUrl: string | undefined, buildId?: string): Fetcher {
   if (backendUrl || !buildId) return base;
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (typeof input !== "string" || !/\/customer-apps\/[^/]+\/[^/]+\/fn\//.test(input)) {

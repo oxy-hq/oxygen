@@ -46,3 +46,21 @@ describe("function-invoke", () => {
     await expect(sharedFunctionInvoke(key, async () => "recovered")).resolves.toBe("recovered");
   });
 });
+
+describe("withFunctionInvalidation", () => {
+  it("applies x-oxy-fn-invalidated from a /fn answer and passes the response through", async () => {
+    const { withFunctionInvalidation } = await import("./function-invoke");
+    const { __resetFunctionQueries, getFunctionQuery } = await import("./function-query");
+    __resetFunctionQueries();
+    const entry = getFunctionQuery("orders");
+    entry.snap = { ...entry.snap, hasData: true, data: 1 };
+    entry.deps = new Set(["t1"]);
+    const resp = new Response("x", { headers: { "x-oxy-fn-invalidated": "t1" } });
+    const out = await withFunctionInvalidation((async () => resp) as unknown as typeof fetch)(
+      "/customer-apps/o/a/fn/write"
+    );
+    expect(out).toBe(resp);
+    expect(entry.snap.isStale).toBe(true);
+    __resetFunctionQueries();
+  });
+});

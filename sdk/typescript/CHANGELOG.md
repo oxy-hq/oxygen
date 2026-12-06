@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`useFunctionQuery(name, input?, { enabled? })`: declarative, cached reads of a `readOnly`
+  function.** Returns `{ data, error, isLoading, isFetching, isStale, refetch }`. Results are shared
+  by function name and the input's canonical JSON, deduplicated while in flight, and
+  stale-while-revalidate: a cached value is returned at once and revalidated with
+  `x-oxy-fn-mode: query` and `if-none-match` (a 304 keeps the data). `refetch()` sends `?refresh`.
+  A function that is not `readOnly` answers 409 `FunctionNotReadOnly`, which the hook reports as an
+  error telling you to mark it. One shared `EventSource` to `__oxy/fn-events` (opened with the first
+  mounted query, closed with the last) marks results stale by dependency tag and refetches the mounted
+  ones; a platform without it (404) falls back to revalidating on mount and window focus, and a platform
+  that does not know the read plane just answers 200, so the hook still works. A write made with
+  `useFunction` that answers `x-oxy-fn-invalidated` refetches the affected queries at once. Results are
+  kept in memory only, never in localStorage, IndexedDB or any other device storage. `oxyc validate`
+  now checks `readOnly` / `reactive` the way publish does.
 - **`readOnly` and `reactive` on a function in `oxy-app.json`.** `readOnly: true` promises the
   function only reads; publish refuses it beside a capability that writes or sends
   (`destinations`, `customerWarehouseWrites`, `secrets.write`, `email.send`, `notify`,

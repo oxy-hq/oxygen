@@ -108,6 +108,7 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    | `useAskAgent()` | `POST /api/projects/:id/agents/:id/asks` with `wait_seconds` | One-call answer (≤45 s) for a button or a batch; `status: "running"` when the wait runs out |
    | `useProcedureRun({procedureId})` | `POST /api/projects/:id/procedures/:id/runs` ⚠️ beta | Long-running batch |
    | `useFunction(name)` | `POST /customer-apps/<org>/<slug>/fn/<name>` + SSE | Invoke a server-side **Oxy Function** (see below) |
+   | `useFunctionQuery(name, input?, {enabled?})` | same route, `x-oxy-fn-mode: query` | Declarative cached read of a `readOnly` function (see below) |
    | `<OxyChat agentId="…"/>` | wraps `useAgentRun` | Drop-in chat UI |
    | `<OxyAnswer {...run}/>` | renders any run | Drop-in answer renderer |
 
@@ -145,6 +146,27 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
      return Response.json({ rows });
    };
    ```
+
+   **Reading with a function, declaratively.** For a function that only
+   reads, add `"readOnly": true` (and optionally `"reactive": {
+   "maxAgeSeconds": 300 }`, 1 to 3600, default 60, needs `readOnly` and a
+   route) to its `oxy-app.json` entry, then read it with
+   `useFunctionQuery<Row[]>("orders", { status }, { enabled })` which
+   returns `{ data, error, isLoading, isFetching, isStale, refetch }`.
+   Results are shared by name + input, stale-while-revalidate, refetched
+   when data they read changes (a shared `__oxy/fn-events` stream; a
+   `useFunction` write that answers `x-oxy-fn-invalidated` refetches at
+   once), and `refetch()` forces a fresh run. `readOnly` may not sit beside
+   `destinations`, `customerWarehouseWrites`, `secrets.write`, `email.send`,
+   `notify`, `events.publish`, `storage.write`, `webhook` or `cache`. A
+   query on a function without `readOnly` answers 409
+   `FunctionNotReadOnly`: add the flag, or use `useFunction`. Platform
+   reuse is the org's choice, so results are the same either way; SQL it
+   cannot prove read-only, `ctx.fetch`, random, results over 1 MiB and
+   more than 32 relations are never reused (`x-oxy-fn-cache:
+   uncacheable;reason=…`), and the clock caps reuse at 60 s. **Results are
+   kept in page memory only, never on the device** (no localStorage,
+   IndexedDB or Cache API).
 
    `ctx` bridges to the data plane: `ctx.query` / `ctx.queryStream`,
    `ctx.semantic.query`, `ctx.warehouse.query`,
