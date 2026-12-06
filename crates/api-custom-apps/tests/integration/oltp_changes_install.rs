@@ -16,10 +16,10 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use futures::FutureExt as _;
-use oxy_api_custom_apps::custom_apps_migrations::MigrationError;
 use oxy_api_custom_apps::oltp_changes::install::{
     InstallError, InstallSummary, install_on_promote,
 };
+use oxy_custom_apps::app_migrations::types::MigrationError;
 use oxy_custom_apps::manifest::{OltpChangesConfig, OltpChangesTable};
 use oxy_oltp::provider::{LocalProvider, host_from_dsn};
 use oxy_oltp::resolver::resolve_writer_connection_for_org;

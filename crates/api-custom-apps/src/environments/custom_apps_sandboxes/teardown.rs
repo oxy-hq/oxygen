@@ -50,13 +50,14 @@ pub use super::teardown_executor::SandboxTeardownExecutor;
 use super::{oltp_home, oltp_state};
 use crate::custom_apps_env_schedules::reconcile::retire_environment;
 use crate::custom_apps_migrations::{
-    AirhouseDrop, DropOutcome, MigrationError, SandboxOltpDrop, drop_environment_schema,
+    AirhouseDrop, DropOutcome, SandboxOltpDrop, drop_environment_schema,
 };
 use crate::custom_apps_nonproduction::staging_task_executor::{
     BUSY_RETRY_DELAYS, HUNG_APPLY_BACKSTOP, bounded, retry_busy,
 };
 use crate::custom_apps_secrets::delete_environment_secrets;
 use crate::custom_apps_storage::delete_environment_assets;
+use oxy_custom_apps::app_migrations::types::MigrationError;
 use oxy_custom_apps::env_policy::airhouse_overlay::overlay_key;
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type` — a platform

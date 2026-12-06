@@ -14,34 +14,12 @@ use uuid::Uuid;
 
 use super::plan::plan;
 use super::types::{Applied, DeclaredMigration, MigrationError, MigrationTarget, STORE_OLTP};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQL, TXID_SQL};
 
 /// The one target this path applies to. It connects to the app's production
 /// OLTP writer, so recording any other target here would be a lie.
 const TARGET: MigrationTarget = MigrationTarget::Production;
-
-/// `filename -> checksum` for one app's files in one store and target.
-///
-/// The target is what [`plan`] is planning *for*: a file applied to a
-/// non-production target is not applied to production, and reading it as if it
-/// were is how a promote would skip production's DDL.
-pub async fn read_ledger(
-    db: &DatabaseConnection,
-    app_id: Uuid,
-    store: &str,
-    target: &MigrationTarget,
-) -> Result<HashMap<String, String>, MigrationError> {
-    Ok(custom_app_migrations::Entity::find()
-        .filter(custom_app_migrations::Column::AppId.eq(app_id))
-        .filter(custom_app_migrations::Column::Store.eq(store))
-        .filter(custom_app_migrations::Column::Target.eq(target.as_key()))
-        .all(db)
-        .await
-        .map_err(|e| MigrationError::Db(e.to_string()))?
-        .into_iter()
-        .map(|r| (r.filename, r.checksum))
-        .collect())
-}
 
 /// A stable 64-bit advisory-lock key for one app.
 ///

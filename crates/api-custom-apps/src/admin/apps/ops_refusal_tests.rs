@@ -101,7 +101,7 @@ async fn a_failed_validation_is_still_the_bare_422() {
 #[tokio::test]
 async fn a_failed_migration_keeps_its_status_under_one_code() {
     let busy = AppOpError::from(PromoteError::Migration(
-        crate::custom_apps_migrations::MigrationError::Busy,
+        oxy_custom_apps::app_migrations::types::MigrationError::Busy,
     ));
     assert_eq!(busy.status, StatusCode::CONFLICT);
     assert_eq!(busy.code(), Some("migration_failed"));

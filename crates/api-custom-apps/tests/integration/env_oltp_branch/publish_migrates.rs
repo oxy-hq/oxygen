@@ -4,7 +4,8 @@
 
 use agentic_core::delegation::TaskOutcome;
 use oxy_api_custom_apps::custom_apps_env_branch::task::ENV_OLTP_BRANCH_KIND;
-use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, read_ledger};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
+use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::json;
 use uuid::Uuid;

@@ -9,7 +9,8 @@
 
 use entity::app_environments;
 use oxy_api_custom_apps::custom_apps_env_branch::task::{BranchOp, run, run_with};
-use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, read_ledger};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
+use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_oltp::entity::env_branches::EnvBranchStatus;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};

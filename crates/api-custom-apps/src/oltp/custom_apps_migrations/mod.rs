@@ -22,7 +22,7 @@
 //! A migration runs **exactly once per app and target, ever**, recorded in
 //! `custom_app_migrations` (a target is one database of a store: production
 //! today, a non-production branch or schema under the environments design —
-//! [`MigrationTarget`]). Re-running is a no-op *by construction* — the
+//! `MigrationTarget`). Re-running is a no-op *by construction* — the
 //! ledger is consulted, not the SQL's own defensiveness — so an author who
 //! forgets `IF NOT EXISTS` gets the same answer as one who remembers.
 //!
@@ -59,7 +59,7 @@
 //! **Every move of production's pointer applies them, not only a publish.**
 //! The console's *Make Live* and rollback, *promote latest*, `oxyc promote`
 //! and `oxyc rollback` move production to a build already in the object store;
-//! each re-reads that build's `<dir>/*.sql` from the store ([`stored`]) and
+//! each re-reads that build's `<dir>/*.sql` from the store (`oxy_custom_apps::declared_migrations`) and
 //! runs [`apply_on_promote`] unchanged before the pointer moves
 //! (`custom_apps_promote`; environments design §5.5a, ruling 4). That closed
 //! the hole a draft followed by a console Make Live used to leave — new code in
@@ -75,8 +75,8 @@
 //!
 //! # Layout
 //!
-//! * [`types`] — [`MigrationError`] (and which of its arms are the author's
-//!   fault vs. retryable infra), [`DeclaredMigration`], [`Applied`].
+//! * [`types`] — `MigrationError` (and which of its arms are the author's
+//!   fault vs. retryable infra), `DeclaredMigration`, `Applied`.
 //! * [`plan`] — bundle bytes → a plan. Pure: `collect` the `<dir>/*.sql` files,
 //!   `plan` them against a ledger (checksum and rename rules), `declare` from
 //!   the manifest. All of the unit tests live here, because all of the
@@ -99,9 +99,10 @@
 //!   `schema:<sandbox schema>`, and dropped with its ledger rows.
 //! * [`install`] — a catalog install's store, named after its catalog app:
 //!   provisioned and migrated at install and on every release of the app.
-//! * [`stored`] — a build's declared files read back from the build store,
-//!   and which of them production's ledger has not recorded: what a promote
-//!   or a rollback plans and applies.
+//!
+//! A build's declared files read back from the build store, the ledger read
+//! and which files production has not recorded (what a promote or a rollback
+//! plans) are `oxy_custom_apps::{declared_migrations, app_migrations::ledger}`.
 
 mod airhouse;
 mod airhouse_drop;
@@ -111,7 +112,6 @@ mod branch;
 mod install;
 pub(crate) mod promote_nudge;
 mod sandbox_schema;
-mod stored;
 // The vocabulary and the plan: `oxy-custom-apps`' since domain CA3, named at
 // their old paths so every `super::{plan, types}` here still resolves.
 use oxy_custom_apps::app_migrations::{plan, types};
@@ -124,27 +124,13 @@ pub(crate) use airhouse_drop::drop_environment_schema;
 pub use airhouse_drop::{AirhouseDrop, DropOutcome, drop_environment_schema_over};
 pub use airhouse_home::AirhouseHome;
 pub(crate) use airhouse_home::schema_owner;
-pub use apply::read_ledger;
 pub(crate) use apply::{PromoteFiles, apply_on_promote};
 pub(crate) use branch::BRANCH_APPLY_TIMEOUT;
 #[doc(hidden)]
 pub use branch::apply_to_resolved_branch;
 pub(crate) use branch::{apply_to_staging_branch, branch_warning};
 pub(crate) use install::{migrate_installs, migrate_new_install};
-pub(crate) use oxy_custom_apps::declared_migrations::declare;
 pub use sandbox_schema::{
     SandboxOltp, SandboxOltpDrop, apply as apply_to_sandbox_schema,
     create_and_seed as create_and_seed_sandbox_schema, drop_schema as drop_sandbox_schema,
 };
-pub use stored::{StoredMigrations, declared_in_build, files_not_in, pending_in_production};
-pub use types::{Applied, DeclaredMigration, MigrationError, MigrationTarget};
-
-/// The bundle's `airhouseMigrations`, read from its manifest and checked now:
-/// `oxy_custom_apps::declared_migrations::declare_airhouse`.
-pub fn declare_airhouse(
-    manifest_json: Option<&serde_json::Value>,
-    files: &[(String, Vec<u8>)],
-    app_slug: &str,
-) -> Result<Vec<DeclaredMigration>, MigrationError> {
-    oxy_custom_apps::declared_migrations::declare_airhouse(manifest_json, files, app_slug)
-}

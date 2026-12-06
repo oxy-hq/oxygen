@@ -38,8 +38,10 @@ use super::second_person::Identity;
 use crate::app_events::gate::{self, GateScope};
 use crate::custom_apps_build_history as history;
 use crate::custom_apps_build_state::BuildState;
-use crate::custom_apps_migrations::{self as migrations, StoredMigrations, files_not_in};
 use crate::custom_apps_secrets::required;
+use oxy_custom_apps::app_migrations::declared::{StoredMigrations, files_not_in};
+use oxy_custom_apps::app_migrations::ledger::pending_in_production;
+use oxy_custom_apps::declared_migrations::declared_in_build;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BuildSummary {
@@ -120,7 +122,7 @@ pub async fn build(
         None => None,
     };
     let (functions, mut warnings) = functions_diff::diff(db, &r.build, current.as_ref()).await?;
-    let declared = migrations::declared_in_build(&r.build, &r.app.slug).await?;
+    let declared = declared_in_build(&r.build, &r.app.slug).await?;
     let migrations = plan_migrations(db, r, &declared).await?;
     if r.act == Act::Rollback {
         warnings.extend(predates_warning(r, current.as_ref(), &declared).await);
@@ -280,7 +282,7 @@ async fn plan_migrations(
     declared: &StoredMigrations,
 ) -> Result<MigrationPlan, PromoteError> {
     if r.to == AppEnvironment::Production {
-        let (oltp, airhouse) = migrations::pending_in_production(db, r.app.id, declared).await?;
+        let (oltp, airhouse) = pending_in_production(db, r.app.id, declared).await?;
         return Ok(MigrationPlan {
             when: "before_move",
             oltp,
@@ -303,7 +305,7 @@ async fn predates_warning(
     target: &StoredMigrations,
 ) -> Option<String> {
     let current = current?;
-    let declared = match migrations::declared_in_build(current, &r.app.slug).await {
+    let declared = match declared_in_build(current, &r.app.slug).await {
         Ok(declared) => declared,
         Err(e) => {
             return Some(format!(

@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::custom_apps_migrations::DeclaredMigration;
+use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type` — a platform
 /// daemon's, so the coordinator feed and workspace health both leave it out.

@@ -21,9 +21,10 @@ use uuid::Uuid;
 
 use super::error::PromoteError;
 use super::production::{describe, load_build, lock_app, refuse_agent_built};
+use crate::custom_apps_cache;
 use crate::custom_apps_environments::{self, EnvAction};
 use crate::custom_apps_nonproduction::staging_task;
-use crate::{custom_apps_cache, custom_apps_migrations as migrations};
+use oxy_custom_apps::declared_migrations::declared_in_build;
 
 /// One move of staging's pointer.
 #[derive(Debug, Clone)]
@@ -102,7 +103,7 @@ pub async fn queue_staging_migrations(
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Vec<String> {
-    let declared = match migrations::declared_in_build(build, &app.slug).await {
+    let declared = match declared_in_build(build, &app.slug).await {
         Ok(declared) => declared,
         Err(e) => {
             tracing::warn!(app_id = %app.id, build = %build.build_id, error = %e,

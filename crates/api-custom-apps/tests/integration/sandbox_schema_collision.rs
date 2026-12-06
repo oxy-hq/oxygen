@@ -9,12 +9,13 @@
 
 use entity::app_builds;
 use oxy_api_custom_apps::custom_apps_migrations::{
-    AirhouseDrop, AirhouseHome, apply_airhouse_over, declare_airhouse, drop_environment_schema_over,
+    AirhouseDrop, AirhouseHome, apply_airhouse_over, drop_environment_schema_over,
 };
 use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::{
     StagingBuild, StagingMigrationTask, StagingStore,
 };
 use oxy_api_custom_apps::custom_apps_nonproduction::staging_task_executor;
+use oxy_custom_apps::declared_migrations::declare_airhouse;
 use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait, QueryFilter, Statement};
 use serde_json::json;
 

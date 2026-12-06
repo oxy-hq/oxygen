@@ -31,7 +31,8 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use super::apply::{PromoteFiles, Store, apply_as, nothing_pending};
-use super::{Applied, DeclaredMigration, MigrationError, MigrationTarget, declared_in_build};
+use super::types::{Applied, DeclaredMigration, MigrationError, MigrationTarget};
+use oxy_custom_apps::declared_migrations::declared_in_build;
 
 /// The release one or more installs are brought to: the catalog app, the
 /// build its production serves, and the OLTP files that build declares.

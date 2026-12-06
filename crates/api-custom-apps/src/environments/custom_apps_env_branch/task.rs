@@ -53,13 +53,13 @@ pub use super::queue::{
 };
 use super::{provisioner, wants_branch};
 use crate::custom_apps_env_resolve::sandbox_row;
-use crate::custom_apps_migrations::{
-    BRANCH_APPLY_TIMEOUT, MigrationError, apply_to_resolved_branch, declared_in_build,
-};
+use crate::custom_apps_migrations::{BRANCH_APPLY_TIMEOUT, apply_to_resolved_branch};
 use crate::custom_apps_nonproduction::staging_task_executor::{
     BUSY_RETRY_DELAYS, bounded, retry_busy,
 };
 use crate::custom_apps_sandboxes::lock::SandboxLock;
+use oxy_custom_apps::app_migrations::types::MigrationError;
+use oxy_custom_apps::declared_migrations::declared_in_build;
 
 /// The most builds one cut or reset applies before it says `ready`: the one
 /// the sandbox served after the provider call, plus those published while

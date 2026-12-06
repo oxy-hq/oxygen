@@ -28,7 +28,8 @@ use sqlparser::ast::{
 use sqlparser::dialect::DuckDbDialect;
 
 use crate::app_events::gate::{GateReport, GateScope};
-use crate::custom_apps_migrations::{declared_in_build, pending_in_production};
+use oxy_custom_apps::app_migrations::ledger::pending_in_production;
+use oxy_custom_apps::declared_migrations::declared_in_build;
 use oxy_custom_apps::event_store::subscriptions::listeners;
 use oxy_custom_apps::event_store::table_cursors::of_environment;
 

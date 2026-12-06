@@ -25,11 +25,11 @@ use super::oltp_task::{self, SandboxOltpTask};
 use crate::custom_apps_env_branch::publish::queue_branch_migrations;
 use crate::custom_apps_env_resolve::may_open_environment;
 use crate::custom_apps_environments::{EnvAction, record_move};
-use crate::custom_apps_migrations::DeclaredMigration;
 use crate::custom_apps_nonproduction::staging_task::QueuedMigration;
 use crate::custom_apps_publish::{
     PublishError, PublishInput, PublishTarget, ensure_same_workspace,
 };
+use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 
 /// The credential a publish request arrived with, as far as its target cares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

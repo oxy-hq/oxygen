@@ -14,11 +14,12 @@
 use crate::publishing::publish;
 use agentic_core::delegation::TaskOutcome;
 use entity::workspaces;
-use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, airhouse_lock_key};
+use oxy_api_custom_apps::custom_apps_migrations::airhouse_lock_key;
 use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::STAGING_MIGRATIONS_KIND;
 use oxy_api_custom_apps::custom_apps_nonproduction::staging_task_executor::bounded;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, PublishResult};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
+use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps::nonproduction_destinations::MappingRefusal;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::{Value, json};

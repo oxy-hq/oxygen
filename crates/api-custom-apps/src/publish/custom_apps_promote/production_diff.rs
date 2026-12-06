@@ -22,7 +22,8 @@ use super::plan::{BuildRef, MigrationPlan};
 use super::production::load_build;
 use super::schedules;
 use crate::custom_apps_environments;
-use crate::custom_apps_migrations as migrations;
+use oxy_custom_apps::app_migrations::ledger::pending_in_production;
+use oxy_custom_apps::declared_migrations::declared_in_build;
 
 /// A build against what production serves now: `oxy-custom-apps`' since
 /// domain CA3, the vocabulary the checks read it in.
@@ -65,8 +66,8 @@ async fn pending(
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Result<MigrationPlan, PromoteError> {
-    let declared = migrations::declared_in_build(build, &app.slug).await?;
-    let (oltp, airhouse) = migrations::pending_in_production(db, app.id, &declared).await?;
+    let declared = declared_in_build(build, &app.slug).await?;
+    let (oltp, airhouse) = pending_in_production(db, app.id, &declared).await?;
     Ok(MigrationPlan {
         when: "before_move",
         oltp,

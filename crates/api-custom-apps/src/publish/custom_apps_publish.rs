@@ -53,6 +53,7 @@ use crate::{
     custom_apps_build_store as store, custom_apps_bundle_cache as cache,
     custom_apps_migrations as migrations, custom_apps_precompress as precompress,
 };
+use oxy_custom_apps::app_migrations::types::{DeclaredMigration, MigrationError};
 use oxy_custom_apps::nonproduction_destinations::publish as staging;
 use oxy_surface_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
@@ -353,7 +354,7 @@ pub enum PublishError {
     /// migration is a 422 the publisher must fix, a contended apply is a 409
     /// worth retrying, and our own database trouble is a 500.
     #[error("{0}")]
-    Migration(migrations::MigrationError),
+    Migration(MigrationError),
     /// The requested `semantic_revision_id` cannot be pinned. `WithPromote`
     /// is a 400 (the request is contradictory); the rest are 422.
     #[error("{0}")]
@@ -509,8 +510,8 @@ impl PublishTarget {
     }
 }
 
-impl From<migrations::MigrationError> for PublishError {
-    fn from(e: migrations::MigrationError) -> Self {
+impl From<MigrationError> for PublishError {
+    fn from(e: MigrationError) -> Self {
         PublishError::Migration(e)
     }
 }
@@ -1823,8 +1824,8 @@ async fn queue_migrations_for(
     db: &DatabaseConnection,
     target: &PublishTarget,
     built: staging_task::StagingBuild<'_>,
-    oltp: &[migrations::DeclaredMigration],
-    airhouse: &[migrations::DeclaredMigration],
+    oltp: &[DeclaredMigration],
+    airhouse: &[DeclaredMigration],
 ) -> Vec<String> {
     match target {
         PublishTarget::Channels | PublishTarget::AgentDraft => {

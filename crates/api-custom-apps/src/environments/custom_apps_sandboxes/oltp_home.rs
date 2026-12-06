@@ -24,12 +24,13 @@ use uuid::Uuid;
 
 use super::oltp_state::{self, OltpSchemaState};
 use crate::custom_apps_migrations::{
-    DeclaredMigration, MigrationError, SandboxOltp, SandboxOltpDrop, apply_to_sandbox_schema,
-    create_and_seed_sandbox_schema, drop_sandbox_schema,
+    SandboxOltp, SandboxOltpDrop, apply_to_sandbox_schema, create_and_seed_sandbox_schema,
+    drop_sandbox_schema,
 };
 use crate::custom_apps_nonproduction::staging_task_executor::{
     BUSY_RETRY_DELAYS, HUNG_APPLY_BACKSTOP, bounded, retry_busy,
 };
+use oxy_custom_apps::app_migrations::types::{DeclaredMigration, MigrationError};
 
 /// How long a seed, or one apply, may take before it is dropped — which
 /// closes its connection and rolls its transaction back.

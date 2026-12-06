@@ -55,9 +55,9 @@ use uuid::Uuid;
 use super::lock::SandboxLock;
 use super::oltp_home;
 use crate::custom_apps_env_resolve::sandbox_row;
-use crate::custom_apps_migrations::DeclaredMigration;
 use crate::custom_apps_nonproduction::staging_task::QueuedMigration;
 use crate::custom_apps_nonproduction::staging_task_executor::BUSY_RETRY_DELAYS;
+use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type` — a platform
 /// daemon's, so the coordinator feed and workspace health both leave it out.

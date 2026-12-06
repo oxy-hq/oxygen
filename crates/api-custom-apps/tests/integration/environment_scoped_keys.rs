@@ -18,7 +18,8 @@
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::custom_app_migrations;
-use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, read_ledger};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
+use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait};
 use serde_json::{Value, json};
 

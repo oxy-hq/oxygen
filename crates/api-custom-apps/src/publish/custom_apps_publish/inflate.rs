@@ -12,8 +12,10 @@ use super::admit::Admitted;
 use super::{
     PublishError, PublishInput, asset_manifest, check_decisions, check_declared_functions,
     check_events, check_notification_catalogue, check_table_watches, check_widgets, function_specs,
-    migrations, parse_embedded_manifest, precompress, staging, unpack_tar_gz,
+    parse_embedded_manifest, precompress, staging, unpack_tar_gz,
 };
+use oxy_custom_apps::app_migrations::types::{DeclaredMigration, MigrationError};
+use oxy_custom_apps::declared_migrations::{declare, declare_airhouse};
 
 /// The bundle, inflated and checked.
 pub(super) struct Inflated {
@@ -21,8 +23,8 @@ pub(super) struct Inflated {
     pub index_bytes: Option<Bytes>,
     pub manifest_json: Option<serde_json::Value>,
     pub fn_specs: Vec<(String, serde_json::Value)>,
-    pub declared_migrations: Vec<migrations::DeclaredMigration>,
-    pub declared_airhouse: Vec<migrations::DeclaredMigration>,
+    pub declared_migrations: Vec<DeclaredMigration>,
+    pub declared_airhouse: Vec<DeclaredMigration>,
     /// The `oltpChanges` block, read strictly: the tables a production promote
     /// installs change capture on. `None` when the manifest declares none.
     pub declared_oltp_changes: Option<OltpChangesConfig>,
@@ -133,8 +135,8 @@ async fn check_manifest(
 
 /// What a promote applies or installs, as the manifest declares it.
 struct Declared {
-    migrations: Vec<migrations::DeclaredMigration>,
-    airhouse: Vec<migrations::DeclaredMigration>,
+    migrations: Vec<DeclaredMigration>,
+    airhouse: Vec<DeclaredMigration>,
     oltp_changes: Option<OltpChangesConfig>,
 }
 
@@ -151,11 +153,11 @@ fn read_declared(
     let oltp_changes = manifest_json
         .map(oltp_changes_from_manifest)
         .transpose()
-        .map_err(|e| migrations::MigrationError::BadManifest(e.to_string()))?
+        .map_err(|e| MigrationError::BadManifest(e.to_string()))?
         .flatten();
     Ok(Declared {
-        migrations: migrations::declare(manifest_json, files)?,
-        airhouse: migrations::declare_airhouse(manifest_json, files, app_slug)?,
+        migrations: declare(manifest_json, files)?,
+        airhouse: declare_airhouse(manifest_json, files, app_slug)?,
         oltp_changes,
     })
 }

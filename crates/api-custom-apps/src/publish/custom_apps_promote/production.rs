@@ -71,7 +71,9 @@ use crate::oltp_changes::install::InstallSummary;
 use crate::{
     custom_apps_build_history as history, custom_apps_cache, custom_apps_migrations as migrations,
 };
+use oxy_custom_apps::app_migrations::types::MigrationError;
 use oxy_custom_apps::build_checks::queue as build_checks;
+use oxy_custom_apps::declared_migrations::declared_in_build;
 use oxy_custom_apps::publisher::Publisher;
 
 /// One move of production's pointer.
@@ -478,7 +480,7 @@ async fn apply_migrations(
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Result<MigrationsApplied, PromoteError> {
-    let declared = migrations::declared_in_build(build, &app.slug).await?;
+    let declared = declared_in_build(build, &app.slug).await?;
     let oltp = migrations::apply_on_promote(
         db,
         app.id,
@@ -534,7 +536,7 @@ async fn install_capture(
         .as_ref()
         .map(oltp_changes_from_manifest)
         .transpose()
-        .map_err(|e| migrations::MigrationError::BadManifest(e.to_string()))?
+        .map_err(|e| MigrationError::BadManifest(e.to_string()))?
         .flatten();
     publisher
         .oltp

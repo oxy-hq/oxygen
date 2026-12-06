@@ -8,9 +8,7 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use entity::apps;
 use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
-use oxy_api_custom_apps::custom_apps_migrations::{
-    AirhouseHome, apply_airhouse_over, declare_airhouse,
-};
+use oxy_api_custom_apps::custom_apps_migrations::{AirhouseHome, apply_airhouse_over};
 use oxy_api_custom_apps::custom_apps_sandboxes::teardown::{
     self, SANDBOX_TEARDOWN_KIND, SandboxTeardownExecutor, SandboxTeardownTask,
 };
@@ -18,6 +16,7 @@ use oxy_api_custom_apps::custom_apps_sandboxes::{SandboxError, TeardownReason, o
 use oxy_api_custom_apps::custom_apps_storage::{
     self as storage, PutOptions, RetentionPolicy, Silo,
 };
+use oxy_custom_apps::declared_migrations::declare_airhouse;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{

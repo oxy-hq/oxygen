@@ -39,9 +39,9 @@ use tokio_util::sync::CancellationToken;
 
 use super::staging_task::{STAGING_MIGRATIONS_KIND, StagingMigrationTask, StagingStore};
 use crate::custom_apps_migrations::{
-    AirhouseRun, Applied, DeclaredMigration, MigrationError, apply_airhouse_to_environment,
-    apply_to_staging_branch, branch_warning,
+    AirhouseRun, apply_airhouse_to_environment, apply_to_staging_branch, branch_warning,
 };
+use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
 
 /// The default deadline of a sibling Airhouse apply: no file starts after it.
 const DEFAULT_MIGRATION_DEADLINE: Duration = Duration::from_secs(300);

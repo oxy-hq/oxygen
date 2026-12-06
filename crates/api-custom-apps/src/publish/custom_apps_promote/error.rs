@@ -13,7 +13,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
 use crate::custom_apps_agent_built::AgentBuilt;
-use crate::custom_apps_migrations::MigrationError;
+use oxy_custom_apps::app_migrations::types::MigrationError;
 
 /// One reason the act may not happen yet, as a dry run lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

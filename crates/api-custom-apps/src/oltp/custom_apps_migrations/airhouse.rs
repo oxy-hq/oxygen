@@ -36,9 +36,10 @@ use tracing::{info, instrument, warn};
 use uuid::Uuid;
 
 use super::airhouse_home::{AirhouseHome, schema_owner};
-use super::apply::{app_lock_key, pg_detail, read_ledger};
+use super::apply::{app_lock_key, pg_detail};
 use super::plan::plan;
 use super::types::{Applied, DeclaredMigration, MigrationError, MigrationTarget, STORE_AIRHOUSE};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
 
 /// Distinguishes this lock from the OLTP apply's key for the same app, which
 /// is taken in a different database but must never be mistaken for this one in

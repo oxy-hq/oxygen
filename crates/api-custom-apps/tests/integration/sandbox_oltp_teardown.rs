@@ -12,9 +12,10 @@
 
 use agentic_core::delegation::TaskSpec;
 use entity::app_environments;
-use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, read_ledger};
 use oxy_api_custom_apps::custom_apps_sandboxes::teardown::{self, SandboxTeardownTask};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
+use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_oltp::OltpBranch::Staging;
 use oxy_oltp::entity::branches::{self, BranchStatus};
 use oxy_oltp::sandbox_schema::exists_on_branch;

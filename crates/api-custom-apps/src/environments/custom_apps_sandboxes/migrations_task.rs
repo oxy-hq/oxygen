@@ -46,13 +46,12 @@ use uuid::Uuid;
 
 use super::lock::SandboxLock;
 use crate::custom_apps_env_resolve::sandbox_row;
-use crate::custom_apps_migrations::{
-    AirhouseRun, Applied, DeclaredMigration, MigrationError, apply_airhouse_to_environment,
-};
+use crate::custom_apps_migrations::{AirhouseRun, apply_airhouse_to_environment};
 use crate::custom_apps_nonproduction::staging_task::QueuedMigration;
 use crate::custom_apps_nonproduction::staging_task_executor::{
     BUSY_RETRY_DELAYS, HUNG_APPLY_BACKSTOP, bounded, retry_busy, staging_migration_deadline,
 };
+use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type` — a platform
 /// daemon's, so the coordinator feed and workspace health both leave it out.

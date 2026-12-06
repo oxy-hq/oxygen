@@ -5,8 +5,8 @@
 //! ledger that says its files are applied, to the next sandbox of that name.
 
 use agentic_core::delegation::TaskOutcome;
-use oxy_api_custom_apps::custom_apps_migrations::read_ledger;
 use oxy_api_custom_apps::custom_apps_sandboxes::{SandboxError, TeardownReason, ops};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
 
 use crate::custom_app_functions_fixture::seeded_tenant;
 use crate::sandbox_teardown::{AIRHOUSE_APP, sandbox};

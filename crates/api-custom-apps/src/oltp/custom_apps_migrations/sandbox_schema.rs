@@ -47,9 +47,10 @@ use sea_orm::{
 use tracing::{info, instrument};
 use uuid::Uuid;
 
-use super::apply::{Destination, apply_to, open_locked, read_ledger};
+use super::apply::{Destination, apply_to, open_locked};
 use super::plan::plan;
 use super::types::{Applied, DeclaredMigration, MigrationError, MigrationTarget, STORE_OLTP};
+use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::env_policy::{SandboxFence, schema_named_in};
 
 /// How long one statement of a seed or a sandbox apply waits for a lock.
