@@ -136,7 +136,7 @@ pub(crate) async fn migrate_new_install(
 /// control-plane read. One install's failure does not stop the others or the
 /// release: it is logged and returned, and that install keeps the tables it
 /// had until the next release applies again.
-pub(crate) async fn migrate_installs(
+pub async fn migrate_installs(
     db: &DatabaseConnection,
     catalog_app_id: Uuid,
     build_pk: Uuid,

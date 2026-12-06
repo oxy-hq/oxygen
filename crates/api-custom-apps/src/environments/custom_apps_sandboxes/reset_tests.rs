@@ -44,9 +44,22 @@ fn target<'a>(
         environment,
         actor,
         at: None,
-        // The real adapter: the one process-wide cache, which no test here
-        // fills.
-        env_cache: &crate::publisher_adapters::FunctionsEnvCache,
+        // The one process-wide cache, which no test here fills, through the
+        // same call the production adapter makes (`oxy-server`'s
+        // `custom_apps_publisher_adapters::FunctionsEnvCache` since custom-apps
+        // split B7b; a lib test cannot name it without a second copy of this
+        // crate, whose cache would be another static).
+        env_cache: &ProcessEnvCache,
+    }
+}
+
+/// Forwards to the function runtime's `ctx.env` cache, as `oxy-server`'s
+/// `FunctionsEnvCache` does.
+struct ProcessEnvCache;
+
+impl oxy_custom_apps::publisher::EnvCache for ProcessEnvCache {
+    fn invalidate(&self, app_id: Uuid, environment: &AppEnvironment) {
+        crate::custom_apps_functions::env_cache::invalidate(app_id, environment);
     }
 }
 

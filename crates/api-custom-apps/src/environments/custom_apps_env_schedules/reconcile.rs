@@ -99,7 +99,7 @@ pub(super) fn wanted(
 /// Best-effort: a failure is a publish warning, never a failed publish. When
 /// the rows cannot even be read, nothing is written — creating them blind
 /// would duplicate every one that exists — and the warning says so.
-pub(crate) async fn reconcile_production(
+pub async fn reconcile_production(
     db: &DatabaseConnection,
     app_id: Uuid,
     workspace_id: Uuid,
@@ -117,7 +117,7 @@ pub(crate) async fn reconcile_production(
 
 /// An environment's reconcile: the rows its switch, its state and its build
 /// call for (module docs). The warnings are the publish's or the switch's.
-pub(crate) async fn reconcile_environment(
+pub async fn reconcile_environment(
     db: &DatabaseConnection,
     app: &apps::Model,
     environment: &AppEnvironment,

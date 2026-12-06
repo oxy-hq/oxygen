@@ -58,7 +58,7 @@ pub(crate) mod data_audit;
 /// `ctx.env` per (project, app, environment, shared keys), validated by one
 /// stamp read over the app's secret rows in place of listing and fetching
 /// each secret on every run. The secrets write path invalidates it.
-pub(crate) mod env_cache;
+pub mod env_cache;
 /// The one place a function run is admitted or refused by its environment,
 /// and where its `EnvPolicy` comes from.
 pub(crate) mod environment_gate;

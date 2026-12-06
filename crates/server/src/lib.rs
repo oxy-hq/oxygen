@@ -42,6 +42,7 @@ pub mod cli;
 mod commands;
 pub mod compile_dispatcher;
 mod core_routes;
+mod custom_apps_publisher_adapters;
 mod custom_apps_seams;
 mod threads_seams;
 pub use custom_apps_seams::{

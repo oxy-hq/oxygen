@@ -22,9 +22,9 @@
 //! Which build an environment serves is the core's question
 //! (`oxy_custom_apps::env_resolve`), which this crate cannot name: the callers
 //! resolve it and hand it in. A reconcile resolves it under the lock, so the
-//! surface runs [`SubscriptionsLock::acquire`], the resolve,
+//! adapter runs [`SubscriptionsLock::acquire`], the resolve,
 //! [`reconcile_locked`] and [`SubscriptionsLock::release`] in that order
-//! (`oxy-api-custom-apps`' `publish::publisher_adapters::EventSubscriptionRows`).
+//! (`oxy-server`'s `custom_apps_publisher_adapters::EventSubscriptionRows`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 

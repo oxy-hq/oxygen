@@ -188,7 +188,7 @@ fn global() -> &'static EnvCache {
 
 /// A secret of `environment` of `app_id` was set or deleted: the next call
 /// resolves `ctx.env` afresh here, whatever the stamp says.
-pub(crate) fn invalidate(app_id: Uuid, environment: &AppEnvironment) {
+pub fn invalidate(app_id: Uuid, environment: &AppEnvironment) {
     global().invalidate(app_id, environment);
 }
 

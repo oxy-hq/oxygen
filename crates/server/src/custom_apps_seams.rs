@@ -331,7 +331,7 @@ pub(crate) fn usage_report_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSea
 /// runtime's one `ctx.env` cache. Built here, never defaulted: the surface's
 /// state, its task executors and its seeds each take it from this door.
 pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
-    use oxy_api_custom_apps::publisher_adapters as adapters;
+    use crate::custom_apps_publisher_adapters as adapters;
     oxy_custom_apps::publisher::Publisher {
         oltp: Arc::new(adapters::OltpStoreInstalls),
         schedules: Arc::new(adapters::EnvScheduleRows),

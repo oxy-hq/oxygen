@@ -248,13 +248,13 @@ async fn listeners_filters_by_org_environment_and_type() {
 
 /// Reconciles side by side, one of them handed an older build, end with the
 /// rows of the build production serves: each resolves it under the lock. Driven
-/// through the publish saga's adapter (`EventSubscriptionRows`), which runs the
-/// lock, the resolve and the write in the order production does.
+/// through the publish saga's `EventReconcile` port as `oxy-server` wires it
+/// (its `custom_apps_publisher_adapters::EventSubscriptionRows`, custom-apps
+/// split B7b), which runs the lock, the resolve and the write in the order
+/// production does.
 #[tokio::test]
 async fn concurrent_reconciles_end_with_the_live_builds_rows() {
     use entity::app_builds;
-    use oxy_api_custom_apps::publisher_adapters::EventSubscriptionRows;
-    use oxy_custom_apps::publisher::EventReconcile;
     use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     let t = seeded_tenant().await;
@@ -283,9 +283,10 @@ async fn concurrent_reconciles_end_with_the_live_builds_rows() {
         .unwrap()
         .expect("the older build");
 
+    let publisher = crate::publisher();
     for _ in 0..5 {
         let production = AppEnvironment::Production;
-        let rows_of = EventSubscriptionRows;
+        let rows_of = &*publisher.events;
         let (a, b, c, d) = tokio::join!(
             rows_of.reconcile_production(&t.db, &app, &old),
             rows_of.reconcile_environment(&t.db, &app, &production),

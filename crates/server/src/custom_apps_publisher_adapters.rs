@@ -1,8 +1,10 @@
 //! The adapters of the publish saga's four ports (`oxy_custom_apps::publisher`,
-//! domain CA3): each forwards to the step this crate has always run, so a
-//! `Publisher` built from them publishes exactly as the free functions did.
-//! `oxy-server` builds the `Publisher` from these at the seam
-//! (`custom_apps_seams::custom_apps_publisher`).
+//! domain CA3): each forwards to the step `oxy-api-custom-apps` has always
+//! run, so a `Publisher` built from them publishes exactly as the free
+//! functions did. They sit at the composition root, beside the seam that
+//! builds the `Publisher` from them (`custom_apps_seams::custom_apps_publisher`),
+//! since custom-apps split B7b: the publish group names none of them. No line
+//! here logs, so the move changed no Sentry path.
 
 use async_trait::async_trait;
 use entity::{app_builds, apps};
@@ -30,7 +32,10 @@ impl OltpInstalls for OltpStoreInstalls {
         app_slug: &str,
         declared: Option<&OltpChangesConfig>,
     ) -> Result<InstallSummary, InstallError> {
-        crate::oltp_changes::install::install_on_promote(db, org_id, app_slug, declared).await
+        oxy_api_custom_apps::oltp_changes::install::install_on_promote(
+            db, org_id, app_slug, declared,
+        )
+        .await
     }
 
     async fn migrate_installs(
@@ -39,7 +44,8 @@ impl OltpInstalls for OltpStoreInstalls {
         catalog_app_id: Uuid,
         build_pk: Uuid,
     ) -> Vec<(Uuid, MigrationError)> {
-        crate::custom_apps_migrations::migrate_installs(db, catalog_app_id, build_pk).await
+        oxy_api_custom_apps::custom_apps_migrations::migrate_installs(db, catalog_app_id, build_pk)
+            .await
     }
 }
 
@@ -55,7 +61,7 @@ impl ScheduleReconcile for EnvScheduleRows {
         workspace_id: Uuid,
         specs: &[(String, serde_json::Value)],
     ) -> Vec<String> {
-        crate::custom_apps_env_schedules::reconcile::reconcile_production(
+        oxy_api_custom_apps::custom_apps_env_schedules::reconcile::reconcile_production(
             db,
             app_id,
             workspace_id,
@@ -70,8 +76,12 @@ impl ScheduleReconcile for EnvScheduleRows {
         app: &apps::Model,
         environment: &AppEnvironment,
     ) -> Result<Vec<String>, DbErr> {
-        crate::custom_apps_env_schedules::reconcile::reconcile_environment(db, app, environment)
-            .await
+        oxy_api_custom_apps::custom_apps_env_schedules::reconcile::reconcile_environment(
+            db,
+            app,
+            environment,
+        )
+        .await
     }
 }
 
@@ -143,6 +153,6 @@ pub struct FunctionsEnvCache;
 
 impl EnvCache for FunctionsEnvCache {
     fn invalidate(&self, app_id: Uuid, environment: &AppEnvironment) {
-        crate::custom_apps_functions::env_cache::invalidate(app_id, environment);
+        oxy_api_custom_apps::custom_apps_functions::env_cache::invalidate(app_id, environment);
     }
 }

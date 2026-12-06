@@ -11144,6 +11144,7 @@ dependencies = [
  "oxy-config",
  "oxy-config-loader",
  "oxy-custom-apps",
+ "oxy-custom-apps-data",
  "oxy-decision",
  "oxy-decision-wire",
  "oxy-feature-flags",

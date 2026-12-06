@@ -24,7 +24,7 @@
 
 pub mod handlers;
 mod lock;
-pub(crate) mod reconcile;
+pub mod reconcile;
 
 use axum::Json;
 use axum::http::StatusCode;
