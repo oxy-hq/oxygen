@@ -139,18 +139,6 @@ metric = "abc"
 value = 71.48426400264607
 
 [[entry]]
-path = "crates/agentic/analytics/src/config/mod.rs"
-qualified = "AgentConfig::resolve_context"
-metric = "abc"
-value = 47.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/config/mod.rs"
-qualified = "AgentConfig::resolve_context"
-metric = "cognitive"
-value = 30.0
-
-[[entry]]
 path = "crates/agentic/analytics/src/engine/translate.rs"
 qualified = "parse_looker_filters"
 metric = "cognitive"
@@ -1939,12 +1927,6 @@ metric = "abc"
 value = 48.47679857416329
 
 [[entry]]
-path = "crates/agentic/runtime/src/lifecycle/bridge.rs"
-qualified = "run_bridge"
-metric = "nargs"
-value = 7.0
-
-[[entry]]
 path = "crates/agentic/runtime/src/lifecycle/crud/events.rs"
 qualified = "insert_event"
 metric = "nargs"
@@ -2075,24 +2057,6 @@ path = "crates/agentic/runtime/src/orchestrator/coordinator/recovery.rs"
 qualified = "Coordinator::from_db"
 metric = "cognitive"
 value = 22.0
-
-[[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/run_loop.rs"
-qualified = "Coordinator"
-metric = "wmc"
-value = 63.0
-
-[[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/run_loop.rs"
-qualified = "Coordinator::run"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/run_loop.rs"
-qualified = "Coordinator::run"
-metric = "cyclomatic"
-value = 18.0
 
 [[entry]]
 path = "crates/agentic/runtime/src/orchestrator/coordinator/suspension.rs"
@@ -3364,12 +3328,6 @@ value = 3589.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
-qualified = "handle_function_request"
-metric = "nargs"
-value = 9.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
 qualified = "insert_queued_invocation"
 metric = "nargs"
 value = 6.0
@@ -3379,12 +3337,6 @@ path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
 qualified = "insert_running_invocation"
 metric = "nargs"
 value = 6.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
-qualified = "invoke_function"
-metric = "nargs"
-value = 9.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
@@ -8769,12 +8721,6 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/server-authz/src/loader.rs"
-qualified = "load_principal_facts_scoped"
-metric = "abc"
-value = 40.162171256046406
-
-[[entry]]
 path = "crates/server/src/cli/commands/compile.rs"
 qualified = "run_compile"
 metric = "abc"
@@ -11673,36 +11619,6 @@ metric = "cyclomatic"
 value = 31.0
 
 [[entry]]
-path = "sdk/typescript/src/custom-app/react.tsx"
-qualified = "useAgentRun::<anon@L1173>::<anon@L1196>"
-metric = "cognitive"
-value = 42.0
-
-[[entry]]
-path = "sdk/typescript/src/custom-app/react.tsx"
-qualified = "useAgentRun::<anon@L1173>::<anon@L1196>::onEvent"
-metric = "cognitive"
-value = 27.0
-
-[[entry]]
-path = "sdk/typescript/src/custom-app/react.tsx"
-qualified = "useAgentRun::<anon@L1173>::<anon@L1196>::onEvent"
-metric = "cyclomatic"
-value = 16.0
-
-[[entry]]
-path = "sdk/typescript/src/custom-app/react.tsx"
-qualified = "useProcedureRun::<anon@L898>::<anon@L912>"
-metric = "cognitive"
-value = 53.0
-
-[[entry]]
-path = "sdk/typescript/src/custom-app/react.tsx"
-qualified = "useTrackEvent::<anon@L1680>"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
 path = "sdk/typescript/src/custom-app/sse.ts"
 qualified = "readJsonSseStream"
 metric = "cognitive"
@@ -13877,12 +13793,6 @@ value = 44.73253849269008
 [[entry]]
 path = "web-app/src/pages/admin/components/AdminEntitySearch.tsx"
 qualified = "AdminEntitySearch"
-metric = "cognitive"
-value = 19.0
-
-[[entry]]
-path = "web-app/src/pages/admin/components/AdminKpiStrip.tsx"
-qualified = "KpiCell"
 metric = "cognitive"
 value = 19.0
 
