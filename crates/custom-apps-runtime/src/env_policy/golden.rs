@@ -12,7 +12,7 @@ use super::*;
 
 const GOLDEN_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/src/runtime/env_policy/golden_decisions.txt"
+    "/src/env_policy/golden_decisions.txt"
 );
 
 /// Every `SandboxUnready` variant with a stable label. The match is explicit

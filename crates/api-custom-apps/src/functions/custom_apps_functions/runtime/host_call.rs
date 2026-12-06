@@ -13,7 +13,7 @@ use super::super::host_error::{HostError, PolicyErrors};
 use super::FunctionHost;
 use super::ops::HostReply;
 use crate::custom_apps_call_trace::CallStatus;
-use oxy_custom_apps::env_policy::{Decision, Family, HeldTarget, HoldBy, HostOp, Verb};
+use oxy_custom_apps_runtime::env_policy::{Decision, Family, HeldTarget, HoldBy, HostOp, Verb};
 
 /// A request the isolate sends to the broker loop.
 pub(super) enum HostCall {

@@ -21,7 +21,7 @@ use serde_json::{Map, Value};
 use super::super::data_audit::{SENT_NOTE, SentCall};
 pub(super) use super::fallback_secrets::FallbackSecrets;
 use super::*;
-use oxy_custom_apps::env_policy::{Decision, HostOp, Target};
+use oxy_custom_apps_runtime::env_policy::{Decision, HostOp, Target};
 use oxy_shared::custom_apps_planes::{SandboxAdmits, provider_sandbox};
 use reqwest::Url;
 

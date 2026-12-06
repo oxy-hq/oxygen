@@ -110,7 +110,7 @@ pub(super) fn host_capability_fields(host: &str) -> Vec<String> {
 /// naming a field the struct lacks, or a struct gate no row reads, fails.
 #[test]
 fn the_registry_gates_are_the_struct_fields() {
-    use oxy_custom_apps::env_policy::{Capability, HostOp};
+    use oxy_custom_apps_runtime::env_policy::{Capability, HostOp};
     let host = strip_comments(HOST_RS);
     let gates: BTreeSet<String> = host_capability_fields(&host)
         .into_iter()

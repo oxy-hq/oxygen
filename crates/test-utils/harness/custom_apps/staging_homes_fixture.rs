@@ -21,7 +21,7 @@ use oxy_config::workspace_origin::OnMissing;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_config_loader::adapters::workspace::manager::WorkspaceManager;
 use oxy_config_loader::config::WorkingCopy;
-use oxy_custom_apps::env_policy::EnvPolicy;
+use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;

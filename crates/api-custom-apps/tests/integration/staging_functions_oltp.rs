@@ -26,7 +26,7 @@ use agentic_connector::DatabaseConnector as _;
 use agentic_connector::PostgresConnector;
 use agentic_core::result::CellValue;
 use futures::FutureExt as _;
-use oxy_custom_apps::env_policy::NO_BRANCH_NOTE;
+use oxy_custom_apps_runtime::env_policy::NO_BRANCH_NOTE;
 use oxy_oltp::resolver::resolve_writer_connection_for_org;
 use serde_json::{Value, json};
 use uuid::Uuid;

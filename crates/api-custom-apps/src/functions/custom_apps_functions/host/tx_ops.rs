@@ -24,8 +24,8 @@
 
 use super::super::host_call_attrs::QuerySummary;
 use super::*;
-use oxy_custom_apps::env_policy::destination_sql::DestinationFence;
-use oxy_custom_apps::env_policy::{HostOp, Target};
+use oxy_custom_apps_runtime::env_policy::destination_sql::DestinationFence;
+use oxy_custom_apps_runtime::env_policy::{HostOp, Target};
 
 impl ProjectFunctionHost {
     /// Dispatch one `ctx.tx` verb — see `FunctionHost::tx`.

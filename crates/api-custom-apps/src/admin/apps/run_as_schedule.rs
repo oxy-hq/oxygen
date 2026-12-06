@@ -24,8 +24,8 @@ use uuid::Uuid;
 
 use super::dto::RunFunctionJobResponse;
 use super::environment_scope::{self, RouteError, ScopeError};
-use oxy_custom_apps::function_runs::FunctionRuns;
-use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger};
+use oxy_custom_apps_runtime::function_runs::FunctionRuns;
+use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger};
 
 /// The query of `POST …/functions/{name}/runs`: the environment, and how to
 /// run the function there.

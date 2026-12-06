@@ -51,6 +51,13 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "custom-apps-data",
         surface: false,
     },
+    // The function runtime's vocabulary (environment policy, log line, live
+    // tail's producing half, the FunctionRuns port), cut out of the core in
+    // custom-apps split C3.
+    CustomAppsCrate {
+        dir: "custom-apps-runtime",
+        surface: false,
+    },
 ];
 
 /// The marker a neutral `src` path starts with.

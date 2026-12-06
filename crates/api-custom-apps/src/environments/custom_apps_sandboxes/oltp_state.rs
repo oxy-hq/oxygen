@@ -22,7 +22,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Que
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_custom_apps::env_policy::{OltpHome, SandboxHome, SandboxUnready};
+use oxy_custom_apps_runtime::env_policy::{OltpHome, SandboxHome, SandboxUnready};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -43,8 +43,8 @@ use sha2::Sha256;
 use std::sync::Arc;
 
 use crate::custom_apps_functions::function_webhook_contract;
-use oxy_custom_apps::function_runs::FunctionRuns;
-use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger, WebhookContract};
+use oxy_custom_apps_runtime::function_runs::FunctionRuns;
+use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger, WebhookContract};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 

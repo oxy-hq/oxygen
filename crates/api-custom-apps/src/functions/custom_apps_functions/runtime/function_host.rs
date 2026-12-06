@@ -3,7 +3,7 @@
 
 use super::super::host::FunctionCapabilities;
 use super::super::host_error::HostError;
-use oxy_custom_apps::env_policy::{EnvPolicy, HeldTarget, HostOp};
+use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HeldTarget, HostOp};
 
 /// Host-side data plane the isolate calls back into. Implemented in
 /// `mod.rs` against the resolved project context (connectors) + an HTTP
@@ -158,7 +158,7 @@ pub trait FunctionHost: MathHost + Send + Sync {
     /// fail-closed default as `org_people`.
     async fn app_action(
         &self,
-        _op: oxy_custom_apps::env_policy::HostOp,
+        _op: oxy_custom_apps_runtime::env_policy::HostOp,
         _payload: serde_json::Value,
     ) -> Result<serde_json::Value, HostError> {
         Err(HostError::backend(

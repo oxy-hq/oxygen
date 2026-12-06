@@ -19,7 +19,6 @@
 //! - App events (the `OxyEvent` envelope, the manifest's `events` catalogue, the
 //!   event store) and the OLTP change stream's provenance and relay marks are
 //!   `oxy-custom-apps-data`'s since custom-apps split C2.
-//! - `function_trigger`: why a one-off function job was queued, and what the queue reads back.
 //! - `build_state`: what a build row says about whether it may go live.
 //! - `environments`, `publish_authz`: pointer writes and publish authority.
 //! - `staging_held`: the row a held staging call is recorded as, and the port
@@ -66,11 +65,10 @@
 //!   `app_sandbox` table, the public routes' answers, the matcher) and the
 //!   serve tree's fence, `serve_tree_refuses`; `oxy-app` keeps the `/api`
 //!   middleware that reads the table.
-//! - `env_policy`: what a function may do in the environment it runs in, one
-//!   decision per host op, and the SQL fences of its isolated homes.
-//! - `log_line`, `tail`: a function run's captured log line, and the producing
-//!   half of an environment's live tail (events, follower, watched gate,
-//!   leases); the serve surface holds the route that streams it.
+//! - The function runtime's vocabulary (the environment policy, a run's log
+//!   line and the live tail's producing half, the `FunctionRuns` port and the
+//!   function-job triggers) is `oxy-custom-apps-runtime`'s since custom-apps
+//!   split C3.
 
 // The usage sink's chained connector futures (`usage_airhouse`) exceed the
 // default type-layout query depth of 128, as the same code did in `oxy-app`.
@@ -85,7 +83,6 @@
 pub mod bundles;
 pub mod core;
 pub mod planes;
-pub mod runtime;
 pub mod usage;
 
 pub use self::bundles::{
@@ -95,15 +92,14 @@ pub use self::bundles::{
 pub use self::core::{
     agent, agent_built, app_check, app_migrations, app_names, app_templates, auth, authenticate,
     automation_run, build_checks, build_state, cache, calls, catalog, custom_domains,
-    decision_uses, declared_migrations, env_resolve, environments, function_runs, function_trigger,
-    gate, gate_user, manifest, non_production, nonproduction_destinations, platform_access,
-    promotion, publish_authz, publisher, reach, read_only_sql, resolve, sandbox_activity,
-    sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_declared,
-    secret_grants, shared_env, source, staging_build, staging_held, staging_pin, sync,
-    thread_source, usage_probe, workspace_actions, write_record,
+    decision_uses, declared_migrations, env_resolve, environments, gate, gate_user, manifest,
+    non_production, nonproduction_destinations, platform_access, promotion, publish_authz,
+    publisher, reach, read_only_sql, resolve, sandbox_activity, sandbox_instance, sandbox_own,
+    sandbox_reach, sandbox_retention, secret_audit, secret_declared, secret_grants, shared_env,
+    source, staging_build, staging_held, staging_pin, sync, thread_source, usage_probe,
+    workspace_actions, write_record,
 };
 pub use self::planes::{outbox, storage};
-pub use self::runtime::{env_policy, log_line, tail};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{

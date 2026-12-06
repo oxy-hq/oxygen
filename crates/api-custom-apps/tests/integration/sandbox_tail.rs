@@ -16,7 +16,7 @@ use oxy_api_custom_apps::custom_apps_tail::admission::admit;
 use oxy_api_custom_apps::custom_apps_tail::recheck;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
-use oxy_custom_apps::tail::{event, producer};
+use oxy_custom_apps_runtime::tail::{event, producer};
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::Value;
 use uuid::Uuid;

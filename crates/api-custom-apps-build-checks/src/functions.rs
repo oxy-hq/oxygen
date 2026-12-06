@@ -35,7 +35,7 @@ use uuid::Uuid;
 
 use super::kind::{CheckStatus, Finding, MAX_MESSAGE_CHARS, Outcome, Severity, cap};
 use agentic_core::run_store::RunStore;
-use oxy_custom_apps::function_runs::{
+use oxy_custom_apps_runtime::function_runs::{
     CheckRuns, PlatformRunReading, manifest_marks_check, read_for_platform,
 };
 

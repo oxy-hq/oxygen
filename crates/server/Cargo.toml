@@ -77,6 +77,8 @@ oxy-api-custom-apps-agent = { path = "../api-custom-apps-agent" }
 oxy-api-custom-apps-build-checks = { path = "../api-custom-apps-build-checks" }
 oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
+# The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).
+oxy-custom-apps-runtime = { workspace = true }
 oxy-airlayer-compat = { workspace = true }  # `MetricTreeRunner`, which the decision port answers with; `request_caches`, the semantic caches local_context leaves (domain S3)
 oxy-decision-wire = { workspace = true }   # `Listing`, which the decision port answers with
 oxy-authz = { workspace = true }     # the caller the decision port takes

@@ -73,7 +73,7 @@ use serde_json::{Value, json};
 
 use super::events_regrant::{MAY_PUBLISH_SQL, SEE_NEW_GRANTS, store_lost_the_definer_or_grant};
 use super::*;
-use oxy_custom_apps::env_policy::HostOp;
+use oxy_custom_apps_runtime::env_policy::HostOp;
 
 /// What a publish is refused with while the org's `app_events` flag is off.
 const NOT_ENABLED: &str = "EventsNotEnabled: app events are not enabled for this org";

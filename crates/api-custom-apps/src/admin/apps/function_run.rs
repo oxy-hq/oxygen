@@ -29,7 +29,7 @@ use super::environment_scope::{self, Caller, RouteError};
 // How a run reads (its effective status, the invocation it wrote) is
 // `oxy-custom-apps`' since domain CA3, beside the platform's own reading of a
 // run it queued (`function_runs::read_for_platform`, the promote checks').
-use oxy_custom_apps::function_runs::{attempt_invocation_id, effective_run_status};
+use oxy_custom_apps_runtime::function_runs::{attempt_invocation_id, effective_run_status};
 
 #[derive(Debug, Serialize)]
 pub struct FunctionRunDetail {

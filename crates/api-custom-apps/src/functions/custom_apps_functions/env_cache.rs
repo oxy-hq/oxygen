@@ -58,7 +58,7 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tracing::error;
 use uuid::Uuid;
 
-use oxy_custom_apps::env_policy::{EnvPolicy, SecretsHome};
+use oxy_custom_apps_runtime::env_policy::{EnvPolicy, SecretsHome};
 use oxy_shared::custom_apps_planes::secret_scope as scope;
 
 const TTL: Duration = Duration::from_secs(60);

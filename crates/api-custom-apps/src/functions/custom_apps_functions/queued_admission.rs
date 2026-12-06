@@ -29,7 +29,7 @@ use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
 use crate::custom_apps_env_resolve::ResolvedEnvironment;
 use oxy_custom_apps::sandbox_activity as activity;
 
-pub(crate) use oxy_custom_apps::function_trigger::QueuedTrigger;
+pub(crate) use oxy_custom_apps_runtime::function_trigger::QueuedTrigger;
 
 /// What a function declares in one build's manifest.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

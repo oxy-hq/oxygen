@@ -22,7 +22,7 @@
 //!
 //! [`Display`]: std::fmt::Display
 
-use oxy_custom_apps::env_policy::{
+use oxy_custom_apps_runtime::env_policy::{
     EnvPolicy, HELD_LABEL, HostOp, REFUSED_LABEL, branch_held_message, branch_refused_message,
     held_message, refused_message,
 };
@@ -294,7 +294,7 @@ impl PartialEq<&str> for HostError {
 mod tests;
 
 /// The [`HostError`] a policy's held or refused op throws. The policy is the
-/// custom-apps core's (`oxy_custom_apps::env_policy`), which names no host
+/// custom-apps core's (`oxy_custom_apps_runtime::env_policy`), which names no host
 /// type; this is the host's half, so its error stays here.
 pub trait PolicyErrors {
     /// What a held `op` throws here: the environment's hold, or a preview's

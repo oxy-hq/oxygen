@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use oxy_custom_apps::tail::event::{Envelope, TailEvent};
+use oxy_custom_apps_runtime::tail::event::{Envelope, TailEvent};
 
 /// Events one `(app, environment)` ring holds for its slowest subscriber.
 /// Past it the oldest are dropped and the subscriber is told how many — a

@@ -371,6 +371,9 @@ jobs:
               # App events and the OLTP change stream's vocabulary, cut out of it in
               # custom-apps split C2.
               - "crates/custom-apps-data/**"
+              # The function runtime's vocabulary, cut out of it in custom-apps
+              # split C3.
+              - "crates/custom-apps-runtime/**"
               - "crates/server/src/router/**"
               - "crates/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in

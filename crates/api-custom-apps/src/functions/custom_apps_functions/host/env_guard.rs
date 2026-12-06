@@ -34,9 +34,9 @@ use std::sync::atomic::Ordering;
 use super::super::host_error::PolicyErrors;
 use super::provider_fetch::{self, FetchGate};
 use super::*;
-use oxy_custom_apps::env_policy::{self, Decision, HostOp, Target};
+use oxy_custom_apps_runtime::env_policy::{self, Decision, HostOp, Target};
 
-pub(super) use oxy_custom_apps::env_policy::HeldTarget;
+pub(super) use oxy_custom_apps_runtime::env_policy::HeldTarget;
 
 impl ProjectFunctionHost {
     /// `Ok` when `op` may run as asked. Otherwise the call is noted in the

@@ -41,7 +41,7 @@ use crate::custom_apps_env_resolve::{
     ResolvedEnvironment, resolve_function_environment, resolve_function_environment_cached,
 };
 use crate::custom_apps_telemetry::{self, FunctionEvent, InvocationMeters};
-use oxy_custom_apps::env_policy::EnvPolicy;
+use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 
 /// What a catalog install's function may not declare yet: a data home, or a
 /// power an admin approves per install.

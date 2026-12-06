@@ -34,7 +34,7 @@ use crate::custom_apps_env_resolve::{ResolvedEnvironment, resolve_function_envir
 
 /// Why a run was not queued, and what queued it: the port's vocabulary,
 /// `oxy-custom-apps`' since custom-apps split B4.
-pub(crate) use oxy_custom_apps::function_trigger::{Asked, TriggerError};
+pub(crate) use oxy_custom_apps_runtime::function_trigger::{Asked, TriggerError};
 
 /// The variant name of a database or queue error, and nothing it carries.
 ///
@@ -74,7 +74,7 @@ mod error_kind_tests {
 /// Whether a function's manifest entry marks it as a check: the one reader
 /// of the flag for a decision, `oxy-custom-apps`' since domain CA3 (the
 /// promote checks read it too).
-pub(crate) use oxy_custom_apps::function_runs::manifest_marks_check;
+pub(crate) use oxy_custom_apps_runtime::function_runs::manifest_marks_check;
 
 /// Why the runner refused a queued run: the trigger's rule
 /// ([`queued_admission::decide`]), or the environment gate.
@@ -257,7 +257,7 @@ pub(crate) async fn trigger(
     Ok(run_id)
 }
 
-/// The [`FunctionRuns`](oxy_custom_apps::function_runs::FunctionRuns) port's
+/// The [`FunctionRuns`](oxy_custom_apps_runtime::function_runs::FunctionRuns) port's
 /// one adapter (custom-apps split B4): [`trigger`], for the callers outside
 /// the function runtime that queue a run (a webhook delivery, the console's
 /// Run now). Wired by `oxy-server` into the surface's state.
@@ -271,7 +271,7 @@ pub(crate) async fn trigger(
 pub struct QueuedFunctionRuns;
 
 #[async_trait::async_trait]
-impl oxy_custom_apps::function_runs::FunctionRuns for QueuedFunctionRuns {
+impl oxy_custom_apps_runtime::function_runs::FunctionRuns for QueuedFunctionRuns {
     async fn queue(
         &self,
         db: &DatabaseConnection,
@@ -283,7 +283,7 @@ impl oxy_custom_apps::function_runs::FunctionRuns for QueuedFunctionRuns {
     }
 }
 
-/// The promote checks' [`CheckRuns`](oxy_custom_apps::function_runs::CheckRuns)
+/// The promote checks' [`CheckRuns`](oxy_custom_apps_runtime::function_runs::CheckRuns)
 /// adapter (domain CA3): their `functions` check starts each of a build's
 /// `"check": true` functions on staging through [`trigger`], as a person's
 /// manual run would be queued there, so it is admitted by the same rule. Wired
@@ -291,7 +291,7 @@ impl oxy_custom_apps::function_runs::FunctionRuns for QueuedFunctionRuns {
 pub struct StagingCheckRuns;
 
 #[async_trait::async_trait]
-impl oxy_custom_apps::function_runs::CheckRuns for StagingCheckRuns {
+impl oxy_custom_apps_runtime::function_runs::CheckRuns for StagingCheckRuns {
     async fn queue_on_staging(
         &self,
         db: &DatabaseConnection,

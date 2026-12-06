@@ -82,7 +82,7 @@ mod host_call_attrs;
 /// Renders `host-contract.gen.ts` (the op list, gates, limits and dialect facts
 /// the SDK and `oxyc` copy) from the host's compiled values and fails when the
 /// committed file is stale. `host` and `tx` are behind the feature, hence the gate.
-/// The policy it reads is `oxy_custom_apps::env_policy` (custom-apps split B2b).
+/// The policy it reads is `oxy_custom_apps_runtime::env_policy` (custom-apps split B2b).
 #[cfg(all(test, feature = "custom-app-functions"))]
 mod host_contract_gen;
 /// A failed host call or invocation as a kind beside its text — the text is
@@ -96,11 +96,11 @@ mod host_error_class;
 /// thread and heap count the per-isolate ceiling cannot.
 #[cfg(feature = "custom-app-functions")]
 pub mod limits;
-/// This run's lines to a live tail of its environment (`oxy_custom_apps::tail`).
+/// This run's lines to a live tail of its environment (`oxy_custom_apps_runtime::tail`).
 #[cfg(feature = "custom-app-functions")]
 mod live_tail;
 /// The connection `ctx.oltp` opens for its admitted home
-/// (`oxy_custom_apps::env_policy::OltpHome`); out of the V8-gated `host`
+/// (`oxy_custom_apps_runtime::env_policy::OltpHome`); out of the V8-gated `host`
 /// (decompose DEL), since the console's data browser reads it too.
 pub mod oltp_connection;
 /// The semantic-pin half of that gate: which model a non-production run reads
@@ -706,9 +706,9 @@ pub(crate) fn function_webhook_contract(manifest: &serde_json::Value) -> Option<
 
 /// The resolved contract [`function_webhook_contract`] answers:
 /// `oxy-custom-apps`' vocabulary since custom-apps split B4.
-pub(crate) use oxy_custom_apps::function_trigger::WebhookContract;
+pub(crate) use oxy_custom_apps_runtime::function_trigger::WebhookContract;
 
-pub(crate) use oxy_custom_apps::function_trigger::FunctionJobTrigger;
+pub(crate) use oxy_custom_apps_runtime::function_trigger::FunctionJobTrigger;
 
 /// Per-mode default `timeoutSeconds` (design doc §11.11). Route invocations
 /// default to 10s; the manifest's `timeoutSeconds`, if set, is a ceiling
@@ -2126,7 +2126,7 @@ async fn emit_run_events(
 
 /// A captured `ctx.log` / `console.*` line from a function run: the live tail's
 /// producer reads the same buffer, so the type is the core's (custom-apps split B5).
-pub(crate) use oxy_custom_apps::log_line::LogLine;
+pub(crate) use oxy_custom_apps_runtime::log_line::LogLine;
 
 /// Whether to look up the invoking user's workspace role before building the
 /// project context.
@@ -2267,7 +2267,7 @@ struct RunArgs<'a> {
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// What each host op may do in the environment this run was admitted to
     /// (`environment_gate::Admission`). Handed to the host at construction.
-    policy: oxy_custom_apps::env_policy::EnvPolicy,
+    policy: oxy_custom_apps_runtime::env_policy::EnvPolicy,
     /// The event whose delivery started this run, which a publish from it
     /// chains from. `None` for a route call, a schedule, an Airway step and a
     /// manual run.

@@ -9,7 +9,7 @@
 
 use super::env_guard::HeldTarget;
 use super::*;
-use oxy_custom_apps::env_policy::{self, Decision, HostOp, Target};
+use oxy_custom_apps_runtime::env_policy::{self, Decision, HostOp, Target};
 use oxy_shared::custom_apps_planes::storage::Silo;
 use oxy_surface_core::emails::app_emailer::{AppEmailer, EmailSendInput};
 

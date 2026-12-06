@@ -28,7 +28,7 @@ use tokio_postgres::SimpleQueryMessage;
 use uuid::Uuid;
 
 use crate::custom_apps_migrations::{AirhouseDrop, AirhouseHome, connect_as_app};
-use oxy_custom_apps::env_policy::airhouse_overlay::overlay_key;
+use oxy_custom_apps_runtime::env_policy::airhouse_overlay::overlay_key;
 use oxy_shared::custom_apps_planes::AirhouseMode;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 

@@ -4,7 +4,7 @@
 use tokio::sync::oneshot;
 
 use super::host_call::HostCall;
-use oxy_custom_apps::env_policy::{Family, HostOp};
+use oxy_custom_apps_runtime::env_policy::{Family, HostOp};
 
 /// A call of each op, with the arguments its span reads.
 pub(super) fn sample(op: HostOp) -> HostCall {

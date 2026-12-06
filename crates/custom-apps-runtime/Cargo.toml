@@ -1,0 +1,47 @@
+[package]
+name = "oxy-custom-apps-runtime"
+version.workspace = true
+authors.workspace = true
+description = "Custom apps' function runtime vocabulary: the environment policy (one decision per host op, the SQL fences of a function's isolated homes), a run's log line and the live tail's producing half, the FunctionRuns port and the function-job triggers. A sibling of oxy-custom-apps, edge-free with it both ways (custom-apps split C3)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# `SqlDialect`, which the destination fence parses a statement in
+# (`env_policy::destination_sql`), and the `RunStore` port a queued run is read
+# back through (`function_runs`, domain R7).
+agentic-core = { workspace = true }
+# `app_function_invocations`, the row a queued run's build and time are read
+# from (`function_runs`).
+entity = { workspace = true }
+# The kernel SQL rules the environment policy's SQL fences apply.
+oxy-sql-rules = { workspace = true }
+oxy-shared = { workspace = true }
+
+async-trait = { workspace = true }
+sea-orm = { workspace = true }
+sentry = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The environment policy's SQL fences walk the parsed statement
+# (`env_policy::{destination_sql, oltp_sql, oltp_branch_sql, oltp_sandbox_sql}`).
+sqlparser = { workspace = true, features = ["visitor"] }
+thiserror = { workspace = true }
+# The live tail's follower and the watcher lease's renewals (`tail`).
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+chrono = { workspace = true }
+# Tests only: the differential test's stand-ins for the secret manager and the
+# app emailer (`env_policy::differential`).
+oxy-platform = { workspace = true }
+oxy-surface-core = { workspace = true }
+
+[lints]
+workspace = true

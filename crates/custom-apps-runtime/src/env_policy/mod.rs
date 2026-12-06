@@ -270,7 +270,7 @@ pub struct EnvPolicy {
     /// production's grant.
     read_through_fallback: BTreeSet<String>,
     /// The keys this run's `ctx.env` read from a workspace secret shared with
-    /// the app (`crate::secret_grants`), in **every** environment,
+    /// the app (`oxy_custom_apps::secret_grants`), in **every** environment,
     /// production included. `ctx.secrets.set` refuses them: the app's own
     /// value would shadow the shared one and fork its rotation.
     shared_secrets: BTreeSet<String>,

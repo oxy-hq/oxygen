@@ -80,7 +80,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use uuid::Uuid;
 
-use oxy_custom_apps::env_policy::EnvBranchUnready;
+use oxy_custom_apps_runtime::env_policy::EnvBranchUnready;
 
 /// The most sandboxes one app may have. Rows still being torn down count, so
 /// creating and deleting in a loop cannot outrun the teardowns.

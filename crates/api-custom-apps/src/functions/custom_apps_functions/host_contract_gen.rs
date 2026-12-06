@@ -23,7 +23,7 @@ use oxy_oltp::schema::MAX_NAME_LEN;
 
 use super::host::FETCH_MAX_BYTES;
 use super::tx::MAX_OPEN;
-use oxy_custom_apps::env_policy::HostOp;
+use oxy_custom_apps_runtime::env_policy::HostOp;
 
 /// The committed copies, as workspace-relative paths from this crate.
 const TARGETS: [(&str, &str); 2] = [

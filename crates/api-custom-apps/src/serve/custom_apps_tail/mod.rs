@@ -5,10 +5,10 @@
 //!
 //! | Module | Owns |
 //! | --- | --- |
-//! | `oxy_custom_apps::tail::event` | the events (`start` / `log` / `finish`) and their `NOTIFY` wire form |
-//! | `oxy_custom_apps::tail::producer` | one follower per invocation, wherever the isolate runs |
-//! | `oxy_custom_apps::tail::gate` | "is this pair watched?", read at most once a second per process |
-//! | `oxy_custom_apps::tail::watchers` | the `app_environment_tails` leases a stream holds |
+//! | `oxy_custom_apps_runtime::tail::event` | the events (`start` / `log` / `finish`) and their `NOTIFY` wire form |
+//! | `oxy_custom_apps_runtime::tail::producer` | one follower per invocation, wherever the isolate runs |
+//! | `oxy_custom_apps_runtime::tail::gate` | "is this pair watched?", read at most once a second per process |
+//! | `oxy_custom_apps_runtime::tail::watchers` | the `app_environment_tails` leases a stream holds |
 //! | [`listener`] | this process's `LISTEN` connection, opened on the first tail |
 //! | [`bus`] | this process's subscribers, a bounded ring per pair |
 //! | [`stream`] | one stream's events and their SSE framing |

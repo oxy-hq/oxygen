@@ -19,7 +19,7 @@ use std::sync::{Mutex, PoisonError};
 use super::provider_fetch::CallFacts;
 use super::*;
 use crate::custom_apps_storage::UploadUrl;
-use oxy_custom_apps::env_policy::{Decision, FetchCall, HostOp, MintedUpload, Target};
+use oxy_custom_apps_runtime::env_policy::{Decision, FetchCall, HostOp, MintedUpload, Target};
 use oxy_shared::custom_apps_planes::storage::Silo;
 
 /// How many minted uploads one invocation keeps. Past it the oldest is

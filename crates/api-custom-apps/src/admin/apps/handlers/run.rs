@@ -5,8 +5,8 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use entity::prelude::AppFunctions;
 use entity::{app_functions, apps};
-use oxy_custom_apps::function_runs::FunctionRuns;
-use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger};
+use oxy_custom_apps_runtime::function_runs::FunctionRuns;
+use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger};
 use oxy_platform::db::establish_connection;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
@@ -240,7 +240,7 @@ pub(in crate::admin::apps) async fn machine_may_run(
         .ok_or(StatusCode::NOT_FOUND)?;
     // The one reader of the flag (`oxy-custom-apps`'), shared with the rule
     // that admits a check run outside production.
-    if !oxy_custom_apps::function_runs::manifest_marks_check(row.manifest_json.as_ref()) {
+    if !oxy_custom_apps_runtime::function_runs::manifest_marks_check(row.manifest_json.as_ref()) {
         tracing::warn!(
             app = %id,
             function = %name,

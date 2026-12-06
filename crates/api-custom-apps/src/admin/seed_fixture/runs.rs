@@ -5,8 +5,8 @@
 //! need the functions runtime, so a binary built without it queues none and
 //! says so rather than reporting runs that will never execute.
 
-use oxy_custom_apps::function_runs::FunctionRuns;
-use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger};
+use oxy_custom_apps_runtime::function_runs::FunctionRuns;
+use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger};
 use oxy_shared::theme::StyledText;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;

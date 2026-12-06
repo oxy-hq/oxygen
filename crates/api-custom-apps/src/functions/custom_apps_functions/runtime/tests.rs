@@ -26,7 +26,7 @@ use crate::custom_apps_functions::host_error::HostError;
 // names, not meanings.
 use super::super::host::FunctionCapabilities;
 use super::host_call::HostCall;
-use oxy_custom_apps::env_policy::{EnvPolicy, HeldTarget, HostOp};
+use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HeldTarget, HostOp};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Test host: `ctx.query` returns one row and `ctx.email.send` records what

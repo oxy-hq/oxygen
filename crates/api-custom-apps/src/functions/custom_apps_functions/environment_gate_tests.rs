@@ -1,5 +1,5 @@
 use super::*;
-use oxy_custom_apps::env_policy::{Decision, HostOp};
+use oxy_custom_apps_runtime::env_policy::{Decision, HostOp};
 use uuid::Uuid;
 
 fn resolved(environment: AppEnvironment) -> ResolvedEnvironment {

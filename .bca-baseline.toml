@@ -3145,13 +3145,13 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/runtime/env_policy/destination_sql.rs"
+path = "crates/custom-apps-runtime/src/env_policy/destination_sql.rs"
 qualified = "write_targets"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/custom-apps/src/runtime/env_policy/plane_homes_tests.rs"
+path = "crates/custom-apps-runtime/src/env_policy/plane_homes_tests.rs"
 qualified = "no_mode_of_any_plane_lets_a_write_reach_production"
 metric = "cognitive"
 value = 31.0

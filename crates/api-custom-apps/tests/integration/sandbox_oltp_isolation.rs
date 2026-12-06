@@ -37,7 +37,7 @@ use oxy_api_custom_apps::custom_apps_sandboxes::oltp_task::{
 use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
-use oxy_custom_apps::env_policy::NO_BRANCH_NOTE;
+use oxy_custom_apps_runtime::env_policy::NO_BRANCH_NOTE;
 use oxy_oltp::OltpBranch::Staging;
 use oxy_oltp::sandbox_schema::exists_on_branch;
 use oxy_shared::oltp_writer::SandboxSchema;

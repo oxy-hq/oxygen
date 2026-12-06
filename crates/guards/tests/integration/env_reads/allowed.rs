@@ -997,7 +997,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_UPDATE_GOLDEN",
-        "@ca/runtime/env_policy/golden.rs",
+        "@ca/env_policy/golden.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

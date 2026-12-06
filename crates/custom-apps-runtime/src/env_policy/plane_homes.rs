@@ -52,7 +52,7 @@ pub enum MessagesHome {
     /// The invoking user only, with an `[env]` prefix. Today's behaviour.
     Invoker,
     /// Nobody: the rendered message is kept in the environment's outbox, in
-    /// its own storage silo (`crate::outbox`).
+    /// its own storage silo (`oxy_custom_apps::outbox`).
     Capture,
 }
 

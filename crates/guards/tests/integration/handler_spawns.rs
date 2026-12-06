@@ -42,7 +42,7 @@
 //! (`crates/app/src/integrations/**` too, until its last request path, the OAuth
 //! connects, left for `oxy-api-workspace-config` on 2026-11-21), and the request-path
 //! cores in `crates/world-model/src/{graph,cohort}/**` that the World Model handlers
-//! call into, and `crates/custom-apps/src/runtime/tail/**`, the live tail's producing
+//! call into, and `crates/custom-apps-runtime/src/tail/**`, the live tail's producing
 //! half the `/fn` route and the tail stream run (lowered out of
 //! `oxy-api-custom-apps`' `serve::custom_apps_tail` by custom-apps split B5): the handler layer, the surface crates `oxy-server` mounts, and the
 //! handler bodies lowered out of them. Test code is out:
@@ -444,12 +444,12 @@ const ALLOWED: &[(&str, &str)] = &[
         "a queue executor's own task: `SandboxTeardownExecutor::execute`",
     ),
     (
-        "@ca/runtime/tail/producer.rs",
+        "@ca/tail/producer.rs",
         "only pumps this request's own SSE stream: follows one invocation's log for \
          the stream that opened it, under that request's hub",
     ),
     (
-        "@ca/runtime/tail/watchers.rs",
+        "@ca/tail/watchers.rs",
         "holds the watcher row's lease for as long as the request's stream is open; \
          the renewals belong to that request and stop with it",
     ),
@@ -546,10 +546,10 @@ fn scan_roots() -> Vec<PathBuf> {
         crates.join("world-model/src/cohort"),
         // The live tail's producing half, lowered out of the custom-apps
         // surface's `serve::custom_apps_tail` into `oxy-custom-apps` (custom-apps
-        // split B5): the follower every `/fn` call starts and the lease a tail
-        // stream holds are still request paths. The rest of that crate is not
-        // walked.
-        crates.join("custom-apps/src/runtime/tail"),
+        // split B5), then cut with it into `oxy-custom-apps-runtime` (C3): the
+        // follower every `/fn` call starts and the lease a tail stream holds are
+        // still request paths. The rest of that crate is not walked.
+        crates.join("custom-apps-runtime/src/tail"),
     ];
     let mut surfaces: Vec<PathBuf> = crate::surface_crates()
         .into_iter()

@@ -39,7 +39,7 @@
 use super::super::host_call_attrs::QuerySummary;
 use super::*;
 use agentic_connector::postgres_tx::SessionTarget;
-use oxy_custom_apps::env_policy::HostOp;
+use oxy_custom_apps_runtime::env_policy::HostOp;
 
 /// What one statement returned, and the rows it reported.
 type StatementOutcome = Result<(serde_json::Value, u64), String>;

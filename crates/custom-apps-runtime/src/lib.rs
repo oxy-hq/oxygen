@@ -1,0 +1,27 @@
+//! The function runtime's vocabulary: what an Oxy Function may do where it
+//! runs, a run's captured log line and the producing half of the live tail,
+//! and the port every caller queues a run through. Cut out of `oxy-custom-apps`
+//! in custom-apps split C3, a sibling of it at the same tier: it names nothing
+//! of `oxy-custom-apps`, and `oxy-custom-apps` names nothing of it. The
+//! surfaces (`oxy-api-custom-apps*`) and `oxy-server` name both.
+//!
+//! - [`env_policy`]: the environment policy, one decision per host op, and the
+//!   SQL fences of a function's isolated homes (custom-apps split B2b). The
+//!   planes and their modes are kernel vocabulary
+//!   (`oxy_shared::custom_apps_planes`); the snapshot window read stays in
+//!   `oxy-custom-apps` (`planes::airhouse::snapshot_window`) and the surface
+//!   hands its result in.
+//! - [`log_line`], [`tail`]: a function run's captured log line, and the
+//!   producing half of an environment's live tail (events, follower, watched
+//!   gate, leases); the serve surface holds the route that streams it (B5).
+//! - [`function_runs`]: a queued function run as the platform reads it, the
+//!   promote checks' check-run port (`CheckRuns`) and the `FunctionRuns` port
+//!   every other caller queues a run through (domain CA3, B4).
+//! - [`function_trigger`]: why a one-off function job was queued, what the
+//!   queue reads back, and the `FunctionRuns` port's vocabulary.
+
+pub mod env_policy;
+pub mod function_runs;
+pub mod function_trigger;
+pub mod log_line;
+pub mod tail;

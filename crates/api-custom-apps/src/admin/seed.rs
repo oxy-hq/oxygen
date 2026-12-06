@@ -9,8 +9,8 @@
 use std::sync::Arc;
 
 use airhouse::LOCAL_ORG_ID;
-use oxy_custom_apps::function_runs::FunctionRuns;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 use oxy_surface_core::seams::{DemoSeedFacts, ExampleAppsSeam};

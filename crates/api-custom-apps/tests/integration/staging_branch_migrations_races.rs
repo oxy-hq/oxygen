@@ -16,7 +16,7 @@ use oxy_api_custom_apps::custom_apps_functions::host::writer_connection;
 use oxy_api_custom_apps::custom_apps_migrations::apply_to_resolved_branch;
 use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
-use oxy_custom_apps::env_policy::OltpHome;
+use oxy_custom_apps_runtime::env_policy::OltpHome;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

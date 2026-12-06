@@ -533,7 +533,7 @@ fn typed_label(literal: &str) -> Option<&str> {
 /// order, so a new op fails all of them until it is classified.
 #[test]
 fn host_ops_is_the_host_op_enum() {
-    use oxy_custom_apps::env_policy::HostOp;
+    use oxy_custom_apps_runtime::env_policy::HostOp;
     let names: Vec<&str> = HostOp::ALL.iter().map(|op| op.name()).collect();
     assert_eq!(names, HOST_OPS);
 }
@@ -543,7 +543,7 @@ fn host_ops_is_the_host_op_enum() {
 /// policy decides. In production the labels mean nothing.
 #[test]
 fn a_held_or_refused_call_never_pages_where_the_policy_decides() {
-    use oxy_custom_apps::env_policy::{HostOp, held_message, refused_message};
+    use oxy_custom_apps_runtime::env_policy::{HostOp, held_message, refused_message};
     use oxy_surface_core::custom_app_environment::AppEnvironment;
     for op in [HostOp::StoragePut, HostOp::OltpExec, HostOp::Fetch] {
         let held = held_message(op, &AppEnvironment::Staging);

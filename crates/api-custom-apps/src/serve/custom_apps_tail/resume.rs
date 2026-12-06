@@ -21,7 +21,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use oxy_custom_apps::tail::event::{Outcome, TailEvent};
+use oxy_custom_apps_runtime::tail::event::{Outcome, TailEvent};
 
 /// The most outcomes one resume replays: the newest, when there are more.
 pub const LIMIT: usize = 200;

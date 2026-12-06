@@ -39,6 +39,7 @@ oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's 
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
 oxy-custom-apps = { workspace = true }    # the serve resolver, build store, caches, usage queue
 oxy-custom-apps-data = { workspace = true }  # app events (envelope, catalogue, event store) and the OLTP change stream's provenance and marks (custom-apps split C2)
+oxy-custom-apps-runtime = { workspace = true }  # the environment policy, log line, live tail producer, FunctionRuns port and job triggers (custom-apps split C3)
 oxy-usage-report = { workspace = true }   # platform facts: the customer-run predicate, the token rates, the week
 # The workspace ports (`FunctionProjectContext::workspace`, depth G4c).
 oxy-config = { workspace = true }
@@ -139,7 +140,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 # The preview read-only session test's statement check (`oxy_sql_rules`);
-# `env_policy`, which used it in `src`, sank into `oxy-custom-apps` (B2b).
+# `env_policy`, which used it in `src`, sank into `oxy-custom-apps` (B2b), now
+# `oxy-custom-apps-runtime` (C3).
 oxy-sql-rules = { workspace = true }
 # The tests drive real workspace contexts (`OxyProjectContext`, the gates) and
 # the server's function seams over them; the crate itself names none since

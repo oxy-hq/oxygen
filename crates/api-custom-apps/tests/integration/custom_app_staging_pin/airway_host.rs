@@ -16,7 +16,7 @@ use oxy_api_custom_apps::custom_apps_functions::seam::{
 };
 use oxy_config::workspace_origin::OnMissing;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
-use oxy_custom_apps::env_policy::EnvPolicy;
+use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;

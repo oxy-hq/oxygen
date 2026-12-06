@@ -32,10 +32,6 @@ pub mod decision_uses;
 pub mod declared_migrations;
 pub mod env_resolve;
 pub mod environments;
-/// A queued function run as the platform reads it, and the promote checks'
-/// check-run port (domain CA3).
-pub mod function_runs;
-pub mod function_trigger;
 pub mod gate;
 pub mod gate_user;
 pub mod manifest;

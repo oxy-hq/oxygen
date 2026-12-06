@@ -43,9 +43,11 @@ use super::app_function::{
 };
 use crate::custom_apps_env_resolve::{resolve_function_environment, sandbox_row};
 use crate::custom_apps_functions::function_webhook_contract;
-use oxy_custom_apps::function_runs::FunctionRuns;
-use oxy_custom_apps::function_trigger::{Asked, FunctionJobTrigger, TriggerError, WebhookContract};
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
+use oxy_custom_apps_runtime::function_runs::FunctionRuns;
+use oxy_custom_apps_runtime::function_trigger::{
+    Asked, FunctionJobTrigger, TriggerError, WebhookContract,
+};
 use oxy_shared::custom_apps_planes::secret_scope::secret_name;
 
 type Refusal = (StatusCode, String);

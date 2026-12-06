@@ -1,11 +1,11 @@
-//! One run's half of the live tail (`oxy_custom_apps::tail::producer`): which
+//! One run's half of the live tail (`oxy_custom_apps_runtime::tail::producer`): which
 //! invocation it is, and how it ended. Kept out of `run_with_runtime` so the
 //! instrumented wrapper stays a wrapper.
 
 use std::time::Duration;
 
 use super::{RunArgs, RunOutcome};
-use oxy_custom_apps::tail::producer::{Follower, Invocation, Outcome};
+use oxy_custom_apps_runtime::tail::producer::{Follower, Invocation, Outcome};
 
 /// Start following the run `args` describes, in the environment it was
 /// admitted to.

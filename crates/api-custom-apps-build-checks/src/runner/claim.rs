@@ -64,7 +64,7 @@ use super::super::store::{self, AttemptKey};
 use super::super::{design_system, functions, settled, validation};
 use super::job::{self, Limits, ProductionRef};
 use oxy_custom_apps::environments as custom_apps_environments;
-use oxy_custom_apps::function_runs::CheckRuns;
+use oxy_custom_apps_runtime::function_runs::CheckRuns;
 
 /// The longest runner label and link kept.
 const MAX_LABEL_CHARS: usize = 120;
