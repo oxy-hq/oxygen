@@ -3363,12 +3363,6 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
-qualified = "trigger_function_job_in"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/preflight.rs"
 qualified = "evaluate"
 metric = "cognitive"

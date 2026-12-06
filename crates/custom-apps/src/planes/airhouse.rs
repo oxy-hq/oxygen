@@ -24,15 +24,26 @@ pub fn snapshot_window() -> Duration {
 }
 
 pub(super) fn parse_window_hours(value: Option<&str>) -> i64 {
+    parse_window_hours_warning(value, &WARN_ONCE)
+}
+
+/// The one process-wide warning latch: `snapshot_window` runs on every
+/// `PlaneSpec::validate`, so a bad value is reported once, not per call.
+static WARN_ONCE: std::sync::Once = std::sync::Once::new();
+
+/// [`parse_window_hours`] with the warning latch passed in, so a test can use its own.
+pub(super) fn parse_window_hours_warning(value: Option<&str>, warned: &std::sync::Once) -> i64 {
     match value.map(str::trim) {
         None | Some("") => DEFAULT_SNAPSHOT_WINDOW_HOURS,
         Some(v) => match v.parse::<i64>() {
             Ok(hours) if hours > 0 => hours,
             _ => {
-                tracing::warn!(
-                    value = v,
-                    "{SNAPSHOT_WINDOW_VAR} is not a positive number of hours; using the default"
-                );
+                warned.call_once(|| {
+                    tracing::warn!(
+                        value = v,
+                        "{SNAPSHOT_WINDOW_VAR} is not a positive number of hours; using the default"
+                    );
+                });
                 DEFAULT_SNAPSHOT_WINDOW_HOURS
             }
         },

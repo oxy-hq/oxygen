@@ -40,6 +40,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # Tests only: the change-capture settings' names the provenance test pins
 # against the store's (`oxy_oltp::platform`).
 oxy-oltp = { workspace = true }
+# Tests only: the production event-schema cap, so `TEST_MAX_SCHEMA_BYTES` is
+# that constant and cannot drift from it (`oxy_custom_apps::function_schema`).
+oxy-custom-apps = { workspace = true }
 
 [lints]
 workspace = true

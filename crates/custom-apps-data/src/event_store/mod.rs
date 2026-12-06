@@ -76,11 +76,12 @@ pub fn is_relayed(environment: &str) -> bool {
     AppEnvironment::parse(environment).is_some()
 }
 
-/// The cap the publish passes [`declared_events`] (`oxy_custom_apps::
-/// function_schema::MAX_SCHEMA_BYTES`, 16 KiB), for this crate's tests, which
-/// cannot name the core's constant.
+/// The cap the publish passes [`declared_events`]
+/// (`oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES`, 16 KiB), for this
+/// crate's tests. It is that constant, so the two cannot drift apart: the
+/// core is a dev-dependency here, never a normal one.
 #[cfg(test)]
-pub(crate) const TEST_MAX_SCHEMA_BYTES: usize = 16 * 1024;
+pub(crate) const TEST_MAX_SCHEMA_BYTES: usize = oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES;
 
 #[cfg(test)]
 mod tests {

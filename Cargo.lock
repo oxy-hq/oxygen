@@ -10624,6 +10624,7 @@ dependencies = [
  "hex",
  "hmac 0.13.0",
  "jsonschema",
+ "oxy-custom-apps",
  "oxy-oltp",
  "oxy-shared",
  "oxy-sql-rules",
