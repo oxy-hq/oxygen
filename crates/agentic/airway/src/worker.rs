@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
 use agentic_core::hub_task::spawn_with_hub;
+use agentic_core::run_observers::LakeWriteObserver;
 use airway::Pipeline;
 use airway::airstack::{AirappEventHandler, EventBus, PipelineEvent};
 use airway::connector::SourceContract;
@@ -68,6 +69,11 @@ pub struct AirwayWorker {
     /// checked against at source construction. Defaults to `permissive` /
     /// `production` — today's behaviour.
     admission: crate::AirwayAdmission,
+    /// Told what each run wrote to the workspace's lake once it ended (the
+    /// read plane's fan-out, `crate::read_plane`). Required, as `admission`
+    /// is: a worker built without it would leave every function result over
+    /// those tables stale until the next lake sweep.
+    lake_writes: Arc<dyn LakeWriteObserver>,
 }
 
 impl AirwayWorker {
@@ -76,13 +82,19 @@ impl AirwayWorker {
     /// `with_admission` is a call site that forgets it — silently running under
     /// `permissive` / `production` while the deployment configured otherwise.
     /// Requiring it here makes that unrepresentable rather than merely untested;
-    /// pass `AirwayAdmission::default()` for today's behaviour.
-    pub fn new(db: Arc<DatabaseConnection>, admission: crate::AirwayAdmission) -> Self {
+    /// pass `AirwayAdmission::default()` for today's behaviour. `lake_writes`
+    /// is required the same way: the run's `RunObservers::lake_writes`.
+    pub fn new(
+        db: Arc<DatabaseConnection>,
+        admission: crate::AirwayAdmission,
+        lake_writes: Arc<dyn LakeWriteObserver>,
+    ) -> Self {
         Self {
             db,
             tokens: None,
             credential_provider: None,
             admission,
+            lake_writes,
         }
     }
 
@@ -91,39 +103,37 @@ impl AirwayWorker {
     /// store. Used by the executor for `quickbooks` pipelines this instance
     /// rotates.
     ///
-    /// `admission` is required for the reason [`Self::new`] gives.
+    /// `admission` and `lake_writes` are required for the reasons
+    /// [`Self::new`] gives.
     pub fn with_refresh_sink(
         db: Arc<DatabaseConnection>,
         sink: Arc<dyn crate::RefreshTokenSink>,
         admission: crate::AirwayAdmission,
+        lake_writes: Arc<dyn LakeWriteObserver>,
     ) -> Self {
-        Self::with_quickbooks_tokens(db, crate::QuickBooksTokens::Rotating(sink), admission)
+        Self::new(db, admission, lake_writes)
+            .with_quickbooks_tokens(crate::QuickBooksTokens::Rotating(sink))
     }
 
     /// Construct a worker in **read-only** token custody: the source reads
     /// access tokens from `source` and never contacts Intuit's token endpoint.
     /// Used for grants whose rotation some other writer owns.
     ///
-    /// `admission` is required for the reason [`Self::new`] gives.
+    /// `admission` and `lake_writes` are required for the reasons
+    /// [`Self::new`] gives.
     pub fn with_access_token_source(
         db: Arc<DatabaseConnection>,
         source: Arc<dyn crate::AccessTokenSource>,
         admission: crate::AirwayAdmission,
+        lake_writes: Arc<dyn LakeWriteObserver>,
     ) -> Self {
-        Self::with_quickbooks_tokens(db, crate::QuickBooksTokens::ReadOnly(source), admission)
+        Self::new(db, admission, lake_writes)
+            .with_quickbooks_tokens(crate::QuickBooksTokens::ReadOnly(source))
     }
 
-    fn with_quickbooks_tokens(
-        db: Arc<DatabaseConnection>,
-        tokens: crate::QuickBooksTokens,
-        admission: crate::AirwayAdmission,
-    ) -> Self {
-        Self {
-            db,
-            tokens: Some(tokens),
-            credential_provider: None,
-            admission,
-        }
+    fn with_quickbooks_tokens(mut self, tokens: crate::QuickBooksTokens) -> Self {
+        self.tokens = Some(tokens);
+        self
     }
 
     /// Attach a [`crate::CredentialProvider`] handed to the destination factory
@@ -173,10 +183,7 @@ impl AirwayWorker {
         let (outcome_tx, outcome_rx) = mpsc::channel::<TaskOutcome>(OUTCOME_BUFFER);
         let cancel = CancellationToken::new();
 
-        let db = self.db.clone();
-        let tokens = self.tokens.clone();
-        let credential_provider = self.credential_provider.clone();
-        let admission = self.admission;
+        let worker = self.clone();
         let cancel_clone = cancel.clone();
         // If `drive` panics its JoinHandle is normally dropped and the
         // panic is swallowed: no `TaskOutcome` is ever sent and the
@@ -196,10 +203,7 @@ impl AirwayWorker {
                 resume_run_id,
                 run_id,
                 workspace_id,
-                db,
-                tokens,
-                credential_provider,
-                admission,
+                worker,
                 event_tx,
                 cancel_clone,
                 outcome_tx,
@@ -241,23 +245,27 @@ impl AirwayWorker {
 }
 
 /// Top-level driver spawned by [`AirwayWorker::execute`]. Owns every
-/// piece of state for the run (no borrowed parameters), so the
-/// returned future is straightforwardly `Send + 'static` for
-/// `tokio::spawn`. Translates terminal outcome into the runtime's
-/// [`TaskOutcome`] shape.
+/// piece of state for the run (no borrowed parameters; `worker` is the
+/// spawning worker's clone), so the returned future is straightforwardly
+/// `Send + 'static` for `tokio::spawn`. Translates terminal outcome into the
+/// runtime's [`TaskOutcome`] shape.
 async fn drive(
     spec: AirwayPipelineSpec,
     resume_run_id: Option<String>,
     run_id: String,
     workspace_id: Uuid,
-    db: Arc<DatabaseConnection>,
-    tokens: Option<crate::QuickBooksTokens>,
-    credential_provider: Option<Arc<dyn crate::CredentialProvider>>,
-    admission: crate::AirwayAdmission,
+    worker: AirwayWorker,
     event_tx: mpsc::Sender<(String, Value)>,
     cancel: CancellationToken,
     outcome_tx: mpsc::Sender<TaskOutcome>,
 ) {
+    let AirwayWorker {
+        db,
+        tokens,
+        credential_provider,
+        admission,
+        lake_writes,
+    } = worker;
     let pipeline_name = spec.name.clone();
     // Set by the event forwarder once the engine emits its own
     // `pipeline_error`. Lets us tell "airway already reported the
@@ -267,7 +275,8 @@ async fn drive(
     // on the SSE stream, so the UI shows a status change but no cause.
     let saw_error = Arc::new(AtomicBool::new(false));
     let db_for_extension = db.clone();
-    let outcome = match run_pipeline(
+    let lake = crate::read_plane::LakeTarget::of_spec(&spec);
+    let result = run_pipeline(
         spec,
         resume_run_id,
         workspace_id,
@@ -279,8 +288,11 @@ async fn drive(
         cancel,
         saw_error.clone(),
     )
-    .await
-    {
+    .await;
+    // What the run wrote reaches every process's result cache once the load
+    // committed; a failed run announces what it may have written.
+    crate::read_plane::announce(lake_writes.as_ref(), workspace_id, lake, &result).await;
+    let outcome = match result {
         Ok(info) => {
             // Stamp the engine-generated load_id onto the extension row —
             // `insert_run_extension` leaves it NULL and documents the worker
@@ -707,12 +719,17 @@ mod admission_tests {
         Arc::new(sea_orm::DatabaseConnection::default())
     }
 
+    /// No run is driven here, so nobody is told of a lake write.
+    fn nobody() -> Arc<dyn LakeWriteObserver> {
+        agentic_core::run_observers::RunObservers::none().lake_writes()
+    }
+
     /// `AirwayAdmission::default()` is what a caller passes for today's
     /// behaviour; it must still be `permissive` / `production` after an
     /// upstream bump.
     #[test]
     fn the_default_admission_is_permissive_production() {
-        let worker = AirwayWorker::new(db(), AirwayAdmission::default());
+        let worker = AirwayWorker::new(db(), AirwayAdmission::default(), nobody());
         assert_eq!(worker.admission.contract_policy, ContractPolicy::Permissive);
         assert_eq!(worker.admission.environment, Environment::Production);
     }
@@ -724,7 +741,7 @@ mod admission_tests {
             environment: Environment::Sandbox,
         };
         assert_eq!(
-            AirwayWorker::new(db(), admission).admission,
+            AirwayWorker::new(db(), admission, nobody()).admission,
             admission,
             "new must carry it"
         );
@@ -737,7 +754,8 @@ mod admission_tests {
             }
         }
         assert_eq!(
-            AirwayWorker::with_refresh_sink(db(), Arc::new(NoopSink), admission).admission,
+            AirwayWorker::with_refresh_sink(db(), Arc::new(NoopSink), admission, nobody())
+                .admission,
             admission,
             "with_refresh_sink must carry it too — the quickbooks path"
         );
@@ -759,8 +777,8 @@ mod admission_tests {
                 Ok(String::new())
             }
         }
-        let worker =
-            AirwayWorker::new(db(), admission).with_credential_provider(Arc::new(NoopProvider));
+        let worker = AirwayWorker::new(db(), admission, nobody())
+            .with_credential_provider(Arc::new(NoopProvider));
         assert_eq!(worker.admission, admission);
     }
 }

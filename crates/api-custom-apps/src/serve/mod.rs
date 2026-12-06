@@ -63,6 +63,7 @@ use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 mod credential_refusal;
 mod headers;
 mod live_build;
+mod reserved;
 use oxy_custom_apps::resolve;
 pub(crate) mod rewrite;
 mod sources;
@@ -73,6 +74,7 @@ pub mod bundle_cache;
 pub mod client;
 pub mod custom_apps_tail;
 pub mod custom_domains;
+pub mod fn_events;
 pub mod function_relay;
 pub mod function_request;
 pub mod health;
@@ -81,6 +83,7 @@ pub(crate) mod invocation_placement;
 pub mod sourcemap;
 
 use headers::*;
+use reserved::{Reserved, classify_reserved, reserved_platform_path};
 use resolve::{AppRequest, Refusal, resolve_page_request};
 use sources::*;
 
@@ -511,6 +514,11 @@ impl ServeContext {
                     &self.request.serving.environments,
                 )
                 .await
+            }
+            // Answered before view and SLI recording too: a stream is not a
+            // page view, and it lasts as long as the tab.
+            Reserved::FnEvents => {
+                fn_events::handler::open(app, &self.environment.name(), &self.headers).await
             }
             // The checker's beacon is how its page says it is ready, read by
             // the runner in its own browser. Taken and dropped: no row.
@@ -995,75 +1003,6 @@ impl<'a> EarlyExit<'a> {
             duration_ms: self.started.elapsed().as_millis().min(u32::MAX as u128) as u32,
             environment: &environment,
         });
-    }
-}
-
-/// The tail of a request path inside the platform-reserved namespace, or `None`
-/// when the request is for the app's own files.
-///
-/// Case-insensitive on the prefix for the same reason `is_server_only_path` is:
-/// a case-insensitive filesystem would otherwise resolve `__OXY/sw.js` to a real
-/// object on one platform and not another.
-fn reserved_platform_path(rest: &str) -> Option<&str> {
-    let trimmed = rest.trim_start_matches('/');
-    let prefix = oxy_custom_apps::asset_manifest::RESERVED_PLATFORM_PREFIX;
-    if trimmed.len() < prefix.len() {
-        return None;
-    }
-    let (head, tail) = trimmed.split_at(prefix.len());
-    head.eq_ignore_ascii_case(prefix).then_some(tail)
-}
-
-/// What a request inside the platform-reserved `__oxy/` namespace is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Reserved {
-    /// `GET __oxy/sw.js` — the platform service worker.
-    ServiceWorker,
-    /// `POST __oxy/beacon` — the client runtime's telemetry batch.
-    Beacon,
-    /// `GET __oxy/manifest.webmanifest` — the synthesised web app manifest.
-    WebManifest,
-    /// `GET __oxy/icon.svg` — the platform monogram, the icon every app has
-    /// whether or not its author declared one.
-    MonogramIcon,
-    /// `GET __oxy/build` — the build this app serves now, polled by a
-    /// long-open tab to notice a publish. See `live_build`.
-    LiveBuild,
-    /// A platform object that lives *inside the build* rather than being
-    /// synthesised here — today only the asset manifest. Falls through to the
-    /// ordinary source dispatch.
-    BuildObject,
-    /// Anything else. 404, never a fall-through to the bundle: reserving the
-    /// prefix is what stops an app serving its own file at a platform URL, and
-    /// a miss that fell through would give one back.
-    Unknown,
-}
-
-/// Classify one reserved-namespace request. Pure, so the routing table is
-/// testable without a database, a build store, or a request body — which is the
-/// whole reason it is separated from the dispatch that acts on it.
-///
-/// Method is part of the decision rather than checked afterwards: `POST
-/// __oxy/sw.js` is not "the worker, wrong method", it is a request for something
-/// that does not exist, and answering it the same way as any other unknown
-/// reserved path keeps the surface from advertising which verbs it takes.
-fn classify_reserved(name: &str, method: &axum::http::Method) -> Reserved {
-    let prefix = oxy_custom_apps::asset_manifest::RESERVED_PLATFORM_PREFIX;
-    let sw = crate::client::SERVICE_WORKER_PATH.trim_start_matches(prefix);
-    let beacon = crate::client::BEACON_PATH.trim_start_matches(prefix);
-    let manifest = oxy_custom_apps::asset_manifest::ASSET_MANIFEST_PATH.trim_start_matches(prefix);
-    let webmanifest = crate::client::WEB_MANIFEST_PATH.trim_start_matches(prefix);
-    let monogram = crate::client::MONOGRAM_ICON_PATH.trim_start_matches(prefix);
-    let live_build = crate::client::LIVE_BUILD_PATH.trim_start_matches(prefix);
-
-    match (name, method) {
-        (n, &axum::http::Method::GET) if n == sw => Reserved::ServiceWorker,
-        (n, &axum::http::Method::POST) if n == beacon => Reserved::Beacon,
-        (n, &axum::http::Method::GET) if n == webmanifest => Reserved::WebManifest,
-        (n, &axum::http::Method::GET) if n == monogram => Reserved::MonogramIcon,
-        (n, &axum::http::Method::GET) if n == live_build => Reserved::LiveBuild,
-        (n, &axum::http::Method::GET) if n == manifest => Reserved::BuildObject,
-        _ => Reserved::Unknown,
     }
 }
 

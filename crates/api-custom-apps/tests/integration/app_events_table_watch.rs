@@ -164,6 +164,15 @@ impl TableReader for Fake {
     ) -> Result<ChangePage, ReadError> {
         Ok(ChangePage::default())
     }
+    /// The tracker never asks: it reads its one table's snapshots.
+    async fn changed_tables(
+        &self,
+        _: Uuid,
+        _: i64,
+        _: i64,
+    ) -> Result<Vec<(String, String)>, ReadError> {
+        Ok(Vec::new())
+    }
 }
 
 /// Install a fake world; the handle to change it between passes.
@@ -262,6 +271,13 @@ impl Tw {
 
     pub(crate) fn slug(&self) -> &str {
         &self.slug
+    }
+
+    /// One tracker pass over production, which must not fail.
+    async fn pass(&self) {
+        track_once(&self.t.db, self.org(), "production")
+            .await
+            .expect("pass");
     }
 
     async fn cursor(&self, environment: &str) -> cursor_rows::Model {
@@ -539,9 +555,7 @@ async fn a_column_removed_or_retyped_breaks_the_watch_until_it_holds_again() {
         let fake = world(|w| w.changed = Vec::new());
         tw.watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
-        track_once(&tw.t.db, tw.org(), "production")
-            .await
-            .expect("pass");
+        tw.pass().await;
         {
             let mut w = fake.0.lock().unwrap();
             w.newest = 20;
@@ -551,9 +565,7 @@ async fn a_column_removed_or_retyped_breaks_the_watch_until_it_holds_again() {
                 cols(&[("id", "INTEGER"), ("amt", "VARCHAR")]),
             );
         }
-        track_once(&tw.t.db, tw.org(), "production")
-            .await
-            .expect("pass");
+        tw.pass().await;
         let broken = tw.cursor("production").await;
         assert_eq!(broken.state, BROKEN);
         assert!(broken.state_detail.unwrap().contains("`amt` changed type"));
@@ -567,9 +579,7 @@ async fn a_column_removed_or_retyped_breaks_the_watch_until_it_holds_again() {
             "bookkeeping.lines".into(),
             cols(&[("id", "INTEGER"), ("amt", "INTEGER"), ("extra", "TEXT")]),
         );
-        track_once(&tw.t.db, tw.org(), "production")
-            .await
-            .expect("pass");
+        tw.pass().await;
         assert_eq!(
             tw.cursor("production").await.state,
             "active",
@@ -587,9 +597,7 @@ async fn a_column_removed_or_retyped_breaks_the_watch_until_it_holds_again() {
             .unwrap()
             .columns
             .insert("bookkeeping.lines".into(), cols(&[("id", "INTEGER")]));
-        track_once(&tw.t.db, tw.org(), "production")
-            .await
-            .expect("pass");
+        tw.pass().await;
         assert_eq!(tw.cursor("production").await.state, BROKEN);
         let app = entity::apps::Entity::find()
             .filter(entity::apps::Column::OrgId.eq(tw.org()))
@@ -600,9 +608,7 @@ async fn a_column_removed_or_retyped_breaks_the_watch_until_it_holds_again() {
         resync::resync(&tw.t.db, &app, FUNCTION, "production", false, false)
             .await
             .expect("resync");
-        track_once(&tw.t.db, tw.org(), "production")
-            .await
-            .expect("pass");
+        tw.pass().await;
         assert_eq!(
             tw.cursor("production").await.state,
             "active",

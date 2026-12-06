@@ -173,6 +173,18 @@ pub fn set_bundle_cache_limit(bytes: u64) {
     BUNDLE_CACHE_LIMIT.store(bytes, Ordering::Relaxed);
 }
 
+/// Results the Oxy Function read plane's in-process cache holds.
+pub static READ_PLANE_ENTRIES: AtomicU64 = AtomicU64::new(0);
+
+/// Result bytes the read plane's in-process cache holds.
+pub static READ_PLANE_BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// Publish the read plane's cache size, after every change to it.
+pub fn set_read_plane_cache(entries: u64, bytes: u64) {
+    READ_PLANE_ENTRIES.store(entries, Ordering::Relaxed);
+    READ_PLANE_BYTES.store(bytes, Ordering::Relaxed);
+}
+
 /// Publish the admission cap's ceiling once it is known.
 ///
 /// **Call this at boot, not lazily.** Published only as a side effect of the

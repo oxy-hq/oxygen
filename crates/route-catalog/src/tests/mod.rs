@@ -266,6 +266,10 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // Fixture routers for the staff gate's path-id fence and platform-wide
     // section tests (`AdminScope`, #5026); not a served route.
     "crates/server-authz/src/staff/admin_scope_tests.rs",
+    // Fixture routers for the custom-app seams' outer-mount tests (split out of
+    // `custom_apps_seams.rs` to keep it under the file-size limit, where they
+    // sat under `#[cfg(test)]` and the walk skipped them); not a served route.
+    "crates/server/src/custom_apps_seams_tests.rs",
 ];
 
 /// The floor exists so a router refactor the lexical walker can no longer

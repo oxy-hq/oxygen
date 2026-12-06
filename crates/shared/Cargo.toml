@@ -59,6 +59,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 
 [dev-dependencies]
+# `read_plane`'s round-trip and overlap properties.
+proptest = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 

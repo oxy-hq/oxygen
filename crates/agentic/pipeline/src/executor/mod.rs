@@ -38,6 +38,10 @@ pub struct PipelineTaskExecutor {
     /// host hands one to takes `CustomTaskRegistry::without_host_kinds()`, and
     /// a kind missing from it fails its task as unregistered.
     pub custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
+    /// Told what an airway run wrote to the workspace's lake once it ended:
+    /// the run's `RunObservers::lake_writes`, handed to every `AirwayWorker`
+    /// this executor builds.
+    pub lake_writes: Arc<dyn agentic_core::run_observers::LakeWriteObserver>,
 }
 
 // `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1).
@@ -337,6 +341,7 @@ impl PipelineTaskExecutor {
         Self {
             platform,
             db,
+            lake_writes: state.observers.lake_writes(),
             state: Some(state),
             custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         }
@@ -348,12 +353,19 @@ impl PipelineTaskExecutor {
     /// resolution + the db (no automation knobs) — e.g. the
     /// reset-schema endpoint. Single-sources the field list so adding a field
     /// can't silently break a `None`-heavy struct literal in a transport handler.
-    pub fn bare(platform: Arc<dyn PlatformContext>, db: DatabaseConnection) -> Self {
+    /// `observers` are the runtime's, for the lake writes of any airway run it
+    /// drives.
+    pub fn bare(
+        platform: Arc<dyn PlatformContext>,
+        db: DatabaseConnection,
+        observers: &agentic_runtime::state::RunObservers,
+    ) -> Self {
         Self {
             platform,
             db,
             state: None,
             custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
+            lake_writes: observers.lake_writes(),
         }
     }
 
@@ -595,6 +607,7 @@ impl PipelineTaskExecutor {
             db: self.db.clone(),
             state: self.state.clone(),
             custom_executors: self.custom_executors.clone(),
+            lake_writes: self.lake_writes.clone(),
         }
     }
 
@@ -714,26 +727,13 @@ impl PipelineTaskExecutor {
         self.resolve_airway_source_secrets(&mut spec).await?;
         let airhouse_db = self.resolve_airway_destination(&mut spec).await?;
 
-        let db = Arc::new(self.db.clone());
-        let mut worker = match qb_tokens {
-            Some(QuickBooksTokenVar::ReadOnly(var_name)) => {
-                let source: Arc<dyn agentic_airway::AccessTokenSource> =
-                    Arc::new(PlatformAccessTokenSource {
-                        platform: self.platform.clone(),
-                        var_name,
-                    });
-                agentic_airway::AirwayWorker::with_access_token_source(db, source, admission)
-            }
-            Some(QuickBooksTokenVar::Rotating(var_name)) => {
-                let sink: Arc<dyn agentic_airway::RefreshTokenSink> =
-                    Arc::new(PlatformRefreshTokenSink {
-                        platform: self.platform.clone(),
-                        var_name,
-                    });
-                agentic_airway::AirwayWorker::with_refresh_sink(db, sink, admission)
-            }
-            None => agentic_airway::AirwayWorker::new(db, admission),
-        };
+        let mut worker = airway_worker(
+            &self.platform,
+            Arc::new(self.db.clone()),
+            qb_tokens,
+            admission,
+            self.lake_writes.clone(),
+        );
         // Airhouse destinations hold/cycle one pgwire connection for the whole
         // load; attach a provider so each (re)connect re-mints a fresh
         // (non-expired) ephemeral credential instead of reusing the static DSN.
@@ -1439,6 +1439,37 @@ fn quickbooks_token_vars(
     }
 }
 
+/// The worker for one airway run, in the token custody `qb_tokens` names (`None`
+/// for every source but QuickBooks), telling `lake_writes` what it wrote.
+fn airway_worker(
+    platform: &Arc<dyn PlatformContext>,
+    db: Arc<DatabaseConnection>,
+    qb_tokens: Option<QuickBooksTokenVar>,
+    admission: agentic_airway::AirwayAdmission,
+    lake_writes: Arc<dyn agentic_core::run_observers::LakeWriteObserver>,
+) -> agentic_airway::AirwayWorker {
+    use agentic_airway::AirwayWorker;
+    match qb_tokens {
+        Some(QuickBooksTokenVar::ReadOnly(var_name)) => {
+            let source: Arc<dyn agentic_airway::AccessTokenSource> =
+                Arc::new(PlatformAccessTokenSource {
+                    platform: platform.clone(),
+                    var_name,
+                });
+            AirwayWorker::with_access_token_source(db, source, admission, lake_writes)
+        }
+        Some(QuickBooksTokenVar::Rotating(var_name)) => {
+            let sink: Arc<dyn agentic_airway::RefreshTokenSink> =
+                Arc::new(PlatformRefreshTokenSink {
+                    platform: platform.clone(),
+                    var_name,
+                });
+            AirwayWorker::with_refresh_sink(db, sink, admission, lake_writes)
+        }
+        None => AirwayWorker::new(db, admission, lake_writes),
+    }
+}
+
 /// Reads a host-maintained OAuth **access** token out of the secret store for a
 /// QuickBooks source in read-only token custody.
 ///
@@ -2074,6 +2105,7 @@ mod tests {
             db: DatabaseConnection::default(),
             state: None,
             custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
+            lake_writes: agentic_runtime::state::RunObservers::none().lake_writes(),
         }
     }
 

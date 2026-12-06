@@ -37,6 +37,9 @@ use serde_json::Value;
 use tokio_postgres::SimpleQueryMessage;
 use uuid::Uuid;
 
+mod changes_made;
+pub use changes_made::changes_rows_of;
+
 /// The DuckLake catalog's name when the deployment does not say
 /// (`AIRHOUSE_CATALOG`): Airhouse's own default.
 const DEFAULT_CATALOG: &str = "lake";
@@ -133,6 +136,15 @@ pub trait TableReader: Send + Sync {
         limit: usize,
         offset: usize,
     ) -> Result<ChangePage, ReadError>;
+
+    /// The tables, as `(schema, table)`, whose rows, shape or existence the
+    /// snapshots in `(after, upto]` changed; compaction changes none.
+    async fn changed_tables(
+        &self,
+        workspace_id: Uuid,
+        after: i64,
+        upto: i64,
+    ) -> Result<Vec<(String, String)>, ReadError>;
 }
 
 static READER: LazyLock<RwLock<Arc<dyn TableReader>>> =
@@ -146,45 +158,6 @@ pub fn install_reader(reader: Arc<dyn TableReader>) {
 /// The process's reader.
 pub fn reader() -> Arc<dyn TableReader> {
     READER.read().unwrap_or_else(|e| e.into_inner()).clone()
-}
-
-/// Which snapshot kinds of `changes_made` (`inserted_into_table:3`,
-/// `inlined_delete:3`, ...) change a table's rows.
-const ROW_CHANGES: [&str; 4] = [
-    "inserted_into_table",
-    "deleted_from_table",
-    "inlined_insert",
-    "inlined_delete",
-];
-
-/// Split `changes_made` into its entries: commas separate them, except inside
-/// the double quotes of a name (`created_table:"s"."a,b"`).
-fn entries(changes_made: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let (mut start, mut quoted) = (0, false);
-    for (i, c) in changes_made.char_indices() {
-        match c {
-            '"' => quoted = !quoted,
-            ',' if !quoted => {
-                out.push(&changes_made[start..i]);
-                start = i + 1;
-            }
-            _ => {}
-        }
-    }
-    out.push(&changes_made[start..]);
-    out
-}
-
-/// Whether a snapshot's recorded `changes_made` inserts into or deletes from
-/// the table with id `table_id`. Compaction (`merge_adjacent`,
-/// `rewrite_delete`, `inline_flush`, ...) and DDL are not row changes.
-pub fn changes_rows_of(changes_made: &str, table_id: i64) -> bool {
-    entries(changes_made).into_iter().any(|entry| {
-        entry.split_once(':').is_some_and(|(kind, id)| {
-            ROW_CHANGES.contains(&kind) && id.trim().parse::<i64>() == Ok(table_id)
-        })
-    })
 }
 
 /// A column list's contract difference: what a listener relied on that is no
@@ -605,6 +578,15 @@ impl TableReader for AirhouseTableReader {
             deleted,
             has_more,
         })
+    }
+
+    async fn changed_tables(
+        &self,
+        workspace_id: Uuid,
+        after: i64,
+        upto: i64,
+    ) -> Result<Vec<(String, String)>, ReadError> {
+        changes_made::changed_tables(self, workspace_id, after, upto).await
     }
 }
 

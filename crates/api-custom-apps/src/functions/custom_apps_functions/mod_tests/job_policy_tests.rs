@@ -53,5 +53,8 @@ fn defaults_backoff_window_when_omitted() {
 fn caps_runaway_retry_count() {
     let policy =
         function_task_policy(&json!({ "retries": { "maxAttempts": 9999 } })).expect("policy");
-    assert_eq!(policy.retry.unwrap().max_retries, super::MAX_JOB_RETRIES);
+    assert_eq!(
+        policy.retry.unwrap().max_retries,
+        super::manifest_entry::MAX_JOB_RETRIES
+    );
 }

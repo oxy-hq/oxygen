@@ -359,6 +359,20 @@ const ALLOWED: &[(&str, &str)] = &[
          own task (`TrackExecutor`)",
     ),
     (
+        "@ca/functions/custom_apps_functions/read_plane/lake_sweep.rs",
+        "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
+         claims the interval in `fleet_job_claims`): it reads the apps' lake change \
+         feeds and sends read-plane invalidations; it is not on a request path",
+    ),
+    (
+        "@ca/serve/fn_events/listener.rs",
+        "process-wide read-plane LISTEN/NOTIFY listener, started once per process by \
+         the `custom_app_fn_events_listener` background seam, plus the tokio_postgres \
+         connection driver its notifications arrive through. Per-process by nature (it \
+         feeds this pod's read-plane cache and fn-events streams), not a request's \
+         work and not queueable",
+    ),
+    (
         "@ca/events/app_events/retention.rs",
         "`spawn_retention` is a fleet job (started on every worker, run by the one \
          that claims the interval in `fleet_job_claims`); it is not on a request path",

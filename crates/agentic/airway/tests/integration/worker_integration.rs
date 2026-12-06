@@ -21,6 +21,17 @@ use sea_orm::EntityTrait;
 
 use crate::harness::test_db;
 
+/// A worker under the default admission, `permissive` / `production`, so it
+/// drives the same admission path a normal run takes. A `memory` destination
+/// writes no lake, so nobody need hear of its writes.
+fn memory_worker(db: &sea_orm::DatabaseConnection) -> AirwayWorker {
+    AirwayWorker::new(
+        Arc::new(db.clone()),
+        agentic_airway::AirwayAdmission::default(),
+        agentic_core::run_observers::RunObservers::none().lake_writes(),
+    )
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn worker_runs_filesystem_to_memory_end_to_end() {
     let Some(db) = test_db().await else {
@@ -61,12 +72,7 @@ destination:
     let spec = AirwayPipelineSpec::from_yaml_str(&yaml).expect("parse spec");
 
     // ── Drive the worker ──────────────────────────────────────────────────
-    // `AirwayAdmission::default()` is `permissive` / `production`, so this
-    // drives the same admission path a normal run takes.
-    let worker = AirwayWorker::new(
-        Arc::new(db.clone()),
-        agentic_airway::AirwayAdmission::default(),
-    );
+    let worker = memory_worker(&db);
     // Normal run (no resumable-backfill run-scoped store). The third arg is
     // the owning run id used to stamp the engine load_id onto the run
     // extension; this test seeds no `agentic_runs`/extension row, so that

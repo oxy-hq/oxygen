@@ -334,14 +334,18 @@ fn install_process_hooks(queue: Arc<oxy_notifications::ports::DeliveryQueue>) ->
 /// done or failed, to them (`oxy.ask_finished`), and each time it stops to
 /// ask them something (`oxy.ask_waiting`). Required by every `RuntimeState`
 /// oxy-server builds; `queue` is the kernel `RunQueue` the notices are
-/// delivered through, oxy-server's one adapter.
+/// delivered through, oxy-server's one adapter. `lake_writes` is the host's
+/// other observer, which raises no notice (what a run's task wrote to a lake,
+/// for the read plane): passed through so one `RunObservers` carries both.
 pub fn run_observers(
     queue: Arc<oxy_notifications::ports::DeliveryQueue>,
+    lake_writes: Arc<dyn agentic_core::run_observers::LakeWriteObserver>,
 ) -> agentic_runtime::state::RunObservers {
     agentic_runtime::state::RunObservers::new(
         platform::ask_finished::observer(queue.clone()),
         platform::run_failed::observer(queue.clone()),
         platform::ask_waiting::observer(queue),
+        lake_writes,
     )
 }
 

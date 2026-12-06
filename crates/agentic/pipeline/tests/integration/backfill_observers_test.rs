@@ -47,6 +47,16 @@ impl Heard {
             .push((run_id.to_string(), status));
         self.recorded.notify_one();
     }
+
+    /// The run observers a drive hands this recorder; no lake write is heard.
+    fn observers(self: &Arc<Self>) -> RunObservers {
+        RunObservers::new(
+            self.clone(),
+            self.clone(),
+            self.clone(),
+            RunObservers::none().lake_writes(),
+        )
+    }
 }
 
 #[async_trait]
@@ -110,7 +120,7 @@ resources:
     });
     let host = BackfillHost {
         platform: platform.clone(),
-        observers: RunObservers::new(heard.clone(), heard.clone(), heard.clone()),
+        observers: heard.observers(),
     };
 
     let from = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();

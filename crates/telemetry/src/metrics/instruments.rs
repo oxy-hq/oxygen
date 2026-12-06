@@ -264,6 +264,10 @@ pub struct Instruments {
     /// here can be deleted rather than ported.
     pub ide_forwards: Counter<u64>,
 
+    /// The Oxy Function read plane's instruments, beside their own observables
+    /// ([`super::read_plane_instruments`]).
+    pub read_plane: super::read_plane_instruments::ReadPlaneInstruments,
+
     /// Observable handles. Never read; held so their callbacks stay registered.
     _observables: Vec<ObservableHandle>,
 }
@@ -408,27 +412,43 @@ impl Instruments {
                 .with_unit("s")
                 .with_boundaries(COMPILE_FETCH_BUCKETS.to_vec())
                 .build(),
-            ide_forwards: meter
-                .u64_counter("oxy.ide.forwards")
-                .with_description(
-                    "Requests a serve replica relayed to the ide pod, by reason (ide_only, \
-                     fail_safe, function), route template and outcome (answered, unreachable). \
-                     A route that never appears here is unused by the fleet.",
-                )
-                .with_unit("{request}")
-                .build(),
+            ide_forwards: counter(
+                meter,
+                "oxy.ide.forwards",
+                "Requests a serve replica relayed to the ide pod, by reason (ide_only, \
+                 fail_safe, function), route template and outcome (answered, unreachable). \
+                 A route that never appears here is unused by the fleet.",
+                "{request}",
+            ),
+            read_plane: super::read_plane_instruments::ReadPlaneInstruments::new(meter),
 
             _observables: all_observables(meter),
         }
     }
 }
 
-/// Every observable: this module's, then the relays' health gauges, which
-/// live beside their own sources ([`super::relay_instruments`]).
+/// Every observable: this module's, then the relays' health gauges and the
+/// read plane's cache gauges, which live beside their own instruments
+/// ([`super::relay_instruments`], [`super::read_plane_instruments`]).
 fn all_observables(meter: &Meter) -> Vec<ObservableHandle> {
     let mut handles = observables(meter);
     handles.extend(super::relay_instruments::observables(meter));
+    handles.extend(super::read_plane_instruments::observables(meter));
     handles
+}
+
+/// A `u64` counter with its description and unit.
+pub(super) fn counter(
+    meter: &Meter,
+    name: &'static str,
+    description: &'static str,
+    unit: &'static str,
+) -> Counter<u64> {
+    meter
+        .u64_counter(name)
+        .with_description(description)
+        .with_unit(unit)
+        .build()
 }
 
 /// Register the pull-based gauges. Each reads an atomic from

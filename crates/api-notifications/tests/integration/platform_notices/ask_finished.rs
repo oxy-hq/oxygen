@@ -278,7 +278,12 @@ fn install_observers(db: &DatabaseConnection) {
 /// The run observers the routers' state reports to, through the test's pool.
 fn observers(db: &DatabaseConnection) -> RunObservers {
     let send = Arc::new(SendWith(db.clone()));
-    RunObservers::new(send.clone(), send.clone(), send)
+    RunObservers::new(
+        send.clone(),
+        send.clone(),
+        send,
+        RunObservers::none().lake_writes(),
+    )
 }
 
 /// The analytics router as `user`, a member of `workspace_id`, reaches it.

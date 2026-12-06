@@ -228,7 +228,7 @@ pub struct FleetJobSeam {
 /// The fleet jobs the custom-app surface must hand in. A worker without them
 /// would boot, and the storage figures the staff console shows would stop
 /// moving with nothing failing.
-pub const CUSTOM_APP_FLEET_JOBS: [&str; 9] = [
+pub const CUSTOM_APP_FLEET_JOBS: [&str; 10] = [
     "custom_app_asset_lifecycle_verify",
     "custom_app_storage_sweeper",
     "custom_app_usage_backfill_sweep",
@@ -250,6 +250,9 @@ pub const CUSTOM_APP_FLEET_JOBS: [&str; 9] = [
     // Without it, a default catalog app never reaches a new org, and an install
     // whose store an operator provisioned never gets its tables.
     "catalog_installs_sweep",
+    // Without it, a pipeline's or a rollup's write to the lake reaches no
+    // function result cache: a cached result stays stale to its `maxAgeSeconds`.
+    "custom_app_read_plane_lake_sweep",
 ];
 
 /// Refuse a fleet-job list that lacks one [`CUSTOM_APP_FLEET_JOBS`] names, or
@@ -694,11 +697,14 @@ pub const CHAT_BACKGROUND_JOBS: [&str; 1] = ["chat_delivery_listener"];
 /// sandbox expiry, retention). Without the usage drain, page views and events
 /// queue until the bounded queue sheds them. The storage measurement and the
 /// lifecycle check are fleet jobs ([`CUSTOM_APP_FLEET_JOBS`]).
-pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 6] = [
+pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 7] = [
     "custom_app_sandbox_maintenance",
     "custom_app_tracking_retention",
     "custom_app_usage_drain",
     "custom_app_tail_listener",
+    // Without it, no process's function result cache is ever attached, and
+    // no `__oxy/fn-events` stream opens.
+    "custom_app_fn_events_listener",
     "custom_app_function_limits",
     "custom_app_automation_run_sweep",
 ];

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`readOnly` and `reactive` on a function in `oxy-app.json`.** `readOnly: true` promises the
+  function only reads; publish refuses it beside a capability that writes or sends
+  (`destinations`, `customerWarehouseWrites`, `secrets.write`, `email.send`, `notify`,
+  `events.publish`, `storage.write`, `webhook`, `cache`). `reactive: { "maxAgeSeconds": N }`
+  (default 60, at most 3600; needs `readOnly: true` and a route) lets a page reuse the result
+  until data it read changes. The schema and `OxyAppReactiveManifest` carry both; nothing
+  reads them yet, so a function behaves the same with or without them.
 - **`useQuery` and `useSemanticQuery` take their first-screen data from the page when the platform
   fetched it.** If the runtime script left `window.__OXY_BOOT__` (`{ v: 1, get(id), done }`), a hook
   asks it for its query before fetching and uses a 2xx answer (checked like any read, shared by

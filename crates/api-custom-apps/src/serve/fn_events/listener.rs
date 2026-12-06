@@ -1,0 +1,393 @@
+//! This process's `LISTEN oxy_fn_read_plane` connection: every invalidation
+//! any process `NOTIFY`s (`oxy_custom_apps::planes::read_plane_notify`)
+//! reaches this process's result cache and its `__oxy/fn-events` streams
+//! through it.
+//!
+//! Modelled on the log tail's (`custom_apps_tail::listener`), with two
+//! differences:
+//!
+//! - **Opened at boot, not on first use.** The cache of every serve process
+//!   depends on it (rule 13), not only the processes holding a stream.
+//! - **It says what it is to a sink** ([`Signal`]), so a test can run two
+//!   listeners in one process, as two processes would. The process's own sink
+//!   ([`install`]) applies each signal to the cache, the bus and [`Link`].
+
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use agentic_runtime::router::{ListenerConfigFactory, TlsVerification};
+use oxy_shared::read_plane::{INVALIDATION_VERSION, Invalidation, NOTIFY_CHANNEL, Scope};
+use serde::Deserialize;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
+use tracing::{debug, warn};
+use uuid::Uuid;
+
+use super::bus;
+use crate::custom_apps_functions::read_plane;
+
+/// Whether this process is listening, and how many times anything may have
+/// been missed: bumped on every attach, and on a payload no project can be
+/// read from. A stream that saw one epoch and sees a later one says `reset`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Link {
+    pub attached: bool,
+    pub epoch: u64,
+}
+
+/// What a listener tells its sink.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Signal {
+    /// `LISTEN` succeeded: nothing sent from now on is missed, and what was
+    /// sent before it may have been.
+    Attached,
+    /// The connection is gone: what is sent until the next attach is lost.
+    Detached,
+    /// One invalidation, as read by [`read`].
+    Invalidation(Invalidation),
+    /// A payload no project could be read from: anything may be stale.
+    Unreadable,
+}
+
+/// Where a listener's signals go.
+pub type Sink = Arc<dyn Fn(Signal) + Send + Sync>;
+
+/// Why no stream can be opened in this process.
+#[derive(Debug, thiserror::Error)]
+pub enum Unavailable {
+    #[error("this process was started without the read plane's listener")]
+    NotInstalled,
+    #[error("the read plane's listener did not attach within {0:?}")]
+    NotAttached(Duration),
+}
+
+/// Retry delay after a dropped or failed connection; doubles to the cap.
+const RETRY_FIRST: Duration = Duration::from_millis(500);
+const RETRY_CAP: Duration = Duration::from_secs(5);
+
+static LINK: OnceLock<watch::Sender<Link>> = OnceLock::new();
+static SHUTDOWN: OnceLock<CancellationToken> = OnceLock::new();
+
+fn link_sender() -> &'static watch::Sender<Link> {
+    LINK.get_or_init(|| watch::channel(Link::default()).0)
+}
+
+/// Start this process's listener, with the task router's connection
+/// settings. The first call wins; a later one starts nothing.
+pub fn install(
+    factory: ListenerConfigFactory,
+    verification: TlsVerification,
+    shutdown: CancellationToken,
+) -> Option<JoinHandle<()>> {
+    SHUTDOWN.set(shutdown.clone()).ok()?;
+    Some(spawn(
+        factory,
+        verification,
+        shutdown,
+        Arc::new(process_sink),
+    ))
+}
+
+/// The shutdown signal [`install`] was given, for the streams to end on.
+pub fn shutdown_signal() -> CancellationToken {
+    SHUTDOWN.get().cloned().unwrap_or_default()
+}
+
+/// This process's link, once attached: waits up to `timeout` for it.
+pub async fn attached(timeout: Duration) -> Result<watch::Receiver<Link>, Unavailable> {
+    if SHUTDOWN.get().is_none() {
+        return Err(Unavailable::NotInstalled);
+    }
+    let mut rx = link_sender().subscribe();
+    let attached = tokio::time::timeout(timeout, rx.wait_for(|l| l.attached))
+        .await
+        .is_ok_and(|waited| waited.is_ok());
+    if !attached {
+        return Err(Unavailable::NotAttached(timeout));
+    }
+    Ok(rx)
+}
+
+/// This process's link as it is now, without waiting.
+pub fn link() -> Link {
+    *link_sender().borrow()
+}
+
+/// What this process does with each signal: rule 13 for its cache, then its
+/// streams.
+fn process_sink(signal: Signal) {
+    let link = link_sender();
+    match signal {
+        Signal::Attached => {
+            read_plane::reset();
+            read_plane::set_listener_attached(true);
+            link.send_modify(|l| {
+                l.attached = true;
+                l.epoch += 1;
+            });
+        }
+        Signal::Detached => {
+            read_plane::set_listener_attached(false);
+            link.send_modify(|l| l.attached = false);
+        }
+        Signal::Invalidation(i) => {
+            read_plane::apply(&i);
+            oxy_telemetry::metrics::record::read_plane_invalidation(
+                &i.source,
+                scope_code(&i.scope),
+            );
+            bus::deliver(&i);
+        }
+        Signal::Unreadable => {
+            read_plane::reset();
+            link.send_modify(|l| l.epoch += 1);
+        }
+    }
+}
+
+/// The `oxy.scope` label of an invalidation.
+fn scope_code(scope: &Scope) -> &'static str {
+    match scope {
+        Scope::Relations(_) => "relations",
+        Scope::Project => "project",
+        Scope::Lake { .. } => "lake",
+    }
+}
+
+/// Run one listener until `shutdown`: connect, `LISTEN`, hand every signal to
+/// `sink`, and reconnect on every drop. A process runs one ([`install`]).
+pub fn spawn(
+    factory: ListenerConfigFactory,
+    verification: TlsVerification,
+    shutdown: CancellationToken,
+    sink: Sink,
+) -> JoinHandle<()> {
+    tokio::spawn(run(factory, verification, shutdown, sink))
+}
+
+async fn run(
+    factory: ListenerConfigFactory,
+    verification: TlsVerification,
+    shutdown: CancellationToken,
+    sink: Sink,
+) {
+    let mut delay = RETRY_FIRST;
+    loop {
+        let ended = listen(&factory, verification, &shutdown, &sink).await;
+        // Said before anything else, so nothing is served from the cache
+        // while an invalidation could be missed.
+        sink(Signal::Detached);
+        let Ended::Dropped { attached, error } = ended else {
+            return;
+        };
+        delay = retry_after(delay, attached);
+        warn!(error = %error, "read plane listener dropped; reconnecting in {delay:?}");
+        tokio::select! {
+            _ = shutdown.cancelled() => return,
+            _ = tokio::time::sleep(delay) => {}
+        }
+        delay = (delay * 2).min(RETRY_CAP);
+    }
+}
+
+/// The wait before the next attempt, given the one before it: back to
+/// [`RETRY_FIRST`] after a connection that attached, so a drop after a
+/// healthy day is retried as soon as the first ever was; unchanged while
+/// none does, and the caller doubles it to [`RETRY_CAP`].
+fn retry_after(previous: Duration, attached: bool) -> Duration {
+    if attached { RETRY_FIRST } else { previous }
+}
+
+type BoxError = Box<dyn std::error::Error + Send + Sync>;
+
+/// How one connection's life ended.
+enum Ended {
+    Shutdown,
+    /// Dropped or refused; `attached` says whether it got as far as `LISTEN`.
+    Dropped {
+        attached: bool,
+        error: BoxError,
+    },
+}
+
+/// One connection's life: `LISTEN`, say so, deliver until it drops.
+async fn listen(
+    factory: &ListenerConfigFactory,
+    verification: TlsVerification,
+    shutdown: &CancellationToken,
+    sink: &Sink,
+) -> Ended {
+    if shutdown.is_cancelled() {
+        return Ended::Shutdown;
+    }
+    // The client is held for the connection's life: dropping it closes it.
+    let (_client, mut rx) = match attach(factory, verification).await {
+        Ok(attached) => attached,
+        Err(error) => {
+            return Ended::Dropped {
+                attached: false,
+                error,
+            };
+        }
+    };
+    sink(Signal::Attached);
+    debug!("read plane listener attached");
+    loop {
+        tokio::select! {
+            _ = shutdown.cancelled() => return Ended::Shutdown,
+            payload = rx.recv() => match payload {
+                Some(payload) => sink(read(&payload)),
+                None => return Ended::Dropped {
+                    attached: true,
+                    error: "listener connection closed".into(),
+                },
+            },
+        }
+    }
+}
+
+/// Connect and `LISTEN`: the client, and the payloads as they arrive.
+async fn attach(
+    factory: &ListenerConfigFactory,
+    verification: TlsVerification,
+) -> Result<
+    (
+        tokio_postgres::Client,
+        tokio::sync::mpsc::UnboundedReceiver<String>,
+    ),
+    BoxError,
+> {
+    let (client, mut connection) =
+        agentic_runtime::router::connect_listener(factory, verification).await?;
+    // Notifications surface through the connection future's `poll_message`,
+    // so the connection is driven here rather than spawned and forgotten.
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    tokio::spawn(async move {
+        use futures::stream::StreamExt;
+        let mut stream = futures::stream::poll_fn(move |cx| connection.poll_message(cx));
+        while let Some(message) = stream.next().await {
+            match message {
+                Ok(tokio_postgres::AsyncMessage::Notification(n)) => {
+                    if tx.send(n.payload().to_string()).is_err() {
+                        return;
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    warn!(error = %e, "read plane listener connection error");
+                    return;
+                }
+            }
+        }
+    });
+    client
+        .batch_execute(&format!("LISTEN {NOTIFY_CHANNEL}"))
+        .await?;
+    Ok((client, rx))
+}
+
+/// The fields every version of a payload has.
+#[derive(Deserialize)]
+struct Named {
+    project_id: Uuid,
+    #[serde(default)]
+    v: u8,
+    #[serde(default)]
+    source: String,
+}
+
+/// What one payload says. An invalidation of a version this build does not
+/// write is its whole project; one this build cannot read whole, the project
+/// it names; one naming no project, [`Signal::Unreadable`]. Never a reason to
+/// drop the connection.
+pub fn read(payload: &str) -> Signal {
+    if let Ok(mut i) = serde_json::from_str::<Invalidation>(payload) {
+        if i.v != INVALIDATION_VERSION {
+            i.scope = Scope::Project;
+        }
+        return Signal::Invalidation(i);
+    }
+    match serde_json::from_str::<Named>(payload) {
+        Ok(n) => Signal::Invalidation(Invalidation {
+            v: n.v,
+            project_id: n.project_id,
+            source: n.source,
+            scope: Scope::Project,
+        }),
+        Err(_) => {
+            debug!(
+                bytes = payload.len(),
+                "read plane: a payload naming no project"
+            );
+            Signal::Unreadable
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use oxy_shared::read_plane::{Plane, RelationKey};
+    use serde_json::json;
+
+    use super::*;
+
+    fn relations(project_id: Uuid) -> Invalidation {
+        Invalidation {
+            v: INVALIDATION_VERSION,
+            project_id,
+            source: "function".into(),
+            scope: Scope::Relations(vec![RelationKey::new(
+                Plane::Oltp,
+                "production",
+                Some("app"),
+                Some("orders"),
+            )]),
+        }
+    }
+
+    /// A connection that attached resets the backoff, so a drop after a
+    /// healthy stretch is retried after the first delay, not the cap; one
+    /// that never attached keeps backing off.
+    #[test]
+    fn the_backoff_starts_over_after_an_attach() {
+        assert_eq!(retry_after(RETRY_CAP, true), RETRY_FIRST);
+        assert_eq!(retry_after(RETRY_CAP, false), RETRY_CAP);
+        assert_eq!(retry_after(RETRY_FIRST * 2, false), RETRY_FIRST * 2);
+    }
+
+    /// A payload this build wrote reads back as itself.
+    #[test]
+    fn a_payload_reads_back_as_its_invalidation() {
+        let i = relations(Uuid::new_v4());
+        assert_eq!(read(&i.notify_payload()), Signal::Invalidation(i));
+    }
+
+    /// A newer writer's invalidation is never read narrower than its project.
+    #[test]
+    fn an_unknown_version_or_shape_is_the_project() {
+        let project_id = Uuid::new_v4();
+        let mut newer = relations(project_id);
+        newer.v = INVALIDATION_VERSION + 1;
+        let Signal::Invalidation(read_newer) = read(&serde_json::to_string(&newer).unwrap()) else {
+            panic!("an invalidation");
+        };
+        assert_eq!(read_newer.scope, Scope::Project);
+
+        let reshaped = json!({ "v": 9, "project_id": project_id, "scope": { "rows": [1] } });
+        let Signal::Invalidation(read_reshaped) = read(&reshaped.to_string()) else {
+            panic!("an invalidation");
+        };
+        assert_eq!(read_reshaped.project_id, project_id);
+        assert_eq!(read_reshaped.scope, Scope::Project);
+    }
+
+    /// A payload naming no project leaves only one safe reading: anything
+    /// may be stale.
+    #[test]
+    fn a_payload_naming_no_project_is_unreadable() {
+        for payload in ["", "{}", "not json", r#"{"project_id":"nope"}"#] {
+            assert_eq!(read(payload), Signal::Unreadable, "{payload}");
+        }
+    }
+}

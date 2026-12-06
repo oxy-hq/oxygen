@@ -44,6 +44,7 @@ pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_console_ports;
 mod custom_apps_publisher_adapters;
+mod custom_apps_read_plane;
 mod custom_apps_seams;
 pub use custom_apps_console_ports::custom_apps_seed_moves;
 mod threads_seams;

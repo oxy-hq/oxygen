@@ -795,6 +795,7 @@ async fn recover_single_run_owned(
     let executor = Arc::new(PipelineTaskExecutor {
         platform,
         db: db.clone(),
+        lake_writes: state.observers.lake_writes(),
         state: Some(state.clone()),
         custom_executors,
     });

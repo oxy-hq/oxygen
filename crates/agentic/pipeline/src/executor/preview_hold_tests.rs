@@ -47,7 +47,11 @@ pub(crate) fn preview_scope() -> PreviewScope {
 /// the first thing past the YAML that touches it, so reaching the lease fails
 /// the task instead of passing quietly.
 pub(crate) fn executor(platform: Arc<PreviewAirwayPlatform>) -> PipelineTaskExecutor {
-    PipelineTaskExecutor::bare(platform, DatabaseConnection::default())
+    PipelineTaskExecutor::bare(
+        platform,
+        DatabaseConnection::default(),
+        &agentic_runtime::state::RunObservers::none(),
+    )
 }
 
 #[async_trait]

@@ -145,6 +145,7 @@ export type {
   OxyAppOxygenCapability,
   OxyAppPerformanceManifest,
   OxyAppPlatformCapability,
+  OxyAppReactiveManifest,
   OxyAppRetentionRule,
   OxyAppRetriesManifest,
   OxyAppSecretsCapability,

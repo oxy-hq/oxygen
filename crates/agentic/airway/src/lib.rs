@@ -20,6 +20,7 @@ pub mod events;
 pub mod extension;
 pub mod placeholder;
 pub mod preview;
+pub mod read_plane;
 pub mod report_validation;
 pub mod reset;
 pub mod schema_compat;

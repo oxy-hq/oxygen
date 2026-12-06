@@ -77,7 +77,12 @@ impl Recorder {
 
     /// The run observers a state hands this recorder.
     fn observers(self: &Arc<Self>) -> RunObservers {
-        RunObservers::new(self.clone(), self.clone(), self.clone())
+        RunObservers::new(
+            self.clone(),
+            self.clone(),
+            self.clone(),
+            RunObservers::none().lake_writes(),
+        )
     }
 
     fn seen(&self) -> Vec<(String, Option<String>)> {

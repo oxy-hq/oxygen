@@ -13,8 +13,8 @@ use chrono::TimeZone;
 use uuid::Uuid;
 
 use super::fixture::{
-    REF, SamplePlatform, audit_rows, drive, executor, preview_name, row_text, sample, scope,
-    seed_run, state_rows, users,
+    REF, SamplePlatform, audit_rows, drive, executor, executor_on, preview_name, row_text, sample,
+    scope, seed_run, state_rows, users,
 };
 use super::{is_done, toast_stub, unique};
 use crate::airway_run_test::test_db;
@@ -187,7 +187,7 @@ async fn quickbooks_sample_never_requests_a_production_var() {
     }
     platform.rotating = sandbox.rotating_var().map(str::to_string);
     let platform = std::sync::Arc::new(platform);
-    let exec = agentic_pipeline::executor::PipelineTaskExecutor::bare(platform.clone(), db.clone());
+    let exec = executor_on(&db, platform.clone());
     let to = chrono::Utc.with_ymd_and_hms(2026, 9, 27, 0, 0, 0).unwrap();
     let qb = PreviewSample {
         sandbox: Some(sandbox.clone()),

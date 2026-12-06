@@ -234,7 +234,14 @@ async fn seeded(db: &DatabaseConnection, name: &str) -> (PipelineTaskExecutor, A
     let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> = Arc::new(FakeWorkspace {
         yaml: pipeline_yaml(name),
     });
-    (PipelineTaskExecutor::bare(platform, db.clone()), store)
+    (
+        PipelineTaskExecutor::bare(
+            platform,
+            db.clone(),
+            &agentic_core::run_observers::RunObservers::none(),
+        ),
+        store,
+    )
 }
 
 /// **THE regression.** `vendor_forecasting` appends with no merge key, so
@@ -535,7 +542,11 @@ async fn an_unparseable_spec_is_a_bad_request_not_a_refusal() {
     let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> = Arc::new(FakeWorkspace {
         yaml: "name: broken\nsource: {}\n".to_string(),
     });
-    let executor = PipelineTaskExecutor::bare(platform, db.clone());
+    let executor = PipelineTaskExecutor::bare(
+        platform,
+        db.clone(),
+        &agentic_core::run_observers::RunObservers::none(),
+    );
 
     let err = executor
         .reset_airway_cursors(

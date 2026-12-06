@@ -18,6 +18,8 @@ pub mod asset_manifest;
 pub mod build_provenance;
 pub mod build_store;
 pub mod bundle_validation;
+/// A function's `readOnly` and `reactive`: what publish refuses.
+pub mod function_read_plane;
 pub mod function_schema;
 pub mod precompress;
 /// Every publish, failed ones included, and how long each of its stages took.

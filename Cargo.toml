@@ -934,6 +934,9 @@ parking_lot = "0.13"
 # Must match `arrow` exactly; see the note there for why 58 is the ceiling.
 parquet = "=58.4.2"
 predicates = "3.1.4"
+# Property tests (dev-dependency only). `std` alone: no fork or timeout
+# machinery, which would pull rusty-fork and tempfile into every user.
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 pulldown-cmark = "0.13"
 rand = "0.10"
 rayon = "1"

@@ -85,7 +85,7 @@ fn lease_row(lease: agentic_airway::extension::pipeline_lease::Model) -> AirwayL
 
 impl PipelineDrivers {
     fn executor(&self, platform: Arc<dyn PlatformContext>) -> PipelineTaskExecutor {
-        PipelineTaskExecutor::bare(platform, self.deps.db.clone())
+        PipelineTaskExecutor::bare(platform, self.deps.db.clone(), &self.deps.runtime.observers)
     }
 }
 

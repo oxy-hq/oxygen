@@ -275,6 +275,14 @@
           "$ref": "#/definitions/OxyAppCacheManifest",
           "description": "Opt-in result caching for route invocations. Omit (the default) to never cache — the safe choice for a side-effectful function (writes, external POSTs, ELT). Set `ttlSeconds` ONLY for read-only / idempotent functions: results are then cached per (build, function, user, request body) for that window, and a repeat `useFunction().invoke(sameBody)` returns the cached result without re-running. A `?refresh` query bypasses it."
         },
+        "readOnly": {
+          "type": "boolean",
+          "description": "Promise that this function only reads. The host then refuses every write or send it attempts, and records what it read so a `reactive` result can be reused until that data changes. Publish refuses it beside a capability that writes or sends: `destinations`, `customerWarehouseWrites`, `secrets.write`, `email.send`, `notify`, `events.publish`, `storage.write`, `webhook` or `cache`."
+        },
+        "reactive": {
+          "$ref": "#/definitions/OxyAppReactiveManifest",
+          "description": "Let a page reuse this function's result until data it read changes, and at most `maxAgeSeconds`. Needs `readOnly: true` and a route. Whether a result is reused is also the org's choice, so a function behaves the same with or without it."
+        },
         "destinations": {
           "type": "array",
           "items": {
@@ -457,6 +465,19 @@
       },
       "additionalProperties": false,
       "description": "`functions.<name>.cache`: result caching for route invocations."
+    },
+    "OxyAppReactiveManifest": {
+      "type": "object",
+      "properties": {
+        "maxAgeSeconds": {
+          "type": "integer",
+          "description": "The longest a result is reused, in seconds, even when nothing it read changed. Default 60, max 3600.",
+          "minimum": 1,
+          "maximum": 3600
+        }
+      },
+      "additionalProperties": false,
+      "description": "`functions.<name>.reactive`: how long a read-only function's result may be reused."
     },
     "OxyAppSecretsCapability": {
       "type": "object",

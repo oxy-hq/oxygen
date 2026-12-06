@@ -51,6 +51,10 @@ fn custom_app_jobs() -> Vec<FleetJobSeam> {
             name: "catalog_installs_sweep",
             start: |_| record("catalog_installs_sweep"),
         },
+        FleetJobSeam {
+            name: "custom_app_read_plane_lake_sweep",
+            start: |_| record("custom_app_read_plane_lake_sweep"),
+        },
     ]
 }
 
@@ -90,6 +94,7 @@ async fn a_singleton_process_starts_every_fleet_job_and_a_serve_replica_none() {
             "oltp_changes_relay_sweep",
             "oltp_changes_weekly_sweep",
             "catalog_installs_sweep",
+            "custom_app_read_plane_lake_sweep",
         ]
     );
     assert_eq!(*STARTED.lock().unwrap(), CUSTOM_APP_FLEET_JOBS);

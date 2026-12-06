@@ -38,6 +38,7 @@ pub mod oltp_branch_limits;
 pub mod oltp_writer;
 pub mod origin;
 pub mod pin_scope;
+pub mod read_plane;
 pub mod request_path;
 pub mod semantic_error;
 pub mod semantic_pin_seam;

@@ -150,6 +150,22 @@ export interface OxyAppFunctionManifest {
    */
   cache?: OxyAppCacheManifest;
   /**
+   * Promise that this function only reads. The host then refuses every write
+   * or send it attempts, and records what it read so a `reactive` result can
+   * be reused until that data changes. Publish refuses it beside a capability
+   * that writes or sends: `destinations`, `customerWarehouseWrites`,
+   * `secrets.write`, `email.send`, `notify`, `events.publish`,
+   * `storage.write`, `webhook` or `cache`.
+   */
+  readOnly?: boolean;
+  /**
+   * Let a page reuse this function's result until data it read changes, and
+   * at most `maxAgeSeconds`. Needs `readOnly: true` and a route. Whether a
+   * result is reused is also the org's choice, so a function behaves the same
+   * with or without it.
+   */
+  reactive?: OxyAppReactiveManifest;
+  /**
    * Databases this function's `ctx.warehouse.*` writes may target. Omit (or
    * leave empty) and the function may NOT write to any database — writes are
    * fail-closed and rejected before any connection is opened. Declare a
@@ -447,6 +463,18 @@ export interface OxyAppCacheManifest {
    * @minimum 1
    */
   ttlSeconds?: number;
+}
+
+/** `functions.<name>.reactive`: how long a read-only function's result may be reused. */
+export interface OxyAppReactiveManifest {
+  /**
+   * The longest a result is reused, in seconds, even when nothing it read
+   * changed. Default 60, max 3600.
+   * @asType integer
+   * @minimum 1
+   * @maximum 3600
+   */
+  maxAgeSeconds?: number;
 }
 
 /** `functions.<name>.retries`: the durable queue's retry policy for background runs. */

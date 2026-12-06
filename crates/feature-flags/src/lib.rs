@@ -128,6 +128,12 @@ pub use oxy_shared::feature_flags::PROMOTE_CHECKS_GATE;
 /// (`OxyProjectContext::react_memory_enabled`).
 pub use oxy_shared::feature_flags::REACT_MEMORY;
 
+/// The Oxy Function read plane, per org: `off`, `observe` or `serve`
+/// (`internal-docs/custom-app-function-read-plane.md`). A rollout gate with
+/// three variants, so read with [`variant`] and the app's org, not
+/// [`is_enabled_for`]: `observe` and `serve` are both "on".
+pub use oxy_shared::feature_flags::FN_READ_PLANE;
+
 #[cfg(test)]
 mod port_tests {
     //! The port answers exactly what the functions it wraps answer, so moving

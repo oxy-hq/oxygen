@@ -14,6 +14,8 @@
 pub mod airhouse;
 mod environment;
 pub mod outbox;
+/// The read plane's fan-out: an invalidation, `NOTIFY`d to every process.
+pub mod read_plane_notify;
 pub mod storage;
 
 pub use environment::{environment_planes, planes_from_row};

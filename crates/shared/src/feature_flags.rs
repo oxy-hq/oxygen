@@ -88,3 +88,10 @@ pub const OLTP_CHANGES: &str = "oltp_changes";
 /// `FlagScope::Org` and the app's org; off, a build is checked as in phase 1
 /// and no check holds a move.
 pub const PROMOTE_CHECKS_GATE: &str = "promote_checks_gate";
+
+/// The Oxy Function read plane, per org
+/// (`internal-docs/custom-app-function-read-plane.md`): `off`, `observe`
+/// (look a result up, compare, serve fresh) or `serve` (answer from the
+/// cache). Only a function that declares `reactive` is looked up at all. Read
+/// as a variant with the app's org.
+pub const FN_READ_PLANE: &str = "fn_read_plane";

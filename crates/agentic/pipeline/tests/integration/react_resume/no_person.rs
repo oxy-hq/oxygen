@@ -35,7 +35,11 @@ async fn execute_child(
     extra: Option<Value>,
 ) -> ExecutingTask {
     let platform: Arc<dyn PlatformContext> = host.clone();
-    let executor = PipelineTaskExecutor::bare(platform, db.clone());
+    let executor = PipelineTaskExecutor::bare(
+        platform,
+        db.clone(),
+        &agentic_core::run_observers::RunObservers::none(),
+    );
     let assignment = TaskAssignment {
         task_id: run_id.to_string(),
         parent_task_id: Some("parent".into()),

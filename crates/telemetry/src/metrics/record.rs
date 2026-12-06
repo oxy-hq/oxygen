@@ -320,6 +320,78 @@ pub fn ide_forward(reason: &'static str, route: &str, answered: bool) {
     });
 }
 
+/// What wrote, as the `oxy.source` of an applied read-plane invalidation. A
+/// source outside the list records as `other`, so a payload cannot widen the
+/// label set: add a new writer here.
+pub const READ_PLANE_SOURCES: [&str; 6] = [
+    "function",
+    "migration",
+    "promote",
+    "rollback",
+    "lake_sweep",
+    "reset",
+];
+
+/// One route call to a `reactive` function: the org's `mode` (`off`,
+/// `observe`, `serve`) and what the lookup did (`result`, the
+/// `x-oxy-fn-cache` value without its reason). Both are closed sets the
+/// caller spells; no org or app, so the plane's hit rate is one series per
+/// pair.
+pub fn read_plane_lookup(mode: &'static str, result: &'static str) {
+    with_instruments(|i| {
+        i.read_plane.lookups.add(
+            1,
+            &[
+                KeyValue::new("oxy.mode", mode),
+                KeyValue::new("oxy.result", result),
+            ],
+        );
+    });
+}
+
+/// One observe-mode comparison: whether the stored result equalled the
+/// fresh one.
+pub fn read_plane_observe(matched: bool) {
+    let verdict = if matched { "match" } else { "mismatch" };
+    with_instruments(|i| {
+        i.read_plane
+            .observe
+            .add(1, &[KeyValue::new("oxy.verdict", verdict)]);
+    });
+}
+
+/// One reactive result not stored, and why (`Uncacheable::code`).
+pub fn read_plane_uncacheable(reason: &'static str) {
+    with_instruments(|i| {
+        i.read_plane
+            .uncacheable
+            .add(1, &[KeyValue::new(REASON, reason)]);
+    });
+}
+
+/// One invalidation applied to this process's cache. `source` is folded to
+/// [`READ_PLANE_SOURCES`]; `scope` is `relations`, `project` or `lake`.
+pub fn read_plane_invalidation(source: &str, scope: &'static str) {
+    let source = READ_PLANE_SOURCES
+        .into_iter()
+        .find(|s| *s == source)
+        .unwrap_or("other");
+    with_instruments(|i| {
+        i.read_plane.invalidations.add(
+            1,
+            &[
+                KeyValue::new(SOURCE, source),
+                KeyValue::new("oxy.scope", scope),
+            ],
+        );
+    });
+}
+
+/// How long resolving the viewer's facts took before a lookup.
+pub fn read_plane_viewer_facts(seconds: f64) {
+    with_instruments(|i| i.read_plane.viewer_facts_duration.record(seconds, &[]));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,5 +411,10 @@ mod tests {
         compile_duration(COMPILE_SOURCE_GIT, COMPILE_OUTCOME_READY, 0.5);
         compile_fetch_duration(true, 1.2);
         ide_forward(IDE_FORWARD_IDE_ONLY, "/api/{workspace_id}/x", true);
+        read_plane_lookup("serve", "hit");
+        read_plane_observe(false);
+        read_plane_uncacheable("too_large");
+        read_plane_invalidation("someone else", "project");
+        read_plane_viewer_facts(0.002);
     }
 }

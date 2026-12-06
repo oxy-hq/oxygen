@@ -155,8 +155,20 @@ impl agentic_pipeline::platform::WorkspaceHost for SamplePlatform {
 }
 
 pub(super) fn executor(db: &DatabaseConnection, platform: SamplePlatform) -> PipelineTaskExecutor {
-    let platform: Arc<dyn PlatformContext> = Arc::new(platform);
-    PipelineTaskExecutor::bare(platform, db.clone())
+    executor_on(db, Arc::new(platform))
+}
+
+/// [`executor`] over a platform the test keeps a handle to. A sample's lake
+/// writes reach nobody here.
+pub(super) fn executor_on(
+    db: &DatabaseConnection,
+    platform: Arc<dyn PlatformContext>,
+) -> PipelineTaskExecutor {
+    PipelineTaskExecutor::bare(
+        platform,
+        db.clone(),
+        &agentic_core::run_observers::RunObservers::none(),
+    )
 }
 
 /// A directory holding three user rows, and a filesystem → memory pipeline

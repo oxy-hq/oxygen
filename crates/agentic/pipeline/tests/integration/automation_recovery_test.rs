@@ -135,6 +135,7 @@ async fn test_automation_decision_executor_arm_returns_done() {
         db: db.clone(),
         state: None,
         custom_executors: agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
+        lake_writes: agentic_core::run_observers::RunObservers::none().lake_writes(),
     };
 
     let assignment = TaskAssignment {
@@ -200,6 +201,7 @@ async fn custom_kind_delegates_to_registry() {
         db: db.clone(),
         state: None,
         custom_executors: Arc::new(reg),
+        lake_writes: agentic_core::run_observers::RunObservers::none().lake_writes(),
     };
 
     let assignment = TaskAssignment {

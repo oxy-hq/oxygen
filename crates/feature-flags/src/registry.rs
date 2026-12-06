@@ -212,6 +212,26 @@ pub static FLAGS: &[FlagDef] = &[
         kind: FlagKind::Rollout,
         sunset: Some("2027-03-31"),
     },
+    FlagDef {
+        key: super::FN_READ_PLANE,
+        description: "The Oxy Function read plane for an org: whether a route call to a \
+                      function that declares readOnly and reactive is answered from a cached \
+                      result. off: never looked up. observe: looked up and compared with a \
+                      fresh run, which is always what answers; the verdict is a metric. \
+                      serve: answered from the cache until a relation it read is written. \
+                      Writes are announced only while it is not off. Move an org one step at \
+                      a time (off, observe, serve, and back), waiting out the flag refresh \
+                      between, and from observe to serve once its mismatches are explained \
+                      (internal-docs/custom-app-function-read-plane.md).",
+        default_enabled: false,
+        variants: &["off", "observe", "serve"],
+        unit: Unit::Org,
+        // Read with the app's org (`variant`).
+        per_org: true,
+        client: false,
+        kind: FlagKind::Rollout,
+        sunset: Some("2027-06-30"),
+    },
 ];
 
 pub fn get(key: &str) -> Option<&'static FlagDef> {
@@ -328,6 +348,18 @@ mod tests {
             "off until an org is opted in: off, a promote does what it did before"
         );
         assert!(!flag.client, "server-only");
+    }
+
+    #[test]
+    fn fn_read_plane_flag_is_a_per_org_rollout_with_three_modes_and_off() {
+        let flag = get(super::super::FN_READ_PLANE).expect("fn_read_plane is declared");
+        assert_eq!(flag.key, "fn_read_plane");
+        assert_eq!(flag.variants, ["off", "observe", "serve"]);
+        assert_eq!(flag.off(), "off");
+        assert!(!flag.default_enabled, "off until an org is opted in");
+        assert!(flag.per_org, "read with the app's org");
+        assert!(!flag.client, "server-only");
+        assert!(matches!(flag.kind, FlagKind::Rollout));
     }
 
     #[test]

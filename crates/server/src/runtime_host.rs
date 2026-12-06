@@ -32,11 +32,13 @@ pub fn run_queue()
 
 /// The run observers (domain AC0b): what every `RuntimeState` this binary
 /// builds reports to when a root run ends or stops for input, raising the
-/// `oxy.run_failed` / `oxy.ask_finished` / `oxy.ask_waiting` notices. Their
-/// deliveries queue through [`run_queue`]. Required by every state, so a
-/// state built here can never silently tell nobody.
+/// `oxy.run_failed` / `oxy.ask_finished` / `oxy.ask_waiting` notices, and
+/// where a run's task that wrote a workspace's lake says so (the read plane's
+/// fan-out, `custom_apps_read_plane::lake_writes`). Their deliveries queue
+/// through [`run_queue`]. Required by every state, so a state built here can
+/// never silently tell nobody.
 pub fn run_observers() -> agentic_runtime::state::RunObservers {
-    oxy_api_notifications::run_observers(run_queue())
+    oxy_api_notifications::run_observers(run_queue(), crate::custom_apps_read_plane::lake_writes())
 }
 
 /// What the queue's dead letters and the reaper end a run through: the run

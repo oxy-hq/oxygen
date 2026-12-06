@@ -530,7 +530,11 @@ async fn airway_dispatch_failure_releases_the_lease() {
         root: dir.path().to_path_buf(),
         compiled: None,
     });
-    let executor = agentic_pipeline::executor::PipelineTaskExecutor::bare(platform, db.clone());
+    let executor = agentic_pipeline::executor::PipelineTaskExecutor::bare(
+        platform,
+        db.clone(),
+        &agentic_core::run_observers::RunObservers::none(),
+    );
 
     let assignment = agentic_core::delegation::TaskAssignment {
         task_id: uuid::Uuid::new_v4().to_string(),
