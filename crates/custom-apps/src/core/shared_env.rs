@@ -19,14 +19,17 @@
 
 //!
 //! The pure half, here since domain CA3: what a build declares and the
-//! conflict rule. The reads of what production serves (`effective_shared_env`,
-//! `check_publish`) stay with publish in `oxy-api-custom-apps`'
-//! `custom_apps_secrets::shared_env`, which re-exports this module.
+//! conflict rule. Since custom-apps split C10b-prep the read of what
+//! production serves is here too ([`production`]: [`production_build`] and the
+//! runtime overlay, [`effective_shared_env`]); the publish gate over it,
+//! `check_publish`, is publish's in `oxy-api-custom-apps`.
 
+mod production;
 mod scan;
 #[cfg(test)]
 mod tests;
 
+pub use production::{effective_shared_env, production_build};
 pub use scan::written_secret_keys;
 
 use std::collections::BTreeSet;

@@ -99,7 +99,8 @@ pub(super) async fn mark_inherited(
     {
         return;
     }
-    let shared = super::shared_env::effective_shared_env(db, app, environment, manifest).await;
+    let shared =
+        oxy_custom_apps::shared_env::effective_shared_env(db, app, environment, manifest).await;
     let staging_keys = staging_keys_for(db, app, environment).await;
     apply_inheritance(environment, &shared, &staging_keys, entries);
 }

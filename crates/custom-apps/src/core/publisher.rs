@@ -235,6 +235,47 @@ pub trait CompiledWorkspaceConfig: Send + Sync {
     ) -> Result<Box<dyn oxy_config::secret_resolver::SecretResolver>, String>;
 }
 
+/// A notify kind a function declares in the platform's reserved namespace:
+/// the kind, and the namespace's prefix (what the refusal names).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReservedKind {
+    pub kind: String,
+    pub prefix: &'static str,
+}
+
+/// The manifest checks a publish runs that another domain owns: the
+/// notifications domain's rules for a function's `notify` kinds, the
+/// manifest's `notifications` catalogue and its `widgets` (custom-apps split
+/// C10b-prep). Pure: each reads the manifest and answers. A port because that
+/// domain's core is not this one's to name; `oxy-server` implements it over
+/// `oxy-notifications`.
+pub trait ManifestChecks: Send + Sync {
+    /// The first notify kind `function_spec` declares in the reserved
+    /// namespace, if any.
+    fn reserved_notify_kind(&self, function_spec: &serde_json::Value) -> Option<ReservedKind>;
+
+    /// The `notifications` block: the first problem as a refusal, otherwise
+    /// its warnings.
+    fn notification_catalogue(
+        &self,
+        manifest: Option<&serde_json::Value>,
+    ) -> Result<Vec<String>, crate::bundle_validation::BundleValidation>;
+
+    /// The `widgets` block: the first problem as a refusal.
+    fn widgets(
+        &self,
+        manifest: Option<&serde_json::Value>,
+    ) -> Result<(), crate::bundle_validation::BundleValidation>;
+}
+
+/// The serve path's in-memory bundle cache, which a publish warms with the
+/// files the first visit needs (custom-apps split C10b-prep). A port because
+/// the cache is the serve group's; `oxy-server` implements it over that.
+pub trait BundleSeed: Send + Sync {
+    /// Seed one object of `build_id` of `app_id` at `rel_path`.
+    fn seed(&self, app_id: Uuid, build_id: &str, rel_path: &str, bytes: bytes::Bytes);
+}
+
 /// What a publish, a promote and a rollback run their steps through. Cheap to
 /// clone: every port is shared.
 #[derive(Clone)]
@@ -247,4 +288,6 @@ pub struct Publisher {
     pub events: Arc<dyn EventReconcile>,
     pub env_cache: Arc<dyn EnvCache>,
     pub workspace_config: Arc<dyn CompiledWorkspaceConfig>,
+    pub manifest_checks: Arc<dyn ManifestChecks>,
+    pub bundle_seed: Arc<dyn BundleSeed>,
 }

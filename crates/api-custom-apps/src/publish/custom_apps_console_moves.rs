@@ -30,11 +30,11 @@ use sea_orm::TransactionTrait;
 use uuid::Uuid;
 
 use crate::custom_apps_agent_built as agent_built;
-use crate::custom_apps_environments::{self, EnvAction};
 use crate::custom_apps_promote::audit::published_entry;
 use crate::custom_apps_promote::{
     self as promote, BuildRef, MoveAudit, MoveChecks, MoveRow, ProductionMove, PromoteError,
 };
+use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
 
 /// A refused production move, as the console's promote paths have always
 /// answered what they share with it — a failed validation a bare `422`, a
@@ -186,7 +186,7 @@ async fn stamp_published(
         AppOpError::internal()
     })?;
     // The serve path caches the `apps` row itself (`published_at`).
-    crate::custom_apps_cache::invalidate_app_resolution_cache();
+    oxy_custom_apps::cache::invalidate_app_resolution_cache();
     Ok(updated)
 }
 

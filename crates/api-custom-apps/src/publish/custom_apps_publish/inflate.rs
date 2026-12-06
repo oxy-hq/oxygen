@@ -5,7 +5,7 @@
 
 use axum::body::Bytes;
 use oxy_custom_apps::manifest::{OltpChangesConfig, oltp_changes_from_manifest};
-use oxy_custom_apps::publisher::Publisher as PublishSteps;
+use oxy_custom_apps::publisher::{ManifestChecks, Publisher as PublishSteps};
 use sea_orm::DatabaseConnection;
 
 use super::admit::Admitted;
@@ -64,7 +64,7 @@ pub(super) async fn inflate(
     // checked before the row or a single byte is written.
     let fn_specs = function_specs(manifest_json.as_ref());
     let catalogue_warnings = check_manifest(
-        db,
+        (db, &*steps.manifest_checks),
         (input, admitted),
         manifest_json.as_ref(),
         (&files, &fn_specs),
@@ -108,21 +108,21 @@ pub(super) async fn inflate(
 /// Every check of the manifest against the bundle and the org, before the row or a single
 /// byte is written; the notification catalogue's warnings when it passes.
 async fn check_manifest(
-    db: &DatabaseConnection,
+    (db, checks): (&DatabaseConnection, &dyn ManifestChecks),
     (input, admitted): (&PublishInput, &Admitted),
     manifest: Option<&serde_json::Value>,
     (files, fn_specs): (&Files, &[(String, serde_json::Value)]),
 ) -> Result<Vec<String>, PublishError> {
-    check_declared_functions(files, fn_specs)?;
-    let catalogue_warnings = check_notification_catalogue(manifest)?;
-    check_widgets(manifest)?;
+    check_declared_functions(checks, files, fn_specs)?;
+    let catalogue_warnings = check_notification_catalogue(checks, manifest)?;
+    check_widgets(checks, manifest)?;
     check_decisions(db, input, admitted, manifest).await?;
     check_events(manifest)?;
     super::calls::check(manifest, fn_specs)?;
     check_table_watches(manifest)?;
     // A `shared` env key falls back to production's value outside production,
     // so it may not be one an environment must hold its own of.
-    crate::custom_apps_secrets::shared_env::check_publish(
+    super::shared_env_gate::check_publish(
         db,
         admitted.existing_app.as_ref(),
         manifest,

@@ -21,7 +21,7 @@ use super::error::{
 };
 
 use super::checks_gate::Checks;
-use crate::custom_apps_build_state::{PromoteRefusal, Validation};
+use oxy_custom_apps::build_state::{PromoteRefusal, Validation};
 
 /// Which verb is planned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

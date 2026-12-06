@@ -131,6 +131,20 @@ pub trait AppLifecycle: Send + Sync {
 
     /// The `app.unpublished` row of an *Unpublish*, as the move itself writes it.
     fn unpublished_entry(&self, actor: &RequestActor, app: &apps::Model) -> AuditEntry;
+
+    /// `entry`, stamped as the app publish token (`oxypublish_`) `token`
+    /// wrote it, with `detail` as the rest of its metadata. `token` is the
+    /// token's id and, for an OIDC-minted one, the workflow identity it
+    /// carries. The console's "run now" row asks it; the stamp is the saga's,
+    /// defined once beside the publish row it also stamps (custom-apps split
+    /// C10b-prep).
+    async fn by_publish_token(
+        &self,
+        db: &DatabaseConnection,
+        entry: AuditEntry,
+        token: (Uuid, Option<&str>),
+        detail: Value,
+    ) -> AuditEntry;
 }
 
 /// What one of the staff console's production moves asks of the promote

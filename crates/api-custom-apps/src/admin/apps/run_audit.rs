@@ -13,26 +13,29 @@
 //!   run already wrote (`agent_scope::audit_run_queued`), unchanged and shared;
 //! * an app publish token (`oxypublish_`), which may run an app's declared
 //!   checks in production, carries a marker instead of a credential and is
-//!   stamped by `by_publish_token`.
+//!   stamped by `by_publish_token`, the saga's, through the console port
+//!   (`AppLifecycle::by_publish_token`, custom-apps split C10b-prep).
 
 use entity::apps;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
 use super::agent_scope;
-use crate::custom_apps_publish_audit::by_publish_token;
 
 pub(crate) const RUN_QUEUED: &str = "app.function.run_queued";
 
 /// Who queued the run: the request's actor, and the publish-token marker when
-/// an `oxypublish_` token authenticated it.
+/// an `oxypublish_` token authenticated it; and the console port, through
+/// which the saga stamps that token's row.
 #[derive(Clone, Copy)]
 pub(super) struct Asked<'a> {
     pub actor: &'a RequestActor,
     pub marker: Option<&'a AppPublishTokenAuth>,
+    pub lifecycle: &'a dyn AppLifecycle,
 }
 
 /// One audit row for a run queued in `environment` of `app`. Best effort: the
@@ -58,7 +61,12 @@ pub(super) async fn run_queued(
         )
         .environment(environment.name());
     let detail = serde_json::json!({ "run_id": run_id, "function": function });
-    audit::record_best_effort(db, by_publish_token(db, entry, marker, detail).await).await;
+    let token = (marker.token_id, marker.machine_identity.as_deref());
+    let stamped = asked
+        .lifecycle
+        .by_publish_token(db, entry, token, detail)
+        .await;
+    audit::record_best_effort(db, stamped).await;
 }
 
 /// [`run_queued`] for the trigger that names no environment: production, by

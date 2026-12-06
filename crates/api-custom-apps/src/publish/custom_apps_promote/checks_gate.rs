@@ -42,11 +42,11 @@ use super::checks_override::{AcceptedOverride, ChecksAsk};
 use super::error::{Blocker, CHANGES_NOT_SEEN, CHECKS_NOT_PASSED, CHECKS_RUNNING, PromoteError};
 use super::production::ProductionMove;
 use crate::custom_apps_build_history as history;
-use crate::custom_apps_environments::EnvAction;
 use oxy_custom_apps::build_checks::dto::{self, SUMMARY_KIND};
 use oxy_custom_apps::build_checks::kind::{CheckKind, CheckStatus};
 use oxy_custom_apps::build_checks::settings::{self, Settings};
 use oxy_custom_apps::build_checks::store;
+use oxy_custom_apps::environments::EnvAction;
 
 /// One row of the attempt, as the plan lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

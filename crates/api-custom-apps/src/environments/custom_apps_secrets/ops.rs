@@ -60,6 +60,9 @@ pub(super) async fn set(
     copied_from: Option<&AppEnvironment>,
     actor: &RequestActor,
 ) -> Result<StatusCode, Failure> {
+    // bca: suppress(nargs) -- moved unchanged from `publish/` (custom-apps split
+    // C10b-prep); its baseline entry (nargs 6) is keyed on the old path, and
+    // re-keying it would re-judge the whole tree
     let key = bare_key(&body.key)?;
     // A sandbox agent token stores no value shaped like an Oxy credential,
     // and writes under the sandbox's row lock, held until this returns: the

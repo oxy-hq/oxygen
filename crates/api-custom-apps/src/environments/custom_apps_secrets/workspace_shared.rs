@@ -134,30 +134,13 @@ pub(super) fn apply_shared(
     changed
 }
 
-/// The names production reads from workspace secrets shared with `app`, for a
-/// check that only needs "is it provided". Empty, logged, when the grants
-/// cannot be read — the check then under-reports a shared key as unset.
-pub(super) async fn shared_keys(
-    db: &DatabaseConnection,
-    app: &apps::Model,
-    rows: &[SecretInfo],
-) -> BTreeSet<String> {
-    match secret_grants::shared_with_app(db, app.id).await {
-        Ok(ids) => shared_names(&ids, rows).into_keys().collect(),
-        Err(e) => {
-            tracing::warn!(app_id = %app.id, "shared workspace secrets could not be read: {e}");
-            BTreeSet::new()
-        }
-    }
-}
-
 /// Name → id of the secrets in `rows` (the workspace's, active) that `ids`
 /// shares and that may be shared at all. Pure.
 fn shared_names(ids: &BTreeSet<Uuid>, rows: &[SecretInfo]) -> BTreeMap<String, Uuid> {
-    rows.iter()
-        .filter(|s| ids.contains(&s.id) && secret_grants::is_shareable(&s.name))
-        .map(|s| (s.name.clone(), s.id))
-        .collect()
+    oxy_custom_apps::secret_required::shared_names(
+        ids,
+        rows.iter().map(|s| (s.name.as_str(), s.id)),
+    )
 }
 
 // ── Handlers ─────────────────────────────────────────────────────────────────

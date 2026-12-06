@@ -58,6 +58,8 @@ pub mod secret_audit;
 /// The secrets a build's `oxy-app.json` declares (domain CA3).
 pub mod secret_declared;
 pub mod secret_grants;
+/// Which `required` keys a build leaves unset in production (custom-apps split C10b-prep).
+pub mod secret_required;
 /// The manifest's `"shared": true` env keys and their conflict rule (domain CA3).
 pub mod shared_env;
 pub mod source;

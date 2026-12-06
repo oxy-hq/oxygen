@@ -11,7 +11,7 @@
 
 use std::fmt;
 
-use crate::custom_apps_publish_authz::PublishDenied;
+use oxy_custom_apps::publish_authz::PublishDenied;
 
 /// What stopped a publish, as far as access goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

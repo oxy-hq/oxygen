@@ -1,7 +1,7 @@
 //! A promoting publish meets production's blockers, the same table `oxyc
 //! promote` meets (`custom_apps_promote::blockers`), computed by the same
 //! functions from the same facts: the required keys production has no value
-//! for (`custom_apps_secrets::required`), the registered schedules the build
+//! for (`custom_apps_promote::required_secrets`), the registered schedules the build
 //! retires (`custom_apps_promote::schedules`), its validation, and the app's
 //! four-eyes rule (`custom_apps_promote::second_person`).
 //!
@@ -38,12 +38,12 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
 use super::{PublishError, PublishInput};
-use crate::custom_apps_build_state::BuildState;
 use crate::custom_apps_promote::blockers::{self, Act, ProductionFacts};
 use crate::custom_apps_promote::checks_gate::{self, Checks};
+use crate::custom_apps_promote::required_secrets as required;
 use crate::custom_apps_promote::schedules;
 use crate::custom_apps_promote::{Blocker, PromoteError};
-use crate::custom_apps_secrets::required;
+use oxy_custom_apps::build_state::BuildState;
 
 /// Refuse a promoting publish production would refuse as a promote. A draft
 /// passes untouched.

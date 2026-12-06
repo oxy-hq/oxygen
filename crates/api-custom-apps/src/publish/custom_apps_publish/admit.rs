@@ -4,7 +4,9 @@
 //! budget, a new app past the org's cap. Nothing is written.
 
 use entity::{apps, organizations};
+use oxy_compile::servability::{PinRefusal, check_revision};
 use sea_orm::DatabaseConnection;
+use sea_orm::EntityTrait;
 use uuid::Uuid;
 
 use super::{
@@ -68,14 +70,9 @@ pub(super) async fn admit(
     // workspace this publish targets (which `ensure_same_workspace` below
     // holds to the app's own). Checked before the bundle is inflated.
     if let Some(revision_id) = input.semantic_revision_id {
-        crate::custom_apps_staging_pin::validate_pin_for_publish(
-            db,
-            input.project_id,
-            revision_id,
-            input.promote,
-        )
-        .await
-        .map_err(PublishError::SemanticPin)?;
+        validate_pin_for_publish(db, input.project_id, revision_id, input.promote)
+            .await
+            .map_err(PublishError::SemanticPin)?;
     }
     refuse_malformed(input)?;
     let existing_app = find_app(db, org.id, &input.app_slug).await?;
@@ -134,4 +131,25 @@ fn refuse_malformed(input: &PublishInput) -> Result<(), PublishError> {
         return Err(PublishError::InvalidSlug(input.app_slug.clone()));
     }
     Ok(())
+}
+
+/// Check a publish's requested pin: never with promote, and the revision must
+/// be a `ready` `staging`/`main` revision of the app's own workspace. Moved
+/// from the crate root's `custom_apps_staging_pin` (custom-apps split
+/// C10b-prep): the publish is its one caller.
+pub async fn validate_pin_for_publish(
+    db: &DatabaseConnection,
+    project_id: Uuid,
+    revision_id: Uuid,
+    promote: bool,
+) -> Result<(), PinRefusal> {
+    if promote {
+        return Err(PinRefusal::WithPromote);
+    }
+    let rev = entity::revisions::Entity::find_by_id(revision_id)
+        .one(db)
+        .await
+        .map_err(|e| PinRefusal::Db(e.to_string()))?
+        .ok_or(PinRefusal::NotFound(revision_id))?;
+    check_revision(&rev, project_id)
 }

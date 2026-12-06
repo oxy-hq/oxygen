@@ -57,9 +57,9 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use crate::custom_apps_env_resolve::may_open_environment;
-use crate::custom_apps_environments::{self, EnvAction};
 use crate::custom_apps_publish::{PublishError, PublishInput};
+use oxy_custom_apps::env_resolve::may_open_environment;
+use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
 
 /// Why a sandbox agent token's draft was refused, where the refusal is this
 /// path's own. Each is answered in the token's one body, with its code.
@@ -260,7 +260,7 @@ pub async fn move_draft_pointer(
     .await
     .map_err(db_err)?;
     txn.commit().await.map_err(db_err)?;
-    crate::custom_apps_cache::invalidate_app_resolution_cache_for_app(app_id);
+    oxy_custom_apps::cache::invalidate_app_resolution_cache_for_app(app_id);
     Ok(())
 }
 

@@ -4,9 +4,9 @@
 use oxy_authn::token::StoredKind;
 
 use super::*;
-use crate::custom_apps_agent_fixture as fixture;
 use crate::custom_apps_promote::blockers::same_person_rollback;
 use crate::custom_apps_promote::error::SAME_PERSON_PROMOTE;
+use oxy_surface_core::agent_fixture as fixture;
 
 const ALICE: Uuid = Uuid::from_u128(0xA11CE);
 const BOB: Uuid = Uuid::from_u128(0xB0B);

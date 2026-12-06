@@ -47,6 +47,15 @@ mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;
 pub use custom_apps_console_ports::custom_apps_seed_moves;
+/// The publish saga's entry points, as the integration tests and the shared
+/// harness fixtures of the custom-apps surfaces reach them (custom-apps split
+/// C10b-prep). The door the build-checks cut set: a sibling's tests take
+/// `oxy-server` as a dev-dependency, never the publish piece itself, so the
+/// cut that moves the saga into its own crate changes this module and not
+/// them. A T4 re-export, which the re-export rule allows.
+pub mod custom_apps_publish_door {
+    pub use oxy_api_custom_apps::{custom_apps_promote, custom_apps_publish};
+}
 mod threads_seams;
 pub use custom_apps_seams::{
     custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_function_invoker,

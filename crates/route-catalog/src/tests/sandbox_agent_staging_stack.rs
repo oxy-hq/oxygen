@@ -169,7 +169,7 @@ fn the_sandbox_only_rows_are_held_by_their_handler() {
         Action::AppNonProduction,
         &app_in(EnvFacet::Staging)
     ));
-    let secrets = custom_apps_source::source("publish/custom_apps_secrets/agent.rs");
+    let secrets = custom_apps_source::source("environments/custom_apps_secrets/agent.rs");
     assert!(
         secrets.contains("if is_sandbox(environment) && may_open_environment("),
         "S1–S3: `secrets::agent::authorize` no longer asks for a sandbox before it asks the \

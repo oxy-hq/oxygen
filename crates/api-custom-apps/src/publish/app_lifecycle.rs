@@ -162,4 +162,14 @@ impl AppLifecycle for Lifecycle {
     fn unpublished_entry(&self, actor: &RequestActor, app: &apps::Model) -> AuditEntry {
         unpublished_entry(actor, app)
     }
+
+    async fn by_publish_token(
+        &self,
+        db: &DatabaseConnection,
+        entry: AuditEntry,
+        token: (Uuid, Option<&str>),
+        detail: serde_json::Value,
+    ) -> AuditEntry {
+        crate::custom_apps_publish_audit::by_publish_token(db, entry, token, detail).await
+    }
 }

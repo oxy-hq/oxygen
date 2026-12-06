@@ -20,12 +20,14 @@ use std::sync::Arc;
 use crate::publishing::publish;
 use chrono::Utc;
 use futures::FutureExt as _;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, PublishResult};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_oltp::entity::tenants as oltp_tenants;
 use oxy_oltp::migrator::{owner_dsn, tenant_for_org};
 use oxy_oltp::resolver::{WriterConnection, resolve_writer_connection_for_org};
 use oxy_oltp::schema::{analyst_role_for, app_writer_name, reconcile_migration_grants_sql};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    OrgRef, PublishError, PublishInput, PublishResult,
+};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait};
 use serde_json::{Value, json};
 use tokio_postgres::Client;

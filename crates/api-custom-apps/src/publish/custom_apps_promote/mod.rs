@@ -47,6 +47,7 @@ pub mod levers;
 pub mod plan;
 pub mod production;
 pub mod production_diff;
+pub(crate) mod required_secrets;
 pub mod resolve;
 pub mod schedules;
 pub mod second_person;

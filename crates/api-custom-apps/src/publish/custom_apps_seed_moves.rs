@@ -66,7 +66,7 @@ pub async fn point_live(
             (conn, publisher),
             &app,
             &build,
-            crate::custom_apps_environments::EnvAction::Promote,
+            oxy_custom_apps::environments::EnvAction::Promote,
             false,
         )
         .await
@@ -85,12 +85,12 @@ pub async fn point_live(
         .update(&txn)
         .await
         .map_err(|e| db_err("stamp the app", &e))?;
-    crate::custom_apps_environments::record_move(
+    oxy_custom_apps::environments::record_move(
         &txn,
         app_id,
         &oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
         Some(build_pk),
-        crate::custom_apps_environments::EnvAction::Publish,
+        oxy_custom_apps::environments::EnvAction::Publish,
         None,
     )
     .await
@@ -109,7 +109,7 @@ fn seed_promote(app_id: Uuid, build_pk: Uuid) -> ProductionMove {
     ProductionMove {
         app_id,
         build: build_pk.into(),
-        action: crate::custom_apps_environments::EnvAction::Promote,
+        action: oxy_custom_apps::environments::EnvAction::Promote,
         actor: None,
         actor_via: None,
         expect_current: None,

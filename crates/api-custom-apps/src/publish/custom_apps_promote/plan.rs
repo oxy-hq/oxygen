@@ -32,14 +32,14 @@ use super::checks_override;
 use super::error::{Blocker, EVENT_LISTENERS_BROKEN, PromoteError};
 use super::functions_diff::{self, FunctionChanges};
 use super::production::{MigrationsApplied, load_build};
+use super::required_secrets as required;
 use super::resolve::Resolved;
 use super::schedules::{self, ScheduleChanges};
 use super::second_person::Identity;
 use crate::custom_apps_build_history as history;
-use crate::custom_apps_build_state::BuildState;
-use crate::custom_apps_secrets::required;
 use oxy_custom_apps::app_migrations::declared::{StoredMigrations, files_not_in};
 use oxy_custom_apps::app_migrations::ledger::pending_in_production;
+use oxy_custom_apps::build_state::BuildState;
 use oxy_custom_apps::declared_migrations::declared_in_build;
 use oxy_custom_apps::publisher::{EventGate, GateScope};
 

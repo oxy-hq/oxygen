@@ -43,8 +43,7 @@ use super::schedules;
 use super::second_person::{self, Identity};
 use super::staging::{self, StagingMove};
 use super::unattended_audit::{self, Unattended};
-use crate::custom_apps_auth;
-use crate::custom_apps_environments::EnvAction;
+use oxy_custom_apps::environments::EnvAction;
 
 /// Who moves an environment.
 enum Mover<'a> {
@@ -318,7 +317,7 @@ async fn move_pointer(
     };
     let moved = production::move_production(db, opts.publisher, &mv).await?;
     // `published_at` is part of who may open the app.
-    custom_apps_auth::invalidate_access_cache();
+    oxy_custom_apps::auth::invalidate_access_cache();
     plan.migrations_applied = Some(moved.applied);
     // What the move found: a promote's overridden refusals, a rollback's
     // warnings. Both are recorded (`execute`).

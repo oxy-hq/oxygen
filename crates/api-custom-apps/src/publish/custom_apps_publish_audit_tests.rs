@@ -54,7 +54,7 @@ fn a_publish_tokens_row_says_a_key_acted_and_names_the_token() {
     // Without the stamp the row would read as the minter in a browser.
     assert_eq!(entry(user.clone()).actor_type, ActorType::User);
 
-    let stamped = stamped(entry(user.clone()), &marker, Some(&token), detail);
+    let stamped = stamped(entry(user.clone()), parts(&marker), Some(&token), detail);
     assert_eq!(stamped.actor_type, ActorType::ApiKey);
     assert_eq!(stamped.actor_user_id, Some(user.id), "the minter answers");
     let written = stamped.effective_metadata();
@@ -72,7 +72,12 @@ fn a_machine_publish_records_the_workflow_and_never_the_nil_user_id() {
     let machine = AuthenticatedUser::machine_publisher();
     assert!(machine.id.is_nil());
 
-    let stamped = stamped(entry(machine), &marker, None, json!({ "build_id": "b-2" }));
+    let stamped = stamped(
+        entry(machine),
+        parts(&marker),
+        None,
+        json!({ "build_id": "b-2" }),
+    );
     assert_eq!(stamped.actor_user_id, None);
     assert_eq!(stamped.actor_type, ActorType::ApiKey);
     let written = stamped.effective_metadata();
@@ -83,7 +88,7 @@ fn a_machine_publish_records_the_workflow_and_never_the_nil_user_id() {
 #[test]
 fn a_token_whose_row_cannot_be_read_is_still_named_by_id() {
     let marker = marker(None);
-    let stamped = stamped(entry(minter()), &marker, None, Value::Null);
+    let stamped = stamped(entry(minter()), parts(&marker), None, Value::Null);
     let written = stamped.effective_metadata();
     assert_eq!(written["token_id"], json!(marker.token_id));
     assert_eq!(written["token_kind"], "app_publish_token");
@@ -95,7 +100,7 @@ fn a_token_whose_row_cannot_be_read_is_still_named_by_id() {
 fn the_callers_detail_cannot_overwrite_the_stamp() {
     let marker = marker(None);
     let forged = json!({ "token_id": Uuid::new_v4(), "token_kind": "personal" });
-    let stamped = stamped(entry(minter()), &marker, None, forged);
+    let stamped = stamped(entry(minter()), parts(&marker), None, forged);
     let written = stamped.effective_metadata();
     assert_eq!(written["token_id"], json!(marker.token_id));
     assert_eq!(written["token_kind"], "app_publish_token");

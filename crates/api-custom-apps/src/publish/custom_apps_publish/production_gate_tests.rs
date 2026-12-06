@@ -2,10 +2,10 @@
 //! four-eyes rule on, always the second-person one.
 
 use super::*;
-use crate::custom_apps_agent_fixture as fixture;
 use crate::custom_apps_promote::error::{
     REQUIRED_SECRETS_UNSET, SAME_PERSON_PROMOTE, SCHEDULE_REMOVAL_UNCONFIRMED,
 };
+use oxy_surface_core::agent_fixture as fixture;
 
 fn app(rule: bool) -> apps::Model {
     let mut row = fixture::app(Uuid::from_u128(9), Uuid::from_u128(7), Uuid::nil());

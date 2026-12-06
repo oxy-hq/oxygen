@@ -79,6 +79,10 @@ oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
 # The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).
 oxy-custom-apps-runtime = { workspace = true }
+# The notifications domain's manifest rules, behind the publish saga's
+# `ManifestChecks` port (`custom_apps_publisher_adapters`, custom-apps split C10b-prep);
+# also the tests' (`console_test_notification`, `token_auth::service_accounts`).
+oxy-notifications = { workspace = true }
 oxy-airlayer-compat = { workspace = true }  # `MetricTreeRunner`, which the decision port answers with; `request_caches`, the semantic caches local_context leaves (domain S3)
 oxy-decision-wire = { workspace = true }   # `Listing`, which the decision port answers with
 oxy-authz = { workspace = true }     # the caller the decision port takes
@@ -246,8 +250,6 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 chrono = { workspace = true }
 
 [dev-dependencies]
-# `console_test_notification`, `token_auth::service_accounts`: the notifications domain (domain S2).
-oxy-notifications = { workspace = true }
 # `sentry::test::with_captured_events`, so the event filter below is pinned
 # against what sentry-tracing actually does rather than against a reading of it.
 sentry = { workspace = true, features = ["test"] }

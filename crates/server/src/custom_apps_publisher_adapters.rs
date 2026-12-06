@@ -1,6 +1,7 @@
-//! The adapters of the publish saga's seven ports (`oxy_custom_apps::publisher`,
-//! domain CA3, and the three custom-apps split B7 added: `PromoteMigrations`,
-//! `QueuedMigrations`, `EventGate`): each forwards to the step
+//! The adapters of the publish saga's ports (`oxy_custom_apps::publisher`,
+//! domain CA3; the three custom-apps split B7 added: `PromoteMigrations`,
+//! `QueuedMigrations`, `EventGate`; and the two C10b-prep added:
+//! `ManifestChecks`, `BundleSeed`): each forwards to the step
 //! `oxy-api-custom-apps` has always run, so a `Publisher` built from them
 //! publishes exactly as the free functions did. They sit at the composition
 //! root, beside the seam that builds the `Publisher` from them
@@ -20,11 +21,13 @@ use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::queue_staging_
 use oxy_api_custom_apps::custom_apps_sandboxes::publish::{SandboxBuild, queue_migrations};
 use oxy_custom_apps::app_migrations::oltp_install::{InstallError, InstallSummary};
 use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
+use oxy_custom_apps::bundle_validation::BundleValidation;
 use oxy_custom_apps::env_resolve::resolve_function_environment;
 use oxy_custom_apps::manifest::OltpChangesConfig;
 use oxy_custom_apps::publisher::{
-    EnvCache, EventGate, EventReconcile, GateReport, GateScope, OltpInstalls, PromoteMigrations,
-    PromotedBuild, QueuedMigrations, ScheduleReconcile,
+    BundleSeed, EnvCache, EventGate, EventReconcile, GateReport, GateScope, ManifestChecks,
+    OltpInstalls, PromoteMigrations, PromotedBuild, QueuedMigrations, ReservedKind,
+    ScheduleReconcile,
 };
 use oxy_custom_apps::staging_build::StagingBuild;
 use oxy_custom_apps_data::event_store::subscriptions;
@@ -279,5 +282,45 @@ impl EventGate for ListenerEventGate {
         };
         let gate::GateReport { refusals, warnings } = gate::check(db, app, target, scope).await?;
         Ok(GateReport { refusals, warnings })
+    }
+}
+
+/// The notifications domain's manifest rules (`oxy-notifications`: a
+/// function's reserved `notify` kinds, the `notifications` catalogue, the
+/// `widgets` block), as the publish pipeline ran them before custom-apps split
+/// C10b-prep: each problem becomes the same `BundleValidation` refusal.
+pub struct NotificationManifestChecks;
+
+impl ManifestChecks for NotificationManifestChecks {
+    fn reserved_notify_kind(&self, function_spec: &serde_json::Value) -> Option<ReservedKind> {
+        use oxy_notifications::input::{RESERVED_KIND_PREFIX, reserved_kinds_declared};
+        let kind = reserved_kinds_declared(function_spec).into_iter().next()?;
+        Some(ReservedKind {
+            kind,
+            prefix: RESERVED_KIND_PREFIX,
+        })
+    }
+
+    fn notification_catalogue(
+        &self,
+        manifest: Option<&serde_json::Value>,
+    ) -> Result<Vec<String>, BundleValidation> {
+        oxy_notifications::catalog::validate::check(manifest)
+            .map_err(|p| BundleValidation::new(p.check, p.message, p.remediation))
+    }
+
+    fn widgets(&self, manifest: Option<&serde_json::Value>) -> Result<(), BundleValidation> {
+        oxy_notifications::widgets::validate::check(manifest)
+            .map_err(|p| BundleValidation::new(p.check, p.message, p.remediation))
+    }
+}
+
+/// The serve path's bundle LRU (`custom_apps_bundle_cache::seed`), which a
+/// publish warms for the first visit (custom-apps split C10b-prep).
+pub struct ServeBundleSeed;
+
+impl BundleSeed for ServeBundleSeed {
+    fn seed(&self, app_id: Uuid, build_id: &str, rel_path: &str, bytes: axum::body::Bytes) {
+        oxy_api_custom_apps::custom_apps_bundle_cache::seed(app_id, build_id, rel_path, bytes);
     }
 }

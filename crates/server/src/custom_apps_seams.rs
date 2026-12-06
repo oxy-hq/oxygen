@@ -350,6 +350,8 @@ pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
         workspace_config: Arc::new(CompiledWorkspaceConfigAdapter(
             oxy_compile_runtime::compiled_revisions(),
         )),
+        manifest_checks: Arc::new(adapters::NotificationManifestChecks),
+        bundle_seed: Arc::new(adapters::ServeBundleSeed),
     }
 }
 

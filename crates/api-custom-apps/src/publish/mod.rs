@@ -1,5 +1,4 @@
-//! Publish, promote and rollback, their audit and refusals, build history,
-//! and an app's secrets.
+//! Publish, promote and rollback, their audit and refusals, and build history.
 //!
 //! A group of `oxy-api-custom-apps` modules, kept together because they are cut
 //! out as one crate later (domain phase CA3). Each module is re-exported at the
@@ -30,7 +29,6 @@ pub mod custom_apps_publish_form;
 pub mod custom_apps_publish_oidc;
 pub mod custom_apps_publish_refusal;
 pub mod custom_apps_sandbox_publish;
-pub mod custom_apps_secrets;
 /// The dev seed's moves through the saga: the example app made live, and the
 /// demo fixture's releases published and promoted (moved from the admin
 /// group's seed, custom-apps split C10a).

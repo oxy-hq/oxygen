@@ -40,12 +40,12 @@ use super::orphan::OrphanGuard;
 use super::production_gate;
 use super::{
     PROMOTING_PUBLISH_DEPRECATED, PublishError, PublishInput, PublishOptions, PublishResult,
-    PublishTarget, app_row_for, asset_manifest, build_id_taken, cache, drop_resolution_cache,
-    gc_builds, move_pointers, queue_migrations_for, reconcile_moved_environment, record_build,
+    PublishTarget, app_row_for, asset_manifest, build_id_taken, drop_resolution_cache, gc_builds,
+    move_pointers, queue_migrations_for, reconcile_moved_environment, record_build,
     record_functions, sandbox_agent_publish, store,
 };
 use oxy_custom_apps::publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
-use oxy_custom_apps::publisher::{PromotedBuild, Publisher as PublishSteps};
+use oxy_custom_apps::publisher::{BundleSeed, PromotedBuild, Publisher as PublishSteps};
 use oxy_custom_apps::staging_build::StagingBuild;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 
@@ -273,7 +273,7 @@ async fn event_gate(
         (ctx.db, ctx.steps),
         &app,
         &build,
-        crate::custom_apps_environments::EnvAction::Promote,
+        oxy_custom_apps::environments::EnvAction::Promote,
         ctx.options.break_listeners,
     )
     .await
@@ -505,7 +505,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
     );
     gc_builds(ctx.db, app_id, &[build_pk]).await;
     drop_resolution_cache(ctx.target);
-    warm_cache(app_id, input, inflated);
+    warm_cache(&*ctx.steps.bundle_seed, app_id, input, inflated);
     let built = StagingBuild {
         app_id,
         app_slug: &input.app_slug,
@@ -578,13 +578,14 @@ async fn production_check(db: &DatabaseConnection, app_id: Uuid, build_pk: Uuid)
 /// Everything on the critical path of the first visit — the shell, the asset
 /// manifest the serve path reads to build preload hints, the entry chunks —
 /// so the reload `oxyc publish` invites is not one cold object-store read per
-/// entry.
-fn warm_cache(app_id: Uuid, input: &PublishInput, inflated: &Inflated) {
+/// entry. The cache is the serve path's, reached through the `BundleSeed`
+/// port.
+fn warm_cache(cache: &dyn BundleSeed, app_id: Uuid, input: &PublishInput, inflated: &Inflated) {
     if let Some(bytes) = &inflated.index_bytes {
-        cache::seed(app_id, &input.build_id, "index.html", bytes.clone());
+        cache.seed(app_id, &input.build_id, "index.html", bytes.clone());
     }
     if let Ok(bytes) = serde_json::to_vec(&inflated.asset_manifest) {
-        cache::seed(
+        cache.seed(
             app_id,
             &input.build_id,
             asset_manifest::ASSET_MANIFEST_PATH,
@@ -592,7 +593,7 @@ fn warm_cache(app_id: Uuid, input: &PublishInput, inflated: &Inflated) {
         );
     }
     for (path, bytes) in &inflated.seed_entries {
-        cache::seed(app_id, &input.build_id, path, bytes.clone());
+        cache.seed(app_id, &input.build_id, path, bytes.clone());
     }
 }
 

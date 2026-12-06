@@ -73,7 +73,13 @@ async fn run_with_token(
     function: &str,
 ) -> StatusCode {
     let outcome = handlers::run_function_job(
-        axum::extract::State(crate::custom_apps_state().function_runs),
+        {
+            let state = crate::custom_apps_state();
+            (
+                axum::extract::State(state.function_runs),
+                axum::extract::State(state.lifecycle),
+            )
+        },
         oxy_surface_core::audit::RequestActor::session(staff(t).0),
         Some(Extension(marker.clone())),
         (

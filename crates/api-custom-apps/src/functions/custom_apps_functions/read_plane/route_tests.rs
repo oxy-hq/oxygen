@@ -18,6 +18,7 @@ fn recorded(status: &'static str, http_status: u16, body: &str) -> Recorded {
         duration_ms: 1,
         logs: Vec::new(),
         memory_limit: false,
+        read_set: None,
     }
 }
 

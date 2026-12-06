@@ -2,7 +2,7 @@
  * `env.<KEY>.shared` in `oxy-app.json`: outside production, `ctx.env` falls
  * back to production's value for a shared key while the environment holds none
  * of its own. So a shared key must be one nothing writes — the server refuses
- * the publish otherwise (`custom_apps_secrets::shared_env::check_shared_env`),
+ * the publish otherwise (`oxy_custom_apps::shared_env::check_shared_env`),
  * and this answers first, in `oxyc validate`:
  *
  * - a key a function sets with `ctx.secrets.set("<KEY>", …)` is rotated state
@@ -37,7 +37,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
  * (`source` masked), however the chain is spelled: `secrets.set(`,
  * `secrets?.set(`, `["secrets"].set(`, and a destructured alias
  * (`const { secrets: s } = ctx; s.set(`). The server's publish gate reads the
- * same forms (`custom_apps_secrets::shared_env::scan`).
+ * same forms (`oxy_custom_apps::shared_env::scan`).
  */
 function secretsSetCalls(source: string, code: string): number[] {
   const calls = [...code.matchAll(SECRETS_SET)].map((m) => (m.index ?? 0) + m[0].length);

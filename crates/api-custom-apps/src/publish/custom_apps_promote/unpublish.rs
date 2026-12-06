@@ -20,8 +20,8 @@ use uuid::Uuid;
 use super::audit::unpublished_entry;
 use super::error::PromoteError;
 use super::production::lock_app;
-use crate::custom_apps_cache;
-use crate::custom_apps_environments::{self, EnvAction};
+use oxy_custom_apps::cache as custom_apps_cache;
+use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
 
 /// Null `published_at` and production's pointer, and record the `unpublish`
 /// event for `actor`. Drops the serve path's resolution cache once committed;

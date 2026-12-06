@@ -82,7 +82,7 @@ async fn gc_protected(
     }
     // Environment rows name the builds — production's, staging's and every
     // sandbox's. Same fail-safe as above: unknown means skip GC.
-    match crate::custom_apps_environments::protected_build_ids(db, app_id).await {
+    match oxy_custom_apps::environments::protected_build_ids(db, app_id).await {
         Ok(ids) => protect.extend(ids),
         Err(e) => {
             tracing::warn!(

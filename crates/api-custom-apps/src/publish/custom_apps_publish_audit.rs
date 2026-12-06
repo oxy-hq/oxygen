@@ -32,6 +32,7 @@ use oxy_surface_core::audit::{self, ActorType, AuditEntry, RequestActor, TOKEN_I
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Map, Value, json};
+use uuid::Uuid;
 
 use crate::custom_apps_agent_publish as agent_publish;
 use crate::custom_apps_publish::PublishResult;
@@ -40,6 +41,11 @@ pub(crate) const PUBLISHED: &str = "app.environment.published";
 /// `metadata.token_kind` of a row an `oxypublish_` token wrote. Not one of
 /// `api_tokens.kind`'s values: the id beside it is an `app_publish_tokens` id.
 pub(crate) const PUBLISH_TOKEN_KIND: &str = "app_publish_token";
+
+/// `marker`'s two fields the stamp reads.
+fn parts(marker: &AppPublishTokenAuth) -> TokenParts<'_> {
+    (marker.token_id, marker.machine_identity.as_deref())
+}
 
 /// One audit row for a publish that succeeded, whoever made it. Best effort,
 /// as every row written after the action it records: the publish stands.
@@ -73,7 +79,7 @@ pub(crate) async fn published(
         )
         .environment(environment.name());
     let detail = json!({ "build_id": result.build_id });
-    audit::record_best_effort(db, by_publish_token(db, entry, marker, detail).await).await;
+    audit::record_best_effort(db, by_publish_token(db, entry, parts(marker), detail).await).await;
 }
 
 /// The row of a promoting publish that went ahead over production listeners
@@ -103,29 +109,38 @@ pub(crate) async fn listeners_broken(
     }
 }
 
-/// `entry`, as the `oxypublish_` token behind `marker` wrote it, with `detail`
-/// as the rest of its metadata. One primary-key read for the token's name and
-/// display prefix; a row that cannot be read still names the token by id.
+/// `entry`, as the `oxypublish_` token `token_id` wrote it, with `detail` as
+/// the rest of its metadata; `machine_identity` is the workflow identity an
+/// OIDC-minted token carries (`AppPublishTokenAuth`'s two fields the row
+/// reads). One primary-key read for the token's name and display prefix; a
+/// row that cannot be read still names the token by id. The console's run
+/// audit reaches it through `AppLifecycle::by_publish_token` (custom-apps
+/// split C10b-prep).
 pub(crate) async fn by_publish_token(
     db: &DatabaseConnection,
     entry: AuditEntry,
-    marker: &AppPublishTokenAuth,
+    token: TokenParts<'_>,
     detail: Value,
 ) -> AuditEntry {
-    let token = AppPublishTokens::find_by_id(marker.token_id)
+    let (token_id, _) = token;
+    let row = AppPublishTokens::find_by_id(token_id)
         .one(db)
         .await
         .unwrap_or_else(|e| {
-            tracing::warn!(token_id = %marker.token_id, error = %e, "publish token: name not read");
+            tracing::warn!(token_id = %token_id, error = %e, "publish token: name not read");
             None
         });
-    stamped(entry, marker, token.as_ref(), detail)
+    stamped(entry, token, row.as_ref(), detail)
 }
+
+/// A publish token as its audit stamp reads it: its id, and the workflow
+/// identity of an OIDC-minted one.
+pub(crate) type TokenParts<'a> = (Uuid, Option<&'a str>);
 
 /// The stamp itself: a key acted, and which. Never the token or its hash.
 fn stamped(
     mut entry: AuditEntry,
-    marker: &AppPublishTokenAuth,
+    (token_id, machine_identity): TokenParts<'_>,
     token: Option<&app_publish_tokens::Model>,
     detail: Value,
 ) -> AuditEntry {
@@ -141,8 +156,8 @@ fn stamped(
     };
     let name = token
         .map(|t| t.name.clone())
-        .or_else(|| marker.machine_identity.clone());
-    metadata.insert(TOKEN_ID_KEY.into(), json!(marker.token_id));
+        .or_else(|| machine_identity.map(str::to_string));
+    metadata.insert(TOKEN_ID_KEY.into(), json!(token_id));
     metadata.insert("token_kind".into(), json!(PUBLISH_TOKEN_KIND));
     if let Some(name) = name {
         metadata.insert("token_name".into(), json!(name));

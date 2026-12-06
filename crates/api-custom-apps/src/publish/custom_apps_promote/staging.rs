@@ -21,9 +21,9 @@ use uuid::Uuid;
 
 use super::error::PromoteError;
 use super::production::{describe, load_build, lock_app, refuse_agent_built};
-use crate::custom_apps_cache;
-use crate::custom_apps_environments::{self, EnvAction};
+use oxy_custom_apps::cache as custom_apps_cache;
 use oxy_custom_apps::declared_migrations::declared_in_build;
+use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
 use oxy_custom_apps::staging_build::StagingBuild;
 
 /// One move of staging's pointer.

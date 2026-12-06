@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::error::PromoteError;
 use super::production::load_build;
-use crate::custom_apps_environments;
+use oxy_custom_apps::environments as custom_apps_environments;
 
 /// The build a production move goes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

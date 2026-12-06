@@ -19,6 +19,7 @@
 
 use axum::http::StatusCode;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::audit::RequestActor;
 use uuid::Uuid;
 
@@ -73,7 +74,7 @@ fn validate(run_as: &str, body: &[u8]) -> Result<(), ScopeError> {
 /// Queue the run. The body of `handlers::run_function_job` when `?as=` is
 /// present.
 pub(super) async fn queue(
-    runs: &dyn FunctionRuns,
+    (runs, lifecycle): (&dyn FunctionRuns, &dyn AppLifecycle),
     actor: &RequestActor,
     marker: Option<&AppPublishTokenAuth>,
     request: ScheduleNowRequest<'_>,
@@ -100,7 +101,11 @@ pub(super) async fn queue(
         .queue(&db, (app.id, request.name), None, asked)
         .await
         .map_err(ScopeError::from)?;
-    let audited = super::run_audit::Asked { actor, marker };
+    let audited = super::run_audit::Asked {
+        actor,
+        marker,
+        lifecycle,
+    };
     let run = (request.name, run_id.as_str());
     super::run_audit::run_queued(&db, audited, &app, &environment, run).await;
     Ok(RunFunctionJobResponse {

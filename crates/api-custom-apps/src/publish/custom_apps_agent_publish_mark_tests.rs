@@ -5,8 +5,8 @@
 //! (`tests/custom_apps/sandbox_agent_token/{staging_promote, sandbox_promote}`).
 
 use super::*;
-use crate::custom_apps_agent_fixture as fixture;
 use oxy_access::Caller;
+use oxy_surface_core::agent_fixture as fixture;
 
 const TOKEN: Uuid = Uuid::from_u128(0x70);
 

@@ -9,7 +9,7 @@ use entity::{app_builds, app_functions};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use super::error::PromoteError;
-use crate::custom_apps_build_store as store;
+use oxy_custom_apps::build_store as store;
 
 // `oxy-custom-apps`' since domain CA3, with the rest of the diff's vocabulary.
 pub use oxy_custom_apps::promotion::FunctionChanges;

@@ -8,6 +8,7 @@ use entity::{app_functions, apps};
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger};
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use std::sync::Arc;
@@ -37,8 +38,9 @@ use crate::admin::apps::dto::*;
 /// `?as=schedule` runs a scheduled function once as its schedule would, in
 /// production or the named environment (`run_as_schedule`).
 pub async fn run_function_job(
-    // What the run is queued through: the function runtime's trigger.
-    State(runs): State<Arc<dyn FunctionRuns>>,
+    // What the run is queued through: the function runtime's trigger; and the
+    // console port, whose saga stamps a publish token's audit row.
+    (State(runs), State(lifecycle)): (State<Arc<dyn FunctionRuns>>, State<Arc<dyn AppLifecycle>>),
     // The authenticated user, with the key or token the request used: what
     // the queued run is audited as, whatever the credential (`run_audit`).
     actor: oxy_surface_core::audit::RequestActor,
@@ -62,7 +64,8 @@ pub async fn run_function_job(
             run_as,
             body: &body,
         };
-        return crate::admin::apps::run_as_schedule::queue(runs.as_ref(), &actor, marker, request)
+        let ports = (runs.as_ref(), lifecycle.as_ref());
+        return crate::admin::apps::run_as_schedule::queue(ports, &actor, marker, request)
             .await
             .map(Json);
     }
@@ -74,6 +77,7 @@ pub async fn run_function_job(
     let asked = crate::admin::apps::run_audit::Asked {
         actor: &actor,
         marker,
+        lifecycle: lifecycle.as_ref(),
     };
     let target = (id, name.as_str());
     let queue = (&db, runs.as_ref());

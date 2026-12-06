@@ -86,7 +86,7 @@ pub async fn previous_build<C: ConnectionTrait>(
 /// the build nothing serves any more.
 ///
 /// [`custom_apps_env_resolve::non_production_environment_serving`]:
-///     crate::custom_apps_env_resolve::non_production_environment_serving
+///     oxy_custom_apps::env_resolve::non_production_environment_serving
 pub async fn non_production_origin<C: ConnectionTrait>(
     db: &C,
     app_id: Uuid,

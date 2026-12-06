@@ -21,9 +21,9 @@ use super::functions_diff;
 use super::plan::{BuildRef, MigrationPlan};
 use super::production::load_build;
 use super::schedules;
-use crate::custom_apps_environments;
 use oxy_custom_apps::app_migrations::ledger::pending_in_production;
 use oxy_custom_apps::declared_migrations::declared_in_build;
+use oxy_custom_apps::environments as custom_apps_environments;
 
 /// A build against what production serves now: `oxy-custom-apps`' since
 /// domain CA3, the vocabulary the checks read it in.

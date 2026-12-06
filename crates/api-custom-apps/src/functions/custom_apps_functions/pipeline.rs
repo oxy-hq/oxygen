@@ -230,7 +230,7 @@ impl PrepareError {
             ),
             Self::CatalogInstall { power } => json_error(
                 S::CONFLICT,
-                crate::custom_apps_publish::CATALOG_INSTALL_CODE,
+                oxy_custom_apps::catalog::CATALOG_INSTALL_CODE,
                 &install_gate::refused_message(function_name, power),
             ),
             Self::InstallNotReady => json_error(

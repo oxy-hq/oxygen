@@ -14,7 +14,7 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use super::PublishError;
-use crate::custom_apps_env_resolve::resolve_function_environment;
+use oxy_custom_apps::env_resolve::resolve_function_environment;
 
 /// The manifest's `calls` block and every function's `callable`, checked.
 pub(super) fn check(

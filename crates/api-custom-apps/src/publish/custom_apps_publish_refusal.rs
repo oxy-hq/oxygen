@@ -28,10 +28,10 @@ use axum::Json;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 
-use crate::custom_apps_agent_body::Refusal;
 use crate::custom_apps_promote::Blocker;
 use crate::custom_apps_publish::PublishError;
 use oxy_custom_apps::publish_attempts::Stage;
+use oxy_surface_core::agent_body::Refusal;
 
 /// The response header naming the pipeline stage a publish was refused at.
 pub const STAGE_HEADER: &str = "x-oxy-publish-stage";

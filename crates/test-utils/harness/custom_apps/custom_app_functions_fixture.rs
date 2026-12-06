@@ -41,7 +41,9 @@ use chrono::Utc;
 use entity::prelude::{AppFunctionInvocations, Organizations};
 use entity::{app_function_invocations, org_members, org_members::OrgRole, organizations};
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishResult};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    OrgRef, PublishInput, PublishResult,
+};
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
 use oxy_api_custom_apps::serve as custom_apps_serve;
 use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
@@ -256,7 +258,7 @@ pub(crate) async fn set_production_secret(
 /// guest: the path for a build whose required keys production holds only once
 /// the app exists.
 pub(crate) async fn promote_staging(t: &Tenant, app_id: Uuid) {
-    use oxy_api_custom_apps::custom_apps_promote::{act, resolve::PromoteRequest};
+    use oxy_server::custom_apps_publish_door::custom_apps_promote::{act, resolve::PromoteRequest};
     let request = PromoteRequest {
         from: "staging".to_string(),
         ..Default::default()

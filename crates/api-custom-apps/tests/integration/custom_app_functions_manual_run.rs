@@ -208,8 +208,9 @@ fn guarded_admin() -> Router {
             .route(CALLS_ROUTE, get(invocation_calls::get_invocation_calls)),
         &crate::workspace_ports::platform_db(),
     )
-    // Run now queues through the function-runs port the mount wires.
-    .with_state(crate::custom_apps_state().function_runs);
+    // Run now queues through the function-runs port the mount wires, and
+    // stamps a publish token's row through its console port.
+    .with_state(crate::custom_apps_state());
     Router::new().nest("/api/customer-apps", apps)
 }
 

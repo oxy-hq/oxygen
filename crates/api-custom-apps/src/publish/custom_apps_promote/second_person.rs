@@ -39,7 +39,7 @@ use super::blockers::{same_person_promote, same_person_rollback};
 use super::error::PromoteError;
 use super::production::ProductionMove;
 use crate::custom_apps_build_history as history;
-use crate::custom_apps_environments::EnvAction;
+use oxy_custom_apps::environments::EnvAction;
 
 /// Who published a build, or who moves production.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

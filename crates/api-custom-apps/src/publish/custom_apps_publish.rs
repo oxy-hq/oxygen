@@ -2,7 +2,7 @@
 //!
 //! CI (or a local `oxyc publish`) uploads a gzipped tar of the built
 //! bundle. The service validates it, stores each file in S3 under a
-//! per-build prefix ([`crate::custom_apps_build_store`]), records an
+//! per-build prefix ([`oxy_custom_apps::build_store`]), records an
 //! `app_builds` row, upserts the `apps` row (creating it on first
 //! publish), and points the draft channel (and published, with
 //! `--promote`) at the new build. Replaces the old
@@ -42,18 +42,15 @@ use uuid::Uuid;
 
 use crate::custom_apps_agent_draft as sandbox_agent_draft;
 use crate::custom_apps_agent_publish as sandbox_agent_publish;
-use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
 use crate::custom_apps_publish_form::PublishForm;
 use crate::custom_apps_publish_refusal::PublishRefusal;
 use crate::custom_apps_sandbox_publish as sandbox_publish;
-use crate::{
-    custom_apps_asset_manifest as asset_manifest, custom_apps_auth,
-    custom_apps_build_store as store, custom_apps_bundle_cache as cache,
-    custom_apps_precompress as precompress,
-};
 use oxy_custom_apps::app_migrations::types::{DeclaredMigration, MigrationError};
+use oxy_custom_apps::build_state::{BuildState, PromoteRefusal};
 use oxy_custom_apps::nonproduction_destinations::publish as staging;
+use oxy_custom_apps::publisher::{ManifestChecks, ReservedKind};
 use oxy_custom_apps::staging_build::StagingBuild;
+use oxy_custom_apps::{asset_manifest, build_store as store, precompress};
 use oxy_surface_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
 mod access;
@@ -65,8 +62,12 @@ mod limits;
 mod orphan;
 mod pipeline;
 mod production_gate;
+mod shared_env_gate;
+#[cfg(test)]
+mod test_checks;
 
 pub use access::AccessRefusal;
+pub use admit::validate_pin_for_publish;
 
 use gc::gc_builds;
 
@@ -338,7 +339,7 @@ pub enum PublishError {
     MissingFunctionArtifacts { missing: Vec<String> },
     /// The manifest marks `shared` a key that must be set per environment: one
     /// a function writes, or a `webhook.secretVar`. Surfaced as 422 — see
-    /// `custom_apps_secrets::shared_env::check_shared_env`.
+    /// `oxy_custom_apps::shared_env::check_shared_env`.
     #[error(
         "oxy-app.json marks env keys \"shared\" that each environment must hold its own value of: {}. Remove `\"shared\": true` from them and set a staging value instead.",
         .conflicts.join("; ")
@@ -357,7 +358,7 @@ pub enum PublishError {
     /// The requested `semantic_revision_id` cannot be pinned. `WithPromote`
     /// is a 400 (the request is contradictory); the rest are 422.
     #[error("{0}")]
-    SemanticPin(crate::custom_apps_staging_pin::PinRefusal),
+    SemanticPin(oxy_compile::servability::PinRefusal),
     /// `nonProduction.destinations` cannot ship: a 422 the author fixes, or a
     /// 409 to retry once the workspace has a compiled config to check it by.
     #[error("{0}")]
@@ -552,7 +553,7 @@ impl PublishError {
                 }
             }
             PublishError::SemanticPin(r) => {
-                use crate::custom_apps_staging_pin::PinRefusal;
+                use oxy_compile::servability::PinRefusal;
                 match r {
                     PinRefusal::WithPromote => StatusCode::BAD_REQUEST,
                     PinRefusal::Db(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -747,7 +748,7 @@ async fn org_for_project(
 /// its org must match. Unknown ids are rejected so a typo can't silently
 /// create a row pointing at nothing.
 ///
-/// Defers to the shared [`crate::workspace_org`] predicate — the same one the
+/// Defers to the shared [`oxy_surface_core::workspace_org`] predicate — the same one the
 /// admin create/move endpoints use — and collapses all three of its failure
 /// answers into one `UnknownProject`, which says only that this org has no such
 /// project. Telling a missing workspace apart from another tenant's would leak
@@ -790,7 +791,7 @@ async fn authorize_publish(
     if let Some(machine_app_id) = input.machine_app_id {
         let target = find_app(db, org.id, &input.app_slug).await?;
         let right_app = target.is_some_and(|t| t.id == machine_app_id);
-        let consent = crate::custom_apps_publish_authz::consent_enabled(db, org.id).await;
+        let consent = oxy_custom_apps::publish_authz::consent_enabled(db, org.id).await;
         return match access::for_ci_publisher(right_app, consent) {
             None => Ok(()),
             Some(why) => Err(PublishError::OxyAccessDenied {
@@ -837,7 +838,7 @@ async fn authorize_publish(
     // workspace locked Oxy out. Conflating "staff" with "not a member" here is
     // exactly how an outsider could publish into another tenant — so resolve the
     // actor once and let the policy decide, never a bare `!locked ⇒ Ok`.
-    use crate::custom_apps_publish_authz as authz;
+    use oxy_custom_apps::publish_authz as authz;
     let deny = |why: access::AccessRefusal| PublishError::OxyAccessDenied {
         org: org.slug.clone(),
         project: input.project_id,
@@ -857,7 +858,7 @@ async fn authorize_publish(
     // Read each side-fact only for the actor it applies to: the lockdown for staff,
     // consent for a partner. Everyone else pays no extra query.
     let staff_locked_out = if matches!(actor, authz::PublishActor::Staff) {
-        custom_apps_auth::is_oxy_locked_down(db, input.project_id)
+        oxy_custom_apps::auth::is_oxy_locked_down(db, input.project_id)
             .await
             .map_err(|e| PublishError::Db(e.to_string()))?
     } else {
@@ -1039,7 +1040,7 @@ impl AppMutationRollback {
         // is guaranteed on a multi-replica deploy with no bucket configured
         // — so a publisher retrying into a bad bucket flushes the map on
         // every attempt.
-        crate::custom_apps_cache::invalidate_app_resolution_cache();
+        oxy_custom_apps::cache::invalidate_app_resolution_cache();
     }
 }
 
@@ -1057,7 +1058,7 @@ impl AppMutationRollback {
 /// move no data.
 ///
 /// The one exception: the app's workspace is not a live workspace of the app's
-/// org — the shared [`crate::workspace_org`] predicate answering anything but
+/// org — the shared [`oxy_surface_core::workspace_org`] predicate answering anything but
 /// `InOrg`. That covers three cases, one per failing variant:
 ///
 /// - **Deleted.** `apps.project_id` has no foreign key, and deleting a
@@ -1347,11 +1348,12 @@ fn missing_function_artifacts(
 /// missing and told the publisher to upgrade the CLI, instead of naming the
 /// function that is wrong.
 fn check_declared_functions(
+    checks: &dyn ManifestChecks,
     files: &[(String, Vec<u8>)],
     specs: &[(String, serde_json::Value)],
 ) -> Result<(), PublishError> {
     validate_function_names(specs)?;
-    refuse_reserved_notify_kinds(specs)?;
+    refuse_reserved_notify_kinds(checks, specs)?;
     oxy_custom_apps::function_schema::check_functions(specs).map_err(PublishError::Invalid)?;
     oxy_custom_apps::function_read_plane::check_functions(specs).map_err(PublishError::Invalid)?;
     let missing = missing_function_artifacts(files, specs);
@@ -1363,16 +1365,19 @@ fn check_declared_functions(
 
 /// A function may not declare a `notify` kind in the platform's `oxy.`
 /// namespace: `ctx.notify` refuses to send one, so the publish says so first.
-fn refuse_reserved_notify_kinds(specs: &[(String, serde_json::Value)]) -> Result<(), PublishError> {
-    use oxy_notifications::input::{RESERVED_KIND_PREFIX, reserved_kinds_declared};
+/// The namespace is the notifications domain's (`ManifestChecks`).
+fn refuse_reserved_notify_kinds(
+    checks: &dyn ManifestChecks,
+    specs: &[(String, serde_json::Value)],
+) -> Result<(), PublishError> {
     for (name, spec) in specs {
-        if let Some(kind) = reserved_kinds_declared(spec).first() {
+        if let Some(ReservedKind { kind, prefix }) = checks.reserved_notify_kind(spec) {
             return Err(PublishError::Invalid(
                 oxy_custom_apps::bundle_validation::BundleValidation::new(
                     "notify_kind_reserved",
                     format!(
                         "Function {name:?} declares the notify kind {kind:?}. Kinds starting \
-                         with {RESERVED_KIND_PREFIX:?} are reserved for Oxygen's own notices."
+                         with {prefix:?} are reserved for Oxygen's own notices."
                     ),
                     format!(
                         "Rename the kind in functions.{name}.notify.kinds and in the ctx.notify calls that send it."
@@ -1384,31 +1389,26 @@ fn refuse_reserved_notify_kinds(specs: &[(String, serde_json::Value)]) -> Result
     Ok(())
 }
 
-/// The manifest's `notifications` block, checked
-/// (`notifications::catalog::validate`): the first problem refuses the
+/// The manifest's `notifications` block, checked (`ManifestChecks`, over
+/// `notifications::catalog::validate`): the first problem refuses the
 /// publish as a 422 naming it; otherwise its warnings join the publish's.
 fn check_notification_catalogue(
+    checks: &dyn ManifestChecks,
     manifest: Option<&serde_json::Value>,
 ) -> Result<Vec<String>, PublishError> {
-    oxy_notifications::catalog::validate::check(manifest).map_err(|p| {
-        PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
-            p.check,
-            p.message,
-            p.remediation,
-        ))
-    })
+    checks
+        .notification_catalogue(manifest)
+        .map_err(PublishError::Invalid)
 }
 
-/// The manifest's `widgets` block, checked (`oxy_notifications::widgets::validate`):
-/// the first problem refuses the publish as a 422 naming it.
-fn check_widgets(manifest: Option<&serde_json::Value>) -> Result<(), PublishError> {
-    oxy_notifications::widgets::validate::check(manifest).map_err(|p| {
-        PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
-            p.check,
-            p.message,
-            p.remediation,
-        ))
-    })
+/// The manifest's `widgets` block, checked (`ManifestChecks`, over
+/// `oxy_notifications::widgets::validate`): the first problem refuses the
+/// publish as a 422 naming it.
+fn check_widgets(
+    checks: &dyn ManifestChecks,
+    manifest: Option<&serde_json::Value>,
+) -> Result<(), PublishError> {
+    checks.widgets(manifest).map_err(PublishError::Invalid)
 }
 
 /// The manifest's `decisions` block (`oxy_custom_apps::decision_uses`), checked: its shape,
@@ -1549,12 +1549,12 @@ async fn set_pointers(
     // Boxed: the publish future is deep enough that a few more awaits inline overflow a
     // test thread's stack.
     Box::pin(recheck_levers(&txn, &row, build_pk)).await?;
-    crate::custom_apps_environments::record_move(
+    oxy_custom_apps::environments::record_move(
         &txn,
         app_id,
         &AppEnvironment::Staging,
         Some(build_pk),
-        crate::custom_apps_environments::EnvAction::Publish,
+        oxy_custom_apps::environments::EnvAction::Publish,
         actor,
     )
     .await
@@ -1563,7 +1563,7 @@ async fn set_pointers(
         let mv = crate::custom_apps_promote::ProductionMove {
             app_id,
             build: build_pk.into(),
-            action: crate::custom_apps_environments::EnvAction::Promote,
+            action: oxy_custom_apps::environments::EnvAction::Promote,
             actor,
             actor_via: input.published_via.clone(),
             expect_current: None,
@@ -1811,7 +1811,7 @@ fn drop_resolution_cache(target: &PublishTarget) {
     // A sandbox agent token's draft dropped it where its pointer moved
     // (`agent_draft::move_draft_pointer`).
     if matches!(target, PublishTarget::Channels) {
-        crate::custom_apps_cache::invalidate_app_resolution_cache();
+        oxy_custom_apps::cache::invalidate_app_resolution_cache();
     }
 }
 
@@ -1948,6 +1948,8 @@ mod tests {
     use flate2::Compression;
     use flate2::write::GzEncoder;
     use std::io::Write;
+
+    use super::test_checks::NotificationChecks;
 
     fn make_tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
         let mut builder = tar::Builder::new(Vec::new());
@@ -2129,7 +2131,7 @@ mod tests {
         let files = vec![("index.html".to_string(), b"<html>".to_vec())];
         for name in ["Bad_Name", "../../evil"] {
             let specs = vec![(name.to_string(), serde_json::json!({}))];
-            let err = check_declared_functions(&files, &specs).unwrap_err();
+            let err = check_declared_functions(&NotificationChecks, &files, &specs).unwrap_err();
             assert!(
                 matches!(&err, PublishError::BadTarball(m)
                     if m.contains("invalid function name") && m.contains(name)),
@@ -2140,7 +2142,7 @@ mod tests {
         // A valid name without its artifact is still reported as missing, and
         // passes once the artifact ships.
         let specs = vec![("notify".to_string(), serde_json::json!({}))];
-        match check_declared_functions(&files, &specs) {
+        match check_declared_functions(&NotificationChecks, &files, &specs) {
             Err(PublishError::MissingFunctionArtifacts { missing }) => {
                 assert_eq!(missing, vec!["notify".to_string()]);
             }
@@ -2148,7 +2150,7 @@ mod tests {
         }
         let mut shipped = files.clone();
         shipped.push(("functions/notify.js".to_string(), b"x".to_vec()));
-        assert!(check_declared_functions(&shipped, &specs).is_ok());
+        assert!(check_declared_functions(&NotificationChecks, &shipped, &specs).is_ok());
     }
 
     /// The bundle is well-formed but incomplete for what it declares: 422, and
@@ -2175,7 +2177,7 @@ mod tests {
             "remind".to_string(),
             serde_json::json!({ "notify": { "kinds": { "oxy.billing_past_due": {} } } }),
         )];
-        let err = check_declared_functions(&[], &specs).unwrap_err();
+        let err = check_declared_functions(&NotificationChecks, &[], &specs).unwrap_err();
         assert!(
             matches!(&err, PublishError::Invalid(v) if v.check == "notify_kind_reserved"),
             "expected notify_kind_reserved, got {err:?}"
@@ -2192,7 +2194,7 @@ mod tests {
             "quote".to_string(),
             serde_json::json!({ "inputSchema": { "$ref": "#/$defs/Input" } }),
         )];
-        let err = check_declared_functions(&files, &specs).unwrap_err();
+        let err = check_declared_functions(&NotificationChecks, &files, &specs).unwrap_err();
         assert!(
             matches!(&err, PublishError::Invalid(v) if v.check == "function_schema_invalid"),
             "{err:?}"
@@ -2203,7 +2205,7 @@ mod tests {
             "quote".to_string(),
             serde_json::json!({ "inputSchema": { "type": "object" } }),
         )];
-        assert!(check_declared_functions(&files, &specs).is_ok());
+        assert!(check_declared_functions(&NotificationChecks, &files, &specs).is_ok());
     }
 
     #[test]
@@ -2212,14 +2214,15 @@ mod tests {
             "functions": { "lists": { "notify": { "kinds": { "late": {} } } } },
             "notifications": { "kinds": { "late": { "level": "loud" } } }
         });
-        let err = check_notification_catalogue(Some(&manifest)).unwrap_err();
+        let err = check_notification_catalogue(&NotificationChecks, Some(&manifest)).unwrap_err();
         assert!(
             matches!(&err, PublishError::Invalid(v) if v.check == "notify_level_invalid"),
             "{err:?}"
         );
         assert_eq!(err.status(), StatusCode::UNPROCESSABLE_ENTITY);
         let manifest = serde_json::json!({ "notifications": { "kinds": { "late": {} } } });
-        let warnings = check_notification_catalogue(Some(&manifest)).expect("a warning only");
+        let warnings = check_notification_catalogue(&NotificationChecks, Some(&manifest))
+            .expect("a warning only");
         assert_eq!(warnings.len(), 1, "{warnings:?}");
     }
 
