@@ -11,12 +11,32 @@
 //! - **A move the platform makes itself** ([`Unattended`], made through
 //!   [`UnattendedRollback`]): the automatic rollback of production after a
 //!   failed `production_smoke`.
+//! - **What a caller says of a move** ([`AuditedBy`], [`OverrideRequest`]):
+//!   who records its audit row, and a request's `override_checks`. The admin
+//!   console's handlers and the saga both name them (custom-apps split B6b).
 
 use entity::{app_builds, apps};
 use sea_orm::DatabaseConnection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
+
+/// Who records the audit row of a move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuditedBy {
+    /// The move, in its own transaction.
+    Move,
+    /// The caller: it writes its own row, after the move (the single
+    /// handlers), or a different one (the partner console's `partner.app.*`).
+    Caller,
+}
+
+/// A request's `override_checks`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct OverrideRequest {
+    #[serde(default)]
+    pub reason: String,
+}
 
 /// A build, by its row id and the id it was published as.
 #[derive(Debug, Clone, Serialize)]

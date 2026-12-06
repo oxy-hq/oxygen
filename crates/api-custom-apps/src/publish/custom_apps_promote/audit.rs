@@ -17,21 +17,12 @@
 //! rolled back leaves no row, and a row that cannot be written leaves no move.
 
 use entity::apps;
+use oxy_custom_apps::promotion::AuditedBy;
 use oxy_surface_core::audit::{AuditEntry, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::blockers::Act;
-
-/// Who records the audit row of a move.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AuditedBy {
-    /// The move, in its own transaction.
-    Move,
-    /// The caller: it writes its own row, after the move (the single
-    /// handlers), or a different one (the partner console's `partner.app.*`).
-    Caller,
-}
 
 /// Which row a production move writes in its own transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

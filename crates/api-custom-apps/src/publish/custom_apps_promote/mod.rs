@@ -55,8 +55,8 @@ pub mod target;
 pub mod unattended_audit;
 pub mod unpublish;
 
-pub use audit::{AuditedBy, MoveAudit, MoveRow};
-pub use checks_override::{ChecksAsk, MoveChecks, OverrideRequest};
+pub use audit::{MoveAudit, MoveRow};
+pub use checks_override::{ChecksAsk, MoveChecks};
 pub use error::{Blocker, PromoteError};
 pub use production::{MigrationsApplied, ProductionMove, move_production, move_production_audited};
 pub use target::BuildRef;

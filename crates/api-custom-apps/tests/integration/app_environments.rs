@@ -727,8 +727,9 @@ async fn protected_build_ids_lists_every_environment_build() {
 
 // ── The shared transitions move the environments ────────────────────────────
 
-use oxy_api_custom_apps::admin::apps::handlers as admin_apps;
-use oxy_api_custom_apps::custom_apps_promote::AuditedBy;
+use oxy_api_custom_apps::custom_apps_agent_built::PromoteRefusal;
+use oxy_api_custom_apps::custom_apps_console_moves as console_moves;
+use oxy_custom_apps::promotion::AuditedBy;
 
 /// `user` as a request's actor: a browser session, no key or token.
 fn session_of(user: Uuid) -> oxy_surface_core::audit::RequestActor {
@@ -765,7 +766,7 @@ async fn publish_one_and_unpublish_one_move_production() {
     .expect("staging serves the draft");
 
     assert!(
-        admin_apps::publish_one(
+        console_moves::publish_one(
             (&conn, &crate::publisher()),
             app,
             &session_of(actor),
@@ -784,7 +785,7 @@ async fn publish_one_and_unpublish_one_move_production() {
     );
 
     assert!(
-        admin_apps::unpublish_one(&conn, app, &session_of(unpublisher), AuditedBy::Caller)
+        console_moves::unpublish_one(&conn, app, &session_of(unpublisher), AuditedBy::Caller)
             .await
             .is_ok(),
         "unpublish_one"
@@ -828,7 +829,7 @@ async fn publish_one_refuses_a_draft_staging_never_served() {
     let draft = seed_build(&conn, app, "unstaged").await;
     point(&conn, app, Some(draft), None).await;
 
-    let refused = admin_apps::publish_one(
+    let refused = console_moves::publish_one(
         (&conn, &crate::publisher()),
         app,
         &session_of(actor),
@@ -836,7 +837,7 @@ async fn publish_one_refuses_a_draft_staging_never_served() {
     )
     .await
     .expect_err("staging never served the draft");
-    let response = admin_apps::PromoteRefusal::from(refused).into_response();
+    let response = PromoteRefusal::from(refused).into_response();
     assert_eq!(response.status(), axum::http::StatusCode::CONFLICT);
     let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
         .await

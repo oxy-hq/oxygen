@@ -43,13 +43,13 @@ use oxy_authz::{Action, Resource};
 use oxy_surface_core::audit::{AuditEntry, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
-use serde::Deserialize;
 use serde_json::json;
 
 use super::checks_gate::Checks;
 use super::error::PromoteError;
 use oxy_custom_apps::build_checks::kind::cap;
 use oxy_custom_apps::build_checks::settings;
+use oxy_custom_apps::promotion::OverrideRequest;
 
 /// The audit action of an override that cleared a check blocker.
 pub const CHECKS_OVERRIDDEN: &str = "app.promote_checks_overridden";
@@ -57,13 +57,6 @@ pub const CHECKS_OVERRIDDEN: &str = "app.promote_checks_overridden";
 pub const MIN_REASON_CHARS: usize = 10;
 /// The longest reason kept: it is a sentence in an audit row, not a document.
 const MAX_REASON_CHARS: usize = 500;
-
-/// A request's `override_checks`.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct OverrideRequest {
-    #[serde(default)]
-    pub reason: String,
-}
 
 /// An override that was asked by someone who may, with a reason: only
 /// [`ask`] makes one, so a move cannot carry one nobody decided.

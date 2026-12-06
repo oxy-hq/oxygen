@@ -30,16 +30,10 @@ pub use update::update_app;
 
 pub(super) use run::{machine_may_run, token_names_app};
 
-// `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
-// client's app through these.
-pub use super::ops::{publish_one, publish_one_asking, unpublish_one};
-// `pub`, beside `publish_one`: whoever calls it says who records the audit row.
-pub use crate::custom_apps_promote::AuditedBy;
-// `pub`, beside `publish_one`: whoever promotes through it answers what it
-// refuses with — the coded `409` for a build a sandbox agent token published,
-// not its bare status. The partner console takes it from here, the one module
-// of this crate it already promotes through.
-pub use crate::custom_apps_agent_built::PromoteRefusal;
+// The moves these handlers make (`publish_one`, `unpublish_one`,
+// `promote_latest_one`), the error they share and `PromoteRefusal` are the
+// publish group's (`custom_apps_console_moves`, `custom_apps_agent_built`); the
+// vocabulary `AuditedBy` is `oxy_custom_apps::promotion`'s (custom-apps split B6b).
 
 #[cfg(test)]
 #[path = "handlers_tests.rs"]

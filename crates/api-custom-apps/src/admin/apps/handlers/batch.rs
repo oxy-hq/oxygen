@@ -15,11 +15,11 @@ use crate::admin::apps::ops::*;
 
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.
-use crate::admin::apps::ops::{publish_one_asking, unpublish_one};
+use crate::custom_apps_console_moves::{promote_latest_one, publish_one_asking, unpublish_one};
 // `pub`, beside `publish_one`: whoever calls it says who records the audit row.
-use crate::custom_apps_promote::AuditedBy;
 use crate::custom_apps_promote::MoveChecks;
 use crate::custom_apps_promote::audit::deleted_entry;
+use oxy_custom_apps::promotion::AuditedBy;
 
 // refuses with — the coded `409` for a build a sandbox agent token published,
 // not its bare status. The partner console takes it from here, the one module

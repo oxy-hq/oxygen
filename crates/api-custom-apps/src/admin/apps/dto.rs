@@ -9,9 +9,9 @@ use entity::apps;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::custom_apps_promote::OverrideRequest;
 use crate::custom_apps_source::SourceSpec;
 use oxy_custom_apps::build_checks::settings::{self as checks_settings, SettingsDto};
+use oxy_custom_apps::promotion::OverrideRequest;
 
 use oxy_shared::utils::custom_app_url::build_pretty_url;
 
@@ -556,7 +556,7 @@ impl BatchItemResult {
 
     /// [`Self::failed`] for an app operation's failure: its sentence, and its
     /// code when it has one.
-    pub(super) fn refused(id: Uuid, failure: super::ops::AppOpError) -> Self {
+    pub(super) fn refused(id: Uuid, failure: crate::custom_apps_console_moves::AppOpError) -> Self {
         Self {
             code: failure.code(),
             ..Self::failed(id, failure.message)

@@ -22,10 +22,10 @@ use serde::{Deserialize, Deserializer};
 use uuid::Uuid;
 
 use super::blockers::Act;
-use super::checks_override::OverrideRequest;
 use super::error::PromoteError;
 use crate::custom_apps_build_history as history;
 use crate::custom_apps_env_resolve::{may_open_non_production, resolve_environment, sandbox_row};
+use oxy_custom_apps::promotion::OverrideRequest;
 
 /// `POST /api/customer-apps/{id}/environments/{to}/promote`.
 #[derive(Debug, Default, Deserialize)]

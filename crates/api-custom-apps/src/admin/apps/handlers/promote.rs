@@ -14,12 +14,12 @@ use crate::admin::apps::ops::*;
 
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.
-use crate::admin::apps::ops::{publish_one_asking, unpublish_one};
+use crate::custom_apps_console_moves::{AppOpError, publish_one_asking, unpublish_one};
 // `pub`, beside `publish_one`: whoever calls it says who records the audit row.
 use crate::custom_apps_agent_built::PromoteRefusal;
-use crate::custom_apps_promote::AuditedBy;
 use crate::custom_apps_promote::MoveChecks;
 use crate::custom_apps_promote::audit::{published_entry, unpublished_entry};
+use oxy_custom_apps::promotion::AuditedBy;
 
 /// Publish: point the published channel at the current draft build (see
 /// [`publish_one`]) and stamp `published_at = now()` so the customer-facing

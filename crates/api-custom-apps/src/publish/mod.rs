@@ -5,6 +5,9 @@
 //! out as one crate later (domain phase CA3). Each module is re-exported at the
 //! crate root, so `oxy_api_custom_apps::<module>` paths still resolve.
 
+/// The staff console's publish and unpublish, as the port the partner console
+/// calls (moved from the serve group, custom-apps split B6b).
+pub mod app_lifecycle;
 pub mod custom_app_template;
 /// What a build a sandbox agent token published may not do: the mark, and the
 /// promote refusal (out of the `agent` group with domain CA3, 2026-12-02).
@@ -14,6 +17,10 @@ pub mod custom_apps_agent_draft;
 /// The mark a sandbox agent token's publish leaves on its build, and its audit.
 pub(crate) mod custom_apps_agent_publish;
 pub mod custom_apps_build_history;
+/// The console's moves of one app's production pointer, *Make Live*,
+/// *Unpublish* and *promote latest*, and the error they share (moved from
+/// `admin::apps::ops`, custom-apps split B6b).
+pub mod custom_apps_console_moves;
 /// `oxyc promote` / `oxyc rollback`, and the one function that moves
 /// production's pointer for every writer.
 pub mod custom_apps_promote;

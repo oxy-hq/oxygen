@@ -546,15 +546,16 @@ async fn an_additive_schema_change_passes() {
 #[tokio::test]
 async fn console_make_live_is_refused_over_a_production_listener() {
     use axum::response::IntoResponse;
-    use oxy_api_custom_apps::admin::apps::handlers as admin_apps;
-    use oxy_api_custom_apps::custom_apps_promote::AuditedBy;
+    use oxy_api_custom_apps::custom_apps_agent_built::PromoteRefusal;
+    use oxy_api_custom_apps::custom_apps_console_moves as console_moves;
+    use oxy_custom_apps::promotion::AuditedBy;
 
     let (t, app_id) = listened_to().await;
     let live = production_build(&t.db, app_id).await;
     // The draft, as a publish leaves it: staging serves it.
     publish_events(&t, "p2", false, Some(json!({ "events": {} }))).await;
 
-    let refused = admin_apps::publish_one(
+    let refused = console_moves::publish_one(
         (&t.db, &crate::publisher()),
         app_id,
         &t.guest(),
@@ -562,7 +563,7 @@ async fn console_make_live_is_refused_over_a_production_listener() {
     )
     .await
     .expect_err("Make Live of a build that removes a listened-to event");
-    let response = admin_apps::PromoteRefusal::from(refused).into_response();
+    let response = PromoteRefusal::from(refused).into_response();
     assert_eq!(response.status(), axum::http::StatusCode::CONFLICT);
     let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
         .await

@@ -1,6 +1,6 @@
 //! **The one function that moves production's pointer** (environments design
 //! §5.5a, rulings 3 and 4). Every writer goes through it: `oxyc promote` and
-//! `oxyc rollback`, the console's *Make Live* (`admin::apps::ops::publish_one`,
+//! `oxyc rollback`, the console's *Make Live* (`custom_apps_console_moves::publish_one`,
 //! which the partner console and batch publish call too), the console's
 //! rollback (`rollback_app`), *promote latest*, and a promoting publish
 //! (`custom_apps_publish::set_pointers`, through [`move_locked`] after it has

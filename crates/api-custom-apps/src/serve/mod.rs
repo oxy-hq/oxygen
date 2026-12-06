@@ -68,7 +68,6 @@ pub(crate) mod rewrite;
 mod sources;
 
 // The rest of the `serve` group (domain phase CA3), re-exported at the crate root.
-pub mod app_lifecycle;
 pub mod beacon;
 pub mod bundle_cache;
 pub mod client;

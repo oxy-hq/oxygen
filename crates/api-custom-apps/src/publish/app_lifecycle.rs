@@ -10,7 +10,9 @@ use oxy_surface_core::audit::RequestActor;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use crate::admin::apps::handlers::{AuditedBy, PromoteRefusal, publish_one, unpublish_one};
+use crate::custom_apps_agent_built::PromoteRefusal;
+use crate::custom_apps_console_moves::{publish_one, unpublish_one};
+use oxy_custom_apps::promotion::AuditedBy;
 
 /// [`publish_one`] / [`unpublish_one`] with the caller recording its own audit
 /// row; a publish runs its steps through `publisher` (domain CA3).
