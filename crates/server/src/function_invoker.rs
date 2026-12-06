@@ -11,20 +11,28 @@ use axum::response::Response;
 use oxy_api_custom_apps::custom_apps_functions::{RouteInvocation, invoke_admitted};
 use oxy_api_custom_apps::serve::function_request::{FunctionCall, FunctionInvoker};
 use oxy_custom_apps::usage_airhouse::UsageSink;
+use oxy_custom_apps_data::ports::AppEventsHost;
 use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// Runs a placed call on the function host, over the data plane a function's
-/// `ctx.query` reads through and the usage sink `ctx.platform.facts` reads.
+/// `ctx.query` reads through, the usage sink `ctx.platform.facts` reads, and
+/// app events as the host reaches them (custom-apps split C5-prep).
 pub struct HostFunctionInvoker {
     query_exec: Arc<dyn FunctionQueryExecutor>,
     usage_sink: Arc<dyn UsageSink>,
+    app_events: Arc<dyn AppEventsHost>,
 }
 
 impl HostFunctionInvoker {
-    pub fn new(query_exec: Arc<dyn FunctionQueryExecutor>, usage_sink: Arc<dyn UsageSink>) -> Self {
+    pub fn new(
+        query_exec: Arc<dyn FunctionQueryExecutor>,
+        usage_sink: Arc<dyn UsageSink>,
+        app_events: Arc<dyn AppEventsHost>,
+    ) -> Self {
         Self {
             query_exec,
             usage_sink,
+            app_events,
         }
     }
 }
@@ -54,6 +62,7 @@ impl FunctionInvoker for HostFunctionInvoker {
             function_name,
             query_exec: self.query_exec.clone(),
             usage_sink: self.usage_sink.clone(),
+            app_events: self.app_events.clone(),
             preagg,
         })
         .await

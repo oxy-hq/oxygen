@@ -519,7 +519,14 @@ pub(crate) fn function_invoker(
     std::sync::Arc::new(oxy_server::function_invoker::HostFunctionInvoker::new(
         query_exec,
         usage_sink(),
+        app_events_host(),
     ))
+}
+
+/// Production's port onto app events (custom-apps split C5-prep), as
+/// `oxy-server`'s seam hands it to the function host and the queued job.
+pub(crate) fn app_events_host() -> std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost> {
+    oxy_server::custom_apps_app_events_host()
 }
 
 /// Production's relay to the Factory (domain S2-j: `oxy-server`'s

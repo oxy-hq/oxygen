@@ -162,7 +162,7 @@ pub(crate) fn host_in(
     ProjectFunctionHost::new(
         project,
         crate::query_executor(),
-        (db, crate::usage_sink()),
+        (db, crate::usage_sink(), crate::app_events_host()),
         allowed.iter().map(|d| d.to_string()).collect(),
         project_id,
         Uuid::new_v4(),

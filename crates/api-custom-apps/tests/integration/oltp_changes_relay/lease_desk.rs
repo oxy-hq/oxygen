@@ -16,8 +16,10 @@
 use std::sync::Arc;
 
 use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
-use oxy_api_custom_apps::oltp_changes::relay::render::{changes_table_name, progress_write_sql};
-use oxy_api_custom_apps::oltp_changes::resync::{Discarded, ResyncReport, resync};
+use oxy_api_custom_apps::oltp_changes::relay::render::progress_write_sql;
+use oxy_api_custom_apps::oltp_changes::resync::resync;
+use oxy_custom_apps_data::oltp_changes::relay_vocab::changes_table_name;
+use oxy_custom_apps_data::oltp_changes::resync::{Discarded, ResyncReport};
 use serde_json::{Value, json};
 
 use super::{PRODUCTION, Relay, text, with_relay};

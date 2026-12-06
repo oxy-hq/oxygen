@@ -23,6 +23,9 @@ pub mod table;
 /// What a build may declare to watch, checked at publish (domain CA2, moved
 /// down from `oxy-api-custom-apps`'s `app_events::table_watch::declare`).
 pub mod table_declare;
+/// The door the table tracker and the read plane read DuckLake through
+/// (custom-apps split C5-prep, down from the surface's `table_watch::reader`).
+pub mod table_reader;
 
 use chrono::{DateTime, Utc};
 use oxy_shared::feature_flags::{APP_EVENTS, FeatureFlags, FlagScope};
@@ -37,6 +40,12 @@ use uuid::Uuid;
 pub fn enabled_for(flags: &dyn FeatureFlags, org_id: Uuid) -> bool {
     flags.enabled(APP_EVENTS, FlagScope::Org(org_id))
 }
+
+/// The schema of the event log's copy in a workspace's Airhouse (the
+/// surface's `app_events::mirror`), which no table watch or read plane sweep
+/// reads as an app's own table. Down from the mirror in custom-apps split
+/// C5-prep.
+pub const LOG_COPY_SCHEMA: &str = "oxy_event_log";
 
 /// The longest error message, in characters, a delivery or a delivery attempt
 /// stores (`app_event_deliveries.last_error`, `app_event_delivery_attempts.error`):

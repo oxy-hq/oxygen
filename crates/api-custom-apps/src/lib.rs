@@ -92,16 +92,17 @@ pub use admin::custom_apps_agent_refusal;
 // producer sank into `oxy-custom-apps` (`build_checks::queue`), and their
 // routes arrive in [`routes`] as [`BuildCheckRoutes`].
 pub use environments::{
-    custom_apps_env_branch, custom_apps_env_schedules, custom_apps_nonproduction,
-    custom_apps_sandboxes, custom_apps_secrets, custom_apps_staging_held, staging_held,
+    custom_apps_env_branch, custom_apps_env_schedules, custom_apps_migrations,
+    custom_apps_nonproduction, custom_apps_sandboxes, custom_apps_secrets,
+    custom_apps_staging_held, staging_held,
 };
-pub use events::{app_events, webhooks};
+pub use events::app_events;
 pub(crate) use functions::app_function_agent;
 pub use functions::{
-    app_function_executor, custom_apps_functions, function_runtime, org_directory,
+    app_function_executor, custom_apps_functions, function_runtime, org_directory, webhooks,
     write_record_audit,
 };
-pub use oltp::{custom_apps_migrations, oltp_changes};
+pub use oltp::oltp_changes;
 pub use publish::custom_apps_agent_built;
 pub use publish::custom_apps_agent_draft;
 pub(crate) use publish::custom_apps_agent_publish;

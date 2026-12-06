@@ -467,8 +467,8 @@ fn typed_labels_in_host_sources() -> BTreeSet<String> {
         // The notification input and recipient errors moved to the prelude,
         // then to `oxy-notifications` (domain S2).
         "../notifications/src",
-        // The loop guard's refusal is written beside the guard.
-        "src/events/app_events/table_watch/loop_guard.rs",
+        // The loop guard's refusal is written beside the guard, in `host`
+        // (`host/table_loop_guard.rs`) since custom-apps split C5-prep.
     ];
     let mut labels = BTreeSet::new();
     for source in HOST_SOURCES {

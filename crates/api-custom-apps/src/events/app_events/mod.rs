@@ -11,6 +11,9 @@ pub mod api;
 pub mod delivery_body;
 pub mod directed;
 pub mod gate;
+/// The functions group's port onto app events, implemented
+/// (custom-apps split C5-prep).
+pub mod host_port;
 pub mod mirror;
 pub mod relay;
 pub mod retention;

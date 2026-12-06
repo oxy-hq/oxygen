@@ -10,7 +10,7 @@
 //! | [`track`] | one pass over an environment's cursors: read, publish, move |
 //! | [`publish`] | one event: the body to the org's store, then the event, its deliveries and the cursor in one platform transaction |
 //! | [`breaker`] | pauses a subscription delivering above a sustained rate |
-//! | [`loop_guard`] | the host's refusal of a write to the table that woke the writer |
+//! | the host's `table_loop_guard` | the host's refusal of a write to the table that woke the writer (the `functions` group's since custom-apps split C5-prep: the host is its one caller) |
 //! | [`resync`] | `oxyc events resync`: the cursor to now, states cleared, an optional backfill |
 //! | [`migrations`] | the ship gate's check that an `airhouseMigrations` change keeps a watched table's columns |
 //!
@@ -37,7 +37,6 @@
 //! **Inert while the org's `app_events` flag is off.**
 
 pub mod breaker;
-pub mod loop_guard;
 pub mod migrations;
 pub mod publish;
 pub mod reader;

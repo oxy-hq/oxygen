@@ -275,7 +275,8 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
 /// of `AppState`'s own fields, the publish saga's [`custom_apps_publisher`],
 /// and the function runtime's run trigger (`QueuedFunctionRuns`), which a
 /// webhook delivery and the console's Run now queue through, and the console
-/// port (`app_lifecycle`). Public so a sibling surface's tests build the state the mount builds.
+/// port (`app_lifecycle`), and the console's port onto the OLTP change stream
+/// relay (`PlatformOltpChangeStatus`). Public so a sibling surface's tests build the state the mount builds.
 pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsState {
     oxy_api_custom_apps::CustomAppsState {
         platform: state.platform_db.clone(),
@@ -288,7 +289,15 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         usage_sink: custom_apps_usage_sink(),
         function_runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns),
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
+        oltp_status: Arc::new(oxy_api_custom_apps::oltp_changes::PlatformOltpChangeStatus),
     }
+}
+
+/// App events, as the function host, the queued job and the decision loaders
+/// reach them (`oxy_custom_apps_data::ports::AppEventsHost`, custom-apps split
+/// C5-prep): the one implementation, which each of them takes from this door.
+pub fn custom_apps_app_events_host() -> Arc<dyn oxy_custom_apps_data::ports::AppEventsHost> {
+    Arc::new(oxy_api_custom_apps::app_events::host_port::PlatformAppEventsHost)
 }
 
 /// The custom-app usage sink (`oxy_custom_apps::usage_airhouse::UsageSink`,
@@ -436,6 +445,7 @@ pub fn custom_apps_function_invoker(
     Arc::new(crate::function_invoker::HostFunctionInvoker::new(
         query_exec,
         custom_apps_usage_sink(),
+        custom_apps_app_events_host(),
     ))
 }
 
@@ -465,6 +475,7 @@ pub(crate) fn decision_host(
     oxy_api_custom_apps::function_runtime::decision_host(
         query_executor(drivers),
         custom_apps_usage_sink(),
+        custom_apps_app_events_host(),
     )
 }
 

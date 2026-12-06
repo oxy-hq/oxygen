@@ -54,11 +54,10 @@ use std::future::Future;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use oxy_api_custom_apps::oltp_changes::relay::render::{
-    PROGRESS_TABLE, changes_table_name, schema_name,
-};
+use oxy_api_custom_apps::oltp_changes::relay::render::PROGRESS_TABLE;
 use oxy_api_custom_apps::oltp_changes::relay::sink::install_sink;
 use oxy_api_custom_apps::oltp_changes::relay::{Limits, RelayStats, relay_once_with};
+use oxy_custom_apps_data::oltp_changes::relay_vocab::{changes_table_name, schema_name};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
 use crate::oltp_changes_fixture::{App, with_app};

@@ -4,10 +4,16 @@
 //! ([`relay_marks`]). What a promote did to the capture is `oxy-custom-apps`'
 //! (`app_migrations::oltp_install`, beside the `MigrationError` it converts
 //! into). The relay itself and its sweep stay in
-//! `oxy-api-custom-apps` (`oltp_changes::relay`).
+//! `oxy-api-custom-apps` (`oltp_changes::relay`). What staff read of a stream
+//! from the platform database ([`status`]), a resync's vocabulary
+//! ([`resync`]) and the relay's names a caller outside it reads
+//! ([`relay_vocab`]) came down in custom-apps split C5-prep.
 
 pub mod provenance;
 pub mod relay_marks;
+pub mod relay_vocab;
+pub mod resync;
+pub mod status;
 
 use oxy_shared::feature_flags::{FeatureFlags, FlagScope, OLTP_CHANGES};
 use uuid::Uuid;

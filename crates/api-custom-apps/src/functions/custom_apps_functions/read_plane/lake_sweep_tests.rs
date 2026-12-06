@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use oxy_custom_apps_data::events::table::{ChangePage, Changed};
 
 use super::*;
-use crate::app_events::table_watch::reader::{Columns, SnapshotRange};
+use oxy_custom_apps_data::events::table_reader::{Columns, SnapshotRange};
 
 /// A lake holding snapshots `oldest..=newest`, whose changed tables are
 /// `tables` for any range.

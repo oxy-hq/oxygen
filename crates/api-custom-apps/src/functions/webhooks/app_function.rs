@@ -301,7 +301,7 @@ async fn function_manifest(
     app: &entity::apps::Model,
     function_name: &str,
 ) -> Option<serde_json::Value> {
-    let build_id = crate::custom_apps_env_resolve::resolve_environment(
+    let build_id = oxy_custom_apps::env_resolve::resolve_environment(
         db,
         app,
         &oxy_surface_core::custom_app_environment::AppEnvironment::Production,

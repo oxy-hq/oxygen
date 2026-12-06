@@ -867,7 +867,11 @@ impl Duck {
         into_arc(ProjectFunctionHost::new(
             function_ctx(&self.project),
             Arc::new(Recording(announced.clone())),
-            (self.db.clone(), crate::usage_sink()),
+            (
+                self.db.clone(),
+                crate::usage_sink(),
+                crate::app_events_host(),
+            ),
             writes,
             Uuid::new_v4(),
             Uuid::new_v4(),

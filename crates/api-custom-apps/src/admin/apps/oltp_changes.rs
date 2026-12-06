@@ -1,7 +1,8 @@
 //! The staff routes over an app's OLTP change stream (`oxyc oltp changes`):
 //!
 //! - `POST /api/customer-apps/{id}/oltp-changes/resync`: re-baseline an app's
-//!   captured tables, over [`crate::oltp_changes::resync`].
+//!   captured tables, over the relay's resync (through the
+//!   `OltpChangeStatus` port, custom-apps split C5-prep).
 //! - `PUT …/oltp-changes/interval`: pace the app's org's production passes to
 //!   at least `seconds` apart, or back to the relay's own cadence with `null`
 //!   ([`marks::set_interval`]).
@@ -10,7 +11,8 @@
 //!   paces only what the sweep queues.
 //! - `GET …/oltp-changes/status`: the org's mark, the app's holds and, with
 //!   `?backlog=true`, the rows waiting in its store
-//!   ([`crate::oltp_changes::status`]).
+//!   (`oxy_custom_apps_data::oltp_changes::status`, and the backlog through
+//!   the port).
 //!
 //! The org is always the app's, so every route is keyed the same way. Staff
 //! only: none is on a publish token's allow-list, the writes refuse a sandbox
@@ -18,7 +20,7 @@
 //! interval before and after).
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use entity::prelude::Apps;
 use oxy_access::staff::admin_scope::AdminScope;
@@ -30,10 +32,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::oltp_changes::relay::{PRODUCTION, enqueue_relay};
-use crate::oltp_changes::resync::{self, ResyncError, ResyncReport, ResyncRequest};
-use crate::oltp_changes::status::{self, Status};
 use oxy_custom_apps_data::oltp_changes::relay_marks as marks;
+use oxy_custom_apps_data::oltp_changes::relay_vocab::PRODUCTION;
+use oxy_custom_apps_data::oltp_changes::resync::{ResyncError, ResyncReport, ResyncRequest};
+use oxy_custom_apps_data::oltp_changes::status::{self, Status};
+use oxy_custom_apps_data::ports::OltpChangeStatus;
+use std::sync::Arc;
 
 type Refusal = (StatusCode, String);
 
@@ -114,7 +118,9 @@ pub fn routes() -> axum::Router<crate::CustomAppsState> {
 
 pub async fn resync(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
-    scope: AdminScope,
+    // The relay's port and the staff scope, one extractor (custom-apps split
+    // C5-prep): extracted in this order, as two arguments were.
+    (State(relay), scope): (State<Arc<dyn OltpChangeStatus>>, AdminScope),
     actor: RequestActor,
     Path(id): Path<Uuid>,
     Json(body): Json<ResyncRequest>,
@@ -132,7 +138,7 @@ pub async fn resync(
     .await;
 
     let out = match body.environment.as_deref().unwrap_or(PRODUCTION) {
-        PRODUCTION => resync::resync(&db, app.org_id, &app.slug, table).await,
+        PRODUCTION => relay.resync(&db, app.org_id, &app.slug, table).await,
         other => Err(ResyncError::NotProduction(other.to_owned())),
     };
     let metadata = match &out {
@@ -240,6 +246,7 @@ pub struct SyncQueued {
 /// would relay nothing.
 pub async fn sync(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
+    State(relay): State<Arc<dyn OltpChangeStatus>>,
     scope: AdminScope,
     actor: RequestActor,
     Path(id): Path<Uuid>,
@@ -253,7 +260,7 @@ pub async fn sync(
         ));
     }
     let out = match marks::nudge(&db, app.org_id, PRODUCTION).await {
-        Ok(()) => enqueue_relay(&db, app.org_id, PRODUCTION).await,
+        Ok(()) => relay.enqueue_relay(&db, app.org_id, PRODUCTION).await,
         Err(e) => Err(e),
     };
     let metadata = match &out {
@@ -282,6 +289,7 @@ pub struct StatusQuery {
 /// `?backlog=true` only, its rows waiting in the store: the one part that
 /// opens the store, and so wakes a suspended compute.
 pub async fn get_status(
+    State(relay): State<Arc<dyn OltpChangeStatus>>,
     scope: AdminScope,
     Path(id): Path<Uuid>,
     Query(query): Query<StatusQuery>,
@@ -303,7 +311,8 @@ pub async fn get_status(
         .await
         .map_err(internal)?;
     let backlog = if query.backlog {
-        let rows = status::backlog(&db, app.org_id, &writer)
+        let rows = relay
+            .backlog(&db, app.org_id, &writer)
             .await
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
         Some(rows)

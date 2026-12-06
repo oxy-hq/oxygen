@@ -203,7 +203,7 @@ async fn record_outcome(
     let pinned = state_of(db, install.id)
         .await?
         .and_then(|row| row.pinned_build_id);
-    if crate::oltp::catalog_store::has_store(db, install, catalog_app_id).await {
+    if crate::environments::catalog_store::has_store(db, install, catalog_app_id).await {
         let pin = pinned.or(previous);
         record(db, install, StoreState::Failed, pin, Some(e.to_string())).await
     } else {

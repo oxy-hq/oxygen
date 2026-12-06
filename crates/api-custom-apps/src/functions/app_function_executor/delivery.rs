@@ -142,11 +142,16 @@ impl Delivery<'_> {
         )))
     }
 
-    /// [`delivery_body::begin`](crate::app_events::delivery_body::begin): the event and the attempt to run, or the task's
+    /// The delivery's start, through app events (`AppEventsHost::begin_delivery`): the event and the attempt to run, or the task's
     /// answer when there is nothing to run. A body that could not be read
     /// this time fails the task (`begin` closed the attempt).
     async fn start(&self) -> Result<(OxyEvent, DeliveryInfo, Option<Invoker>), TaskOutcome> {
-        match crate::app_events::delivery_body::begin(&self.job.db, self.id).await {
+        match self
+            .job
+            .app_events
+            .begin_delivery(&self.job.db, self.id)
+            .await
+        {
             Ok(DeliveryStart::Run {
                 envelope,
                 info,

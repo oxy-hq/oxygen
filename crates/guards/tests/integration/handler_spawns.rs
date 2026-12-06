@@ -432,7 +432,7 @@ const ALLOWED: &[(&str, &str)] = &[
          it; ends when the call answers",
     ),
     (
-        "@ca/oltp/custom_apps_migrations/airhouse.rs",
+        "@ca/environments/custom_apps_migrations/airhouse.rs",
         "the tokio_postgres connection driver for the migration's own client; ends \
          when the client is dropped at the end of the apply",
     ),

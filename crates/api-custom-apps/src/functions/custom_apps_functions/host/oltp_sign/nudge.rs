@@ -20,8 +20,8 @@ use uuid::Uuid;
 
 use super::signs;
 use super::*;
-use crate::oltp_changes::relay::NUDGE_DEBOUNCE;
 use oxy_custom_apps_data::oltp_changes::relay_marks as marks;
+use oxy_custom_apps_data::oltp_changes::relay_vocab::NUDGE_DEBOUNCE;
 
 /// When each (org, environment) was last nudged by this process.
 static LAST_NUDGE: LazyLock<Mutex<HashMap<(Uuid, String), Instant>>> =

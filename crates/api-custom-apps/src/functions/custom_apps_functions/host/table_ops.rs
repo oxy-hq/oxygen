@@ -2,7 +2,7 @@
 //! guard on a write, the nudge after one, and `ctx.tables.changes`.
 //!
 //! **The guard.** A run started by a change to table T may not write T
-//! (`table_watch::loop_guard`); [`ProjectFunctionHost::refuse_table_loop`]
+//! ([`table_loop_guard`](super::table_loop_guard)); [`ProjectFunctionHost::refuse_table_loop`]
 //! asks before a `ctx.airhouse` or `ctx.warehouse` write is routed or sent.
 //!
 //! **The nudge.** After a write that landed in an Airhouse the host queues the
@@ -20,9 +20,9 @@ use oxy_custom_apps_data::events::table::{TableRef, is_table_event_type};
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 
+use super::table_loop_guard as loop_guard;
 use super::*;
-use crate::app_events::table_watch::reader::{ReadError, reader};
-use crate::app_events::table_watch::{loop_guard, nudge, track};
+use oxy_custom_apps_data::ports::TablePage;
 
 /// The most rows of each side one call returns.
 pub(super) const MAX_PAGE: usize = 10_000;
@@ -74,7 +74,9 @@ impl ProjectFunctionHost {
         {
             return;
         }
-        nudge(&self.db, self.org_id, self.project_id).await;
+        self.app_events
+            .nudge_tables(&self.db, self.org_id, self.project_id)
+            .await;
     }
 
     /// `events.changes`: one page of what this run's event changed.
@@ -102,38 +104,12 @@ impl ProjectFunctionHost {
         }) else {
             return Ok(json!({ "inserted": [], "deleted": [], "hasMore": false }));
         };
-        let reader = reader();
-        let (schema, columns) = track::watched_schema(
-            reader.as_ref(),
-            event.workspace_id,
-            &event.environment,
-            &table,
-        )
-        .await
-        .map_err(|e| format!("TableChangesUnavailable: {e}"))?;
-        if columns.is_none() {
-            return Err(format!(
-                "TableChangesUnavailable: table `{}.{}` is gone",
-                table.schema, table.table
-            ));
-        }
-        let page = reader
-            .change_page(
-                event.workspace_id,
-                &schema,
-                &table.table,
-                snapshot,
-                limit,
-                offset,
-            )
-            .await
-            .map_err(|e| match e {
-                ReadError::SnapshotGone(_) => format!(
-                    "TableChangesUnavailable: snapshot {snapshot} has been expired; its rows \
-                     are no longer kept"
-                ),
-                other => format!("TableChangesUnavailable: {other}"),
-            })?;
+        let page = TablePage {
+            snapshot,
+            limit,
+            offset,
+        };
+        let page = self.app_events.table_changes(&event, &table, page).await?;
         serde_json::to_value(page).map_err(|e| e.to_string())
     }
 }

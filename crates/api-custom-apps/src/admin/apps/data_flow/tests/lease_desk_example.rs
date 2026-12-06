@@ -3,7 +3,7 @@
 
 use super::super::sync::{OrgSync, SyncState, attach};
 use super::*;
-use crate::oltp_changes::status::HoldStatus;
+use oxy_custom_apps_data::oltp_changes::status::HoldStatus;
 
 /// `customer-apps/examples/lease-desk/oxy-app.json`, the example the relay's
 /// end-to-end tests publish.

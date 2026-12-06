@@ -679,6 +679,8 @@ pub struct RouteInvocation<'a> {
     /// warehouse SQL), as the serve route was handed them.
     pub query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    /// App events, as the host reaches them (custom-apps split C5-prep).
+    pub app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
 }
 
@@ -707,6 +709,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
         function_name,
         query_exec,
         usage_sink,
+        app_events,
         preagg,
     } = invocation;
     let app = &outcome.app;
@@ -752,6 +755,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
             invocation_id,
             query_exec,
             usage_sink,
+            app_events,
             preagg,
             query: query.as_mut().map(read_plane::route::QueryRun::run_input),
         };
@@ -956,6 +960,7 @@ struct RouteRun<'a> {
     invocation_id: Uuid,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// Set for a query-mode call: what its lookup resolved.
     query: Option<read_plane::route::RunInput>,
@@ -1016,6 +1021,7 @@ async fn isolate_route(
         db: run.db,
         query_exec: run.query_exec,
         usage_sink: run.usage_sink,
+        app_events: run.app_events,
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -1071,6 +1077,7 @@ async fn isolate_route(
         cancel,
         &run.query_exec,
         &run.usage_sink,
+        &run.app_events,
         &run.preagg,
         &run.query,
     );
@@ -1227,9 +1234,10 @@ pub(crate) async fn run_scheduled_function(
     cancel: tokio_util::sync::CancellationToken,
     events: Option<RunEventSink>,
     // The query executor and the usage sink, from the node draining the queue.
-    (query_exec, usage_sink): (
+    (query_exec, usage_sink, app_events): (
         std::sync::Arc<dyn seam::FunctionQueryExecutor>,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+        std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     ),
     // Layer-1 preagg cache from the node draining the queue, so a scheduled
     // `ctx.semantic` resolves rollups like its HTTP-invoked twin.
@@ -1297,6 +1305,7 @@ pub(crate) async fn run_scheduled_function(
         cancel,
         query_exec,
         usage_sink,
+        app_events,
         preagg,
         event_run,
         call: None,
@@ -1384,6 +1393,7 @@ struct QueuedRun<'a> {
     cancel: tokio_util::sync::CancellationToken,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     event_run: Option<EventRun>,
     /// Set for another app's `ctx.apps.call` (`call_run`).
@@ -1513,6 +1523,7 @@ fn system_run_args<'a>(
         db: run.db,
         query_exec: run.query_exec,
         usage_sink: run.usage_sink,
+        app_events: run.app_events,
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -1698,6 +1709,7 @@ struct RunArgs<'a> {
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     /// The usage sink `ctx.platform.facts` reads page views through (CA8).
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     app: &'a entity::apps::Model,
     artifact_js: String,
     body: Vec<u8>,
@@ -1788,14 +1800,20 @@ struct RunArgs<'a> {
 
 #[cfg(feature = "custom-app-functions")]
 impl RunArgs<'_> {
-    /// The platform database and the usage sink, as the host takes them.
+    /// The platform database, the usage sink and app events, as the host
+    /// takes them.
     fn store(
         &self,
     ) -> (
         sea_orm::DatabaseConnection,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+        std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     ) {
-        (self.db.clone(), self.usage_sink.clone())
+        (
+            self.db.clone(),
+            self.usage_sink.clone(),
+            self.app_events.clone(),
+        )
     }
 }
 

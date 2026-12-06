@@ -17,14 +17,13 @@ use entity::{
 };
 use futures::FutureExt as _;
 use oxy_api_custom_apps::app_events::delivery_body::begin;
-use oxy_api_custom_apps::app_events::table_watch::reader::{
-    Columns, ReadError, SnapshotRange, TableReader, install_reader,
-};
+use oxy_api_custom_apps::app_events::table_watch::reader::install_reader;
 use oxy_api_custom_apps::app_events::table_watch::track::{SNAPSHOTS_PER_PASS, track_once};
 use oxy_api_custom_apps::app_events::table_watch::{breaker, resync};
 use oxy_custom_apps_data::event_store::deliveries::DeliveryStart;
 use oxy_custom_apps_data::event_store::table_cursors::{self as cursors, BEHIND_HORIZON, BROKEN};
 use oxy_custom_apps_data::events::table::{ChangePage, Changed, Row};
+use oxy_custom_apps_data::events::table_reader::{Columns, ReadError, SnapshotRange, TableReader};
 use oxy_oltp::events::{PLATFORM_WRITER, read_body};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{

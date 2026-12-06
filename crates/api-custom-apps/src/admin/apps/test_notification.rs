@@ -140,7 +140,7 @@ pub async fn send_test(
     // wrapper: this send always has a workspace, so it is always queued.
     let sent = send(
         db,
-        &crate::oltp::notification_inbox::OltpInbox,
+        &crate::functions::notification_inbox::OltpInbox,
         &agentic_runtime::run_queue::DurableRunQueue,
         out,
     )

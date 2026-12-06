@@ -188,7 +188,7 @@ fn staging_host(
     into_arc(ProjectFunctionHost::new(
         project,
         crate::query_executor(),
-        (db.clone(), crate::usage_sink()),
+        (db.clone(), crate::usage_sink(), crate::app_events_host()),
         Vec::new(),
         Uuid::new_v4(),
         Uuid::new_v4(),

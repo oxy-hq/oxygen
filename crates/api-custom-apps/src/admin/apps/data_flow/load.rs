@@ -23,8 +23,8 @@ use super::sync::OrgSync;
 use super::{OrgRef, Params, not_found};
 use crate::admin::apps::environment_scope::ScopeError;
 use crate::custom_apps_env_resolve::load_environment_builds_batch;
-use crate::oltp_changes::relay::PRODUCTION;
-use crate::oltp_changes::status;
+use oxy_custom_apps_data::oltp_changes::relay_vocab::PRODUCTION;
+use oxy_custom_apps_data::oltp_changes::status;
 
 fn failed(context: &'static str) -> impl FnOnce(DbErr) -> ScopeError {
     move |e| ScopeError::internal(context, e)

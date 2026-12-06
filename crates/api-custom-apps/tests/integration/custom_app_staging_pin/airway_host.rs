@@ -102,7 +102,7 @@ pub(super) async fn host(
             .airway,
         )) as Arc<dyn FunctionProjectContext>,
         Arc::new(NoQueries),
-        (db.clone(), crate::usage_sink()),
+        (db.clone(), crate::usage_sink(), crate::app_events_host()),
         vec![],
         workspace,
         Uuid::new_v4(),

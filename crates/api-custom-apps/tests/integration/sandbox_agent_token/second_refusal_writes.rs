@@ -382,7 +382,7 @@ async fn fixed_state(agent: &Agent) -> Value {
             .map(|row| (row.name, row.build_id, row.schedules_enabled))
             .collect();
     environments.sort();
-    let oltp_mark = oxy_api_custom_apps::oltp_changes::status::mark(db, app.org_id, "production")
+    let oltp_mark = oxy_custom_apps_data::oltp_changes::status::mark(db, app.org_id, "production")
         .await
         .expect("read the change-stream mark");
     json!({

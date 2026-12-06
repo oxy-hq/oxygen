@@ -7,7 +7,7 @@
 //! - [`OperatingGraphRoles`] (`RoleAssignments`): who holds a role, from the
 //!   operating graph's reads.
 //!
-//! The inbox store's adapter is `crate::oltp::notification_inbox`. The queue
+//! The inbox store's adapter is `crate::functions::notification_inbox`. The queue
 //! (`DeliveryQueue`) is the kernel `RunQueue`, whose one adapter is
 //! `agentic_runtime::run_queue::DurableRunQueue`. A surface
 //! never imports another (S3), so each surface that sends a notification holds

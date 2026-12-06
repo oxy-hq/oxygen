@@ -18,7 +18,6 @@ use oxy_oltp::changes::{
 use oxy_oltp::connect::pg_detail;
 use oxy_oltp::schema::app_writer_name;
 use sea_orm::DatabaseConnection;
-use serde::{Deserialize, Serialize};
 use tokio_postgres::Client;
 use uuid::Uuid;
 
@@ -26,59 +25,9 @@ use super::owner::{current_tenant, owner_client};
 use super::relay::holds::{self, HoldKind, Holds, Release};
 use super::relay::{BASELINE_STATEMENT_TIMEOUT, BEGIN_LOCK_TIMEOUT, PRODUCTION};
 use oxy_custom_apps_data::oltp_changes::relay_marks as marks;
-
-/// The body of the resync route. Only production has a change stream.
-#[derive(Debug, Default, Deserialize)]
-pub struct ResyncRequest {
-    /// One table; every captured table when absent.
-    #[serde(default)]
-    pub table: Option<String>,
-    /// `production` when absent.
-    #[serde(default)]
-    pub environment: Option<String>,
-}
-
-/// The rows a resync removed from the log, of one table.
-#[derive(Debug, Serialize, PartialEq, Eq)]
-pub struct Discarded {
-    pub table: String,
-    pub rows: i64,
-}
-
-/// What a resync did.
-#[derive(Debug, Serialize, PartialEq, Eq)]
-pub struct ResyncReport {
-    pub writer: String,
-    /// The tables a baseline was requested of.
-    pub requested: Vec<String>,
-    /// The holds removed: a table's name, or `""` for the writer's ceiling hold.
-    pub released: Vec<String>,
-    pub discarded: Vec<Discarded>,
-}
-
-/// Why a resync was refused or failed.
-#[derive(Debug, thiserror::Error)]
-pub enum ResyncError {
-    #[error("the org's oltp_changes flag is off")]
-    Off,
-    #[error("only production has a change stream, not {0:?}")]
-    NotProduction(String),
-    #[error("the app has no change capture installed")]
-    NoCapture,
-    #[error("the table {0:?} is not captured for this app")]
-    UnknownTable(String),
-    #[error("a generation bump is re-stamping the log; resync after it finishes")]
-    Restamping,
-    #[error("a generation bump ran since the resync planned; retry")]
-    Bumped,
-    #[error("{cause} (after discarding {} rows)", discarded.iter().map(|d| d.rows).sum::<i64>())]
-    AfterDiscard {
-        discarded: Vec<Discarded>,
-        cause: String,
-    },
-    #[error("{0}")]
-    Infra(String),
-}
+// The route's body, the report and the errors: `oxy-custom-apps-data`'s since
+// custom-apps split C5-prep (the console's port speaks them).
+use oxy_custom_apps_data::oltp_changes::resync::{Discarded, ResyncError, ResyncReport};
 
 /// Rows a chunk of a discard removes, each in a transaction of its own, so a
 /// held backlog never meets the statement timeout.

@@ -16,6 +16,9 @@ entity = { workspace = true }
 oxy-sql-rules = { workspace = true }
 oxy-shared = { workspace = true }
 
+# The ports the surfaces implement and call (`ports`), and the table reader's
+# door (`events::table_reader`), custom-apps split C5-prep.
+async-trait = { workspace = true }
 chrono = { workspace = true }
 # The provenance MACs of app events and OLTP changes (`events::provenance`,
 # `oltp_changes::provenance`): HMAC-SHA256 under an org key, sent as hex.

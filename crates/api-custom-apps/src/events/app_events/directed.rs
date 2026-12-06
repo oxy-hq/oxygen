@@ -37,7 +37,7 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
-use crate::custom_apps_env_resolve::resolve_function_environment;
+use oxy_custom_apps::env_resolve::resolve_function_environment;
 use oxy_custom_apps_data::event_store::subscriptions::Listener;
 
 /// The listener `target` names in `org_id`'s `environment`, or why there is

@@ -41,7 +41,9 @@ use uuid::Uuid;
 use super::stores::Stores;
 use oxy_custom_apps_data::event_store::envelope::event_source;
 
-pub const SCHEMA: &str = "oxy_event_log";
+// The copy's schema: `oxy-custom-apps-data`'s since custom-apps split C5-prep,
+// so the read plane's lake sweep skips it without naming the mirror.
+pub(crate) use oxy_custom_apps_data::events::LOG_COPY_SCHEMA as SCHEMA;
 pub const TABLE: &str = "oxy_event_log.events";
 /// How long a copy is kept.
 pub const KEEP_DAYS: i64 = 90;

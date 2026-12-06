@@ -5,9 +5,8 @@
 
 use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
 use oxy_api_custom_apps::oltp_changes::relay::{COPY_BACKLOG, COPY_CHUNK_ROWS, Limits};
-use oxy_api_custom_apps::oltp_changes::resync::{
-    Discarded, ResyncError, ResyncReport, resync, resync_with,
-};
+use oxy_api_custom_apps::oltp_changes::resync::{resync, resync_with};
+use oxy_custom_apps_data::oltp_changes::resync::{Discarded, ResyncError, ResyncReport};
 
 use super::guards::disable_oltp_changes;
 use super::{PRODUCTION, Relay, text, with_relay};

@@ -358,5 +358,5 @@ pub(crate) fn seed_moves() -> std::sync::Arc<dyn oxy_api_custom_apps::seed::Seed
 /// tests mount. In `custom_app_functions_fixture`, which has no tests of its
 /// own, so `oxy-server`'s group can include it (depth E6, 5/5).
 pub(crate) use custom_app_functions_fixture::{
-    function_invoker, function_relay, query_executor, serve_state, usage_sink,
+    app_events_host, function_invoker, function_relay, query_executor, serve_state, usage_sink,
 };

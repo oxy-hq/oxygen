@@ -140,6 +140,9 @@ pub struct AppFunctionTaskExecutor {
     pub executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     /// Where a function's `ctx.platform.facts` reads page views (CA8).
     pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    /// App events, as a run's host and an event delivery's start reach them
+    /// (custom-apps split C5-prep).
+    pub app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
 }
 
 #[async_trait]
@@ -198,6 +201,7 @@ impl AppFunctionTaskExecutor {
             preagg: self.preagg.clone(),
             executor: self.executor.clone(),
             usage_sink: self.usage_sink.clone(),
+            app_events: self.app_events.clone(),
             app_id,
             environment,
             credential_token_id,
@@ -250,6 +254,7 @@ struct JobArgs {
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     app_id: uuid::Uuid,
     environment: AppEnvironment,
     credential_token_id: Option<uuid::Uuid>,
@@ -350,7 +355,11 @@ async fn run_function(
         // Stream the run's log lines onto the run's event log so a
         // scheduled/manual function's output is persisted + observable.
         Some(job.event_tx.clone()),
-        (job.executor.clone(), job.usage_sink.clone()),
+        (
+            job.executor.clone(),
+            job.usage_sink.clone(),
+            job.app_events.clone(),
+        ),
         job.preagg.clone(),
     )
     .await?;
@@ -375,6 +384,7 @@ async fn run_function(
             &job.preagg,
             &job.executor,
             &job.usage_sink,
+            &job.app_events,
             &job.cancel,
             job.trigger,
             &job.mode,

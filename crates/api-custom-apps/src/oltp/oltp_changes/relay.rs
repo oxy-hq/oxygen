@@ -218,12 +218,11 @@ use pass::WriterPass;
 /// The `TaskSpec::Custom` kind, and the run's `source_type`.
 pub const RELAY_KIND: &str = "oltp_changes_relay";
 
-/// The environment the relay ships, and the one every MAC is verified for.
-pub(crate) const PRODUCTION: &str = "production";
-
-/// How long a process waits before nudging the relay again for the same
-/// (org, environment).
-pub const NUDGE_DEBOUNCE: Duration = Duration::from_secs(5);
+// The environment the relay ships, and the one every MAC is verified for, and
+// the host's nudge debounce: `oxy-custom-apps-data`'s since custom-apps split
+// C5-prep, so the console and the functions host read them without the relay.
+use oxy_custom_apps_data::oltp_changes::relay_vocab::NUDGE_DEBOUNCE;
+pub(crate) use oxy_custom_apps_data::oltp_changes::relay_vocab::PRODUCTION;
 
 /// How long after a nudge the relay re-drains what it may have missed.
 ///

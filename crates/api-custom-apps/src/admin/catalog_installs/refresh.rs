@@ -29,7 +29,7 @@ pub async fn refresh_store(
         Err(e) => {
             let previous = install_state::state_of(db, install.id).await?;
             let pinned = previous.and_then(|row| row.pinned_build_id);
-            if crate::oltp::catalog_store::has_store(db, install, catalog_app_id).await {
+            if crate::environments::catalog_store::has_store(db, install, catalog_app_id).await {
                 warn!(install_id = %install.id, error = %e, "a catalog install's store did not migrate");
                 (StoreState::Failed, pinned, Some(e.to_string()))
             } else {

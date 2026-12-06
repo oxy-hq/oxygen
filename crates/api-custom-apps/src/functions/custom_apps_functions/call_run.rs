@@ -136,10 +136,11 @@ pub(crate) async fn run_call(
     mut call: CallRun,
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
-    // The query executor and the usage sink, both the caller's.
-    (query_exec, usage_sink): (
+    // The query executor, the usage sink and app events, all the caller's.
+    (query_exec, usage_sink, app_events): (
         std::sync::Arc<dyn super::seam::FunctionQueryExecutor>,
         std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+        std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     ),
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
 ) -> Result<QueuedReport, CallFailure> {
@@ -191,6 +192,7 @@ pub(crate) async fn run_call(
         cancel,
         query_exec,
         usage_sink,
+        app_events,
         preagg,
         event_run: None,
         call: Some(call),

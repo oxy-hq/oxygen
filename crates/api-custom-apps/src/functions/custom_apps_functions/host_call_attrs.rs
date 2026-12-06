@@ -429,7 +429,7 @@ const CALLER_ERROR_LABELS: &[&str] = &[
     // event than the one that did (`host/table_ops.rs`): the function's own
     // call, the same on every attempt.
     "TableChangesNotYours",
-    // A write to the table that woke the writer (`table_watch/loop_guard.rs`):
+    // A write to the table that woke the writer (`host/table_loop_guard.rs`):
     // the function's own statement, refused before it is sent, the same on
     // every attempt.
     "EventLoop",

@@ -18,7 +18,9 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::{EdgeKind, FlowEdge, FlowNode, Level, NodeKind};
-use crate::oltp_changes::relay::render::{changes_table_name, schema_name as shipped_schema};
+use oxy_custom_apps_data::oltp_changes::relay_vocab::{
+    changes_table_name, schema_name as shipped_schema,
+};
 
 /// What one read of the org hands the assembler.
 pub(crate) struct Inputs {

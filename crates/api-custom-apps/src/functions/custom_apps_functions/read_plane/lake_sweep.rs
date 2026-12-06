@@ -41,7 +41,7 @@ use sentry::SentryFutureExt;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::app_events::table_watch::reader::{self, ReadError, TableReader};
+use oxy_custom_apps_data::events::table_reader::{ReadError, TableReader};
 
 /// The fleet job's name in `fleet_job_claims`.
 pub const SWEEP_JOB: &str = "custom_app_read_plane_lake_sweep";
@@ -72,12 +72,16 @@ const REACTIVE_PROJECTS: &str = "SELECT DISTINCT a.project_id, a.org_id FROM app
 /// Start the sweep: claimed per interval, so the fleet sweeps once. It has
 /// no request hub; it reads apps' lake tables, so it gets one tagged as a
 /// custom-app surface and Sentry's custom-app filter applies to it. `flags`
-/// is asked per org on every pass.
+/// is asked per org on every pass, and so is `reader` (the process's table
+/// reader, `app_events::table_watch::reader::reader`, which `oxy-server` hands
+/// in since custom-apps split C5-prep, so a test's installed reader is read as
+/// before).
 pub fn spawn_sweep(
     db: DatabaseConnection,
     shutdown: CancellationToken,
     invalidator: Arc<dyn RelationInvalidator>,
     flags: &'static dyn FeatureFlags,
+    reader: fn() -> Arc<dyn TableReader>,
 ) {
     let pass_db = db.clone();
     let announced = Arc::new(Announced::default());
@@ -90,7 +94,8 @@ pub fn spawn_sweep(
             let db = pass_db.clone();
             let (invalidator, announced) = (invalidator.clone(), announced.clone());
             async move {
-                if let Err(e) = sweep_once(&db, flags, invalidator.as_ref(), &announced).await {
+                let pass = sweep_once(&db, flags, invalidator.as_ref(), &announced, reader());
+                if let Err(e) = pass.await {
                     tracing::warn!(error = %e, "read plane: the lake sweep failed");
                 }
             }
@@ -100,16 +105,16 @@ pub fn spawn_sweep(
 }
 
 /// One sweep of every project with a `reactive` function in an org the read
-/// plane is on for, through this process's table reader. Answers how many
-/// invalidations it sent.
+/// plane is on for, through `reader`, this process's table reader. Answers how
+/// many invalidations it sent.
 pub async fn sweep_once(
     db: &DatabaseConnection,
     flags: &dyn FeatureFlags,
     invalidator: &dyn RelationInvalidator,
     announced: &Announced,
+    reader: Arc<dyn TableReader>,
 ) -> Result<usize, DbErr> {
     let projects = reactive_projects(db, flags).await?;
-    let reader = reader::reader();
     let now = Utc::now();
     let sent = futures::stream::iter(projects)
         .map(|project_id| {
@@ -255,7 +260,7 @@ fn app_tables(tables: Vec<(String, String)>) -> Vec<RelationKey> {
 /// whichever schema the workspace's default is, and the event log mirror's.
 fn platform_table(schema: &str, table: &str) -> bool {
     table.eq_ignore_ascii_case(oxy_custom_apps::usage_airhouse::TABLE)
-        || schema.eq_ignore_ascii_case(crate::app_events::mirror::SCHEMA)
+        || schema.eq_ignore_ascii_case(oxy_custom_apps_data::events::LOG_COPY_SCHEMA)
 }
 
 /// The newest snapshot a process's sweep announced per project, and when:

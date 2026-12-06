@@ -5,7 +5,9 @@
 //! started by a change to T that writes T starts itself again, one snapshot
 //! later, forever. The host holds that write instead, with an error that names
 //! the loop. Indirect loops (A writes T1, B watches T1 and writes T2, A
-//! watches T2) are the circuit breaker's ([`super::breaker`]).
+//! watches T2) are the circuit breaker's (`app_events::table_watch::breaker`).
+//! Out of `table_watch` with custom-apps split C5-prep: the host is its one
+//! caller.
 //!
 //! A write is found by parsing the statement ([`written_tables`]); one that
 //! does not parse as a plain write is not guessed at, and left to Airhouse's

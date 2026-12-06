@@ -41,8 +41,8 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use super::app_function::{
     no_such_webhook, payload_of, resolve_app, secret_not_configured, verify_signature,
 };
-use crate::custom_apps_env_resolve::{resolve_function_environment, sandbox_row};
 use crate::custom_apps_functions::function_webhook_contract;
+use oxy_custom_apps::env_resolve::{resolve_function_environment, sandbox_row};
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_custom_apps_runtime::function_trigger::{

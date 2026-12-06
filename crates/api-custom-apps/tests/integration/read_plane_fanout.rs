@@ -22,15 +22,14 @@ use axum::http::{Request, StatusCode};
 use axum::routing::any;
 use chrono::{DateTime, Utc};
 use futures::StreamExt;
-use oxy_api_custom_apps::app_events::table_watch::reader::{
-    self, Columns, ReadError, SnapshotRange, TableReader,
-};
+use oxy_api_custom_apps::app_events::table_watch::reader;
 use oxy_api_custom_apps::custom_apps_functions::read_plane::lake_sweep;
 use oxy_api_custom_apps::serve as custom_apps_serve;
 use oxy_api_custom_apps::serve::fn_events::listener::{self, Signal};
 use oxy_api_custom_apps::serve::fn_events::stream::{FnEvents, Out, Target};
 use oxy_custom_apps::planes::read_plane_notify::{PgNotifyInvalidator, notify, read_only_projects};
 use oxy_custom_apps_data::events::table::{ChangePage, Changed};
+use oxy_custom_apps_data::events::table_reader::{Columns, ReadError, SnapshotRange, TableReader};
 use oxy_custom_apps_data::read_plane_tag::{dep_tag, tag_key};
 use oxy_platform::db::{SslMode, listener_factory_from_env, listener_ssl_mode_from_env};
 use oxy_shared::feature_flags::{FN_READ_PLANE, FeatureFlags, FlagScope};
@@ -545,7 +544,7 @@ impl Recorded {
     /// One sweep into this record, with `flags`: how many invalidations it
     /// sent.
     async fn sweep(&self, db: &DatabaseConnection, flags: &dyn FeatureFlags) -> usize {
-        lake_sweep::sweep_once(db, flags, self, &self.announced)
+        lake_sweep::sweep_once(db, flags, self, &self.announced, reader::reader())
             .await
             .expect("sweep")
     }

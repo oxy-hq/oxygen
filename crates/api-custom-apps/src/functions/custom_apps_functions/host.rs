@@ -62,6 +62,7 @@ pub mod read_record;
 pub mod relation_catalog;
 mod rollup_source;
 mod semantic_op;
+mod table_loop_guard;
 mod table_ops;
 mod tx_ops;
 mod uploads;
@@ -100,6 +101,10 @@ pub struct ProjectFunctionHost {
     /// Airhouse, domain CA8), for `ctx.platform.facts`' page views. Required;
     /// handed in beside `db`.
     usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    /// App events, as the host reaches them: a publish's relay, a table
+    /// write's nudge and `ctx.tables.changes` (custom-apps split C5-prep).
+    /// Required; handed in beside `db`.
+    app_events: Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     http: reqwest::Client,
     /// §11.3 allowlist — database names `ctx.warehouse.*` may write to. Empty →
     /// the function may not write to any database (fail-closed).
@@ -505,9 +510,10 @@ impl ProjectFunctionHost {
     pub fn new(
         proj_ctx: Arc<dyn FunctionProjectContext>,
         query_exec: Arc<dyn FunctionQueryExecutor>,
-        (db, usage_sink): (
+        (db, usage_sink, app_events): (
             DatabaseConnection,
             Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+            Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
         ),
         write_destinations: Vec<String>,
         project_id: Uuid,
@@ -550,6 +556,7 @@ impl ProjectFunctionHost {
             query_exec,
             db,
             usage_sink,
+            app_events,
             write_destinations,
             project_id,
             app_id,

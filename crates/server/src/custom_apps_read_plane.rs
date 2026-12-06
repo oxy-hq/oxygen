@@ -99,6 +99,7 @@ pub(crate) fn lake_sweep_seam() -> FleetJobSeam {
                 deps.shutdown.clone(),
                 relation_invalidator(deps.db.clone()),
                 crate::workspace_ports::feature_flags(),
+                oxy_api_custom_apps::app_events::table_watch::reader::reader,
             )
         },
     }

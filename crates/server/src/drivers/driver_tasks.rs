@@ -122,6 +122,9 @@ pub(super) fn register(
             executor: crate::custom_apps_seams::query_executor(drivers),
             // Where `ctx.platform.facts` reads page views (CA8).
             usage_sink: crate::custom_apps_seams::custom_apps_usage_sink(),
+            // App events, as a run's host and an event delivery's start reach
+            // them (custom-apps split C5-prep).
+            app_events: crate::custom_apps_seams::custom_apps_app_events_host(),
         }),
     );
     // A workspace preview's Airway sample, queued by the run queue's step.

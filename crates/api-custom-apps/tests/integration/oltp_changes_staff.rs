@@ -7,15 +7,19 @@
 //! and nothing more. The orgs here have no OLTP store, so a route that opened
 //! one would fail.
 
+use std::sync::Arc;
+
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use axum::middleware;
 use axum::routing::{get, post, put};
 use oxy_api_custom_apps::admin::apps::{guarded, oltp_changes};
+use oxy_api_custom_apps::oltp_changes::PlatformOltpChangeStatus;
 use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
 use oxy_authn::middleware::{AuthState, auth_middleware};
 use oxy_custom_apps_data::oltp_changes::relay_marks::{nudge, set_interval};
+use oxy_custom_apps_data::ports::OltpChangeStatus;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -32,13 +36,16 @@ const INTERVAL_ROUTE: &str = "/{id}/oltp-changes/interval";
 const SYNC_ROUTE: &str = "/{id}/oltp-changes/sync";
 const STATUS_ROUTE: &str = "/{id}/oltp-changes/status";
 
-/// The three routes behind the admin stack and authentication.
+/// The three routes behind the admin stack and authentication, over the
+/// relay's one port adapter, as `oxy-server` mounts them.
 fn router() -> Router {
+    let relay: Arc<dyn OltpChangeStatus> = Arc::new(PlatformOltpChangeStatus);
     let apps = guarded(
         Router::new()
             .route(INTERVAL_ROUTE, put(oltp_changes::set_interval))
             .route(SYNC_ROUTE, post(oltp_changes::sync))
-            .route(STATUS_ROUTE, get(oltp_changes::get_status)),
+            .route(STATUS_ROUTE, get(oltp_changes::get_status))
+            .with_state(relay),
         &crate::workspace_ports::platform_db(),
     );
     Router::new()

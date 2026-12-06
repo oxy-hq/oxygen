@@ -10619,6 +10619,7 @@ name = "oxy-custom-apps-data"
 version = "0.5.163"
 dependencies = [
  "agentic-core",
+ "async-trait",
  "chrono",
  "entity",
  "hex",

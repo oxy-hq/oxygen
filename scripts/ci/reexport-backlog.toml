@@ -151,9 +151,9 @@ allowed = [
   "oxy-api-custom-apps::functions::app_function_executor <- agentic_runtime::app_function_task::APP_FUNCTION_KIND",
   # oxy-api-custom-apps -> airhouse (3): the surface over a lower crate: old paths
   # kept when the code moved down to airhouse. Remove: callers import from airhouse.
-  "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::airhouse_lock_key",
-  "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::apply_airhouse_over",
-  "oxy-api-custom-apps::oltp::custom_apps_migrations <- airhouse::apply_airhouse_over_until",
+  "oxy-api-custom-apps::environments::custom_apps_migrations <- airhouse::airhouse_lock_key",
+  "oxy-api-custom-apps::environments::custom_apps_migrations <- airhouse::apply_airhouse_over",
+  "oxy-api-custom-apps::environments::custom_apps_migrations <- airhouse::apply_airhouse_over_until",
   # oxy-api-custom-apps -> oxy-surface-core (2): the surface over a lower crate: old paths
   # kept when the code moved down to oxy-surface-core. Remove: callers import from
   # oxy-surface-core.

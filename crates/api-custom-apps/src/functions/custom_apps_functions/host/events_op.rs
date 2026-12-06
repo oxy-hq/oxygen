@@ -442,9 +442,11 @@ impl ProjectFunctionHost {
         if !oxy_custom_apps_data::event_store::is_relayed(&environment) {
             return;
         }
-        if let Err(e) =
-            crate::app_events::relay::enqueue_relay(&self.db, self.org_id, &environment).await
-        {
+        let queued = self
+            .app_events
+            .enqueue_relay(&self.db, self.org_id, &environment)
+            .await;
+        if let Err(e) = queued {
             tracing::warn!(
                 org_id = %self.org_id,
                 environment,

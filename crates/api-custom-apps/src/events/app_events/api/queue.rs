@@ -148,7 +148,7 @@ impl<'a> Queuer<'a> {
                 return Ok::<_, DbErr>(None);
             };
             let Some(build_id) =
-                crate::custom_apps_env_resolve::resolve_function_environment(self.db, &app, &env)
+                oxy_custom_apps::env_resolve::resolve_function_environment(self.db, &app, &env)
                     .await?
                     .build_id
             else {

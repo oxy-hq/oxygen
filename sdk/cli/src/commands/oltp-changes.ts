@@ -33,7 +33,7 @@ import type { Context } from "../context/resolve.js";
 import { table as renderTable } from "../ui/render.js";
 import { refusal, usageError } from "../util/errors.js";
 
-/** `oxy_api_custom_apps::oltp_changes::resync::ResyncReport`. */
+/** `oxy_custom_apps_data::oltp_changes::resync::ResyncReport`. */
 export interface ResyncReport {
   writer: string;
   requested: string[];
@@ -192,7 +192,7 @@ export async function runOltpChangesSync(
   process.stdout.write(`${label}\n${said}\n`);
 }
 
-/** `oxy_api_custom_apps::oltp_changes::status::Status`. */
+/** `oxy_custom_apps_data::oltp_changes::status::Status`. */
 export interface ChangesStatus {
   mark: {
     nudgedAt: string | null;

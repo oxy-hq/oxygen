@@ -58,8 +58,9 @@ pub mod custom_apps_publish_door {
 }
 mod threads_seams;
 pub use custom_apps_seams::{
-    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_function_invoker,
-    custom_apps_function_relay, custom_apps_publisher, custom_apps_state,
+    custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
+    custom_apps_function_invoker, custom_apps_function_relay, custom_apps_publisher,
+    custom_apps_state,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.

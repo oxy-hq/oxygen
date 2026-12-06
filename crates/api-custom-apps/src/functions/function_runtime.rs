@@ -12,16 +12,19 @@ use oxy_surface_core::function_seam::FunctionQueryExecutor;
 pub fn decision_host(
     executor: Arc<dyn FunctionQueryExecutor>,
     usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
+    app_events: Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
 ) -> Option<Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>> {
     #[cfg(feature = "custom-app-functions")]
     {
         Some(Arc::new(
-            crate::custom_apps_functions::decision::DecisionHost::new(executor, usage_sink),
+            crate::custom_apps_functions::decision::DecisionHost::new(
+                executor, usage_sink, app_events,
+            ),
         ))
     }
     #[cfg(not(feature = "custom-app-functions"))]
     {
-        let _ = (executor, usage_sink);
+        let _ = (executor, usage_sink, app_events);
         None
     }
 }

@@ -9,6 +9,7 @@ use axum::extract::FromRef;
 use oxy_access::PlatformDatabase;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
+use oxy_custom_apps_data::ports::OltpChangeStatus;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_surface_core::app_lifecycle::AppLifecycle;
@@ -43,6 +44,11 @@ pub struct CustomAppsState {
     /// required, and set by `oxy-server` to the one adapter, the publish
     /// group's `app_lifecycle::Lifecycle`, as it hands the partner console.
     pub lifecycle: Arc<dyn AppLifecycle>,
+    /// What the console's OLTP change stream routes ask of the relay: a
+    /// resync, a queued pass, the store's backlog (custom-apps split C5-prep):
+    /// required, and set by `oxy-server` to the one adapter, the `oltp`
+    /// group's `oltp_changes::PlatformOltpChangeStatus`.
+    pub oltp_status: Arc<dyn OltpChangeStatus>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -84,5 +90,11 @@ impl FromRef<CustomAppsState> for Arc<dyn FunctionRuns> {
 impl FromRef<CustomAppsState> for Arc<dyn AppLifecycle> {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.lifecycle.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn OltpChangeStatus> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.oltp_status.clone()
     }
 }

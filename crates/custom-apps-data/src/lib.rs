@@ -16,6 +16,10 @@
 //! - [`oltp_changes`]: the OLTP change stream's provenance and the relay's
 //!   marks and lease. What a promote did to the capture
 //!   (`app_migrations::oltp_install`) stays in `oxy-custom-apps`.
+//! - [`ports`]: what the staff console and the functions host ask of app
+//!   events and the change stream across the surfaces' crate line, each
+//!   implemented once in the surface beside the code it wraps (custom-apps
+//!   split C5-prep).
 //! - [`read_plane_tag`]: the function read plane's dependency tag, the MAC a
 //!   browser sees for a relation a cached function result read.
 //! - [`sandbox_lock`]: the advisory-lock key of one sandbox's background work,
@@ -24,5 +28,6 @@
 pub mod event_store;
 pub mod events;
 pub mod oltp_changes;
+pub mod ports;
 pub mod read_plane_tag;
 pub mod sandbox_lock;

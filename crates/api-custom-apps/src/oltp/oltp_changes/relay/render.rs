@@ -102,11 +102,10 @@ pub struct Unrenderable {
     pub reason: String,
 }
 
-/// `writer`'s schema in Airhouse: `oltp_<writer>`, never the app's own
-/// `app_<writer>`, which the app's credential can write.
-pub fn schema_name(writer: &str) -> String {
-    format!("oltp_{writer}")
-}
+// `writer`'s schema in Airhouse and a declared table's change table:
+// `oxy-custom-apps-data`'s since custom-apps split C5-prep, so the console's
+// data-flow view names them without the relay.
+pub(crate) use oxy_custom_apps_data::oltp_changes::relay_vocab::{changes_table_name, schema_name};
 
 fn quote(ident: &str) -> String {
     format!("\"{}\"", ident.replace('"', "\"\""))
@@ -115,12 +114,6 @@ fn quote(ident: &str) -> String {
 /// `"oltp_<writer>"."<table>"`.
 fn qualified(writer: &str, table: &str) -> String {
     format!("{}.{}", quote(&schema_name(writer)), quote(table))
-}
-
-/// The change table of declared table `table`, unqualified: `<table>__changes`,
-/// as [`columns_sql`] names it.
-pub fn changes_table_name(table: &str) -> String {
-    format!("{table}__changes")
 }
 
 /// `"oltp_<writer>"."<table>__changes"`.
