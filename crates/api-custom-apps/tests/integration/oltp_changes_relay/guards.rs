@@ -4,7 +4,7 @@
 //! again.
 
 use oxy_api_custom_apps::oltp_changes::relay::{Limits, REDRAIN_EVERY, REDRAIN_MARGIN, RelayStats};
-use oxy_custom_apps::oltp_changes::relay_marks::{due, nudge};
+use oxy_custom_apps_data::oltp_changes::relay_marks::{due, nudge};
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};
 
 use super::{PRODUCTION, Relay, text, with_relay};
@@ -96,7 +96,10 @@ async fn the_relay_is_inert_outside_production_and_without_the_flag() {
 
         disable_oltp_changes(&r.app.t).await;
         assert!(
-            !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), r.app.org()),
+            !oxy_custom_apps_data::oltp_changes::enabled_for(
+                oxy_feature_flags::port(),
+                r.app.org()
+            ),
             "the flag is off"
         );
         let off = r.try_pass(PRODUCTION, &limits).await;

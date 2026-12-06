@@ -2,7 +2,7 @@
 //!
 //! One event per changed snapshot, type `table:<table as written>`, `data`
 //! `{ snapshotId, inserted, deleted, rows? }`
-//! ([`oxy_custom_apps::events::table::change_data`]).
+//! ([`oxy_custom_apps_data::events::table::change_data`]).
 //!
 //! **Where the pieces live.** The rows are org data, so the body goes to the
 //! org's OLTP outbox log as a body the platform wrote, already relayed
@@ -23,8 +23,8 @@
 
 use chrono::Utc;
 use entity::app_event_table_cursors as cursors;
-use oxy_custom_apps::events::table::{Changed, TableRef, backfill_data, change_data};
-use oxy_custom_apps::events::{OxyEvent, event_id, jsonb_text_len};
+use oxy_custom_apps_data::events::table::{Changed, TableRef, backfill_data, change_data};
+use oxy_custom_apps_data::events::{OxyEvent, event_id, jsonb_text_len};
 use oxy_oltp::events::{EventsError, PLATFORM_WRITER, PlatformBody, write_platform_body};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{DatabaseConnection, DbErr};
@@ -35,7 +35,7 @@ use super::super::relay::{
     CURSOR_MOVED, CursorMove, RelayStats, RelayedEvent, fan_out_with_cursor,
 };
 use super::super::stores::shared_store_of;
-use oxy_custom_apps::event_store::envelope::TABLE_DATASCHEMA;
+use oxy_custom_apps_data::event_store::envelope::TABLE_DATASCHEMA;
 
 /// Why a change was not published.
 #[derive(Debug, thiserror::Error)]
@@ -211,6 +211,6 @@ mod tests {
         let (a, b) = (Uuid::from_u128(1), Uuid::from_u128(2));
         assert_ne!(key(a, 7), key(b, 7));
         assert_ne!(key(a, 7), key(a, 8));
-        assert!(key(a, 7).len() <= oxy_custom_apps::events::MAX_KEY_LEN);
+        assert!(key(a, 7).len() <= oxy_custom_apps_data::events::MAX_KEY_LEN);
     }
 }

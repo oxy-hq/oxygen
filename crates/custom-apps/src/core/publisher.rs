@@ -17,9 +17,9 @@ use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
+use crate::app_migrations::oltp_install::{InstallError, InstallSummary};
 use crate::app_migrations::types::MigrationError;
 use crate::manifest::OltpChangesConfig;
-use crate::oltp_changes::install::{InstallError, InstallSummary};
 
 /// The app's OLTP store at a promote: change capture on the tables the build
 /// declares, and a listed catalog app's installs migrated in their own orgs.

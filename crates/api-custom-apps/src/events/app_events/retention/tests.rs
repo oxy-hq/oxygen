@@ -1,5 +1,5 @@
 use super::*;
-use oxy_custom_apps::event_store::deliveries::{AttemptOutcome, CRASHED};
+use oxy_custom_apps_data::event_store::deliveries::{AttemptOutcome, CRASHED};
 
 /// The dead sync and the expiry close an attempt left open with `begin`'s
 /// own words for a crash: its outcome and its error.

@@ -303,7 +303,7 @@ pub struct FunctionCapabilities {
     /// schema: what a publish's name must be one of, and what its data is
     /// validated against. Read from the build, never from the function's
     /// entry. Empty for a function that publishes nothing.
-    pub event_catalog: oxy_custom_apps::events::catalog::EventCatalog,
+    pub event_catalog: oxy_custom_apps_data::events::catalog::EventCatalog,
     /// Gate for `ctx.apps.call` and `ctx.apps.send`: the (app, function) pairs
     /// the build's top-level `calls` declares, for every function of the app.
     /// Empty → not declared, every call refused.

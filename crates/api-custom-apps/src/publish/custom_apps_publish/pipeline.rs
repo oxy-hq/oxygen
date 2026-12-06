@@ -331,7 +331,7 @@ async fn record(
     )
     .await?;
     // One revision per declared event, in every environment.
-    oxy_custom_apps::event_store::record_revisions(
+    oxy_custom_apps_data::event_store::record_revisions(
         ctx.db,
         ctx.app_id,
         ctx.inflated.manifest_json.as_ref(),
@@ -362,7 +362,7 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
         build_pk,
         migrations::PromoteFiles {
             declared: &ctx.inflated.declared_migrations,
-            captures_changes: oxy_custom_apps::oltp_changes::signs(
+            captures_changes: oxy_custom_apps_data::oltp_changes::signs(
                 ctx.inflated.manifest_json.as_ref(),
             ),
         },
@@ -399,7 +399,7 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
     crate::custom_apps_migrations::promote_nudge::nudge_after_install(
         ctx.db,
         ctx.org.id,
-        oxy_custom_apps::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
+        oxy_custom_apps_data::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
     )
     .await;
     // The app's Airhouse tables, after its OLTP schema and under the same rule.

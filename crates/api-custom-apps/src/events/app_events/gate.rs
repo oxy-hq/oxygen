@@ -26,14 +26,14 @@
 use std::collections::{BTreeSet, HashMap};
 
 use entity::{app_builds, app_event_subscriptions as subs, apps};
-use oxy_custom_apps::events::catalog::EventCatalog;
+use oxy_custom_apps_data::events::catalog::EventCatalog;
 use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use oxy_custom_apps::event_store::schema;
-use oxy_custom_apps::event_store::subscriptions::{self, Listener};
+use oxy_custom_apps_data::event_store::schema;
+use oxy_custom_apps_data::event_store::subscriptions::{self, Listener};
 
 /// The audit action of a ship that broke listeners on purpose.
 pub const BROKE_LISTENERS: &str = "app.event_listeners_broken";
@@ -192,7 +192,7 @@ pub async fn audit_override(
 }
 
 /// Whether app events are on for `org_id`, read through the process's
-/// feature-flags port (`oxy_custom_apps::events::enabled_for`).
+/// feature-flags port (`oxy_custom_apps_data::events::enabled_for`).
 fn events_on(org_id: uuid::Uuid) -> bool {
-    oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id)
+    oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id)
 }

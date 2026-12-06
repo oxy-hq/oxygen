@@ -1457,8 +1457,8 @@ async fn check_decisions(
 /// malformed declaration or an invalid schema refuses the publish as a 422
 /// naming the event.
 fn check_events(manifest: Option<&serde_json::Value>) -> Result<(), PublishError> {
-    oxy_custom_apps::event_store::declared_events(manifest)
-        .map(|_| ())
+    let cap = oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES;
+    oxy_custom_apps_data::event_store::declared_events(manifest, cap).map(drop)
         .map_err(|message| {
             PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
                 "events",
@@ -1469,11 +1469,11 @@ fn check_events(manifest: Option<&serde_json::Value>) -> Result<(), PublishError
 }
 
 /// The tables the manifest's functions watch (`on: { table }`), checked
-/// (`oxy_custom_apps::events::table_declare`): a malformed or unwatchable table
+/// (`oxy_custom_apps_data::events::table_declare`): a malformed or unwatchable table
 /// refuses the publish as a 422 naming the function.
 #[inline(never)] // its frame stays out of the publish future, which tests run on a small stack
 fn check_table_watches(manifest: Option<&serde_json::Value>) -> Result<(), PublishError> {
-    oxy_custom_apps::events::table_declare::declared_watches(manifest)
+    oxy_custom_apps_data::events::table_declare::declared_watches(manifest)
         .map(|_| ())
         .map_err(|message| {
             PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(

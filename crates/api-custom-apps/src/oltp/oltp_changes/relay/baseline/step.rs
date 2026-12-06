@@ -34,7 +34,7 @@ use uuid::Uuid;
 use super::{Open, Sessions, Shape};
 use crate::oltp_changes::relay::pass::{Pass, Stop};
 use crate::oltp_changes::relay::{BASELINE_STATEMENT_TIMEOUT, BEGIN_LOCK_TIMEOUT, PRODUCTION};
-use oxy_custom_apps::oltp_changes::provenance::{self, ChangeSigner, TXID_SQL, parse_txid};
+use oxy_custom_apps_data::oltp_changes::provenance::{self, ChangeSigner, TXID_SQL, parse_txid};
 
 const BEGIN: &str = "begin the baseline";
 const CHUNK: &str = "copy a chunk";

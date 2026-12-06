@@ -1,0 +1,45 @@
+[package]
+name = "oxy-custom-apps-data"
+version.workspace = true
+authors.workspace = true
+description = "Custom apps' data vocabulary: app events (envelope, catalogue, event store, subscriptions, deliveries) and the OLTP change stream's provenance and relay marks. A sibling of oxy-custom-apps, edge-free with it both ways (custom-apps split C2)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# `TaskPolicy`, the queue policy a delivery's task is enqueued with
+# (`event_store::deliveries`).
+agentic-core = { workspace = true }
+entity = { workspace = true }
+# The event-table read check (`events::table_declare`, domain A1).
+oxy-sql-rules = { workspace = true }
+oxy-shared = { workspace = true }
+
+chrono = { workspace = true }
+# The provenance MACs of app events and OLTP changes (`events::provenance`,
+# `oltp_changes::provenance`): HMAC-SHA256 under an org key, sent as hex.
+hex = { workspace = true }
+hmac = { workspace = true }
+# An event schema's check and a payload's validation, no remote `$ref`
+# (`event_store::schema`).
+jsonschema = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+# The transaction-scoped advisory lock a subscription reconcile takes
+# (`event_store::subscriptions`), on the pool sea-orm hands out.
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["v5"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+# Tests only: the change-capture settings' names the provenance test pins
+# against the store's (`oxy_oltp::platform`).
+oxy-oltp = { workspace = true }
+
+[lints]
+workspace = true

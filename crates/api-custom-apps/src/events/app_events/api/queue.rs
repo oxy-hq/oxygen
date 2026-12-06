@@ -25,8 +25,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::app_events::relay::{listener_task_policy, queue_delivery_run};
-use oxy_custom_apps::event_store::envelope::Records;
-use oxy_custom_apps::event_store::subscriptions::listeners;
+use oxy_custom_apps_data::event_store::envelope::Records;
+use oxy_custom_apps_data::event_store::subscriptions::listeners;
 
 /// Tasks a second a call queues for one listener.
 pub(super) const PER_SECOND: i64 = 10;

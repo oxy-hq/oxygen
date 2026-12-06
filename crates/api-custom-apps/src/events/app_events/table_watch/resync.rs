@@ -11,14 +11,14 @@
 //! table. `dry_run` reports what would move and changes nothing.
 
 use entity::{app_event_subscriptions as subs, apps};
-use oxy_custom_apps::events::table::TableRef;
+use oxy_custom_apps_data::events::table::TableRef;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde::Serialize;
 
 use super::breaker;
 use super::publish::{PublishError, publish_backfill};
 use super::reader::{ReadError, reader};
-use oxy_custom_apps::event_store::table_cursors::{self as cursors, force_place};
+use oxy_custom_apps_data::event_store::table_cursors::{self as cursors, force_place};
 
 /// One table a resync moved.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

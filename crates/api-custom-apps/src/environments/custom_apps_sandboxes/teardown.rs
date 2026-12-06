@@ -264,14 +264,14 @@ async fn tear_down(
     let schedules = retire_environment(db, task.workspace_id, task.app_id, environment)
         .await
         .map_err(|e| not_torn_down(task, "schedules", e))?;
-    let subscriptions = oxy_custom_apps::event_store::subscriptions::retire_environment(
+    let subscriptions = oxy_custom_apps_data::event_store::subscriptions::retire_environment(
         db,
         task.app_id,
         environment,
     )
     .await
     .map_err(|e| not_torn_down(task, "event subscriptions", e))?;
-    let events = oxy_custom_apps::event_store::retire::retire_environment_events(
+    let events = oxy_custom_apps_data::event_store::retire::retire_environment_events(
         db,
         task.app_id,
         &environment.name(),

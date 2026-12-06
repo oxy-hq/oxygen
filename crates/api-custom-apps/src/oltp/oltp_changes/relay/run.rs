@@ -17,7 +17,7 @@ use super::pass::{self, Pass, Stop};
 use super::settle::Ran;
 use super::store::{self, Opened, Waiting};
 use super::{Limits, SINK_TIMEOUT, baseline, drift, generation, holds, marks, sink};
-use oxy_custom_apps::events::marks::platform_now;
+use oxy_custom_apps_data::events::marks::platform_now;
 
 /// The pass under the lease. With no store that captures (none, inactive, or
 /// below step 8) or no `stream` row, nothing can be waiting, since no log row

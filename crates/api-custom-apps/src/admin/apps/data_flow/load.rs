@@ -96,7 +96,7 @@ async fn load_sync(db: &DatabaseConnection, org_id: Uuid) -> Result<OrgSync, Sco
         .await
         .map_err(failed("data-flow relay hold read failed"))?;
     Ok(OrgSync {
-        enabled: oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id),
+        enabled: oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id),
         mark,
         holds,
     })

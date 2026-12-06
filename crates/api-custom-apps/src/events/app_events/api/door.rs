@@ -194,7 +194,7 @@ async fn decide(
 }
 
 fn flag_on(org_id: Uuid) -> Result<(), ApiError> {
-    if oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
+    if oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id) {
         Ok(())
     } else {
         Err(ApiError::not_enabled())

@@ -30,15 +30,17 @@ use oxy_custom_apps::calls::SendTarget;
 use super::sender::NotRun;
 #[cfg(feature = "custom-app-functions")]
 use crate::custom_apps_functions::host::apps_op::Person;
-use oxy_custom_apps::events::provenance::Invoker;
+use oxy_custom_apps_data::events::provenance::Invoker;
 
-use oxy_custom_apps::events::OxyEvent;
+use oxy_custom_apps_data::events::OxyEvent;
 use sea_orm::DbErr;
 use uuid::Uuid;
 
 use super::{FunctionRun, JobArgs, run_function};
-use oxy_custom_apps::event_store::deliveries::{self, AttemptOutcome, DeliveryInfo, DeliveryStart};
-use oxy_custom_apps::events::cap_error;
+use oxy_custom_apps_data::event_store::deliveries::{
+    self, AttemptOutcome, DeliveryInfo, DeliveryStart,
+};
+use oxy_custom_apps_data::events::cap_error;
 
 /// One attempt of the delivery `delivery_id`, as the module docs describe:
 /// open it, check the listener still subscribes, stand up who a send runs as,
@@ -234,7 +236,7 @@ fn delivered(http_status: u16) -> String {
 #[cfg(feature = "custom-app-functions")]
 async fn run_listener(
     job: &JobArgs,
-    envelope: &oxy_custom_apps::events::OxyEvent,
+    envelope: &oxy_custom_apps_data::events::OxyEvent,
     info: &deliveries::DeliveryInfo,
     person: Option<Person>,
 ) -> Result<FunctionRun, String> {
@@ -283,7 +285,7 @@ async fn run_listener(
 #[cfg(not(feature = "custom-app-functions"))]
 async fn run_listener(
     job: &JobArgs,
-    envelope: &oxy_custom_apps::events::OxyEvent,
+    envelope: &oxy_custom_apps_data::events::OxyEvent,
     info: &deliveries::DeliveryInfo,
     person: Option<Person>,
 ) -> Result<FunctionRun, String> {

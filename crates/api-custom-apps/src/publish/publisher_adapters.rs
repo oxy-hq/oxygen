@@ -6,10 +6,12 @@
 
 use async_trait::async_trait;
 use entity::{app_builds, apps};
+use oxy_custom_apps::app_migrations::oltp_install::{InstallError, InstallSummary};
 use oxy_custom_apps::app_migrations::types::MigrationError;
+use oxy_custom_apps::env_resolve::resolve_function_environment;
 use oxy_custom_apps::manifest::OltpChangesConfig;
-use oxy_custom_apps::oltp_changes::install::{InstallError, InstallSummary};
 use oxy_custom_apps::publisher::{EnvCache, EventReconcile, OltpInstalls, ScheduleReconcile};
+use oxy_custom_apps_data::event_store::subscriptions;
 use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
@@ -78,24 +80,60 @@ pub struct EventSubscriptionRows;
 
 #[async_trait]
 impl EventReconcile for EventSubscriptionRows {
+    /// Production's reconcile at a promote or a rollback. `moved_to` is the
+    /// build the move just made live; the rows follow the build production
+    /// serves when the lock is held, so a reconcile that waited behind a newer
+    /// move writes the newer build's rows, not its own. Best-effort: a failure
+    /// is a publish warning, never a failed publish.
     async fn reconcile_production(
         &self,
         db: &DatabaseConnection,
         app: &apps::Model,
         moved_to: &app_builds::Model,
     ) -> Vec<String> {
-        oxy_custom_apps::event_store::subscriptions::reconcile_production(db, app, moved_to).await
+        match reconcile_subscriptions(db, app, &AppEnvironment::Production, Some(moved_to.id)).await
+        {
+            Ok(warnings) => warnings,
+            Err(e) => vec![subscriptions::unread_warning("production", &e)],
+        }
     }
 
+    /// An environment's reconcile: the rows the build it serves calls for,
+    /// none when it serves no build (a sandbox being deleted serves none).
     async fn reconcile_environment(
         &self,
         db: &DatabaseConnection,
         app: &apps::Model,
         environment: &AppEnvironment,
     ) -> Result<Vec<String>, DbErr> {
-        oxy_custom_apps::event_store::subscriptions::reconcile_environment(db, app, environment)
-            .await
+        reconcile_subscriptions(db, app, environment, None).await
     }
+}
+
+/// Under the environment's subscriptions lock: resolve the build it serves now
+/// (`fallback` only when it serves none and the caller names one), then make
+/// its rows match. Acquire, resolve, reconcile, release, in that order: the
+/// resolve runs under the lock, and once the lock is held every outcome, a
+/// failed resolve included, releases it before returning (no `?` between
+/// `acquire` and `release`). This sequence was the data crate's own
+/// (`subscriptions::reconcile`) until custom-apps split C2; the resolve is the
+/// core's (`env_resolve`), which that crate cannot name.
+async fn reconcile_subscriptions(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    environment: &AppEnvironment,
+    fallback: Option<Uuid>,
+) -> Result<Vec<String>, DbErr> {
+    let name = environment.name();
+    let lock = subscriptions::SubscriptionsLock::acquire(db, app.id, &name).await?;
+    let done = match resolve_function_environment(db, app, environment).await {
+        Ok(resolved) => {
+            subscriptions::reconcile_locked(db, app, &name, resolved.build_id.or(fallback)).await
+        }
+        Err(e) => Err(e),
+    };
+    lock.release().await;
+    done
 }
 
 /// The function runtime's one process-wide `ctx.env` cache

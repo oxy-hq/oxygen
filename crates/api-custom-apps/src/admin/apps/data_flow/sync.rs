@@ -21,7 +21,7 @@ use serde::Serialize;
 use super::assemble::Graph;
 use super::{EdgeKind, FlowEdge, NodeKind};
 use crate::oltp_changes::status::{HoldStatus, MarkStatus};
-use oxy_custom_apps::oltp_changes::relay_marks::stale_bound;
+use oxy_custom_apps_data::oltp_changes::relay_marks::stale_bound;
 
 /// One word for how an edge is syncing. For a live app, declared from best
 /// to worst, so the worse of two is the greater: `off` > `held` > `failing` >

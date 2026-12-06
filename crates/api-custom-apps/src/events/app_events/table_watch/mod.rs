@@ -4,8 +4,8 @@
 //!
 //! | Part | What |
 //! | --- | --- |
-//! | `oxy_custom_apps::events::table_declare` | what a build may declare to watch, checked at publish |
-//! | `oxy_custom_apps::event_store::table_cursors` | one cursor per (workspace, environment, table): the last snapshot delivered, the table's columns, the state |
+//! | `oxy_custom_apps_data::events::table_declare` | what a build may declare to watch, checked at publish |
+//! | `oxy_custom_apps_data::event_store::table_cursors` | one cursor per (workspace, environment, table): the last snapshot delivered, the table's columns, the state |
 //! | [`reader`] | `table_changes`, the snapshot catalog and the columns, read as a platform Reader |
 //! | [`track`] | one pass over an environment's cursors: read, publish, move |
 //! | [`publish`] | one event: the body to the org's store, then the event, its deliveries and the cursor in one platform transaction |
@@ -182,10 +182,11 @@ pub async fn enqueue_track(
 /// flag is off or nothing is watched. A failure is logged and left to the
 /// sweep.
 pub async fn nudge(db: &DatabaseConnection, org_id: Uuid, workspace_id: Uuid) {
-    if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
+    if !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id) {
         return;
     }
-    match oxy_custom_apps::event_store::table_cursors::environments_of(db, workspace_id).await {
+    match oxy_custom_apps_data::event_store::table_cursors::environments_of(db, workspace_id).await
+    {
         Ok(environments) => {
             for (org, environment) in environments {
                 if let Err(e) = enqueue_track(db, org, &environment).await {
@@ -209,8 +210,10 @@ pub struct SweepReport {
 /// org with `app_events` on.
 pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
-    for (org_id, environment) in oxy_custom_apps::event_store::table_cursors::tracked(db).await? {
-        if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
+    for (org_id, environment) in
+        oxy_custom_apps_data::event_store::table_cursors::tracked(db).await?
+    {
+        if !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id) {
             continue;
         }
         match enqueue_track(db, org_id, &environment).await {

@@ -35,7 +35,7 @@
 //!
 //! **Outside a transaction** the row is written in a one-shot transaction on
 //! the writer connection, then the org's outbox is marked in the platform
-//! (`oxy_custom_apps::events::marks`) and the relay is queued. **On a `ctx.oltp.tx`
+//! (`oxy_custom_apps_data::events::marks`) and the relay is queued. **On a `ctx.oltp.tx`
 //! handle** it is written on the handle's own connection and the outbox
 //! marked at once (a rolled-back publish leaves a harmless mark); when that
 //! transaction commits (`tx_finish`) it is marked again — a relay pass that
@@ -62,7 +62,7 @@
 //! after the grant is in place and visible to the open transaction
 //! ([`SEE_NEW_GRANTS`]).
 
-use oxy_custom_apps::events::{
+use oxy_custom_apps_data::events::{
     MAX_DELAY_SECS, MAX_DEPTH, MAX_KEY_LEN, MAX_PAYLOAD_BYTES, jsonb_text_len,
 };
 use oxy_oltp::entity::tenants::TenantStatus;
@@ -226,9 +226,9 @@ impl ProjectFunctionHost {
         if holds_nul(&data) {
             return Err(PAYLOAD_HOLDS_NUL.to_string());
         }
-        oxy_custom_apps::event_store::schema::validate(&declared.schema, &data)
+        oxy_custom_apps_data::event_store::schema::validate(&declared.schema, &data)
             .map_err(|errors| format!("EventSchemaMismatch: {}", errors.join("; ")))?;
-        let revision = oxy_custom_apps::event_store::schema::recorded_revision(
+        let revision = oxy_custom_apps_data::event_store::schema::recorded_revision(
             &self.db,
             self.app_id,
             name,
@@ -421,7 +421,7 @@ impl ProjectFunctionHost {
     async fn mark_published(&self) {
         let environment = self.policy.environment().name();
         if let Err(e) =
-            oxy_custom_apps::events::marks::mark_published(&self.db, self.org_id, &environment)
+            oxy_custom_apps_data::events::marks::mark_published(&self.db, self.org_id, &environment)
                 .await
         {
             tracing::warn!(
@@ -439,7 +439,7 @@ impl ProjectFunctionHost {
     /// production's, the staging branch, or a sandbox's own branch.
     async fn nudge_relay(&self) {
         let environment = self.policy.environment().name();
-        if !oxy_custom_apps::event_store::is_relayed(&environment) {
+        if !oxy_custom_apps_data::event_store::is_relayed(&environment) {
             return;
         }
         if let Err(e) =

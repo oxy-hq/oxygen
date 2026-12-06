@@ -16,7 +16,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use oxy_custom_apps::events::jsonb_text_len;
+use oxy_custom_apps_data::events::jsonb_text_len;
 use oxy_oltp::GrantLevel;
 use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
 use oxy_oltp::events::{self, EventsError, PUBLISH_SQL};

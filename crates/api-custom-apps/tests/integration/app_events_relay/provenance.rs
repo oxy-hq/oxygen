@@ -11,7 +11,7 @@
 //! as the host signs one ([`Relay::host_mac`]).
 
 use super::*;
-use oxy_custom_apps::events::provenance::UNVERIFIED_PROVENANCE;
+use oxy_custom_apps_data::events::provenance::UNVERIFIED_PROVENANCE;
 
 /// `id`'s stored event, refused for its provenance.
 async fn assert_quarantined(r: &Relay, id: Uuid) {

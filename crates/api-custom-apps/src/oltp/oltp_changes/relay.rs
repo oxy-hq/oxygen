@@ -176,7 +176,7 @@
 
 use std::time::Duration;
 
-use oxy_custom_apps::oltp_changes::relay_marks::{self as marks, STALE_AFTER};
+use oxy_custom_apps_data::oltp_changes::relay_marks::{self as marks, STALE_AFTER};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -395,7 +395,7 @@ pub async fn relay_once_with(
     limits: &Limits,
 ) -> Result<RelayStats, String> {
     if environment != PRODUCTION
-        || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
+        || !oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
     {
         tracing::debug!(%org_id, environment, "oltp_changes: not relayed here; nothing to do");
         return Ok(RelayStats::default());

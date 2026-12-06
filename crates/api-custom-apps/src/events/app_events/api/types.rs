@@ -14,8 +14,8 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::reply::ApiError;
-use oxy_custom_apps::event_store::schema::live_revision;
-use oxy_custom_apps::events::table::is_table_event_type;
+use oxy_custom_apps_data::event_store::schema::live_revision;
+use oxy_custom_apps_data::events::table::is_table_event_type;
 
 #[derive(Debug, Serialize)]
 pub(super) struct TypesReply {
@@ -157,7 +157,7 @@ async fn declared(
         let event: String = row.try_get("", "event_name")?;
         let newest: Option<i32> = row.try_get("", "revision")?;
         let live = live_revision(db, app_id, "production", &event).await?;
-        let event_type = oxy_custom_apps::events::qualified_type(&publisher, &event);
+        let event_type = oxy_custom_apps_data::events::qualified_type(&publisher, &event);
         let entry = TypeRow {
             event_type: event_type.clone(),
             publisher,

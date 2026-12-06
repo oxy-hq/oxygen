@@ -26,6 +26,7 @@ members = [
   "crates/previews",
   "crates/feature-flags",
   "crates/custom-apps",
+  "crates/custom-apps-data",
   "crates/api-airway",
   "crates/api-experiment",
   "crates/api-decision",
@@ -151,6 +152,7 @@ oxy-compile-runtime = { path = "crates/compile-runtime" }
 oxy-previews = { path = "crates/previews" }
 oxy-feature-flags = { path = "crates/feature-flags" }
 oxy-custom-apps = { path = "crates/custom-apps" }
+oxy-custom-apps-data = { path = "crates/custom-apps-data" }
 oxy-authz = { path = "crates/authz" }
 oxy-access = { path = "crates/server-authz" }
 oxy-cameras = { path = "crates/cameras" }

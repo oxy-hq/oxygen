@@ -15,7 +15,7 @@
 
 use std::time::Duration;
 
-use oxy_custom_apps::core::sandbox_lock::lock_key;
+use oxy_custom_apps_data::sandbox_lock::lock_key;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 

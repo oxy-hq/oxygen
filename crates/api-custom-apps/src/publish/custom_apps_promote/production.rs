@@ -489,7 +489,9 @@ async fn apply_migrations(
         build.id,
         migrations::PromoteFiles {
             declared: &declared.oltp,
-            captures_changes: oxy_custom_apps::oltp_changes::signs(build.manifest_json.as_ref()),
+            captures_changes: oxy_custom_apps_data::oltp_changes::signs(
+                build.manifest_json.as_ref(),
+            ),
         },
     )
     .await?;
@@ -497,7 +499,7 @@ async fn apply_migrations(
     crate::custom_apps_migrations::promote_nudge::nudge_after_install(
         db,
         app.org_id,
-        oxy_custom_apps::oltp_changes::signs(build.manifest_json.as_ref()),
+        oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
     )
     .await;
     let airhouse = migrations::apply_airhouse_on_promote(

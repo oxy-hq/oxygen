@@ -16,7 +16,7 @@
 //! never another event's, never another table's, whatever the function asks.
 //! Pages of at most [`MAX_PAGE`] rows a side; `hasMore` says to ask again.
 
-use oxy_custom_apps::events::table::{TableRef, is_table_event_type};
+use oxy_custom_apps_data::events::table::{TableRef, is_table_event_type};
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 
@@ -139,9 +139,9 @@ impl ProjectFunctionHost {
 }
 
 /// Whether app events are on for `org_id`, read through the process's
-/// feature-flags port (`oxy_custom_apps::events::enabled_for`).
+/// feature-flags port (`oxy_custom_apps_data::events::enabled_for`).
 fn events_on(org_id: uuid::Uuid) -> bool {
-    oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id)
+    oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id)
 }
 
 #[cfg(test)]

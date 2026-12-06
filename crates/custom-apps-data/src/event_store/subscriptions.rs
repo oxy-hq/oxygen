@@ -18,6 +18,13 @@
 //! A delivery asks the live build itself ([`listener_subscribes`]) when it
 //! runs: the listener may have stopped subscribing since the relay read these
 //! rows.
+//!
+//! Which build an environment serves is the core's question
+//! (`oxy_custom_apps::env_resolve`), which this crate cannot name: the callers
+//! resolve it and hand it in. A reconcile resolves it under the lock, so the
+//! surface runs [`SubscriptionsLock::acquire`], the resolve,
+//! [`reconcile_locked`] and [`SubscriptionsLock::release`] in that order
+//! (`oxy-api-custom-apps`' `publish::publisher_adapters::EventSubscriptionRows`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -32,8 +39,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::table_cursors;
-use crate::core::sandbox_lock::lock_key;
-use crate::env_resolve::resolve_function_environment;
+use crate::sandbox_lock::lock_key;
 
 /// What one function of a build listens to: `(function, event types)` — the
 /// qualified `<app>/<event>` types it names and the `table:` type of each
@@ -70,12 +76,17 @@ fn wanted(specs: &[(String, Value)]) -> (Vec<(String, Vec<String>)>, Vec<String>
 /// (`custom_apps_env_schedules::lock`) under a key of its own, so the two never
 /// wait on each other. A transaction-scoped advisory lock on a pooled
 /// connection; ending the transaction (or dropping the connection) releases it.
-struct Lock {
+///
+/// Public so the surface can resolve the build an environment serves while it
+/// holds it (the resolve is the core's, which this crate cannot name):
+/// `acquire`, resolve, [`reconcile_locked`], `release`, with `release` on every
+/// path once `acquire` succeeded.
+pub struct SubscriptionsLock {
     txn: sqlx::Transaction<'static, sqlx::Postgres>,
 }
 
-impl Lock {
-    async fn acquire(
+impl SubscriptionsLock {
+    pub async fn acquire(
         db: &DatabaseConnection,
         app_id: Uuid,
         environment: &str,
@@ -98,61 +109,28 @@ impl Lock {
         Ok(Self { txn })
     }
 
-    async fn release(self) {
+    pub async fn release(self) {
         let _ = self.txn.rollback().await;
     }
 }
 
-/// Production's reconcile at a promote or a rollback. `moved_to` is the build
-/// the move just made live; the rows follow the build production serves when
-/// the lock is held, so a reconcile that waited behind a newer move writes the
-/// newer build's rows, not its own. Best-effort: a failure is a publish
-/// warning, never a failed publish.
-pub async fn reconcile_production(
+/// Make environment `name`'s rows of `app` match `build_id`, the build it
+/// serves as resolved **under** its [`SubscriptionsLock`] (the caller holds
+/// it): that build's functions' rows, none when it serves no build (`None`,
+/// or a build row that is gone: a sandbox being deleted serves none).
+///
+/// The caller resolves `build_id` after taking the lock, so a reconcile that
+/// waited behind a newer move writes the newer build's rows, not its own;
+/// production's at a promote or a rollback passes the build the move made
+/// live as the fallback when the resolve finds none
+/// (`resolved.build_id.or(Some(moved_to.id))`).
+pub async fn reconcile_locked(
     db: &DatabaseConnection,
     app: &apps::Model,
-    moved_to: &app_builds::Model,
-) -> Vec<String> {
-    match reconcile(db, app, &AppEnvironment::Production, Some(moved_to.id)).await {
-        Ok(warnings) => warnings,
-        Err(e) => vec![unread_warning("production", &e)],
-    }
-}
-
-/// An environment's reconcile: the rows the build it serves calls for, none
-/// when it serves no build (a sandbox being deleted serves none).
-pub async fn reconcile_environment(
-    db: &DatabaseConnection,
-    app: &apps::Model,
-    environment: &AppEnvironment,
-) -> Result<Vec<String>, DbErr> {
-    reconcile(db, app, environment, None).await
-}
-
-/// Under the environment's lock: resolve the build it serves now (`fallback`
-/// only when it serves none and the caller names one), then make its rows match.
-async fn reconcile(
-    db: &DatabaseConnection,
-    app: &apps::Model,
-    environment: &AppEnvironment,
-    fallback: Option<Uuid>,
-) -> Result<Vec<String>, DbErr> {
-    let name = environment.name();
-    let lock = Lock::acquire(db, app.id, &name).await?;
-    let done = reconcile_locked(db, app, environment, &name, fallback).await;
-    lock.release().await;
-    done
-}
-
-async fn reconcile_locked(
-    db: &DatabaseConnection,
-    app: &apps::Model,
-    environment: &AppEnvironment,
     name: &str,
-    fallback: Option<Uuid>,
+    build_id: Option<Uuid>,
 ) -> Result<Vec<String>, DbErr> {
-    let resolved = resolve_function_environment(db, app, environment).await?;
-    let build = match resolved.build_id.or(fallback) {
+    let build = match build_id {
         Some(id) => app_builds::Entity::find_by_id(id).one(db).await?,
         None => None,
     };
@@ -189,7 +167,9 @@ pub async fn retire_environment(
 ) -> Result<usize, String> {
     let name = environment.name();
     let failed = |e: DbErr| format!("could not retire its event subscriptions: {e}");
-    let lock = Lock::acquire(db, app_id, &name).await.map_err(failed)?;
+    let lock = SubscriptionsLock::acquire(db, app_id, &name)
+        .await
+        .map_err(failed)?;
     let done = retire(db, app_id, &name).await;
     lock.release().await;
     done.map_err(failed)
@@ -315,7 +295,10 @@ async fn declared_in_org(
         .is_some())
 }
 
-fn unread_warning(environment: &str, e: &DbErr) -> String {
+/// The publish warning of a reconcile that failed: production's at a promote
+/// or a rollback is best-effort, so its failure is this warning, never a
+/// failed publish.
+pub fn unread_warning(environment: &str, e: &DbErr) -> String {
     tracing::warn!("app events: {environment}'s subscriptions were not reconciled: {e}");
     format!(
         "{environment}'s event subscriptions could not be reconciled ({e}); its functions keep \
@@ -391,23 +374,18 @@ pub async fn listeners(
         .collect())
 }
 
-/// Whether `function_name` of `app_id`, in the build `environment` serves
-/// now, still declares `event_type` in its `on`. No build, no such function or
-/// an `on` that cannot be read all listen to nothing.
+/// Whether `function_name`, in `build_id` (the build the listener's
+/// environment serves now, which the caller resolves: `oxy_custom_apps::
+/// env_resolve::resolve_function_environment`), still declares `event_type`
+/// in its `on`. No build (`None`), no such function or an `on` that cannot be
+/// read all listen to nothing.
 pub async fn listener_subscribes(
     db: &DatabaseConnection,
-    app_id: Uuid,
-    environment: &AppEnvironment,
+    build_id: Option<Uuid>,
     function_name: &str,
     event_type: &str,
 ) -> Result<bool, DbErr> {
-    let Some(app) = apps::Entity::find_by_id(app_id).one(db).await? else {
-        return Ok(false);
-    };
-    let Some(build_id) = resolve_function_environment(db, &app, environment)
-        .await?
-        .build_id
-    else {
+    let Some(build_id) = build_id else {
         return Ok(false);
     };
     let function = app_functions::Entity::find()

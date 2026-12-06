@@ -11,7 +11,7 @@ use agentic_core::delegation::TaskOutcome;
 use chrono::Utc;
 use entity::{app_event_subscriptions as subs, organizations};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
-use oxy_custom_apps::event_store::subscriptions::listeners;
+use oxy_custom_apps_data::event_store::subscriptions::listeners;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -247,13 +247,14 @@ async fn listeners_filters_by_org_environment_and_type() {
 }
 
 /// Reconciles side by side, one of them handed an older build, end with the
-/// rows of the build production serves: each resolves it under the lock.
+/// rows of the build production serves: each resolves it under the lock. Driven
+/// through the publish saga's adapter (`EventSubscriptionRows`), which runs the
+/// lock, the resolve and the write in the order production does.
 #[tokio::test]
 async fn concurrent_reconciles_end_with_the_live_builds_rows() {
     use entity::app_builds;
-    use oxy_custom_apps::event_store::subscriptions::{
-        reconcile_environment, reconcile_production,
-    };
+    use oxy_api_custom_apps::publisher_adapters::EventSubscriptionRows;
+    use oxy_custom_apps::publisher::EventReconcile;
     use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     let t = seeded_tenant().await;
@@ -284,11 +285,12 @@ async fn concurrent_reconciles_end_with_the_live_builds_rows() {
 
     for _ in 0..5 {
         let production = AppEnvironment::Production;
+        let rows_of = EventSubscriptionRows;
         let (a, b, c, d) = tokio::join!(
-            reconcile_production(&t.db, &app, &old),
-            reconcile_environment(&t.db, &app, &production),
-            reconcile_production(&t.db, &app, &old),
-            reconcile_environment(&t.db, &app, &production),
+            rows_of.reconcile_production(&t.db, &app, &old),
+            rows_of.reconcile_environment(&t.db, &app, &production),
+            rows_of.reconcile_production(&t.db, &app, &old),
+            rows_of.reconcile_environment(&t.db, &app, &production),
         );
         assert!(
             a.is_empty() || a.iter().all(|w| w.contains("not declared")),

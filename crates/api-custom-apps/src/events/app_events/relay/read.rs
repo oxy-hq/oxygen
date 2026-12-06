@@ -4,7 +4,7 @@
 //! read: the envelope's `data` is `null`.
 
 use entity::{app_event_schemas, apps};
-use oxy_custom_apps::events::{MAX_PAYLOAD_BYTES, OxyEvent, event_id, qualified_type};
+use oxy_custom_apps_data::events::{MAX_PAYLOAD_BYTES, OxyEvent, event_id, qualified_type};
 use oxy_oltp::events::OutboxRow;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;
@@ -12,9 +12,9 @@ use uuid::Uuid;
 
 use super::RelayedEvent;
 use super::vouch::Vouched;
-use oxy_custom_apps::event_store::envelope::{event_dataschema, event_source};
-use oxy_custom_apps::event_store::schema::live_revision;
-use oxy_custom_apps::events::provenance::{self, Invoker, Provenance, UNVERIFIED_PROVENANCE};
+use oxy_custom_apps_data::event_store::envelope::{event_dataschema, event_source};
+use oxy_custom_apps_data::event_store::schema::live_revision;
+use oxy_custom_apps_data::events::provenance::{self, Invoker, Provenance, UNVERIFIED_PROVENANCE};
 
 /// What the platform holds for one event name of one app.
 pub(super) struct EventSchemas {

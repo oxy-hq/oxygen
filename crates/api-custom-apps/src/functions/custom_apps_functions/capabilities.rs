@@ -120,7 +120,7 @@ fn declared_capabilities(
         // Declared by the build (top-level `oltpChanges`), for every function
         // of the app: a production `ctx.oltp` transaction is then signed,
         // flag or not (`oltp_changes::signs` says why).
-        oltp_changes: oxy_custom_apps::oltp_changes::signs(build.manifest_json.as_ref()),
+        oltp_changes: oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
         airhouse: host::WriterCapability::resolve(entry.airhouse_enabled(), &app.slug),
         events: (!publishes.is_empty()).then(|| publishes.iter().cloned().collect()),
         // A send is written as the app's events writer too.
@@ -148,10 +148,10 @@ fn declared_capabilities(
 fn event_catalog_for(
     publishes_nothing: bool,
     build: &entity::app_builds::Model,
-) -> oxy_custom_apps::events::catalog::EventCatalog {
+) -> oxy_custom_apps_data::events::catalog::EventCatalog {
     if publishes_nothing {
         return Default::default();
     }
-    oxy_custom_apps::events::catalog::EventCatalog::from_manifest(build.manifest_json.as_ref())
+    oxy_custom_apps_data::events::catalog::EventCatalog::from_manifest(build.manifest_json.as_ref())
         .unwrap_or_default()
 }

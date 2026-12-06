@@ -19,7 +19,7 @@
 //! is no migration to read, and only the runtime check applies.
 
 use entity::{app_builds, apps};
-use oxy_custom_apps::events::table::TableRef;
+use oxy_custom_apps_data::events::table::TableRef;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
 use sqlparser::ast::{
@@ -30,8 +30,8 @@ use sqlparser::dialect::DuckDbDialect;
 use crate::app_events::gate::{GateReport, GateScope};
 use oxy_custom_apps::app_migrations::ledger::pending_in_production;
 use oxy_custom_apps::declared_migrations::declared_in_build;
-use oxy_custom_apps::event_store::subscriptions::listeners;
-use oxy_custom_apps::event_store::table_cursors::of_environment;
+use oxy_custom_apps_data::event_store::subscriptions::listeners;
+use oxy_custom_apps_data::event_store::table_cursors::of_environment;
 
 const PRODUCTION: &str = "production";
 
@@ -210,7 +210,12 @@ pub async fn check(
     let watched: Vec<_> = cursors
         .iter()
         .filter(|c| c.workspace_id == app.project_id)
-        .filter_map(|c| Some((c, oxy_custom_apps::event_store::table_cursors::table_of(c)?)))
+        .filter_map(|c| {
+            Some((
+                c,
+                oxy_custom_apps_data::event_store::table_cursors::table_of(c)?,
+            ))
+        })
         .filter(|(_, t)| t.schema.eq_ignore_ascii_case(&app_schema))
         .collect();
     if watched.is_empty() {

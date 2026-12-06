@@ -368,6 +368,9 @@ jobs:
               # The promote checks, cut out of it in CA3's second cut.
               - "crates/api-custom-apps-build-checks/**"
               - "crates/custom-apps/**"
+              # App events and the OLTP change stream's vocabulary, cut out of it in
+              # custom-apps split C2.
+              - "crates/custom-apps-data/**"
               - "crates/server/src/router/**"
               - "crates/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in

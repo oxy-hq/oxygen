@@ -2809,13 +2809,13 @@ metric = "abc"
 value = 41.82104733265297
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/deliveries/finish.rs"
+path = "crates/custom-apps-data/src/event_store/deliveries/finish.rs"
 qualified = "finish_dead"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/deliveries/finish.rs"
+path = "crates/custom-apps-data/src/event_store/deliveries/finish.rs"
 qualified = "finish_err"
 metric = "nargs"
 value = 6.0
@@ -2881,61 +2881,61 @@ metric = "abc"
 value = 43.520110293977886
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1004.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1285.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "Walker<'a>"
 metric = "wmc"
 value = 74.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "Walker<'a>::gather"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "Walker<'a>::gather"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "Walker<'a>::walk"
 metric = "abc"
 value = 49.58830507286975
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "Walker<'a>::walk"
 metric = "cognitive"
 value = 29.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/schema.rs"
+path = "crates/custom-apps-data/src/event_store/schema.rs"
 qualified = "Walker<'a>::walk"
 metric = "cyclomatic"
 value = 32.0
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/subscriptions.rs"
+path = "crates/custom-apps-data/src/event_store/subscriptions.rs"
 qualified = "apply"
 metric = "abc"
 value = 56.356011214421486
 
 [[entry]]
-path = "crates/custom-apps/src/data/event_store/subscriptions.rs"
+path = "crates/custom-apps-data/src/event_store/subscriptions.rs"
 qualified = "apply"
 metric = "nargs"
 value = 6.0

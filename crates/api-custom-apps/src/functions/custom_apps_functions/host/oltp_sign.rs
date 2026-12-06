@@ -24,7 +24,7 @@ use uuid::Uuid;
 
 use super::*;
 use oxy_custom_apps::env_policy::EnvPolicy;
-use oxy_custom_apps::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQL, TXID_SQL};
+use oxy_custom_apps_data::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQL, TXID_SQL};
 
 /// Whether a transaction of this run is signed: its build declares a table to
 /// capture, and it runs in production.
@@ -125,7 +125,7 @@ mod tests {
     use oxy_surface_core::custom_app_environment::AppEnvironment;
 
     use super::*;
-    use oxy_custom_apps::oltp_changes::provenance::{sign_keyed, verify_keyed};
+    use oxy_custom_apps_data::oltp_changes::provenance::{sign_keyed, verify_keyed};
 
     #[test]
     fn signing_is_skipped_outside_production() {

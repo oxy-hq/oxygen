@@ -137,7 +137,7 @@ t1 = [
   # reads flags through the port.
   "agentic-airway", "agentic-analytics", "agentic-automation",
   "oxy-surface-core", "oxy-cameras",
-  "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
+  "oxy-custom-apps", "oxy-custom-apps-data", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
   "oxy-previews", "oxy-route-catalog", "oxy-access",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",
   "oxy-workspace-health",
@@ -267,7 +267,7 @@ analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
 cameras       = ["oxy-cameras", "oxy-api-cameras"]
-custom-apps   = ["oxy-custom-apps", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks"]
+custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks"]
 data-plane    = ["oxy-api-data-plane"]
 decision      = ["oxy-decision", "oxy-api-decision"]
 documents     = ["oxy-api-documents"]
@@ -545,7 +545,7 @@ config_adapter = ["oxy-config-loader"]
 domain_cores = [
   "agentic-airway", "agentic-analytics", "agentic-automation",
   "oxy-surface-core", "oxy-cameras",
-  "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
+  "oxy-custom-apps", "oxy-custom-apps-data", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
   "oxy-previews", "oxy-route-catalog", "oxy-access",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",
   "oxy-workspace-health",

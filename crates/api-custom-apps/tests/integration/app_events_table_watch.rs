@@ -3,7 +3,7 @@
 //! ([`install_reader`]): the tracker's pass over a watched table, each
 //! snapshot's event with its deliveries and cursor, and what a person can do
 //! about a cursor that cannot move. The pure shapes are unit-tested in
-//! `oxy_custom_apps::events::table` and `table_watch::{reader, loop_guard}`;
+//! `oxy_custom_apps_data::events::table` and `table_watch::{reader, loop_guard}`;
 //! here is what they are wired to.
 
 use std::collections::BTreeMap;
@@ -22,9 +22,9 @@ use oxy_api_custom_apps::app_events::table_watch::reader::{
 };
 use oxy_api_custom_apps::app_events::table_watch::track::{SNAPSHOTS_PER_PASS, track_once};
 use oxy_api_custom_apps::app_events::table_watch::{breaker, resync};
-use oxy_custom_apps::event_store::deliveries::DeliveryStart;
-use oxy_custom_apps::event_store::table_cursors::{self as cursors, BEHIND_HORIZON, BROKEN};
-use oxy_custom_apps::events::table::{ChangePage, Changed, Row};
+use oxy_custom_apps_data::event_store::deliveries::DeliveryStart;
+use oxy_custom_apps_data::event_store::table_cursors::{self as cursors, BEHIND_HORIZON, BROKEN};
+use oxy_custom_apps_data::events::table::{ChangePage, Changed, Row};
 use oxy_oltp::events::{PLATFORM_WRITER, read_body};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{

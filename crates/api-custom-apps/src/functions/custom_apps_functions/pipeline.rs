@@ -474,7 +474,7 @@ pub(super) struct Finished<'a> {
     /// the audit table is not bloated with every function's output.
     pub(super) persist_result: bool,
     /// Store the run's error capped
-    /// ([`cap_error`](oxy_custom_apps::events::cap_error)): an event's delivery,
+    /// ([`cap_error`](oxy_custom_apps_data::events::cap_error)): an event's delivery,
     /// whose listener's thrown text may carry the event's body, which never
     /// enters Oxy's Postgres whole. Every other run keeps its error as is.
     pub(super) cap_error: bool,
@@ -613,7 +613,7 @@ async fn settle_row(
     update.duration_ms = Set(Some(settled.duration_ms));
     update.error = Set(settled.error.map(|error| {
         if finished.cap_error {
-            oxy_custom_apps::events::cap_error(error)
+            oxy_custom_apps_data::events::cap_error(error)
         } else {
             error.to_string()
         }

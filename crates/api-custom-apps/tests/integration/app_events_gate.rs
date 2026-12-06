@@ -16,7 +16,7 @@ use oxy_api_custom_apps::custom_apps_publish::{
     OrgRef, PublishError, PublishInput, PublishOptions, PublishResult, PublishTarget, publish_with,
 };
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
-use oxy_custom_apps::event_store::subscriptions::listeners;
+use oxy_custom_apps_data::event_store::subscriptions::listeners;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::{Value, json};
 use uuid::Uuid;

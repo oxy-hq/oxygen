@@ -38,6 +38,7 @@ oxy-notifications = { workspace = true }  # ctx.notify, the kind catalogue, home
 oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's adapter (domain S2)
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
 oxy-custom-apps = { workspace = true }    # the serve resolver, build store, caches, usage queue
+oxy-custom-apps-data = { workspace = true }  # app events (envelope, catalogue, event store) and the OLTP change stream's provenance and marks (custom-apps split C2)
 oxy-usage-report = { workspace = true }   # platform facts: the customer-run predicate, the token rates, the week
 # The workspace ports (`FunctionProjectContext::workspace`, depth G4c).
 oxy-config = { workspace = true }

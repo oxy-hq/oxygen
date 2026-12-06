@@ -11,8 +11,8 @@
 //! publishes an event, and the listener that receives it sends.
 
 use oxy_api_custom_apps::app_events::relay::relay_once;
-use oxy_custom_apps::event_store::deliveries::SENDER_REFUSED;
-use oxy_custom_apps::events::provenance::{self, Invoker, Provenance};
+use oxy_custom_apps_data::event_store::deliveries::SENDER_REFUSED;
+use oxy_custom_apps_data::events::provenance::{self, Invoker, Provenance};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -56,8 +56,8 @@ async fn forge_send(
         .await
         .expect("grant the definer function");
     let name = oxy_custom_apps::calls::send_name(callee, "handle", "go");
-    let type_ = oxy_custom_apps::events::qualified_type(sender, &name);
-    let id = oxy_custom_apps::events::event_id(t.org_id, "production", &type_, key);
+    let type_ = oxy_custom_apps_data::events::qualified_type(sender, &name);
+    let id = oxy_custom_apps_data::events::event_id(t.org_id, "production", &type_, key);
     let data = json!({ "n": 4 });
     let actor = actor.to_string();
     let invocation = Uuid::new_v4();
@@ -72,7 +72,7 @@ async fn forge_send(
         causation_id: None,
         depth: 0,
         delay_seconds: 0,
-        data_bytes: oxy_custom_apps::events::jsonb_text_len(&data) as i64,
+        data_bytes: oxy_custom_apps_data::events::jsonb_text_len(&data) as i64,
         schema_revision: None,
         invocation_id: Some(invocation),
     };

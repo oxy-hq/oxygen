@@ -3,9 +3,9 @@
 //! payload; who listens to what; the relay that moves published events out
 //! of an org's outbox and onto the task queue; and each delivery's attempts.
 //! The pure shapes (names, catalogue, envelope) are in
-//! `oxy_custom_apps::events`; the store and its vocabulary (schema revisions,
+//! `oxy_custom_apps_data::events`; the store and its vocabulary (schema revisions,
 //! subscriptions, deliveries, the table cursors, the manifest's declared
-//! events) are in `oxy_custom_apps::event_store` (custom-apps split B3a).
+//! events) are in `oxy_custom_apps_data::event_store` (custom-apps split B3a).
 
 pub mod api;
 pub mod delivery_body;
@@ -20,7 +20,7 @@ pub mod table_watch;
 #[cfg(test)]
 mod tests {
     use super::retention;
-    use oxy_custom_apps::events::MAX_ERROR_CHARS;
+    use oxy_custom_apps_data::events::MAX_ERROR_CHARS;
 
     #[test]
     fn the_dead_sync_stores_a_capped_error() {

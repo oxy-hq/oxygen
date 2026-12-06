@@ -1,6 +1,6 @@
 //! The custom-app domain proper: who may open an app and the cached chain
 //! every app-keyed request runs, which build an environment serves, publish
-//! authority, the manifest, secrets, app events and calls, and the automation
+//! authority, the manifest, secrets, app calls, and the automation
 //! run's row state machine. The future `custom-apps-core` crate (CA1).
 //!
 //! Grouped here as a pure move (CA0): `lib.rs` re-exports every module at the
@@ -32,7 +32,6 @@ pub mod decision_uses;
 pub mod declared_migrations;
 pub mod env_resolve;
 pub mod environments;
-pub mod events;
 /// A queued function run as the platform reads it, and the promote checks'
 /// check-run port (domain CA3).
 pub mod function_runs;
@@ -44,7 +43,6 @@ pub mod non_production;
 /// The `nonProduction` block of `oxy-app.json`: where a non-production
 /// write lands instead of production, checked at publish (custom-apps split B2).
 pub mod nonproduction_destinations;
-pub mod oltp_changes;
 pub mod platform_access;
 /// The promote saga's vocabulary the promote checks read, and its two ports.
 pub mod promotion;
@@ -57,8 +55,6 @@ pub mod read_only_sql;
 pub mod resolve;
 pub mod sandbox_activity;
 pub mod sandbox_instance;
-/// The advisory-lock key of one sandbox's background work.
-pub mod sandbox_lock;
 pub mod sandbox_own;
 pub mod sandbox_reach;
 pub mod sandbox_retention;

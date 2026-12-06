@@ -1,4 +1,4 @@
-//! The change stream relay's platform half (`oxy_custom_apps::oltp_changes::relay_marks` and
+//! The change stream relay's platform half (`oxy_custom_apps_data::oltp_changes::relay_marks` and
 //! `holds`), on the control plane's database. Time is steered with timestamps
 //! written in SQL and zero or small margins, never with sleeps. Each test has
 //! its own org, so a concurrent test's rows are never touched, with one
@@ -13,7 +13,7 @@ use chrono::{DateTime, Utc};
 use oxy_api_custom_apps::oltp_changes::relay::generation::next_generation;
 use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind, Release};
 use oxy_api_custom_apps::oltp_changes::relay::sweep::{sweep_once, weekly_once};
-use oxy_custom_apps::oltp_changes::relay_marks::{
+use oxy_custom_apps_data::oltp_changes::relay_marks::{
     acquire, drained, due, failed, mark_all, nudge, release, renew, succeeded, wake,
 };
 use sea_orm::sea_query::OnConflict;
@@ -576,7 +576,7 @@ pub(crate) async fn enable_oltp_changes(t: &Tenant) {
         oxy_feature_flags::cache::load_once(crate::oltp_changes_fixture::flag_db(&t.db))
             .await
             .expect("load the flag cache");
-        if oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), t.org_id) {
+        if oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), t.org_id) {
             return;
         }
     }

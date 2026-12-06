@@ -25,7 +25,7 @@ use uuid::Uuid;
 use super::owner::{current_tenant, owner_client};
 use super::relay::holds::{self, HoldKind, Holds, Release};
 use super::relay::{BASELINE_STATEMENT_TIMEOUT, BEGIN_LOCK_TIMEOUT, PRODUCTION};
-use oxy_custom_apps::oltp_changes::relay_marks as marks;
+use oxy_custom_apps_data::oltp_changes::relay_marks as marks;
 
 /// The body of the resync route. Only production has a change stream.
 #[derive(Debug, Default, Deserialize)]
@@ -175,7 +175,7 @@ pub async fn resync_with(
     table: Option<&str>,
     chunk: i64,
 ) -> Result<ResyncReport, ResyncError> {
-    if !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id) {
+    if !oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id) {
         return Err(ResyncError::Off);
     }
     let writer = app_writer_name(app_slug).ok_or(ResyncError::NoCapture)?;

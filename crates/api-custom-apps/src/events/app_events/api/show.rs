@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 use super::reply::ApiError;
 use crate::app_events::delivery_body::load_event_data;
-use oxy_custom_apps::event_store::deliveries::BODY_GONE;
+use oxy_custom_apps_data::event_store::deliveries::BODY_GONE;
 
 /// How far up a causation chain the reply walks: past a publish's depth limit.
 const MAX_PARENTS: usize = 16;

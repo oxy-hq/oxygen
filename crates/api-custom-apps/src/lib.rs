@@ -868,7 +868,7 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
 pub(crate) use oxy_surface_core::agent_fixture as custom_apps_agent_fixture;
 
 /// The deployment's master key, which seals secrets at rest and from which
-/// the provenance MACs' per-org keys derive (`oxy_custom_apps::events::
+/// the provenance MACs' per-org keys derive (`oxy_custom_apps_data::events::
 /// provenance`, `oltp_changes::provenance`): read here and handed to them, so
 /// the domain names no platform crate (domain CA7).
 pub(crate) fn master_key() -> [u8; 32] {

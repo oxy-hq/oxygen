@@ -28,14 +28,14 @@
 //! carried, so its sends run as the system.
 
 use oxy_custom_apps::calls::send_name;
-use oxy_custom_apps::events::{MAX_KEY_LEN, MAX_PAYLOAD_BYTES, jsonb_text_len};
+use oxy_custom_apps_data::events::{MAX_KEY_LEN, MAX_PAYLOAD_BYTES, jsonb_text_len};
 use oxy_oltp::events::PUBLISH_WITH_INVOKER_SQL;
 use serde_json::{Value, json};
 
 use super::apps_op::{Person, Target};
 use super::events_op::{Checked, delay_seconds, holds_nul};
 use super::*;
-use oxy_custom_apps::events::provenance::Invoker;
+use oxy_custom_apps_data::events::provenance::Invoker;
 
 const KEY_INVALID: &str = "AppCallRefused: `key` must be 1–200 characters without U+0000";
 

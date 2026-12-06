@@ -44,7 +44,7 @@
 //! environment is not taking events is held (§6.7).
 //!
 //! **Nor a row the host did not sign** (R25(c),
-//! [`provenance`](oxy_custom_apps::events::provenance)). App
+//! [`provenance`](oxy_custom_apps_data::events::provenance)). App
 //! SQL can call `oxy_events.publish` itself, around every check the host
 //! makes; the host signs each row it writes with the org's key, which never
 //! enters the store. A row whose MAC is missing or does not match its fields
@@ -59,11 +59,11 @@
 //! another app's event before it is published.
 //!
 //! **Nor the payload's size.** A row whose payload is over
-//! [`MAX_PAYLOAD_BYTES`](oxy_custom_apps::events::MAX_PAYLOAD_BYTES), measured
+//! [`MAX_PAYLOAD_BYTES`](oxy_custom_apps_data::events::MAX_PAYLOAD_BYTES), measured
 //! in the store as `jsonb` text, is stored with
 //! `relay_error` and its size, and is never delivered. The host measures a
 //! publish the same way
-//! ([`jsonb_text_len`](oxy_custom_apps::events::jsonb_text_len)) and the
+//! ([`jsonb_text_len`](oxy_custom_apps_data::events::jsonb_text_len)) and the
 //! definer function refuses such a row by this very expression, so this is a
 //! backstop for a row stored before that bound. The relay reads no body, so
 //! no row, however large or however its numbers are written, can exhaust a
@@ -78,7 +78,7 @@
 //! ([`enqueue_relay`]), and a pass that claimed a full batch queues the next
 //! one itself, so a backlog drains without waiting for the sweep. Every
 //! publish also marks its (org, environment) in the platform
-//! ([`marks`](oxy_custom_apps::events::marks)), and a pass that claimed less than a full batch
+//! ([`marks`](oxy_custom_apps_data::events::marks)), and a pass that claimed less than a full batch
 //! marks it drained as of when it began claiming — unless, in its claim's own
 //! snapshot, it left rows waiting (another pass holds them), when the mark
 //! stays due and its wait (`pending_since`) follows the oldest row actually
@@ -127,7 +127,7 @@ use chrono::Utc;
 use entity::{app_environments, app_event_deliveries, app_events, apps};
 use futures::FutureExt;
 use oxy_custom_apps::calls::SendTarget;
-use oxy_custom_apps::events::{MAX_DELAY_SECS, OxyEvent};
+use oxy_custom_apps_data::events::{MAX_DELAY_SECS, OxyEvent};
 use oxy_oltp::entity::roles::{self as oltp_roles, WriterKind};
 use oxy_oltp::events::{OutboxKey, OutboxRow};
 use oxy_oltp::schema::app_writer_name;
@@ -146,11 +146,11 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::custom_apps_functions::function_task_policy;
-use oxy_custom_apps::event_store::is_relayed;
-use oxy_custom_apps::event_store::subscriptions::{Listener, listeners};
-use oxy_custom_apps::events::marks;
-use oxy_custom_apps::events::table::is_table_event_type;
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
+use oxy_custom_apps_data::event_store::is_relayed;
+use oxy_custom_apps_data::event_store::subscriptions::{Listener, listeners};
+use oxy_custom_apps_data::events::marks;
+use oxy_custom_apps_data::events::table::is_table_event_type;
 
 // Which store an environment's events wait in, and what a store vouches for.
 mod vouch;
@@ -255,7 +255,7 @@ pub struct RelayedEvent {
     /// Who a directed event's sending run ran as, verified against the host's
     /// invoker MAC (`relay::read`): its delivery runs as that person. `None`
     /// for every other event, and for a send that runs as the system.
-    pub invoker: Option<oxy_custom_apps::events::provenance::Invoker>,
+    pub invoker: Option<oxy_custom_apps_data::events::provenance::Invoker>,
 }
 
 /// A listener's retry policy: the `retries` its manifest declares (a single
@@ -454,7 +454,7 @@ fn unverified(event: &RelayedEvent) -> bool {
     event
         .relay_error
         .as_deref()
-        .is_some_and(oxy_custom_apps::events::provenance::is_unverified)
+        .is_some_and(oxy_custom_apps_data::events::provenance::is_unverified)
 }
 
 /// Log how many of `events`, read from `target`, were quarantined for their
@@ -542,7 +542,7 @@ pub(crate) async fn fan_out(
 }
 
 /// A table cursor's move, made in the transaction that stores the event
-/// ([`oxy_custom_apps::event_store::table_cursors::advance_in`]).
+/// ([`oxy_custom_apps_data::event_store::table_cursors::advance_in`]).
 pub(crate) struct CursorMove {
     pub id: Uuid,
     pub from: Option<i64>,
@@ -661,7 +661,7 @@ async fn store_and_fan_out(
         }
     }
     if let Some(cursor) = cursor
-        && !oxy_custom_apps::event_store::table_cursors::advance_in(
+        && !oxy_custom_apps_data::event_store::table_cursors::advance_in(
             &txn,
             cursor.id,
             cursor.from,

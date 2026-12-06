@@ -24,23 +24,26 @@ use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::function_schema::MAX_SCHEMA_BYTES;
-
 /// The events a build's manifest declares, each schema checked. Names the
 /// event in the message, so a publish refused for a bad schema says which.
 ///
-/// Each schema is at most [`MAX_SCHEMA_BYTES`] serialized, the cap a
-/// function's schema has: a schema is stored with every build, compiled for
-/// every publish of the event, and compared with its revisions by the gate
+/// Each schema is at most `max_schema_bytes` serialized. The publish passes
+/// the cap a function's schema has (`oxy_custom_apps::function_schema::
+/// MAX_SCHEMA_BYTES`, which this crate cannot name: the two are siblings): a
+/// schema is stored with every build, compiled for every publish of the
+/// event, and compared with its revisions by the gate
 /// ([`schema::incompatibilities`]), so every document those read is bounded.
-pub fn declared_events(manifest: Option<&Value>) -> Result<EventCatalog, String> {
+pub fn declared_events(
+    manifest: Option<&Value>,
+    max_schema_bytes: usize,
+) -> Result<EventCatalog, String> {
     let catalog = EventCatalog::from_manifest(manifest)?;
     for (name, decl) in &catalog.events {
         let size = serde_json::to_vec(&decl.schema).map_or(usize::MAX, |b| b.len());
-        if size > MAX_SCHEMA_BYTES {
+        if size > max_schema_bytes {
             return Err(format!(
                 "event `{name}`: its schema is {size} bytes; an event's schema may be at most \
-                 {MAX_SCHEMA_BYTES} bytes"
+                 {max_schema_bytes} bytes"
             ));
         }
         schema::check_schema(&decl.schema).map_err(|e| format!("event `{name}`: {e}"))?;
@@ -73,6 +76,12 @@ pub fn is_relayed(environment: &str) -> bool {
     AppEnvironment::parse(environment).is_some()
 }
 
+/// The cap the publish passes [`declared_events`] (`oxy_custom_apps::
+/// function_schema::MAX_SCHEMA_BYTES`, 16 KiB), for this crate's tests, which
+/// cannot name the core's constant.
+#[cfg(test)]
+pub(crate) const TEST_MAX_SCHEMA_BYTES: usize = 16 * 1024;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,7 +91,7 @@ mod tests {
     /// comparison and validation then reads a bounded document.
     #[test]
     fn an_event_schema_over_the_size_cap_is_refused_at_admission() {
-        use crate::function_schema::MAX_SCHEMA_BYTES;
+        const MAX_SCHEMA_BYTES: usize = TEST_MAX_SCHEMA_BYTES;
         let schema = |description_len: usize| serde_json::json!({"type":"object","description":"x".repeat(description_len)});
         let base = serde_json::to_vec(&schema(0)).unwrap().len();
         let manifest =
@@ -90,10 +99,11 @@ mod tests {
 
         let at_cap = schema(MAX_SCHEMA_BYTES - base);
         assert_eq!(serde_json::to_vec(&at_cap).unwrap().len(), MAX_SCHEMA_BYTES);
-        declared_events(Some(&manifest(at_cap))).expect("at the cap");
+        declared_events(Some(&manifest(at_cap)), MAX_SCHEMA_BYTES).expect("at the cap");
 
         let over = schema(MAX_SCHEMA_BYTES - base + 1);
-        let error = declared_events(Some(&manifest(over))).expect_err("over the cap");
+        let error =
+            declared_events(Some(&manifest(over)), MAX_SCHEMA_BYTES).expect_err("over the cap");
         assert_eq!(
             error,
             format!(

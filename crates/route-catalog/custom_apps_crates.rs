@@ -45,6 +45,12 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "custom-apps",
         surface: false,
     },
+    // App events and the OLTP change stream's vocabulary, cut out of the core
+    // in custom-apps split C2.
+    CustomAppsCrate {
+        dir: "custom-apps-data",
+        surface: false,
+    },
 ];
 
 /// The marker a neutral `src` path starts with.

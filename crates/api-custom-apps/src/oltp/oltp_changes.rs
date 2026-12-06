@@ -7,8 +7,8 @@
 //!   OLTP migrations and before its pointer moves, on the tables the build
 //!   declares, and removed from those it no longer does. Behind the per-org
 //!   flag `oltp_changes`
-//!   ([`enabled_for`](oxy_custom_apps::oltp_changes::enabled_for)).
-//! - [`provenance`](oxy_custom_apps::oltp_changes::provenance): who made each
+//!   ([`enabled_for`](oxy_custom_apps_data::oltp_changes::enabled_for)).
+//! - [`provenance`](oxy_custom_apps_data::oltp_changes::provenance): who made each
 //!   change, signed. The host signs every production `ctx.oltp` transaction
 //!   of an app that declares a table, and each migration file such an app
 //!   applies to production; the relay verifies the MAC each log row carries.

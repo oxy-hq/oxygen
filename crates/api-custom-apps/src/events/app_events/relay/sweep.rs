@@ -37,7 +37,7 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
     for due in marks::due(db, SETTLE, STALE_AFTER).await? {
         let (org_id, environment) = (due.org_id, due.environment.as_str());
         if !is_relayed(environment)
-            || !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id)
+            || !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id)
         {
             continue;
         }

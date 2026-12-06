@@ -12,7 +12,7 @@ use super::destructive::{Discard, Purge};
 use super::redeliver::{REDELIVERABLE, Selection};
 use super::replay::{Replay, floor};
 use super::reply::{ApiError, environment, listener, time};
-use oxy_custom_apps::event_store::subscriptions::listeners;
+use oxy_custom_apps_data::event_store::subscriptions::listeners;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct EnvironmentQuery {
@@ -114,7 +114,7 @@ pub(super) fn found_id(org_id: Uuid, q: &FindQuery) -> Result<Uuid, ApiError> {
     let event_type = required("type", &q.event_type)?;
     let key = required("key", &q.key)?;
     let environment = environment(q.environment.as_deref())?.name();
-    Ok(oxy_custom_apps::events::event_id(
+    Ok(oxy_custom_apps_data::events::event_id(
         org_id,
         &environment,
         event_type,

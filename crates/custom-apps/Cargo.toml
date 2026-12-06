@@ -20,7 +20,7 @@ test-fixtures = ["dep:duckdb"]
 # held run queued as a task spec.
 agentic-core = { workspace = true }
 # The kernel SQL rules: an Airhouse migration file's DDL rules
-# (`app_migrations::airhouse_rules`) and the event-table read check (domain A1).
+# (`app_migrations::airhouse_rules`) and the environment policy's SQL fences.
 oxy-sql-rules = { workspace = true }
 entity = { workspace = true }
 oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing vocabulary
@@ -49,13 +49,8 @@ duckdb = { workspace = true, optional = true }
 futures = { workspace = true }
 # The baked-in custom-app templates (`app_templates`, domain CA3).
 include_dir = { workspace = true }
-# App events: an event schema's check and a payload's validation, no remote
-# `$ref` (`event_store::schema`, custom-apps split B3a).
-jsonschema = { workspace = true }
-# The provenance MACs of app events and OLTP changes (`events::provenance`,
-# `oltp_changes::provenance`): HMAC-SHA256 under an org key, sent as hex.
+# A migration file's checksum, as hex (`app_migrations::plan`).
 hex = { workspace = true }
-hmac = { workspace = true }
 # Header and status types only (the serve resolver takes the request's headers
 # and answers with a status); no framework.
 http = { workspace = true }
@@ -73,9 +68,6 @@ serde_json = { workspace = true }
 # The secret keys a function's source writes (`shared_env::written_secret_keys`).
 regex = { workspace = true }
 sha2 = { workspace = true }
-# The transaction-scoped advisory lock a subscription reconcile takes
-# (`event_store::subscriptions`), on the pool sea-orm hands out.
-sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
@@ -89,9 +81,6 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `automation_run`'s Sentry class pin reads the filter (domain CA11: the crate
 # itself no longer records metrics or mints hubs; the surface and the host do).
 oxy-telemetry = { workspace = true }
-# Tests only (domain CA4): the change-capture settings' names the provenance
-# test pins against the store's (`oxy_oltp::platform`).
-oxy-oltp = { workspace = true }
 # `automation_run::settle`'s in-source DB tests share the harness in
 # `oxy_test_utils::db`, which runs the central and runtime migrators against
 # `OXY_DATABASE_URL` (the runtime migrator is `agentic-runtime`'s), and queue

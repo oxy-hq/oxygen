@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::{BATCH, RelayStats, enqueue_relay, marks, relay_rows};
 use crate::app_events::stores::relayed_stores;
-use oxy_custom_apps::event_store::is_relayed;
+use oxy_custom_apps_data::event_store::is_relayed;
 
 /// Relay one batch from each store of `org_id`'s `environment` outbox
 /// ([`relayed_stores`]: one for production and staging; for a sandbox, the
@@ -35,7 +35,7 @@ pub async fn relay_once(
         tracing::debug!(%org_id, environment, "app events: this environment's outbox is not relayed");
         return Ok(RelayStats::default());
     }
-    if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
+    if !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id) {
         // Inert: the rows wait, the store is not touched.
         tracing::debug!(%org_id, environment, "app events: off for this org; nothing relayed");
         return Ok(RelayStats::default());

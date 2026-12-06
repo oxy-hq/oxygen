@@ -4,7 +4,7 @@
 //! The relay drains `oxy_changes.log` on demand rather than on a poll, so a
 //! transaction of an app that declares tables records a "nudge" for its
 //! (org, environment) in the platform database first
-//! (`oxy_custom_apps::oltp_changes::relay_marks::nudge`). If the nudge cannot be recorded the caller drops
+//! (`oxy_custom_apps_data::oltp_changes::relay_marks::nudge`). If the nudge cannot be recorded the caller drops
 //! the transaction, which rolls it back: a change must never commit without
 //! the relay having been asked to look.
 //!
@@ -21,7 +21,7 @@ use uuid::Uuid;
 use super::signs;
 use super::*;
 use crate::oltp_changes::relay::NUDGE_DEBOUNCE;
-use oxy_custom_apps::oltp_changes::relay_marks as marks;
+use oxy_custom_apps_data::oltp_changes::relay_marks as marks;
 
 /// When each (org, environment) was last nudged by this process.
 static LAST_NUDGE: LazyLock<Mutex<HashMap<(Uuid, String), Instant>>> =
@@ -63,7 +63,10 @@ impl ProjectFunctionHost {
         &self,
     ) -> Result<(), String> {
         if !signs(self.caps.oltp_changes, &self.policy)
-            || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), self.org_id)
+            || !oxy_custom_apps_data::oltp_changes::enabled_for(
+                oxy_feature_flags::port(),
+                self.org_id,
+            )
         {
             return Ok(());
         }
@@ -94,7 +97,10 @@ impl ProjectFunctionHost {
     ) {
         if !renudges_after(took)
             || !signs(self.caps.oltp_changes, &self.policy)
-            || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), self.org_id)
+            || !oxy_custom_apps_data::oltp_changes::enabled_for(
+                oxy_feature_flags::port(),
+                self.org_id,
+            )
         {
             return;
         }

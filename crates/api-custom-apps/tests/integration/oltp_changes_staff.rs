@@ -15,7 +15,7 @@ use axum::routing::{get, post, put};
 use oxy_api_custom_apps::admin::apps::{guarded, oltp_changes};
 use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
 use oxy_authn::middleware::{AuthState, auth_middleware};
-use oxy_custom_apps::oltp_changes::relay_marks::{nudge, set_interval};
+use oxy_custom_apps_data::oltp_changes::relay_marks::{nudge, set_interval};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use tower::ServiceExt;

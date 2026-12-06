@@ -15,7 +15,7 @@
 
 use airhouse::app_schema::is_environment_schema;
 use airhouse::sql_parse::with_parsed;
-use oxy_custom_apps::events::table::TableRef;
+use oxy_custom_apps_data::events::table::TableRef;
 use sqlparser::ast::ObjectNamePart;
 use sqlparser::dialect::DuckDbDialect;
 

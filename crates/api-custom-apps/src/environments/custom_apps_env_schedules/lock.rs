@@ -16,7 +16,7 @@
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
-use oxy_custom_apps::core::sandbox_lock::lock_key;
+use oxy_custom_apps_data::sandbox_lock::lock_key;
 
 /// How long a reconcile waits for another one of the same environment.
 const SET_LOCK_TIMEOUT: &str = "SET LOCAL lock_timeout = '10s'";

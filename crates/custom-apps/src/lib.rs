@@ -16,8 +16,9 @@
 //! - `agent_built`: the mark of a build a sandbox agent token published.
 //! - `audience`: who can reach an app (the rule `ctx.org.*` and `ctx.notify` share).
 //! - `calls`: app-to-app calls: the manifest's `calls` / `callable` keys, the budget and error labels.
-//! - `events`: app events: the deterministic event id, the `OxyEvent` envelope and the
-//!   manifest's `events` catalogue and `on` / `events.publish` keys.
+//! - App events (the `OxyEvent` envelope, the manifest's `events` catalogue, the
+//!   event store) and the OLTP change stream's provenance and relay marks are
+//!   `oxy-custom-apps-data`'s since custom-apps split C2.
 //! - `function_trigger`: why a one-off function job was queued, and what the queue reads back.
 //! - `build_state`: what a build row says about whether it may go live.
 //! - `environments`, `publish_authz`: pointer writes and publish authority.
@@ -82,7 +83,6 @@
 // are children of `planes`, re-exported here as `oxy_custom_apps::{storage, outbox}`.
 pub mod bundles;
 pub mod core;
-pub mod data;
 pub mod planes;
 pub mod runtime;
 pub mod usage;
@@ -94,14 +94,13 @@ pub use self::bundles::{
 pub use self::core::{
     agent, agent_built, app_check, app_migrations, app_names, app_templates, auth, authenticate,
     automation_run, build_checks, build_state, cache, calls, catalog, custom_domains,
-    decision_uses, declared_migrations, env_resolve, environments, events, function_runs,
-    function_trigger, gate, gate_user, manifest, non_production, nonproduction_destinations,
-    oltp_changes, platform_access, promotion, publish_authz, publisher, reach, read_only_sql,
-    resolve, sandbox_activity, sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention,
-    secret_audit, secret_declared, secret_grants, secret_scope, shared_env, source, staging_build,
-    staging_held, staging_pin, sync, thread_source, usage_probe, workspace_actions, write_record,
+    decision_uses, declared_migrations, env_resolve, environments, function_runs, function_trigger,
+    gate, gate_user, manifest, non_production, nonproduction_destinations, platform_access,
+    promotion, publish_authz, publisher, reach, read_only_sql, resolve, sandbox_activity,
+    sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_declared,
+    secret_grants, secret_scope, shared_env, source, staging_build, staging_held, staging_pin,
+    sync, thread_source, usage_probe, workspace_actions, write_record,
 };
-pub use self::data::event_store;
 pub use self::planes::{outbox, storage};
 pub use self::runtime::{env_policy, log_line, tail};
 #[cfg(any(test, feature = "test-fixtures"))]

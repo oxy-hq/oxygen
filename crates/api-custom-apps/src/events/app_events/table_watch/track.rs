@@ -25,7 +25,7 @@
 //!    (compaction, other tables) is skipped by the cursor moving past it.
 
 use entity::app_event_table_cursors as cursors;
-use oxy_custom_apps::events::table::TableRef;
+use oxy_custom_apps_data::events::table::TableRef;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use serde_json::Value;
@@ -35,7 +35,7 @@ use super::publish::{PublishError, publish_change};
 use super::reader::{Columns, ReadError, TableReader, broken_columns, reader};
 use super::{Attention, breaker, page};
 use airhouse::app_schema::environment_schema;
-use oxy_custom_apps::event_store::table_cursors::{
+use oxy_custom_apps_data::event_store::table_cursors::{
     ACTIVE, BEHIND_HORIZON, BROKEN, Checked, place, record_check, set_state,
 };
 
@@ -96,15 +96,15 @@ pub async fn track_once(
     org_id: Uuid,
     environment: &str,
 ) -> Result<TrackStats, String> {
-    if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id)
-        || !oxy_custom_apps::event_store::is_relayed(environment)
+    if !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id)
+        || !oxy_custom_apps_data::event_store::is_relayed(environment)
     {
         return Ok(TrackStats::default());
     }
     let reader = reader();
     let mut stats = TrackStats::default();
     for cursor in
-        oxy_custom_apps::event_store::table_cursors::of_environment(db, org_id, environment)
+        oxy_custom_apps_data::event_store::table_cursors::of_environment(db, org_id, environment)
             .await
             .map_err(|e| e.to_string())?
     {
@@ -127,7 +127,7 @@ async fn track_cursor(
     stats: &mut TrackStats,
 ) -> Result<Outcome, String> {
     let db_err = |e: sea_orm::DbErr| e.to_string();
-    let Some(table) = oxy_custom_apps::event_store::table_cursors::table_of(cursor) else {
+    let Some(table) = oxy_custom_apps_data::event_store::table_cursors::table_of(cursor) else {
         let detail = format!("`{}` is not a table name", cursor.table_ref);
         set_state(db, cursor.id, BROKEN, Some(&detail))
             .await
@@ -137,18 +137,18 @@ async fn track_cursor(
     // Outside production a watch records nothing until a listener's events
     // switch is on, then starts from the snapshot current at that moment, so
     // production's churn never fills a sandbox with held rows.
-    if !oxy_custom_apps::event_store::table_cursors::delivers(db, cursor)
+    if !oxy_custom_apps_data::event_store::table_cursors::delivers(db, cursor)
         .await
         .map_err(db_err)?
     {
-        oxy_custom_apps::event_store::table_cursors::unplace(db, cursor.id)
+        oxy_custom_apps_data::event_store::table_cursors::unplace(db, cursor.id)
             .await
             .map_err(db_err)?;
         return Ok(Outcome::Done);
     }
     // What the app's own `ctx.airhouse.query` could not read is never read by
     // the platform on its behalf, whatever put the watch there.
-    if let Err(why) = oxy_custom_apps::events::table_declare::check_readable(&table) {
+    if let Err(why) = oxy_custom_apps_data::events::table_declare::check_readable(&table) {
         set_state(db, cursor.id, BROKEN, Some(&why))
             .await
             .map_err(db_err)?;
@@ -278,7 +278,7 @@ async fn placed(
         reader
             .snapshot_at(
                 ws,
-                oxy_custom_apps::event_store::table_cursors::created(cursor),
+                oxy_custom_apps_data::event_store::table_cursors::created(cursor),
             )
             .await
             .map_err(|e| e.to_string())?

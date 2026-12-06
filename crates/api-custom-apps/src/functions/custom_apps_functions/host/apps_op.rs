@@ -40,7 +40,7 @@
 use std::time::{Duration, Instant};
 
 use oxy_custom_apps::calls::{CallErrorKind, MAX_CALL_BODY_BYTES, cycle_refusal, truncate_error};
-use oxy_custom_apps::events::MAX_DEPTH;
+use oxy_custom_apps_data::events::MAX_DEPTH;
 
 use super::super::limits::{self, ChainBudget, ChainRefusal, NestedRefusal};
 use serde_json::Value;

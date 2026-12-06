@@ -1,13 +1,16 @@
 //! Whether an event's listener still takes it, before anything runs
 //! (`delivery::deliver`).
 
+use entity::apps;
 use oxy_custom_apps::calls::SendTarget;
-use oxy_custom_apps::events::OxyEvent;
+use oxy_custom_apps::env_resolve::resolve_function_environment;
+use oxy_custom_apps_data::events::OxyEvent;
+use sea_orm::{DbErr, EntityTrait};
 
 use super::event_name;
 use crate::app_function_executor::JobArgs;
 use crate::custom_apps_functions::queued_admission::QueuedTrigger;
-use oxy_custom_apps::event_store::subscriptions;
+use oxy_custom_apps_data::event_store::subscriptions;
 
 /// Whether the listener runs: [`admit`]'s answer.
 pub(super) enum Admitted {
@@ -41,15 +44,7 @@ pub(super) async fn admit(job: &JobArgs, envelope: &OxyEvent) -> Admitted {
             envelope.event_type, job.function_name
         ));
     }
-    match subscriptions::listener_subscribes(
-        &job.db,
-        job.app_id,
-        &job.environment,
-        &job.function_name,
-        &envelope.event_type,
-    )
-    .await
-    {
+    match listener_subscribes(job, &envelope.event_type).await {
         Ok(true) => Admitted::Run,
         Ok(false) => Admitted::Kill(format!(
             "listener no longer subscribes to {}",
@@ -57,6 +52,20 @@ pub(super) async fn admit(job: &JobArgs, envelope: &OxyEvent) -> Admitted {
         )),
         Err(e) => Admitted::Failed(format!("could not read the listener's subscription: {e}")),
     }
+}
+
+/// Whether the job's function, in the build its environment serves now, still
+/// subscribes to `event_type`: the app row (gone: no), the build its
+/// environment serves (none: no), then the build's own declaration
+/// ([`subscriptions::listener_subscribes`]). Any read error is an `Err`.
+async fn listener_subscribes(job: &JobArgs, event_type: &str) -> Result<bool, DbErr> {
+    let Some(app) = apps::Entity::find_by_id(job.app_id).one(&job.db).await? else {
+        return Ok(false);
+    };
+    let build_id = resolve_function_environment(&job.db, &app, &job.environment)
+        .await?
+        .build_id;
+    subscriptions::listener_subscribes(&job.db, build_id, &job.function_name, event_type).await
 }
 
 /// Whether a delivery run by `trigger` is to a function that must still

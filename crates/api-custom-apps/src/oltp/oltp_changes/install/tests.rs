@@ -4,8 +4,8 @@ use oxy_oltp::platform::{CHANGES_SCHEMA, CHANGES_SHAPES_TABLE, steps_since};
 
 use super::{InstallError, InstallSummary, LATEST_SHAPE_SQL};
 use crate::oltp_changes::owner::CHANGES_STEP;
+use oxy_custom_apps::app_migrations::oltp_install::APPLYING;
 use oxy_custom_apps::app_migrations::types::MigrationError;
-use oxy_custom_apps::oltp_changes::install::APPLYING;
 
 /// The step a store must have reached to hold any capture is the one that
 /// creates `oxy_changes`.

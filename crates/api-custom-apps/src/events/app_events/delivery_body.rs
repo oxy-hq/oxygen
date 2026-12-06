@@ -1,12 +1,12 @@
 //! The half of a delivery's `begin` that reads the event's body from the
 //! org's OLTP store (app events design §6.2, §6.6). The records, the attempt
-//! bookkeeping and what a read answers are `oxy_custom_apps::event_store`'s
+//! bookkeeping and what a read answers are `oxy_custom_apps_data::event_store`'s
 //! (`deliveries`, `envelope`); the body read stays here, beside the store
 //! client, which that crate does not name.
 
 use entity::app_events;
-use oxy_custom_apps::event_store::deliveries::{self, DeliveryStart, Opened};
-use oxy_custom_apps::event_store::envelope::BodyError;
+use oxy_custom_apps_data::event_store::deliveries::{self, DeliveryStart, Opened};
+use oxy_custom_apps_data::event_store::envelope::BodyError;
 use oxy_oltp::events::{EventsError, read_body};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{DatabaseConnection, DbErr};
@@ -18,7 +18,7 @@ use super::stores::store_of;
 /// Lock the delivery, skip it unless it is pending, close an attempt an
 /// earlier run left open as `crash`, then open attempt n + 1 and count it, in
 /// one transaction; then, the lock released, read the event's body from the
-/// org's store (`oxy_custom_apps::event_store::deliveries` says why in that
+/// org's store (`oxy_custom_apps_data::event_store::deliveries` says why in that
 /// order).
 pub async fn begin(db: &DatabaseConnection, delivery_id: Uuid) -> Result<DeliveryStart, DbErr> {
     let (records, info) = match deliveries::open(db, delivery_id).await? {

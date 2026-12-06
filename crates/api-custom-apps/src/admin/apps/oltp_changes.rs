@@ -33,7 +33,7 @@ use uuid::Uuid;
 use crate::oltp_changes::relay::{PRODUCTION, enqueue_relay};
 use crate::oltp_changes::resync::{self, ResyncError, ResyncReport, ResyncRequest};
 use crate::oltp_changes::status::{self, Status};
-use oxy_custom_apps::oltp_changes::relay_marks as marks;
+use oxy_custom_apps_data::oltp_changes::relay_marks as marks;
 
 type Refusal = (StatusCode, String);
 
@@ -246,7 +246,7 @@ pub async fn sync(
 ) -> Result<Json<SyncQueued>, Refusal> {
     let db = establish_connection().await.map_err(internal)?;
     let app = app_in_scope(&scope, &db, id).await?;
-    if !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), app.org_id) {
+    if !oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), app.org_id) {
         return Err((
             StatusCode::CONFLICT,
             "the org's oltp_changes flag is off".to_owned(),

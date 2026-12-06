@@ -7,7 +7,7 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use super::types::MigrationError;
-use oxy_custom_apps::oltp_changes::relay_marks as marks;
+use oxy_custom_apps_data::oltp_changes::relay_marks as marks;
 
 /// The environment a promote applies to.
 const ENVIRONMENT: &str = "production";
@@ -21,7 +21,7 @@ pub(super) async fn nudge_before_apply(
     captures_changes: bool,
 ) -> Result<(), MigrationError> {
     if !captures_changes
-        || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
+        || !oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
     {
         return Ok(());
     }
@@ -41,7 +41,7 @@ pub(crate) async fn nudge_after_install(
     captures_changes: bool,
 ) {
     if !captures_changes
-        || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
+        || !oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
     {
         return;
     }

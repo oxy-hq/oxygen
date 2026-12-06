@@ -269,7 +269,7 @@ struct FunctionManifestEntry {
     /// Events this function listens to: a qualified `<app>/<event>` string or an
     /// array of them. A function may also have a `route`, `schedule` or
     /// `webhook`. The strings are validated where the manifest is checked
-    /// (`oxy_custom_apps::events::catalog::function_subscribes`), not here.
+    /// (`oxy_custom_apps_data::events::catalog::function_subscribes`), not here.
     #[serde(default)]
     on: Option<OnSpec>,
     /// Opt-in capability to publish events: `"events": { "publish": [...] }`
@@ -473,8 +473,8 @@ enum OnSpec {
 
 /// One entry of `on`: an event type, or a table to watch. The strings are
 /// validated where the manifest is checked
-/// (`oxy_custom_apps::events::catalog::function_subscribes` and
-/// `oxy_custom_apps::events::table::function_table_watches`), not here.
+/// (`oxy_custom_apps_data::events::catalog::function_subscribes` and
+/// `oxy_custom_apps_data::events::table::function_table_watches`), not here.
 #[derive(Debug, Deserialize, Clone)]
 #[serde(untagged)]
 enum OnEntry {
@@ -1663,7 +1663,7 @@ pub(crate) type RunEventSink = tokio::sync::mpsc::Sender<(String, serde_json::Va
 #[cfg(feature = "custom-app-functions")]
 pub(crate) struct EventRun {
     pub cause: runtime::EventCause,
-    pub delivery: oxy_custom_apps::event_store::deliveries::DeliveryInfo,
+    pub delivery: oxy_custom_apps_data::event_store::deliveries::DeliveryInfo,
     /// Set for the delivery of a `ctx.apps.send`: who sent it (`ctx.caller`).
     pub caller: Option<runtime::CtxCaller>,
     /// Set for a send delivered as the person who sent it, stood up again
@@ -2273,7 +2273,7 @@ struct RunArgs<'a> {
     /// manual run.
     event: Option<runtime::EventCause>,
     /// `ctx.delivery`, set with `event`.
-    delivery: Option<oxy_custom_apps::event_store::deliveries::DeliveryInfo>,
+    delivery: Option<oxy_custom_apps_data::event_store::deliveries::DeliveryInfo>,
     /// `ctx.caller`: set when another app's call or send started this run.
     called_by: Option<runtime::CtxCaller>,
     /// Where a call put this run in its chain (`call_run`); an event run's

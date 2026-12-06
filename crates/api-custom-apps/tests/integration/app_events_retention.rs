@@ -18,9 +18,9 @@ use oxy_api_custom_apps::app_events::retention::{SweepStats, sweep_once, sweep_o
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
-use oxy_custom_apps::event_store::retire::retire_environment_events;
-use oxy_custom_apps::event_store::schema::{live_revision, revision_for};
-use oxy_custom_apps::events::{OxyEvent, event_id, qualified_type};
+use oxy_custom_apps_data::event_store::retire::retire_environment_events;
+use oxy_custom_apps_data::event_store::schema::{live_revision, revision_for};
+use oxy_custom_apps_data::events::{OxyEvent, event_id, qualified_type};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,
@@ -842,7 +842,7 @@ async fn retiring_an_environment_deletes_its_outbox_mark() {
             .expect("create the sandbox");
     }
     for environment in ["dev-r1", "production"] {
-        oxy_custom_apps::events::marks::mark_published(&t.db, t.org_id, environment)
+        oxy_custom_apps_data::events::marks::mark_published(&t.db, t.org_id, environment)
             .await
             .expect("mark");
     }

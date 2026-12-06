@@ -601,13 +601,13 @@ async fn forge(
     outbox::ensure_publishable(&t.db, t.org_id, &OutboxTarget::Production, &conn.role)
         .await
         .expect("grant the definer function");
-    let type_ = oxy_custom_apps::events::qualified_type(sender, name);
-    let id = oxy_custom_apps::events::event_id(t.org_id, "production", &type_, key);
+    let type_ = oxy_custom_apps_data::events::qualified_type(sender, name);
+    let id = oxy_custom_apps_data::events::event_id(t.org_id, "production", &type_, key);
     let data = json!({ "n": 1 });
-    let mac = oxy_custom_apps::events::provenance::sign_hex(
+    let mac = oxy_custom_apps_data::events::provenance::sign_hex(
         &oxy_platform::secrets::get_encryption_key(),
         t.org_id,
-        &oxy_custom_apps::events::provenance::Provenance {
+        &oxy_custom_apps_data::events::provenance::Provenance {
             id,
             environment: "production",
             event_type: &type_,
@@ -618,7 +618,7 @@ async fn forge(
             causation_id: None,
             depth: 0,
             delay_seconds: 0,
-            data_bytes: oxy_custom_apps::events::jsonb_text_len(&data) as i64,
+            data_bytes: oxy_custom_apps_data::events::jsonb_text_len(&data) as i64,
             schema_revision: None,
             invocation_id: invocation,
         },

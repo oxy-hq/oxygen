@@ -29,7 +29,7 @@ use airhouse::entity::tenants::{self, TenantStatus};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use entity::{app_events, apps};
-use oxy_custom_apps::events::table::TableRef;
+use oxy_custom_apps_data::events::table::TableRef;
 use oxy_oltp::events::read_bodies;
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
@@ -39,7 +39,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use super::stores::Stores;
-use oxy_custom_apps::event_store::envelope::event_source;
+use oxy_custom_apps_data::event_store::envelope::event_source;
 
 pub const SCHEMA: &str = "oxy_event_log";
 pub const TABLE: &str = "oxy_event_log.events";
@@ -373,7 +373,7 @@ async fn pending_events(db: &DatabaseConnection) -> Result<Vec<app_events::Model
     let mut enabled = Vec::new();
     for row in rows {
         let org: Uuid = row.try_get("", "org_id")?;
-        if oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org) {
+        if oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org) {
             enabled.push(org);
         }
     }
@@ -484,7 +484,7 @@ pub async fn prune_pass(db: &DatabaseConnection) {
         let Some(org) = org_of_workspace(db, tenant.workspace_id).await else {
             continue;
         };
-        if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org) {
+        if !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org) {
             continue;
         }
         match log.prune(db, tenant.workspace_id, KEEP_DAYS).await {

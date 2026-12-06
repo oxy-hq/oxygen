@@ -18,7 +18,9 @@
 use std::collections::HashMap;
 
 use oxy_custom_apps::calls::{DeclaredCalls, function_callable};
-use oxy_custom_apps::events::catalog::{EventCatalog, function_publishes, function_subscribes};
+use oxy_custom_apps_data::events::catalog::{
+    EventCatalog, function_publishes, function_subscribes,
+};
 use serde_json::json;
 
 use super::EdgeKind;

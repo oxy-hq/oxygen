@@ -32,7 +32,7 @@ use std::sync::{Arc, LazyLock, RwLock};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use oxy_custom_apps::events::table::{ChangePage, Changed, INLINE_MAX_ROWS, Row};
+use oxy_custom_apps_data::events::table::{ChangePage, Changed, INLINE_MAX_ROWS, Row};
 use serde_json::Value;
 use tokio_postgres::SimpleQueryMessage;
 use uuid::Uuid;

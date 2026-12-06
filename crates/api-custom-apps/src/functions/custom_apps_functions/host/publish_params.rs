@@ -3,12 +3,12 @@
 //! (`app_events::provenance`): the row's own, and for a send the invoker's
 //! (message domain v2).
 
-use oxy_custom_apps::events::{event_id, qualified_type};
+use oxy_custom_apps_data::events::{event_id, qualified_type};
 use serde_json::{Value, json};
 
 use super::events_op::Checked;
 use super::*;
-use oxy_custom_apps::events::provenance::{self, Invoker, Provenance};
+use oxy_custom_apps_data::events::provenance::{self, Invoker, Provenance};
 
 impl ProjectFunctionHost {
     /// The event's id and `PUBLISH_SQL`'s thirteen parameters, in its order:

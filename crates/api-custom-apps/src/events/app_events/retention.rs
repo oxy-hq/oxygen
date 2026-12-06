@@ -47,7 +47,7 @@
 //! connected to). Step 4 runs for every org: a schema revision is platform
 //! metadata a publish records whatever the flag, like a subscription.
 //!
-//! `oxy_custom_apps::event_store::retire::retire_environment_events` is a sandbox teardown's part: everything its
+//! `oxy_custom_apps_data::event_store::retire::retire_environment_events` is a sandbox teardown's part: everything its
 //! environment published or received.
 
 use std::collections::{HashMap, HashSet};
@@ -55,7 +55,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use entity::{app_builds, app_event_schemas, app_events};
-use oxy_custom_apps::events::catalog::EventCatalog;
+use oxy_custom_apps_data::events::catalog::EventCatalog;
 use oxy_oltp::events::{self as outbox, OutboxKey};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
@@ -66,7 +66,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::stores::Stores;
-use oxy_custom_apps::event_store::schema::schema_sha256;
+use oxy_custom_apps_data::event_store::schema::schema_sha256;
 
 /// The `fleet_job_claims` row the sweep claims each interval.
 pub const SWEEP_JOB: &str = "custom_app_event_retention";
@@ -177,7 +177,7 @@ async fn event_orgs(db: &DatabaseConnection, org: Option<Uuid>) -> Result<Vec<Uu
     };
     Ok(candidates
         .into_iter()
-        .filter(|&org| oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org))
+        .filter(|&org| oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org))
         .collect())
 }
 
@@ -211,7 +211,7 @@ async fn in_batches(
 
 /// Step 1. The error is the run's own, else what the delivery already
 /// recorded, else the task's status; capped at
-/// [`MAX_ERROR_CHARS`](oxy_custom_apps::events::MAX_ERROR_CHARS) characters. An attempt still
+/// [`MAX_ERROR_CHARS`](oxy_custom_apps_data::events::MAX_ERROR_CHARS) characters. An attempt still
 /// open on the delivery (its worker died during it) is closed as a `crash`,
 /// with [`CRASHED`](super::deliveries::CRASHED), as the next `begin` would
 /// have closed it, so no attempt stays open after its delivery is dead. The

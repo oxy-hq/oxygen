@@ -83,9 +83,9 @@ const LATEST_SHAPE_SQL: &str = "SELECT schema_version, columns::text AS columns,
        FROM oxy_changes.shapes WHERE relid = $1 ORDER BY schema_version DESC LIMIT 1";
 
 // What a promote did to the capture and why one failed are
-// `oxy_custom_apps::oltp_changes::install`'s since domain CA3 (2026-12-02):
+// `oxy_custom_apps::app_migrations::oltp_install`'s since domain CA3 (2026-12-02):
 // the publish saga's `OltpInstalls` port names them.
-pub use oxy_custom_apps::oltp_changes::install::{InstallError, InstallSummary};
+pub use oxy_custom_apps::app_migrations::oltp_install::{InstallError, InstallSummary};
 
 /// Install capture on the tables `declared` names, in the writer `app_slug`
 /// derives, and remove it from the tables that writer's capture covers and
@@ -97,7 +97,7 @@ pub async fn install_on_promote(
     declared: Option<&OltpChangesConfig>,
 ) -> Result<InstallSummary, InstallError> {
     let declared = plan::declared_tables(declared);
-    if !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id) {
+    if !oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id) {
         if !declared.is_empty() {
             tracing::info!(
                 %org_id,

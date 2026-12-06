@@ -3,7 +3,7 @@
 //! (`crate::publisher`) names. The install itself (the store connection, the
 //! plan, the capture SQL) is `oxy-api-custom-apps`' `oltp_changes::install`.
 
-use crate::app_migrations::types::MigrationError;
+use super::types::MigrationError;
 
 /// What one promote did to the app's capture, by table name.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
