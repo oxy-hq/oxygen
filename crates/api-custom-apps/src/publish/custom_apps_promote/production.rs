@@ -74,6 +74,9 @@ use oxy_custom_apps::declared_migrations::declared_in_build;
 use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
 use oxy_custom_apps::publisher::{GateScope, PromotedBuild, Publisher};
 
+/// The read plane's `source` for an invalidation a migration sends.
+pub(crate) const MIGRATION_SOURCE: &str = "migration";
+
 /// One move of production's pointer.
 #[derive(Debug, Clone)]
 pub struct ProductionMove {
@@ -191,6 +194,11 @@ pub async fn move_production_audited(
             .await
             .map_err(|e| PromoteError::internal("commit the move", e))?;
         custom_apps_cache::invalidate_app_resolution_cache();
+        // A pointer move drops every cached function result of the project
+        // (read plane, rule 11), now that the move is committed.
+        publisher
+            .announce_project_wide(app.project_id, mv.action.as_str())
+            .await;
         // Production serves the build now: where the app's org holds promotes
         // on its checks, production is checked too (never awaited).
         let after = check_production(db, &app, &build, previous).await;
@@ -476,6 +484,25 @@ async fn agent_built_refusal<C: ConnectionTrait>(
 /// production before the pointer moves, and change capture installed on the
 /// tables it declares between the two.
 async fn apply_migrations(
+    (db, publisher): (&DatabaseConnection, &Publisher),
+    app: &apps::Model,
+    build: &app_builds::Model,
+) -> Result<MigrationsApplied, PromoteError> {
+    let result = apply_files((db, publisher), app, build).await;
+    // The data's shape changed: every cached function result of the project
+    // may now be wrong (read plane, rule 11). A failure may follow files that
+    // applied and are never rolled back, so it announces too.
+    let applied_nothing = matches!(&result, Ok(m) if m.oltp.is_empty() && m.airhouse.is_empty());
+    if !applied_nothing {
+        publisher
+            .announce_project_wide(app.project_id, MIGRATION_SOURCE)
+            .await;
+    }
+    result
+}
+
+/// [`apply_migrations`]' steps.
+async fn apply_files(
     (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
     build: &app_builds::Model,

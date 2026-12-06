@@ -450,12 +450,11 @@ fn classify(recorded: &Recorded) -> Result<ReadSet, Uncacheable> {
     }
 }
 
-/// The relations the run read, as its host recorded them. **W2 plugs in
-/// here**: it adds the read set to `pipeline::Recorded`, and this returns it.
-/// Until then no run's reads are known, so no result is kept.
+/// The relations the run read, as its host recorded them: `Some` exactly when
+/// the function declares `readOnly` and the run reached the isolate. `None`
+/// means the reads are not known, and nothing is kept.
 fn read_set_of(recorded: &Recorded) -> Option<ReadSet> {
-    let _ = recorded;
-    None
+    recorded.read_set.clone()
 }
 
 fn record_lookup(mode: ReadPlaneMode, status: CacheStatus) {

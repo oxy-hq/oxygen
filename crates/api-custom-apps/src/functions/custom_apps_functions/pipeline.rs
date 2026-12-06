@@ -495,10 +495,6 @@ pub(super) struct Recorded {
     pub(super) memory_limit: bool,
     /// What a `readOnly` function read (`run_outcome::RunOutcome`'s seventh
     /// element): `Some` exactly for one, `None` for every other run.
-    #[allow(
-        dead_code,
-        reason = "read by the function result cache, the next stage of the read plane"
-    )]
     pub(super) read_set: Option<oxy_shared::read_plane::ReadSet>,
 }
 

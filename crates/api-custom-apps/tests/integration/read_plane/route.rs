@@ -217,13 +217,11 @@ async fn serve_answers_a_hit_without_a_run_and_304s_a_held_etag() {
     set_mode(&t, "serve").await;
     plane::set_listener_attached(true);
 
-    // Until the host records reads (W2), a run is never kept.
+    // A new build's first run is a miss that is not kept yet (its build
+    // has not settled); the seed below stands in for a settled run's result.
     let first = query(&t, &[]).await;
     assert_eq!(first.status, StatusCode::OK, "{}", first.raw);
-    assert_eq!(
-        header(&first, wire::CACHE_HEADER),
-        Some("uncacheable;reason=unclassified_op")
-    );
+    assert_eq!(header(&first, wire::CACHE_HEADER), Some("miss"));
     assert!(
         header(&first, "etag").is_some(),
         "a success carries its etag"

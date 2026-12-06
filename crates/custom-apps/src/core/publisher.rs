@@ -14,6 +14,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use entity::{app_builds, apps};
 use oxy_shared::custom_app_environment::AppEnvironment;
+use oxy_shared::read_plane::{Invalidation, RelationInvalidator};
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
@@ -290,4 +291,19 @@ pub struct Publisher {
     pub workspace_config: Arc<dyn CompiledWorkspaceConfig>,
     pub manifest_checks: Arc<dyn ManifestChecks>,
     pub bundle_seed: Arc<dyn BundleSeed>,
+    /// The read plane's one invalidator, which a migration or a pointer move
+    /// announces through ([`Self::announce_project_wide`]).
+    pub relation_invalidator: Arc<dyn RelationInvalidator>,
+}
+
+impl Publisher {
+    /// Tell every process's function result cache that `project_id`'s data
+    /// shape or served build changed (rule 11 of the read plane). Call it
+    /// after the change committed. Best effort: a failed send is logged by the
+    /// invalidator and never fails the publish or the promote.
+    pub async fn announce_project_wide(&self, project_id: Uuid, source: &str) {
+        self.relation_invalidator
+            .invalidate(Invalidation::project_wide(project_id, source))
+            .await;
+    }
 }

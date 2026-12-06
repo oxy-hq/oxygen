@@ -917,6 +917,68 @@ async fn a_build_from_before_the_events_stays_a_rollback_target() {
     );
 }
 
+/// A move of production's pointer announces its project to the read plane,
+/// once the move has committed, and a refused move announces nothing.
+#[tokio::test]
+async fn a_production_move_announces_its_project() {
+    use oxy_api_custom_apps::custom_apps_promote::{ProductionMove, move_production};
+    use oxy_shared::read_plane::{Invalidation, RelationInvalidator};
+    use sea_orm::EntityTrait;
+
+    #[derive(Default)]
+    struct Sent(std::sync::Mutex<Vec<Invalidation>>);
+    #[async_trait::async_trait]
+    impl RelationInvalidator for Sent {
+        async fn invalidate(&self, invalidation: Invalidation) {
+            self.0.lock().unwrap().push(invalidation);
+        }
+    }
+
+    let conn = test_db().await;
+    let app = seed_app(&conn).await;
+    let actor = seed_user(&conn).await;
+    let old = seed_build(&conn, app, "announced").await;
+    let project = apps::Entity::find_by_id(app)
+        .one(&conn)
+        .await
+        .expect("read the app")
+        .expect("the app")
+        .project_id;
+    conn.execute_unprepared(migration::RETAINED_BUILDS_STAGING_BACKFILL_SQL)
+        .await
+        .expect("staging served the build");
+    let sent = std::sync::Arc::new(Sent::default());
+    let mut publisher = crate::publisher();
+    publisher.relation_invalidator = sent.clone();
+    let rollback = ProductionMove {
+        app_id: app,
+        build: old.into(),
+        action: EnvAction::Rollback,
+        actor: Some(actor),
+        actor_via: None,
+        expect_current: Some(Some(Uuid::new_v4())),
+        refuse_same: false,
+        break_listeners: false,
+        checks: Default::default(),
+    };
+    move_production(&conn, &publisher, &rollback)
+        .await
+        .expect_err("production does not serve the build the move expected");
+    assert!(sent.0.lock().unwrap().is_empty(), "a refused move sent");
+
+    let rollback = ProductionMove {
+        expect_current: None,
+        ..rollback
+    };
+    move_production(&conn, &publisher, &rollback)
+        .await
+        .expect("a build staging served goes live");
+    assert_eq!(
+        *sent.0.lock().unwrap(),
+        vec![Invalidation::project_wide(project, "rollback")]
+    );
+}
+
 // ── Builds an environment serves are undeletable; app deletion still cascades ─
 
 #[tokio::test]

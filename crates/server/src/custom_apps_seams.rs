@@ -356,6 +356,7 @@ pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
         events: Arc::new(adapters::EventSubscriptionRows),
         event_gate: Arc::new(adapters::ListenerEventGate),
         env_cache: Arc::new(adapters::FunctionsEnvCache),
+        relation_invalidator: crate::custom_apps_read_plane::function_host_invalidator(),
         workspace_config: Arc::new(CompiledWorkspaceConfigAdapter(
             oxy_compile_runtime::compiled_revisions(),
         )),

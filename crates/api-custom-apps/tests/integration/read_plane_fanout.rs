@@ -282,6 +282,107 @@ async fn only_a_project_with_a_read_only_function_sends() {
     assert!(heard.quiet().await, "another project sent");
 }
 
+/// The staging migration task the worker fleet runs tells every process the
+/// project's data shape changed (rule 11), once it has applied.
+#[tokio::test]
+async fn a_staging_migration_announces_its_project() {
+    use agentic_core::delegation::TaskOutcome;
+    use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::{
+        StagingMigrationTask, StagingStore,
+    };
+    use oxy_custom_apps::staging_build::StagingBuild;
+
+    // `Schema::All`: the executor's outcome is filed on the task queue.
+    let db = crate::common::test_db_with(crate::common::Schema::All).await;
+    let mut heard = Heard::start().await;
+    let project = Uuid::new_v4();
+    let build = StagingBuild {
+        app_id: Uuid::new_v4(),
+        app_slug: "probe",
+        workspace_id: project,
+        org_id: Uuid::new_v4(),
+        build_pk: Uuid::new_v4(),
+    };
+    // An org with no OLTP staging branch applies nothing and still succeeds.
+    let task = StagingMigrationTask::new(StagingStore::OltpBranch, &build, &[]);
+    let outcome = crate::staging_migration_tasks::run_one(
+        &db,
+        "staging-migration-announces",
+        task.spec().expect("encode"),
+    )
+    .await;
+    assert!(matches!(outcome, TaskOutcome::Done { .. }), "{outcome:?}");
+    assert_eq!(
+        heard.next().await,
+        Signal::Invalidation(Invalidation::project_wide(project, "migration"))
+    );
+}
+
+/// What a migration or a pointer move sends through a [`Publisher`]'s
+/// invalidator, recorded.
+#[derive(Default)]
+struct Sent(Mutex<Vec<Invalidation>>);
+
+#[async_trait]
+impl RelationInvalidator for Sent {
+    async fn invalidate(&self, invalidation: Invalidation) {
+        self.0.lock().unwrap().push(invalidation);
+    }
+}
+
+/// A promoting publish moves production's pointer, and announces it to the
+/// project once the move has committed.
+#[tokio::test]
+async fn a_promoting_publish_announces_its_project() {
+    use crate::custom_app_functions_fixture::{BUILD_ID, FunctionSpec, bundle, seeded_tenant};
+    use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
+
+    let t = seeded_tenant().await;
+    let workspace = crate::common::demo_workspace_id();
+    let sent = Arc::new(Sent::default());
+    let mut publisher = crate::publisher();
+    publisher.relation_invalidator = sent.clone();
+    let functions = [FunctionSpec {
+        name: "probe",
+        manifest: json!({ "route": true, "readOnly": true }),
+        js: "export default async () => Response.json({});",
+    }];
+    publish(
+        &publisher,
+        PublishInput {
+            org_ref: Some(OrgRef::Id(t.org_id)),
+            app_slug: "fn-announce".to_string(),
+            project_id: workspace,
+            branch: None,
+            build_id: BUILD_ID.to_string(),
+            name: None,
+            promote: true,
+            tarball: bundle("fn-announce", &functions),
+            manifest: None,
+            source_repo: None,
+            commit_sha: None,
+            published_by: Some(t.guest_id),
+            published_by_email: Some(oxy_authn::user::LOCAL_GUEST_EMAIL.to_string()),
+            publisher: Some(oxy_access::Caller::without_credential(
+                t.guest_id,
+                oxy_authn::user::LOCAL_GUEST_EMAIL,
+            )),
+            machine_app_id: None,
+            published_via: None,
+            semantic_revision_id: None,
+            confirm_schedule_removals: Vec::new(),
+            sdk_version: None,
+        },
+    )
+    .await
+    .expect("the bundle publishes and promotes");
+    let sent = sent.0.lock().unwrap();
+    assert!(
+        sent.contains(&Invalidation::project_wide(workspace, "promote")),
+        "{sent:?}"
+    );
+}
+
 /// An invalidation past the payload limit arrives, as its whole project.
 #[tokio::test]
 async fn an_oversized_invalidation_arrives_as_its_project() {

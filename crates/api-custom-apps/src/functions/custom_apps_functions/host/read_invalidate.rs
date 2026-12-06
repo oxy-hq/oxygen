@@ -327,12 +327,7 @@ fn name_parts(name: &str) -> Vec<String> {
 /// sends (rule 11). `source` names it for the metric (`migration`,
 /// `promote`, …).
 pub fn project_wide(project_id: Uuid, source: &str) -> Invalidation {
-    Invalidation {
-        v: INVALIDATION_VERSION,
-        project_id,
-        source: source.to_string(),
-        scope: Scope::Project,
-    }
+    Invalidation::project_wide(project_id, source)
 }
 
 /// The invocation's committed writes not yet sent, and each open `ctx.tx`

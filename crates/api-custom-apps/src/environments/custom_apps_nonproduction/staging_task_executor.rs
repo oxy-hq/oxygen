@@ -42,6 +42,8 @@ use crate::custom_apps_migrations::{
     AirhouseRun, apply_airhouse_to_environment, apply_to_staging_branch, branch_warning,
 };
 use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
+use oxy_custom_apps::planes::read_plane_notify::notify;
+use oxy_shared::read_plane::Invalidation;
 
 /// The default deadline of a sibling Airhouse apply: no file starts after it.
 const DEFAULT_MIGRATION_DEADLINE: Duration = Duration::from_secs(300);
@@ -105,6 +107,9 @@ async fn run_guarded(db: &DatabaseConnection, task: &StagingMigrationTask) -> Ta
         .catch_unwind()
         .await;
     let metadata = json!({ "app_id": task.app_id, "build_pk": task.build_pk, "store": task.store });
+    // A failure or a panic may follow files that applied: announce whatever
+    // the outcome.
+    announce_migration(db, task).await;
     match run {
         Ok(Ok(summary)) => TaskOutcome::Done {
             answer: summary,
@@ -119,6 +124,17 @@ async fn run_guarded(db: &DatabaseConnection, task: &StagingMigrationTask) -> Ta
             tracing::error!(app_id = %task.app_id, "{STAGING_MIGRATIONS_KIND} panicked");
             TaskOutcome::Failed("the staging migration panicked".to_string())
         }
+    }
+}
+
+/// Tell every process's function result cache that staging's data shape
+/// changed, or may have (read plane, rule 11). Best effort: this worker holds only the
+/// platform database, so it sends ungated and a lost send is logged.
+async fn announce_migration(db: &DatabaseConnection, task: &StagingMigrationTask) {
+    let invalidation = Invalidation::project_wide(task.workspace_id, "migration");
+    if let Err(e) = notify(db, &invalidation).await {
+        tracing::warn!(app_id = %task.app_id, error = %e,
+            "{STAGING_MIGRATIONS_KIND}: the read plane was not told of the migration");
     }
 }
 

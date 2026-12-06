@@ -44,6 +44,7 @@ use super::{
     move_pointers, queue_migrations_for, reconcile_moved_environment, record_build,
     record_functions, sandbox_agent_publish, store,
 };
+use crate::custom_apps_promote::production::MIGRATION_SOURCE;
 use oxy_custom_apps::publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
 use oxy_custom_apps::publisher::{BundleSeed, PromotedBuild, Publisher as PublishSteps};
 use oxy_custom_apps::staging_build::StagingBuild;
@@ -351,10 +352,22 @@ async fn record(
 /// re-publish resumes. Change capture on the declared tables is installed
 /// between the OLTP and the Airhouse files, under the same rule.
 async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishError> {
-    let (input, app_id) = (ctx.input, ctx.app_id);
-    if !input.promote {
+    if !ctx.input.promote {
         return Ok(());
     }
+    let result = apply_files(ctx, build_pk).await;
+    // The data's shape may have changed, and a failure may follow files that
+    // applied and are never rolled back: every cached function result of the
+    // project may now be wrong (read plane, rule 11).
+    ctx.steps
+        .announce_project_wide(ctx.input.project_id, MIGRATION_SOURCE)
+        .await;
+    result
+}
+
+/// [`promote`]'s steps: the build's files, change capture, the catalog installs.
+async fn apply_files(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishError> {
+    let (input, app_id) = (ctx.input, ctx.app_id);
     let promoted = PromotedBuild {
         app_id,
         app_slug: &input.app_slug,
@@ -362,7 +375,7 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
         workspace_id: input.project_id,
         build_pk,
     };
-    let applied = ctx
+    let applied_oltp = ctx
         .steps
         .migrations
         .apply_oltp(
@@ -376,8 +389,8 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
             tracing::warn!("publish: schema migrations failed for app {app_id}: {e}");
             PublishError::Migration(e)
         })?;
-    if !applied.summary().is_empty() {
-        tracing::info!("publish: {} for app {app_id}", applied.summary());
+    if !applied_oltp.summary().is_empty() {
+        tracing::info!("publish: {} for app {app_id}", applied_oltp.summary());
     }
     // Change capture on the tables the build declares, now that its
     // migrations made them, and off those it no longer declares; refused, still
@@ -439,6 +452,14 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
 async fn point(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<Vec<String>, PublishError> {
     let (input, app_id) = (ctx.input, ctx.app_id);
     move_pointers(ctx.db, ctx.target, app_id, build_pk, input).await?;
+    if input.promote {
+        // Production serves another build now: every cached function result
+        // of the project is dropped (read plane, rule 11), the move being
+        // committed.
+        ctx.steps
+            .announce_project_wide(input.project_id, "promote")
+            .await;
+    }
     let mut warnings = if input.promote {
         ctx.steps
             .schedules

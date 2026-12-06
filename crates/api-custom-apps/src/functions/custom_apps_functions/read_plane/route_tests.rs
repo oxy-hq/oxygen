@@ -1,5 +1,7 @@
 use axum::http::{HeaderMap, HeaderValue, Method};
-use oxy_shared::read_plane::Uncacheable;
+use oxy_shared::read_plane::{
+    INVALIDATION_VERSION, Invalidation, Plane, RelationKey, Scope, Uncacheable,
+};
 use uuid::Uuid;
 
 use super::*;
@@ -19,6 +21,25 @@ fn recorded(status: &'static str, http_status: u16, body: &str) -> Recorded {
         logs: Vec::new(),
         memory_limit: false,
         read_set: None,
+    }
+}
+
+/// A successful run of a `readOnly` function whose host recorded `read_set`.
+fn recorded_reading(body: &str, read_set: ReadSet) -> Recorded {
+    Recorded {
+        read_set: Some(read_set),
+        ..recorded("success", 200, body)
+    }
+}
+
+fn orders_table() -> RelationKey {
+    RelationKey::new(Plane::Oltp, "production", Some("app"), Some("orders"))
+}
+
+fn reads_orders() -> ReadSet {
+    ReadSet {
+        relations: [orders_table()].into_iter().collect(),
+        ..ReadSet::default()
     }
 }
 
@@ -118,7 +139,7 @@ fn a_query_mode_run_sees_content_type_alone() {
 }
 
 #[test]
-fn until_the_host_records_reads_no_result_is_kept() {
+fn a_run_with_no_recorded_read_set_is_not_kept() {
     assert_eq!(
         classify(&recorded("success", 200, "[1]")).unwrap_err(),
         Uncacheable::UnclassifiedOp
@@ -133,8 +154,26 @@ fn until_the_host_records_reads_no_result_is_kept() {
     );
     let large = "x".repeat(MAX_BODY_BYTES);
     assert_eq!(
-        classify(&recorded("success", 200, &large)).unwrap_err(),
+        classify(&recorded_reading(&large, ReadSet::default())).unwrap_err(),
         Uncacheable::TooLarge
+    );
+}
+
+#[test]
+fn a_recorded_read_set_is_what_a_run_is_kept_under() {
+    let read = reads_orders();
+    assert_eq!(
+        classify(&recorded_reading("[1]", read.clone())).unwrap(),
+        read
+    );
+    let marked = ReadSet {
+        uncacheable: Some(Uncacheable::TooLarge),
+        ..reads_orders()
+    };
+    assert_eq!(
+        classify(&recorded_reading("[1]", marked)).unwrap_err(),
+        Uncacheable::TooLarge,
+        "the host's reason is the run's"
     );
 }
 
@@ -159,7 +198,7 @@ fn a_cap_shortens_the_max_age() {
 }
 
 #[test]
-fn an_uncacheable_miss_says_why_and_stores_nothing() {
+fn an_unclassified_miss_says_why_and_stores_nothing() {
     let k = key();
     let guard = local::lead(&k);
     let stamp = keep(
@@ -176,8 +215,60 @@ fn an_uncacheable_miss_says_why_and_stores_nothing() {
     assert!(local::peek(&k).is_none());
 }
 
-/// What a run that read nothing would be kept as, once the host records
-/// reads (W2).
+#[test]
+fn a_recorded_uncacheable_read_set_reports_its_reason_and_stores_nothing() {
+    let k = key();
+    let marked = ReadSet {
+        uncacheable: Some(Uncacheable::TooLarge),
+        ..reads_orders()
+    };
+    let stamp = keep(
+        &lookup(k.clone()),
+        Step::Store(local::lead(&k), CacheStatus::Miss),
+        &recorded_reading("[1]", marked),
+    );
+    assert_eq!(
+        stamp.status,
+        CacheStatus::Uncacheable(Uncacheable::TooLarge)
+    );
+    assert!(stamp.deps.is_none() && stamp.max_age.is_none());
+    assert!(local::peek(&k).is_none());
+}
+
+#[test]
+fn a_recorded_cacheable_read_set_is_stored_and_a_write_to_it_drops_it() {
+    let looked = lookup(key());
+    let k = &looked.key;
+    let stamp = keep(
+        &looked,
+        Step::Store(local::lead(k), CacheStatus::Miss),
+        &recorded_reading("[1]", reads_orders()),
+    );
+    assert_eq!(stamp.status, CacheStatus::Miss);
+    assert_eq!(stamp.max_age, Some(30));
+    assert!(stamp.deps.is_some_and(|d| !d.is_empty()), "deps stamped");
+    let stored = local::peek(k).expect("a recorded cacheable read set is kept");
+    assert_eq!(stored.body.as_ref(), b"[1]");
+    assert_eq!(stored.read_set, reads_orders());
+
+    let write = |table: &str| Invalidation {
+        v: INVALIDATION_VERSION,
+        project_id: k.project_id,
+        source: "test".into(),
+        scope: Scope::Relations(vec![RelationKey::new(
+            Plane::Oltp,
+            "production",
+            Some("app"),
+            Some(table),
+        )]),
+    };
+    local::apply(&write("other"));
+    assert!(local::peek(k).is_some(), "a write elsewhere leaves it");
+    local::apply(&write("orders"));
+    assert!(local::peek(k).is_none(), "a write to what it read drops it");
+}
+
+/// What a run that read nothing is kept as.
 fn kept_empty() -> Result<Kept, Uncacheable> {
     Ok(Kept::new(Duration::from_secs(30), ReadSet::default()))
 }
