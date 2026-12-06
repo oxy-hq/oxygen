@@ -7,7 +7,7 @@
 //! is `staging / promote` or `staging / rollback`. That `promote` event is
 //! what later admits a sandbox's build to production: it is staging having
 //! served it. Staging's migrations are then **queued** exactly as a publish
-//! queues them (`custom_apps_nonproduction::staging_task`), and never fail
+//! queues them (the `QueuedMigrations` port), and never fail
 //! the move: a failure there is its run's, reported as a warning. Staging's
 //! own schedule rows are reconciled to the build it now serves, as a publish
 //! to staging reconciles them (`custom_apps_env_schedules`): none while its
@@ -23,8 +23,8 @@ use super::error::PromoteError;
 use super::production::{describe, load_build, lock_app, refuse_agent_built};
 use crate::custom_apps_cache;
 use crate::custom_apps_environments::{self, EnvAction};
-use crate::custom_apps_nonproduction::staging_task;
 use oxy_custom_apps::declared_migrations::declared_in_build;
+use oxy_custom_apps::staging_build::StagingBuild;
 
 /// One move of staging's pointer.
 #[derive(Debug, Clone)]
@@ -99,7 +99,7 @@ fn check_pointer(
 /// Queue staging's migrations for the build it now serves, as a publish does.
 /// The warnings are the move's; nothing here fails it.
 pub async fn queue_staging_migrations(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Vec<String> {
@@ -114,14 +114,17 @@ pub async fn queue_staging_migrations(
             )];
         }
     };
-    let staged = staging_task::StagingBuild {
+    let staged = StagingBuild {
         app_id: app.id,
         app_slug: &app.slug,
         workspace_id: app.project_id,
         org_id: app.org_id,
         build_pk: build.id,
     };
-    staging_task::queue_staging_migrations(db, staged, &declared.oltp, &declared.airhouse).await
+    publisher
+        .queued
+        .queue_staging(db, staged, (&declared.oltp, &declared.airhouse))
+        .await
 }
 
 /// Reconcile staging's schedule rows to the build it now serves. Best effort,

@@ -43,18 +43,17 @@ use uuid::Uuid;
 use crate::custom_apps_agent_draft as sandbox_agent_draft;
 use crate::custom_apps_agent_publish as sandbox_agent_publish;
 use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
-use crate::custom_apps_nonproduction::staging_task;
 use crate::custom_apps_publish_form::PublishForm;
 use crate::custom_apps_publish_refusal::PublishRefusal;
 use crate::custom_apps_sandbox_publish as sandbox_publish;
-use crate::custom_apps_sandboxes::publish as sandbox_queue;
 use crate::{
     custom_apps_asset_manifest as asset_manifest, custom_apps_auth,
     custom_apps_build_store as store, custom_apps_bundle_cache as cache,
-    custom_apps_migrations as migrations, custom_apps_precompress as precompress,
+    custom_apps_precompress as precompress,
 };
 use oxy_custom_apps::app_migrations::types::{DeclaredMigration, MigrationError};
 use oxy_custom_apps::nonproduction_destinations::publish as staging;
+use oxy_custom_apps::staging_build::StagingBuild;
 use oxy_surface_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
 mod access;
@@ -1821,26 +1820,24 @@ fn drop_resolution_cache(target: &PublishTarget) {
 /// moved the sandbox's: its own Airhouse sibling and its own schema on that
 /// branch, each under a task kind of its own — never staging's schema.
 async fn queue_migrations_for(
-    db: &DatabaseConnection,
+    (db, steps): (&DatabaseConnection, &oxy_custom_apps::publisher::Publisher),
     target: &PublishTarget,
-    built: staging_task::StagingBuild<'_>,
+    built: StagingBuild<'_>,
     oltp: &[DeclaredMigration],
     airhouse: &[DeclaredMigration],
 ) -> Vec<String> {
     match target {
         PublishTarget::Channels | PublishTarget::AgentDraft => {
-            staging_task::queue_staging_migrations(db, built, oltp, airhouse).await
+            steps
+                .queued
+                .queue_staging(db, built, (oltp, airhouse))
+                .await
         }
         PublishTarget::Sandbox(environment) => {
-            let sandbox_build = sandbox_queue::SandboxBuild {
-                app_id: built.app_id,
-                app_slug: built.app_slug,
-                workspace_id: built.workspace_id,
-                org_id: built.org_id,
-                build_pk: built.build_pk,
-                environment,
-            };
-            sandbox_queue::queue_migrations(db, sandbox_build, oltp, airhouse).await
+            steps
+                .queued
+                .queue_sandbox(db, built, environment, (oltp, airhouse))
+                .await
         }
     }
 }

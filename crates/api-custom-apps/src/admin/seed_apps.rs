@@ -43,6 +43,7 @@ use crate::custom_apps_build_store as store;
 use crate::custom_apps_promote::ProductionMove;
 use crate::custom_apps_promote::production::lock_app;
 use crate::custom_apps_promote::production::move_locked;
+use oxy_custom_apps::publisher::Publisher;
 
 type Conn = sea_orm::DatabaseConnection;
 
@@ -217,7 +218,7 @@ fn bundle_dir(workspace_path: &str) -> PathBuf {
 /// isn't present — `--workspace-path` can point at any directory, and a seed
 /// shouldn't fail because the developer's own workspace has no example app in it.
 pub(crate) async fn seed_example_apps(
-    conn: &Conn,
+    (conn, publisher): (&Conn, &Publisher),
     workspace_path: &str,
     targets: &[AppTarget],
 ) -> Result<usize, OxyError> {
@@ -238,7 +239,14 @@ pub(crate) async fn seed_example_apps(
 
     let mut deployed = 0;
     for target in targets {
-        deploy(conn, target, &files, &build_id, manifest.clone()).await?;
+        deploy(
+            (conn, publisher),
+            target,
+            &files,
+            &build_id,
+            manifest.clone(),
+        )
+        .await?;
         // An org's home page is its SUBDOMAIN, and those are opt-in: without an
         // enabled `org_subdomains` row the host 302s to the app root, so a seeded
         // org had no home for its seeded app to appear on. Enable it here, pointed
@@ -422,7 +430,7 @@ async fn apply_seed_visibility(conn: &Conn, target: &AppTarget) -> Result<bool, 
 /// names a build whose bytes are already stored, so a half-finished seed leaves
 /// the previous build live rather than a 404.
 async fn deploy(
-    conn: &Conn,
+    (conn, publisher): (&Conn, &Publisher),
     target: &AppTarget,
     files: &[(String, Vec<u8>)],
     build_id: &str,
@@ -448,7 +456,7 @@ async fn deploy(
         .map_err(|e| OxyError::RuntimeError(format!("store example app bundle: {e}")))?;
 
     let build_pk = upsert_build(conn, app_id, build_id, &prefix, manifest).await?;
-    point_app_at(conn, app_id, build_pk).await?;
+    point_app_at((conn, publisher), app_id, build_pk).await?;
     Ok(())
 }
 
@@ -593,7 +601,11 @@ async fn ensure_app(conn: &Conn, target: &AppTarget, app_id: Uuid) -> Result<(),
 /// that applies the build's declared migrations to the org's stores, which a
 /// seed must not do, and the seed's build is validated and a person's by
 /// construction, so the admission it asks again cannot refuse it.
-async fn point_app_at(conn: &Conn, app_id: Uuid, build_pk: Uuid) -> Result<(), OxyError> {
+async fn point_app_at(
+    (conn, publisher): (&Conn, &Publisher),
+    app_id: Uuid,
+    build_pk: Uuid,
+) -> Result<(), OxyError> {
     let db_err = |what: &str, e: &dyn std::fmt::Display| {
         OxyError::DBError(format!("{what} for app {app_id}: {e}"))
     };
@@ -610,7 +622,7 @@ async fn point_app_at(conn: &Conn, app_id: Uuid, build_pk: Uuid) -> Result<(), O
     .map_err(|e| db_err("read the app and build to gate", &e))?;
     if let Some((app, build)) = gated {
         crate::custom_apps_promote::production::event_gate(
-            conn,
+            (conn, publisher),
             &app,
             &build,
             crate::custom_apps_environments::EnvAction::Promote,

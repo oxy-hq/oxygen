@@ -35,13 +35,13 @@ use super::production::{MigrationsApplied, load_build};
 use super::resolve::Resolved;
 use super::schedules::{self, ScheduleChanges};
 use super::second_person::Identity;
-use crate::app_events::gate::{self, GateScope};
 use crate::custom_apps_build_history as history;
 use crate::custom_apps_build_state::BuildState;
 use crate::custom_apps_secrets::required;
 use oxy_custom_apps::app_migrations::declared::{StoredMigrations, files_not_in};
 use oxy_custom_apps::app_migrations::ledger::pending_in_production;
 use oxy_custom_apps::declared_migrations::declared_in_build;
+use oxy_custom_apps::publisher::{EventGate, GateScope};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BuildSummary {
@@ -113,7 +113,7 @@ pub struct Asked<'a> {
 
 /// Everything the plan reads, for `r`.
 pub async fn build(
-    db: &DatabaseConnection,
+    (db, gate): (&DatabaseConnection, &dyn EventGate),
     r: &Resolved,
     asked: Asked<'_>,
 ) -> Result<Plan, PromoteError> {
@@ -154,7 +154,7 @@ pub async fn build(
         checks: None,
     };
     if r.to == AppEnvironment::Production {
-        production_checks(db, r, asked, &mut plan).await?;
+        production_checks((db, gate), r, asked, &mut plan).await?;
     }
     Ok(plan)
 }
@@ -162,7 +162,7 @@ pub async fn build(
 /// Production's half: schedules, required keys, who promotes, the checks
 /// the app requires, the blockers, and a dry run's preview of the event gate.
 async fn production_checks(
-    db: &DatabaseConnection,
+    (db, gate): (&DatabaseConnection, &dyn EventGate),
     r: &Resolved,
     asked: Asked<'_>,
     plan: &mut Plan,
@@ -202,7 +202,7 @@ async fn production_checks(
     plan.blockers = blockers;
     plan.blockers.extend(lever_clashes(db, r).await?);
     plan.warnings.extend(warnings);
-    event_listeners(db, r, asked.break_listeners, plan).await
+    event_listeners((db, gate), r, asked.break_listeners, plan).await
 }
 
 /// Where a promote's build stands against the checks the app requires; `None`
@@ -217,11 +217,11 @@ async fn promote_checks(
     }
 }
 
-/// A dry run's preview of the event gate (`app_events::gate`): a blocker per
+/// A dry run's preview of the event gate (the `EventGate` port): a blocker per
 /// listener the move would break, unless `break_listeners` lets them through.
 /// A rollback only ever warns. Never run for a real act: the move enforces.
 async fn event_listeners(
-    db: &DatabaseConnection,
+    (db, gate): (&DatabaseConnection, &dyn EventGate),
     r: &Resolved,
     break_listeners: Option<bool>,
     plan: &mut Plan,
@@ -233,7 +233,8 @@ async fn event_listeners(
         Act::Promote => GateScope::Ship { break_listeners },
         Act::Rollback => GateScope::Rollback,
     };
-    let report = gate::check(db, &r.app, &r.build, scope)
+    let report = gate
+        .check(db, &r.app, &r.build, scope)
         .await
         .map_err(|e| PromoteError::internal("check the event listeners", e))?;
     plan.warnings.extend(report.warnings);

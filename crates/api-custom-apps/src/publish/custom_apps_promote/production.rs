@@ -22,7 +22,7 @@
 //!    `changes_not_seen` unless the move carries an accepted override
 //!    (`checks_gate`, `checks_override`); a rollback to a build production
 //!    served before is exempt.
-//!    Then the event gate ([`event_gate`], `app_events::gate`), once per
+//!    Then the event gate ([`event_gate`], the `EventGate` port), once per
 //!    move: a promote that breaks a production listener is `409
 //!    event_listeners_broken` unless `break_listeners`; a rollback only warns.
 //! 2. **Migrations, before the pointer** — the build's pending OLTP files,
@@ -63,18 +63,15 @@ use super::checks_override::{self, AcceptedOverride, ChecksAsk};
 use super::error::PromoteError;
 use super::second_person;
 use super::target::BuildRef;
-use crate::app_events::gate::{self, GateScope};
 use crate::custom_apps_agent_built::AgentBuilt;
 use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
 use crate::custom_apps_environments::{self, EnvAction};
-use crate::oltp_changes::install::InstallSummary;
-use crate::{
-    custom_apps_build_history as history, custom_apps_cache, custom_apps_migrations as migrations,
-};
+use crate::{custom_apps_build_history as history, custom_apps_cache};
+use oxy_custom_apps::app_migrations::oltp_install::InstallSummary;
 use oxy_custom_apps::app_migrations::types::MigrationError;
 use oxy_custom_apps::build_checks::queue as build_checks;
 use oxy_custom_apps::declared_migrations::declared_in_build;
-use oxy_custom_apps::publisher::Publisher;
+use oxy_custom_apps::publisher::{GateScope, PromotedBuild, Publisher};
 
 /// One move of production's pointer.
 #[derive(Debug, Clone)]
@@ -176,7 +173,7 @@ pub async fn move_production_audited(
         // Last of the unlocked checks: the one refusal `break_listeners`
         // overrides, still before any migration applies.
         let (warnings, broken_listeners) =
-            event_gate(db, &app, &build, mv.action, mv.break_listeners).await?;
+            event_gate((db, publisher), &app, &build, mv.action, mv.break_listeners).await?;
         let applied = apply_migrations((db, publisher), &app, &build).await?;
         let txn = db
             .begin()
@@ -243,7 +240,7 @@ fn check_production<'a>(
 /// its two callers (the promoting publish, before its migrations, and the
 /// seed) run it themselves, so each move is checked once.
 pub(crate) async fn event_gate(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
     build: &app_builds::Model,
     action: EnvAction,
@@ -253,7 +250,9 @@ pub(crate) async fn event_gate(
         EnvAction::Rollback => GateScope::Rollback,
         _ => GateScope::Ship { break_listeners },
     };
-    let report = gate::check(db, app, build, scope)
+    let report = publisher
+        .event_gate
+        .check(db, app, build, scope)
         .await
         .map_err(|e| PromoteError::internal("check the event listeners", e))?;
     let mut warnings = report.warnings;
@@ -481,36 +480,35 @@ async fn apply_migrations(
     build: &app_builds::Model,
 ) -> Result<MigrationsApplied, PromoteError> {
     let declared = declared_in_build(build, &app.slug).await?;
-    let oltp = migrations::apply_on_promote(
-        db,
-        app.id,
-        &app.slug,
-        app.org_id,
-        build.id,
-        migrations::PromoteFiles {
-            declared: &declared.oltp,
-            captures_changes: oxy_custom_apps_data::oltp_changes::signs(
-                build.manifest_json.as_ref(),
-            ),
-        },
-    )
-    .await?;
+    let promoted = PromotedBuild {
+        app_id: app.id,
+        app_slug: &app.slug,
+        org_id: app.org_id,
+        workspace_id: app.project_id,
+        build_pk: build.id,
+    };
+    let oltp = publisher
+        .migrations
+        .apply_oltp(
+            db,
+            promoted,
+            &declared.oltp,
+            oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
+        )
+        .await?;
     let captured = install_capture((db, publisher), app, build).await?;
-    crate::custom_apps_migrations::promote_nudge::nudge_after_install(
-        db,
-        app.org_id,
-        oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
-    )
-    .await;
-    let airhouse = migrations::apply_airhouse_on_promote(
-        db,
-        app.id,
-        &app.slug,
-        app.project_id,
-        build.id,
-        &declared.airhouse,
-    )
-    .await?;
+    publisher
+        .migrations
+        .nudge_after_install(
+            db,
+            app.org_id,
+            oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
+        )
+        .await;
+    let airhouse = publisher
+        .migrations
+        .apply_airhouse(db, promoted, &declared.airhouse)
+        .await?;
     for summary in [oltp.summary(), captured.summary(), airhouse.summary()] {
         if !summary.is_empty() {
             tracing::info!(app_id = %app.id, build = %build.build_id, "promote: {summary}");

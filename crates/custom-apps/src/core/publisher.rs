@@ -18,8 +18,9 @@ use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
 use crate::app_migrations::oltp_install::{InstallError, InstallSummary};
-use crate::app_migrations::types::MigrationError;
+use crate::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
 use crate::manifest::OltpChangesConfig;
+use crate::staging_build::StagingBuild;
 
 /// The app's OLTP store at a promote: change capture on the tables the build
 /// declares, and a listed catalog app's installs migrated in their own orgs.
@@ -43,6 +44,118 @@ pub trait OltpInstalls: Send + Sync {
         catalog_app_id: Uuid,
         build_pk: Uuid,
     ) -> Vec<(Uuid, MigrationError)>;
+}
+
+/// The build a promote applies to production's stores, and whose: the ids
+/// every pending-file step of a production move takes (custom-apps split B7).
+#[derive(Clone, Copy, Debug)]
+pub struct PromotedBuild<'a> {
+    pub app_id: Uuid,
+    pub app_slug: &'a str,
+    /// Whose OLTP store holds the app's production schema.
+    pub org_id: Uuid,
+    /// The app's workspace, whose Airhouse holds the app's own schema.
+    pub workspace_id: Uuid,
+    pub build_pk: Uuid,
+}
+
+/// Production's pending migration files at a promote, applied BEFORE the
+/// pointer moves (invariant 1's neighbour: a failed apply leaves the previous
+/// build live). The steps, not their order: every production move
+/// (`move_production_audited`'s `apply_migrations`) and the promoting
+/// publish's `promote` stage run them in the same order, OLTP files, then
+/// change capture (`OltpInstalls::install_on_promote`), then the nudge, then
+/// Airhouse files, then the catalog installs (`OltpInstalls::migrate_installs`),
+/// and each maps a failure its own way.
+#[async_trait]
+pub trait PromoteMigrations: Send + Sync {
+    /// The build's OLTP files on the app's production schema; with
+    /// `captures_changes`, each file's transaction signed for the change stream.
+    async fn apply_oltp(
+        &self,
+        db: &DatabaseConnection,
+        build: PromotedBuild<'_>,
+        declared: &[DeclaredMigration],
+        captures_changes: bool,
+    ) -> Result<Applied, MigrationError>;
+
+    /// Nudge the change stream once capture is installed. Best effort: logged,
+    /// never failing the promote.
+    async fn nudge_after_install(
+        &self,
+        db: &DatabaseConnection,
+        org_id: Uuid,
+        captures_changes: bool,
+    );
+
+    /// The build's Airhouse files on the app's own production schema.
+    async fn apply_airhouse(
+        &self,
+        db: &DatabaseConnection,
+        build: PromotedBuild<'_>,
+        declared: &[DeclaredMigration],
+    ) -> Result<Applied, MigrationError>;
+}
+
+/// The migrations queued AFTER a non-production pointer moves, for the worker
+/// fleet: an apply can run for minutes, and a failure is its run's, never the
+/// move's. `files` is the build's declared `(oltp, airhouse)` files. The
+/// warnings are the caller's: only a task that could not be queued has one.
+#[async_trait]
+pub trait QueuedMigrations: Send + Sync {
+    /// Staging's: its Airhouse sibling and the org's OLTP staging branch, as a
+    /// channels publish, a sandbox agent token's draft and a promote or
+    /// rollback of staging queue them.
+    async fn queue_staging(
+        &self,
+        db: &DatabaseConnection,
+        build: StagingBuild<'_>,
+        files: (&[DeclaredMigration], &[DeclaredMigration]),
+    ) -> Vec<String>;
+
+    /// A sandbox's, as a publish to it queues them: its own Airhouse sibling
+    /// and its own OLTP schema (or branch), never staging's.
+    async fn queue_sandbox(
+        &self,
+        db: &DatabaseConnection,
+        build: StagingBuild<'_>,
+        environment: &AppEnvironment,
+        files: (&[DeclaredMigration], &[DeclaredMigration]),
+    ) -> Vec<String>;
+}
+
+/// What a production move does with the build it gates
+/// ([`EventGate::check`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GateScope {
+    /// A promote, or a promoting publish, to production.
+    Ship { break_listeners: bool },
+    /// Production moving back: never refused.
+    Rollback,
+}
+
+/// What the event gate found. `refusals` stop a ship that did not pass
+/// `--break-listeners`; `warnings` never stop anything. The caller decides
+/// what a refusal does: a move refuses, a dry run lists a blocker.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GateReport {
+    pub refusals: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// The gate on shipping: the event listeners, in production and elsewhere,
+/// that `target` would break by removing an event type or changing its schema
+/// incompatibly. Every production move asks it before anything is migrated
+/// (`production::event_gate`), and a promote's dry run previews it.
+#[async_trait]
+pub trait EventGate: Send + Sync {
+    async fn check(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        target: &app_builds::Model,
+        scope: GateScope,
+    ) -> Result<GateReport, DbErr>;
 }
 
 /// The schedules that follow the build an environment serves.
@@ -127,6 +240,9 @@ pub trait CompiledWorkspaceConfig: Send + Sync {
 #[derive(Clone)]
 pub struct Publisher {
     pub oltp: Arc<dyn OltpInstalls>,
+    pub migrations: Arc<dyn PromoteMigrations>,
+    pub queued: Arc<dyn QueuedMigrations>,
+    pub event_gate: Arc<dyn EventGate>,
     pub schedules: Arc<dyn ScheduleReconcile>,
     pub events: Arc<dyn EventReconcile>,
     pub env_cache: Arc<dyn EnvCache>,

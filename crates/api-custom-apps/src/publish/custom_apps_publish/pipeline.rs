@@ -41,11 +41,12 @@ use super::production_gate;
 use super::{
     PROMOTING_PUBLISH_DEPRECATED, PublishError, PublishInput, PublishOptions, PublishResult,
     PublishTarget, app_row_for, asset_manifest, build_id_taken, cache, drop_resolution_cache,
-    gc_builds, migrations, move_pointers, queue_migrations_for, reconcile_moved_environment,
-    record_build, record_functions, sandbox_agent_publish, staging_task, store,
+    gc_builds, move_pointers, queue_migrations_for, reconcile_moved_environment, record_build,
+    record_functions, sandbox_agent_publish, store,
 };
 use oxy_custom_apps::publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
-use oxy_custom_apps::publisher::Publisher as PublishSteps;
+use oxy_custom_apps::publisher::{PromotedBuild, Publisher as PublishSteps};
+use oxy_custom_apps::staging_build::StagingBuild;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 /// `make()`'s future, built in this frame and moved to the heap (module
@@ -269,7 +270,7 @@ async fn event_gate(
         return Ok((Vec::new(), Vec::new()));
     };
     crate::custom_apps_promote::production::event_gate(
-        ctx.db,
+        (ctx.db, ctx.steps),
         &app,
         &build,
         crate::custom_apps_environments::EnvAction::Promote,
@@ -354,24 +355,27 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
     if !input.promote {
         return Ok(());
     }
-    let applied = migrations::apply_on_promote(
-        ctx.db,
+    let promoted = PromotedBuild {
         app_id,
-        &input.app_slug,
-        ctx.org.id,
+        app_slug: &input.app_slug,
+        org_id: ctx.org.id,
+        workspace_id: input.project_id,
         build_pk,
-        migrations::PromoteFiles {
-            declared: &ctx.inflated.declared_migrations,
-            captures_changes: oxy_custom_apps_data::oltp_changes::signs(
-                ctx.inflated.manifest_json.as_ref(),
-            ),
-        },
-    )
-    .await
-    .map_err(|e| {
-        tracing::warn!("publish: schema migrations failed for app {app_id}: {e}");
-        PublishError::Migration(e)
-    })?;
+    };
+    let applied = ctx
+        .steps
+        .migrations
+        .apply_oltp(
+            ctx.db,
+            promoted,
+            &ctx.inflated.declared_migrations,
+            oxy_custom_apps_data::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
+        )
+        .await
+        .map_err(|e| {
+            tracing::warn!("publish: schema migrations failed for app {app_id}: {e}");
+            PublishError::Migration(e)
+        })?;
     if !applied.summary().is_empty() {
         tracing::info!("publish: {} for app {app_id}", applied.summary());
     }
@@ -396,26 +400,24 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
     if !captured.is_empty() {
         tracing::info!("publish: {} for app {app_id}", captured.summary());
     }
-    crate::custom_apps_migrations::promote_nudge::nudge_after_install(
-        ctx.db,
-        ctx.org.id,
-        oxy_custom_apps_data::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
-    )
-    .await;
+    ctx.steps
+        .migrations
+        .nudge_after_install(
+            ctx.db,
+            ctx.org.id,
+            oxy_custom_apps_data::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
+        )
+        .await;
     // The app's Airhouse tables, after its OLTP schema and under the same rule.
-    let applied = migrations::apply_airhouse_on_promote(
-        ctx.db,
-        app_id,
-        &input.app_slug,
-        input.project_id,
-        build_pk,
-        &ctx.inflated.declared_airhouse,
-    )
-    .await
-    .map_err(|e| {
-        tracing::warn!("publish: Airhouse migrations failed for app {app_id}: {e}");
-        PublishError::Migration(e)
-    })?;
+    let applied = ctx
+        .steps
+        .migrations
+        .apply_airhouse(ctx.db, promoted, &ctx.inflated.declared_airhouse)
+        .await
+        .map_err(|e| {
+            tracing::warn!("publish: Airhouse migrations failed for app {app_id}: {e}");
+            PublishError::Migration(e)
+        })?;
     if !applied.summary().is_empty() {
         tracing::info!("publish: Airhouse {} for app {app_id}", applied.summary());
     }
@@ -483,7 +485,7 @@ async fn production_subscriptions(
 /// every cache here), the bundle LRU warmed for the engineer's immediate
 /// reload, and the homes' migrations queued for the worker fleet — an apply
 /// can run for minutes, and a failure is recorded on its run, never on the
-/// publish (`custom_apps_nonproduction::staging_task`).
+/// publish (the `QueuedMigrations` port).
 async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) -> Vec<String> {
     let (input, app_id, inflated) = (ctx.input, ctx.app_id, ctx.inflated);
     warnings.extend(inflated.warnings.iter().cloned());
@@ -504,7 +506,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
     gc_builds(ctx.db, app_id, &[build_pk]).await;
     drop_resolution_cache(ctx.target);
     warm_cache(app_id, input, inflated);
-    let built = staging_task::StagingBuild {
+    let built = StagingBuild {
         app_id,
         app_slug: &input.app_slug,
         workspace_id: input.project_id,
@@ -513,7 +515,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
     };
     warnings.extend(
         queue_migrations_for(
-            ctx.db,
+            (ctx.db, ctx.steps),
             ctx.target,
             built,
             &inflated.declared_migrations,

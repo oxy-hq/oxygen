@@ -327,15 +327,22 @@ pub(crate) fn usage_report_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSea
 
 /// The publish saga's carrier (`oxy_custom_apps::publisher`, domain CA3), over
 /// the surface's adapters: the OLTP store's capture and the catalog installs,
-/// the environment schedules, the event subscriptions, and the function
-/// runtime's one `ctx.env` cache. Built here, never defaulted: the surface's
+/// production's pending migrations, staging's and a sandbox's queued ones,
+/// the environment schedules, the event subscriptions and the event gate, and
+/// the function runtime's one `ctx.env` cache (custom-apps split B7 added the
+/// migrations, the queue and the gate). Built here, never defaulted: the surface's
 /// state, its task executors and its seeds each take it from this door.
 pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
     use crate::custom_apps_publisher_adapters as adapters;
     oxy_custom_apps::publisher::Publisher {
         oltp: Arc::new(adapters::OltpStoreInstalls),
+        migrations: Arc::new(oxy_api_custom_apps::custom_apps_migrations::StorePromoteMigrations),
+        queued: Arc::new(
+            oxy_api_custom_apps::custom_apps_nonproduction::queued_migrations::TaskQueuedMigrations,
+        ),
         schedules: Arc::new(adapters::EnvScheduleRows),
         events: Arc::new(adapters::EventSubscriptionRows),
+        event_gate: Arc::new(oxy_api_custom_apps::app_events::event_gate_port::ListenerEventGate),
         env_cache: Arc::new(adapters::FunctionsEnvCache),
         workspace_config: Arc::new(CompiledWorkspaceConfigAdapter(
             oxy_compile_runtime::compiled_revisions(),

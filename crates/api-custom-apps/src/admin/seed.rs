@@ -33,7 +33,7 @@ use crate::seed_storage::{clear_storage_usage, seed_storage_usage};
 /// `facts` is what the seed knows: Acme's seeded workspace, and whether the
 /// database is one a seed may touch.
 pub async fn deploy_example_apps(
-    conn: &DatabaseConnection,
+    (conn, publisher): (&DatabaseConnection, &Publisher),
     workspace_id: Uuid,
     path: &str,
     acme_restricted_team: Option<Uuid>,
@@ -61,7 +61,7 @@ pub async fn deploy_example_apps(
         Err(e) => println!("{} could not resolve Acme's workspace: {e}", "⚠️".warning()),
     }
 
-    if let Err(e) = seed_example_apps(conn, path, &targets).await {
+    if let Err(e) = seed_example_apps((conn, publisher), path, &targets).await {
         println!(
             "{} example app not deployed: {e}\n  \
              Everything else seeded. Re-run `oxy dev seed` once the cause is fixed.",
@@ -98,7 +98,10 @@ pub trait SeedPublisher {
 pub fn example_apps<P: SeedPublisher>() -> ExampleAppsSeam {
     ExampleAppsSeam {
         deploy: |conn, workspace_id, path, team, facts| {
-            Box::pin(deploy_example_apps(conn, workspace_id, path, team, facts))
+            Box::pin(async move {
+                let publisher = P::publisher();
+                deploy_example_apps((conn, &publisher), workspace_id, path, team, facts).await
+            })
         },
         fixtures: |conn, workspace_id, compiled, facts| {
             Box::pin(async move {

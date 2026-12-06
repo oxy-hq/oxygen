@@ -111,6 +111,7 @@ mod apply;
 mod branch;
 mod install;
 pub(crate) mod promote_nudge;
+mod promote_port;
 mod sandbox_schema;
 // The vocabulary and the plan: `oxy-custom-apps`' since domain CA3, named at
 // their old paths so every `super::{plan, types}` here still resolves.
@@ -131,6 +132,7 @@ pub use branch::apply_to_resolved_branch;
 pub(crate) use branch::{apply_to_staging_branch, branch_warning};
 pub use install::migrate_installs;
 pub(crate) use install::migrate_new_install;
+pub use promote_port::StorePromoteMigrations;
 pub use sandbox_schema::{
     SandboxOltp, SandboxOltpDrop, apply as apply_to_sandbox_schema,
     create_and_seed as create_and_seed_sandbox_schema, drop_schema as drop_sandbox_schema,

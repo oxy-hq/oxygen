@@ -232,7 +232,7 @@ async fn execute(
         break_listeners: opts.dry_run.then_some(opts.break_listeners),
         checks: &opts.checks,
     };
-    let mut plan = plan::build(db, &r, asked).await?;
+    let mut plan = plan::build((db, &*opts.publisher.event_gate), &r, asked).await?;
     if opts.dry_run {
         return Ok(plan);
     }
@@ -287,8 +287,8 @@ async fn move_pointer(
             expect_current: Some(expected),
         };
         staging::move_staging(db, &mv).await?;
-        let mut warnings = staging::queue_staging_migrations(db, &r.app, &r.build).await;
         let steps = (db, opts.publisher);
+        let mut warnings = staging::queue_staging_migrations(steps, &r.app, &r.build).await;
         warnings.extend(staging::reconcile_staging_schedules(steps, &r.app).await);
         warnings.extend(staging::reconcile_staging_subscriptions(steps, &r.app).await);
         // Staging serves the build now: its checks are queued (once per build).
