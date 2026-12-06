@@ -1,18 +1,32 @@
-//! The adapters of the publish saga's four ports (`oxy_custom_apps::publisher`,
-//! domain CA3): each forwards to the step `oxy-api-custom-apps` has always
-//! run, so a `Publisher` built from them publishes exactly as the free
-//! functions did. They sit at the composition root, beside the seam that
-//! builds the `Publisher` from them (`custom_apps_seams::custom_apps_publisher`),
-//! since custom-apps split B7b: the publish group names none of them. No line
-//! here logs, so the move changed no Sentry path.
+//! The adapters of the publish saga's seven ports (`oxy_custom_apps::publisher`,
+//! domain CA3, and the three custom-apps split B7 added: `PromoteMigrations`,
+//! `QueuedMigrations`, `EventGate`): each forwards to the step
+//! `oxy-api-custom-apps` has always run, so a `Publisher` built from them
+//! publishes exactly as the free functions did. They sit at the composition
+//! root, beside the seam that builds the `Publisher` from them
+//! (`custom_apps_seams::custom_apps_publisher`), since custom-apps split B7b
+//! (the first four) and B7c (B7's three): the publish group names none of
+//! them. No line here logs, so the moves changed no Sentry path; the spans of
+//! the steps they call (`apply_on_promote`, `apply_airhouse_on_promote`) stay
+//! in `oxy-api-custom-apps`.
 
 use async_trait::async_trait;
 use entity::{app_builds, apps};
+use oxy_api_custom_apps::app_events::gate;
+use oxy_api_custom_apps::custom_apps_migrations::{
+    PromoteFiles, apply_airhouse_on_promote, apply_on_promote, promote_nudge,
+};
+use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::queue_staging_migrations;
+use oxy_api_custom_apps::custom_apps_sandboxes::publish::{SandboxBuild, queue_migrations};
 use oxy_custom_apps::app_migrations::oltp_install::{InstallError, InstallSummary};
-use oxy_custom_apps::app_migrations::types::MigrationError;
+use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
 use oxy_custom_apps::env_resolve::resolve_function_environment;
 use oxy_custom_apps::manifest::OltpChangesConfig;
-use oxy_custom_apps::publisher::{EnvCache, EventReconcile, OltpInstalls, ScheduleReconcile};
+use oxy_custom_apps::publisher::{
+    EnvCache, EventGate, EventReconcile, GateReport, GateScope, OltpInstalls, PromoteMigrations,
+    PromotedBuild, QueuedMigrations, ScheduleReconcile,
+};
+use oxy_custom_apps::staging_build::StagingBuild;
 use oxy_custom_apps_data::event_store::subscriptions;
 use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr};
@@ -154,5 +168,116 @@ pub struct FunctionsEnvCache;
 impl EnvCache for FunctionsEnvCache {
     fn invalidate(&self, app_id: Uuid, environment: &AppEnvironment) {
         oxy_api_custom_apps::custom_apps_functions::env_cache::invalidate(app_id, environment);
+    }
+}
+
+/// Production's OLTP schema through the app's writer (`apply_on_promote`),
+/// the change stream's nudge (`promote_nudge`), and the app's own Airhouse
+/// schema (`apply_airhouse_on_promote`).
+pub struct StorePromoteMigrations;
+
+#[async_trait]
+impl PromoteMigrations for StorePromoteMigrations {
+    async fn apply_oltp(
+        &self,
+        db: &DatabaseConnection,
+        build: PromotedBuild<'_>,
+        declared: &[DeclaredMigration],
+        captures_changes: bool,
+    ) -> Result<Applied, MigrationError> {
+        let files = PromoteFiles {
+            declared,
+            captures_changes,
+        };
+        let PromotedBuild {
+            app_id,
+            app_slug,
+            org_id,
+            build_pk,
+            ..
+        } = build;
+        apply_on_promote(db, app_id, app_slug, org_id, build_pk, files).await
+    }
+
+    async fn nudge_after_install(
+        &self,
+        db: &DatabaseConnection,
+        org_id: Uuid,
+        captures_changes: bool,
+    ) {
+        promote_nudge::nudge_after_install(db, org_id, captures_changes).await;
+    }
+
+    async fn apply_airhouse(
+        &self,
+        db: &DatabaseConnection,
+        build: PromotedBuild<'_>,
+        declared: &[DeclaredMigration],
+    ) -> Result<Applied, MigrationError> {
+        let PromotedBuild {
+            app_id,
+            app_slug,
+            workspace_id,
+            build_pk,
+            ..
+        } = build;
+        apply_airhouse_on_promote(db, app_id, app_slug, workspace_id, build_pk, declared).await
+    }
+}
+
+/// Staging's tasks (`staging_task::queue_staging_migrations`) and a
+/// sandbox's (`custom_apps_sandboxes::publish::queue_migrations`), on the
+/// durable task queue.
+pub struct TaskQueuedMigrations;
+
+#[async_trait]
+impl QueuedMigrations for TaskQueuedMigrations {
+    async fn queue_staging(
+        &self,
+        db: &DatabaseConnection,
+        build: StagingBuild<'_>,
+        (oltp, airhouse): (&[DeclaredMigration], &[DeclaredMigration]),
+    ) -> Vec<String> {
+        queue_staging_migrations(db, build, oltp, airhouse).await
+    }
+
+    async fn queue_sandbox(
+        &self,
+        db: &DatabaseConnection,
+        built: StagingBuild<'_>,
+        environment: &AppEnvironment,
+        (oltp, airhouse): (&[DeclaredMigration], &[DeclaredMigration]),
+    ) -> Vec<String> {
+        let sandbox_build = SandboxBuild {
+            app_id: built.app_id,
+            app_slug: built.app_slug,
+            workspace_id: built.workspace_id,
+            org_id: built.org_id,
+            build_pk: built.build_pk,
+            environment,
+        };
+        queue_migrations(db, sandbox_build, oltp, airhouse).await
+    }
+}
+
+/// The listeners the app's production and other environments subscribe
+/// (`app_events::gate`).
+pub struct ListenerEventGate;
+
+#[async_trait]
+impl EventGate for ListenerEventGate {
+    async fn check(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        target: &app_builds::Model,
+        scope: GateScope,
+    ) -> Result<GateReport, DbErr> {
+        let scope = match scope {
+            GateScope::Ship { break_listeners } => gate::GateScope::Ship { break_listeners },
+            GateScope::Rollback => gate::GateScope::Rollback,
+        };
+        let gate::GateReport { refusals, warnings } = gate::check(db, app, target, scope).await?;
+        Ok(GateReport { refusals, warnings })
     }
 }

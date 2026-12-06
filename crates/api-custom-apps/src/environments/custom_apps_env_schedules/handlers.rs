@@ -18,6 +18,7 @@ use entity::{app_environments, apps};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_surface_core::app_lifecycle::scoped;
 use oxy_surface_core::audit::{self, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::Expr;
@@ -29,7 +30,6 @@ use super::SwitchError;
 use super::reconcile::{Scope, owned};
 use crate::custom_apps_sandboxes::SandboxError;
 use crate::custom_apps_sandboxes::handlers::{Admitted, Door, admit, parse};
-use crate::custom_apps_sandboxes::ops::scoped;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 
 /// `PUT` body.

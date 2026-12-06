@@ -18,11 +18,18 @@
 
 use entity::apps;
 use oxy_custom_apps::promotion::AuditedBy;
-use oxy_surface_core::audit::{AuditEntry, RequestActor};
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
+use sea_orm::DatabaseConnection;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::blockers::Act;
+
+/// The audit action of a ship that broke listeners on purpose.
+pub const BROKE_LISTENERS: &str = "app.event_listeners_broken";
+
+const PRODUCTION: &str = "production";
 
 /// Which row a production move writes in its own transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,4 +116,27 @@ pub fn deleted_entry(actor: &RequestActor, app: &apps::Model) -> AuditEntry {
         .workspace(app.project_id)
         .target("app", app.id.to_string(), app.name.clone())
         .metadata(serde_json::json!({ "slug": app.slug }))
+}
+
+/// The audit row of a ship that went ahead over `broken` listeners
+/// (`--break-listeners`): who, which app and build, and the refusals it
+/// overrode. Best effort, as every row written after the move it records.
+pub async fn audit_override(
+    db: &DatabaseConnection,
+    actor: &RequestActor,
+    app: &apps::Model,
+    build: &str,
+    broken: &[String],
+) {
+    let entry: AuditEntry = AuditEntry::for_request(actor, BROKE_LISTENERS)
+        .org(app.org_id)
+        .workspace(app.project_id)
+        .target(
+            "custom_app_environment",
+            format!("{}/{PRODUCTION}", app.id),
+            format!("{}/{PRODUCTION}", app.slug),
+        )
+        .environment(PRODUCTION)
+        .metadata(json!({ "build": build, "broken": Value::from(broken.to_vec()) }));
+    audit::record_best_effort(db, entry).await;
 }

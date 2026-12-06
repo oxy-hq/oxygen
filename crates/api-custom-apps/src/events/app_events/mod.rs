@@ -10,7 +10,6 @@
 pub mod api;
 pub mod delivery_body;
 pub mod directed;
-pub mod event_gate_port;
 pub mod gate;
 pub mod mirror;
 pub mod relay;

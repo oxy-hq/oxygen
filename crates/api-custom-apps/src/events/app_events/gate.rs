@@ -14,9 +14,10 @@
 //!
 //! The report lists the refusals even when the request passed
 //! `--break-listeners`: the caller decides (`break_listeners` is its to read),
-//! and when it overrides it writes the audit row ([`audit_override`]) naming
-//! each listener it broke. Listeners of the publisher's own app are left out:
-//! they ship in the same build.
+//! and when it overrides it writes the audit row
+//! (`custom_apps_promote::audit::audit_override`) naming each listener it
+//! broke. Listeners of the publisher's own app are left out: they ship in the
+//! same build.
 //!
 //! **Inert while the org's `app_events` flag is off:** no event reaches a
 //! listener then, so there is nothing to break, and the report is empty — no
@@ -27,16 +28,11 @@ use std::collections::{BTreeSet, HashMap};
 
 use entity::{app_builds, app_event_subscriptions as subs, apps};
 use oxy_custom_apps_data::events::catalog::EventCatalog;
-use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
-use serde_json::{Value, json};
 use uuid::Uuid;
 
 use oxy_custom_apps_data::event_store::schema;
 use oxy_custom_apps_data::event_store::subscriptions::{self, Listener};
-
-/// The audit action of a ship that broke listeners on purpose.
-pub const BROKE_LISTENERS: &str = "app.event_listeners_broken";
 
 const PRODUCTION: &str = "production";
 
@@ -166,29 +162,6 @@ fn message(event_type: &str, broken: &Break, listener: &Listener, environment: &
             changes.join(", ")
         ),
     }
-}
-
-/// The audit row of a ship that went ahead over `broken` listeners
-/// (`--break-listeners`): who, which app and build, and the refusals it
-/// overrode. Best effort, as every row written after the move it records.
-pub async fn audit_override(
-    db: &DatabaseConnection,
-    actor: &RequestActor,
-    app: &apps::Model,
-    build: &str,
-    broken: &[String],
-) {
-    let entry: AuditEntry = AuditEntry::for_request(actor, BROKE_LISTENERS)
-        .org(app.org_id)
-        .workspace(app.project_id)
-        .target(
-            "custom_app_environment",
-            format!("{}/{PRODUCTION}", app.id),
-            format!("{}/{PRODUCTION}", app.slug),
-        )
-        .environment(PRODUCTION)
-        .metadata(json!({ "build": build, "broken": Value::from(broken.to_vec()) }));
-    audit::record_best_effort(db, entry).await;
 }
 
 /// Whether app events are on for `org_id`, read through the process's

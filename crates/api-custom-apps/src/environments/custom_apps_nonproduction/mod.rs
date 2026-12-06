@@ -3,6 +3,5 @@
 //! its publish check) is the core's, `oxy_custom_apps::nonproduction_destinations`,
 //! since custom-apps split B2.
 
-pub mod queued_migrations;
 pub mod staging_task;
 pub mod staging_task_executor;

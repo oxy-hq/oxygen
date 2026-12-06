@@ -65,7 +65,7 @@ pub(super) fn pg_detail(e: &tokio_postgres::Error) -> String {
 /// for the change stream before its first statement, so a change a migration
 /// makes to a captured table carries a MAC the relay verifies.
 #[instrument(skip(db, files), fields(app_id = %app_id, app_slug = %app_slug))]
-pub(crate) async fn apply_on_promote(
+pub async fn apply_on_promote(
     db: &DatabaseConnection,
     app_id: Uuid,
     app_slug: &str,
@@ -146,7 +146,7 @@ pub(super) async fn apply_as(
 
 /// What a promote applies to production's OLTP schema.
 #[derive(Clone, Copy)]
-pub(crate) struct PromoteFiles<'a> {
+pub struct PromoteFiles<'a> {
     /// The build's declared migration files.
     pub declared: &'a [DeclaredMigration],
     /// The build declares a table under `oltpChanges` (`oxy_custom_apps_data::oltp_changes::signs`):

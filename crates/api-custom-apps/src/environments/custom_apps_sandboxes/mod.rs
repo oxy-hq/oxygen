@@ -60,7 +60,7 @@ mod orphan_branches;
 pub mod outbox;
 pub mod planes;
 pub(crate) mod planes_pin;
-pub(crate) mod publish;
+pub mod publish;
 pub mod reset;
 mod reset_arms;
 mod reset_oltp;

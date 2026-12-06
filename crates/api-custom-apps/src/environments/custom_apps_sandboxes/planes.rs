@@ -36,6 +36,7 @@ use axum::{Extension, Json};
 use chrono::{DateTime, Utc};
 use entity::{app_builds, app_environments, apps};
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_surface_core::app_lifecycle::scoped;
 use oxy_surface_core::audit::{self, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_surface_core::semantic_pin_seam::SemanticPinner;
@@ -49,7 +50,7 @@ use uuid::Uuid;
 
 use super::delete::refuse_unless_own;
 use super::handlers::{Admitted, Door, admit, parse};
-use super::ops::{get_for, scoped};
+use super::ops::get_for;
 use super::planes_pin::{self, Pinner};
 use super::{EnvironmentDto, SandboxError};
 use super::{copies, copy_build};

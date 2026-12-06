@@ -15,6 +15,7 @@
 use chrono::{DateTime, SubsecRound, Utc};
 use entity::{app_environments, apps};
 use oxy_custom_apps::sandbox_activity as activity;
+use oxy_surface_core::app_lifecycle::scoped;
 use oxy_surface_core::audit;
 use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::sea_query::Expr;
@@ -25,7 +26,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use super::expiry_audit::expiry_entry;
-use super::ops::{require_sandbox, scoped};
+use super::ops::require_sandbox;
 use super::teardown::{self, SandboxTeardownTask};
 use super::{SandboxError, TeardownReason};
 use crate::custom_apps_environments::{self, EnvAction};

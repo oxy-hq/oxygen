@@ -8,9 +8,10 @@
 //! listener is `bookkeeping`'s function `on-statement-uploaded`.
 
 use entity::{app_builds, apps, audit_events};
-use oxy_api_custom_apps::app_events::gate::{BROKE_LISTENERS, GateReport, GateScope, check};
+use oxy_api_custom_apps::app_events::gate::{GateReport, GateScope, check};
 use oxy_api_custom_apps::custom_apps_promote::PromoteError;
 use oxy_api_custom_apps::custom_apps_promote::act;
+use oxy_api_custom_apps::custom_apps_promote::audit::BROKE_LISTENERS;
 use oxy_api_custom_apps::custom_apps_promote::resolve::{PromoteRequest, RollbackRequest};
 use oxy_api_custom_apps::custom_apps_publish::{
     OrgRef, PublishError, PublishInput, PublishOptions, PublishResult, PublishTarget, publish_with,

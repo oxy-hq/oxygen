@@ -43,7 +43,6 @@ use super::schedules;
 use super::second_person::{self, Identity};
 use super::staging::{self, StagingMove};
 use super::unattended_audit::{self, Unattended};
-use crate::app_events::gate;
 use crate::custom_apps_auth;
 use crate::custom_apps_environments::EnvAction;
 
@@ -259,7 +258,8 @@ async fn execute(
         && r.act == Act::Promote
         && !plan.broken_listeners.is_empty()
     {
-        gate::audit_override(db, actor, &r.app, &r.build.build_id, &plan.broken_listeners).await;
+        super::audit::audit_override(db, actor, &r.app, &r.build.build_id, &plan.broken_listeners)
+            .await;
     }
     plan.dry_run = false;
     plan.moved = true;

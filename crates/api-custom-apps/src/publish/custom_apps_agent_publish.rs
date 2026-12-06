@@ -131,7 +131,7 @@ pub(crate) async fn audit(db: &DatabaseConnection, actor: &RequestActor, result:
         return;
     };
     let entry = AuditEntry::for_request(actor, "app.environment.published");
-    let entry = crate::custom_apps_sandboxes::ops::scoped(entry, &app, &environment)
+    let entry = oxy_surface_core::app_lifecycle::scoped(entry, &app, &environment)
         .metadata(serde_json::json!({ "build_id": result.build_id }));
     audit::record_best_effort(db, entry).await;
 }

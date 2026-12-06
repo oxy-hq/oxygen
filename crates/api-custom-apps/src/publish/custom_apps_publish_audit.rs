@@ -33,7 +33,6 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Map, Value, json};
 
-use crate::app_events::gate;
 use crate::custom_apps_agent_publish as agent_publish;
 use crate::custom_apps_publish::PublishResult;
 
@@ -90,7 +89,14 @@ pub(crate) async fn listeners_broken(
     }
     match apps::Entity::find_by_id(result.app_id).one(db).await {
         Ok(Some(app)) => {
-            gate::audit_override(db, actor, &app, &result.build_id, &result.broken_listeners).await
+            super::custom_apps_promote::audit::audit_override(
+                db,
+                actor,
+                &app,
+                &result.build_id,
+                &result.broken_listeners,
+            )
+            .await
         }
         Ok(None) => {}
         Err(e) => tracing::warn!(app_id = %result.app_id, error = %e, "publish: audit skipped"),

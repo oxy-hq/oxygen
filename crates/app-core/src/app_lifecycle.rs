@@ -18,7 +18,9 @@ use entity::apps;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use crate::audit::RequestActor;
+use oxy_shared::custom_app_environment::AppEnvironment;
+
+use crate::audit::{self, RequestActor};
 
 /// A boxed future, as the port's methods return it.
 pub type LifecycleFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -46,4 +48,26 @@ pub trait AppLifecycle: Send + Sync {
         app_id: Uuid,
         actor: &'a RequestActor,
     ) -> LifecycleFuture<'a, Result<apps::Model, StatusCode>>;
+}
+
+/// `entry` — whose actor is the request's, or the expiry's — about the
+/// sandbox `environment` of `app`. Every row a custom app's environment
+/// writes about itself (a sandbox's create, delete, reset and planes, an
+/// environment's schedules, a sandbox publish) is scoped by this one builder,
+/// so the rows of both groups of `oxy-api-custom-apps` that write them
+/// (environments and publish) stay identical (custom-apps split B7c).
+pub fn scoped(
+    entry: audit::AuditEntry,
+    app: &apps::Model,
+    environment: &AppEnvironment,
+) -> audit::AuditEntry {
+    entry
+        .org(app.org_id)
+        .workspace(app.project_id)
+        .target(
+            "custom_app_environment",
+            format!("{}/{environment}", app.id),
+            format!("{}/{environment}", app.slug),
+        )
+        .environment(environment.name())
 }

@@ -15,7 +15,7 @@ use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 
 /// The build a publish queues a sandbox's migrations for.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct SandboxBuild<'a> {
+pub struct SandboxBuild<'a> {
     pub app_id: Uuid,
     pub app_slug: &'a str,
     /// The app's workspace: where the run is filed, and whose Airhouse the
@@ -33,7 +33,7 @@ pub(crate) struct SandboxBuild<'a> {
 /// of its own, the migration of that branch instead
 /// (`custom_apps_env_branch::publish`); and the build's Airhouse migrations
 /// for the sandbox's sibling. The warnings are the publish's.
-pub(crate) async fn queue_migrations(
+pub async fn queue_migrations(
     db: &DatabaseConnection,
     build: SandboxBuild<'_>,
     oltp: &[DeclaredMigration],

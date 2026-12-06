@@ -110,29 +110,29 @@ mod airhouse_home;
 mod apply;
 mod branch;
 mod install;
-pub(crate) mod promote_nudge;
-mod promote_port;
+pub mod promote_nudge;
 mod sandbox_schema;
 // The vocabulary and the plan: `oxy-custom-apps`' since domain CA3, named at
 // their old paths so every `super::{plan, types}` here still resolves.
 use oxy_custom_apps::app_migrations::{plan, types};
 
+// `self::`: the local module, not the `airhouse` crate of the same name.
+pub use self::airhouse::apply_airhouse_on_promote;
 pub(crate) use airhouse::connect_as_app;
-pub(crate) use airhouse::{AirhouseRun, apply_airhouse_on_promote, apply_airhouse_to_environment};
+pub(crate) use airhouse::{AirhouseRun, apply_airhouse_to_environment};
 pub use airhouse::{airhouse_lock_key, apply_airhouse_over, apply_airhouse_over_until};
 pub(crate) use airhouse_drop::drop_environment_schema;
 #[doc(hidden)]
 pub use airhouse_drop::{AirhouseDrop, DropOutcome, drop_environment_schema_over};
 pub use airhouse_home::AirhouseHome;
 pub(crate) use airhouse_home::schema_owner;
-pub(crate) use apply::{PromoteFiles, apply_on_promote};
+pub use apply::{PromoteFiles, apply_on_promote};
 pub(crate) use branch::BRANCH_APPLY_TIMEOUT;
 #[doc(hidden)]
 pub use branch::apply_to_resolved_branch;
 pub(crate) use branch::{apply_to_staging_branch, branch_warning};
 pub use install::migrate_installs;
 pub(crate) use install::migrate_new_install;
-pub use promote_port::StorePromoteMigrations;
 pub use sandbox_schema::{
     SandboxOltp, SandboxOltpDrop, apply as apply_to_sandbox_schema,
     create_and_seed as create_and_seed_sandbox_schema, drop_schema as drop_sandbox_schema,

@@ -38,6 +38,7 @@ use chrono::{DateTime, Utc};
 use entity::apps;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::publisher::{EnvCache, Publisher};
+use oxy_surface_core::app_lifecycle::scoped;
 use oxy_surface_core::audit::{self, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
@@ -46,7 +47,6 @@ use uuid::Uuid;
 
 use super::handlers::{Admitted, Door, admit, parse};
 use super::lock::SandboxLock;
-use super::ops::scoped;
 use super::reset_arms;
 use super::reset_oltp::reset_oltp;
 use super::{SandboxError, branch};

@@ -336,13 +336,11 @@ pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
     use crate::custom_apps_publisher_adapters as adapters;
     oxy_custom_apps::publisher::Publisher {
         oltp: Arc::new(adapters::OltpStoreInstalls),
-        migrations: Arc::new(oxy_api_custom_apps::custom_apps_migrations::StorePromoteMigrations),
-        queued: Arc::new(
-            oxy_api_custom_apps::custom_apps_nonproduction::queued_migrations::TaskQueuedMigrations,
-        ),
+        migrations: Arc::new(adapters::StorePromoteMigrations),
+        queued: Arc::new(adapters::TaskQueuedMigrations),
         schedules: Arc::new(adapters::EnvScheduleRows),
         events: Arc::new(adapters::EventSubscriptionRows),
-        event_gate: Arc::new(oxy_api_custom_apps::app_events::event_gate_port::ListenerEventGate),
+        event_gate: Arc::new(adapters::ListenerEventGate),
         env_cache: Arc::new(adapters::FunctionsEnvCache),
         workspace_config: Arc::new(CompiledWorkspaceConfigAdapter(
             oxy_compile_runtime::compiled_revisions(),

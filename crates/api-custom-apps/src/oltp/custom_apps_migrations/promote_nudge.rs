@@ -35,11 +35,7 @@ pub(super) async fn nudge_before_apply(
 
 /// Nudge again once capture is installed. Best effort: logged, never failing
 /// the promote.
-pub(crate) async fn nudge_after_install(
-    db: &DatabaseConnection,
-    org_id: Uuid,
-    captures_changes: bool,
-) {
+pub async fn nudge_after_install(db: &DatabaseConnection, org_id: Uuid, captures_changes: bool) {
     if !captures_changes
         || !oxy_custom_apps_data::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
     {

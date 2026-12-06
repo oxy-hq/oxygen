@@ -10,6 +10,7 @@
 
 use chrono::Utc;
 use entity::{app_environments, apps};
+use oxy_surface_core::app_lifecycle::scoped;
 use oxy_surface_core::audit;
 use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{
@@ -348,24 +349,6 @@ pub async fn get_for(
         .into_iter()
         .find(|shown| shown.name == name)
         .ok_or(SandboxError::NotFound(name))
-}
-
-/// `entry` — whose actor is the request's, or the expiry's — about the
-/// sandbox `environment` of `app`.
-pub(crate) fn scoped(
-    entry: audit::AuditEntry,
-    app: &apps::Model,
-    environment: &AppEnvironment,
-) -> audit::AuditEntry {
-    entry
-        .org(app.org_id)
-        .workspace(app.project_id)
-        .target(
-            "custom_app_environment",
-            format!("{}/{environment}", app.id),
-            format!("{}/{environment}", app.slug),
-        )
-        .environment(environment.name())
 }
 
 #[cfg(test)]
