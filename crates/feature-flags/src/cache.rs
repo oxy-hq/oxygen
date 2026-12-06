@@ -12,11 +12,15 @@
 //!
 //! Each entry is a [`FlagState`] (kill switch + compiled rules), so a per-org
 //! evaluation is a lookup plus a hash, still with no DB hit.
+//!
+//! [`changed_at`] says when this process last took another state for a flag,
+//! for a reader that must not trust what it kept under the state before: a
+//! change here reaches every other process within [`refresh_every`].
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Once, OnceLock, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, DbErr};
@@ -36,6 +40,10 @@ static INITIALIZED: AtomicBool = AtomicBool::new(false);
 /// that started before a PATCH cannot overwrite that PATCH with a stale map.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// When this process's cache last took another state for each flag
+/// ([`changed_at`]).
+static CHANGED: OnceLock<RwLock<HashMap<&'static str, Instant>>> = OnceLock::new();
+
 /// Production default: re-read the flag table every 15s.
 const DEFAULT_REFRESH: Duration = Duration::from_millis(15_000);
 /// Floor for a *deliberate* positive override, so a too-small test knob cannot
@@ -47,6 +55,46 @@ const MIN_REFRESH: Duration = Duration::from_millis(50);
 /// (`OXY_FEATURE_FLAG_REFRESH_MS`) so a test can drive a sub-second loop.
 fn refresh_interval() -> Duration {
     parse_refresh_interval(std::env::var("OXY_FEATURE_FLAG_REFRESH_MS").ok().as_deref())
+}
+
+/// [`refresh_interval`], read once: the longest a change on one instance
+/// takes to reach the rest, while their refreshes succeed.
+pub fn refresh_every() -> Duration {
+    static EVERY: OnceLock<Duration> = OnceLock::new();
+    *EVERY.get_or_init(refresh_interval)
+}
+
+/// When this process's cache last took another state for `key`: its first
+/// load, a refresh that read a different state, or a local write. `None`
+/// before the first load.
+pub fn changed_at(key: &str) -> Option<Instant> {
+    let changed = CHANGED.get()?.read().unwrap_or_else(|p| p.into_inner());
+    changed.get(key).copied()
+}
+
+/// The flags whose state `new` changes from `old` (every flag, with no
+/// `old`).
+fn changed_keys(old: Option<&FlagMap>, new: &FlagMap) -> Vec<&'static str> {
+    new.iter()
+        .filter(|(key, state)| old.and_then(|o| o.get(*key)) != Some(*state))
+        .map(|(key, _)| *key)
+        .collect()
+}
+
+/// Note `keys` as changed now. Called under the cache's write lock, so a
+/// reader that sees the new state sees its change too.
+fn note_changed(keys: Vec<&'static str>) {
+    if keys.is_empty() {
+        return;
+    }
+    let now = Instant::now();
+    let mut changed = CHANGED
+        .get_or_init(Default::default)
+        .write()
+        .unwrap_or_else(|p| p.into_inner());
+    for key in keys {
+        changed.insert(key, now);
+    }
 }
 
 /// Pure parse of the knob, split from the env read so it is testable without a
@@ -198,10 +246,12 @@ fn install_if_current(map: FlagMap, gen_before: u64) {
             if GENERATION.load(Ordering::Acquire) != gen_before {
                 return; // a PATCH raced our read; keep its value
             }
+            note_changed(changed_keys(Some(&guard), &map));
             *guard = map;
         }
         // First install — nothing serves yet, so no PATCH can race it.
         None => {
+            note_changed(changed_keys(None, &map));
             let _ = CACHE.set(RwLock::new(map));
         }
     }
@@ -228,7 +278,7 @@ fn spawn_refresh(db: Arc<dyn FlagDb>) {
     // is a syscall on a timer forever, and under Rust 2024 a concurrent `set_var`
     // anywhere in the process is UB against it. The test sets the env before
     // `init` (which calls this), so the knob is still honoured.
-    let interval = refresh_interval();
+    let interval = refresh_every();
     // Log the resolved value so a mis-set `OXY_FEATURE_FLAG_REFRESH_MS` (e.g. a
     // `0` that quietly became 15s) is visible rather than silent.
     tracing::info!(
@@ -307,6 +357,9 @@ pub fn set_state(key: &'static str, state: FlagState) {
     // Bump UNDER the write lock, so `install_if_current`'s check-under-lock sees
     // this write as either wholly before or wholly after it — never interleaved.
     GENERATION.fetch_add(1, Ordering::AcqRel);
+    if guard.get(key) != Some(&state) {
+        note_changed(vec![key]);
+    }
     guard.insert(key, state);
 }
 
@@ -338,8 +391,28 @@ pub fn override_for_tests(key: &'static str, enabled: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEFAULT_REFRESH, MIN_REFRESH, parse_refresh_interval};
+    use super::{
+        DEFAULT_REFRESH, FlagMap, FlagState, MIN_REFRESH, changed_keys, parse_refresh_interval,
+    };
     use std::time::Duration;
+
+    /// A flag changes when its state does: on the first load every flag
+    /// does, and a refresh that reads the same state changes none.
+    #[test]
+    fn only_a_different_state_is_a_change() {
+        let map = |enabled| -> FlagMap {
+            [
+                ("a", FlagState::global(true)),
+                ("b", FlagState::global(enabled)),
+            ]
+            .into()
+        };
+        let mut first = changed_keys(None, &map(false));
+        first.sort_unstable();
+        assert_eq!(first, ["a", "b"]);
+        assert!(changed_keys(Some(&map(false)), &map(false)).is_empty());
+        assert_eq!(changed_keys(Some(&map(false)), &map(true)), ["b"]);
+    }
 
     #[test]
     fn zero_and_garbage_resolve_to_the_default_not_the_floor() {

@@ -520,9 +520,7 @@ impl FunctionManifestEntry {
     }
 }
 
-/// The read plane's two fields.
-// Read by the read plane's host and route cache, which follow.
-#[allow(dead_code)]
+/// The read plane's two fields, read at the route door (`read_plane::route`).
 impl FunctionManifestEntry {
     /// Whether the function declared `readOnly: true`.
     pub(super) fn read_only(&self) -> bool {

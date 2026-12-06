@@ -4,8 +4,12 @@
 //!
 //! - [`read_class`]: what each host op is to a read-only function.
 //! - [`FnCacheKey`] and [`FnCacheEntry`]: a stored result and its key.
-//! - [`begin`], [`put`], [`apply`], [`reset`]: this process's cache, inert
-//!   until the cache lands (`local`).
+//! - [`begin`], [`put`], [`apply`], [`reset`]: this process's cache (`local`,
+//!   over `cache` and `flight`), which answers only while the fan-out's
+//!   listener is attached ([`set_listener_attached`]).
+//! - `route`: the lookup at the route door (H3); [`viewer_facts`]: who is
+//!   asking, resolved once per run (H4); [`etag`]: what an answer says about
+//!   its bytes; `observe`: observe mode's verdict.
 //! - [`wire`]: the headers and events the browser sees.
 //! - [`ReadPlaneMode`]: the org's mode, from the `fn_read_plane` flag.
 //!
@@ -15,15 +19,26 @@
 //!
 //! Compiled with or without the V8 feature: nothing here runs an isolate.
 
+mod cache;
 mod class;
+pub mod etag;
+mod flight;
 mod key;
 pub mod lake_sweep;
 mod local;
+mod observe;
+pub(super) mod route;
+mod settle;
+pub mod viewer_facts;
 pub mod wire;
 
+pub use cache::MAX_BODY_BYTES;
 pub use class::{ORG_READ_TTL_SECS, ReadClass, fetch_read_class, read_class};
 pub use key::{FnCacheEntry, FnCacheKey, body_digest};
-pub use local::{Flight, LeadGuard, apply, begin, put, reset, set_listener_attached};
+pub use local::{
+    Flight, LeadGuard, apply, begin, build_settled, hit, lead, peek, put, put_etag, reset,
+    serving_allowed, set_listener_attached, storable,
+};
 
 /// What the org's `fn_read_plane` flag says to do with a `reactive`
 /// function's route call. A function that is not `reactive` is never looked

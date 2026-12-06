@@ -79,7 +79,7 @@ impl Evaluation {
 }
 
 /// One flag as the cache holds it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FlagState {
     /// The kill switch. Off serves the off variant to everyone, overrides included,
     /// which is what an incident needs.
@@ -87,7 +87,7 @@ pub struct FlagState {
     pub rules: RulesState,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum RulesState {
     /// A plain global flag: on is `variants[1]` for everyone.
     None,

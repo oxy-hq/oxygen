@@ -247,6 +247,7 @@ mod promote_rollback;
 mod public_routes;
 mod publish_attempts;
 mod publish_audit;
+mod read_plane;
 mod read_plane_fanout;
 mod release_timeline;
 mod sandbox_agent_token;

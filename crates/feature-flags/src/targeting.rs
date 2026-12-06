@@ -52,7 +52,7 @@ pub enum Fallthrough {
 }
 
 /// [`Targeting`] resolved against its flag: every name is a registry variant.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Rules {
     pub(super) users: HashMap<Uuid, &'static str>,
     pub(super) orgs: HashMap<Uuid, &'static str>,
@@ -60,7 +60,7 @@ pub struct Rules {
     pub(super) salt: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(super) enum Resolved {
     Variant(&'static str),
     /// `(variant, exclusive upper bound)`, ascending; the last bound is

@@ -726,11 +726,16 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
     // return inside it still passes through the stamp.
     let live = admitted.build_id;
     let answered: Result<Response, Response> = async {
+        read_plane::route::refuse_writer(&request, &admitted.manifest)?;
         let call = admit_route_call(&db, &outcome, &admitted, &request).await?;
         let admission = admitted.admission.clone();
         let prepared = pipeline::prepare(&db, app, admission, admitted.build(), function_name)
             .await
             .map_err(|e| e.into_response(function_name))?;
+        // A query-mode call is looked up after the rate limit; a hit answers
+        // here, with no invocation row (`read_plane::route`).
+        let policy = &prepared.policy;
+        let mut query = read_plane::route::open(&db, &outcome, &admitted, policy, &request).await?;
         let invocation_id = match acquire_route_invocation(&db, &call, admitted.build_id).await {
             Acquire::Run(id) => id,
             Acquire::Return(response) => return Ok(*response),
@@ -745,8 +750,9 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
             query_exec,
             usage_sink,
             preagg,
+            query: query.as_mut().map(read_plane::route::QueryRun::run_input),
         };
-        Ok(run_route(run, prepared).await)
+        Ok(run_route(run, prepared, query).await)
     }
     .await;
     answered
@@ -948,10 +954,17 @@ struct RouteRun<'a> {
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    /// Set for a query-mode call: what its lookup resolved.
+    query: Option<read_plane::route::RunInput>,
 }
 
-/// Run the isolate, record the run, and answer.
-async fn run_route(run: RouteRun<'_>, prepared: pipeline::PreparedRun) -> Response {
+/// Run the isolate, record the run, keep its result when the read plane
+/// may (`query`), and answer.
+async fn run_route(
+    run: RouteRun<'_>,
+    prepared: pipeline::PreparedRun,
+    query: Option<read_plane::route::QueryRun>,
+) -> Response {
     let clock = pipeline::RunClock::start();
     let (db, outcome, request) = (run.db, run.outcome, run.request);
     let (admitted, call, invocation_id) = (run.admitted, run.call, run.invocation_id);
@@ -981,7 +994,9 @@ async fn run_route(run: RouteRun<'_>, prepared: pipeline::PreparedRun) -> Respon
     };
     let recorded = pipeline::record(db, finished, run_outcome).await;
     client_gone.disarm();
-    respond_route(recorded, call, admitted.build_id, invocation_id)
+    read_plane::route::answer(query, recorded, |recorded| {
+        respond_route(recorded, call, admitted.build_id, invocation_id)
+    })
 }
 
 /// The isolate, under the invoking user's identity.
@@ -1003,7 +1018,7 @@ async fn isolate_route(
         artifact_js: prepared.artifact_js,
         body: request.body.to_vec(),
         method: request.method.as_str().to_string(),
-        headers: sanitize_request_headers(request.headers),
+        headers: read_plane::route::run_headers(run.query.is_some(), request.headers),
         user_id: outcome.user_id,
         user_email: outcome.user_email.clone(),
         caller: oxy_access::Caller::from(outcome.caller.clone()),
@@ -1035,6 +1050,7 @@ async fn isolate_route(
         chain: None,
         nested: false,
         relayed_session: false,
+        facts: run.query.and_then(|q| q.facts),
     };
     run_stage(args).await
 }
@@ -1053,6 +1069,7 @@ async fn isolate_route(
         &run.query_exec,
         &run.usage_sink,
         &run.preagg,
+        &run.query,
     );
     (
         "error",
@@ -1579,6 +1596,7 @@ fn system_run_args<'a>(
         chain,
         nested,
         relayed_session,
+        facts: None,
         // An event's delivery: what a publish from it chains from, and the
         // attempt `ctx.delivery` reports. `None` for every other queued run.
         event,
@@ -1805,6 +1823,9 @@ struct RunArgs<'a> {
     /// The person was stood up from a send's login session
     /// (`apps_op::Person::relayed_session`): their sends carry no invoker.
     relayed_session: bool,
+    /// `ctx.env` and the identity facts, when a query-mode lookup resolved
+    /// them already; `None` resolves them in the run (H4).
+    facts: Option<read_plane::viewer_facts::ViewerFacts>,
 }
 
 #[cfg(feature = "custom-app-functions")]
@@ -2040,31 +2061,11 @@ async fn resolve_project_context(
 /// the isolate. Kept off the main handler body to hold it under the
 /// function-size budget.
 #[cfg(feature = "custom-app-functions")]
-async fn run_with_runtime_inner(args: RunArgs<'_>) -> RunOutcome {
-    // Everything the isolate needs before it can start, resolved together.
-    //
-    // Identity facts for `ctx.user` are all resolved server-side so none of it can
-    // be forged by the caller.
-    //
-    // `app_role` is what a function gates a privileged surface on (e.g. the
-    // warehouse app's `?view=admin`) instead of a hard-coded email allowlist.
-    // `org_role` + `teams` are tenant-internal standing, for a function that wants
-    // to *explain* rather than gate ("ask your org admin to connect a warehouse").
-    //
-    // Only a human run resolves the org facts: a schedule executes under the
-    // owner's id, and reporting `orgRole: "owner"` there would make an owner-only
-    // branch fire on every tick.
-    //
-    // Concurrent, because these are independent reads and this is **pre-isolate
-    // latency a caller waits on** — not the view recorder's background spawn, where
-    // the same queries are free. `env` is in here for the same reason: a miss in
-    // `env_cache` lists the project's secrets and then fetches each match one at
-    // a time, so leaving it sequential in front of the identity reads paid for it
-    // twice over.
-    //
-    // `join!` rather than `try_join!`: each fact keeps its own fail-CLOSED posture,
-    // so a blip on one can't blank the other, and an errored lookup yields no role,
-    // never "admin".
+async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
+    // Everything the isolate needs before it can start, resolved together:
+    // `ctx.env` and the identity facts (`read_plane::viewer_facts`, which says
+    // why each is read as it is), unless a query-mode lookup resolved them
+    // already, beside the project context.
     //
     // The project context (workspace → role → connectors) is the one chain in
     // here: its three reads stay in their order, since the role gates write
@@ -2094,88 +2095,32 @@ async fn run_with_runtime_inner(args: RunArgs<'_>) -> RunOutcome {
         picture: args.user_picture.clone(),
         relayed_session: args.relayed_session,
     });
-    let (project, env, app_role, org_standing, held) = tokio::join!(
-        Box::pin(resolve_project_context(&args)),
-        env_cache::resolve(args.db, args.app.project_id, args.app.id, &args.policy),
-        // Asked for the environment the run was admitted to: a sandbox agent
-        // token is the app's admin on a sandbox it created, and nowhere else.
-        // For every other caller this is `resolve_app_role`, unchanged.
-        crate::custom_apps_agent::resolve_app_role_in(
-            args.db,
-            &args.caller,
-            args.app,
-            args.policy.environment(),
+    let (project, facts) = match args.facts.take() {
+        Some(facts) => (Box::pin(resolve_project_context(&args)).await, facts),
+        None => tokio::join!(
+            Box::pin(resolve_project_context(&args)),
+            read_plane::viewer_facts::resolve(read_plane::viewer_facts::Asking::of_run(&args)),
         ),
-        async {
-            if human {
-                // One membership read covers both the role and the teams gate.
-                crate::custom_apps_auth::resolve_org_standing(args.db, args.user_id, args.org_id)
-                    .await
-            } else {
-                Ok((None, Vec::new()))
-            }
-        },
-        async {
-            // The caller's positions — what reach is decided from. A schedule
-            // has none to read: it reaches everywhere as the system.
-            if human {
-                oxy_surface_core::operating_graph::reach::held_by(
-                    args.db,
-                    args.org_id,
-                    args.user_id,
-                )
-                .await
-            } else {
-                Ok(Vec::new())
-            }
-        },
-    );
+    };
     let proj_ctx = match project {
         Ok(ctx) => ctx,
         Err(outcome) => return outcome,
     };
-
-    let app_role = app_role
-        .unwrap_or_else(|e| {
-            error!("app role lookup failed for app {}: {e}", args.app.id);
-            None
+    let read_plane::viewer_facts::ViewerFacts {
+        env,
+        app_role,
+        org_role,
+        teams,
+        reach,
+        human: _,
+    } = facts;
+    let teams = teams
+        .into_iter()
+        .map(|team| runtime::CtxTeam {
+            id: team.id.to_string(),
+            name: team.name,
         })
-        .map(str::to_string);
-
-    let (org_role, teams) = match org_standing {
-        Ok((role, teams)) => (
-            role.map(str::to_string),
-            teams
-                .into_iter()
-                .map(|team| runtime::CtxTeam {
-                    id: team.id.to_string(),
-                    name: team.name,
-                })
-                .collect(),
-        ),
-        Err(e) => {
-            error!("org standing lookup failed for app {}: {e}", args.app.id);
-            (None, Vec::new())
-        }
-    };
-
-    // Reach: the rule over the facts above. Fail-closed like its siblings — a
-    // positions read that errored yields nowhere, never everywhere.
-    let reach = {
-        use oxy_surface_core::operating_graph::reach::{Caller, Reach, reach_of};
-        let caller = Caller {
-            system: !human,
-            app_admin: app_role.as_deref() == Some("admin"),
-            member: org_role.is_some(),
-        };
-        match held {
-            Ok(held) => reach_of(caller, &held),
-            Err(e) => {
-                error!("reach lookup failed for app {}: {e}", args.app.id);
-                Reach::nowhere()
-            }
-        }
-    };
+        .collect();
 
     // The values of the keys `ctx.env` read through a fallback: a provider
     // sandbox `ctx.fetch` carrying one is held (`host::provider_fetch`).
