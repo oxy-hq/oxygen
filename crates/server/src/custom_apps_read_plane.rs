@@ -42,6 +42,27 @@ pub(crate) fn relation_invalidator(db: DatabaseConnection) -> Arc<dyn RelationIn
         .clone()
 }
 
+/// The function host's way to [`relation_invalidator`]: the executor that
+/// hands it out (`DataPlaneQueryExecutor`) is built synchronously, before any
+/// database is open, so this opens the platform database (one pool per
+/// process) at the first announcement and goes through the same invalidator.
+pub(crate) fn function_host_invalidator() -> Arc<dyn RelationInvalidator> {
+    Arc::new(OnPlatformDatabase)
+}
+
+/// [`relation_invalidator`] over the platform database, opened when needed.
+struct OnPlatformDatabase;
+
+#[async_trait::async_trait]
+impl RelationInvalidator for OnPlatformDatabase {
+    async fn invalidate(&self, invalidation: Invalidation) {
+        match oxy_platform::db::establish_connection().await {
+            Ok(db) => relation_invalidator(db).invalidate(invalidation).await,
+            Err(e) => tracing::warn!(error = %e, "a function's writes were not announced"),
+        }
+    }
+}
+
 /// The read plane's listener (correctness rule 13): every serve process's
 /// result cache is served only while it is attached, so it opens at boot, on
 /// the task router's connection settings like the tail's.

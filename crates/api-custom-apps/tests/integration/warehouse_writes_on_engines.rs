@@ -202,6 +202,10 @@ impl FunctionQueryExecutor for NoQueries {
     ) -> Option<(oxy_authz::WorkspaceRole, bool)> {
         None
     }
+
+    fn relation_invalidator(&self) -> Arc<dyn oxy_shared::read_plane::RelationInvalidator> {
+        Arc::new(oxy_surface_core::function_seam::NoInvalidation)
+    }
 }
 
 struct Workspace {
@@ -219,7 +223,7 @@ async fn workspace(databases: &str, destinations: &[&str]) -> Workspace {
 }
 
 /// The project context as a function sees it (the data plane's newtype).
-fn function_ctx(project: &Arc<OxyProjectContext>) -> Arc<dyn FunctionProjectContext> {
+pub(crate) fn function_ctx(project: &Arc<OxyProjectContext>) -> Arc<dyn FunctionProjectContext> {
     Arc::new(OxyFunctionContext(
         project.clone(),
         // Detached driver ports: nothing here seeds an Airway run.
@@ -285,7 +289,7 @@ async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bo
     }
 }
 
-async fn manager(
+pub(crate) async fn manager(
     root: &Path,
 ) -> oxy_config_loader::adapters::workspace::manager::WorkspaceManager<
     oxy_config_loader::config::WorkingCopy,
@@ -501,7 +505,7 @@ async fn postgres_writes_land() {
 
 /// The runtime host this file's contexts are built with (depth E10: the
 /// compiled-revision resolver and the Airhouse ceiling joined the ports).
-fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+pub(crate) fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
     oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
             compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),

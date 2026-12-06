@@ -360,8 +360,9 @@ pub(super) async fn dispatch_host_call(
 }
 
 /// The registry's gates, in the order production refuses: a call whose sub-op has no row
-/// is unknown; one whose capability the manifest lacks is refused in the host's words; one
-/// the environment holds or refuses is answered so. `Ok` is the op the call may run.
+/// is unknown; a `readOnly` function's write or send is refused (`read_only`); one whose
+/// capability the manifest lacks is refused in the host's words; one the environment holds
+/// or refuses is answered so. `Ok` is the op the call may run.
 async fn admit(call: &HostCall, host: &dyn FunctionHost) -> Result<HostOp, HostError> {
     let Some(op) = call.op() else {
         let message = call
@@ -369,6 +370,7 @@ async fn admit(call: &HostCall, host: &dyn FunctionHost) -> Result<HostOp, HostE
             .unknown_op_message(call.sub_op().unwrap_or_default());
         return Err(HostError::backend(message));
     };
+    super::read_only::refuse_side_effect(call, op, host)?;
     refuse_ungranted(host, op)?;
     admit_by_environment(call, op, host).await?;
     Ok(op)

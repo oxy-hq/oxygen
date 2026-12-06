@@ -129,6 +129,7 @@ impl ProjectFunctionHost {
                 match read_rollup(&preagg_sql, &source, FUNCTION_MAX_ROWS).await {
                     Ok(result) => {
                         enforce_result_byte_cap(&result)?;
+                        self.record_rollup_read(&warehouse_database, &warehouse_sql);
                         return Ok(result);
                     }
                     Err(e) => {
@@ -143,6 +144,8 @@ impl ProjectFunctionHost {
             }
         };
         let connector = self.connect(&database_name).await?;
+        self.record_database_read(&database_name, &connector, &sql)
+            .await;
         let (rows, truncated) =
             query_with_truncation(&self.query_exec, connector, &sql, FUNCTION_MAX_ROWS).await?;
         let result = serde_json::json!({ "rows": rows, "truncated": truncated });

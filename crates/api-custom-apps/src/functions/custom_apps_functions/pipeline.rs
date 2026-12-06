@@ -493,6 +493,13 @@ pub(super) struct Recorded {
     /// The isolate was terminated at its heap limit: an `error` the platform
     /// ended, which an event delivery records as a crash.
     pub(super) memory_limit: bool,
+    /// What a `readOnly` function read (`run_outcome::RunOutcome`'s seventh
+    /// element): `Some` exactly for one, `None` for every other run.
+    #[allow(
+        dead_code,
+        reason = "read by the function result cache, the next stage of the read plane"
+    )]
+    pub(super) read_set: Option<oxy_shared::read_plane::ReadSet>,
 }
 
 /// Settle the invocation row, page on a failure, and record the run and its
@@ -502,7 +509,7 @@ pub(super) async fn record(
     finished: Finished<'_>,
     outcome: RunOutcome,
 ) -> Recorded {
-    let (status, error_msg, body, http_status, host_call, typed_kind) = outcome;
+    let (status, error_msg, body, http_status, host_call, typed_kind, read_set) = outcome;
     let duration_ms = finished.clock.started.elapsed().as_millis() as i64;
     let failure = failure_signal::Failure::of(
         status,
@@ -557,6 +564,7 @@ pub(super) async fn record(
         duration_ms,
         logs,
         memory_limit: matches!(typed_kind, Some(super::HostErrorKind::MemoryLimit)),
+        read_set,
     }
 }
 

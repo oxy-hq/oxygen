@@ -61,6 +61,7 @@ impl ProjectFunctionHost {
         super::oltp_guard::refuse_platform_schema(&sql)?;
         let summary = db_query_summary(&sql);
         let conn = self.oltp_connection(writer_name).await?;
+        self.record_oltp_read(&conn, &sql).await;
         let mut tx = self.open_statement_tx(host_op, &conn, &summary).await?;
         let outcome = self.run_statement(host_op, &mut *tx, &sql, &params).await;
         match outcome {
@@ -74,6 +75,8 @@ impl ProjectFunctionHost {
                 .await?;
                 self.nudge_after_slow_commit(started.elapsed()).await;
                 self.note_statement_write(&conn.schema, summary, rows).await;
+                self.note_committed_sql(&self.oltp_write_site(&conn.schema), &sql)
+                    .await;
                 enforce_result_byte_cap(&result)?;
                 Ok(result)
             }

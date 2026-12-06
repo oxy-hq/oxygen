@@ -13,6 +13,7 @@ mod host_call_failures;
 mod identity;
 mod limits_and_meters;
 mod op_units;
+mod read_only;
 mod request;
 mod span_targets;
 mod stores;
@@ -75,6 +76,8 @@ pub(super) struct MockHost {
     /// Every `(op, "plane namespace verb table")` the broker held before
     /// dispatch, in order.
     held: std::sync::Mutex<Vec<(HostOp, String)>>,
+    /// The read recorder a `readOnly` function's host has.
+    recorder: Option<super::super::host::read_record::ReadRecorder>,
 }
 
 impl MockHost {
@@ -126,6 +129,12 @@ impl MockHost {
     }
     fn host_call_successes_with_targets(&self) -> Vec<(&'static str, Option<String>)> {
         self.host_call_successes.lock().unwrap().clone()
+    }
+}
+
+impl super::ReadPlaneHost for MockHost {
+    fn read_recorder(&self) -> Option<&super::super::host::read_record::ReadRecorder> {
+        self.recorder.as_ref()
     }
 }
 

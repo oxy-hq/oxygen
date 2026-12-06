@@ -100,6 +100,22 @@ pub trait FunctionQueryExecutor: Send + Sync {
         org_id: uuid::Uuid,
         caller: &oxy_authz::Caller,
     ) -> Option<(oxy_authz::WorkspaceRole, bool)>;
+
+    /// Where the writes a function run committed are announced (hook H5 of
+    /// the function read plane), so a cached result that read them is
+    /// dropped. Every run of every function announces through it. Required:
+    /// a default would drop every invalidation unseen once a result cache is
+    /// wired. An executor with no cache behind it returns [`NoInvalidation`].
+    fn relation_invalidator(&self) -> Arc<dyn oxy_shared::read_plane::RelationInvalidator>;
+}
+
+/// The relation invalidator of an executor with no result cache behind it:
+/// it drops every invalidation.
+pub struct NoInvalidation;
+
+#[async_trait::async_trait]
+impl oxy_shared::read_plane::RelationInvalidator for NoInvalidation {
+    async fn invalidate(&self, _invalidation: oxy_shared::read_plane::Invalidation) {}
 }
 
 /// Runs a `/fn/<name>` request through the function runtime.

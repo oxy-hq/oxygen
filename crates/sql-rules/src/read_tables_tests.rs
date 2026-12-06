@@ -42,6 +42,7 @@ fn sure(dialect: ParseDialect, sql: &str) -> (Vec<TableName>, bool, Vec<String>)
             tables,
             clock,
             calls,
+            ..
         } => (tables, clock, calls),
         ReadTables::Unsure(why) => panic!("`{sql}` must be Sure, got Unsure({why})"),
     }
@@ -396,7 +397,6 @@ fn reads_no_from_names_are_unsure() {
         "SELECT dictGet('d', 'v', id) FROM a",
     );
     assert_unsure(PG, "SELECT lo_get(42)");
-    assert_unsure(PG, "SELECT * FROM a WHERE a.x OPERATOR(app.===) 1");
     // ClickHouse reads a bare name on the right of IN as a table.
     assert_unsure(
         ParseDialect::ClickHouse,
@@ -609,4 +609,32 @@ fn sql_too_deep_to_check_is_unsure() {
     let terms: Vec<String> = (0..50_000).map(|i| format!("id = {i}")).collect();
     let sql = format!("SELECT * FROM orders WHERE {}", terms.join(" OR "));
     assert_eq!(assert_unsure(PG, &sql), "the SQL nests too deep to check");
+}
+
+/// A custom operator runs a function no call names, so the read lists it
+/// for the caller to vouch for, in either spelling, and still names its
+/// tables.
+#[test]
+fn custom_operators_are_listed() {
+    for (sql, operator) in [
+        (
+            "SELECT * FROM a WHERE a.x OPERATOR(app.+) 1",
+            "OPERATOR(app.+)",
+        ),
+        // A bare one, which sqlparser reads as `BinaryOperator::Custom`.
+        ("SELECT * FROM a WHERE a.x <% 'y'", "<%"),
+    ] {
+        let ReadTables::Sure {
+            tables, operators, ..
+        } = read_tables(PG, sql)
+        else {
+            panic!("`{sql}` must be Sure");
+        };
+        assert_eq!(tables, self::tables(&["a"]), "{sql}");
+        assert_eq!(operators, [operator], "{sql}");
+    }
+    let ReadTables::Sure { operators, .. } = read_tables(PG, "SELECT a.x || 'y' FROM a") else {
+        panic!("a plain read");
+    };
+    assert!(operators.is_empty());
 }

@@ -74,6 +74,7 @@ pub(super) fn is_system_name(parts: &[String]) -> bool {
 /// without a write.
 const RANDOM_FUNCTIONS: &[&str] = &[
     "normal_rand",
+    "gen_salt",
     "current_setting",
     "set_config",
     "getvariable",

@@ -2,6 +2,7 @@
 //! calls these; the isolate never does.
 
 use super::super::host::FunctionCapabilities;
+use super::super::host::read_record::ReadRecorder;
 use super::super::host_error::HostError;
 use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HeldTarget, HostOp};
 
@@ -24,8 +25,21 @@ pub trait MathHost: Send + Sync {
     }
 }
 
+/// The read plane's side of a host (`host/read_record`): what a `readOnly`
+/// function's run read. Apart from [`FunctionHost`] so the production host
+/// keeps it beside the recorder. The default records nothing, so a host that
+/// does not say is never cached.
+pub trait ReadPlaneHost: Send + Sync {
+    /// The run's recorder, `Some` only for a `readOnly` function. The broker
+    /// notes each op's class on it (`read_only`), the host each read's
+    /// relations.
+    fn read_recorder(&self) -> Option<&ReadRecorder> {
+        None
+    }
+}
+
 #[async_trait::async_trait]
-pub trait FunctionHost: MathHost + Send + Sync {
+pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
     /// `ctx.query(sql)` — read-only SQL, function-scoped row cap. Returns
     /// the rows as a JSON array value.
     async fn query(&self, sql: String) -> Result<serde_json::Value, HostError>;

@@ -62,6 +62,7 @@ mod host_call_task;
 mod isolate_limits;
 mod isolate_thread;
 mod ops;
+mod read_only;
 #[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]
@@ -87,12 +88,12 @@ use crate::custom_apps_telemetry::InvocationMeters;
 use host_call::{dispatch_host_call, host_call_span, host_call_target};
 
 use broker::run_in;
-pub use function_host::{FunctionHost, MathHost};
+pub use function_host::{FunctionHost, MathHost, ReadPlaneHost};
 pub use isolate_limits::{HEAP_LIMIT_MB_ENV, abandoned_isolates, heap_limit_bytes};
 use isolate_thread::{IsolateRun, execute_on_engine, spawn_cold};
 pub use types::{
     CtxCaller, CtxIdentityKind, CtxTeam, CtxUser, EventCause, FUNCTION_MAX_ROWS,
-    FUNCTION_STREAM_MAX_ROWS, FnRequest, FnResponse, InvocationCtx, RuntimeError,
+    FUNCTION_STREAM_MAX_ROWS, FnRequest, FnResponse, InvocationCtx, ReadFlags, RuntimeError,
 };
 
 /// Bootstrap script: polyfills the minimal `Response` the function author's

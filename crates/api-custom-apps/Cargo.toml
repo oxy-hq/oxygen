@@ -50,6 +50,9 @@ oxy-observability = { workspace = true }  # the serving SLI and the log store
 oxy-access = { workspace = true }   # Caller
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }         # RouteRoleDecl, the request id
+# The function read plane: the tables a read names (`read_tables`) and a
+# write targets (`classify`); also the preview read-only session test's check.
+oxy-sql-rules = { workspace = true }
 oxy-telemetry = { workspace = true }
 entity = { workspace = true }
 
@@ -139,10 +142,6 @@ oxy-git = { workspace = true } # GitHubAppAuth
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# The preview read-only session test's statement check (`oxy_sql_rules`);
-# `env_policy`, which used it in `src`, sank into `oxy-custom-apps` (B2b), now
-# `oxy-custom-apps-runtime` (C3).
-oxy-sql-rules = { workspace = true }
 # The tests drive real workspace contexts (`OxyProjectContext`, the gates) and
 # the server's function seams over them; the crate itself names none since
 # domain S3-7 (CA-c).

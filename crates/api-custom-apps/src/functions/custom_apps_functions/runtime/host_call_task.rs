@@ -1,7 +1,7 @@
 //! One `ctx.*` call, serviced on a task of its own so concurrent awaits in
 //! one function do not serialize: dispatch, record the outcome on the op's
-//! span, note a failure (or a recovery) for the pager, add the call to the
-//! invocation's trace, then answer the isolate.
+//! span, note a failure (or a recovery) for the pager and a `readOnly` run's
+//! read set, add the call to the invocation's trace, then answer the isolate.
 //!
 //! The trace record is added **before** the reply, so an awaited call is in
 //! the trace before the isolate can resume and finish. A call still running
@@ -13,6 +13,9 @@ use std::sync::Arc;
 use sentry::SentryFutureExt;
 use tracing::Instrument;
 
+use oxy_shared::read_plane::Uncacheable;
+
+use super::super::host_error::HostError;
 use super::FunctionHost;
 use super::call_label::CallLabel;
 use super::host_call::{
@@ -47,27 +50,35 @@ pub(super) fn spawn_host_call(
             let labels = host_note.decides_by_environment();
             let facets = outcome_facets(kind, &result, labels);
             record_host_call_outcome(&facets);
-            // Before the reply: once the handler can catch the error, the
-            // failure is already noted.
-            match &result {
-                Err(error) => {
-                    let error_kind =
-                        super::super::host_error_class::classify_host_error_typed(error, labels);
-                    if super::super::host_call_attrs::counts_toward_paging(error_kind) {
-                        host_note.note_host_call_failure(
-                            op,
-                            error_kind,
-                            &error.message,
-                            target.as_deref(),
-                        );
-                    }
-                }
-                Ok(_) => host_note.note_host_call_success(op, target.as_deref()),
-            }
+            note_outcome(host_note.as_ref(), op, target.as_deref(), &result, labels);
             trace.record(start, label.into_facts(note, facets));
             let _ = reply.send(result);
         }
         .instrument(span)
         .bind_hub(sentry::Hub::current()),
     );
+}
+
+/// Note how the call ended, before the reply: once the handler can catch the
+/// error, the note is already left. A failure that pages (or the recovery
+/// from one) goes to the pager. Any failure at all makes a `readOnly` run's
+/// read set `non_success`, caught or not and whatever the call: its answer
+/// may stand on what the handler used instead.
+fn note_outcome(
+    host: &dyn FunctionHost,
+    op: &'static str,
+    target: Option<&str>,
+    result: &Result<serde_json::Value, HostError>,
+    labels: bool,
+) {
+    let Err(error) = result else {
+        return host.note_host_call_success(op, target);
+    };
+    if let Some(recorder) = host.read_recorder() {
+        recorder.mark(Uncacheable::NonSuccess);
+    }
+    let error_kind = super::super::host_error_class::classify_host_error_typed(error, labels);
+    if super::super::host_call_attrs::counts_toward_paging(error_kind) {
+        host.note_host_call_failure(op, error_kind, &error.message, target);
+    }
 }

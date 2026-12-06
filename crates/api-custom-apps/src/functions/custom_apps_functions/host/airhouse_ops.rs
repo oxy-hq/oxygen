@@ -41,7 +41,7 @@ impl ProjectFunctionHost {
             HostOp::AirhouseQuery => {
                 // The overlay modes read through the environment's sibling
                 // (`airhouse_overlay`); `write-only` is today's path below.
-                if let Some(mode) = self.overlay_mode() {
+                if let Some(mode) = self.overlay_read_mode() {
                     return self.airhouse_overlay_query(mode, &schema, payload).await;
                 }
                 self.admit_op(HostOp::AirhouseQuery, (plane, &schema, "QUERY", ""))
@@ -153,6 +153,7 @@ impl ProjectFunctionHost {
         let sql = checked_statement(required_str(payload, "sql")?, schema, Access::Read)?;
         data_audit::record_db_span(&db_query_summary(&sql), Some(schema), None);
         let connector = self.airhouse_connector(schema).await?;
+        self.record_airhouse_read(schema, &connector, &sql).await;
         let (rows, truncated) =
             query_with_truncation(&self.query_exec, connector, &sql, FUNCTION_MAX_ROWS).await?;
         let result = serde_json::json!({ "rows": rows, "truncated": truncated });
@@ -180,6 +181,8 @@ impl ProjectFunctionHost {
                 .map_err(|e| format!("write failed: {e}"))
         })
         .await?;
+        let site = super::read_invalidate::WriteSite::lake(Some(schema));
+        self.note_committed_sql(&site, sql).await;
         if data_audit::is_write_verb(&summary.verb) {
             let table = if summary.table.is_empty() {
                 table.unwrap_or_default().to_string()

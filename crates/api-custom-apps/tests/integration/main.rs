@@ -10,6 +10,7 @@
 //! | Module | Proves |
 //! | ------ | ------ |
 //! | `warehouse_writes_on_engines` | host writes land on real engines — Rust to host, no V8 |
+//! | `function_read_plane_host` | the function read plane's host hooks: a `readOnly` function's read set per plane (OLTP and lake checked against a catalog, warehouse and semantic SQL taken as named, a rollup capped), each reason a result is not cached, and what a committed write invalidates — its table, its schema when it cannot be vouched for, the project for a schema change — announced once when the invocation ends, through a real host over DuckDB |
 //! | `custom_apps_publish_function_artifacts` | a bundle declaring functions it lacks is refused |
 //! | `custom_apps_publish_machine` | a trusted (OIDC) publish records its build with no user, attributed to its workflow |
 //! | `publish_attempts` | every publish that reaches the pipeline leaves one attempt row with its stage timings — a refusal at `admit` or `inflate` names that stage and keeps its error, a new app's failed first publish leaves none; the console reads them newest first; each outcome is kept to its newest `KEEP_ATTEMPTS` |
@@ -218,6 +219,7 @@ mod example_app_serving;
 mod frontline_app_grant;
 mod function_env_rotation;
 mod function_failure_alerts;
+mod function_read_plane_host;
 mod home_preferences;
 mod invocation_queries;
 mod me_apps;

@@ -107,6 +107,59 @@ globalThis.atob = (input) => {
   return parts.join("");
 };
 
+// Clock and random use, for the read plane (rule 7, `host/read_record.rs`): a
+// readOnly function whose code read the clock has its result kept at most a
+// minute, and one that drew a random number never. Counted for every run (two
+// flags, no host call), from the module's top level on, and read once the
+// handler returns (`isolate_thread::invoke_script`). The engine is bare
+// deno_core, so `performance` and `crypto` are wrapped only where they exist.
+// `__oxyReadFlags` cannot be replaced: a function cannot unsay what it read.
+(() => {
+  const flags = { clock: false, random: false };
+  const counting = (flag, f) => {
+    const wrapped = function (...args) {
+      flags[flag] = true;
+      return Reflect.apply(f, this, args);
+    };
+    Object.defineProperty(wrapped, "name", { value: f.name });
+    return wrapped;
+  };
+  // `Date()` and `new Date()` read the clock; `new Date(value)` does not. A
+  // plain function rather than a Proxy, which a snapshot may not hold; it
+  // shares `Date.prototype`, so `instanceof Date` and subclasses still work.
+  const RealDate = Date;
+  function CountingDate(...args) {
+    if (new.target === undefined) {
+      flags.clock = true;
+      return RealDate();
+    }
+    if (args.length === 0) flags.clock = true;
+    return Reflect.construct(RealDate, args, new.target);
+  }
+  const hidden = (value) => ({ value, writable: true, configurable: true, enumerable: false });
+  Object.defineProperties(CountingDate, {
+    name: { value: "Date" },
+    length: { value: RealDate.length },
+    now: hidden(counting("clock", RealDate.now)),
+    parse: hidden(RealDate.parse),
+    UTC: hidden(RealDate.UTC),
+  });
+  CountingDate.prototype = RealDate.prototype;
+  Object.defineProperty(RealDate.prototype, "constructor", hidden(CountingDate));
+  globalThis.Date = CountingDate;
+  Math.random = counting("random", Math.random);
+  const perf = globalThis.performance;
+  if (perf && typeof perf.now === "function") perf.now = counting("clock", perf.now);
+  const crypto = globalThis.crypto;
+  for (const name of ["getRandomValues", "randomUUID"]) {
+    if (crypto && typeof crypto[name] === "function") crypto[name] = counting("random", crypto[name]);
+  }
+  Object.defineProperty(globalThis, "__oxyReadFlags", {
+    value: () => ({ clock: flags.clock, random: flags.random }),
+    writable: false, configurable: false, enumerable: false,
+  });
+})();
+
 // Wire the console developers reach for reflexively into the same host log
 // sink as ctx.log — captured per-invocation and sent back with the response.
 const __fmt = (a) => {

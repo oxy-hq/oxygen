@@ -57,6 +57,9 @@ mod outbox;
 pub mod platform_facts;
 mod provider_fetch;
 mod publish_params;
+pub mod read_invalidate;
+pub mod read_record;
+pub mod relation_catalog;
 mod rollup_source;
 mod semantic_op;
 mod table_ops;
@@ -211,8 +214,11 @@ pub struct ProjectFunctionHost {
     /// once per invocation, and only for a QuickBooks sandbox call.
     sandbox_companies: tokio::sync::OnceCell<std::collections::BTreeSet<String>>,
     /// Every `ctx.oltp` statement runs held, whatever the environment: a
-    /// decision model's loaders read and never write (`oltp_guard`).
+    /// decision model's loaders, and a `readOnly` function, never write (`oltp_guard`).
     reads_only: bool,
+    /// What a `readOnly` function read, and the writes every function committed
+    /// (`read_record`, `read_invalidate`).
+    read_plane: read_record::ReadPlane,
     /// The event whose delivery started this invocation, which a publish
     /// from it chains from (`events_op`). `None` for every other trigger.
     event_cause: Option<super::runtime::EventCause>,
@@ -323,6 +329,9 @@ pub struct FunctionCapabilities {
     pub fetch_max_bytes: Option<u64>,
     /// A catalog install's run: the broker refuses `ctx.airway.run` (`pipeline::install_gate`).
     pub catalog_install: bool,
+    /// The entry declares `"readOnly": true`: the broker refuses every write and send
+    /// (`runtime::read_only`), `ctx.oltp` only reads, and the run records what it read.
+    pub read_only: bool,
     /// Gate for `ctx.oxygen.frontline.devices.*`: the manifest asks for
     /// `"oxygen": { "frontline": { "devices": "manage" } }`. Necessary, not
     /// sufficient: an org admin's approval is the host's second gate
@@ -527,7 +536,8 @@ impl ProjectFunctionHost {
             minted_uploads: Default::default(),
             fallback_secrets: Default::default(),
             sandbox_companies: Default::default(),
-            reads_only: false,
+            reads_only: caps.read_only,
+            read_plane: read_record::ReadPlane::new(caps.read_only),
             event_cause: None,
             chain_scope: Default::default(),
             person: None,
@@ -781,50 +791,7 @@ impl ProjectFunctionHost {
         )
     }
 
-    /// Pull `{ id, sql, params }` off a `ctx.tx` payload.
-    ///
-    /// `params` distinguishes three cases: **absent or null** is "no
-    /// parameters" (the common case — a statement with no placeholders), an
-    /// **array** is the argument list, and **anything else** is an author error
-    /// reported as such. Collapsing the third into the first is what produced
-    /// the misleading "takes 1 parameter(s) but 0 were passed" for
-    /// `tx.exec(sql, {a: 1})`.
-    fn tx_statement(
-        payload: &serde_json::Value,
-    ) -> Result<(u64, String, Vec<serde_json::Value>), String> {
-        let id = payload
-            .get("id")
-            .and_then(|v| v.as_u64())
-            .ok_or_else(|| "`id` is required".to_string())?;
-        let sql = payload
-            .get("sql")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| "`sql` is required".to_string())?
-            .to_string();
-        // Absent means "no parameters"; present-but-not-an-array is an author
-        // error and must say so. Collapsing both to `[]` reported the far more
-        // confusing "takes 1 parameter(s) but 0 were passed".
-        let params = match payload.get("params") {
-            None | Some(serde_json::Value::Null) => Vec::new(),
-            Some(serde_json::Value::Array(a)) => a.clone(),
-            Some(other) => {
-                return Err(format!(
-                    "`params` must be an array of values, got {}. \
-                     Pass positional arguments for $1, $2, … — e.g. [tableNo, sku].",
-                    match other {
-                        serde_json::Value::Object(_) => "an object",
-                        serde_json::Value::String(_) => "a string",
-                        serde_json::Value::Number(_) => "a number",
-                        serde_json::Value::Bool(_) => "a boolean",
-                        _ => "a non-array value",
-                    }
-                ));
-            }
-        };
-        Ok((id, sql, params))
-    }
-
-    /// Pull `{ sql, params }` off a `ctx.oltp` payload. Like [`tx_statement`]
+    /// Pull `{ sql, params }` off a `ctx.oltp` payload. Like `tx_ops`' `tx_statement`
     /// without the transaction `id` — `ctx.oltp` runs one auto-committed
     /// statement, not a caller-held transaction. Same three-way `params`
     /// handling (absent/null → none, array → the list, anything else → an
@@ -859,6 +826,43 @@ impl ProjectFunctionHost {
             _ => Err(gate_bypassed(op)),
         }
     }
+
+    /// What a `ctx.warehouse` write leaves once it has landed in `database`:
+    /// the relations it changed, and for a write verb its audit row and a
+    /// nudge to the table watch. The verb decides, not the method:
+    /// `ctx.warehouse.exec("SELECT …")` is a read and leaves no row.
+    async fn warehouse_written(
+        &self,
+        database: &str,
+        sql: &str,
+        plane: &'static str,
+        summary: super::host_call_attrs::QuerySummary,
+        payload_table: Option<&str>,
+    ) {
+        self.note_committed_sql(&self.database_write_site(database), sql)
+            .await;
+        if !data_audit::is_write_verb(&summary.verb) {
+            return;
+        }
+        let table = if summary.table.is_empty() {
+            payload_table.unwrap_or_default().to_string()
+        } else {
+            summary.table
+        };
+        self.note_write(WriteRecord {
+            plane,
+            namespace: database.to_string(),
+            verb: summary.verb,
+            table,
+            rows: None,
+            statements: 1,
+            op: None,
+            note: None,
+            sent: None,
+        })
+        .await;
+        self.nudge_table_watch().await;
+    }
 }
 
 #[async_trait::async_trait]
@@ -875,6 +879,7 @@ impl FunctionHost for ProjectFunctionHost {
         // task of its own, then closed so a held call racing this records
         // itself (`held_log`).
         self.held.flush(trace_id.clone()).await;
+        self.announce_writes().await;
         // Drain and close under the one lock `note_write` checks, so a write
         // racing this either lands in `writes` here or records itself.
         let writes = self.writes.lock().await.drain();
@@ -945,6 +950,7 @@ impl FunctionHost for ProjectFunctionHost {
     async fn query(&self, sql: String) -> Result<serde_json::Value, HostError> {
         let db_name = self.default_database()?;
         let connector = self.connect(&db_name).await?;
+        self.record_database_read(&db_name, &connector, &sql).await;
         let (rows, truncated) =
             query_with_truncation(&self.query_exec, connector, &sql, FUNCTION_MAX_ROWS).await?;
         let result = serde_json::json!({ "rows": rows, "truncated": truncated });
@@ -955,6 +961,7 @@ impl FunctionHost for ProjectFunctionHost {
     async fn query_stream(&self, sql: String) -> Result<serde_json::Value, HostError> {
         let db_name = self.default_database()?;
         let connector = self.connect(&db_name).await?;
+        self.record_database_read(&db_name, &connector, &sql).await;
         let rows = with_db_timeout(
             "query_stream",
             self.query_exec
@@ -1171,6 +1178,7 @@ impl FunctionHost for ProjectFunctionHost {
 
         data_audit::record_db_span(&db_query_summary(sql), Some(database), None);
         let connector = self.connect(database).await?;
+        self.record_database_read(database, &connector, sql).await;
         let (rows, truncated) =
             query_with_truncation(&self.query_exec, connector, sql, FUNCTION_MAX_ROWS).await?;
         let result = serde_json::json!({ "rows": rows, "truncated": truncated });
@@ -1261,28 +1269,8 @@ impl FunctionHost for ProjectFunctionHost {
                 .map_err(|e| format!("warehouse {op} failed: {e}"))
         })
         .await?;
-        // The verb decides, not the method: `ctx.warehouse.exec("SELECT …")`
-        // is a read and leaves no row.
-        if data_audit::is_write_verb(&summary.verb) {
-            let table = if summary.table.is_empty() {
-                payload_table.unwrap_or_default().to_string()
-            } else {
-                summary.table
-            };
-            self.note_write(WriteRecord {
-                plane,
-                namespace: database.to_string(),
-                verb: summary.verb,
-                table,
-                rows: None,
-                statements: 1,
-                op: None,
-                note: None,
-                sent: None,
-            })
+        self.warehouse_written(database, &sql, plane, summary, payload_table)
             .await;
-            self.nudge_table_watch().await;
-        }
         Ok(serde_json::json!({ "ok": true }))
     }
 

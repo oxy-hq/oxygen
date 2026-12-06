@@ -162,7 +162,7 @@ impl ProjectFunctionHost {
         op: HostOp,
         payload: &serde_json::Value,
     ) -> Result<(u64, QuerySummary, String, Vec<serde_json::Value>), String> {
-        let (id, sql, params) = Self::tx_statement(payload)?;
+        let (id, sql, params) = tx_statement(payload)?;
         let database = self.tx_database(id).await;
         let opened_into = self.tx_opened_into(id).await;
         let namespace = database.as_deref().unwrap_or_default();
@@ -194,6 +194,7 @@ impl ProjectFunctionHost {
                 Ok(rows) => rows,
                 Err(e) => return Err(self.held_tx_error(HostOp::TxQuery, id, e, &summary).await),
             };
+        self.note_tx_statement(id, &tagged).await;
         self.note_tx_write(id, summary, Some(rows.len() as u64))
             .await;
         let result = serde_json::json!({ "rows": rows });
@@ -208,6 +209,7 @@ impl ProjectFunctionHost {
                 Ok(count) => count,
                 Err(e) => return Err(self.held_tx_error(HostOp::TxExec, id, e, &summary).await),
             };
+        self.note_tx_statement(id, &tagged).await;
         self.note_tx_write(id, summary, Some(count)).await;
         Ok(serde_json::json!({ "rowCount": count }))
     }
@@ -233,7 +235,10 @@ impl ProjectFunctionHost {
         } else {
             "rollback"
         };
-        self.finish_tx(tx, id, committing, label, verb).await?;
+        let finished = self.finish_tx(tx, id, committing, label, verb).await;
+        self.note_tx_finished(id, committing && finished.is_ok())
+            .await;
+        finished?;
         // A rollback leaves no trace: nothing was written.
         let audit = self.tx_writes.lock().await.remove(&id);
         if committing && let Some(audit) = audit {
@@ -354,4 +359,47 @@ impl ProjectFunctionHost {
             .get(&id)
             .and_then(|a| a.opened_into)
     }
+}
+
+/// Pull `{ id, sql, params }` off a `ctx.tx` payload.
+///
+/// `params` distinguishes three cases: **absent or null** is "no
+/// parameters" (the common case — a statement with no placeholders), an
+/// **array** is the argument list, and **anything else** is an author error
+/// reported as such. Collapsing the third into the first is what produced
+/// the misleading "takes 1 parameter(s) but 0 were passed" for
+/// `tx.exec(sql, {a: 1})`.
+fn tx_statement(
+    payload: &serde_json::Value,
+) -> Result<(u64, String, Vec<serde_json::Value>), String> {
+    let id = payload
+        .get("id")
+        .and_then(|v| v.as_u64())
+        .ok_or_else(|| "`id` is required".to_string())?;
+    let sql = payload
+        .get("sql")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "`sql` is required".to_string())?
+        .to_string();
+    // Absent means "no parameters"; present-but-not-an-array is an author
+    // error and must say so. Collapsing both to `[]` reported the far more
+    // confusing "takes 1 parameter(s) but 0 were passed".
+    let params = match payload.get("params") {
+        None | Some(serde_json::Value::Null) => Vec::new(),
+        Some(serde_json::Value::Array(a)) => a.clone(),
+        Some(other) => {
+            return Err(format!(
+                "`params` must be an array of values, got {}. \
+                 Pass positional arguments for $1, $2, … — e.g. [tableNo, sku].",
+                match other {
+                    serde_json::Value::Object(_) => "an object",
+                    serde_json::Value::String(_) => "a string",
+                    serde_json::Value::Number(_) => "a number",
+                    serde_json::Value::Bool(_) => "a boolean",
+                    _ => "a non-array value",
+                }
+            ));
+        }
+    };
+    Ok((id, sql, params))
 }

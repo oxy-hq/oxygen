@@ -217,6 +217,21 @@ pub struct FnResponse {
     pub status: u16,
     #[serde(default)]
     pub body: String,
+    /// What the function's own code read that no host call shows.
+    #[serde(default, rename = "readFlags")]
+    pub read_flags: ReadFlags,
+}
+
+/// Whether the run's own code read the clock (`Date`, `performance.now`) or
+/// drew a random number (`Math.random`, `crypto`), as `bootstrap.js` counts
+/// them. A `readOnly` function's result is then kept for at most a minute, or
+/// not at all (`host/read_record`, rule 7).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct ReadFlags {
+    #[serde(default)]
+    pub clock: bool,
+    #[serde(default)]
+    pub random: bool,
 }
 
 fn default_status() -> u16 {

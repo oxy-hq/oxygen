@@ -210,7 +210,8 @@ async fn execute_isolate_inner<E: IsolateEngine>(
 }
 
 /// The script that calls the function's default export. Its completion value
-/// is the promise of `{ status, body }`. What the handler throws keeps its
+/// is the promise of `{ status, body, readFlags }`, the last read after the
+/// handler returned (`bootstrap.js`). What the handler throws keeps its
 /// `name` in its stack (`__oxyNamedError`, `bootstrap.js`), which is the
 /// invocation's error.
 fn invoke_script(req_json: &str, ctx_json: &str) -> String {
@@ -234,6 +235,7 @@ fn invoke_script(req_json: &str, ctx_json: &str) -> String {
             return {{
                 status: (res && res.status) || 200,
                 body: res && res.body !== undefined ? String(res.body) : "",
+                readFlags: globalThis.__oxyReadFlags(),
             }};
         }})()
         "#,

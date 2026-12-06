@@ -39,11 +39,14 @@
 //! keys relations case-insensitively lowercases again; two names that then
 //! collide can only over-invalidate.
 //!
-//! **`clock` and `calls`.** `clock` is set by a call that reads the time
-//! (`now()`, `current_date`, `getdate()`, …) or a literal Postgres reads as the
-//! time (`'now'`, `'today'`). `calls` is every function named (deduplicated,
-//! names as above), so a caller can look each up for user-defined functions,
-//! which this module cannot see into.
+//! **`clock`, `calls` and `operators`.** `clock` is set by a call that reads
+//! the time (`now()`, `current_date`, `getdate()`, …) or a literal Postgres
+//! reads as the time (`'now'`, `'today'`). `calls` is every function named
+//! (deduplicated, names as above), so a caller can look each up for
+//! user-defined functions, which this module cannot see into. `operators` is
+//! every custom operator used (`a <% b`, `a OPERATOR(s.+) b`), whose
+//! function no call names: a caller with no catalog to say what backs it must
+//! not trust the read.
 
 use std::collections::BTreeSet;
 use std::ops::ControlFlow;
@@ -84,6 +87,8 @@ pub enum ReadTables {
         clock: bool,
         /// Every function it calls, sorted and deduplicated.
         calls: Vec<String>,
+        /// Every custom operator it uses, as written, sorted and deduplicated.
+        operators: Vec<String>,
     },
     /// Cannot say which tables it reads; the reason says why. Never "none".
     Unsure(&'static str),
@@ -128,6 +133,7 @@ struct Walk {
     frames: Vec<Frame>,
     tables: BTreeSet<TableName>,
     calls: BTreeSet<String>,
+    operators: BTreeSet<String>,
     clock: bool,
 }
 
@@ -185,6 +191,7 @@ impl Walk {
             tables: self.tables.into_iter().collect(),
             clock: self.clock,
             calls: self.calls.into_iter().collect(),
+            operators: self.operators.into_iter().collect(),
         }
     }
 
@@ -290,11 +297,15 @@ impl Visitor for Walk {
                 self.clock |= CLOCK_KEYWORDS.contains(&name.as_str());
                 ControlFlow::Continue(())
             }
-            // `a OPERATOR(s.===) b` runs whatever function backs the operator.
+            // `a <% b` and `a OPERATOR(s.+) b` run whatever function backs
+            // the operator: listed, for a caller to vouch for.
             Expr::BinaryOp {
-                op: BinaryOperator::PGCustomBinaryOperator(_),
+                op: op @ (BinaryOperator::Custom(_) | BinaryOperator::PGCustomBinaryOperator(_)),
                 ..
-            } => ControlFlow::Break("a custom operator, which may call any function"),
+            } => {
+                self.operators.insert(op.to_string());
+                ControlFlow::Continue(())
+            }
             Expr::CompoundIdentifier(parts) if is_sequence_read(parts) => {
                 ControlFlow::Break("it reads a sequence (seq.NEXTVAL), which changes per call")
             }

@@ -33,6 +33,7 @@ impl ReadsHost {
 }
 
 impl crate::custom_apps_functions::runtime::MathHost for ReadsHost {}
+impl crate::custom_apps_functions::runtime::ReadPlaneHost for ReadsHost {}
 
 #[async_trait::async_trait]
 impl FunctionHost for ReadsHost {

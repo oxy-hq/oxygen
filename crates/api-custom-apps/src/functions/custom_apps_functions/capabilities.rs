@@ -76,16 +76,6 @@ fn declared_capabilities(
     app: &entity::apps::Model,
     build: &entity::app_builds::Model,
 ) -> host::FunctionCapabilities {
-    // A kind is critical when the function says so, or when the build's
-    // notification catalogue gives it the critical level.
-    let catalogue = oxy_notifications::catalog::parse::catalogue(build.manifest_json.as_ref());
-    let notify_kinds = entry.notify_kinds().map(|mut kinds| {
-        for (kind, critical) in kinds.iter_mut() {
-            *critical |= catalogue.kinds.get(kind).and_then(|k| k.level)
-                == Some(oxy_notifications::catalog::model::Level::Critical);
-        }
-        kinds
-    });
     let publishes = entry.publishes();
     // Declared by the build (top-level `calls`), for every function of the app;
     // checked when the build was published, so one that does not parse here
@@ -95,7 +85,7 @@ fn declared_capabilities(
     host::FunctionCapabilities {
         secrets_write: entry.secrets_write(),
         email_send: entry.email_send(),
-        notify_kinds,
+        notify_kinds: notify_kinds(entry, build),
         org_read: entry.org_read(),
         platform_facts: entry.platform_facts(),
         decisions: entry.decisions(),
@@ -134,11 +124,29 @@ fn declared_capabilities(
         fetch_max_bytes: resolve_fetch_max_bytes(entry),
         // An install's are marked by `withheld_from_an_install`.
         catalog_install: false,
+        read_only: entry.read_only(),
         storage_retention: crate::custom_apps_manifest::retention_policy_from_build_manifest(
             build.manifest_json.as_ref(),
             app.id,
         ),
     }
+}
+
+/// The kinds `entry` notifies, each marked critical when the function says so
+/// or when the build's notification catalogue gives it the critical level.
+#[cfg(feature = "custom-app-functions")]
+fn notify_kinds(
+    entry: &FunctionManifestEntry,
+    build: &entity::app_builds::Model,
+) -> Option<std::collections::BTreeMap<String, bool>> {
+    let catalogue = oxy_notifications::catalog::parse::catalogue(build.manifest_json.as_ref());
+    entry.notify_kinds().map(|mut kinds| {
+        for (kind, critical) in kinds.iter_mut() {
+            *critical |= catalogue.kinds.get(kind).and_then(|k| k.level)
+                == Some(oxy_notifications::catalog::model::Level::Critical);
+        }
+        kinds
+    })
 }
 
 /// The events the build declares, read only for a function that publishes.

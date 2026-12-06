@@ -122,6 +122,8 @@ mod rate_limit;
 /// The read plane: which host ops only read, a cached result's key, the cache.
 pub mod read_plane;
 mod result_cache;
+/// How one run ended (`RunOutcome`), settled from the isolate's result.
+mod run_outcome;
 /// The one place a run's `EnvPolicy` is assembled, for a route call and a
 /// queued run alike.
 mod run_policy;
@@ -190,6 +192,7 @@ use uuid::Uuid;
 
 use crate::custom_apps_auth::AuthOutcome;
 use manifest_entry::FunctionManifestEntry;
+use run_outcome::RunOutcome;
 
 /// Resolve the durable-queue `TaskPolicy` for a background function job from its
 /// raw manifest JSON (the `app_functions.manifest_json` value). `None` when the
@@ -1071,18 +1074,7 @@ async fn isolate_route(
         &run.preagg,
         &run.query,
     );
-    (
-        "error",
-        Some("custom-app-functions feature not enabled".to_string()),
-        String::new(),
-        // No response, so no status — matching the error arms in
-        // `run_with_runtime`. The error framing carries this outcome, so
-        // the value is never read.
-        0u16,
-        // No isolate, so no host call to have failed.
-        None::<failure_signal::HostCallFailure>,
-        Some(HostErrorKind::Backend),
-    )
+    run_outcome::backend_error("custom-app-functions feature not enabled".to_string())
 }
 
 /// Drive the isolate inside the build's semantic pin, as every door does: a
@@ -1141,40 +1133,6 @@ fn respond_route(
     // writes, its log lines. A result-cache hit ran nothing and names none.
     with_invocation_id(sse_response(sse_body), invocation_id)
 }
-
-/// Outcome shared by both feature arms:
-/// `(status_str, error, body, http_status, host_call, error_kind)`.
-///
-/// SIX elements, and the count is load-bearing across a `cfg`. The
-/// feature-off arm builds this tuple by hand, so widening it here without
-/// widening there compiles under the default features and fails only under
-/// `--no-default-features` — which is a supported configuration
-/// (`oxy-api-github` takes `oxy-app` that way so a V8-less build really drops
-/// V8), and which a `--workspace` build unifies back on. That is exactly how
-/// the fourth element shipped broken the first time.
-///
-/// The fourth element is the status the FUNCTION returned, which used to be
-/// dropped here — `run_with_runtime` matched on `Ok(resp)` and kept only
-/// `resp.body`, and the SSE framing hardcoded 200. So every rejection a
-/// function expressed arrived as a success and clients had to infer it from the
-/// body's shape.
-///
-/// The fifth is the first `ctx.*` call that failed in a way that pages. A
-/// handler that catches that failure and answers 2xx looks like a success in
-/// every other element, so without it such an invocation never paged.
-///
-/// The sixth is the typed kind of the text in the second, when the failure has
-/// one: what stores `error_kind` on the row and what
-/// [`failure_signal::Failure::of`] reads before it reads the text. `None` for
-/// every status that is not an `error`, whose kind needs no text.
-type RunOutcome = (
-    &'static str,
-    Option<String>,
-    String,
-    u16,
-    Option<failure_signal::HostCallFailure>,
-    Option<HostErrorKind>,
-);
 
 /// Max `function_log` events emitted per run. Bounds the run's event log (the
 /// n8n/Windmill/Hatchet DB-bloat lesson — treat the event store as a buffer, not
@@ -1996,16 +1954,7 @@ async fn resolve_project_context(
 ) -> Result<std::sync::Arc<dyn seam::FunctionProjectContext>, RunOutcome> {
     use entity::prelude::Workspaces;
 
-    let failed = |message: String| {
-        (
-            "error",
-            Some(message),
-            String::new(),
-            0,
-            None,
-            Some(HostErrorKind::Backend),
-        )
-    };
+    let failed = run_outcome::backend_error;
     let workspace = match Workspaces::find_by_id(args.app.project_id)
         .one(args.db)
         .await
@@ -2258,85 +2207,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     watchdog.abort();
     chain_scope.end();
     host_for_audit.end_of_invocation().await;
-    // The broker notes a failure before it answers the call, so every call the
-    // handler awaited has been noted by the time the isolate returned.
-    let host_call = host_for_audit.host_call_failure();
-
-    match result {
-        Ok(resp) => ("success", None, resp.body, resp.status, host_call, None),
-        Err(runtime::RuntimeError::Cancelled) => (
-            "cancelled",
-            Some("function was cancelled".into()),
-            String::new(),
-            // Not a function status: the isolate never returned one. The error
-            // framing carries these, so the value is never read.
-            0,
-            host_call,
-            None,
-        ),
-        Err(runtime::RuntimeError::Timeout) => (
-            "timeout",
-            Some("function execution timed out".into()),
-            String::new(),
-            // Not a function status: the isolate never returned one. The error
-            // framing carries these, so the value is never read.
-            0,
-            host_call,
-            None,
-        ),
-        // Both of the new platform-side refusals record as `error` on the
-        // invocation row rather than as new status strings. `status_label`
-        // reaches `app_function_invocations`, the operator logs UI and the
-        // outcome mapping in `custom_apps_telemetry`; adding a value there is a
-        // wire change for every one of them, to express something two
-        // dedicated metrics already carry exactly
-        // (`oxy_custom_app_isolates_heap_terminations_total` and
-        // `oxy_custom_app_admission_shed_total`). The message is what an
-        // engineer reading one row sees, so it has to name the cause.
-        // An OOM kill records as `error` — it IS the app failing, and
-        // `failure_signal::kind_of_error` gives it its own `error.type`
-        // (`exceeded_memory`) so on-call sees a tenant's runaway allocation
-        // rather than a platform fault. The dedicated counter is what makes it
-        // countable without a new invocation status.
-        Err(e @ runtime::RuntimeError::OutOfMemory) => {
-            oxy_telemetry::metrics::record::custom_app_heap_termination(&org_id.to_string());
-            (
-                "error",
-                Some(e.to_string()),
-                String::new(),
-                0,
-                host_call,
-                Some(HostErrorKind::MemoryLimit),
-            )
-        }
-        // A shed is the platform working as designed, so it gets its own status
-        // rather than falling through to `error`. Through the generic arm it
-        // would have: filled the app's own error slot with a capacity decision,
-        // charged the tenant's error rate, marked the invocation span ERROR
-        // with `error.type = platform`, and PAGED — reporting load shedding as
-        // the app failing, which is the one outcome the cap exists to avoid.
-        Err(e @ runtime::RuntimeError::Overloaded) => (
-            "shed",
-            Some(e.to_string()),
-            String::new(),
-            // Not a function status: no isolate ran. See `RuntimeError::Overloaded`
-            // for why this is not a 503.
-            0,
-            host_call,
-            None,
-        ),
-        Err(e) => {
-            let kind = failure_signal::error_kind_of(&e);
-            (
-                "error",
-                Some(e.to_string()),
-                String::new(),
-                0,
-                host_call,
-                kind,
-            )
-        }
-    }
+    run_outcome::settle(result, host_for_audit.as_ref(), org_id)
 }
 
 /// Resolve `cancel_tx` (which terminates the isolate) on the first of two

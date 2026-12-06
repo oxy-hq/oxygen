@@ -45,6 +45,10 @@ impl FunctionQueryExecutor for NoQueries {
     ) -> Option<(oxy_authz::WorkspaceRole, bool)> {
         None
     }
+
+    fn relation_invalidator(&self) -> Arc<dyn oxy_shared::read_plane::RelationInvalidator> {
+        Arc::new(oxy_surface_core::function_seam::NoInvalidation)
+    }
 }
 
 /// The runtime host the function's project context is built with: no

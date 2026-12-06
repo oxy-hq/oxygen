@@ -317,6 +317,12 @@ impl FunctionQueryExecutor for DataPlaneQueryExecutor {
         .ok()
         .map(|(_, role, is_global_override)| (role, is_global_override))
     }
+
+    /// The read plane's one invalidator (`custom_apps_read_plane`), over the
+    /// platform database, which every function run's writes announce through.
+    fn relation_invalidator(&self) -> Arc<dyn oxy_shared::read_plane::RelationInvalidator> {
+        crate::custom_apps_read_plane::function_host_invalidator()
+    }
 }
 
 #[cfg(test)]

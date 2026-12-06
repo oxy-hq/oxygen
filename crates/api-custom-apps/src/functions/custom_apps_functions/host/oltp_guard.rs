@@ -315,6 +315,16 @@ const READ_ONLY_SESSION: &str = "-cdefault_transaction_read_only%3Don";
 pub(crate) const DECISION_READ_ONLY: &str = "decision models read only";
 
 impl ProjectFunctionHost {
+    /// How a reading-only host's refusal starts: `ReadOnlyFunction` for a
+    /// function that declares `readOnly`, else a decision model's.
+    fn read_only_label(&self) -> &'static str {
+        if self.caps.read_only {
+            super::read_record::READ_ONLY_FUNCTION
+        } else {
+            DECISION_READ_ONLY
+        }
+    }
+
     /// `Ok` when an OLTP statement may be sent: always in production; on the
     /// org's staging branch, anything that stays inside that database;
     /// otherwise, only one read calling no side-effect function. A held or
@@ -330,7 +340,7 @@ impl ProjectFunctionHost {
     ) -> Result<(), String> {
         if self.reads_only {
             return env_policy::admit_oltp_statement(sql)
-                .map_err(|held| format!("{DECISION_READ_ONLY}: {}", held.why));
+                .map_err(|held| format!("{}: {}", self.read_only_label(), held.why));
         }
         let decided = self.policy.decide_on_handle(op, opened_into);
         if decided == Decision::Isolate(Target::OltpBranch) {
@@ -566,7 +576,8 @@ impl ProjectFunctionHost {
             return err;
         }
         if self.reads_only {
-            return format!("{DECISION_READ_ONLY}: Postgres refused a write ({err})");
+            let label = self.read_only_label();
+            return format!("{label}: Postgres refused a write ({err})");
         }
         self.note_held_oltp(op, ("oltp", namespace, &summary.verb, &summary.table))
             .await;
