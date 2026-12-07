@@ -17,6 +17,7 @@
  */
 
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import { CliError, ExitCode, usageError } from "../util/errors.js";
 import { resolveOrgId } from "./assume.js";
 import { call, evaluatePath, flagsPath, orgFlagsPath, readRulesFile } from "./flags-client.js";
@@ -40,7 +41,6 @@ import {
   type RuleEdits,
   type Targeting
 } from "./flags-rules.js";
-import { confirm } from "./oltp-client.js";
 
 function emit(value: unknown): void {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);

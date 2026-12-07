@@ -18,6 +18,7 @@ import { parseAppEnv, requireSandboxName } from "../apps/environment.js";
 import { type Creds, ensureOk, resolveApp, staffCreds } from "../apps/resolve.js";
 import { isSandboxAgentToken } from "../auth/token-kind.js";
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import { out } from "../ui/tty.js";
 import { CliError, ExitCode, usageError } from "../util/errors.js";
 import {
@@ -32,7 +33,6 @@ import {
   requirePreset,
   validatePlaneMap
 } from "./env-plane-args.js";
-import { confirm } from "./oltp-client.js";
 
 /** The sandbox-management surface's wire shape — snake_case, printed verbatim. */
 export interface Environment {
@@ -449,7 +449,7 @@ async function waitForTeardown(
  * Delete a sandbox, waiting for teardown when `waitSeconds` is set. No
  * printing — `runEnvDelete` below does that; the `oxyc mcp` delete tool calls
  * this directly. `opts.yes` is required when there is no TTY to confirm on
- * (`confirm()` refuses off one), which is always true inside an MCP server.
+ * (`confirm()` refuses off one, and `OXYC_YES` does not count inside `oxyc mcp`), which is always true inside an MCP server.
  */
 export async function envDelete(
   ctx: Context,

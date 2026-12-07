@@ -236,7 +236,13 @@ exits `1` while the domain is still `pending` (the checker's reason is printed)
 | `5` | 404 — check the path with `oxyc routes`. In an **admin** surface a 404 can be a scope boundary, not a missing row. |
 | `6` | the request was malformed — check `oxyc schema` |
 | `7` | 5xx / timeout / network — **retryable** |
-| `8` | refused: the operation would have destroyed something |
+| `8` | refused: the operation would have destroyed something, or needs a confirmation |
+
+**Never wait on a prompt.** Under an agent `oxyc` never asks `[y/N]`: an
+unconfirmed provision, delete or write exits `8` with the plan printed and
+nothing sent. Read the plan, then re-run with `--yes` (`-y`), which every
+command accepts. When the person has told you to work unattended, set
+`OXYC_YES=1` for the session instead.
 
 ## Traps specific to this API
 

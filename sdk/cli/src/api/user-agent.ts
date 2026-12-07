@@ -65,6 +65,11 @@ export function markMcpSession(on = true): void {
   viaMcp = on;
 }
 
+/** Whether this process is `oxyc mcp` — which takes its confirmations per call. */
+export function isMcpSession(): boolean {
+  return viaMcp;
+}
+
 export function userAgent(env: NodeJS.ProcessEnv = process.env): string {
   const parts = [`oxyc/${VERSION}`];
   const label = agentLabel(env);

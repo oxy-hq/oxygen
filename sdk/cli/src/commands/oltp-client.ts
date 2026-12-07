@@ -1,11 +1,9 @@
 /**
  * The wire half of `oxyc oltp`: one request helper, the refusals an operator can
- * act on, and the confirmation prompt — shared by the store (`oltp.ts`), its
+ * act on — shared by the store (`oltp.ts`), its
  * staging branch (`oltp-branch.ts`), and `oxyc airhouse` (`airhouse.ts`), which
  * passes its own refusal reasons.
  */
-
-import { createInterface } from "node:readline/promises";
 
 import { type ApiResponse, parseJson, request } from "../api/request.js";
 import type { Context } from "../context/resolve.js";
@@ -98,29 +96,3 @@ export const orgPath = (orgId: string) => `/api/admin/orgs/${encodeURIComponent(
  * server is still completing; retrying is safe, but the timeout reads as failure.
  */
 export const PROVISION_TIMEOUT_MS = 5 * 60_000;
-
-/**
- * Never assumes yes. With no terminal to ask, an unconfirmed action refuses
- * rather than proceeding or hanging on a prompt nobody can answer.
- */
-export async function confirm(
-  question: string,
-  refusal: { verb: string; why: string; declined: string }
-): Promise<void> {
-  if (!process.stdin.isTTY) {
-    throw new CliError(`${refusal.verb} needs --yes when stdin is not a terminal`, {
-      code: ExitCode.REFUSED,
-      detail: refusal.why,
-      remedy: "re-run with --yes once the plan above is what you want"
-    });
-  }
-  const prompt = createInterface({ input: process.stdin, output: process.stderr });
-  let answer: string;
-  try {
-    answer = (await prompt.question(`${question} [y/N] `)).trim().toLowerCase();
-  } finally {
-    prompt.close();
-  }
-  if (answer === "y" || answer === "yes") return;
-  throw new CliError(refusal.declined, { code: ExitCode.REFUSED });
-}

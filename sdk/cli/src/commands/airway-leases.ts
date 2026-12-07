@@ -19,11 +19,11 @@
 
 import { request } from "../api/request.js";
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import { table } from "../ui/render.js";
 import { out } from "../ui/tty.js";
 import { CliError, ExitCode, exitCodeForStatus, usageError } from "../util/errors.js";
 import { airwayCall, airwayPath, airwayRefusal } from "./airway-client.js";
-import { confirm } from "./oltp-client.js";
 
 /** One row of `GET …/leases` — `oxy_api_airway::leases::LeaseView`. */
 export interface Lease {

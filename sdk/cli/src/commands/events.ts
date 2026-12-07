@@ -19,9 +19,9 @@ import { parseJson, request } from "../api/request.js";
 import { parseAppEnv } from "../apps/environment.js";
 import { CUSTOMER_APPS_API, ensureOk, resolveAppSlugs, staffCreds } from "../apps/resolve.js";
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import { usageError } from "../util/errors.js";
 import { tableSection } from "./events-tables-view.js";
-import { confirm } from "./oltp-client.js";
 
 type Json = Record<string, unknown>;
 

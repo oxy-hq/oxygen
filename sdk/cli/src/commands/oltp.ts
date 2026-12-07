@@ -24,6 +24,7 @@ import {
   WRITER_NAME_RULE,
   WRITER_NAME_SHAPE
 } from "../publish/manifest.js";
+import { confirm } from "../ui/confirm.js";
 import * as log from "../ui/log.js";
 import { table } from "../ui/render.js";
 import { out } from "../ui/tty.js";
@@ -36,7 +37,7 @@ import {
   fetchBranch,
   parseBranch
 } from "./oltp-branch.js";
-import { call, confirm, orgPath, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
+import { call, orgPath, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
 
 /** One row of `GET /admin/oltp` — `oxy_api_data_plane::oltp::admin::TenantRow`. */
 interface TenantRow {

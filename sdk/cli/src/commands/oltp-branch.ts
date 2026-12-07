@@ -13,11 +13,12 @@
  */
 
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import * as log from "../ui/log.js";
 import { out } from "../ui/tty.js";
 import { CliError, ExitCode, usageError } from "../util/errors.js";
 import { orgOrHint, resolveOrgId } from "./assume.js";
-import { call, confirm, orgPath, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
+import { call, orgPath, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
 
 /** `oxy_oltp::branches::AffectedApp`. */
 export interface AffectedApp {

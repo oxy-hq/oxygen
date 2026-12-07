@@ -18,11 +18,12 @@
  */
 
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import * as log from "../ui/log.js";
 import { table } from "../ui/render.js";
 import { out } from "../ui/tty.js";
 import { CliError, ExitCode, refusal, usageError } from "../util/errors.js";
-import { call, confirm, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
+import { call, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
 
 /** One row of `GET /admin/airhouse` — `oxy_api_data_plane::admin::airhouse::inner::AirhouseFleetRow`. */
 export interface AirhouseFleetRow {

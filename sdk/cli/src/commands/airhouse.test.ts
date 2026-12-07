@@ -257,7 +257,7 @@ describe("airhouse provision", () => {
   it("refuses without --yes when stdin is not a terminal, and posts nothing", async () => {
     const r = await oxyc("airhouse", "provision", "--workspace", WS_WITHOUT);
     expect(r.status).toBe(ExitCode.REFUSED);
-    expect(r.stderr).toMatch(/provisioning needs --yes when stdin is not a terminal/);
+    expect(r.stderr).toMatch(/provisioning needs --yes: stdin is not a terminal/);
     expect(requests.some((q) => q.method === "POST")).toBe(false);
   });
 

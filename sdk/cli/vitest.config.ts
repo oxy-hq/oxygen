@@ -2,6 +2,11 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  test: {
+    // A developer's (or an agent's) own session settings must not answer the
+    // confirmations the tests are about; the binaries they spawn inherit this.
+    env: { OXYC_YES: "", OXYC_NO_PROMPT: "" }
+  },
   resolve: {
     alias: {
       // The SDK's manifest contract, from SOURCE — the same mapping as

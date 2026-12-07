@@ -65,6 +65,18 @@ and `cache`.
 | `--project <id>` | — | value for the `{project}` placeholder |
 | `--customer <name>` | — | act as though run inside this customer's repo |
 | `--quiet` | — | suppress progress messages on stderr |
+| `-y, --yes` | `OXYC_YES` | confirm whatever the command would ask about. A command with nothing to confirm accepts it too |
+
+### Confirmations never wait on an agent
+
+A command that creates a billable resource or destroys something prints its
+plan and asks `[y/N]` — only when a person can answer. Off a terminal, on CI
+(`CI`), under a recognised agent (`OXY_AGENT`, `CLAUDECODE`) even inside a
+pseudo-terminal, or with `OXYC_NO_PROMPT=1`, it never prompts: it exits `8`
+at once, sends nothing, and says how to confirm. To run unattended, pass
+`--yes` (or `-y`) per command, or set `OXYC_YES=1` once for the session and
+every confirmation passes. `oxyc mcp` ignores `OXYC_YES`: its destructive
+tools take `confirm=true` per call.
 
 ### Environments
 
@@ -2688,6 +2700,8 @@ its own token (`tokens create --agent` or `--sandbox-agent`) does not: there,
 | `OXYC_DIFF_LINES` | — | cap on diff lines printed by `update` |
 | `OXYC_DEBUG` | — | `1` keeps the stack on an unexpected throw |
 | `OXYC_QUIET` | — | `1` is `--quiet` |
+| `OXYC_YES` | — | `1` is `--yes` on every command: no confirmation is asked for ([Confirmations](#confirmations-never-wait-on-an-agent)) |
+| `OXYC_NO_PROMPT` | — | `1` never prompts even at a terminal: an unconfirmed command exits `8` instead |
 | `OXYC_POLL_MS` | `3000` | how often `experiments price --wait` polls |
 | `OXYC_DRY_RUN` | — | `1` makes `launch` print the command instead of running it |
 | `NO_COLOR` / `FORCE_COLOR` | — | force plain / coloured output |

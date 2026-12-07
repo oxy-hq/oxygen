@@ -26,6 +26,7 @@
 
 import { stringify as toYaml } from "yaml";
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import { table } from "../ui/render.js";
 import { usageError } from "../util/errors.js";
 import {
@@ -37,7 +38,6 @@ import {
   send
 } from "./experiments-client.js";
 import { printInterim, printResult, printRunStatus } from "./experiments-render.js";
-import { confirm } from "./oltp-client.js";
 
 interface Design {
   id: string;

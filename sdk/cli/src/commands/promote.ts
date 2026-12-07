@@ -33,11 +33,11 @@ import {
   listenersHint,
   withListenersHint
 } from "../publish/listeners-hint.js";
+import { confirm } from "../ui/confirm.js";
 import * as log from "../ui/log.js";
 import { out } from "../ui/tty.js";
 import { CliError, ExitCode, usageError } from "../util/errors.js";
 import { renderBuildChecks } from "./checks-show-render.js";
-import { confirm } from "./oltp-client.js";
 import {
   awaitProductionCheck,
   checksAdvice,

@@ -120,11 +120,51 @@ import { runAdopt, runDoctor, runUpdate } from "./commands/workspace.js";
 import { registerWorkspace } from "./commands/workspace-cli.js";
 import { createContext, type GlobalFlags } from "./context/resolve.js";
 import { VERSION } from "./generated/version.js";
+import { assumeYes, setAssumeYes, YES_ENV } from "./ui/confirm.js";
 import * as log from "./ui/log.js";
 import { err } from "./ui/tty.js";
 import { CliError, ExitCode, usageError } from "./util/errors.js";
 import { relaunchWithEnvProxy, routeThroughEnvProxy } from "./util/proxy.js";
 import { didYouMeanCommand } from "./util/suggest.js";
+
+/**
+ * `-y, --yes` on every command with the global flags: a run that never stops
+ * to ask (`ui/confirm.ts`). A verb that declared its own `--yes` keeps its help
+ * text and gains `-y`; one that has nothing to confirm accepts it all the same,
+ * so an agent can pass it everywhere without learning which verbs ask.
+ *
+ * One pass over the finished tree, not inside `withGlobals`: some verbs add
+ * their own `--yes` after `withGlobals`, and commander refuses a second one.
+ */
+function withYesEverywhere(command: Command): void {
+  for (const sub of command.commands) withYesEverywhere(sub);
+  if (!command.options.some((option) => option.long === "--env")) return;
+  const own = command.options.find((option) => option.long === "--yes");
+  if (!own) {
+    command.option("-y, --yes", `assume yes to every confirmation (also ${YES_ENV}=1)`);
+    return;
+  }
+  if (!own.short && !command.options.some((option) => option.short === "-y")) {
+    own.short = "-y";
+    own.flags = `-y, ${own.flags}`;
+  }
+}
+
+/**
+ * `OXYC_YES=1` is `--yes` on every command that has one, set before its action
+ * reads its options — so a verb that refuses without `--yes` (rather than
+ * prompting) honours it too, and nothing downstream has to know the variable.
+ * The other direction as well: `--yes` is recorded in `ui/confirm.ts`, so a
+ * confirmation reached through a shared helper sees the same answer — in this
+ * process only, never in the environment a child process inherits.
+ */
+function applyAssumeYes(_hooked: Command, action: Command): void {
+  const hasYes = action.options.some((option) => option.long === "--yes");
+  if (hasYes && assumeYes() && !action.getOptionValue("yes")) {
+    action.setOptionValueWithSource("yes", true, "env");
+  }
+  if (hasYes && action.getOptionValue("yes")) setAssumeYes();
+}
 
 /** Flags every command accepts, declared once and attached to each. */
 function withGlobals(command: Command): Command {
@@ -221,6 +261,7 @@ function buildProgram(): Command {
     // only way to tell what you have.
     .version(VERSION)
     .showHelpAfterError("(run `oxyc --help`)")
+    .hook("preAction", applyAssumeYes)
     .configureOutput({
       // ONLY `writeErr` is redirected, and the distinction matters. commander
       // uses `writeOut` for an explicit `--help` / `--version` — a SUCCESSFUL
@@ -2153,6 +2194,7 @@ function buildProgram(): Command {
       process.stdout.write(EXIT_CODE_HELP);
     });
 
+  withYesEverywhere(program);
   return program;
 }
 

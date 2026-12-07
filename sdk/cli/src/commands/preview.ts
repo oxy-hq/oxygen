@@ -17,9 +17,9 @@ import { parseJson, request } from "../api/request.js";
 import { ensureOk } from "../apps/resolve.js";
 import type { Context } from "../context/resolve.js";
 import { previewsPath } from "../previews/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import { out } from "../ui/tty.js";
 import { CliError, ExitCode, usageError } from "../util/errors.js";
-import { confirm } from "./oltp-client.js";
 
 export interface PreviewCreator {
   id: string;

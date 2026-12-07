@@ -223,6 +223,14 @@ function tenantsBody(): unknown {
 }
 
 function oxyc(...args: string[]): Promise<{ status: number; stdout: string; stderr: string }> {
+  return oxycWith({}, ...args);
+}
+
+/** `oxyc` with extra environment — `OXYC_YES` and the like. */
+function oxycWith(
+  extra: Record<string, string>,
+  ...args: string[]
+): Promise<{ status: number; stdout: string; stderr: string }> {
   if (!existsSync(BIN)) throw new Error(`${BIN} missing — run \`pnpm build\``);
   const home = mkdtempSync(join(tmpdir(), "oxyc-oltp-"));
   SCRATCH.push(home);
@@ -236,7 +244,8 @@ function oxyc(...args: string[]): Promise<{ status: number; stdout: string; stde
         OXY_CREDENTIALS_PATH: join(home, "credentials.json"),
         OXYC_CACHE_DIR: join(home, "cache"),
         OXY_TOKEN: "test-token",
-        NO_COLOR: "1"
+        NO_COLOR: "1",
+        ...extra
       }
     });
     let stdout = "";
@@ -401,7 +410,42 @@ describe("oltp provision", () => {
   it("refuses without --yes when stdin is not a terminal, and posts nothing", async () => {
     const r = await oxyc("oltp", "provision", "--org", "acme", "--writer", "app:store-ops");
     expect(r.status).toBe(ExitCode.REFUSED);
-    expect(r.stderr).toMatch(/provisioning needs --yes when stdin is not a terminal/);
+    expect(r.stderr).toMatch(/provisioning needs --yes: stdin is not a terminal/);
+    expect(r.stderr).toContain("OXYC_YES=1");
+    expect(requests.some((q) => q.method === "POST")).toBe(false);
+  });
+
+  it("takes -y for --yes", async () => {
+    const r = await oxyc("oltp", "provision", "--org", "acme", "--writer", "app:store-ops", "-y");
+    expect(r.status, r.stderr).toBe(0);
+    expect(requests.some((q) => q.method === "POST")).toBe(true);
+  });
+
+  it("takes OXYC_YES=1 as --yes, so an agent confirms once per session", async () => {
+    const r = await oxycWith(
+      { OXYC_YES: "1" },
+      "oltp",
+      "provision",
+      "--org",
+      "acme",
+      "--writer",
+      "app:store-ops"
+    );
+    expect(r.status, r.stderr).toBe(0);
+    expect(requests.some((q) => q.method === "POST")).toBe(true);
+  });
+
+  it("does not take OXYC_YES=0 as a yes", async () => {
+    const r = await oxycWith(
+      { OXYC_YES: "0" },
+      "oltp",
+      "provision",
+      "--org",
+      "acme",
+      "--writer",
+      "app:store-ops"
+    );
+    expect(r.status).toBe(ExitCode.REFUSED);
     expect(requests.some((q) => q.method === "POST")).toBe(false);
   });
 
@@ -509,7 +553,7 @@ describe("the staging branch", () => {
     branchAge = 12;
     const r = await oxyc("oltp", "reset", "--org", "acme", "--branch", "staging");
     expect(r.status).toBe(ExitCode.REFUSED);
-    expect(r.stderr).toMatch(/a branch reset needs --yes when stdin is not a terminal/);
+    expect(r.stderr).toMatch(/a branch reset needs --yes: stdin is not a terminal/);
     expect(r.stderr).toContain(
       "every staging write in the org's OLTP branch, for EVERY app and pipeline below"
     );

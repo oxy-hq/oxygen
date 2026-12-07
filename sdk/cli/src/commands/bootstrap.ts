@@ -49,11 +49,12 @@ import {
   parseTarget
 } from "../bootstrap/target.js";
 import type { Context } from "../context/resolve.js";
+import { confirm } from "../ui/confirm.js";
 import * as log from "../ui/log.js";
 import { out } from "../ui/tty.js";
 import { CliError, ExitCode, refusal } from "../util/errors.js";
 import { provisionPath } from "./airhouse.js";
-import { call, confirm, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
+import { call, PROVISION_TIMEOUT_MS } from "./oltp-client.js";
 
 /** `POST /api/admin/orgs` — `AdminCreateOrgResponse` in `crates/tenancy/api`. */
 interface CreatedOrg {
