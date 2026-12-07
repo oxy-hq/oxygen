@@ -46,14 +46,19 @@ AREAS = [
     # must win over the crate-wide "serve" prefix below; old paths keep the history.
     ("crates/api-custom-apps/src/functions/custom_apps_functions",  "Custom Apps — functions"),
     ("crates/api-custom-apps/src/admin/custom_app_template",      "Custom Apps — template"),
-    ("crates/api-custom-apps/src/publish/custom_app_template",    "Custom Apps — template"),
     ("crates/api-custom-apps/src/admin/custom_apps_shell_context.rs", "Client shell context"),
     ("crates/api-custom-apps/src/serve/custom_apps_shell_context.rs", "Client shell context"),
     # The same three before the CA0 module grouping (2026-12-01); kept for history.
     ("crates/api-custom-apps/src/custom_apps_functions",  "Custom Apps — functions"),
     ("crates/api-custom-apps/src/custom_app_template",    "Custom Apps — template"),
     ("crates/api-custom-apps/src/custom_apps_shell_context.rs", "Client shell context"),
+    # The template's path in the publish group (CA0 to custom-apps split C10a,
+    # which moved it to admin/); kept for history.
+    ("crates/api-custom-apps/src/publish/custom_app_template",    "Custom Apps — template"),
     ("crates/api-custom-apps",                            "Custom Apps — serve"),
+    # The publish saga, cut out of crates/api-custom-apps/ in custom-apps split
+    # C10b: the same area it counted toward there.
+    ("crates/api-custom-apps-publish",                    "Custom Apps — serve"),
     # Pre-lift path of what moved into crates/api-custom-apps/.
     ("crates/app/src/server/api/custom_apps_serve",       "Custom Apps — serve"),
     ("crates/app/src/server/api/custom_apps_functions",   "Custom Apps — functions"),

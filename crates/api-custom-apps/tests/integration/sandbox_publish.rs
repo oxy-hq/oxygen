@@ -7,8 +7,10 @@
 
 use crate::publishing::publish_to;
 use entity::{app_builds, app_environments, apps};
-use oxy_api_custom_apps::custom_apps_publish::{PublishError, PublishResult, PublishTarget};
 use oxy_api_custom_apps::custom_apps_sandboxes::ops;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    PublishError, PublishResult, PublishTarget,
+};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,

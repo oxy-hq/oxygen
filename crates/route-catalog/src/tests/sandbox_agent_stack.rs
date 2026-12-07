@@ -328,10 +328,45 @@ fn the_publish_route_is_mounted_outside_the_console_layers() {
     let router = lib_of_crate_holding("admin/apps/mod.rs");
     let nest = console_nest(&router);
     let (open, close) = guarded_span(&nest);
+    // The route is the publish piece's (`oxy-api-custom-apps-publish`,
+    // custom-apps split C10b), handed into the nest as `PublishRoutes`: its
+    // `after_guard` router holds it, and is merged after the guarded call.
     let publish = nest
-        .find("post(custom_apps_publish::publish_handler)")
-        .expect("the publish route is in the nest");
+        .find(".merge(publish.after_guard)")
+        .expect("the publish route is handed into the nest");
     assert!(publish > close, "P1 moved under the console layers");
+    let piece = source("api-custom-apps-publish/src/lib.rs");
+    let after_guard = &piece[piece
+        .find("pub fn after_guard_routes(")
+        .expect("the piece builds the publish route")..];
+    let after_guard = &after_guard[..after_guard.find("\n}\n").expect("its end")];
+    assert!(
+        after_guard.contains("post(custom_apps_publish::publish_handler)")
+            && after_guard.contains("DefaultBodyLimit::max(64 * 1024 * 1024)"),
+        "the piece's `after_guard_routes` no longer mounts the publish handler with its 64 MB limit"
+    );
+    assert_eq!(
+        after_guard.matches(".layer(").count(),
+        1,
+        "the publish route wears a layer beyond its body limit"
+    );
+    // The piece's console routes (promote, rollback, the publishers) are merged
+    // inside the guarded call, so its layers apply, and add no layer of their own.
+    let console = nest
+        .find(".merge(publish.console)")
+        .expect("the piece's console routes are handed into the nest");
+    assert!(
+        open < console && console < close,
+        "the piece's console routes left the stack"
+    );
+    let console_routes = &piece[piece
+        .find("pub fn console_routes(")
+        .expect("the piece builds its console routes")..];
+    let console_routes = &console_routes[..console_routes.find("\n}\n").expect("its end")];
+    assert!(
+        !console_routes.contains(".layer("),
+        "the piece's console routes layer something"
+    );
     assert!(
         stack_of("P1")
             .iter()

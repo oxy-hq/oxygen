@@ -9,8 +9,8 @@
 //! Every call goes through the real serve route on a `staging--` or production
 //! host (`staging_functions`).
 
-use oxy_api_custom_apps::custom_apps_publish::PublishError;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishError;
 use serde_json::json;
 
 use crate::common::demo_workspace_id;

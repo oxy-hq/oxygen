@@ -370,6 +370,8 @@ jobs:
               # App events and the OLTP change stream, cut out of it in
               # custom-apps split C5.
               - "crates/api-custom-apps-data/**"
+              # The publish saga, cut out of it in custom-apps split C10b.
+              - "crates/api-custom-apps-publish/**"
               - "crates/custom-apps/**"
               # App events and the OLTP change stream's vocabulary, cut out of it in
               # custom-apps split C2.

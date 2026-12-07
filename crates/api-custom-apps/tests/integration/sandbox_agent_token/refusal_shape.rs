@@ -9,7 +9,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use oxy_api_custom_apps::custom_apps_publish::PublishError;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishError;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;

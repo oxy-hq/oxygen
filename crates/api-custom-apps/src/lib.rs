@@ -12,10 +12,12 @@
 //! - [`custom_apps_functions`]: the Oxy Functions host, the V8 runtime, the host
 //!   ops and their policy; [`webhooks`] and [`app_function_executor`] run them
 //!   from a provider's call or the task queue.
-//! - [`custom_apps_publish`] (+ `_form`, `_oidc`, `_audit`, `_refusal`, `_attempts`),
-//!   [`custom_apps_promote`], [`custom_apps_sandboxes`], [`custom_apps_secrets`],
+//! - [`custom_apps_sandboxes`], [`custom_apps_secrets`],
 //!   [`custom_apps_migrations`], [`custom_apps_nonproduction`],
-//!   [`custom_apps_env_schedules`], [`custom_apps_tail`]: the lifecycle.
+//!   [`custom_apps_env_schedules`], [`custom_apps_tail`]: the lifecycle. Publish,
+//!   promote and rollback are `oxy-api-custom-apps-publish`'s (custom-apps split
+//!   C10b), a sibling this crate does not name: its routes arrive in [`routes`]
+//!   as [`PublishRoutes`].
 //! - [`admin`]: the staff console, `/api/customer-apps`, behind
 //!   [`admin::apps::guarded`], and the CI publish tokens,
 //!   `/api/admin/app-publish-tokens`, on the admin seam ([`admin_sections`]).
@@ -64,7 +66,6 @@
 pub mod admin;
 mod environments;
 mod functions;
-mod publish;
 pub mod serve;
 mod state;
 pub mod usage;
@@ -99,15 +100,6 @@ pub(crate) use functions::app_function_agent;
 pub use functions::{
     app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
     webhooks, write_record_audit,
-};
-pub use publish::custom_apps_agent_built;
-pub use publish::custom_apps_agent_draft;
-pub(crate) use publish::custom_apps_agent_publish;
-pub(crate) use publish::custom_apps_publish_audit;
-pub use publish::{
-    app_lifecycle, custom_apps_build_history, custom_apps_console_moves, custom_apps_promote,
-    custom_apps_publish, custom_apps_publish_form, custom_apps_publish_oidc,
-    custom_apps_publish_refusal, custom_apps_sandbox_publish, custom_apps_seed_moves,
 };
 pub use serve::{beacon, client, custom_apps_tail, custom_domains, health, html_cache};
 
@@ -203,7 +195,7 @@ pub mod custom_apps_auth {
 /// revision's pinnability, over the compile crate's pin rule, is this
 /// surface's since domain CA4: it reads `oxy-compile`'s validity cache, which
 /// the domain does not depend on. A publish's requested pin is the publish's
-/// own check (`custom_apps_publish::validate_pin_for_publish`, custom-apps
+/// own check (`oxy_api_custom_apps_publish::custom_apps_publish::validate_pin_for_publish`, custom-apps
 /// split C10b-prep).
 pub mod custom_apps_staging_pin {
     pub use oxy_compile::servability::PinRefusal;
@@ -237,7 +229,6 @@ pub mod custom_apps_staging_pin {
 }
 
 use axum::Router;
-use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post, put};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -269,8 +260,9 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// `state` is applied inside (domain S1); its platform database port is the
 /// one every guard here is mounted with. `checks` are the promote checks'
 /// routes, mounted inside this nest where they always were (domain CA3): see
-/// [`BuildCheckRoutes`].
-pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes) -> Router {
+/// [`BuildCheckRoutes`]. `publish` are the publish saga's (custom-apps split
+/// C10b), mounted the same way: see [`PublishRoutes`].
+pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes, publish: PublishRoutes) -> Router {
     let platform = &state.platform.clone();
     Router::new()
         .merge(org_home_routes(platform))
@@ -377,24 +369,6 @@ pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes) -> Router {
                         "/{id}/environments/{name}/reset",
                         post(custom_apps_sandboxes::reset::reset),
                     )
-                    // Promote and rollback (`custom_apps_promote`; environments
-                    // design §5.5a): a sandbox's build to staging, staging's to
-                    // production, and either of those two back. Postgres, the
-                    // object store and the apps' migration connections — no working
-                    // copy, so FleetOk with the nest; production's migrations run
-                    // inside the request, as a promoting publish's do. Registered
-                    // above the four layers so all of them cover it; each handler
-                    // also refuses a sandbox agent token and a publish token.
-                    // `{name}` is the environment that moves — the contract's
-                    // `{to}` for a promote.
-                    .route(
-                        "/{id}/environments/{name}/promote",
-                        post(custom_apps_promote::handlers::promote),
-                    )
-                    .route(
-                        "/{id}/environments/{name}/rollback",
-                        post(custom_apps_promote::handlers::rollback),
-                    )
                     // Live tail of one environment's function invocations (SSE) —
                     // see `custom_apps_tail`. FleetOk with the nest: producers
                     // `NOTIFY` and every replica `LISTEN`s, so any replica holds
@@ -424,18 +398,13 @@ pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes) -> Router {
                         get(custom_apps_env_schedules::handlers::show)
                             .put(custom_apps_env_schedules::handlers::set),
                     )
-                    // Trusted-publishing config: register / list / remove the GitHub
-                    // workflows allowed to OIDC-publish this app. See
-                    // `custom_apps_publish_oidc`.
-                    .route(
-                        "/{id}/publishers",
-                        get(custom_apps_publish_oidc::list_publishers)
-                            .post(custom_apps_publish_oidc::register_publisher),
-                    )
-                    .route(
-                        "/{id}/publishers/{publisher_id}",
-                        delete(custom_apps_publish_oidc::delete_publisher),
-                    ),
+                    // The publish saga's console routes, promote and rollback
+                    // (environments design §5.5a) and the trusted-publishing
+                    // config (`oxy_api_custom_apps_publish::console_routes`),
+                    // under this stack like the rest of the console. Each
+                    // handler also refuses a sandbox agent token and a publish
+                    // token.
+                    .merge(publish.console),
                 platform,
             )
             // Everything ABOVE is the interactive customer-apps admin surface; the
@@ -455,11 +424,9 @@ pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes) -> Router {
             // It remains behind the outer auth + `app_publish_token_scope`
             // layers, so it is always authenticated. Raised body limit —
             // bundles are a few MB, over axum's 2 MB default.
-            .route(
-                "/publish",
-                post(custom_apps_publish::publish_handler)
-                    .layer(DefaultBodyLimit::max(64 * 1024 * 1024)),
-            )
+            // (`oxy_api_custom_apps_publish::after_guard_routes`, with its
+            // raised body limit.)
+            .merge(publish.after_guard)
             // The promote checks' five runner routes
             // (`oxy_api_custom_apps_build_checks::runner`: claim, functions/settle,
             // stylesheets, report, and a file of the attempt's evidence).
@@ -502,6 +469,24 @@ pub struct BuildCheckRoutes {
     /// The runner's five, merged after it: their caller is the platform
     /// checker's service token, and each handler decides through oxy-authz.
     pub runner: Router<CustomAppsState>,
+}
+
+/// The publish saga's routes (`oxy-api-custom-apps-publish`, a sibling this
+/// crate does not name, custom-apps split C10b), built by `oxy-server` and
+/// handed to [`routes`], which mounts them in the `/customer-apps` nest where
+/// they have always been. Both are required. Each has its state (the
+/// `Publisher` of the [`CustomAppsState`] it is mounted beside) applied inside
+/// the piece and is lifted into this tree's state by `oxy-server`. The OIDC
+/// exchange, the piece's public route, rides the public seam beside
+/// [`public_routes`], merged by `oxy-server`.
+pub struct PublishRoutes {
+    /// Promote, rollback and the trusted-publisher config, merged before the
+    /// nest's guard stack ([`admin::apps::guarded`]), so all its layers cover
+    /// them.
+    pub console: Router<CustomAppsState>,
+    /// `POST /publish` with its 64 MB body limit, merged after it: neither
+    /// app-admin-gated nor blocked-while-acting; `publish()` decides.
+    pub after_guard: Router<CustomAppsState>,
 }
 
 /// The AppDetail "Activity" tab's reads, under [`routes`]' guard stack.
@@ -635,9 +620,9 @@ pub fn public_routes(state: CustomAppsState) -> Router {
             "/customer-apps/{org_slug}/{app_slug}/invocations",
             get(logs::invocations::get_invocations),
         )
-        // Trusted-publishing OIDC exchange — unauthenticated by construction: the
-        // GitHub Actions OIDC JWT in the Authorization header IS the credential.
-        // Returns a short-lived, app-scoped publish token.
+        // The trusted-publishing OIDC exchange is `oxy-api-custom-apps-publish`'s
+        // since custom-apps split C10b, merged beside this tree on the same
+        // public seam by `oxy-server`.
         // Custom domains: the sign-in handoff (authorize on the product host,
         // session on the custom domain — each checks which host it is on) and
         // the TLS edge's "may I issue for this name?". Each is a browser
@@ -654,10 +639,6 @@ pub fn public_routes(state: CustomAppsState) -> Router {
         .route(
             "/custom-domains/tls-ask",
             get(custom_domains::handoff::tls_ask),
-        )
-        .route(
-            "/customer-apps/publish/oidc-exchange",
-            post(custom_apps_publish_oidc::oidc_exchange_handler),
         )
         .route(
             "/webhooks/apps/{org_slug}/{app_slug}/{function_name}",
@@ -765,7 +746,6 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
         fleet("/custom-domains/authorize"),
         fleet("/custom-domains/session"),
         fleet("/custom-domains/tls-ask"),
-        fleet("/customer-apps/publish/oidc-exchange"),
         fleet("/webhooks/apps/{org_slug}/{app_slug}/{function_name}"),
         fleet("/webhooks/apps-env/{environment}/{org_slug}/{app_slug}/{function_name}"),
         fleet("/apps/{org_slug}/{app_slug}/build-config"),

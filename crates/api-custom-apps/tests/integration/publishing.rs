@@ -4,23 +4,10 @@
 //! file so `oxy-server`'s group, which includes fixtures that publish, can
 //! include it too.
 
-use oxy_api_custom_apps::custom_apps_publish::{
-    self as real, PublishError, PublishInput, PublishResult, PublishTarget,
-};
-
-/// [`real::publish`]: the app's channels.
-pub(crate) async fn publish(input: PublishInput) -> Result<PublishResult, PublishError> {
-    real::publish(&crate::publisher(), input).await
-}
-
-/// [`real::publish_to`]: `target`.
-#[allow(dead_code)]
-pub(crate) async fn publish_to(
-    input: PublishInput,
-    target: PublishTarget,
-) -> Result<PublishResult, PublishError> {
-    real::publish_to(&crate::publisher(), input, target).await
-}
+#[path = "../../../test-utils/harness/custom_apps/publishing_fixture.rs"]
+mod fixture;
+#[allow(unused_imports)]
+pub(crate) use fixture::{publish, publish_to};
 
 /// The staff secret writes, over the same publisher: whose `ctx.env` cache a
 /// write drops. Called as the routes call them, extractors first.

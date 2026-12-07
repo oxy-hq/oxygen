@@ -11,12 +11,12 @@
 use crate::common::test_db;
 use axum::http::{HeaderMap, HeaderValue};
 use entity::{app_admins, app_builds, apps, organizations, revisions, semantic_views, workspaces};
-use oxy_api_custom_apps::custom_apps_publish::validate_pin_for_publish;
 use oxy_api_custom_apps::custom_apps_staging_pin::{
     APP_HEADER, PinRefusal, pin_drift, pinned_revision_for, staging_pin_for_data_request,
     with_staging_pin,
 };
 use oxy_compile_runtime::compiled_reader::{resolve_request_revision, resolve_semantic_view};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::validate_pin_for_publish;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
     EntityTrait, Statement,

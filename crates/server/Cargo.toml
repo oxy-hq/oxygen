@@ -80,6 +80,11 @@ oxy-api-custom-apps-build-checks = { path = "../api-custom-apps-build-checks" }
 # tree, and its relays, tracker and sweeps are this binary's task and fleet
 # seams (`custom_apps_seams`).
 oxy-api-custom-apps-data = { path = "../api-custom-apps-data" }
+# The publish saga, cut out of oxy-api-custom-apps in custom-apps split C10b:
+# its console and publish routes handed into that crate's tree
+# (`custom_apps_seams::custom_apps_publish_routes`), its OIDC exchange on the
+# public seam, its `Lifecycle` and seed moves behind the console ports.
+oxy-api-custom-apps-publish = { path = "../api-custom-apps-publish" }
 oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
 # The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).

@@ -5,7 +5,9 @@
 use chrono::{Duration, Utc};
 use entity::app_builds;
 use oxy_api_custom_apps::custom_apps_environments::EnvAction;
-use oxy_api_custom_apps::custom_apps_promote::{BuildRef, ProductionMove, move_production};
+use oxy_server::custom_apps_publish_door::custom_apps_promote::{
+    BuildRef, ProductionMove, move_production,
+};
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;

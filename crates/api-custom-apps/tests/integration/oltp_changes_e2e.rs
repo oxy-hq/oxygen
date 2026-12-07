@@ -10,11 +10,11 @@
 //! app's schema (as a workspace's `schemas/*.sql` do) is the owner's, and one
 //! any other role owns is refused.
 
-use oxy_api_custom_apps::custom_apps_publish::PublishError;
 use oxy_custom_apps_data::oltp_changes::provenance::{self, ChangeSigner};
 use oxy_oltp::WriterRef;
 use oxy_oltp::resolver::resolve_writer_connection_for_org;
 use oxy_oltp::schema::app_writer_name;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishError;
 use serde_json::{Value, json};
 use tokio_postgres::Client;
 use uuid::Uuid;

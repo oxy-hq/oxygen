@@ -40,6 +40,8 @@ crates/api-custom-apps-build-checks/               @luong-komorebi @NTtanh
 # App events and the OLTP change stream, cut out of it in custom-apps split C5;
 # owners unchanged.
 crates/api-custom-apps-data/                       @luong-komorebi @NTtanh
+# The publish saga, cut out of it in custom-apps split C10b; owners unchanged.
+crates/api-custom-apps-publish/                    @luong-komorebi @NTtanh
 # (`crates/app/src/server/api/custom_apps_*` is gone: its last file,
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)

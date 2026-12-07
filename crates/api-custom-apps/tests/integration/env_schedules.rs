@@ -29,9 +29,9 @@ use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionT
 use oxy_api_custom_apps::custom_apps_env_schedules::handlers::{
     self as switch, EnvironmentSchedules, SwitchRequest,
 };
-use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_custom_apps::sandbox_activity as activity;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};

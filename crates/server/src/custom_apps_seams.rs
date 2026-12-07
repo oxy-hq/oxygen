@@ -128,7 +128,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                     oxy_api_custom_apps_build_checks::production::followup::ProductionFailedExecutor {
                         db: deps.db.clone(),
                         rollback: Arc::new(
-                            oxy_api_custom_apps::custom_apps_promote::act::PlatformRollback {
+                            oxy_api_custom_apps_publish::custom_apps_promote::act::PlatformRollback {
                                 publisher: custom_apps_publisher(),
                             },
                         ),
@@ -149,7 +149,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                         workspaces: crate::surface_contexts::build_checks::BuildChecksWorkspacesAdapter::port(
                             crate::runtime_host::runtime_host(),
                         ),
-                        diffs: Arc::new(oxy_api_custom_apps::custom_apps_promote::production_diff::PromoteProductionDiffs),
+                        diffs: Arc::new(oxy_api_custom_apps_publish::custom_apps_promote::production_diff::PromoteProductionDiffs),
                     },
                 )
             },
@@ -415,9 +415,13 @@ impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceCo
 /// port this root implements, and the console's "Test notifications" reads an
 /// app's kinds through a port the notifications surface implements (a surface
 /// may not depend on another). The promote checks' routes are a sibling's
-/// (domain CA3), mounted inside the console's nest.
+/// (domain CA3), and so are the publish saga's (custom-apps split C10b), both
+/// mounted inside the console's nest.
 pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
-    oxy_api_custom_apps::routes(custom_apps_state(state), custom_apps_build_check_routes())
+    let state = custom_apps_state(state);
+    let publish =
+        crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());
+    oxy_api_custom_apps::routes(state, custom_apps_build_check_routes(), publish)
         .layer(axum::Extension(semantic_pinner()))
         .layer(axum::Extension(oxy_api_notifications::live_kinds()))
         .with_state(())
@@ -433,13 +437,16 @@ pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
 /// bundle SDK's event ingest, and the staff event routes and an event's chain
 /// (`oxy-api-custom-apps-data`, custom-apps split C5), merged here so the
 /// `/customer-apps/{project_id}/events` route the two share holds both its
-/// methods. Its data plane and one-shot ask (`oxy-api-custom-apps-agent`,
-/// domain CA3) need the driver ports: `driver_seams`. Public so the
-/// surfaces' tests drive the merged tree the seam mounts.
+/// methods, and the publish saga's OIDC exchange (`oxy-api-custom-apps-publish`,
+/// custom-apps split C10b). Its data plane and one-shot ask
+/// (`oxy-api-custom-apps-agent`, domain CA3) need the driver ports:
+/// `driver_seams`. Public so the surfaces' tests drive the merged tree the seam
+/// mounts.
 pub fn custom_apps_public_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::public_routes(custom_apps_state(state))
         .with_state(())
         .merge(oxy_api_custom_apps_data::public_routes())
+        .merge(crate::custom_apps_console_ports::custom_apps_publish_public_routes())
 }
 
 /// The staff console's CI publish tokens, behind `PlatformApps`.

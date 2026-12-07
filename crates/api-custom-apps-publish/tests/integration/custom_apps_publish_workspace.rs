@@ -19,7 +19,7 @@ use entity::{
     app_builds, apps, org_members, org_members::OrgRole, organizations, users, workspaces,
 };
 use flate2::{Compression, write::GzEncoder};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
+use oxy_api_custom_apps_publish::custom_apps_publish::{OrgRef, PublishError, PublishInput};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -223,9 +223,10 @@ async fn a_publish_naming_another_workspace_is_refused_and_moves_nothing() {
     assert!(build_row(&db, first.app_id, "build-2").await.is_none());
     let state_dir = std::env::var("OXY_STATE_DIR").expect("test_db sets OXY_STATE_DIR");
     let prefix_of = |build_id: &str| {
-        std::path::Path::new(&state_dir).join(
-            oxy_api_custom_apps::custom_apps_build_store::build_prefix(first.app_id, build_id),
-        )
+        std::path::Path::new(&state_dir).join(oxy_custom_apps::build_store::build_prefix(
+            first.app_id,
+            build_id,
+        ))
     };
     // The first build's bytes are where this looks, so the absence below is
     // not an artefact of looking in the wrong place.

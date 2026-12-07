@@ -10,10 +10,12 @@
 use crate::app_environments::{seed_app, seed_build, seed_user, set_pointer};
 use crate::common::test_db;
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
-use oxy_api_custom_apps::custom_apps_promote::staging::{StagingMove, move_staging};
-use oxy_api_custom_apps::custom_apps_promote::{ProductionMove, PromoteError, move_production};
+use oxy_api_custom_apps_publish::custom_apps_promote::staging::{StagingMove, move_staging};
+use oxy_api_custom_apps_publish::custom_apps_promote::{
+    ProductionMove, PromoteError, move_production,
+};
 use oxy_custom_apps::decision_uses;
+use oxy_custom_apps::environments::{self as envs, EnvAction};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,

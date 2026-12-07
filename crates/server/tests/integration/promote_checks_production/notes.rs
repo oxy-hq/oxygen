@@ -9,14 +9,14 @@ use agentic_core::task_executor::TaskExecutor;
 use agentic_llm::{ImageInput, ImageLimits};
 use async_trait::async_trait;
 use entity::app_builds;
-use oxy_api_custom_apps::custom_apps_promote::checks_gate;
-use oxy_api_custom_apps::custom_apps_promote::production_diff::PromoteProductionDiffs;
 use oxy_api_custom_apps_build_checks::BUILD_CHECKS_AI_KIND;
 use oxy_api_custom_apps_build_checks::ai::executor::{BuildChecksAiExecutor, run_guarded};
 use oxy_api_custom_apps_build_checks::ai::model::{AskError, NoteModel};
 use oxy_api_custom_apps_build_checks::ai::notes::{ModelRow, put_row};
 use oxy_api_custom_apps_build_checks::ai::task::BuildChecksAiTask;
 use oxy_api_custom_apps_build_checks::kind::CheckStatus;
+use oxy_api_custom_apps_publish::custom_apps_promote::checks_gate;
+use oxy_api_custom_apps_publish::custom_apps_promote::production_diff::PromoteProductionDiffs;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
 use super::*;

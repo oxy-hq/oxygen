@@ -6,12 +6,12 @@
 use crate::publishing::publish;
 use axum::http::StatusCode;
 use entity::workspaces;
-use oxy_api_custom_apps::custom_apps_console_moves::publish_one;
-use oxy_api_custom_apps::custom_apps_promote::resolve::PromoteRequest;
-use oxy_api_custom_apps::custom_apps_promote::{PromoteError, act};
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps::promotion::AuditedBy;
+use oxy_server::custom_apps_publish_door::custom_apps_console_moves::publish_one;
+use oxy_server::custom_apps_publish_door::custom_apps_promote::resolve::PromoteRequest;
+use oxy_server::custom_apps_publish_door::custom_apps_promote::{PromoteError, act};
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 use uuid::Uuid;

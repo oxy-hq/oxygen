@@ -47,6 +47,11 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "api-custom-apps-data",
         surface: true,
     },
+    // The publish saga, cut out of `api-custom-apps` in custom-apps split C10b.
+    CustomAppsCrate {
+        dir: "api-custom-apps-publish",
+        surface: true,
+    },
     CustomAppsCrate {
         dir: "custom-apps",
         surface: false,

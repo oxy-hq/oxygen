@@ -17,7 +17,7 @@
 use crate::publishing::{publish, publish_to};
 use axum::http::StatusCode;
 use entity::app_environment_events;
-use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::json;
 use uuid::Uuid;

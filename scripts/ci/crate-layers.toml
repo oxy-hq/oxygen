@@ -204,6 +204,13 @@ t2 = [
   # functions group and the console reach it through the `AppEventsHost` and
   # `OltpChangeStatus` ports in oxy-custom-apps-data, which oxy-server wires.
   "oxy-api-custom-apps-data",
+  # oxy-api-custom-apps-publish too (custom-apps split C10b, 2026-12-06): the
+  # publish saga. It reaches what it needs from elsewhere through the
+  # `oxy_custom_apps::publisher::Publisher` ports oxy-server wires
+  # (`ManifestChecks`, `BundleSeed`, the step ports), the console reaches it
+  # through `oxy_surface_core::app_lifecycle`, and its routes are handed into
+  # oxy-api-custom-apps' tree (`PublishRoutes`).
+  "oxy-api-custom-apps-publish",
   "oxy-api-data-plane", "oxy-api-decision",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
@@ -272,7 +279,7 @@ analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
 cameras       = ["oxy-cameras", "oxy-api-cameras"]
-custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-data"]
+custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data"]
 data-plane    = ["oxy-api-data-plane"]
 decision      = ["oxy-decision", "oxy-api-decision"]
 documents     = ["oxy-api-documents"]

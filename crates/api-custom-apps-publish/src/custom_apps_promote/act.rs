@@ -294,7 +294,7 @@ async fn move_pointer(
         warnings.extend(
             oxy_custom_apps::build_checks::queue::after_staging_move_of(
                 db,
-                crate::publish::build_checks_producer(),
+                crate::build_checks_producer(),
                 &r.app,
                 &r.build,
             )

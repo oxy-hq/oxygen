@@ -3,7 +3,7 @@
 use crate::publishing::publish;
 use axum::http::StatusCode;
 use entity::app_environment_events;
-use oxy_api_custom_apps::custom_apps_publish::PROMOTING_PUBLISH_DEPRECATED;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PROMOTING_PUBLISH_DEPRECATED;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 

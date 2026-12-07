@@ -48,7 +48,10 @@ mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;
 mod custom_apps_usage_counter;
-pub use custom_apps_console_ports::custom_apps_seed_moves;
+pub use custom_apps_console_ports::{
+    custom_apps_publish_public_route_roles, custom_apps_publish_public_routes,
+    custom_apps_publish_routes, custom_apps_seed_moves,
+};
 /// App events and the OLTP change stream (`oxy-api-custom-apps-data`,
 /// custom-apps split C5), as the integration tests of the custom-apps surfaces
 /// reach them: a sibling's tests take `oxy-server` as a dev-dependency, never
@@ -60,12 +63,15 @@ pub mod custom_apps_data_door {
 }
 /// The publish saga's entry points, as the integration tests and the shared
 /// harness fixtures of the custom-apps surfaces reach them (custom-apps split
-/// C10b-prep). The door the build-checks cut set: a sibling's tests take
-/// `oxy-server` as a dev-dependency, never the publish piece itself, so the
-/// cut that moves the saga into its own crate changes this module and not
-/// them. A T4 re-export, which the re-export rule allows.
+/// C10b-prep; `oxy-api-custom-apps-publish`'s since C10b). The door the
+/// build-checks cut set: a sibling's tests take `oxy-server` as a
+/// dev-dependency, never the publish piece itself. A T4 re-export, which the
+/// re-export rule allows.
 pub mod custom_apps_publish_door {
-    pub use oxy_api_custom_apps::{custom_apps_promote, custom_apps_publish};
+    pub use oxy_api_custom_apps_publish::{
+        custom_apps_agent_draft, custom_apps_console_moves, custom_apps_promote,
+        custom_apps_publish, custom_apps_publish_oidc,
+    };
 }
 /// The serve surface (`/customer-apps/{*path}`: the bundle route, the function
 /// request it dispatches, the live tail and the read plane's stream), as the
@@ -491,6 +497,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_identity::public_route_roles())
                 .chain(oxy_api_custom_apps::public_route_roles())
                 .chain(oxy_api_custom_apps_data::public_route_roles())
+                .chain(custom_apps_console_ports::custom_apps_publish_public_route_roles())
                 .chain(oxy_api_custom_apps_agent::route_roles())
                 .chain(oxy_api_decision::public_route_roles())
                 .chain(oxy_api_slack::public_route_roles())

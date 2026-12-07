@@ -552,7 +552,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
         warnings.extend(
             oxy_custom_apps::build_checks::queue::after_staging_move(
                 ctx.db,
-                crate::publish::build_checks_producer(),
+                crate::build_checks_producer(),
                 built,
             )
             .await,
@@ -582,7 +582,7 @@ async fn production_check(db: &DatabaseConnection, app_id: Uuid, build_pk: Uuid)
         Ok(Some((app, build))) => {
             oxy_custom_apps::build_checks::queue::after_production_move(
                 db,
-                crate::publish::build_checks_producer(),
+                crate::build_checks_producer(),
                 &app,
                 &build,
                 None,

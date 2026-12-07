@@ -237,7 +237,7 @@ fn check_production<'a>(
     build: &'a entity::app_builds::Model,
     previous: Option<Uuid>,
 ) -> futures::future::BoxFuture<'a, Vec<String>> {
-    let by = crate::publish::build_checks_producer();
+    let by = crate::build_checks_producer();
     build_checks::after_production_move(db, by, app, build, previous)
 }
 

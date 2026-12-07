@@ -28,7 +28,7 @@ use uuid::Uuid;
 use super::{Tenant, human_first_publish, input_as, seed_tenant};
 use crate::common::test_db;
 use crate::publishing::publish;
-use oxy_api_custom_apps::custom_apps_publish::{PublishError, Publisher};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{PublishError, Publisher};
 
 /// The org admin's own personal token, as a publisher: an org-wide workspace
 /// grant at `ceiling` when one is given, and an `app_publish` grant on each

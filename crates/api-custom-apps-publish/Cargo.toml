@@ -1,0 +1,73 @@
+[package]
+name = "oxy-api-custom-apps-publish"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "Custom Apps publish saga: publish, promote and rollback, their audit and refusals, the console's moves and build history — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C10b)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps (custom-apps split C10b, 2026-12-06). A
+# surface: it names the custom-app cores and the T1 crates its routes compose,
+# never oxy-api-custom-apps itself (a sibling). What it needs from another
+# domain or from oxy-api-custom-apps arrives through the `Publisher` ports in
+# oxy-custom-apps that oxy-server wires (`ManifestChecks`, `BundleSeed` and the
+# step ports); the console reaches it through `oxy_surface_core::app_lifecycle`.
+# Its routes are handed into `oxy_api_custom_apps::routes` (`PublishRoutes`).
+[dependencies]
+oxy-custom-apps = { workspace = true }          # the saga's vocabulary, the `Publisher` and its ports, the build store
+oxy-custom-apps-data = { workspace = true }     # the OLTP change stream's provenance a promote reads
+oxy-surface-core = { workspace = true }          # the request actor, the audit row, the console port
+oxy-access = { workspace = true }                # role guards and Caller
+oxy-authn = { workspace = true }                 # the request's user, the publish token marker, the OIDC exchange
+oxy-authz = { workspace = true }
+oxy-feature-flags = { workspace = true }         # the promote checks gate, per org
+oxy-host-dispatch = { workspace = true }         # an environment's URL in a publish's answer
+oxy-compile = { workspace = true }               # `servability::PinRefusal`, a staging pin's check
+oxy-platform = { workspace = true }              # the secret store a promote's required keys read
+oxy-shared = { workspace = true }
+agentic-runtime = { workspace = true }           # the durable run queue a move queues checks on; schedules
+entity = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+flate2 = { workspace = true }
+futures = { workspace = true }
+sea-orm = { workspace = true }
+sentry = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tar = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+# The unit tests' `ManifestChecks` forwards to the notifications domain's rules
+# (`custom_apps_publish/test_checks.rs`); production reaches them through the
+# port's adapter in oxy-server.
+oxy-notifications = { workspace = true }
+oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
+tokio = { workspace = true, features = ["test-util"] }
+# The integration group (`tests/integration/`): the shared harness and the
+# publisher `oxy-server` builds. A sibling's tests take oxy-server, never
+# another surface (the build-checks precedent). default-features off so the
+# test build does not turn on oxy-server's V8.
+oxy-server = { path = "../server", default-features = false, features = ["dev-tools"] }
+oxy-test-utils = { workspace = true }
+agentic-pipeline = { workspace = true }
+airhouse = { workspace = true }
+migration = { workspace = true }
+oxy-cameras = { workspace = true }
+oxy-oltp = { workspace = true }
+tempfile = { workspace = true }
+url = { workspace = true }
+
+[lints]
+workspace = true

@@ -53,7 +53,7 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
          through `for_request`",
     ),
     (
-        "@ca/publish/custom_apps_promote/unattended_audit.rs",
+        "@ca/custom_apps_promote/unattended_audit.rs",
         "production rolled back by the promote checks' automatic rollback, a queued \
          task on the worker fleet: no request, so the actor is the system; a person's \
          promote or rollback goes through `for_request`",

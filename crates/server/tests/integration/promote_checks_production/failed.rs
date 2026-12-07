@@ -4,11 +4,11 @@
 use agentic_core::delegation::{TaskOutcome, TaskSpec};
 use entity::org_members::{self, OrgRole};
 use entity::{notifications, users};
-use oxy_api_custom_apps::custom_apps_promote::act::PlatformRollback;
 use oxy_api_custom_apps_build_checks::PRODUCTION_FAILED_KIND;
 use oxy_api_custom_apps_build_checks::production::failed::{ProductionFailedTask, enqueue};
 use oxy_api_custom_apps_build_checks::production::followup::{recipients, run_guarded};
 use oxy_api_custom_apps_build_checks::production::rollback::NO_BASELINE;
+use oxy_api_custom_apps_publish::custom_apps_promote::act::PlatformRollback;
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, Statement};
 
 use super::*;

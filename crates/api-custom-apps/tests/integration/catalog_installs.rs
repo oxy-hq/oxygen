@@ -27,9 +27,11 @@ use entity::{
 use flate2::{Compression, write::GzEncoder};
 use oxy_api_custom_apps::admin::apps::catalog::{get_catalog, list_app, unlist_app};
 use oxy_api_custom_apps::admin::apps::handlers::{create_app, delete_app, get_app, update_app};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    OrgRef, PublishError, PublishInput,
+};
 use oxy_server::dev::seed::fixture as seed;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use oxy_surface_core::audit::RequestActor;

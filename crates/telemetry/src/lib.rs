@@ -121,6 +121,11 @@ mod sentry_filter_ca3_pins_tests;
 #[cfg(test)]
 mod sentry_filter_ca3_build_checks_pins_tests;
 
+// And custom-apps split C10b's (the publish saga into
+// `oxy-api-custom-apps-publish`).
+#[cfg(test)]
+mod sentry_filter_c10b_publish_pins_tests;
+
 // Sentry pins for domain S2-c's move (the request link bases out of
 // `oxy_surface_core::session` into `oxy_host_dispatch::link_base`), kept out of the
 // over-budget `sentry_filter.rs`.

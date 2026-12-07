@@ -382,7 +382,30 @@ const SEEDS: &[Seed] = &[
         "oxy_api_custom_apps_data",
         "public_routes",
     ),
+    // The publish saga's OIDC exchange, out of `oxy_api_custom_apps::public_routes`
+    // in custom-apps split C10b, merged on the same public seam by `oxy-server`.
+    seed(
+        "public",
+        "/api",
+        "oxy_api_custom_apps_publish",
+        "public_routes",
+    ),
     seed("org", "/api", "oxy_api_custom_apps", "routes"),
+    // The publish saga (custom-apps split C10b): handed into that
+    // `/customer-apps` nest, its console routes inside the guard stack and the
+    // CI publish after it.
+    seed(
+        "org",
+        "/api/customer-apps",
+        "oxy_api_custom_apps_publish",
+        "console_routes",
+    ),
+    seed(
+        "org",
+        "/api/customer-apps",
+        "oxy_api_custom_apps_publish",
+        "after_guard_routes",
+    ),
     // The promote checks (domain CA3): handed into that `/customer-apps` nest.
     seed(
         "org",
@@ -608,7 +631,7 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/tenancy/api/src`,
 /// `crates/api-documents/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/tenancy/api-operating-graph/src`,
-/// `crates/api-custom-apps{,-agent,-build-checks}/src`, `crates/api-airway/src`,
+/// `crates/api-custom-apps{,-agent,-build-checks,-publish}/src`, `crates/api-airway/src`,
 /// `crates/api-experiment/src`, `crates/api-decision/src`, `crates/api-notifications/src`,
 /// `crates/api-workspace-health/src`, `crates/api-slack/src`,
 /// `crates/api-world-model/src`, `crates/api-previews/src`,

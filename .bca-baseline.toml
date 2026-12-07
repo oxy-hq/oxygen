@@ -3421,67 +3421,67 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_promote/act.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_promote/act.rs"
 qualified = "record_move"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_promote/audit.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_promote/audit.rs"
 qualified = "promoted_entry"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_promote/error.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_promote/error.rs"
 qualified = "PromoteError::code"
 metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1681.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2389.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
 qualified = "PublishError::status"
 metric = "cyclomatic"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
 qualified = "record_build"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
 qualified = "unpack_tar_gz_bounded"
 metric = "abc"
 value = 44.48595283907045
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
 qualified = "upsert_app"
 metric = "abc"
 value = 53.68426212587819
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish_form.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish_form.rs"
 qualified = "RawFields::take_text"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_publish_oidc.rs"
+path = "crates/api-custom-apps-publish/src/custom_apps_publish_oidc.rs"
 qualified = "oidc_exchange_handler"
 metric = "abc"
 value = 41.24318125460256
@@ -3799,7 +3799,7 @@ metric = "abc"
 value = 48.85693400122443
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_schemas.rs"
+path = "crates/api-custom-apps-publish/tests/integration/app_events_schemas.rs"
 qualified = "seed_app"
 metric = "abc"
 value = 40.11234224026316

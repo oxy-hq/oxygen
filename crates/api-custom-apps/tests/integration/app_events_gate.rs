@@ -8,16 +8,18 @@
 //! listener is `bookkeeping`'s function `on-statement-uploaded`.
 
 use entity::{app_builds, apps, audit_events};
-use oxy_api_custom_apps::custom_apps_promote::PromoteError;
-use oxy_api_custom_apps::custom_apps_promote::act;
-use oxy_api_custom_apps::custom_apps_promote::audit::BROKE_LISTENERS;
-use oxy_api_custom_apps::custom_apps_promote::resolve::{PromoteRequest, RollbackRequest};
-use oxy_api_custom_apps::custom_apps_publish::{
-    OrgRef, PublishError, PublishInput, PublishOptions, PublishResult, PublishTarget, publish_with,
-};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps_data::event_store::subscriptions::listeners;
 use oxy_server::custom_apps_data_door::app_events::gate::{GateReport, GateScope, check};
+use oxy_server::custom_apps_publish_door::custom_apps_promote::PromoteError;
+use oxy_server::custom_apps_publish_door::custom_apps_promote::act;
+use oxy_server::custom_apps_publish_door::custom_apps_promote::audit::BROKE_LISTENERS;
+use oxy_server::custom_apps_publish_door::custom_apps_promote::resolve::{
+    PromoteRequest, RollbackRequest,
+};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    OrgRef, PublishError, PublishInput, PublishOptions, PublishResult, PublishTarget, publish_with,
+};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -547,8 +549,8 @@ async fn an_additive_schema_change_passes() {
 #[tokio::test]
 async fn console_make_live_is_refused_over_a_production_listener() {
     use axum::response::IntoResponse;
-    use oxy_api_custom_apps::custom_apps_console_moves as console_moves;
     use oxy_custom_apps::promotion::AuditedBy;
+    use oxy_server::custom_apps_publish_door::custom_apps_console_moves as console_moves;
     use oxy_surface_core::app_lifecycle::PromoteRefusal;
 
     let (t, app_id) = listened_to().await;

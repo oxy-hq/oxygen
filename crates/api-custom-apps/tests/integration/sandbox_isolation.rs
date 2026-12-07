@@ -9,10 +9,12 @@
 
 use crate::publishing::publish_to;
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishTarget};
 use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    OrgRef, PublishInput, PublishTarget,
+};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};

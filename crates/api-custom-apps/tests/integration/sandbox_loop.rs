@@ -42,7 +42,7 @@ use crate::publishing::publish_to;
 use agentic_core::delegation::TaskOutcome;
 use axum::http::StatusCode;
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use serde_json::{Value, json};
 
 use self::fixture::{

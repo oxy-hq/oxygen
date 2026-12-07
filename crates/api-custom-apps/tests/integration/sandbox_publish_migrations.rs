@@ -6,12 +6,12 @@
 
 use crate::publishing::publish_to;
 use entity::app_builds;
-use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use oxy_api_custom_apps::custom_apps_sandboxes::lock::SandboxLock;
 use oxy_api_custom_apps::custom_apps_sandboxes::migrations_task::{
     self, SANDBOX_MIGRATIONS_KIND, SandboxMigrationsExecutor, SandboxMigrationsTask,
 };
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     Statement,

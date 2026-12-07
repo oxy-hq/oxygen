@@ -17,7 +17,9 @@ use entity::{
     workspaces,
 };
 use oxy_api_custom_apps::custom_apps_build_store::build_prefix;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    OrgRef, PublishError, PublishInput,
+};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

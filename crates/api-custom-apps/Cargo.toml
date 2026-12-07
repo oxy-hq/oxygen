@@ -119,7 +119,6 @@ tempfile = { workspace = true }
 tokio-util = { workspace = true }
 tokio-postgres = { workspace = true }
 include_dir = { workspace = true }
-constant_time_eq = { workspace = true }
 hmac = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
@@ -131,7 +130,6 @@ serde_urlencoded = { workspace = true }
 slugify = { workspace = true }
 url = { workspace = true }
 sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
-backoff = { workspace = true, features = ["tokio"] }
 sentry = { workspace = true }
 dirs = { workspace = true }
 # agentic-llm (the one-shot image call) went with the promote checks' notes

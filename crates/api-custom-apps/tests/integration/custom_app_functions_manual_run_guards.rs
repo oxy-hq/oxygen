@@ -182,12 +182,19 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
          `admin::apps::guarded(admin::apps::router()…)`"
     );
     // Built over the surface's state (domain S1) with the promote checks'
-    // routes it mounts (domain CA3), and the seams the composition root layers
-    // onto it (the semantic pin port), by a builder the api state seam lists.
+    // routes it mounts (domain CA3) and the publish saga's, over the state's
+    // own publisher (custom-apps split C10b), and the seams the composition
+    // root layers onto it (the semantic pin port), by a builder the api state
+    // seam lists.
     let seams = code("crates/server/src/custom_apps_seams.rs");
-    let builds_routes = fn_body(&seams, "custom_apps_api_routes").contains(
-        "oxy_api_custom_apps::routes(custom_apps_state(state),custom_apps_build_check_routes())",
-    );
+    let api_routes = fn_body(&seams, "custom_apps_api_routes");
+    let builds_routes = api_routes.contains("letstate=custom_apps_state(state);")
+        && api_routes.contains(
+            "letpublish=crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());",
+        )
+        && api_routes.contains(
+            "oxy_api_custom_apps::routes(state,custom_apps_build_check_routes(),publish)",
+        );
     let state_seams = code("crates/server/src/state_seams.rs");
     let mounted = between(&state_seams, "api:&[", "]")
         .contains("crate::custom_apps_seams::custom_apps_api_routes");

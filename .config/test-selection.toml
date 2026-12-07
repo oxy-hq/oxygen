@@ -84,6 +84,7 @@ mark-changed = [
   "oxy-api-billing",
   "oxy-api-custom-apps",
   "oxy-api-custom-apps-agent",
+  "oxy-api-custom-apps-publish",
   "oxy-api-documents",
   "oxy-api-experiment",
   "oxy-api-frontline",

@@ -342,12 +342,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOMER_APPS_MAX_APPS_PER_ORG",
-        "@ca/publish/custom_apps_publish/limits.rs",
+        "@ca/custom_apps_publish/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_MAX_PUBLISHES_PER_HOUR",
-        "@ca/publish/custom_apps_publish/limits.rs",
+        "@ca/custom_apps_publish/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

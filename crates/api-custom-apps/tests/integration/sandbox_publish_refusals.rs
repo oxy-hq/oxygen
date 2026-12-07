@@ -8,8 +8,10 @@
 use crate::publishing::publish_to;
 use axum::http::StatusCode;
 use entity::{app_builds, apps};
-use oxy_api_custom_apps::custom_apps_publish::{PublishError, PublishResult, PublishTarget};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+    PublishError, PublishResult, PublishTarget,
+};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     Statement, TransactionTrait,

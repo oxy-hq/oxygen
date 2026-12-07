@@ -8,140 +8,17 @@
 //! `DROP_POINTER_COLUMNS_BACKFILL_SQL` directly.
 
 use crate::common::test_db;
-use entity::{app_builds, apps, organizations, users, workspaces};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
-};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
 // ── Seeding ─────────────────────────────────────────────────────────────────
 
-pub(crate) async fn seed_user(conn: &DatabaseConnection) -> Uuid {
-    let id = Uuid::new_v4();
-    users::ActiveModel {
-        id: ActiveValue::Set(id),
-        email: ActiveValue::Set(Some(format!("env-{id}@example.com"))),
-        name: ActiveValue::Set("Environments Test".into()),
-        picture: ActiveValue::Set(None),
-        email_verified: ActiveValue::Set(true),
-        ..Default::default()
-    }
-    .insert(conn)
-    .await
-    .expect("seed user");
-    id
-}
-
-/// A fresh org, workspace and app with no build pointers.
-pub(crate) async fn seed_app(conn: &DatabaseConnection) -> Uuid {
-    let org_id = Uuid::new_v4();
-    organizations::ActiveModel {
-        id: ActiveValue::Set(org_id),
-        name: ActiveValue::Set("Env Org".into()),
-        slug: ActiveValue::Set(format!("env-org-{}", org_id.simple())),
-        ..Default::default()
-    }
-    .insert(conn)
-    .await
-    .expect("seed org");
-
-    let workspace_id = Uuid::new_v4();
-    workspaces::ActiveModel {
-        id: ActiveValue::Set(workspace_id),
-        name: ActiveValue::Set("Env Workspace".into()),
-        org_id: ActiveValue::Set(Some(org_id)),
-        ..Default::default()
-    }
-    .insert(conn)
-    .await
-    .expect("seed workspace");
-
-    let app_id = Uuid::new_v4();
-    apps::ActiveModel {
-        id: ActiveValue::Set(app_id),
-        slug: ActiveValue::Set(format!("env-app-{}", app_id.simple())),
-        name: ActiveValue::Set("Env App".into()),
-        org_id: ActiveValue::Set(org_id),
-        project_id: ActiveValue::Set(workspace_id),
-        branch: ActiveValue::Set("main".into()),
-        source_repo: ActiveValue::Set("env/test".into()),
-        status: ActiveValue::Set("active".into()),
-        source_type: ActiveValue::Set("s3".into()),
-        source_config: ActiveValue::Set(serde_json::json!({})),
-        ..Default::default()
-    }
-    .insert(conn)
-    .await
-    .expect("seed app");
-    app_id
-}
-
-pub(crate) async fn seed_build(conn: &DatabaseConnection, app_id: Uuid, label: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    app_builds::ActiveModel {
-        id: ActiveValue::Set(id),
-        app_id: ActiveValue::Set(app_id),
-        build_id: ActiveValue::Set(format!("{label}-{}", id.simple())),
-        s3_prefix: ActiveValue::Set(format!("customer-apps/{app_id}/builds/{label}/")),
-        created_at: ActiveValue::Set(chrono::Utc::now().into()),
-        validation_status: ActiveValue::Set("passed".into()),
-        ..Default::default()
-    }
-    .insert(conn)
-    .await
-    .expect("seed build");
-    id
-}
-
-/// Point staging (`draft`) and production (`published`) at builds directly,
-/// with no history: the rows, as a pointer written outside the publish path
-/// would leave them. `None` clears an environment that has a row.
-pub(crate) async fn point(
-    conn: &DatabaseConnection,
-    app_id: Uuid,
-    draft: Option<Uuid>,
-    published: Option<Uuid>,
-) {
-    set_pointer(conn, app_id, &AppEnvironment::Staging, draft).await;
-    set_pointer(conn, app_id, &AppEnvironment::Production, published).await;
-}
-
-/// Point one fixed environment at a build directly, with no history. `None`
-/// clears it if it has a row.
-pub(crate) async fn set_pointer<C: ConnectionTrait>(
-    conn: &C,
-    app_id: Uuid,
-    environment: &AppEnvironment,
-    build: Option<Uuid>,
-) {
-    let statement = match build {
-        Some(_) => {
-            "INSERT INTO app_environments (app_id, name, kind, build_id) \
-             VALUES ($1, $2, $2, $3) \
-             ON CONFLICT (app_id, name) DO UPDATE SET build_id = EXCLUDED.build_id"
-        }
-        None => "UPDATE app_environments SET build_id = $3 WHERE app_id = $1 AND name = $2",
-    };
-    conn.execute_raw(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        statement,
-        [app_id.into(), environment.name().into(), build.into()],
-    ))
-    .await
-    .expect("point app");
-}
-
-/// The builds production and staging serve, from their environment rows —
-/// what `apps.published_build_id` / `apps.draft_build_id` used to say.
-pub(crate) async fn serving<C: ConnectionTrait>(
-    conn: &C,
-    app_id: Uuid,
-) -> oxy_api_custom_apps::custom_apps_environments::FixedPointers {
-    oxy_api_custom_apps::custom_apps_environments::fixed_pointers(conn, app_id)
-        .await
-        .expect("read the environments")
-}
+/// The seeding and pointer helpers, shared with the publish piece's group
+/// (custom-apps split C10b).
+#[path = "../../../test-utils/harness/custom_apps/app_environments_fixture.rs"]
+mod fixture;
+pub(crate) use fixture::{point, seed_app, seed_build, seed_user, serving, set_pointer};
 
 /// `(name, build_id)` for every environment of the app, ordered by name.
 pub(crate) async fn env_rows(
@@ -727,8 +604,8 @@ async fn protected_build_ids_lists_every_environment_build() {
 
 // ── The shared transitions move the environments ────────────────────────────
 
-use oxy_api_custom_apps::custom_apps_console_moves as console_moves;
 use oxy_custom_apps::promotion::AuditedBy;
+use oxy_server::custom_apps_publish_door::custom_apps_console_moves as console_moves;
 use oxy_surface_core::app_lifecycle::PromoteRefusal;
 
 /// `user` as a request's actor: a browser session, no key or token.
@@ -860,7 +737,9 @@ async fn publish_one_refuses_a_draft_staging_never_served() {
 /// none to a sandbox's build or a token's — after which the rollback ships it.
 #[tokio::test]
 async fn a_build_from_before_the_events_stays_a_rollback_target() {
-    use oxy_api_custom_apps::custom_apps_promote::{ProductionMove, PromoteError, move_production};
+    use oxy_server::custom_apps_publish_door::custom_apps_promote::{
+        ProductionMove, PromoteError, move_production,
+    };
 
     let conn = test_db().await;
     let app = seed_app(&conn).await;
@@ -921,7 +800,10 @@ async fn a_build_from_before_the_events_stays_a_rollback_target() {
 /// once the move has committed, and a refused move announces nothing.
 #[tokio::test]
 async fn a_production_move_announces_its_project() {
-    use oxy_api_custom_apps::custom_apps_promote::{ProductionMove, move_production};
+    use entity::apps;
+    use oxy_server::custom_apps_publish_door::custom_apps_promote::{
+        ProductionMove, move_production,
+    };
     use oxy_shared::read_plane::{Invalidation, RelationInvalidator};
     use sea_orm::EntityTrait;
 

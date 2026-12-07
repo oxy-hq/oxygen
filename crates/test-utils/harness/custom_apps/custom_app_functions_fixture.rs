@@ -442,7 +442,11 @@ pub(crate) fn surface_seams() -> oxy_surface_core::seams::SurfaceSeams {
         },
         public: SurfaceSeam {
             routes: Router::new(),
-            decls: oxy_api_custom_apps::public_route_roles().to_vec(),
+            decls: oxy_api_custom_apps::public_route_roles()
+                .iter()
+                .chain(oxy_server::custom_apps_publish_public_route_roles())
+                .copied()
+                .collect(),
         },
         ..SurfaceSeams::empty()
     }
@@ -456,13 +460,18 @@ pub(crate) fn surface_seams() -> oxy_surface_core::seams::SurfaceSeams {
 pub(crate) fn flat_api_router() -> Router {
     let state = oxy_server::custom_apps_state(&oxy_server::router::bare_app_state());
     oxy_server::router::flat_api_surface(
-        oxy_api_custom_apps::routes(state.clone(), oxy_server::custom_apps_build_check_routes())
-            .with_state(()),
+        oxy_api_custom_apps::routes(
+            state.clone(),
+            oxy_server::custom_apps_build_check_routes(),
+            oxy_server::custom_apps_publish_routes(state.publisher.clone()),
+        )
+        .with_state(()),
         // The agent piece's data plane, ask and automation run, built by
         // `oxy-server`'s own door over detached driver ports and the same bare
         // state `flat_api_surface` applies (no test here starts an ask).
         oxy_api_custom_apps::public_routes(state.clone())
             .with_state(())
+            .merge(oxy_server::custom_apps_publish_public_routes().with_state(()))
             .merge(
                 oxy_server::driver_seams::custom_apps_agent_routes(
                     &agentic_pipeline::drivers::PipelineDrivers::detached(),

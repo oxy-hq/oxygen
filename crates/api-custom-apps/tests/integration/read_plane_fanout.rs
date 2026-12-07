@@ -342,7 +342,9 @@ impl RelationInvalidator for Sent {
 #[tokio::test]
 async fn a_promoting_publish_announces_its_project() {
     use crate::custom_app_functions_fixture::{BUILD_ID, FunctionSpec, bundle, seeded_tenant};
-    use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
+    use oxy_server::custom_apps_publish_door::custom_apps_publish::{
+        OrgRef, PublishInput, publish,
+    };
 
     let t = seeded_tenant().await;
     let workspace = crate::common::demo_workspace_id();

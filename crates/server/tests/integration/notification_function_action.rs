@@ -21,7 +21,7 @@ use chrono::Utc;
 use entity::{app_function_invocations, org_members, organizations, users};
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
+use oxy_api_custom_apps_publish::custom_apps_publish::{OrgRef, PublishInput};
 // The demo seed with the example apps (`dev::seed`, up from oxy-app in decompose SD).
 use oxy_api_notifications::actions;
 use oxy_authn::extractor::AuthenticatedUserExtractor;

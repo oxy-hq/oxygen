@@ -664,7 +664,7 @@ fn relabel_neutral(walked: Vec<(String, String)>) -> Vec<(String, String)> {
 const PROCEDURE_RUN_EXECUTOR: &str = "@ca/automation_run/executor.rs";
 
 /// Publish, in `oxy-api-custom-apps`.
-const CUSTOM_APPS_PUBLISH: &str = "@ca/publish/custom_apps_publish.rs";
+const CUSTOM_APPS_PUBLISH: &str = "@ca/custom_apps_publish.rs";
 
 /// The semantic boundary the metric-tree, cohort and world-model twins open
 /// after their surface's gate (`open_semantic_boundary`, `load_layer`). It

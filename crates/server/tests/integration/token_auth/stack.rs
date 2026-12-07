@@ -60,6 +60,7 @@ fn documents_routes() -> Router<oxy_server::app_state::AppState> {
 fn custom_apps_public_routes() -> Router<oxy_server::app_state::AppState> {
     oxy_api_custom_apps::public_routes(custom_apps_state())
         .with_state(())
+        .merge(oxy_api_custom_apps_publish::public_routes().with_state(()))
         .merge(
             oxy_server::driver_seams::custom_apps_agent_routes(
                 &oxy_server::agentic_surface::detached_drivers(),
@@ -89,7 +90,7 @@ fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> Router {
     oxy_api_tenancy::routes(platform.clone())
         .merge(
             oxy_api_tenancy::partner_console::routes().layer(axum::Extension(std::sync::Arc::new(
-                oxy_api_custom_apps::app_lifecycle::Lifecycle {
+                oxy_api_custom_apps_publish::app_lifecycle::Lifecycle {
                     publisher: crate::publisher(),
                 },
             )
@@ -149,6 +150,7 @@ pub(crate) fn flat_api() -> Router {
             oxy_api_custom_apps::routes(
                 custom_apps_state(),
                 oxy_server::custom_apps_build_check_routes(),
+                oxy_server::custom_apps_publish_routes(custom_apps_state().publisher),
             )
             .layer(axum::Extension(oxy_api_notifications::live_kinds()))
             .with_state(()),
