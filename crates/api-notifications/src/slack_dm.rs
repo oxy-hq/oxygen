@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use entity::{org_members, slack_installations, slack_user_links, users};
 use oxy_oltp::inbox::InboxMessage;
-use oxy_slack_client::SlackClient;
+use oxy_slack_client::{SlackClient, SlackPost};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -73,15 +73,13 @@ impl SlackDm {
         recipients: &[Uuid],
         client: SlackClient,
     ) -> Result<Option<Self>, String> {
-        let Some(installation) = InstallationsService::find_active_by_org(db, org_id)
-            .await
-            .map_err(|e| format!("load the Slack installation: {e}"))?
+        let Some((installation, bot_token)) =
+            InstallationsService::active_with_token(db, &PlatformOrgSecrets, org_id)
+                .await
+                .map_err(|e| e.to_string())?
         else {
             return Ok(None);
         };
-        let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &installation)
-            .await
-            .map_err(|e| format!("open the Slack bot token: {e}"))?;
         let links = links(db, installation.id, recipients).await?;
         let unlinked: Vec<Uuid> = recipients
             .iter()
@@ -112,20 +110,12 @@ impl SlackDm {
                 return ChannelOutcome::Failed("provider_error");
             }
         };
-        match self
-            .client
-            .chat_post_message_with_blocks(
-                &self.bot_token,
-                &slack_user,
-                &slack_text(message),
-                None,
-                Some(slack_blocks(message)),
-            )
-            .await
-        {
+        let text = slack_text(message);
+        let post = SlackPost::new(&slack_user, &text).with_blocks(slack_blocks(message));
+        match self.client.send(&self.bot_token, &post).await {
             Ok(_) => ChannelOutcome::Sent,
             Err(e) => {
-                tracing::warn!(%user, error = %e, "notification Slack DM failed");
+                tracing::warn!(%user, class = e.class(), error = %e, "notification Slack DM failed");
                 ChannelOutcome::Failed("provider_error")
             }
         }

@@ -287,13 +287,12 @@ async fn post(text: &str) {
         return;
     };
     let client = oxy_slack_client::SlackClient::new();
-    let post = client.chat_post_message(&token, &channel, text, None);
-    match tokio::time::timeout(std::time::Duration::from_secs(10), post).await {
-        Ok(Ok(_)) => {}
-        Ok(Err(e)) => {
-            tracing::warn!(target: "oxy::app_preflight", error = %e, "preflight: Slack post failed")
-        }
-        Err(_) => tracing::warn!(target: "oxy::app_preflight", "preflight: Slack post timed out"),
+    let post = oxy_slack_client::SlackPost::new(&channel, text);
+    if let Err(e) = client
+        .send_within(&token, &post, std::time::Duration::from_secs(10))
+        .await
+    {
+        tracing::warn!(target: "oxy::app_preflight", error = %e, "preflight: Slack post failed");
     }
 }
 

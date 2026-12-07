@@ -109,16 +109,11 @@ pub(super) async fn observe(
                 tracing::warn!(target: "oxy::app_function", error, "failure alert: All Quiet post failed");
             }
             let client = oxy_slack_client::SlackClient::new();
-            let post = client.chat_post_message(&token, &channel, &text, None);
-            let error = match tokio::time::timeout(POST_TIMEOUT, post).await {
-                Ok(Ok(_)) => None,
-                Ok(Err(e)) => Some(e.to_string()),
-                Err(_) => Some(format!("timed out after {POST_TIMEOUT:?}")),
-            };
-            if let Some(error) = error {
+            let post = oxy_slack_client::SlackPost::new(&channel, &text);
+            if let Err(error) = client.send_within(&token, &post, POST_TIMEOUT).await {
                 tracing::warn!(
                     target: "oxy::app_function",
-                    error,
+                    error = %error,
                     "failure alert: Slack post failed; the next failure retries once the claim is stale"
                 );
                 return;

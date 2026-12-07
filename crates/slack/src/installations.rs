@@ -167,6 +167,26 @@ impl InstallationsService {
         Ok(())
     }
 
+    /// The org's active installation and its decrypted bot token, or `None`
+    /// when the org has not connected Slack. The one lookup every sender that
+    /// posts as an org's Oxygen app starts from.
+    pub async fn active_with_token(
+        db: &DatabaseConnection,
+        secrets: &dyn OrgSecretStore,
+        org_id: Uuid,
+    ) -> Result<Option<(slack_installations::Model, String)>, OxyError> {
+        let Some(installation) = Self::find_active_by_org(db, org_id)
+            .await
+            .map_err(|e| OxyError::RuntimeError(format!("load the Slack installation: {e}")))?
+        else {
+            return Ok(None);
+        };
+        let token = Self::decrypt_bot_token(secrets, &installation)
+            .await
+            .map_err(|e| OxyError::RuntimeError(format!("open the Slack bot token: {e}")))?;
+        Ok(Some((installation, token)))
+    }
+
     pub async fn decrypt_bot_token(
         secrets: &dyn OrgSecretStore,
         inst: &slack_installations::Model,

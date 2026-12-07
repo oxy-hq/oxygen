@@ -19,7 +19,7 @@ use entity::{organizations, workspaces};
 use futures::future::FutureExt;
 use oxy_metric_monitoring::notify::{Destination, Due, Heading, SlackMessage, announce};
 use oxy_notifications::ports::DeliveryQueue;
-use oxy_slack_client::SlackClient;
+use oxy_slack_client::{SendError, SlackClient, SlackPost};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -172,15 +172,14 @@ async fn slack_channel(
     org_id: Uuid,
     channel: &str,
 ) -> Result<SlackChannel, String> {
-    let installation = InstallationsService::find_active_by_org(db, org_id)
-        .await
-        .map_err(|e| format!("load Slack installation: {e}"))?
-        .ok_or(
-            "`.monitor.yml` names a `notify.slack_channel`, but this org has not connected Slack",
-        )?;
-    let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &installation)
-        .await
-        .map_err(|e| format!("open the Slack bot token: {e}"))?;
+    let (_installation, bot_token) = InstallationsService::active_with_token(
+        db,
+        &PlatformOrgSecrets,
+        org_id,
+    )
+    .await
+    .map_err(|e| e.to_string())?
+    .ok_or("`.monitor.yml` names a `notify.slack_channel`, but this org has not connected Slack")?;
     Ok(SlackChannel {
         client: SlackClient::new(),
         bot_token,
@@ -219,32 +218,26 @@ impl Destination for SlackChannel {
     }
 
     async fn post(&self, message: &SlackMessage) -> Result<(), String> {
+        let post = SlackPost::new(&self.channel, &message.text).with_blocks(message.blocks.clone());
         self.client
-            .chat_post_message_with_blocks(
-                &self.bot_token,
-                &self.channel,
-                &message.text,
-                None,
-                Some(message.blocks.clone()),
-            )
+            .send(&self.bot_token, &post)
             .await
             .map(|_| ())
-            .map_err(|e| explain(&self.channel, &e.to_string()))
+            .map_err(|e| explain(&self.channel, &e))
     }
 }
 
 /// Slack's refusals that a person can fix, said as the fix. Anything else is
 /// passed through as Slack worded it.
-fn explain(channel: &str, error: &str) -> String {
-    let fix = if error.ends_with("not_in_channel") {
-        "the Oxygen Slack app is not in that channel; invite it there"
-    } else if error.ends_with("channel_not_found") {
-        "Slack knows no such channel for the Oxygen app; check the id, and invite the app if the \
-         channel is private"
-    } else if error.ends_with("is_archived") {
-        "that channel is archived"
-    } else {
-        return format!("posting to Slack channel {channel} failed: {error}");
+fn explain(channel: &str, error: &SendError) -> String {
+    let fix = match error {
+        SendError::NotInChannel => "the Oxygen Slack app is not in that channel; invite it there",
+        SendError::ChannelNotFound => {
+            "Slack knows no such channel for the Oxygen app; check the id, and invite the app if \
+             the channel is private"
+        }
+        SendError::IsArchived => "that channel is archived",
+        _ => return format!("posting to Slack channel {channel} failed: {error}"),
     };
     format!("posting to Slack channel {channel} failed: {fix} ({error})")
 }
@@ -255,10 +248,7 @@ mod tests {
 
     #[test]
     fn a_refusal_someone_can_fix_says_how() {
-        let said = explain(
-            "C0123ABCDEF",
-            "slack chat.postMessage not ok: not_in_channel",
-        );
+        let said = explain("C0123ABCDEF", &SendError::NotInChannel);
         assert!(
             said.contains("C0123ABCDEF") && said.contains("invite it"),
             "{said}"
@@ -272,7 +262,7 @@ mod tests {
     #[test]
     fn any_other_refusal_is_passed_through_as_slack_worded_it() {
         assert_eq!(
-            explain("C0123ABCDEF", "slack chat.postMessage not ok: ratelimited"),
+            explain("C0123ABCDEF", &SendError::from_code("ratelimited")),
             "posting to Slack channel C0123ABCDEF failed: slack chat.postMessage not ok: ratelimited"
         );
     }

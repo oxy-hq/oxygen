@@ -3,7 +3,9 @@ use reqwest::Client;
 use serde::Deserialize;
 use serde_json::Value;
 
+mod send;
 mod users;
+pub use send::{SendError, Sent, SlackPost};
 pub use users::{EmailLookup, LookupUser};
 
 const DEFAULT_BASE_URL: &str = "https://slack.com/api";
@@ -125,38 +127,6 @@ impl SlackClient {
             .await?;
         serde_json::from_value(v)
             .map_err(|e| OxyError::RuntimeError(format!("users.info decode: {e}")))
-    }
-
-    pub async fn chat_post_message(
-        &self,
-        bot_token: &str,
-        channel: &str,
-        text: &str,
-        thread_ts: Option<&str>,
-    ) -> Result<Value, OxyError> {
-        self.chat_post_message_with_blocks(bot_token, channel, text, thread_ts, None)
-            .await
-    }
-
-    /// Variant of `chat.postMessage` that also attaches a `blocks` array —
-    /// used by the streaming fallback path so the workspace footer card /
-    /// error alert still render even when chat.startStream is unavailable.
-    pub async fn chat_post_message_with_blocks(
-        &self,
-        bot_token: &str,
-        channel: &str,
-        text: &str,
-        thread_ts: Option<&str>,
-        blocks: Option<Value>,
-    ) -> Result<Value, OxyError> {
-        let mut body = serde_json::json!({ "channel": channel, "text": text });
-        if let Some(ts) = thread_ts {
-            body["thread_ts"] = Value::String(ts.to_string());
-        }
-        if let Some(blk) = blocks {
-            body["blocks"] = blk;
-        }
-        self.post_json("chat.postMessage", bot_token, &body).await
     }
 
     pub async fn chat_post_ephemeral(

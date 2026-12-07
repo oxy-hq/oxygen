@@ -8,11 +8,11 @@
 
 use async_trait::async_trait;
 use oxy_shared::errors::OxyError;
-use oxy_slack_client::SlackClient;
+use oxy_slack_client::{SlackClient, SlackPost};
 use oxy_workspace_health::ports::AlertPoster;
 
-/// Posts the alert with `chat.postMessage`. A transport fault and Slack's
-/// `ok: false` both come back as the client's `Err`, so a message that did not
+/// Posts the alert through the client's one sender. A transport fault and Slack's
+/// `ok: false` both come back as `Err`, so a message that did not
 /// land is never reported as sent.
 pub struct SlackAlertPoster(SlackClient);
 
@@ -33,8 +33,9 @@ impl Default for SlackAlertPoster {
 impl AlertPoster for SlackAlertPoster {
     async fn post_alert(&self, bot_token: &str, channel: &str, text: &str) -> Result<(), OxyError> {
         self.0
-            .chat_post_message(bot_token, channel, text, None)
+            .send(bot_token, &SlackPost::new(channel, text))
             .await
             .map(|_| ())
+            .map_err(OxyError::from)
     }
 }
