@@ -37,13 +37,6 @@ describe("ensureSession", () => {
     }
   });
 
-  it("does nothing in legacy local mode", async () => {
-    await ensureSession("local");
-    expect(process.env.OXY_PATH_PREFIX).toBeUndefined();
-    expect(process.env.OXY_SESSION_TOKEN).toBeUndefined();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it("signs in as flow@oxy.local and prefixes the Demo workspace", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ token: "tok", user: { email: "flow@oxy.local" } }))

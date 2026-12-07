@@ -18,7 +18,6 @@ interface AuthContextType {
   // cookie) before tearing down local state. Callers may await the teardown.
   logout: () => Promise<void>;
   authConfig: AuthConfigResponse;
-  isLocalMode: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -76,12 +75,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children, authConfig
   const storedUser = () => localStorage.getItem("user");
   const storedToken = () => localStorage.getItem("auth_token");
 
-  const isLocalMode = authConfig.mode === "local";
-
-  // The nil-UUID key shape can only have come from the legacy local-mode
-  // path, so running this unconditionally (rather than gating on
-  // `isLocalMode`) also cleans up after a dev who alternated `--local`
-  // and cloud on the same origin.
+  // The nil-UUID key shape can only have come from the removed local-mode
+  // path; this cleans up after a dev who used `--local` on the same origin.
   useEffect(() => {
     clearLegacyLocalOnboardingState();
   }, []);
@@ -89,13 +84,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children, authConfig
   const value: AuthContextType = {
     getUser: storedUser,
     getToken: storedToken,
-    // In local mode the backend auto-authenticates a guest user, so the UI
-    // should treat every session as authenticated regardless of localStorage.
-    isAuthenticated: () => isLocalMode || (!!storedToken() && !!storedUser()),
+    isAuthenticated: () => !!storedToken() && !!storedUser(),
     login,
     logout,
-    authConfig,
-    isLocalMode
+    authConfig
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

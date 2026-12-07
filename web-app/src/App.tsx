@@ -12,7 +12,6 @@ import {
 } from "react-router-dom";
 import { FactoryGuard } from "@/components/FactoryGuard";
 import { Button } from "@/components/ui/shadcn/button";
-import { SidebarProvider } from "@/components/ui/shadcn/sidebar";
 import { Toaster as ShadcnToaster } from "@/components/ui/shadcn/sonner";
 import CustomerHome from "@/pages/launcher/CustomerHome";
 import { AdminRedirect } from "./pages/admin/components/AdminRedirect";
@@ -36,7 +35,6 @@ import { LegacySettingsParamRedirect } from "./components/settings/LegacySetting
 import { useOpenSettings } from "./components/settings/useSettingsRoute";
 import { ThemeServerSync } from "./components/ThemeServerSync";
 import AgenticSetupPage from "./components/workspaces/components/CreateWorkspaceDialog/components/AgenticSetup";
-import { LocalWorkspaceSetupDialog } from "./components/workspaces/components/LocalWorkspaceSetupDialog";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ChosenWorkspaceProvider } from "./contexts/ChosenWorkspaceContext";
 import { PreviewPinProvider } from "./contexts/PreviewPinContext";
@@ -57,7 +55,6 @@ import {
   ThreadPage,
   WorldModelView
 } from "./lazyPages";
-import { LOCAL_WORKSPACE_ID } from "./libs/utils/constants";
 import { setLastWorkspaceId } from "./libs/utils/lastWorkspace";
 import CliAuth from "./pages/auth/CliAuth";
 import CliAuthDevice from "./pages/auth/CliAuth/Device";
@@ -196,15 +193,14 @@ interface WorkspaceLayoutProps {
 export const WorkspaceLayout = React.memo(function WorkspaceLayout({
   workspaceId
 }: WorkspaceLayoutProps) {
-  const { authConfig, isLocalMode } = useAuth();
+  const { authConfig } = useAuth();
   const orgSlug = useCurrentOrg((s) => s.org?.slug);
   const orgId = useCurrentOrg((s) => s.org?.id);
   const navigate = useNavigate();
 
-  // The address never names the workspace: cloud is handed the org's
-  // (`OrgWorkspace`), local's single implicit one is the nil UUID.
-  const wsId = isLocalMode ? LOCAL_WORKSPACE_ID : workspaceId;
-  // biome-ignore lint/style/noNonNullAssertion: local gets the constant, cloud gets the org's workspace
+  // The address never names the workspace: it is handed the org's (`OrgWorkspace`).
+  const wsId = workspaceId;
+  // biome-ignore lint/style/noNonNullAssertion: the org's workspace is always handed in
   const workspaceQuery = useWorkspace(wsId!);
   const { isPending, isError, error, data, isMaterializing, materializingTimedOut, refetch } =
     workspaceQuery;
@@ -222,11 +218,10 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
   // open the settings dialog on the Integration tab, and strip the param so
   // a refresh doesn't re-fire the toast. (Lived in the cloud-only sidebar
   // footer until the sidebar was removed; WorkspaceLayout matches its mount
-  // surface, and the local-mode guard matches its cloud-only scope.)
+  // surface.)
   const [searchParams, setSearchParams] = useSearchParams();
   const openSettings = useOpenSettings();
   useEffect(() => {
-    if (isLocalMode) return;
     if (searchParams.get("slack_installed") !== "ok") return;
     toast.success("Slack connected");
     openSettings("organization.integration");
@@ -238,7 +233,7 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
       },
       { replace: true }
     );
-  }, [isLocalMode, searchParams, setSearchParams, openSettings]);
+  }, [searchParams, setSearchParams, openSettings]);
 
   React.useEffect(() => {
     if (!isPending && !isError && data) {
@@ -269,30 +264,26 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
   }, [wsId]);
 
   // Remember the last-opened workspace per-org so the post-login dispatcher
-  // can skip the picker next time. Skipped in local mode (no real orgs).
+  // can skip the picker next time.
   React.useEffect(() => {
-    if (isLocalMode) return;
     if (!isPending && !isError && data && orgId && wsId) {
       setLastWorkspaceId(orgId, wsId);
     }
-  }, [isPending, isError, data, orgId, wsId, isLocalMode]);
+  }, [isPending, isError, data, orgId, wsId]);
 
-  // In local mode there's nowhere to redirect to — surface the error via toast
-  // and let the caller see the empty layout. The cloud fallbacks below don't apply.
   React.useEffect(() => {
     if (!isPending && data?.workspace_error) {
       // Stable id so a repeat REPLACES rather than stacks. The loop that made
       // this spam is fixed above, but a workspace-load error is never worth
       // more than one toast on screen.
       toast.error(data.workspace_error, { id: "workspace-load-error" });
-      if (isLocalMode) return;
       if (orgSlug) {
         navigate(ROUTES.ORG(orgSlug).ROOT, { replace: true });
       } else {
         navigate(ROUTES.ROOT, { replace: true });
       }
     }
-  }, [isPending, data?.workspace_error, orgSlug, navigate, isLocalMode]);
+  }, [isPending, data?.workspace_error, orgSlug, navigate]);
 
   useEffect(() => {
     // A workspace that never finished starting is a real, terminal condition,
@@ -304,14 +295,13 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
         (error as { response?: { data?: { error?: string } } })?.response?.data?.error ??
         "Failed to load workspace.";
       toast.error(msg, { id: "workspace-load-error" });
-      if (isLocalMode) return;
       if (orgSlug) {
         navigate(ROUTES.ORG(orgSlug).ROOT, { replace: true });
       } else {
         navigate(ROUTES.ROOT, { replace: true });
       }
     }
-  }, [isError, materializingTimedOut, error, navigate, orgSlug, isLocalMode]);
+  }, [isError, materializingTimedOut, error, navigate, orgSlug]);
 
   // Still coming up (pod restart / rolling update) — the query is retrying, so
   // this resolves on its own. `isMaterializing` implies `isPending`; naming it
@@ -346,16 +336,6 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
         </Button>
       </div>
     );
-  }
-
-  // When a local-mode server has no config.yml, render a blocking setup
-  // dialog instead of the main shell. Short-circuits before the sidebar /
-  // IDE / routes mount, so WorkspaceManager-dependent endpoints are never
-  // called (they would 503). `WorkspaceStatus` is not mounted in this path
-  // either — it would surface config errors as a banner, which is the
-  // wrong UX for the first-run case.
-  if (isLocalMode && data?.requires_local_setup) {
-    return <LocalWorkspaceSetupDialog />;
   }
 
   if (isError || !workspace) {
@@ -526,31 +506,6 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
     </ChosenWorkspaceProvider>
   );
 });
-
-/** Local-mode router: a flat shape with the implicit workspace mounted at `/`.
- *  Mirrors the backend's local-mode route set (no org, no login, no workspace
- *  management). Any path the user visits that isn't a workspace sub-route
- *  falls through to the `*` handler inside `WorkspaceLayout` and lands on `/`. */
-const getLocalRouter = () =>
-  createBrowserRouter(
-    createRoutesFromElements(
-      <Route errorElement={<RouteErrorBoundary />}>
-        {/* QuickBooks OAuth success landing — must resolve before the `/*`
-            catch-all so the popup/redirect return renders this page. */}
-        <Route path='/quickbooks/connected' element={<QuickBooksConnected />} />
-        <Route
-          path='/*'
-          element={
-            <ProtectedRoute>
-              <SidebarProvider>
-                <WorkspaceLayout />
-              </SidebarProvider>
-            </ProtectedRoute>
-          }
-        />
-      </Route>
-    )
-  );
 
 const getCloudRouter = (authConfig: AuthConfigResponse) =>
   createBrowserRouter(
@@ -833,8 +788,7 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
     )
   );
 
-const getRouter = (authConfig: AuthConfigResponse) =>
-  authConfig.mode === "local" ? getLocalRouter() : getCloudRouter(authConfig);
+const getRouter = (authConfig: AuthConfigResponse) => getCloudRouter(authConfig);
 
 function App() {
   const { data: authConfig, isPending } = useAuthConfig();

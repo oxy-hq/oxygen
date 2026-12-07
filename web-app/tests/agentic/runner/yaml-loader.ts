@@ -49,9 +49,9 @@ export function loadFlow(filePath: string): FlowTest {
   }
 
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings as Partial<FlowSettings> | undefined) };
-  if (settings.backend_mode !== "local" && settings.backend_mode !== "cloud") {
+  if (settings.backend_mode !== "cloud") {
     throw new Error(
-      `${filePath}: settings.backend_mode must be 'local' or 'cloud', got ${JSON.stringify(settings.backend_mode)}`
+      `${filePath}: settings.backend_mode must be 'cloud' (the legacy 'local' mode was removed), got ${JSON.stringify(settings.backend_mode)}`
     );
   }
 

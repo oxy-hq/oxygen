@@ -41,9 +41,9 @@ export type KioskSessionState = "checking" | "ok" | "ended";
  * anyone out, and no answer this check gets ever switches it off.
  */
 export function useKioskSessionGuard(): KioskSessionState {
-  const { authConfig, isLocalMode } = useAuth();
+  const { authConfig } = useAuth();
   const tokenSubject = storedTokenSubject();
-  const active = authConfig.auth_enabled && !isLocalMode && hasStoredToken() && mayBeKioskBrowser();
+  const active = authConfig.auth_enabled && hasStoredToken() && mayBeKioskBrowser();
 
   const {
     data: device,

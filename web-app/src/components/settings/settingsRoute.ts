@@ -1,4 +1,4 @@
-import { CLOUD_NAV, LOCAL_NAV, RENAMED_SECTIONS, type SettingsTarget } from "./SettingsDialog/nav";
+import { CLOUD_NAV, RENAMED_SECTIONS, type SettingsTarget } from "./SettingsDialog/nav";
 
 /**
  * A settings page's id. These are a contract, not a label: they appear in `?settings=` links
@@ -34,9 +34,7 @@ export const SETTINGS_PARAM = "settings";
 
 /** Every section id in either nav, with the tabs a link may name for it. */
 const KNOWN: ReadonlyMap<string, readonly string[]> = new Map(
-  [...CLOUD_NAV, ...LOCAL_NAV].flatMap((group) =>
-    group.items.map((item) => [item.value, item.tabs ?? []] as const)
-  )
+  CLOUD_NAV.flatMap((group) => group.items.map((item) => [item.value, item.tabs ?? []] as const))
 );
 
 /**

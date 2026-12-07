@@ -405,83 +405,6 @@ export const CLOUD_NAV: NavGroup[] = [
   }
 ];
 
-export const LOCAL_NAV: NavGroup[] = [
-  {
-    label: "You",
-    items: [
-      {
-        value: "preferences.appearance",
-        label: "Appearance",
-        icon: CircleHalfIcon,
-        description: "Light or dark, for this browser.",
-        keywords: ["theme", "dark mode", "light mode", "colour", "color", "system"]
-      },
-      {
-        value: "workspace.activity_logs",
-        label: "My activity",
-        icon: PulseIcon,
-        description: "Everything you have run here, newest first.",
-        keywords: ["history", "audit", "logs", "queries", "runs"]
-      }
-    ]
-  },
-  {
-    label: "Data",
-    items: [
-      {
-        value: "workspace.airhouse",
-        label: "Airhouse",
-        icon: AirhouseLogo,
-        description: "Your warehouse: how to connect to it, and what it holds.",
-        keywords: ["warehouse", "connection string", "credentials", "catalog", "duckdb", "sql"]
-      },
-      {
-        value: "workspace.oltp",
-        label: "App database",
-        icon: DatabaseIcon,
-        description: "Where your apps keep the records people edit.",
-        keywords: ["oltp", "postgres", "transactional", "schema", "tables", "records"]
-      },
-      {
-        value: "workspace.databases",
-        label: "Warehouse connections",
-        icon: TableIcon,
-        description: "The outside warehouses this workspace reads from.",
-        keywords: ["snowflake", "bigquery", "duckdb", "clickhouse", "postgres", "source", "query"]
-      }
-    ]
-  },
-  {
-    label: "Developer",
-    items: [
-      // Local mode has no sign-in, so no tokens to list or mint: API tokens is cloud only.
-      // Secrets is the same section the cloud nav files here too; local mode has no org.
-      {
-        value: "organization.secrets",
-        label: "Secrets",
-        icon: KeyIcon,
-        description: "Values your apps and agents read at run time, stored encrypted.",
-        keywords: ["env", "environment variable", "api key", "credential", "password", "token"],
-        tabs: SECRETS_TABS
-      },
-      {
-        value: "workspace.connections",
-        label: "API credentials",
-        icon: PlugIcon,
-        description: "Third-party APIs your app functions are allowed to call.",
-        keywords: ["oauth", "connect", "quickbooks", "provider", "authorize", "connections"]
-      },
-      {
-        value: "workspace.apps",
-        label: "Data sources",
-        icon: AppWindowIcon,
-        description: "Outside services that feed data into your dashboards.",
-        keywords: ["toast", "unifi", "weather", "besttime", "feed", "ingest", "apps", "source"]
-      }
-    ]
-  }
-];
-
 /** Where a link opens: a section, and optionally one of its tabs. */
 export interface SettingsTarget {
   section: SettingsSection;
@@ -512,7 +435,6 @@ export const RENAMED_SECTIONS: Readonly<Record<string, SettingsTarget>> = {
 };
 
 export interface NavVisibilityContext {
-  isLocalMode: boolean;
   /** `useRole().is.orgAdmin` — org owner or admin. */
   isOrgAdmin: boolean;
   /** `useRole().is.workspaceAdmin` — resolved workspace owner or admin. */
@@ -533,18 +455,10 @@ export interface NavVisibilityContext {
 /**
  * Whether the caller clears one item's gate.
  *
- * The `isLocalMode` exemption is **defensive, and inert today**: no `LOCAL_NAV`
- * item carries a `requires`, so removing the term would not change any current
- * outcome. It earns its place because local mode has no org and therefore no
- * org role, so the first `orgAdmin` gate added to `LOCAL_NAV` would silently
- * hide that item from the single seeded user the server treats as Owner of
- * everything (`local_context` inserts `EffectiveWorkspaceRole(Owner)`).
- *
- * Exported so that property can be asserted against a gated input directly,
- * rather than through a `LOCAL_NAV` that happens to have nothing to gate.
+ * Exported so the role-to-gate mapping can be asserted against a gated input directly.
  */
 export function gateSatisfied(gate: NavGate | undefined, ctx: NavVisibilityContext): boolean {
-  if (!gate || ctx.isLocalMode) return true;
+  if (!gate) return true;
   if (gate === "staff") return !!ctx.isStaff;
   return gate === "orgAdmin" ? ctx.isOrgAdmin : ctx.isWorkspaceAdmin;
 }
@@ -561,19 +475,17 @@ export function gateSatisfied(gate: NavGate | undefined, ctx: NavVisibilityConte
  * "Organization" and "Workspace" load-bearing strings.
  */
 export function visibleNavGroups(ctx: NavVisibilityContext): VisibleNavGroup[] {
-  return (ctx.isLocalMode ? LOCAL_NAV : CLOUD_NAV)
-    .map((g) => ({
-      ...g,
-      subtitle: g.label === "Organization" ? ctx.orgName : undefined,
-      items: g.items.filter(
-        (i) =>
-          gateSatisfied(i.requires, ctx) &&
-          (!i.requiresFactory || ctx.isLocalMode || ctx.canUseFactory !== false) &&
-          (!i.needsOrg || ctx.hasOrg) &&
-          (!i.needsWorkspace || ctx.hasWorkspace)
-      )
-    }))
-    .filter((g) => g.items.length > 0);
+  return CLOUD_NAV.map((g) => ({
+    ...g,
+    subtitle: g.label === "Organization" ? ctx.orgName : undefined,
+    items: g.items.filter(
+      (i) =>
+        gateSatisfied(i.requires, ctx) &&
+        (!i.requiresFactory || ctx.canUseFactory !== false) &&
+        (!i.needsOrg || ctx.hasOrg) &&
+        (!i.needsWorkspace || ctx.hasWorkspace)
+    )
+  })).filter((g) => g.items.length > 0);
 }
 
 /** One nav item, flattened out of its group, for the filter and the active-section lookup. */
@@ -617,7 +529,7 @@ export function filterNavGroups(groups: VisibleNavGroup[], query: string): Visib
  * and a section is not nameless just because its gate has not resolved.
  */
 export function navItemFor(section: string): NavItem | undefined {
-  for (const group of [...CLOUD_NAV, ...LOCAL_NAV]) {
+  for (const group of CLOUD_NAV) {
     const found = group.items.find((i) => i.value === section);
     if (found) return found;
   }

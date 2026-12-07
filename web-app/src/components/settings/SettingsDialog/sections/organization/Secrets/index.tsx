@@ -10,7 +10,6 @@ import type { SecretsScope } from "@/components/settings/secrets/UnifiedSecretsT
 import { useSettingsRoute } from "@/components/settings/useSettingsRoute";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
-import { useAuth } from "@/contexts/AuthContext";
 import useSecrets from "@/hooks/api/secrets/useSecrets";
 import { useSharedSecrets } from "@/hooks/api/secrets/useSharedSecrets";
 import NoAccessNotice from "../../../components/NoAccessNotice";
@@ -47,7 +46,6 @@ const TAB_OF: Record<SecretsScope, SecretsTab> = { workspace: "shared", app: "ap
 
 const SecretsBody: React.FC = () => {
   const { tab: requested, setTab: setRequested, open: openSettings } = useSettingsRoute();
-  const { isLocalMode } = useAuth();
   const tab: SecretsScope = SCOPE_OF[requested as SecretsTab] ?? "workspace";
   const setTab = (scope: SecretsScope) => setRequested(TAB_OF[scope]);
   const [createFor, setCreateFor] = useState<CreateFor | null>(null);
@@ -76,23 +74,20 @@ const SecretsBody: React.FC = () => {
       </SectionActions>
 
       {/* The nav's description says what a secret is; this says what it is NOT, which is
-          the mix-up that actually costs people time. Local mode has no sign-in, so no API
-          tokens section to point at. */}
-      {!isLocalMode && (
-        <p className='text-muted-foreground text-md'>
-          For a token that lets something call Oxygen itself, see{" "}
-          <button
-            type='button'
-            className='inline-flex items-center gap-0.5 font-medium text-foreground underline-offset-2 hover:underline'
-            onClick={() => openSettings("organization.api_tokens")}
-            data-testid='secrets-api-tokens-link'
-          >
-            API tokens
-            <ArrowRightIcon className='size-3' aria-hidden='true' />
-          </button>
-          .
-        </p>
-      )}
+          the mix-up that actually costs people time. */}
+      <p className='text-muted-foreground text-md'>
+        For a token that lets something call Oxygen itself, see{" "}
+        <button
+          type='button'
+          className='inline-flex items-center gap-0.5 font-medium text-foreground underline-offset-2 hover:underline'
+          onClick={() => openSettings("organization.api_tokens")}
+          data-testid='secrets-api-tokens-link'
+        >
+          API tokens
+          <ArrowRightIcon className='size-3' aria-hidden='true' />
+        </button>
+        .
+      </p>
 
       <AppsMissingSecrets
         sharing={sharing}

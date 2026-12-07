@@ -27,7 +27,7 @@ vi.hoisted(() => {
 
 vi.mock("./contexts/AuthContext", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useAuth: () => ({ authConfig: {}, isLocalMode: false })
+  useAuth: () => ({ authConfig: {} })
 }));
 vi.mock("./hooks/api/workspaces/useWorkspaces", async (importOriginal) => ({
   ...(await importOriginal<object>()),

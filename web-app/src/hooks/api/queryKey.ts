@@ -295,9 +295,7 @@ const workspaceKeys = {
     [...workspaceKeys.all, "previewSources", workspaceId] as const,
 
   recentCommits: (workspaceId: string, branchName: string) =>
-    [...workspaceKeys.all, "recentCommits", workspaceId, branchName] as const,
-
-  localSetup: (workspaceId: string) => [...workspaceKeys.all, "localSetup", workspaceId] as const
+    [...workspaceKeys.all, "recentCommits", workspaceId, branchName] as const
 };
 
 const artifactKeys = {

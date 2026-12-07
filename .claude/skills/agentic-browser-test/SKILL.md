@@ -108,11 +108,10 @@ settings:
   trace: on-failure                        # on-failure | always | never
   cache_actions: true                      # disables the whole cache when false
   max_steps: 30                            # upper bound on LLM tool-pick iterations PER step
-  backend_mode: cloud                      # cloud (default, enterprise) | local (legacy --local)
+  backend_mode: cloud                      # cloud (the only mode)
 ```
 
 - `backend_mode: cloud` (**default**, enterprise mode — the production path) → `oxy start --enterprise` from the repo root, then `oxy dev seed --workspace-path demo_project --llm-keys` (the `local` org's Demo workspace, `70787bb2-e11b-5488-b2c3-02e60d5fc7d3`, with `flow@oxy.local` bound as Owner). The runner signs in through dev-login as `flow@oxy.local` (`runner/session.ts`), drives `http://localhost:3000`, and prefixes workspace paths with `/local/workspaces/<demo id>`. A caller-exported `OXY_SESSION_TOKEN` / `OXY_PATH_PREFIX` wins (the admin flows pass a staff session, `scripts/verify-all.sh` phase 4). If a backend is already healthy at the resolved URL, the runner uses it as-is: no respawn and no seed.
-- `backend_mode: local` → the legacy, unmaintained `oxy start --local --enterprise` from `demo_project/` (no auth). No committed flow uses it; opt in only for a flow that tests legacy local mode itself.
 - **All flows in a single invocation must agree on `backend_mode`.** The runner errors loudly on mixed-mode loads.
 
 ### Step `cache_scope`
@@ -359,7 +358,7 @@ settings:
   trace: on-failure
   cache_actions: true
   max_steps: <pick an upper bound; default 30 is usually fine>
-  # backend_mode: omit it — the default is enterprise ('cloud'); 'local' is legacy --local only
+  # backend_mode: omit it — the default is enterprise ('cloud')
 
 setup:
   - <documented setup command>       # see the 3-item table above

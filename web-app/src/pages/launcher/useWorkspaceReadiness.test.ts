@@ -29,7 +29,6 @@ type User = { is_owner: boolean; is_app_admin: boolean };
 const STAFF: User = { is_owner: false, is_app_admin: true };
 const MEMBER: User = { is_owner: false, is_app_admin: false };
 
-let isLocalMode = false;
 let user: User = STAFF;
 let githubSetup: {
   missing_llm_key_vars: { var_name: string; vendor: string; sample_model_name?: string }[];
@@ -39,7 +38,6 @@ let githubSetup: {
 let agents: { path: string; public: boolean; model?: string }[];
 let databases: { name: string }[];
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLocalMode }) }));
 vi.mock("@/hooks/api/users/useCurrentUser", () => ({
   default: () => ({ data: user, isPending: false })
 }));
@@ -120,7 +118,6 @@ beforeEach(() => {
   localStorage.clear();
   probeEnabledCalls.length = 0;
   probeCacheWarm = false;
-  isLocalMode = false;
   user = STAFF;
   setUpWorkspace();
 });
@@ -185,13 +182,6 @@ describe("useWorkspaceReadiness — the staff setup probe", () => {
     markOnboardingDismissedForStorageKey(WS_ID);
     renderHook(() => useWorkspaceReadiness());
     expect(hasPendingOnboardingForStorageKey(WS_ID)).toBe(true);
-  });
-
-  it("is called in legacy local mode, which has no fleet to protect and no accounts", () => {
-    isLocalMode = true;
-    user = MEMBER;
-    renderHook(() => useWorkspaceReadiness());
-    expect(probeWasEnabled()).toBe(true);
   });
 
   it("is not called for a viewer without staff standing, even mid-wizard", () => {
@@ -294,14 +284,6 @@ describe("useWorkspaceReadiness — Home, never the wizard", () => {
     expect(result.current.gaps).toContainEqual(
       expect.objectContaining({ label: "LLM API key not set", cta: "Finish setup" })
     );
-  });
-
-  it("does not start setup from the credential probe in legacy local mode either", () => {
-    isLocalMode = true;
-    reportMissingLlmKey();
-    const { result } = renderHook(() => useWorkspaceReadiness());
-    if (result.current.status !== "ready") throw new Error("expected ready");
-    expect(result.current.gaps.map((g) => g.label)).toContain("LLM API key not set");
   });
 });
 

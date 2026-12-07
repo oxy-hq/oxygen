@@ -16,8 +16,7 @@ browser and the per-iteration LLM reasoning.
 **The runner auto-spawns the right oxy backend** based on each flow's
 `settings.backend_mode` (`cloud`, the default, → enterprise mode: `oxy start
 --enterprise`, `oxy dev seed` of `demo_project/`, and a dev-login session as
-`flow@oxy.local`, all on port 3000; `local` → the legacy `oxy start --local
---enterprise`). No port-probing or pre-start dance needed.
+`flow@oxy.local`, all on port 3000). No port-probing or pre-start dance needed.
 
 `$ARGUMENTS` is one or more **positional flow-name substring filters**
 (OR-combined). A flow matches if its filename contains ANY of the listed

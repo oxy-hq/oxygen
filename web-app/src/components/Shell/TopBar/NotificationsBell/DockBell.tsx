@@ -4,7 +4,6 @@ import { NoticeList } from "@/components/Notifications/NoticeList";
 import { NOTIFICATIONS_DOCK_QUERY } from "@/components/Shell/NotificationsDock";
 import { focusRing, iconControl } from "@/components/ui/reference/tokens";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/shadcn/sheet";
-import { useAuth } from "@/contexts/AuthContext";
 import { useUnreadNotificationCount } from "@/hooks/api/notifications";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/libs/shadcn/utils";
@@ -79,9 +78,6 @@ function Bell4() {
   );
 }
 
-/** Not in legacy local mode, which has no signed-in person to notify. */
 export function DockBell() {
-  const { isLocalMode } = useAuth();
-  if (isLocalMode) return null;
   return <Bell4 />;
 }

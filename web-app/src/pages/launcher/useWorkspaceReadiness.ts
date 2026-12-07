@@ -2,7 +2,6 @@ import { DatabaseIcon, GitForkIcon, KeyIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useOpenSettings } from "@/components/settings/useSettingsRoute";
-import { useAuth } from "@/contexts/AuthContext";
 import { useChosenWorkspaceId } from "@/contexts/ChosenWorkspaceContext";
 import useAgents from "@/hooks/api/agents/useAgents";
 import useDatabases from "@/hooks/api/databases/useDatabases";
@@ -44,7 +43,6 @@ export type WorkspaceReadiness =
  * on the common path.
  */
 export default function useWorkspaceReadiness(): WorkspaceReadiness {
-  const { isLocalMode } = useAuth();
   const { data: user, isPending: userPending } = useCurrentUser();
   const { project } = useCurrentProjectBranch();
   const orgSlug = useCurrentOrg((s) => s.org?.slug) ?? "";
@@ -58,8 +56,7 @@ export default function useWorkspaceReadiness(): WorkspaceReadiness {
 
   // The Zustand store lags one render behind workspace switches; gate every
   // query so we don't decide a redirect using the previous workspace's data.
-  // Local mode is handed none (it has one workspace), so skip the check there.
-  const wsMatch = !!project?.id && (isLocalMode || project.id === urlWsId);
+  const wsMatch = !!project?.id && project.id === urlWsId;
 
   // Falling back to `project.id` keeps fabricated/partial Workspace objects
   // (legacy callers; tests) working until they fill in storage_key.
@@ -68,9 +65,8 @@ export default function useWorkspaceReadiness(): WorkspaceReadiness {
   const onboardingDismissed = isOnboardingDismissedForStorageKey(projectStorageKey);
 
   // "Finish setup" opens the setup wizard, which is staff work: platform
-  // standing is the server's display flag for that. Legacy local mode has no
-  // accounts at all — whoever runs it is the operator.
-  const canFinishSetup = isLocalMode || !!(user?.is_owner || user?.is_app_admin);
+  // standing is the server's display flag for that.
+  const canFinishSetup = !!(user?.is_owner || user?.is_app_admin);
 
   // `onboarding/github-setup` once read config.yml off the working copy and was
   // pinned to the Factory pod, so every rollout put the app-wide "Oxygen
@@ -79,18 +75,16 @@ export default function useWorkspaceReadiness(): WorkspaceReadiness {
   // probe still feeds nothing but staff setup rows.
   //
   // So Home only probes when THIS browser is tracking a setup for THIS
-  // workspace (mid-wizard, or deferred via "Skip for now"), plus legacy local
-  // mode where there's no fleet and the probe is the only entry into setup —
-  // and only for a viewer who can act on the answer: the probe feeds nothing
-  // but the "Finish setup" rows (and retiring a stale dismissal). Everyone
-  // else gets Home from the FleetOk `/agents` + `/databases` reads.
+  // workspace (mid-wizard, or deferred via "Skip for now"), and only for a
+  // viewer who can act on the answer: the probe feeds nothing but the "Finish
+  // setup" rows (and retiring a stale dismissal). Everyone else gets Home from
+  // the FleetOk `/agents` + `/databases` reads.
   const needsSetupProbe =
-    wsMatch && canFinishSetup && (hasPendingWizardState || onboardingDismissed || isLocalMode);
+    wsMatch && canFinishSetup && (hasPendingWizardState || onboardingDismissed);
 
-  // In cloud mode `github_setup` checks only DB secrets, so a key set via an
-  // env var on the server is still reported missing — intentional, to prompt
-  // operators to configure it through the UI. In local mode the endpoint also
-  // checks env vars, so keys in .env are treated as present.
+  // `github_setup` checks only DB secrets, so a key set via an env var on the
+  // server is still reported missing — intentional, to prompt operators to
+  // configure it through the UI.
   const {
     data: githubSetup,
     isPending: setupPending,

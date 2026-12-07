@@ -11,7 +11,6 @@ import type { ServiceAccount } from "@/types/orgApiAccess";
 import type { Organization, OrgRole } from "@/types/organization";
 import type { Secret } from "@/types/secret";
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLocalMode: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/services/api/orgApiAccess", () => ({
   ServiceAccountService: {

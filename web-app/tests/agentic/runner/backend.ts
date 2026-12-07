@@ -47,8 +47,6 @@ export interface BackendOptions {
    * Which oxy backend mode to bring up. `cloud` (the default) spawns
    * `oxy start --enterprise` from the repo root and seeds `demo_project/` as
    * the Demo workspace; the runner then signs in on the public port (3000).
-   * `local` spawns the legacy `oxy start --local --enterprise` from
-   * `demo_project/` (auth-disabled, single workspace).
    */
   mode: BackendMode;
 }
@@ -77,8 +75,7 @@ export function resolveHealthUrl(mode: BackendMode): string {
  * one.
  *
  * A flow says `goto:/automations` because that is what the surface is called.
- * In the single-workspace `--local` backend that path resolves directly; in a
- * cloud deployment the same surface lives under
+ * In a cloud deployment the surface lives under
  * `/<org>/workspaces/<workspace-id>/automations`, and the bare path silently
  * lands on the org home instead. The flow is not wrong — the deployment shape
  * is a property of where the run points, so the prefix belongs here next to
@@ -198,13 +195,11 @@ export async function ensureBackend(opts: BackendOptions): Promise<BackendHandle
 }
 
 function spawnArgs(mode: BackendMode): string[] {
-  if (mode === "cloud") {
-    // Enterprise mode, the production path. No `--clean`: the Postgres volume
-    // is the one `just up` uses, and the seed below is idempotent, so wiping a
-    // developer's data buys nothing.
-    return ["start", "--enterprise"];
-  }
-  return ["start", "--local", "--enterprise"];
+  void mode;
+  // Enterprise mode, the production path. No `--clean`: the Postgres volume
+  // is the one `just up` uses, and the seed below is idempotent, so wiping a
+  // developer's data buys nothing.
+  return ["start", "--enterprise"];
 }
 
 const emailList = (raw: string | undefined): string[] =>

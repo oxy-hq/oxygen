@@ -57,7 +57,7 @@ function isLoopbackUrl(url: string): boolean {
  * a pre-started backend needs the session just as much.
  */
 export async function ensureSession(mode: BackendMode): Promise<void> {
-  if (mode !== "cloud") return;
+  void mode;
 
   if (!process.env.OXY_PATH_PREFIX) process.env.OXY_PATH_PREFIX = demoPathPrefix();
 

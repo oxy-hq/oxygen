@@ -58,9 +58,9 @@
         "max_steps": { "type": "integer", "default": 30, "minimum": 1 },
         "backend_mode": {
           "type": "string",
-          "enum": ["local", "cloud"],
+          "enum": ["cloud"],
           "default": "cloud",
-          "description": "Which oxy backend mode the flow exercises. 'cloud' (default) = enterprise mode, the production path: oxy start --enterprise + oxy seed of demo_project/ as the Demo workspace; the runner signs in on :3000 as flow@oxy.local and prefixes workspace paths with /local/workspaces/<demo id>. 'local' = the legacy, unmaintained --local single-workspace no-auth mode; opt in only for a flow that tests legacy local mode itself. Flows in a single invocation must agree."
+          "description": "Which oxy backend mode the flow exercises. 'cloud' (default) = enterprise mode, the production path: oxy start --enterprise + oxy seed of demo_project/ as the Demo workspace; the runner signs in on :3000 as flow@oxy.local and prefixes workspace paths with /local/workspaces/<demo id>. Flows in a single invocation must agree."
         }
       },
       "additionalProperties": false

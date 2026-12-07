@@ -137,7 +137,7 @@ export const AccountTrigger = forwardRef<
  *  a row with the person's name (`AccountTrigger`). */
 export function RailUserMenu({ open = false }: { open?: boolean } = {}) {
   const navigate = useNavigate();
-  const { isLocalMode, logout } = useAuth();
+  const { logout } = useAuth();
   const { data: profile } = useCurrentUser();
   const isAdmin = !!(profile?.is_owner || profile?.is_app_admin);
   const openSettings = useOpenSettings();
@@ -148,7 +148,7 @@ export function RailUserMenu({ open = false }: { open?: boolean } = {}) {
         <AccountTrigger open={open} profile={profile ?? undefined} />
       </DropdownMenuTrigger>
       <DropdownMenuContent side='right' align='end' className='min-w-48'>
-        {!isLocalMode && <OrgSwitcherGroup />}
+        <OrgSwitcherGroup />
         <DropdownMenuItem
           className='cursor-pointer'
           // No argument: the store remembers where you were, and its default is a
@@ -168,18 +168,14 @@ export function RailUserMenu({ open = false }: { open?: boolean } = {}) {
             Admin
           </DropdownMenuItem>
         )}
-        {!isLocalMode && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className='cursor-pointer text-destructive focus:text-destructive'
-              onClick={logout}
-            >
-              <SignOutIcon className='h-4 w-4' />
-              Log out
-            </DropdownMenuItem>
-          </>
-        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className='cursor-pointer text-destructive focus:text-destructive'
+          onClick={logout}
+        >
+          <SignOutIcon className='h-4 w-4' />
+          Log out
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

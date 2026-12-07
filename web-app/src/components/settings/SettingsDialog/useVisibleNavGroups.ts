@@ -1,5 +1,4 @@
 import type { SettingsSection } from "@/components/settings/settingsRoute";
-import { useAuth } from "@/contexts/AuthContext";
 import useCanUsePreviews from "@/hooks/useCanUsePreviews";
 import { useRole } from "@/hooks/useRole";
 import { canUseFactory } from "@/libs/utils/factoryAccess";
@@ -13,7 +12,6 @@ import { type VisibleNavGroup, visibleNavGroups } from "./nav";
  * whether the viewer could follow that link, so the two never disagree.
  */
 export function useVisibleNavGroups(): VisibleNavGroup[] {
-  const { isLocalMode } = useAuth();
   const { org } = useCurrentOrg();
   const role = useCurrentOrg((s) => s.role);
   const { workspace } = useCurrentWorkspace();
@@ -21,7 +19,6 @@ export function useVisibleNavGroups(): VisibleNavGroup[] {
   const isStaff = !!useCanUsePreviews();
 
   return visibleNavGroups({
-    isLocalMode,
     isOrgAdmin: is.orgAdmin,
     isWorkspaceAdmin: is.workspaceAdmin,
     isStaff,

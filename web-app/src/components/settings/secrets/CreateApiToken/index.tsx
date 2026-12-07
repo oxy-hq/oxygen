@@ -26,7 +26,6 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/shadcn/select";
-import { useAuth } from "@/contexts/AuthContext";
 import { useServiceAccounts, useTokenPolicy } from "@/hooks/api/orgApiAccess";
 import { useRole } from "@/hooks/useRole";
 import useCurrentOrg from "@/stores/useCurrentOrg";
@@ -148,13 +147,11 @@ function CreateApiTokenControl({
   secretName: string;
   app?: SecretAppRef;
 }) {
-  const { isLocalMode } = useAuth();
   const { is } = useRole();
   const orgId = useCurrentOrg((s) => s.org?.id);
   const [open, setOpen] = useState(false);
 
-  // Local mode has no sign-in and no service accounts to mint on.
-  if (isLocalMode || !orgId) return null;
+  if (!orgId) return null;
   // Service-account routes take an org owner or admin in a browser session.
   if (!is.orgAdmin) {
     return (

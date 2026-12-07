@@ -4,7 +4,6 @@ import {
   filterNavGroups,
   flattenNavGroups,
   gateSatisfied,
-  LOCAL_NAV,
   type NavVisibilityContext,
   RENAMED_SECTIONS,
   visibleNavGroups
@@ -17,7 +16,6 @@ import {
  */
 
 const CLOUD_BASE: NavVisibilityContext = {
-  isLocalMode: false,
   isOrgAdmin: false,
   isWorkspaceAdmin: false,
   hasOrg: true,
@@ -125,12 +123,6 @@ describe("visibleNavGroups", () => {
       ).not.toContain("organization.secrets");
     });
 
-    it("has no API tokens and nothing to notify in local mode, which has no sign-in", () => {
-      const local = sectionsFor({ isLocalMode: true, hasOrg: false });
-      expect(local).not.toContain("organization.api_tokens");
-      expect(local).not.toContain("account.notifications");
-    });
-
     it("never renders an empty group heading", () => {
       // Every group still has at least one member-visible item today; the
       // guarantee is that a group with zero visible items is dropped entirely.
@@ -216,35 +208,11 @@ describe("visibleNavGroups", () => {
     });
   });
 
-  describe("local mode", () => {
-    // NB: LOCAL_NAV carries no `requires` today, so this passes because there
-    // is nothing to gate — not because of the isLocalMode exemption. The
-    // exemption itself is asserted directly below.
-    it("shows every section despite carrying no role", () => {
-      const sections = sectionsFor({ isLocalMode: true, hasOrg: false });
-      expect(sections).toContain("organization.secrets");
-      expect(sections).toContain("workspace.apps");
-      expect(sections).toContain("workspace.databases");
-      expect(sections).toContain("preferences.appearance");
-    });
-
-    it("exempts a gated item from both axes", () => {
-      // Local has no org and therefore no org role, so the first `orgAdmin`
-      // gate added to LOCAL_NAV would otherwise hide that item from the one
-      // seeded user the server treats as Owner of everything.
-      const local = { ...CLOUD_BASE, isLocalMode: true, hasOrg: false };
-      expect(gateSatisfied("orgAdmin", local)).toBe(true);
-      expect(gateSatisfied("workspaceAdmin", local)).toBe(true);
-    });
-
-    it("still enforces both axes outside local mode", () => {
+  describe("gates", () => {
+    it("enforces both axes", () => {
       expect(gateSatisfied("orgAdmin", CLOUD_BASE)).toBe(false);
       expect(gateSatisfied("workspaceAdmin", CLOUD_BASE)).toBe(false);
       expect(gateSatisfied(undefined, CLOUD_BASE)).toBe(true);
-    });
-
-    it("omits the organization group entirely", () => {
-      expect(groupsFor({ isLocalMode: true, hasOrg: false })).toEqual(["You", "Data", "Developer"]);
     });
   });
 
@@ -306,7 +274,7 @@ describe("the taxonomy itself", () => {
     // not tell a reader which of two groups held a thing. Twelve items sat under
     // "Organization" and ten under "Workspace", split by which table the server keys the
     // route by — and Secrets and Oxy access were each filed on the wrong side of it.
-    const groups = [...CLOUD_NAV, ...LOCAL_NAV].map((g) => g.label);
+    const groups = CLOUD_NAV.map((g) => g.label);
     expect(groups).not.toContain("Workspace");
   });
 
@@ -320,7 +288,7 @@ describe("the taxonomy itself", () => {
   it("gives every item a description, because the shell renders one for every section", () => {
     // The shell draws the header from these. A missing one is a section that opens with a
     // bare title — which is how General and Integration shipped with no heading.
-    for (const group of [...CLOUD_NAV, ...LOCAL_NAV]) {
+    for (const group of CLOUD_NAV) {
       for (const item of group.items) {
         expect(item.description, `${group.label} → ${item.label}`).toBeTruthy();
       }
@@ -328,7 +296,7 @@ describe("the taxonomy itself", () => {
   });
 
   it("keeps descriptions to one short sentence", () => {
-    for (const group of [...CLOUD_NAV, ...LOCAL_NAV]) {
+    for (const group of CLOUD_NAV) {
       for (const item of group.items) {
         const words = (item.description ?? "").split(/\s+/).length;
         expect(words, `${item.label}: ${words} words`).toBeLessThanOrEqual(20);
@@ -422,16 +390,10 @@ describe("sections that write the workspace's config are Nexus's", () => {
       for (const shown of NEXUS_SECTIONS) expect(sections).toContain(shown);
     }
   });
-
-  it("are not hidden in local mode, where there is no Nexus to gate", () => {
-    const sections = sectionsFor({ isLocalMode: true, canUseFactory: false });
-    expect(sections).toContain("workspace.databases");
-  });
 });
 
 describe("sections that moved", () => {
-  const everySection = (): string[] =>
-    [...CLOUD_NAV, ...LOCAL_NAV].flatMap((g) => g.items.map((i) => i.value));
+  const everySection = (): string[] => CLOUD_NAV.flatMap((g) => g.items.map((i) => i.value));
 
   it("sends every old id to a section the nav still has", () => {
     // An old id is a link someone holds: it must land on a real section, never on nothing.

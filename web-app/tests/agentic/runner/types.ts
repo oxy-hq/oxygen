@@ -27,14 +27,13 @@ export type FlowTarget =
  *   (runner/backend.ts). The runner drives the authenticated public port
  *   (3000) signed in as `flow@oxy.local` and prefixes workspace paths with
  *   `/local/workspaces/<demo id>` (runner/session.ts).
- * - `local`: the legacy `--local` single-workspace, no-auth mode
- *   (`oxy start --local --enterprise` from `demo_project/`). Unmaintained;
- *   opt in only for a flow that tests legacy local mode itself.
+ *
+ * The legacy `local` mode (`--local`) was removed with the flag.
  *
  * A single `pnpm test:agentic` invocation must load flows that all agree
  * on backend mode — the runner refuses to mix in one boot.
  */
-export type BackendMode = "local" | "cloud";
+export type BackendMode = "cloud";
 
 export interface FlowSettings {
   runs: number;

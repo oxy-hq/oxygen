@@ -47,7 +47,7 @@ vi.mock("@/hooks/api/users/useCurrentUser", () => ({
 }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ logout: vi.fn() }),
-  useOptionalAuth: () => ({ isLocalMode: false, authConfig: {} })
+  useOptionalAuth: () => ({ authConfig: {} })
 }));
 vi.mock("@/components/OxyLogo", () => ({ default: () => null }));
 // Settings is a route now; the dispatcher only forwards its parameter, so the real

@@ -87,7 +87,6 @@ Every flow runs in **enterprise mode**, the production path, unless it opts out.
 | `backend_mode` | what the runner does | runner targets |
 |---|---|---|
 | `cloud` (default) | `oxy start --enterprise` (repo root), then `oxy dev seed --workspace-path demo_project --llm-keys`, then a dev-login session as `flow@oxy.local` | `http://localhost:3000`, workspace paths prefixed with `/local/workspaces/70787bb2-e11b-5488-b2c3-02e60d5fc7d3` |
-| `local` (legacy) | `oxy start --local --enterprise` (`demo_project/`) | `http://localhost:3000` (auth-disabled in `--local`) |
 
 In enterprise mode (`runner/backend.ts`, `runner/session.ts`):
 
@@ -98,7 +97,7 @@ In enterprise mode (`runner/backend.ts`, `runner/session.ts`):
   - **Detached HEAD** (a CI `pull_request` checkout, a fresh `git worktree add --detach`). The product no longer breaks on it: the server names the state `HEAD@<sha>`, the IDE sends that back as `?branch=`, and it resolves to the working copy as it is, so reads and saves work and the branch control reads "Detached at `<sha>`" (it used to answer 400 to every branch-aware request, with nothing on screen saying so). But there is no branch, so anything a flow does that needs one — commit, push, pull — is refused with a 409 that says why, and the flows assume a branch. So the guard stays: a run the runner signs in itself refuses to start on it (`[session] workspace … is on a detached HEAD`); CI runs `git switch -C agentic-ci` before booting. A run handed its own `OXY_SESSION_TOKEN` (the `verify-all.sh` phases) is not checked.
   - **The default branch** (`main`). It is protected, so a save forks a feature branch into a worktree of the whole repository, and reads on the default branch serve the revision the seed compiled — not what a flow just wrote — with no Compile button on a single process to ship it.
 
-`local` is the unmaintained `--local` mode: no auth, one fixed workspace, nothing it shows says anything about the product. No committed flow uses it; opt in only for a flow that tests legacy local mode itself.
+The legacy `local` mode (`--local`) was removed; `backend_mode` accepts only `cloud`.
 
 If a backend is already healthy at the resolved URL, the runner uses it as-is: no respawn **and no seed**. A stack from `just up` has `examples/` as its Demo workspace and does not list `flow@oxy.local` for dev-login, so either stop it and let the runner spawn its own, or seed and sign in yourself:
 
@@ -308,8 +307,7 @@ The runner injects **one** session per invocation. `flow@oxy.local` (the default
 
 `backend_mode` only controls what the runner **auto-spawns** and whether it signs
 in — `cloud` (default) runs `oxy start --enterprise` + the demo_project seed and
-mints a `flow@oxy.local` session unless one is exported; `local` runs `oxy start
---local --enterprise` (`runner/backend.ts`, `spawnArgs`; `runner/session.ts`). It is not a fixture selector and does not
+mints a `flow@oxy.local` session unless one is exported (`runner/backend.ts`, `spawnArgs`; `runner/session.ts`). It is not a fixture selector and does not
 declare which deployment topology a flow supports. Pass `--no-auto-backend` to skip
 spawning entirely (`runner/cli.ts:170-172`) and set `OXY_BASE_URL` / `OXY_HEALTH_URL`
 / `OXY_SESSION_TOKEN` / `OXY_SESSION_USER` yourself to point the runner at an
@@ -499,13 +497,13 @@ If you intentionally want to nuke the cache (e.g. to remeasure cold cost), bump 
 
 ## Troubleshooting
 
-- **`backend did not become healthy`** — `oxy start --enterprise` (or the legacy `oxy start --local --enterprise`) failed. Tail `web-app/tests/agentic/.logs/backend.log`. Most often Docker isn't running, or the system `oxy` binary on PATH is older than the workspace build (set `$OXY_BIN` to the freshly built one).
+- **`backend did not become healthy`** — `oxy start --enterprise` failed. Tail `web-app/tests/agentic/.logs/backend.log`. Most often Docker isn't running, or the system `oxy` binary on PATH is older than the workspace build (set `$OXY_BIN` to the freshly built one).
 - **`oxy dev seed failed`** — tail `web-app/tests/agentic/.logs/seed.log`. A compile error in the bucket's seeded workspace fails the seed (every seeded workspace points at it), so a broken `.airway.yml` or `.monitor.yml` under `examples/` takes down all four core buckets at once, before any flow runs.
 - **`[session] dev-login as flow@oxy.local failed: 404 / 403`** — the backend you are reusing does not list the identity in `OXY_DEV_LOGIN_EMAILS`. Stop it and let the runner spawn its own, or see "Run" above for signing in as someone it does list.
 - **Every page lands on `/onboarding`** — dev-login minted an account that belongs to no org: the backend was never seeded with `OXY_GLOBAL_ADMINS=flow@oxy.local`.
 - **`[session] workspace … is on a detached HEAD`** — the checkout holding `demo_project/` has no branch. The IDE itself works there now (it no longer answers 400), but the flows are authored for a named branch and every git action a flow takes would be refused. `git switch -c <name>` and rerun. See "Git state" under Run.
 - **`stopped at the $2.00 budget`** — the case hit its spend limit, almost always because an earlier step left the page somewhere the later ones cannot work from. Read `step_debug` for the first step whose `tool_calls` end in errors, and gate it with a `wait_for:`. Raise `AGENTIC_CASE_BUDGET_USD` only for a case that is legitimately that expensive.
-- **`cannot run flows with mixed backend_mode`** — you loaded a glob that matched a flow opted into the legacy `local` mode alongside enterprise ones. Filter to one mode per invocation.
+- **`settings.backend_mode must be 'cloud'`** — a flow still sets the removed legacy `local` mode; delete the setting.
 - **Stale local cache** — delete `tests/agentic/.cache/bespoke-actions.json` to force a full re-derive on the next run, or pass `cache_actions: false` in the flow's settings.
 - **Snapshot too large** — the LLM can call `browser_get_page_text` as a fallback, or `browser_snapshot` with `region: "main"` to scope. If it consistently struggles, narrow the `act:` prompt or split the step.
 - **Judge cost too high** — flip `expect: judge:` to `expect: assert:` where possible; judge is for soft claims only. Cheaper still: use a deterministic `selector ... has attribute ...` assert.

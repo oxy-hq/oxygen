@@ -1,10 +1,9 @@
 /**
- * The well-known nil-UUID workspace ID used in local mode. Mirrors
- * `LOCAL_WORKSPACE_ID` in `crates/shared/src/serve_mode.rs`.
- *
- * In local mode the backend mounts a single implicit workspace under this ID,
- * so the frontend can address per-workspace routes (`/api/{workspace_id}/…`)
- * without ever presenting a workspace picker.
+ * The well-known nil-UUID workspace ID. Mirrors
+ * `CLI_WORKSPACE_ID` in `crates/shared/src/cli_workspace.rs`, the CLI's
+ * single-tenant id (added by the backend PR this one is stacked on, which also
+ * removed the `--local` serve mode that mounted a workspace under it). The
+ * remaining uses here are fallbacks for a missing workspace id.
  */
 export const LOCAL_WORKSPACE_ID = "00000000-0000-0000-0000-000000000000";
 
