@@ -73,7 +73,7 @@ fn decision_runs_are_registered_with_a_decision_host_only() {
         registry(&[seam(KIND)]).get(KIND).is_none(),
         "no host: the kind must stay unknown so another node claims it"
     );
-    let with_host = registry_with(tasks(&[seam(KIND)]).with_decision_host(Some(Arc::new(NoHost))));
+    let with_host = registry_with(tasks(&[seam(KIND)]).with_decision_host(Arc::new(NoHost)));
     assert!(with_host.get(KIND).is_some());
 }
 

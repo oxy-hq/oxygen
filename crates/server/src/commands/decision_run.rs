@@ -38,8 +38,7 @@ pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Re
             router: agentic_runtime::router::noop_router(),
         },
     );
-    let host = crate::custom_apps_seams::decision_host(&drivers)
-        .ok_or_else(|| fail("host", "this build has no decision host".into()))?;
+    let host = crate::custom_apps_seams::decision_host(&drivers);
     oxy_api_decision::run_isolated_child(db, host, crate::runtime_host::decision_ports())
         .await
         .map_err(|e| fail("run", e))

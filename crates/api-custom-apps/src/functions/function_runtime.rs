@@ -14,11 +14,9 @@ pub fn decision_host(
     usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     app_events: Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     env_homes: Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
-) -> Option<Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>> {
-    Some(Arc::new(
-        crate::custom_apps_functions::decision::DecisionHost::new(
-            executor, usage_sink, app_events, env_homes,
-        ),
+) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
+    Arc::new(crate::custom_apps_functions::decision::DecisionHost::new(
+        executor, usage_sink, app_events, env_homes,
     ))
 }
 

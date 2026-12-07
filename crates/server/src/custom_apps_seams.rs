@@ -531,7 +531,7 @@ pub(crate) fn query_executor(drivers: &AgenticDrivers) -> Arc<dyn FunctionQueryE
 /// through the shared data-plane query executor, as a function does.
 pub(crate) fn decision_host(
     drivers: &AgenticDrivers,
-) -> Option<Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>> {
+) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
     oxy_api_custom_apps::function_runtime::decision_host(
         query_executor(drivers),
         custom_apps_usage_sink(),

@@ -128,9 +128,10 @@ impl CustomTasks {
         self.with_decision_host(host)
     }
 
-    /// The same, with `host` as the decision host (`None`: no decision executor).
-    pub fn with_decision_host(mut self, host: Option<Arc<dyn DecisionModuleHost>>) -> Self {
-        self.decision_host = host;
+    /// The same, with `host` as the decision host. A `CustomTasks` that never
+    /// calls this has none, and registers no decision executor.
+    pub fn with_decision_host(mut self, host: Arc<dyn DecisionModuleHost>) -> Self {
+        self.decision_host = Some(host);
         self
     }
 }
