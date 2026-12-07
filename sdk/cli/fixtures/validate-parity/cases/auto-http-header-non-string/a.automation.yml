@@ -1,0 +1,7 @@
+tasks:
+  - name: h
+    type: http_request
+    url: https://example.com
+    headers:
+      X-Retries: 3
+      X-Name: "{{ variables.n }}"

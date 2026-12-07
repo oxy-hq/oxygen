@@ -1,0 +1,7 @@
+tasks:
+  - name: q
+    type: semantic_query
+    topic: sales
+    measures: [sales.total]
+    orders:
+      - field: sales.total

@@ -1,0 +1,9 @@
+tasks:
+  - name: q
+    type: semantic_query
+    topic: sales
+    measures: [sales.total]
+    filters:
+      - field: sales.region
+        op: contains
+        value: e

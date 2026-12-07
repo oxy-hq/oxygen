@@ -27,6 +27,9 @@
  *
  * NOTHING RE-RECORDS. `oxy validate` is deleted. A change to these fixtures
  * or to the recorded verdicts is a change to the oracle: say why in the PR.
+ * The one exception is a case for an input the Rust loader accepts and the generated
+ * schema cannot say (`serde-leniency.ts`): its verdict is the loader's, and the note in
+ * `recorded` names the test that pins it.
  */
 
 import { spawnSync } from "node:child_process";

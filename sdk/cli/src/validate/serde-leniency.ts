@@ -40,6 +40,17 @@ function definition(doc: Json, name: string): Json | undefined {
   return obj(obj(doc.definitions)?.[name]);
 }
 
+/** The `properties` of the `Task` branch whose `type` tag is `tag`. */
+function taskBranchProps(doc: Json, tag: string): Json | undefined {
+  const branches = definition(doc, "Task")?.oneOf;
+  if (!Array.isArray(branches)) return undefined;
+  const branch = branches.find((b) => {
+    const values = obj(obj(obj(b)?.properties)?.type)?.enum;
+    return Array.isArray(values) && values[0] === tag;
+  });
+  return obj(obj(branch)?.properties);
+}
+
 const PATCHES: Patch[] = [
   {
     schema: "workflow.json",
@@ -86,6 +97,68 @@ const PATCHES: Patch[] = [
       if (!props) return "Task has no `Unknown` branch";
       const known = branches.map(tagOf).filter((t) => t !== undefined && t !== "Unknown");
       props.type = { type: "string", not: { enum: known } };
+      return undefined;
+    }
+  },
+  {
+    schema: "workflow.json",
+    why:
+      "`SemanticFilterType::Contains` is `#[schemars(skip)]` (the generated schema also " +
+      "feeds model-facing tools, which never offer it) but the runner has always accepted " +
+      "`op: contains` in a `semantic_query` step.",
+    apply: (doc) => {
+      const branches = definition(doc, "SemanticFilter")?.anyOf;
+      if (!Array.isArray(branches)) return "SemanticFilter has no anyOf";
+      const opOf = (b: unknown) => {
+        const values = obj(obj(obj(b)?.properties)?.op)?.enum;
+        return Array.isArray(values) && values.length === 1 ? values[0] : undefined;
+      };
+      if (branches.some((b) => opOf(b) === "contains")) {
+        return "SemanticFilter already has contains";
+      }
+      const eq = branches.find((b) => opOf(b) === "eq");
+      if (!eq) return "SemanticFilter has no eq branch to copy";
+      const copy = structuredClone(eq) as Json;
+      (obj(obj(copy.properties)?.op) as Json).enum = ["contains"];
+      branches.push(copy);
+      return undefined;
+    }
+  },
+  {
+    schema: "workflow.json",
+    why:
+      '`SemanticQueryParams.orders` is `#[serde(alias = "order")]`, and ' +
+      "`SemanticQueryOrder` reads a missing `direction` as `asc` through a hand-written " +
+      "`Deserialize` (kept off `#[serde(default)]` so the schema stays required).",
+    apply: (doc) => {
+      const order = definition(doc, "SemanticQueryOrder");
+      if (!order || !Array.isArray(order.required) || !order.required.includes("direction")) {
+        return "SemanticQueryOrder does not require direction";
+      }
+      order.required = order.required.filter((r) => r !== "direction");
+      const props = taskBranchProps(doc, "semantic_query");
+      if (!props?.orders || "order" in props) return "semantic_query has no lone orders";
+      props.order = props.orders;
+      return undefined;
+    }
+  },
+  {
+    schema: "workflow.json",
+    why:
+      "`execute_sql` `variables:` and `http_request` `headers:` / `form:` are " +
+      "`HashMap<String, Value>`: a value that is not a string passes through (SQL context) " +
+      "or is skipped (request), and the task still loads. The schema says `string`.",
+    apply: (doc) => {
+      const wanted: Array<[string, string]> = [
+        ["execute_sql", "variables"],
+        ["http_request", "headers"],
+        ["http_request", "form"]
+      ];
+      for (const [tag, field] of wanted) {
+        const prop = obj(taskBranchProps(doc, tag)?.[field]);
+        if (!prop || !obj(prop.additionalProperties)) return `${tag}.${field} is not a string map`;
+        prop.additionalProperties = true;
+      }
       return undefined;
     }
   },

@@ -1,5 +1,5 @@
 {
-  "recorded": "`oxy validate` (oxy-app 0.5.161, debug build of 3a0be468f) run in each directory on 2026-11-24, before it became a stub. `kind` classes Rust's error: \"Couldn't parse\" / \"Parsing error\" / \"YAML parse error\" -> parse; \"Invalid automation\" -> ref when its detail says \"not found\", else rule; \"Validation error\" -> rule; \"Could not find config.yml\" -> missing. `rust` is the message it printed, for the reader.",
+  "recorded": "`oxy validate` (oxy-app 0.5.161, debug build of 3a0be468f) run in each directory on 2026-11-24, before it became a stub. `kind` classes Rust's error: \"Couldn't parse\" / \"Parsing error\" / \"YAML parse error\" -> parse; \"Invalid automation\" -> ref when its detail says \"not found\", else rule; \"Validation error\" -> rule; \"Could not find config.yml\" -> missing. `rust` is the message it printed, for the reader. Five `auto-semantic-*`, `auto-sql-variable-non-string` and `auto-http-header-non-string` cases were added on 2026-12-07 after that binary was deleted: their verdict (loads, exit 0) is the Rust loader's, pinned by `crates/agentic/automation/src/task_schema_tests.rs`.",
   "cases": {
     "agentic-db-missing": {
       "exit": 0,
@@ -179,6 +179,10 @@
         }
       ]
     },
+    "auto-http-header-non-string": {
+      "exit": 0,
+      "failures": []
+    },
     "auto-http-timeout-high": {
       "exit": 1,
       "failures": [
@@ -267,7 +271,23 @@
       "exit": 0,
       "failures": []
     },
+    "auto-semantic-op-contains": {
+      "exit": 0,
+      "failures": []
+    },
+    "auto-semantic-order-alias": {
+      "exit": 0,
+      "failures": []
+    },
+    "auto-semantic-order-no-direction": {
+      "exit": 0,
+      "failures": []
+    },
     "auto-sql-file-missing": {
+      "exit": 0,
+      "failures": []
+    },
+    "auto-sql-variable-non-string": {
       "exit": 0,
       "failures": []
     },
