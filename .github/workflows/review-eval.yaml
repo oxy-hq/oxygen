@@ -12,7 +12,8 @@ on:
       max_total_usd:
         description: "Hard cap for the whole run, in USD (each case reserves the per-review cap before it starts)"
         required: true
-        default: "15"
+        # Six cases, each reserving $6.25 before it starts; the golden file says 25.
+        default: "25"
       only:
         description: "Comma-separated case ids (empty: all)"
         required: false

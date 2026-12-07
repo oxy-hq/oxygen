@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { BUDGET } from "../config.ts";
+import { BUDGET, MODELS } from "../config.ts";
 import { git, run } from "../src/exec.ts";
 import type { GoldenCase, Hit, Score, Stage, StageDebug } from "../src/score.ts";
 import { scoreCase, summarize } from "../src/score.ts";
@@ -35,6 +35,17 @@ const only = args.only ? new Set(args.only.split(",")) : null;
 const golden = JSON.parse(readFileSync(args.cases, "utf8")) as { cases: GoldenCase[] };
 const cases = golden.cases.filter((c) => !only || only.has(c.id));
 const work = mkdtempSync(join(tmpdir(), "review-eval-"));
+
+/**
+ * Per-pass `subtype` for each case, which `Score` does not carry.
+ *
+ * Without this an arm is uninterpretable. A pass stopped by its hard-coded dollar cap
+ * (`BUDGET.general` 2.0, `lens` 0.75, `verify` 1.0, `recheck` 0.5) reports nothing, which looks
+ * exactly like a model that found nothing -- so a low score cannot be attributed to the model
+ * under test until every pass is known to have ended `"success"`. The Haiku-on-verify arm of
+ * 2026-12-05 scored 2/4 and could not be read, because this was not recorded.
+ */
+const passLog = new Map<string, { name: string; subtype: string; cost: number; turns: number }[]>();
 
 async function review(kase: GoldenCase, tree: string, out: string): Promise<Score> {
   const flags = [
@@ -65,6 +76,16 @@ async function review(kase: GoldenCase, tree: string, out: string): Promise<Scor
         complete: state.status === "complete"
       }
     : undefined;
+  const last = state.rounds.at(-1);
+  passLog.set(
+    kase.id,
+    Object.entries(last?.passes ?? {}).map(([name, p]) => ({
+      name,
+      subtype: p.subtype,
+      cost: p.cost,
+      turns: p.turns
+    }))
+  );
   return scoreCase(kase, {
     debug,
     findings: state.findings.filter((f) => f.status === "open"),
@@ -123,7 +144,24 @@ for (const kase of cases) {
   console.log(
     `${s.id} (#${s.pr}) $${s.cost}: ${s.hits.map(describe).join(", ") || "clean case"}${extra}`
   );
+  const passes = passLog.get(s.id) ?? [];
+  console.log(
+    `  passes: ${passes.map((p) => `${p.name}=${p.subtype}($${p.cost})`).join(" ") || "none recorded"}`
+  );
+  const cutShort = passes.filter((p) => p.subtype !== "success");
+  if (cutShort.length)
+    console.log(
+      `  WARNING: ${cutShort.map((p) => `${p.name} ended ${p.subtype}`).join(", ")} -- this case's score is not evidence about the model`
+    );
 }
 const summary = summarize(scores);
 console.log(JSON.stringify(summary, null, 2));
-if (args.out) writeFileSync(args.out, JSON.stringify({ summary, scores }, null, 2));
+if (args.out)
+  writeFileSync(
+    args.out,
+    JSON.stringify(
+      { summary, models: MODELS, passes: Object.fromEntries(passLog), scores },
+      null,
+      2
+    )
+  );

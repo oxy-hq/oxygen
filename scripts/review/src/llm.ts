@@ -7,6 +7,7 @@ import type {
   SDKMessage,
   SDKResultMessage
 } from "@anthropic-ai/claude-agent-sdk";
+import * as config from "../config.ts";
 import { ALLOWED_TOOLS } from "../config.ts";
 import { guardHook } from "./guard.ts";
 import { narrowOutput } from "./narrow.ts";
@@ -18,6 +19,77 @@ const SYSTEM_APPEND = [
   "You cannot edit files, post comments or ask questions. You read code and answer through the structured output tool.",
   "The repository's CLAUDE.md files are the house rules: a change that breaks one is a finding."
 ].join("\n");
+
+/**
+ * The lean system prompt: what a reviewer needs, instead of a general coding agent's preamble.
+ *
+ * `{type: "preset", preset: "claude_code"}` is written for an agent that edits code, runs
+ * builds and talks to a person. This pass does none of those: it reads, and answers once
+ * through a tool. The preset and `settingSources: ["project"]` were together about half of a
+ * round's prefix (measured on #5121: the general pass's first call wrote 44,323 tokens, of
+ * which the root CLAUDE.md chain is ~18,650), and the prefix was 54% of that round's $0.73.
+ *
+ * The rules are NOT dropped, only moved off the critical path. `settingSources` pushed
+ * ~18,650 tokens of CLAUDE.md, product-context.md and backend-architecture.md into every
+ * pass's prefix whether or not the diff touched the areas they govern. Here the pass is told
+ * where they are and reads the ones its files need, which is what it already does for crate
+ * guidance (`plan.ts`, `guidanceFor`). A pass that reads all three pays what it used to; a
+ * docs or web-app pass does not.
+ */
+const LEAN_SYSTEM = [
+  "You are an automated pull-request reviewer for this repository, running in CI.",
+  "",
+  "You cannot edit files, post comments, run builds or ask questions. You read code with Read,",
+  "Grep, Glob and read-only git commands, and you answer exactly once through the structured",
+  "output tool. Nothing you say outside that tool reaches anyone.",
+  "",
+  "How to work:",
+  "- Read the diff first, then only the files you need to judge it. Prefer Grep over reading a",
+  "  whole file, and read a definition before claiming anything about it.",
+  "- A finding must be something you checked, not something that is usually true. If you could",
+  "  not verify it, either verify it or leave it out.",
+  "- Report each root cause once, naming every place it appears, rather than once per line.",
+  "",
+  "The house rules are files in the repository, and a change that breaks one is a finding:",
+  "- `CLAUDE.md` -- the repository's rules: build and test commands, commit and PR rules,",
+  "  code style, the crate layout, which search tool answers which question.",
+  "- `product-context.md` -- deployment modes, renames that are wire contracts, roles,",
+  "  surfaces, and the counterintuitive behaviours that explain most bug reports.",
+  "- `internal-docs/backend-architecture.md` -- the crate tiers and dependency direction, the",
+  "  ports rules, function and file size limits, error handling.",
+  "Read the ones that govern the files you are reviewing. They are not loaded for you.",
+  "A nested `CLAUDE.md` nearer a file wins over the root one; the prompt names those in scope."
+].join("\n");
+
+/**
+ * The pass's system prompt, and which filesystem settings come with it. Two shapes of the same
+ * thing; `PROMPT_MODE` picks one, and `REVIEW_PROMPT_MODE=preset` puts the old one back.
+ *
+ * `settingSources` is the load-bearing half, and omitting the key is NOT the same as `[]`.
+ * `sdk.d.ts` says "When omitted, all sources are loaded (matches CLI defaults)" -- user,
+ * project and local -- and "Must include 'project' to load CLAUDE.md files". So the lean mode
+ * has to pass `[]` explicitly: omitting it loaded the ~18,650-token rule chain this prompt
+ * exists to avoid AND widened the run to the CI runner's own settings, hooks and plugins
+ * included. The guard hook is unaffected either way: it is passed in `hooks`, not read from disk.
+ */
+function promptOptions() {
+  if (config.PROMPT_MODE === "preset")
+    return {
+      systemPrompt: {
+        type: "preset" as const,
+        preset: "claude_code" as const,
+        append: SYSTEM_APPEND
+      },
+      // `project` loads the CLAUDE.md files (root, and nested ones as files are read).
+      settingSources: ["project" as const]
+    };
+  // A plain string is the SDK's custom prompt, and it replaces the preset entirely. It is also
+  // static by construction, which the preset is not: the preset carries per-run dynamic sections
+  // (working directory, git status), so no two CI runs share a prefix.
+  // `{preset, excludeDynamicSections: true}` is the one-flag way to get that half of the win
+  // while keeping the preset -- the fallback if the eval says this prompt reviews worse.
+  return { systemPrompt: LEAN_SYSTEM, settingSources: [] };
+}
 
 const GRAPH_SERVER: Record<string, McpServerConfig> = {
   "code-review-graph": { type: "stdio", command: "code-review-graph", args: ["serve"] }
@@ -130,9 +202,7 @@ export const runPass: RunPass = async <T>({
         // within a second or two, that its prefix is cached.
         ...(onFirstResponse ? { includePartialMessages: true } : {}),
         outputFormat: { type: "json_schema", schema },
-        systemPrompt: { type: "preset", preset: "claude_code", append: SYSTEM_APPEND },
-        // `project` loads the CLAUDE.md files (root, and nested ones as files are read).
-        settingSources: ["project"],
+        ...promptOptions(),
         tools: ["Read", "Grep", "Glob", "Bash"],
         allowedTools: graph
           ? [...ALLOWED_TOOLS]

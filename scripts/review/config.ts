@@ -164,6 +164,14 @@ export const MODELS = {
   recheck: process.env.REVIEW_RECHECK_MODEL || process.env.REVIEW_MODEL || "claude-opus-5-5"
 };
 
+// Which system prompt a pass sends. `lean` is purpose-written for reviewing and carries no
+// `settingSources`, so the ~18,650-token CLAUDE.md chain is read on demand instead of riding in
+// every pass's prefix; `preset` is the `claude_code` agent preamble plus that chain, which is
+// what ran until 2026-12-05. The prefix was 54% of a measured round ($0.393 of $0.73 on #5121),
+// and this is the half of it that is not tool definitions. `REVIEW_PROMPT_MODE=preset` reverts.
+export const PROMPT_MODE: "lean" | "preset" =
+  process.env.REVIEW_PROMPT_MODE === "preset" ? "preset" : "lean";
+
 export const EFFORT: Record<"general" | "lens" | "verify" | "recheck", Effort> = {
   general: "high",
   lens: "medium",

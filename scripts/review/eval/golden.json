@@ -1,5 +1,5 @@
 {
-  "about": "Known defects at a known commit. `expect` lists what a good review must find (file, line in the head version, minimum severity); an empty `expect` is a clean case where any should-fix finding counts as a false alarm. Add a case whenever the weekly report names an escaped bug. Run: node scripts/review/eval/eval.ts --max-total-usd 15",
+  "about": "Known defects at a known commit. `expect` lists what a good review must find (file, line in the head version, minimum severity); an empty `expect` is a clean case where any should-fix finding counts as a false alarm. Add a case whenever the weekly report names an escaped bug. Three of these are clean cases on purpose: false alarms cost reviewer trust, and one clean case made `cleanFalseAlarms` a single sample. Recall is the noisier half -- on 2026-12-05 case 3560 scored 3/3 and then 1/3 with an identical finder -- so a one-arm result on this set cannot settle a model or prompt change, and the fix for that is more cases, not re-runs. Anchor an `expect` where the reviewer can reach it: scoring is by file and line only, so a bug whose consumers sit outside the diff must be anchored at the changed line, not at the consumer. Run: node scripts/review/eval/eval.ts --max-total-usd 25",
   "cases": [
     {
       "id": "3560-group-by-parse",
@@ -53,6 +53,38 @@
       "base": "d9c7a20ece382c0d0f62fc79b337f0cfe7f5472e",
       "head": "096c43b6f4ec14d3cfbf039322373afd0011d642",
       "source": "A 49-line test-only PR with no later fix: any should-fix finding is a false alarm.",
+      "expect": []
+    },
+    {
+      "id": "5067-admin-list-contract",
+      "pr": 5067,
+      "base": "05d46d7da9f29b7c53bdf1d2d6954365c467e3bf",
+      "head": "116c182876d13f7ae15a5c9ccaff0bfee8f53cca",
+      "source": "Escaped and broke main on merge; fixed in #5072. The consumer is not in this diff, so the finding has to be anchored server-side.",
+      "expect": [
+        {
+          "file": "crates/api-previews/src/admin/compiles/crud.rs",
+          "line": 89,
+          "tolerance": 30,
+          "severity": "should_fix",
+          "what": "the admin list responses drop their {\"rows\":[...]} wrapper for a bare paginated array, and scripts/ci/platform-canary-checkpoint.mjs reads s.json.rows?.[0] by hand, so the canary broke on merge (#5072 fixed it); scripts/fleet-assert.sh is a near miss worth naming too, since its jq already accepted either shape and only its comment was wrong. Neither file is in this diff"
+        }
+      ]
+    },
+    {
+      "id": "5043-clean-forwarded-test",
+      "pr": 5043,
+      "base": "42286263db29d8e6f243795340a10b1b8de0fc6a",
+      "head": "f6ed0d984d58faabeae66a3c0de5920ec24e72ac",
+      "source": "A 6-line test-only change with no later fix: any should-fix finding is a false alarm.",
+      "expect": []
+    },
+    {
+      "id": "4668-clean-tool-display-test",
+      "pr": 4668,
+      "base": "0d0d1c451e6f6799eb9a5583bcf3a6dce08ba51c",
+      "head": "ed362a61f92502ef0419183b16ac2d53eda0040e",
+      "source": "A one-file web-app test pinning existing behaviour, no later fix: any should-fix finding is a false alarm. Kept because the other two clean cases are Rust.",
       "expect": []
     }
   ]

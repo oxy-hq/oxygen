@@ -112,7 +112,9 @@ export function selectLenses(
 }
 
 /**
- * The nearest CLAUDE.md above each file, excluding the root one (already loaded).
+ * The nearest CLAUDE.md above each file, excluding the root one: the system prompt names the
+ * root rule files (`llm.ts`, LEAN_SYSTEM) rather than carrying them, so the pass reads the root
+ * and the nested ones the same way -- on demand, by path.
  * `exists` is injected so this stays pure.
  */
 export function guidanceFor(paths: readonly string[], exists: (path: string) => boolean): string[] {
