@@ -193,12 +193,8 @@ ensure_box() {
       lease_scripts_are_mains
       log "no box for $slug; leasing one with scripts/crabbox/up.sh --no-app (about 2 minutes with the build cache)"
       rm -f "$state/slug"
-      # The shared box lives 12 hours, not Crabbox's 4: heartbeats move only the idle expiry, so at 4 h
-      # it powered off under two running builds (2026-12-03, 10:17Z). The 60-minute idle timeout still
-      # bounds the cost: a 12-hour box is one somebody kept using. Other slugs keep the 4-hour default.
-      if [ "$slug" = "$user-shared" ]; then
-        export CRABBOX_LEASE_TTL=12h CRABBOX_MAX_TTL=12h
-      fi
+      # The shared box gets the repo's 24-hour ttl (.crabbox.yaml) like every box. At 4 h it powered off
+      # under two running builds (2026-12-03, 10:17Z), because heartbeats move only the idle expiry.
       "$crabbox_dir/up.sh" --size large --no-app "$slug" | tee "$state/up.log" >&2 || rc=$?
       # Recorded whether or not up.sh finished: a box that failed in setup still runs, and the next rjust
       # must find it (and refuse it, if its restore failed) instead of leasing another.

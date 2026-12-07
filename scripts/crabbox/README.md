@@ -73,7 +73,8 @@ Pick one with `up.sh --size <name>` or `CRABBOX_SIZE=<name>`; `up.sh --sizes` pr
 each. `CRABBOX_SERVER_TYPES="<type> ..."` names exact instance types and wins over both. Each size lists
 one or two more types that `up.sh` falls back to when AWS has no capacity. Prices are Singapore on-demand
 per hour, plus about $0.03 for the root volume. At most 4 boxes per person (the box `rjust`
-shares counts) and 16 in the account, and a forgotten one removes itself within 4 hours.
+shares counts) and 16 in the account. A box removes itself 60 minutes after the last `crabbox` command
+against it, and after 24 hours whatever happens.
 
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
 `.env` stay on the laptop.

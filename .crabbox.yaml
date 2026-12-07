@@ -21,7 +21,11 @@ browser: true
 # CRABBOX_SUBNETS in lib.sh), as CI's fleet does.
 serverType: m9gd.2xlarge
 idleTimeout: 60m
-ttl: 4h
+# 24h is the most Crabbox allows for a direct lease (parseMaxTTL, internal/cli/config.go upstream), and
+# maxTTL raises its 4h ceiling to match. A box lives at most 24 hours from creation; the idle timeout still
+# ends it 60 minutes after the last `crabbox` command against it.
+ttl: 24h
+maxTTL: 24h
 warmup:
   keep: true
 capacity:
