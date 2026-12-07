@@ -38,7 +38,7 @@ pub struct ServeOptions {
     pub internal_host: String,
     pub internal_port: u16,
     /// `--http2-only`: HTTPS with HTTP/2, over `--tls-cert` / `--tls-key` when
-    /// both files exist, else the bundled localhost pair.
+    /// both files exist, else generated with mkcert, else plain HTTP.
     pub http2_only: bool,
     pub tls_cert: String,
     pub tls_key: String,

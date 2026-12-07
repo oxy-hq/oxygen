@@ -509,11 +509,19 @@ Trust certificates from mkcert:
 mkcert -install
 ```
 
-We don't need to generate a self-signed cert for Oxy, as we already bundle a cert into the project.
+The server and Vite read the pair from `.oxy-dev/tls/` (git-ignored). `oxy serve --http2-only` generates it with mkcert when it is missing; to make it by hand:
+
+```sh
+mkdir -p .oxy-dev/tls && mkcert -cert-file .oxy-dev/tls/localhost.pem -key-file .oxy-dev/tls/localhost-key.pem localhost 127.0.0.1 ::1
+```
+
+Without mkcert and without a pair, `--http2-only` falls back to plain HTTP. If only one of the two files exists it stops with an error rather than overwrite it. No certificate is bundled into the binary any more.
+
+Vite serves HTTPS only when you opt in with `OXY_DEV_HTTPS=1` (in the repo-root `.env` or the shell) and the pair exists; otherwise it stays on plain `http://…:5173`, which the emulator, Slack and Playwright flows expect.
 
 If you want to run local development with HTTPS/HTTP2, use:
 
 ```bash
 cargo run serve -- --http2-only
-pnpm run dev
+OXY_DEV_HTTPS=1 pnpm run dev
 ```

@@ -164,3 +164,7 @@ evals/bird/*.half-*.test.yml
 
 # Crabbox local state (failure captures from `crabbox run`); see .claude/skills/crabbox-remote-build
 .crabbox/
+
+# Local-dev TLS pair (mkcert); generated, never committed. See DEVELOPMENT.md "HTTPS".
+localhost+2.pem
+localhost+2-key.pem

@@ -1268,9 +1268,8 @@ jobs:
           scan-ref: .
           scanners: secret
           exit-code: "1"
-          # localhost+2-key.pem is a mkcert local-dev TLS cert (not a real secret).
           # .env.example files contain placeholder values, not real credentials.
-          skip-files: "localhost+2-key.pem,localhost+2.pem,**/.env.example"
+          skip-files: "**/.env.example"
           trivyignores: .trivyignore.yaml
           # JSON, rendered below as file / line / rule — never the match.
           format: json

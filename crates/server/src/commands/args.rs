@@ -38,10 +38,13 @@ pub struct ServeArgs {
     #[clap(long, default_value_t = false)]
     pub http2_only: bool,
     /// TLS certificate file for HTTPS (local development)
-    #[clap(long, default_value = "localhost+2.pem")]
+    ///
+    /// Generated with mkcert when missing and `--http2-only` is set; without a
+    /// pair the server serves plain HTTP. The default is git-ignored.
+    #[clap(long, default_value = ".oxy-dev/tls/localhost.pem")]
     pub tls_cert: String,
     /// TLS private key file for HTTPS (local development)
-    #[clap(long, default_value = "localhost+2-key.pem")]
+    #[clap(long, default_value = ".oxy-dev/tls/localhost-key.pem")]
     pub tls_key: String,
 
     /// Port for the internal API server (no authentication required)

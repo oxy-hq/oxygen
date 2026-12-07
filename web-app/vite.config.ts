@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
@@ -193,6 +193,15 @@ function manualChunks(id: string): string | undefined {
   return undefined;
 }
 
+/** The mkcert pair `oxy serve --http2-only` generates, or undefined (plain HTTP). */
+function localTlsPair(): { key: Buffer; cert: Buffer } | undefined {
+  const dir = resolve(import.meta.dirname, "../.oxy-dev/tls");
+  const cert = resolve(dir, "localhost.pem");
+  const key = resolve(dir, "localhost-key.pem");
+  if (!existsSync(cert) || !existsSync(key)) return undefined;
+  return { cert: readFileSync(cert), key: readFileSync(key) };
+}
+
 // https://vitejs.dev/config/
 // Dev-server port and backend proxy target are overridable via env so more than
 // one dev server can run at once without colliding on :5173 / :3000. Set
@@ -290,10 +299,10 @@ export default defineConfig(({ mode }) => {
       // Accept requests from any *.trycloudflare.com subdomain so cloudflared
       // quick tunnels (used for Slack webhook testing) aren't rejected.
       allowedHosts: [".trycloudflare.com"],
-      // https: {
-      //   key: "../localhost+2-key.pem",
-      //   cert: "../localhost+2.pem",
-      // },
+      // HTTPS is opt-in: OXY_DEV_HTTPS=1 and the local-dev pair present (mkcert;
+      // DEVELOPMENT.md "HTTPS"). Otherwise plain HTTP, as every http://…:5173
+      // flow (emulators, Slack callbacks, Playwright) expects.
+      https: rootEnv.OXY_DEV_HTTPS === "1" ? localTlsPair() : undefined,
       // Proxy everything the backend serves (all under /api/* — see
       // crates/server/src/commands/serve.rs where the api_router is nested
       // under /api) so Slack webhooks, OAuth callbacks, and API calls routed
