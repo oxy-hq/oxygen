@@ -85,12 +85,6 @@ metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/agentic/airway/tests/integration/worker_integration.rs"
-qualified = "worker_runs_filesystem_to_memory_end_to_end"
-metric = "abc"
-value = 40.36087214122113
-
-[[entry]]
 path = "crates/agentic/analytics/src/catalog/helpers.rs"
 qualified = "db_type_to_semantic"
 metric = "cyclomatic"
@@ -1671,12 +1665,6 @@ value = 7.0
 [[entry]]
 path = "crates/agentic/pipeline/src/executor/mod.rs"
 qualified = "PipelineTaskExecutor::launch_prepared_airway"
-metric = "abc"
-value = 40.23679907746142
-
-[[entry]]
-path = "crates/agentic/pipeline/src/executor/mod.rs"
-qualified = "PipelineTaskExecutor::launch_prepared_airway"
 metric = "nargs"
 value = 7.0
 
@@ -2725,12 +2713,6 @@ metric = "abc"
 value = 55.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/ops.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 696.0
-
-[[entry]]
 path = "crates/api-custom-apps/src/admin/apps/recent_traces.rs"
 qualified = "read"
 metric = "nargs"
@@ -2966,12 +2948,6 @@ value = 6.0
 
 [[entry]]
 path = "crates/api-custom-apps-data/src/events/app_events/table_watch/reader.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 605.0
-
-[[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/reader.rs"
 qualified = "AirhouseTableReader::change_page"
 metric = "nargs"
 value = 6.0
@@ -3091,12 +3067,6 @@ metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_app_template/mod.rs"
-qualified = "collect_template_files"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
 path = "crates/api-custom-apps/src/admin/custom_apps_activity.rs"
 qualified = "post_event"
 metric = "cyclomatic"
@@ -3195,14 +3165,6 @@ value = 2218.0
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/host.rs"
 qualified = "ProjectFunctionHost"
-start_line = 510
-metric = "nom"
-value = 34.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/host.rs"
-qualified = "ProjectFunctionHost"
-start_line = 906
 metric = "nom"
 value = 87.0
 
@@ -3303,12 +3265,6 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/host/table_ops.rs"
-qualified = "ProjectFunctionHost::table_changes"
-metric = "abc"
-value = 44.429719783046124
-
-[[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/host_call_attrs.rs"
 qualified = "classify_host_error_for"
 metric = "cyclomatic"
@@ -3355,12 +3311,6 @@ path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
 qualified = "run_with_runtime_inner"
 metric = "abc"
 value = 89.85543945694106
-
-[[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_functions/mod.rs"
-qualified = "run_with_runtime_inner"
-metric = "cyclomatic"
-value = 17.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/functions/custom_apps_functions/preflight.rs"
@@ -3621,18 +3571,6 @@ metric = "abc"
 value = 47.3392015141785
 
 [[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_scaffold.rs"
-qualified = "scaffold_pr"
-metric = "abc"
-value = 45.18849411078001
-
-[[entry]]
-path = "crates/api-custom-apps/src/publish/custom_apps_secrets/ops.rs"
-qualified = "set"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
 path = "crates/api-custom-apps/src/serve/custom_apps_tail/handler.rs"
 qualified = "open"
 metric = "nargs"
@@ -3675,48 +3613,6 @@ metric = "cyclomatic"
 value = 32.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/query.rs"
-qualified = "run_query"
-metric = "abc"
-value = 54.31390245600108
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/query.rs"
-qualified = "run_query"
-metric = "cognitive"
-value = 22.0
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/query.rs"
-qualified = "run_query"
-metric = "cyclomatic"
-value = 29.0
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 760.0
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
-qualified = "run_semantic_query"
-metric = "abc"
-value = 124.34226956268733
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
-qualified = "run_semantic_query"
-metric = "cognitive"
-value = 42.0
-
-[[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
-qualified = "run_semantic_query"
-metric = "cyclomatic"
-value = 52.0
-
-[[entry]]
 path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
 qualified = "run_semantic_query"
 metric = "nargs"
@@ -3733,12 +3629,6 @@ path = "crates/api-custom-apps/src/serve/html_cache.rs"
 qualified = "k"
 metric = "nargs"
 value = 6.0
-
-[[entry]]
-path = "crates/api-custom-apps/src/lib.rs"
-qualified = "public_routes"
-metric = "abc"
-value = 99.0
 
 [[entry]]
 path = "crates/api-custom-apps/src/lib.rs"
@@ -3925,12 +3815,6 @@ path = "crates/api-custom-apps/tests/integration/app_events_table_watch.rs"
 qualified = "Fake::change_page"
 metric = "nargs"
 value = 6.0
-
-[[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_table_watch.rs"
-qualified = "a_column_removed_or_retyped_breaks_the_watch_until_it_holds_again::<anon@L538>"
-metric = "abc"
-value = 43.41658669218482
 
 [[entry]]
 path = "crates/api-custom-apps/tests/integration/app_events_tables.rs"
@@ -8422,12 +8306,6 @@ value = 6.0
 
 [[entry]]
 path = "crates/preagg/src/rebuild.rs"
-qualified = "build_warehouse_table"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/preagg/src/rebuild.rs"
 qualified = "commit_manifest_and_cache"
 metric = "nargs"
 value = 6.0
@@ -9679,18 +9557,6 @@ path = "crates/world-model/src/graph/query.rs"
 qualified = "schema_reachable_entities"
 metric = "cognitive"
 value = 16.0
-
-[[entry]]
-path = "scripts/check-deps.py"
-qualified = "check"
-metric = "cognitive"
-value = 38.0
-
-[[entry]]
-path = "scripts/check-deps.py"
-qualified = "check"
-metric = "cyclomatic"
-value = 23.0
 
 [[entry]]
 path = "scripts/ci/bundle-summary.py"
@@ -11611,6 +11477,36 @@ path = "sdk/typescript/src/custom-app/react.tsx"
 qualified = "parseMarkdown"
 metric = "cyclomatic"
 value = 31.0
+
+[[entry]]
+path = "sdk/typescript/src/custom-app/react.tsx"
+qualified = "useAgentRun::<anon@L1143>::<anon@L1166>"
+metric = "cognitive"
+value = 42.0
+
+[[entry]]
+path = "sdk/typescript/src/custom-app/react.tsx"
+qualified = "useAgentRun::<anon@L1143>::<anon@L1166>::onEvent"
+metric = "cognitive"
+value = 27.0
+
+[[entry]]
+path = "sdk/typescript/src/custom-app/react.tsx"
+qualified = "useAgentRun::<anon@L1143>::<anon@L1166>::onEvent"
+metric = "cyclomatic"
+value = 16.0
+
+[[entry]]
+path = "sdk/typescript/src/custom-app/react.tsx"
+qualified = "useProcedureRun::<anon@L868>::<anon@L882>"
+metric = "cognitive"
+value = 53.0
+
+[[entry]]
+path = "sdk/typescript/src/custom-app/react.tsx"
+qualified = "useTrackEvent::<anon@L1650>"
+metric = "cognitive"
+value = 17.0
 
 [[entry]]
 path = "sdk/typescript/src/custom-app/sse.ts"
