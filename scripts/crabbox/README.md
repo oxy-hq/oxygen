@@ -92,6 +92,25 @@ with `crabbox:owner`, your AWS identity, and `crabbox:slug`; the script reads th
 leaves no end time in AWS, so its end is the last expiry Crabbox set (`est` hours); `low` counts each such
 box only to its last recorded event. Cost is the on-demand instance price only.
 
+## Live process agent
+
+Every box runs `crabbox-box-agent.service` (`box-agent.py`, installed by `setup-box.sh`; a box leased before it
+existed does not have it). It answers `GET /v1/snapshot` on port 9910 with a JSON snapshot of the box: CPU, load,
+memory, swap, disks and every user process (pid, parent, user, state, CPU %, memory, start time, command and
+command line). Kernel threads are left out. `GET /healthz` answers `ok`. The Crabbox page in ferret reads it to
+show what is running on each box right now.
+
+- **Who can reach it.** The tailnet policy lets only ferret (`tag:ferret`) and admins connect to port 9910. The unit
+  also sets `IPAddressDeny=any` with `IPAddressAllow=100.64.0.0/10 127.0.0.0/8`, and the script answers 403 to any
+  other peer.
+- **Nothing is stored.** It reads `/proc` only when a request arrives, twice 1 s apart, to compute CPU rates. Requests
+  that arrive together share one sample, and a snapshot is reused for 1 s. Environment variables are never read.
+- **Command lines can contain secrets.** The agent replaces values after `token`, `password`, `passwd`, `secret`,
+  `api-key`, `authorization`, any `Bearer` value and the password in `scheme://user:password@host` with `***`. This is
+  best effort: a secret passed in an unusual form is not caught. Do not put secrets on command lines.
+- **Check it on a box:** `curl -s localhost:9910/v1/snapshot | jq .host` (and `systemctl status crabbox-box-agent`).
+- **Test (laptop, no box):** `bash scripts/crabbox/box-agent.test.sh` runs it against a fake `/proc` tree. CI runs it.
+
 ## When something fails
 
 | What you see | What to do |

@@ -145,13 +145,16 @@ fi
 
 # Before the first sync: pin the build path, start the restore and start the toolchain install, so that
 # both run while the tree syncs. The tree is not on the box yet, so setup-box.sh travels inside the
-# script Crabbox uploads: prepare-workdir.sh with a here-document on top that writes setup-box.sh to /tmp.
+# script Crabbox uploads: prepare-workdir.sh with here-documents on top that write setup-box.sh and box-agent.py to /tmp.
 prepare=$(mktemp "${TMPDIR:-/tmp}/crabbox-prepare.XXXXXX")
 {
   echo '#!/usr/bin/env bash'
   echo "cat >/tmp/crabbox-setup-box.sh <<'CRABBOX_SETUP_BOX_EOF'"
   cat scripts/crabbox/setup-box.sh
   echo 'CRABBOX_SETUP_BOX_EOF'
+  echo "cat >/tmp/crabbox-box-agent.py <<'CRABBOX_BOX_AGENT_EOF'"
+  cat scripts/crabbox/box-agent.py
+  echo 'CRABBOX_BOX_AGENT_EOF'
   cat scripts/crabbox/prepare-workdir.sh
 } >"$prepare"
 # The URLs must not reach the terminal. Crabbox prints the command line, URLs included, on stderr

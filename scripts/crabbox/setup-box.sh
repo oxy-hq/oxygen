@@ -136,4 +136,61 @@ else
   sudo docker pull -q postgres:18-alpine
 fi
 
+# The agent is optional: any failure in here prints a warning and never stops the box setup. Each step
+# ends in `|| return 1` because set -e does not apply inside a function that is the condition of an if.
+install_box_agent() {
+  local src=$1 dst=/usr/local/lib/crabbox/box-agent.py unit=/etc/systemd/system/crabbox-box-agent.service
+  local unit_tmp changed=0
+  unit_tmp=$(mktemp) || return 1
+  # IPAddressDeny/Allow: only the tailnet and loopback may connect; the script checks the peer again.
+  cat >"$unit_tmp" <<'UNIT' || return 1
+[Unit]
+Description=Crabbox box process agent (read-only /proc snapshot on port 9910)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/crabbox/box-agent.py
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+IPAddressDeny=any
+IPAddressAllow=100.64.0.0/10 127.0.0.0/8
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  if ! cmp -s "$src" "$dst"; then
+    sudo install -D -m 0644 "$src" "$dst" || return 1
+    changed=1
+  fi
+  if ! cmp -s "$unit_tmp" "$unit"; then
+    sudo install -m 0644 "$unit_tmp" "$unit" || return 1
+    sudo systemctl daemon-reload || return 1
+    changed=1
+  fi
+  rm -f "$unit_tmp"
+  sudo systemctl enable --now crabbox-box-agent.service || return 1
+  if [ "$changed" = 1 ]; then sudo systemctl restart crabbox-box-agent.service || return 1; fi
+}
+
+echo "==> process agent (crabbox-box-agent.service, port 9910; see README, Live process agent)"
+# The script comes from the tree when this runs from it, else from /tmp/crabbox-box-agent.py, which up.sh
+# uploads beside this script (the tree is not on the box yet when the background copy runs).
+# No systemd (the container ci-cache.sh uses): skipped.
+agent_src=""
+for f in "$(dirname "${BASH_SOURCE[0]}")/box-agent.py" /tmp/crabbox-box-agent.py; do
+  if [ -f "$f" ]; then agent_src=$f; break; fi
+done
+if [ ! -d /run/systemd/system ] || [ "${CRABBOX_SETUP_NO_DOCKER:-}" = 1 ]; then
+  echo "skipped (no systemd, or CRABBOX_SETUP_NO_DOCKER=1)"
+elif [ -z "$agent_src" ]; then
+  echo "WARN: box-agent.py not found next to this script or in /tmp; the box has no process agent"
+elif ! install_box_agent "$agent_src"; then
+  echo "WARN: process agent not installed: a step failed (see its output above)"
+fi
+
 echo "Versions: $(rustc --version) | node $(node -v) | pnpm $(pnpm --version 2>/dev/null || echo '?')"
