@@ -75,6 +75,11 @@ oxy-api-custom-apps-agent = { path = "../api-custom-apps-agent" }
 # handed into that crate's tree (`custom_apps_seams::build_check_routes`), its
 # executors registered beside the other custom-app tasks.
 oxy-api-custom-apps-build-checks = { path = "../api-custom-apps-build-checks" }
+# App events and the OLTP change stream, cut out of oxy-api-custom-apps in
+# custom-apps split C5: its public routes merge into the custom-app public
+# tree, and its relays, tracker and sweeps are this binary's task and fleet
+# seams (`custom_apps_seams`).
+oxy-api-custom-apps-data = { path = "../api-custom-apps-data" }
 oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
 # The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).

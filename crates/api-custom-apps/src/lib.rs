@@ -63,9 +63,7 @@
 
 pub mod admin;
 mod environments;
-mod events;
 mod functions;
-mod oltp;
 mod publish;
 pub mod serve;
 mod state;
@@ -97,13 +95,11 @@ pub use environments::{
     custom_apps_nonproduction, custom_apps_sandboxes, custom_apps_secrets,
     custom_apps_staging_held,
 };
-pub use events::app_events;
 pub(crate) use functions::app_function_agent;
 pub use functions::{
     app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
     webhooks, write_record_audit,
 };
-pub use oltp::oltp_changes;
 pub use publish::custom_apps_agent_built;
 pub use publish::custom_apps_agent_draft;
 pub(crate) use publish::custom_apps_agent_publish;
@@ -720,64 +716,14 @@ pub fn public_routes(state: CustomAppsState) -> Router {
         // the data-plane gate chain with `/query`. See `custom_apps_activity::post_event`.
         .route(
             "/customer-apps/{project_id}/events",
-            post(custom_apps_activity::post_event).get(app_events::api::handlers::list_chain),
+            post(custom_apps_activity::post_event),
         )
-        // App events, the staff endpoints `oxyc events` calls
-        // (`app_events::api`): who publishes what and each listener's health,
-        // one event and its chain, an app's feed and dead letters, and the
-        // tools that redeliver, replay, discard and purge, and switch an
-        // environment's events. Inline authentication and oxy-authz roles,
-        // like the slug reads above; Postgres plus, for one event's body and a
-        // purge, the org's OLTP store: FleetOk. `GET …/{org}/events?root=`
-        // shares the path above with the bundle SDK's ingest.
-        .route(
-            "/customer-apps/{org_slug}/events/types",
-            get(app_events::api::handlers::list_types),
-        )
-        .route(
-            "/customer-apps/{org_slug}/events/find",
-            get(app_events::api::handlers::find_event),
-        )
-        .route(
-            "/customer-apps/{org_slug}/events/redeliver",
-            post(app_events::api::handlers::redeliver_bulk),
-        )
-        .route(
-            "/customer-apps/{org_slug}/events/replay",
-            post(app_events::api::handlers::replay_events),
-        )
-        .route(
-            "/customer-apps/{org_slug}/events/discard",
-            post(app_events::api::handlers::discard_deliveries),
-        )
-        .route(
-            "/customer-apps/{org_slug}/events/purge",
-            post(app_events::api::handlers::purge_events),
-        )
-        .route(
-            "/customer-apps/{org_slug}/events/{event_id}",
-            get(app_events::api::handlers::show_event),
-        )
-        .route(
-            "/customer-apps/{org_slug}/events/{event_id}/redeliver",
-            post(app_events::api::handlers::redeliver_event),
-        )
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/events/feed",
-            get(app_events::api::handlers::app_feed),
-        )
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/events/dead",
-            get(app_events::api::handlers::app_dead),
-        )
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/events/resync",
-            post(app_events::api::handlers::resync_tables),
-        )
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/environments/{environment}/events",
-            put(app_events::api::handlers::set_events_switch),
-        )
+        // `GET` on the same path (an event's chain, `?root=`) and the staff
+        // event routes `oxyc events` calls are `oxy-api-custom-apps-data`'s
+        // since custom-apps split C5 (`public_routes` there), merged beside
+        // this tree on the public seam by `oxy-server`. The path parameter is
+        // the same, `{project_id}`, so axum merges the two methods into one
+        // route; its role is declared here, once.
         .with_state(state)
 }
 
@@ -828,18 +774,6 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
         fleet("/projects/{project_id}/shell-context"),
         fleet("/projects/{project_id}/shell-context/mode"),
         fleet("/customer-apps/{project_id}/events"),
-        fleet("/customer-apps/{org_slug}/events/types"),
-        fleet("/customer-apps/{org_slug}/events/find"),
-        fleet("/customer-apps/{org_slug}/events/redeliver"),
-        fleet("/customer-apps/{org_slug}/events/replay"),
-        fleet("/customer-apps/{org_slug}/events/discard"),
-        fleet("/customer-apps/{org_slug}/events/purge"),
-        fleet("/customer-apps/{org_slug}/events/{event_id}"),
-        fleet("/customer-apps/{org_slug}/events/{event_id}/redeliver"),
-        fleet("/customer-apps/{org_slug}/{app_slug}/events/feed"),
-        fleet("/customer-apps/{org_slug}/{app_slug}/events/dead"),
-        fleet("/customer-apps/{org_slug}/{app_slug}/events/resync"),
-        fleet("/customer-apps/{org_slug}/{app_slug}/environments/{environment}/events"),
     ];
     ROLES
 }

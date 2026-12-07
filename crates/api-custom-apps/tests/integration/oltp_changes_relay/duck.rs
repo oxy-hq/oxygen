@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 use duckdb::Connection;
 use duckdb::types::Value;
-use oxy_api_custom_apps::oltp_changes::relay::sink::{ChangeSink, SinkError};
+use oxy_server::custom_apps_data_door::oltp_changes::relay::sink::{ChangeSink, SinkError};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

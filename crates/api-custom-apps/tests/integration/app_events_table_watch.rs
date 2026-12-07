@@ -16,15 +16,17 @@ use entity::{
     app_event_table_cursors as cursor_rows, app_events, workspaces,
 };
 use futures::FutureExt as _;
-use oxy_api_custom_apps::app_events::delivery_body::begin;
-use oxy_api_custom_apps::app_events::table_watch::reader::install_reader;
-use oxy_api_custom_apps::app_events::table_watch::track::{SNAPSHOTS_PER_PASS, track_once};
-use oxy_api_custom_apps::app_events::table_watch::{breaker, resync};
 use oxy_custom_apps_data::event_store::deliveries::DeliveryStart;
 use oxy_custom_apps_data::event_store::table_cursors::{self as cursors, BEHIND_HORIZON, BROKEN};
 use oxy_custom_apps_data::events::table::{ChangePage, Changed, Row};
 use oxy_custom_apps_data::events::table_reader::{Columns, ReadError, SnapshotRange, TableReader};
 use oxy_oltp::events::{PLATFORM_WRITER, read_body};
+use oxy_server::custom_apps_data_door::app_events::delivery_body::begin;
+use oxy_server::custom_apps_data_door::app_events::table_watch::reader::install_reader;
+use oxy_server::custom_apps_data_door::app_events::table_watch::track::{
+    SNAPSHOTS_PER_PASS, track_once,
+};
+use oxy_server::custom_apps_data_door::app_events::table_watch::{breaker, resync};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
@@ -918,13 +920,13 @@ struct PurgingLog {
 }
 
 #[async_trait]
-impl oxy_api_custom_apps::app_events::mirror::EventLog for PurgingLog {
+impl oxy_server::custom_apps_data_door::app_events::mirror::EventLog for PurgingLog {
     async fn append(
         &self,
         _: &sea_orm::DatabaseConnection,
         _: Uuid,
-        rows: &[oxy_api_custom_apps::app_events::mirror::Logged],
-    ) -> Result<(), oxy_api_custom_apps::app_events::mirror::SinkError> {
+        rows: &[oxy_server::custom_apps_data_door::app_events::mirror::Logged],
+    ) -> Result<(), oxy_server::custom_apps_data_door::app_events::mirror::SinkError> {
         for row in rows {
             app_events::Entity::delete_by_id(row.event_id)
                 .exec(&self.db)
@@ -938,7 +940,7 @@ impl oxy_api_custom_apps::app_events::mirror::EventLog for PurgingLog {
         _: &sea_orm::DatabaseConnection,
         _: Uuid,
         _: i64,
-    ) -> Result<(), oxy_api_custom_apps::app_events::mirror::SinkError> {
+    ) -> Result<(), oxy_server::custom_apps_data_door::app_events::mirror::SinkError> {
         Ok(())
     }
     async fn delete(
@@ -946,7 +948,7 @@ impl oxy_api_custom_apps::app_events::mirror::EventLog for PurgingLog {
         _: &sea_orm::DatabaseConnection,
         _: Uuid,
         ids: &[Uuid],
-    ) -> Result<(), oxy_api_custom_apps::app_events::mirror::SinkError> {
+    ) -> Result<(), oxy_server::custom_apps_data_door::app_events::mirror::SinkError> {
         self.deleted.lock().unwrap().extend_from_slice(ids);
         Ok(())
     }
@@ -967,8 +969,8 @@ async fn an_event_purged_while_it_is_being_copied_is_deleted_from_the_log_again(
             db: tw.t.db.clone(),
             deleted: Mutex::new(Vec::new()),
         });
-        oxy_api_custom_apps::app_events::mirror::install_log(log.clone());
-        oxy_api_custom_apps::app_events::mirror::mirror_once(&tw.t.db)
+        oxy_server::custom_apps_data_door::app_events::mirror::install_log(log.clone());
+        oxy_server::custom_apps_data_door::app_events::mirror::mirror_once(&tw.t.db)
             .await
             .expect("mirror");
         let mut deleted = log.deleted.lock().unwrap().clone();
@@ -987,13 +989,13 @@ async fn an_event_purged_while_it_is_being_copied_is_deleted_from_the_log_again(
 struct RecordingLog(Mutex<Vec<Uuid>>);
 
 #[async_trait]
-impl oxy_api_custom_apps::app_events::mirror::EventLog for RecordingLog {
+impl oxy_server::custom_apps_data_door::app_events::mirror::EventLog for RecordingLog {
     async fn append(
         &self,
         _: &sea_orm::DatabaseConnection,
         _: Uuid,
-        rows: &[oxy_api_custom_apps::app_events::mirror::Logged],
-    ) -> Result<(), oxy_api_custom_apps::app_events::mirror::SinkError> {
+        rows: &[oxy_server::custom_apps_data_door::app_events::mirror::Logged],
+    ) -> Result<(), oxy_server::custom_apps_data_door::app_events::mirror::SinkError> {
         self.0
             .lock()
             .unwrap()
@@ -1005,7 +1007,7 @@ impl oxy_api_custom_apps::app_events::mirror::EventLog for RecordingLog {
         _: &sea_orm::DatabaseConnection,
         _: Uuid,
         _: i64,
-    ) -> Result<(), oxy_api_custom_apps::app_events::mirror::SinkError> {
+    ) -> Result<(), oxy_server::custom_apps_data_door::app_events::mirror::SinkError> {
         Ok(())
     }
     async fn delete(
@@ -1013,7 +1015,7 @@ impl oxy_api_custom_apps::app_events::mirror::EventLog for RecordingLog {
         _: &sea_orm::DatabaseConnection,
         _: Uuid,
         _: &[Uuid],
-    ) -> Result<(), oxy_api_custom_apps::app_events::mirror::SinkError> {
+    ) -> Result<(), oxy_server::custom_apps_data_door::app_events::mirror::SinkError> {
         Ok(())
     }
 }
@@ -1041,8 +1043,8 @@ async fn events_of_orgs_with_the_flag_off_never_stall_the_mirror_for_the_others(
         )
         .await;
         let log = Arc::new(RecordingLog(Mutex::new(Vec::new())));
-        oxy_api_custom_apps::app_events::mirror::install_log(log.clone());
-        oxy_api_custom_apps::app_events::mirror::mirror_once(&tw.t.db)
+        oxy_server::custom_apps_data_door::app_events::mirror::install_log(log.clone());
+        oxy_server::custom_apps_data_door::app_events::mirror::mirror_once(&tw.t.db)
             .await
             .expect("mirror");
         let mut copied = log.0.lock().unwrap().clone();
@@ -1138,8 +1140,8 @@ async fn more_events_of_flag_off_orgs_than_a_pass_reads_never_stall_the_mirror()
         )
         .await;
         let log = Arc::new(RecordingLog(Mutex::new(Vec::new())));
-        oxy_api_custom_apps::app_events::mirror::install_log(log.clone());
-        oxy_api_custom_apps::app_events::mirror::mirror_once(&tw.t.db)
+        oxy_server::custom_apps_data_door::app_events::mirror::install_log(log.clone());
+        oxy_server::custom_apps_data_door::app_events::mirror::mirror_once(&tw.t.db)
             .await
             .expect("mirror");
         let mut copied = log.0.lock().unwrap().clone();

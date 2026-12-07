@@ -1,6 +1,6 @@
 //! The staff endpoints over app events (design §6.8), the routes `oxyc events`
-//! calls (`sdk/cli/src/commands/events.ts`), driven through the router
-//! `public_routes()` mounts, as the guest.
+//! calls (`sdk/cli/src/commands/events.ts`), driven through the merged
+//! custom-app public tree `oxy-server` mounts, as the guest.
 //!
 //! Events and deliveries are stored through `fan_out`, the platform half of
 //! the relay, so a production delivery is `pending` with a real task row; its
@@ -28,12 +28,11 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use chrono::{DateTime, Utc};
 use entity::{app_event_deliveries as deliveries, workspaces};
-use oxy_api_custom_apps::app_events::relay::RelayedEvent;
-use oxy_api_custom_apps::app_events::relay::testing::fan_out;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
-use oxy_api_custom_apps::public_routes;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps_data::events::{OxyEvent, event_id, qualified_type};
+use oxy_server::custom_apps_data_door::app_events::relay::RelayedEvent;
+use oxy_server::custom_apps_data_door::app_events::relay::testing::fan_out;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,
@@ -262,8 +261,10 @@ impl Fix {
     }
 }
 
-/// `method uri` (below `/api`), with `body` as JSON, through the router
-/// `public_routes()` mounts, as the guest: its status and its JSON body
+/// `method uri` (below `/api`), with `body` as JSON, through the custom-app
+/// public tree `oxy-server` mounts (this crate's and the data surface's,
+/// merged: the event routes are `oxy-api-custom-apps-data`'s since custom-apps
+/// split C5), as the guest: its status and its JSON body
 /// (`null` when it has none).
 pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
     let request = Request::builder().method(method).uri(uri);
@@ -274,7 +275,7 @@ pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (Sta
         None => request.body(Body::empty()),
     }
     .expect("request");
-    let response = public_routes(crate::custom_apps_state())
+    let response = oxy_server::custom_apps_public_routes(&oxy_server::router::bare_app_state())
         .oneshot(request)
         .await
         .expect("oneshot");

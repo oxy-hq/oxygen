@@ -37,6 +37,9 @@ crates/api-custom-apps-agent/                      @luong-komorebi @NTtanh
 # The promote checks, cut out of it in domain CA3 too (the second cut); owners
 # unchanged.
 crates/api-custom-apps-build-checks/               @luong-komorebi @NTtanh
+# App events and the OLTP change stream, cut out of it in custom-apps split C5;
+# owners unchanged.
+crates/api-custom-apps-data/                       @luong-komorebi @NTtanh
 # (`crates/app/src/server/api/custom_apps_*` is gone: its last file,
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)

@@ -3,7 +3,9 @@
 //! batch each, and one that passes it alone holds its writer, with nothing
 //! declared.
 
-use oxy_api_custom_apps::oltp_changes::relay::{COPY_BACKLOG, COPY_CHUNK_ROWS, Limits, RelayStats};
+use oxy_server::custom_apps_data_door::oltp_changes::relay::{
+    COPY_BACKLOG, COPY_CHUNK_ROWS, Limits, RelayStats,
+};
 
 use super::{Relay, text, with_relay};
 use crate::oltp_changes_fixture::LEASES_SQL;

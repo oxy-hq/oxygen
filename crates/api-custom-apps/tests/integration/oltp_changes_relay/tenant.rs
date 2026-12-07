@@ -13,10 +13,10 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use oxy_api_custom_apps::oltp_changes::relay::sink::install_sink;
-use oxy_api_custom_apps::oltp_changes::relay::tenant_writers::claim;
-use oxy_api_custom_apps::oltp_changes::resync::resync;
 use oxy_custom_apps_data::oltp_changes::relay_vocab::schema_name;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::sink::install_sink;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::tenant_writers::claim;
+use oxy_server::custom_apps_data_door::oltp_changes::resync::resync;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 

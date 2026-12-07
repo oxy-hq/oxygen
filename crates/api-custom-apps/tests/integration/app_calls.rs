@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use oxy_api_custom_apps::app_events::relay::relay_once;
+use oxy_server::custom_apps_data_door::app_events::relay::relay_once;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::app_events_delivery::{publish_app, with_fx};

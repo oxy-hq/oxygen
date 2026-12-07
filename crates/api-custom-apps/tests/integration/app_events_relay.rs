@@ -25,11 +25,6 @@ use entity::{
     workspaces,
 };
 use futures::FutureExt as _;
-use oxy_api_custom_apps::app_events::relay::testing::{fan_out, relay_rows};
-use oxy_api_custom_apps::app_events::relay::{
-    BATCH, RELAY_KIND, RelayExecutor, RelayPayload, RelayStats, RelayedEvent, enqueue_relay,
-    listener_task_policy, relay_once, sweep_once,
-};
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps_data::event_store::schema::live_revision;
@@ -41,6 +36,11 @@ use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
 use oxy_oltp::events::{self as outbox, PUBLISH_SQL};
 use oxy_oltp::resolver::{WriterConnection, resolve_writer_connection_for_org};
 use oxy_oltp::schema::app_writer_name;
+use oxy_server::custom_apps_data_door::app_events::relay::testing::{fan_out, relay_rows};
+use oxy_server::custom_apps_data_door::app_events::relay::{
+    BATCH, RELAY_KIND, RelayExecutor, RelayPayload, RelayStats, RelayedEvent, enqueue_relay,
+    listener_task_policy, relay_once, sweep_once,
+};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
@@ -2277,10 +2277,13 @@ async fn an_events_body_stays_in_the_store_until_retention_deletes_it() {
         assert_eq!(bodies(&r, id).await, 1, "relayed, the body stays");
 
         age_event(&r, id, 31).await;
-        let stats =
-            oxy_api_custom_apps::app_events::retention::sweep_org(&r.t.db, Utc::now(), r.org())
-                .await
-                .expect("sweep");
+        let stats = oxy_server::custom_apps_data_door::app_events::retention::sweep_org(
+            &r.t.db,
+            Utc::now(),
+            r.org(),
+        )
+        .await
+        .expect("sweep");
         assert_eq!(stats.events_deleted, 1, "{stats:?}");
         assert!(r.events().await.is_empty());
         assert_eq!(bodies(&r, id).await, 0, "the body went with the event");
@@ -2341,10 +2344,13 @@ async fn retention_deletes_old_relayed_bodies_no_event_points_at() {
         // An event past retention, so the pass connects to the org's store.
         age_event(&r, expired, 31).await;
 
-        let stats =
-            oxy_api_custom_apps::app_events::retention::sweep_org(&r.t.db, Utc::now(), r.org())
-                .await
-                .expect("sweep");
+        let stats = oxy_server::custom_apps_data_door::app_events::retention::sweep_org(
+            &r.t.db,
+            Utc::now(),
+            r.org(),
+        )
+        .await
+        .expect("sweep");
         assert_eq!(stats.events_deleted, 1, "{stats:?}");
         assert_eq!(bodies(&r, expired).await, 0, "deleted with its event");
         assert_eq!(bodies(&r, orphan).await, 0, "relayed 32 days ago: deleted");
@@ -2379,8 +2385,13 @@ async fn retention_keeps_an_event_whose_store_it_cannot_reach() {
                     .expect("set the store's status");
             }
         };
-        let sweep =
-            || oxy_api_custom_apps::app_events::retention::sweep_org(&r.t.db, Utc::now(), r.org());
+        let sweep = || {
+            oxy_server::custom_apps_data_door::app_events::retention::sweep_org(
+                &r.t.db,
+                Utc::now(),
+                r.org(),
+            )
+        };
 
         // A store the platform cannot use.
         set_status("failed").await;

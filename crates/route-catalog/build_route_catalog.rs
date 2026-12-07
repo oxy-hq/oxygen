@@ -373,6 +373,15 @@ const SEEDS: &[Seed] = &[
     // piece, out of `oxy_api_custom_apps::public_routes` in domain CA3
     // (2026-12-02), merged on the same public seam by `oxy-server`.
     seed("public", "/api", "oxy_api_custom_apps_agent", "routes"),
+    // App events' staff routes and an event's chain: the data piece, out of
+    // `oxy_api_custom_apps::public_routes` in custom-apps split C5, merged
+    // into that tree by `oxy-server` (`custom_apps_public_routes`).
+    seed(
+        "public",
+        "/api",
+        "oxy_api_custom_apps_data",
+        "public_routes",
+    ),
     seed("org", "/api", "oxy_api_custom_apps", "routes"),
     // The promote checks (domain CA3): handed into that `/customer-apps` nest.
     seed(

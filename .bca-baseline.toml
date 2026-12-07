@@ -2803,7 +2803,7 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/api/dead.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/api/dead.rs"
 qualified = "dead"
 metric = "abc"
 value = 41.82104733265297
@@ -2821,61 +2821,61 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/gate.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/gate.rs"
 qualified = "check"
 metric = "cognitive"
 value = 26.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/relay.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 701.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/relay.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
 qualified = "deliver"
 metric = "abc"
 value = 46.70117771534247
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/relay.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
 qualified = "relay_rows"
 metric = "abc"
 value = 52.09606511052442
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/relay.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
 qualified = "store"
 metric = "abc"
 value = 44.19275958796871
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/relay.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
 qualified = "store_and_fan_out"
 metric = "abc"
 value = 70.07139216541941
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/relay.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
 qualified = "store_and_fan_out"
 metric = "cognitive"
 value = 34.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/relay.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
 qualified = "store_and_fan_out"
 metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/retention.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/retention.rs"
 qualified = "delete_org_events"
 metric = "abc"
 value = 54.16641025580336
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/retention.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/retention.rs"
 qualified = "delete_schemas"
 metric = "abc"
 value = 43.520110293977886
@@ -2941,67 +2941,67 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/migrations.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/migrations.rs"
 qualified = "breaks"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/migrations.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/migrations.rs"
 qualified = "check"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/mod.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/mod.rs"
 qualified = "page"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/publish.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/publish.rs"
 qualified = "publish_change"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/reader.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/reader.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 605.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/reader.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/reader.rs"
 qualified = "AirhouseTableReader::change_page"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/resync.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/resync.rs"
 qualified = "resync"
 metric = "abc"
 value = 45.661800227323496
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/resync.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/resync.rs"
 qualified = "resync"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/track.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/track.rs"
 qualified = "publish_range"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/track.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/track.rs"
 qualified = "track_cursor"
 metric = "abc"
 value = 67.38694235532579
 
 [[entry]]
-path = "crates/api-custom-apps/src/events/app_events/table_watch/track.rs"
+path = "crates/api-custom-apps-data/src/events/app_events/table_watch/track.rs"
 qualified = "track_cursor"
 metric = "cyclomatic"
 value = 17.0

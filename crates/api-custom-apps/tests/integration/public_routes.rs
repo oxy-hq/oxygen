@@ -72,3 +72,58 @@ async fn a_route_this_crate_does_not_mount_is_a_404() {
 fn the_flat_api_tree_builds_with_each_custom_app_route_mounted_once() {
     let _ = crate::custom_app_functions_fixture::flat_api_router();
 }
+
+/// `/customer-apps/{project_id}/events` is mounted by two crates since
+/// custom-apps split C5: the bundle SDK's ingest (`POST`) here, an event's
+/// chain (`GET …?root=`) in `oxy-api-custom-apps-data`. `oxy-server` merges the
+/// two trees (`custom_apps_public_routes`), and axum merges the two method
+/// routers into one route because the path, parameter name included, is the
+/// same. Through that merged tree both methods reach a handler: a method that
+/// fell out would be a `405`, a path that fell out a `404`. No database: each
+/// handler answers (a refusal or a 500), which a missing route never does.
+#[tokio::test]
+async fn the_shared_events_path_routes_both_methods_through_the_merged_tree() {
+    let merged = oxy_server::custom_apps_public_routes(&oxy_server::router::bare_app_state());
+    let project = uuid::Uuid::new_v4();
+    for method in ["GET", "POST"] {
+        let response = merged
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(format!("/customer-apps/{project}/events?root={project}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_ne!(response.status(), StatusCode::NOT_FOUND, "{method}");
+        assert_ne!(
+            response.status(),
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{method}"
+        );
+    }
+}
+
+/// The staff event routes are the data surface's since custom-apps split C5,
+/// so this crate's own tree no longer mounts them: the merged tree does.
+#[tokio::test]
+async fn the_staff_event_routes_ride_the_merged_tree_not_this_crate() {
+    let path = "/customer-apps/acme/events/types";
+    let own = app()
+        .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(own.status(), StatusCode::NOT_FOUND, "{path} in this crate");
+    let merged = oxy_server::custom_apps_public_routes(&oxy_server::router::bare_app_state())
+        .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_ne!(
+        merged.status(),
+        StatusCode::NOT_FOUND,
+        "{path} in the merged tree"
+    );
+}

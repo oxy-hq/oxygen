@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use oxy_api_custom_apps::oltp_changes::relay::RelayStats;
-use oxy_api_custom_apps::oltp_changes::relay::sink::install_sink;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::RelayStats;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::sink::install_sink;
 
 use super::duck::AirhouseLater;
 use super::{text, with_relay};

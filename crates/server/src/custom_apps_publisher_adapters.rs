@@ -13,12 +13,12 @@
 
 use async_trait::async_trait;
 use entity::{app_builds, apps};
-use oxy_api_custom_apps::app_events::gate;
 use oxy_api_custom_apps::custom_apps_migrations::{
     PromoteFiles, apply_airhouse_on_promote, apply_on_promote, promote_nudge,
 };
 use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::queue_staging_migrations;
 use oxy_api_custom_apps::custom_apps_sandboxes::publish::{SandboxBuild, queue_migrations};
+use oxy_api_custom_apps_data::app_events::gate;
 use oxy_custom_apps::app_migrations::oltp_install::{InstallError, InstallSummary};
 use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
 use oxy_custom_apps::bundle_validation::BundleValidation;
@@ -49,7 +49,7 @@ impl OltpInstalls for OltpStoreInstalls {
         app_slug: &str,
         declared: Option<&OltpChangesConfig>,
     ) -> Result<InstallSummary, InstallError> {
-        oxy_api_custom_apps::oltp_changes::install::install_on_promote(
+        oxy_api_custom_apps_data::oltp_changes::install::install_on_promote(
             db, org_id, app_slug, declared,
         )
         .await

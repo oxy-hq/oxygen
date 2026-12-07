@@ -3,8 +3,8 @@
 //! ([`Relay::settle`]), and the reads of a baseline's store rows, its
 //! markers and its current-state view.
 
-use oxy_api_custom_apps::oltp_changes::relay::Limits;
-use oxy_api_custom_apps::oltp_changes::relay::render::BASELINES_TABLE;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::Limits;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::render::BASELINES_TABLE;
 
 use super::Relay;
 

@@ -49,6 +49,15 @@ mod custom_apps_read_plane;
 mod custom_apps_seams;
 mod custom_apps_usage_counter;
 pub use custom_apps_console_ports::custom_apps_seed_moves;
+/// App events and the OLTP change stream (`oxy-api-custom-apps-data`,
+/// custom-apps split C5), as the integration tests of the custom-apps surfaces
+/// reach them: a sibling's tests take `oxy-server` as a dev-dependency, never
+/// the data piece itself, the door the publish piece's
+/// ([`custom_apps_publish_door`]) set. A T4 re-export, which the re-export rule
+/// allows.
+pub mod custom_apps_data_door {
+    pub use oxy_api_custom_apps_data::{app_events, oltp_changes, public_routes};
+}
 /// The publish saga's entry points, as the integration tests and the shared
 /// harness fixtures of the custom-apps surfaces reach them (custom-apps split
 /// C10b-prep). The door the build-checks cut set: a sibling's tests take
@@ -71,8 +80,8 @@ mod threads_seams;
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
     custom_apps_domain_routes, custom_apps_env_branch_homes, custom_apps_function_invoker,
-    custom_apps_function_relay, custom_apps_publisher, custom_apps_sandbox_token_audit,
-    custom_apps_state, custom_apps_usage_counter,
+    custom_apps_function_relay, custom_apps_public_routes, custom_apps_publisher,
+    custom_apps_sandbox_token_audit, custom_apps_state, custom_apps_usage_counter,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
@@ -481,6 +490,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_frontline::public_route_roles())
                 .chain(oxy_api_identity::public_route_roles())
                 .chain(oxy_api_custom_apps::public_route_roles())
+                .chain(oxy_api_custom_apps_data::public_route_roles())
                 .chain(oxy_api_custom_apps_agent::route_roles())
                 .chain(oxy_api_decision::public_route_roles())
                 .chain(oxy_api_slack::public_route_roles())

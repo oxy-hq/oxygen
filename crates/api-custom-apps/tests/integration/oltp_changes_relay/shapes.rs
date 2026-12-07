@@ -3,7 +3,7 @@
 //! holds that table alone, its rows left in the log, while the writer's
 //! other tables keep shipping.
 
-use oxy_api_custom_apps::oltp_changes::relay::RelayStats;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::RelayStats;
 
 use super::{Relay, text, with_relay};
 use crate::oltp_changes_fixture::LEASES_SQL;

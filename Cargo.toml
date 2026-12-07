@@ -14,6 +14,7 @@ members = [
   "crates/api-custom-apps",
   "crates/api-custom-apps-agent",
   "crates/api-custom-apps-build-checks",
+  "crates/api-custom-apps-data",
   "crates/route-catalog",
   "crates/tenancy/core",
   "crates/identity/core",

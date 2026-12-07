@@ -22,9 +22,6 @@ use crate::surface_contexts::custom_apps::DataPlaneQueryExecutor;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::any;
-use oxy_api_custom_apps::app_events::relay as app_events_relay;
-use oxy_api_custom_apps::app_events::retention as app_events_retention;
-use oxy_api_custom_apps::app_events::table_watch as app_table_watch;
 use oxy_api_custom_apps::catalog_installs::sweep as catalog_installs_sweep;
 use oxy_api_custom_apps::custom_apps_env_branch::task as env_branch_task;
 use oxy_api_custom_apps::custom_apps_nonproduction::{staging_task, staging_task_executor};
@@ -33,9 +30,12 @@ use oxy_api_custom_apps::custom_apps_sandboxes::{
 };
 use oxy_api_custom_apps::custom_apps_usage_backfill::{self, USAGE_BACKFILL_KIND};
 use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
-use oxy_api_custom_apps::oltp_changes::relay as oltp_changes_relay;
-use oxy_api_custom_apps::oltp_changes::relay::sweep as oltp_changes_sweep;
 use oxy_api_custom_apps::serve as custom_apps_serve;
+use oxy_api_custom_apps_data::app_events::relay as app_events_relay;
+use oxy_api_custom_apps_data::app_events::retention as app_events_retention;
+use oxy_api_custom_apps_data::app_events::table_watch as app_table_watch;
+use oxy_api_custom_apps_data::oltp_changes::relay as oltp_changes_relay;
+use oxy_api_custom_apps_data::oltp_changes::relay::sweep as oltp_changes_sweep;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::storage::{retention, sweeper};
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
@@ -291,7 +291,7 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
         domain_routes: custom_apps_domain_routes(),
         usage_counter: custom_apps_usage_counter(),
-        oltp_status: Arc::new(oxy_api_custom_apps::oltp_changes::PlatformOltpChangeStatus),
+        oltp_status: Arc::new(oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus),
         env_homes: custom_apps_env_branch_homes(),
     }
 }
@@ -316,7 +316,7 @@ pub fn custom_apps_usage_counter() -> Arc<dyn oxy_custom_apps::usage_probe::Usag
 /// reach them (`oxy_custom_apps_data::ports::AppEventsHost`, custom-apps split
 /// C5-prep): the one implementation, which each of them takes from this door.
 pub fn custom_apps_app_events_host() -> Arc<dyn oxy_custom_apps_data::ports::AppEventsHost> {
-    Arc::new(oxy_api_custom_apps::app_events::host_port::PlatformAppEventsHost)
+    Arc::new(oxy_api_custom_apps_data::app_events::host_port::PlatformAppEventsHost)
 }
 
 /// The custom-app usage sink (`oxy_custom_apps::usage_airhouse::UsageSink`,
@@ -429,11 +429,17 @@ pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::workspace_routes(custom_apps_state(state)).with_state(())
 }
 
-/// The custom-app public tree: health, logs, webhooks, the shell and events.
-/// Its data plane and one-shot ask (`oxy-api-custom-apps-agent`, domain CA3)
-/// need the driver ports: `driver_seams`.
-pub(crate) fn custom_apps_public_routes(state: &AppState) -> Router {
-    oxy_api_custom_apps::public_routes(custom_apps_state(state)).with_state(())
+/// The custom-app public tree: health, logs, webhooks, the shell and the
+/// bundle SDK's event ingest, and the staff event routes and an event's chain
+/// (`oxy-api-custom-apps-data`, custom-apps split C5), merged here so the
+/// `/customer-apps/{project_id}/events` route the two share holds both its
+/// methods. Its data plane and one-shot ask (`oxy-api-custom-apps-agent`,
+/// domain CA3) need the driver ports: `driver_seams`. Public so the
+/// surfaces' tests drive the merged tree the seam mounts.
+pub fn custom_apps_public_routes(state: &AppState) -> Router {
+    oxy_api_custom_apps::public_routes(custom_apps_state(state))
+        .with_state(())
+        .merge(oxy_api_custom_apps_data::public_routes())
 }
 
 /// The staff console's CI publish tokens, behind `PlatformApps`.

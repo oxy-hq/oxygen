@@ -6,9 +6,11 @@
 //! behind a long transaction backs off, failing only its writer, and tries
 //! no bump until its retry.
 
-use oxy_api_custom_apps::oltp_changes::relay::Limits;
-use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
-use oxy_api_custom_apps::oltp_changes::relay::render::{BASELINES_TABLE, progress_write_sql};
+use oxy_server::custom_apps_data_door::oltp_changes::relay::Limits;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
+use oxy_server::custom_apps_data_door::oltp_changes::relay::render::{
+    BASELINES_TABLE, progress_write_sql,
+};
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
 use super::{PRODUCTION, Relay, text, with_relay};

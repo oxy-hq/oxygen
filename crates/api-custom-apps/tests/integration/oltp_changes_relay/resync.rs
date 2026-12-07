@@ -3,10 +3,12 @@
 //! the relay's ceiling is baselined whole; it is refused with the flag off,
 //! and for a table that is not captured.
 
-use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
-use oxy_api_custom_apps::oltp_changes::relay::{COPY_BACKLOG, COPY_CHUNK_ROWS, Limits};
-use oxy_api_custom_apps::oltp_changes::resync::{resync, resync_with};
 use oxy_custom_apps_data::oltp_changes::resync::{Discarded, ResyncError, ResyncReport};
+use oxy_server::custom_apps_data_door::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
+use oxy_server::custom_apps_data_door::oltp_changes::relay::{
+    COPY_BACKLOG, COPY_CHUNK_ROWS, Limits,
+};
+use oxy_server::custom_apps_data_door::oltp_changes::resync::{resync, resync_with};
 
 use super::guards::disable_oltp_changes;
 use super::{PRODUCTION, Relay, text, with_relay};

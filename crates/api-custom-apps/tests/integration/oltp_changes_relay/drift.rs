@@ -10,9 +10,9 @@
 //! read by the next pass. The local provider's owner may not create the
 //! guard, so the app's writer can disable its own capture here.
 
-use oxy_api_custom_apps::oltp_changes::install::install_on_promote;
 use oxy_custom_apps::manifest::OltpChangesConfig;
 use oxy_oltp::changes::INSTALL_LOCK_SQL;
+use oxy_server::custom_apps_data_door::oltp_changes::install::install_on_promote;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::json;
 

@@ -2,7 +2,7 @@ import { apiClient } from "./axios";
 
 /**
  * The staff reads over an org's app events: the routes `oxyc events` calls
- * (`crates/api-custom-apps/src/events/app_events/api`). Field names are camelCase on the wire
+ * (`crates/api-custom-apps-data/src/events/app_events/api`). Field names are camelCase on the wire
  * because the CLI's requests are the contract; they are kept as-is here.
  *
  * Reads only. They take app-admin standing (staff with `manage_apps` over the org, or

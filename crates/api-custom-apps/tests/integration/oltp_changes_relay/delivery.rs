@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use oxy_api_custom_apps::oltp_changes::relay::sink::install_sink;
-use oxy_api_custom_apps::oltp_changes::relay::{Limits, RelayStats};
+use oxy_server::custom_apps_data_door::oltp_changes::relay::sink::install_sink;
+use oxy_server::custom_apps_data_door::oltp_changes::relay::{Limits, RelayStats};
 
 use super::duck::{FailsOnceAfterCommit, LOST_AFTER_COMMIT};
 use super::{PRODUCTION, Relay, text, with_relay};

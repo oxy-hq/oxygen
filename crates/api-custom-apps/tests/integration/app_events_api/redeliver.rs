@@ -3,7 +3,7 @@
 
 use axum::http::{Method, StatusCode};
 use chrono::{DateTime, Utc};
-use oxy_api_custom_apps::app_events::retention::sweep_org;
+use oxy_server::custom_apps_data_door::app_events::retention::sweep_org;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::json;
 use uuid::Uuid;

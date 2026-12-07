@@ -41,6 +41,12 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "api-custom-apps-build-checks",
         surface: true,
     },
+    // App events and the OLTP change stream, cut out of the first crate in
+    // custom-apps split C5.
+    CustomAppsCrate {
+        dir: "api-custom-apps-data",
+        surface: true,
+    },
     CustomAppsCrate {
         dir: "custom-apps",
         surface: false,

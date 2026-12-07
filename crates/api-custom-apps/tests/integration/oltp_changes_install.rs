@@ -16,9 +16,6 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use futures::FutureExt as _;
-use oxy_api_custom_apps::oltp_changes::install::{
-    InstallError, InstallSummary, install_on_promote,
-};
 use oxy_custom_apps::app_migrations::types::MigrationError;
 use oxy_custom_apps::manifest::{OltpChangesConfig, OltpChangesTable};
 use oxy_oltp::provider::{LocalProvider, host_from_dsn};
@@ -26,6 +23,9 @@ use oxy_oltp::resolver::resolve_writer_connection_for_org;
 use oxy_oltp::schema::app_writer_name;
 use oxy_oltp::sql::PgSqlExecutor;
 use oxy_oltp::{GrantLevel, OltpProvisioner, WriterRef};
+use oxy_server::custom_apps_data_door::oltp_changes::install::{
+    InstallError, InstallSummary, install_on_promote,
+};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set};
 use serde_json::{Value, json};
 use tokio_postgres::Client;
