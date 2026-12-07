@@ -47,7 +47,7 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
          actor goes through `for_request`",
     ),
     (
-        "@ca/environments/custom_apps_sandboxes/expiry_audit.rs",
+        "@ca/custom_apps_sandboxes/expiry_audit.rs",
         "a sandbox deleted by the expiry sweep on the global worker's tick: no \
          request, so the actor is the system; a person's create or delete goes \
          through `for_request`",
@@ -82,7 +82,7 @@ const SYSTEM_SINK_CALLERS: &[(&str, &str)] = &[
         "the token sweeper expiring an unused token, on the global worker's tick",
     ),
     (
-        "@ca/environments/custom_apps_sandboxes/token_ended.rs",
+        "@ca/custom_apps_sandboxes/token_ended.rs",
         "the sandbox maintenance loop ending a dead token's sandboxes, on the \
          global worker's tick",
     ),

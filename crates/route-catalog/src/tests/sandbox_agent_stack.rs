@@ -372,9 +372,19 @@ fn the_publish_route_is_mounted_outside_the_console_layers() {
             .iter()
             .all(|(action, _)| *action == Action::AppNonProduction)
     );
-    // Every other console row is registered inside the call, so they apply.
+    // Every other console row is registered inside the call, so they apply:
+    // the sandbox routes arrive as the environments piece's console router
+    // (custom-apps split C6), merged inside the call, and that router holds them.
     let environments = nest
-        .find("\"/{id}/environments\"")
-        .expect("the sandbox routes");
+        .find(".merge(environments.console)")
+        .expect("the environments' console routes are merged into the nest");
     assert!(open < environments && environments < close);
+    let piece = lib_of_crate_holding("custom_apps_sandboxes/handlers.rs");
+    let console = &piece[piece
+        .find("pub fn console_routes(")
+        .expect("the environments piece builds its console routes")..];
+    assert!(
+        console.contains("\"/{id}/environments\""),
+        "the sandbox routes left the environments piece's console routes"
+    );
 }

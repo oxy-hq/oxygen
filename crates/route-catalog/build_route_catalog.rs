@@ -419,10 +419,25 @@ const SEEDS: &[Seed] = &[
         "oxy_api_custom_apps_build_checks",
         "runner_routes",
     ),
+    // The environments (custom-apps split C6): their console routes handed
+    // into the same `/customer-apps` nest, their app and shared secrets on the
+    // workspace seam beside `oxy_api_custom_apps::workspace_routes`.
+    seed(
+        "org",
+        "/api/customer-apps",
+        "oxy_api_custom_apps_environments",
+        "console_routes",
+    ),
     seed(
         "workspace",
         "/api/{workspace_id}",
         "oxy_api_custom_apps",
+        "workspace_routes",
+    ),
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_custom_apps_environments",
         "workspace_routes",
     ),
     // And a fourth: the staff console's CI publish tokens

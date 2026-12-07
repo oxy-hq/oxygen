@@ -9212,6 +9212,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-api-custom-apps-environments"
+version = "0.5.163"
+dependencies = [
+ "agentic-core",
+ "agentic-runtime",
+ "airhouse",
+ "async-trait",
+ "axum",
+ "chrono",
+ "entity",
+ "futures",
+ "oxy-access",
+ "oxy-authn",
+ "oxy-authz",
+ "oxy-custom-apps",
+ "oxy-custom-apps-data",
+ "oxy-custom-apps-runtime",
+ "oxy-feature-flags",
+ "oxy-host-dispatch",
+ "oxy-oltp",
+ "oxy-platform",
+ "oxy-shared",
+ "oxy-surface-core",
+ "oxy-tenancy",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-postgres",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-api-custom-apps-publish"
 version = "0.5.163"
 dependencies = [
@@ -11225,6 +11263,7 @@ dependencies = [
  "oxy-api-custom-apps-agent",
  "oxy-api-custom-apps-build-checks",
  "oxy-api-custom-apps-data",
+ "oxy-api-custom-apps-environments",
  "oxy-api-custom-apps-publish",
  "oxy-api-data-plane",
  "oxy-api-decision",

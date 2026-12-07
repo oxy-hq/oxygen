@@ -7,12 +7,12 @@
 //! `staging_airhouse_migrations`.
 
 use entity::app_builds;
-use oxy_api_custom_apps::custom_apps_migrations::{
-    AirhouseDrop, AirhouseHome, apply_airhouse_over, drop_environment_schema_over,
-};
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps::declared_migrations::declare_airhouse;
+use oxy_server::custom_apps_environments_door::custom_apps_migrations::{
+    AirhouseDrop, AirhouseHome, apply_airhouse_over, drop_environment_schema_over,
+};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;

@@ -199,6 +199,12 @@ t2 = [
   # saga reaches it through the producer that sank into oxy-custom-apps.
   "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-custom-apps-agent",
   "oxy-api-custom-apps-build-checks",
+  # oxy-api-custom-apps-environments (custom-apps split C6): sandboxes, secrets,
+  # migrations, non-production, schedules and the staging held list. A sibling
+  # surface: oxy-api-custom-apps and it reach each other through ports in
+  # oxy-custom-apps and oxy-custom-apps-runtime that oxy-server wires, and its
+  # console routes are handed into oxy-api-custom-apps' guard stack.
+  "oxy-api-custom-apps-environments",
   # oxy-api-custom-apps-data (custom-apps split C5): app events and the OLTP
   # change stream, cut out of oxy-api-custom-apps as a sibling surface. The
   # functions group and the console reach it through the `AppEventsHost` and
@@ -279,7 +285,7 @@ analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
 cameras       = ["oxy-cameras", "oxy-api-cameras"]
-custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data"]
+custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data"]
 data-plane    = ["oxy-api-data-plane"]
 decision      = ["oxy-decision", "oxy-api-decision"]
 documents     = ["oxy-api-documents"]

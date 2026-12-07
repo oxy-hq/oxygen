@@ -11,11 +11,11 @@ use crate::publishing::{publish, publish_to};
 use axum::http::StatusCode;
 use entity::{app_builds, app_environment_events, app_environments};
 use oxy_api_custom_apps::custom_apps_env_resolve::resolve_environment;
-use oxy_api_custom_apps::custom_apps_sandboxes::branch::NewBranch;
-use oxy_api_custom_apps::custom_apps_sandboxes::migrations_task::{
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::branch::NewBranch;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::migrations_task::{
     SANDBOX_MIGRATIONS_KIND, SandboxMigrationsTask,
 };
-use oxy_api_custom_apps::custom_apps_sandboxes::ops;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,

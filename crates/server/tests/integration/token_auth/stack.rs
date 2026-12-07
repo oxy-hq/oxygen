@@ -150,6 +150,7 @@ pub(crate) fn flat_api() -> Router {
             oxy_api_custom_apps::routes(
                 custom_apps_state(),
                 oxy_server::custom_apps_build_check_routes(),
+                oxy_server::custom_apps_environment_routes(&oxy_server::router::bare_app_state()),
                 oxy_server::custom_apps_publish_routes(custom_apps_state().publisher),
             )
             .layer(axum::Extension(oxy_api_notifications::live_kinds()))

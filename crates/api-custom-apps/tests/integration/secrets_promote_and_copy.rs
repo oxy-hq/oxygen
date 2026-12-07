@@ -13,10 +13,12 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use oxy_access::role_guards::WorkspaceAdmin;
-use oxy_api_custom_apps::custom_apps_secrets::{ListQuery, SetSecretRequest, admin_list};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::WorkspaceRole;
+use oxy_server::custom_apps_environments_door::custom_apps_secrets::{
+    ListQuery, SetSecretRequest, admin_list,
+};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 use uuid::Uuid;

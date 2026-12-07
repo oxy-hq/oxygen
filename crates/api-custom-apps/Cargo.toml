@@ -129,7 +129,6 @@ regex = { workspace = true }
 serde_urlencoded = { workspace = true }
 slugify = { workspace = true }
 url = { workspace = true }
-sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
 sentry = { workspace = true }
 dirs = { workspace = true }
 # agentic-llm (the one-shot image call) went with the promote checks' notes
@@ -139,6 +138,9 @@ oxy-git = { workspace = true } # GitHubAppAuth
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests' raw statements; `src/` names none since the environments left
+# (custom-apps split C6).
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
 # The tests drive real workspace contexts (`OxyProjectContext`, the gates) and
 # the server's function seams over them; the crate itself names none since
 # domain S3-7 (CA-c).

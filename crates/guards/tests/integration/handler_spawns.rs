@@ -389,7 +389,7 @@ const ALLOWED: &[(&str, &str)] = &[
          and brings waiting installs' stores up to date; it is not on a request path",
     ),
     (
-        "@ca/environments/custom_apps_env_branch/queue.rs",
+        "@ca/custom_apps_env_branch/queue.rs",
         "a queue executor's own task: `EnvBranchExecutor::execute`",
     ),
     (
@@ -432,29 +432,29 @@ const ALLOWED: &[(&str, &str)] = &[
          it; ends when the call answers",
     ),
     (
-        "@ca/environments/custom_apps_migrations/airhouse.rs",
+        "@ca/custom_apps_migrations/airhouse.rs",
         "the tokio_postgres connection driver for the migration's own client; ends \
          when the client is dropped at the end of the apply",
     ),
     (
-        "@ca/environments/custom_apps_nonproduction/staging_task_executor.rs",
+        "@ca/custom_apps_nonproduction/staging_task_executor.rs",
         "a queue executor's own task: `StagingMigrationsExecutor::execute`",
     ),
     (
-        "@ca/environments/custom_apps_sandboxes/maintenance.rs",
+        "@ca/custom_apps_sandboxes/maintenance.rs",
         "backlog: the detached sandbox-maintenance loop started at boot; it enqueues \
          the teardowns (which are queued tasks) but the tick itself runs on every pod",
     ),
     (
-        "@ca/environments/custom_apps_sandboxes/migrations_task.rs",
+        "@ca/custom_apps_sandboxes/migrations_task.rs",
         "a queue executor's own task: `SandboxMigrationsExecutor::execute`",
     ),
     (
-        "@ca/environments/custom_apps_sandboxes/oltp_task.rs",
+        "@ca/custom_apps_sandboxes/oltp_task.rs",
         "a queue executor's own task: `SandboxOltpExecutor::execute`",
     ),
     (
-        "@ca/environments/custom_apps_sandboxes/teardown_executor.rs",
+        "@ca/custom_apps_sandboxes/teardown_executor.rs",
         "a queue executor's own task: `SandboxTeardownExecutor::execute`",
     ),
     (

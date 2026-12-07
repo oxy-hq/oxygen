@@ -17,17 +17,16 @@
 
 use std::sync::Arc;
 
+use crate::custom_apps_environment_seams::{
+    custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
+    custom_apps_sandbox_token_audit,
+};
 use crate::router::{AppState, BackgroundSeam, FleetJobSeam, TaskSeam};
 use crate::surface_contexts::custom_apps::DataPlaneQueryExecutor;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::any;
 use oxy_api_custom_apps::catalog_installs::sweep as catalog_installs_sweep;
-use oxy_api_custom_apps::custom_apps_env_branch::task as env_branch_task;
-use oxy_api_custom_apps::custom_apps_nonproduction::{staging_task, staging_task_executor};
-use oxy_api_custom_apps::custom_apps_sandboxes::{
-    maintenance, migrations_task, oltp_task, teardown,
-};
 use oxy_api_custom_apps::custom_apps_usage_backfill::{self, USAGE_BACKFILL_KIND};
 use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
 use oxy_api_custom_apps::serve as custom_apps_serve;
@@ -36,6 +35,13 @@ use oxy_api_custom_apps_data::app_events::retention as app_events_retention;
 use oxy_api_custom_apps_data::app_events::table_watch as app_table_watch;
 use oxy_api_custom_apps_data::oltp_changes::relay as oltp_changes_relay;
 use oxy_api_custom_apps_data::oltp_changes::relay::sweep as oltp_changes_sweep;
+use oxy_api_custom_apps_environments::custom_apps_env_branch::task as env_branch_task;
+use oxy_api_custom_apps_environments::custom_apps_nonproduction::{
+    staging_task, staging_task_executor,
+};
+use oxy_api_custom_apps_environments::custom_apps_sandboxes::{
+    maintenance, migrations_task, oltp_task, teardown,
+};
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::storage::{retention, sweeper};
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
@@ -418,19 +424,29 @@ impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceCo
 /// (domain CA3), and so are the publish saga's (custom-apps split C10b), both
 /// mounted inside the console's nest.
 pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
+    let environments = custom_apps_environment_routes(state);
     let state = custom_apps_state(state);
     let publish =
         crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());
-    oxy_api_custom_apps::routes(state, custom_apps_build_check_routes(), publish)
-        .layer(axum::Extension(semantic_pinner()))
-        .layer(axum::Extension(oxy_api_notifications::live_kinds()))
-        .with_state(())
+    oxy_api_custom_apps::routes(
+        state,
+        custom_apps_build_check_routes(),
+        environments,
+        publish,
+    )
+    .layer(axum::Extension(semantic_pinner()))
+    .layer(axum::Extension(oxy_api_notifications::live_kinds()))
+    .with_state(())
 }
 
 /// The workspace's own app list and its app and shared secrets, inside
 /// `/{workspace_id}`.
 pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
-    oxy_api_custom_apps::workspace_routes(custom_apps_state(state)).with_state(())
+    oxy_api_custom_apps::workspace_routes(custom_apps_state(state))
+        .merge(oxy_api_custom_apps_environments::workspace_routes(
+            custom_apps_environments_state(state),
+        ))
+        .with_state(())
 }
 
 /// The custom-app public tree: health, logs, webhooks, the shell and the
@@ -482,70 +498,6 @@ pub fn custom_apps_function_invoker(
         custom_apps_app_events_host(),
         custom_apps_env_branch_homes(),
     ))
-}
-
-/// Where the function gate reads a sandbox's own OLTP branch from
-/// (`oxy_custom_apps_runtime::env_policy::EnvBranchHomes`, custom-apps split
-/// C6-prep): the environment branches' own reading.
-pub fn custom_apps_env_branch_homes() -> Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>
-{
-    Arc::new(OltpEnvBranchHomes)
-}
-
-/// What the sandboxes' maintenance sweep records an ended token's event
-/// through (`oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit`,
-/// custom-apps split C6-prep): the identity domain's token lifecycle.
-pub fn custom_apps_sandbox_token_audit()
--> Arc<dyn oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit> {
-    Arc::new(LifecycleSandboxTokenAudit)
-}
-
-/// [`custom_apps_sandbox_token_audit`]' one implementation: forwards to
-/// `oxy_identity::token_lifecycle::sandboxes_queued::record`, the one writer of
-/// `token.expired_sandboxes_queued`.
-struct LifecycleSandboxTokenAudit;
-
-#[async_trait::async_trait]
-impl oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit for LifecycleSandboxTokenAudit {
-    async fn record_queued(
-        &self,
-        txn: &sea_orm::DatabaseTransaction,
-        sink: &dyn entity::audit_sink::AuditSink,
-        token: &entity::api_tokens::Model,
-        ended_at: chrono::DateTime<chrono::Utc>,
-        queued: &[oxy_custom_apps::sandbox_token_audit::QueuedTeardown],
-    ) -> Result<(), oxy_shared::errors::OxyError> {
-        use oxy_identity::token_lifecycle::sandboxes_queued::{self, QueuedSandbox};
-        let named: Vec<QueuedSandbox> = queued
-            .iter()
-            .map(|sandbox| QueuedSandbox {
-                org_id: sandbox.org_id,
-                app_id: sandbox.app_id,
-                environment: sandbox.environment.clone(),
-                run_id: sandbox.run_id.clone(),
-            })
-            .collect();
-        sandboxes_queued::record(txn, sink, token, ended_at, &named).await
-    }
-}
-
-/// [`custom_apps_env_branch_homes`]' one implementation: forwards to
-/// `custom_apps_env_branch::home::home_for`, so the gate admits a run to the
-/// same home it always did.
-struct OltpEnvBranchHomes;
-
-#[async_trait::async_trait]
-impl oxy_custom_apps_runtime::env_policy::EnvBranchHomes for OltpEnvBranchHomes {
-    async fn home_for(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        app: &entity::apps::Model,
-        environment: &oxy_shared::custom_app_environment::AppEnvironment,
-        mode: oxy_shared::custom_apps_planes::OltpMode,
-    ) -> Result<oxy_custom_apps_runtime::env_policy::OltpHome, sea_orm::DbErr> {
-        oxy_api_custom_apps::custom_apps_env_branch::home::home_for(db, app, environment, mode)
-            .await
-    }
 }
 
 /// The relay a function invocation this pod cannot run takes to the Factory

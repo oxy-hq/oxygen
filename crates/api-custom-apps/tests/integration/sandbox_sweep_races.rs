@@ -10,9 +10,11 @@
 
 use chrono::{Duration, Utc};
 use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
-use oxy_api_custom_apps::custom_apps_sandboxes::maintenance::{stale_teardown, sweep};
-use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_custom_apps::sandbox_activity::{self as activity, idle_ttl};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::maintenance::{
+    stale_teardown, sweep,
+};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseTransaction, Statement, TransactionTrait};
 use uuid::Uuid;
 

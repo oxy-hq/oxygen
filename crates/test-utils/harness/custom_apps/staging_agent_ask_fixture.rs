@@ -156,9 +156,14 @@ pub(crate) async fn create_sandbox(t: &Tenant, app_id: Uuid, handle: &str, plane
     let environment = oxy_surface_core::custom_app_environment::AppEnvironment::Dev {
         handle: handle.into(),
     };
-    oxy_api_custom_apps::custom_apps_sandboxes::ops::create(&t.db, &app, &environment, &t.guest())
-        .await
-        .expect("create the sandbox");
+    oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops::create(
+        &t.db,
+        &app,
+        &environment,
+        &t.guest(),
+    )
+    .await
+    .expect("create the sandbox");
     if let Some(planes) = planes {
         t.db.execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,

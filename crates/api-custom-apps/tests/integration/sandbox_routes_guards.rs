@@ -8,12 +8,14 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
-use oxy_api_custom_apps::custom_apps_sandboxes::SandboxError;
-use oxy_api_custom_apps::custom_apps_sandboxes::handlers::{self, CreateEnvironmentRequest};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::SandboxError;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::handlers::{
+    self, CreateEnvironmentRequest,
+};
 use oxy_surface_core::audit::RequestActor;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
@@ -239,7 +241,9 @@ async fn an_operator_scoped_to_the_apps_org_uses_its_sandboxes() {
 }
 
 /// Production mounts the two paths in the `/customer-apps` nest of this crate's
-/// `routes()` (merged by `oxy-server`), **inside** the `admin::apps::guarded(…)` call that
+/// `routes()` (merged by `oxy-server`; the paths themselves are the environments
+/// piece's console routes since custom-apps split C6, merged as
+/// `environments.console`), **inside** the `admin::apps::guarded(…)` call that
 /// [`console`] copies — axum applies a `.layer` only to routes registered
 /// before it — and names the app id `id`, which `enforce_app_scope` reads by
 /// name.
@@ -279,10 +283,9 @@ fn the_routes_are_mounted_inside_the_console_guards() {
         })
         .expect("the guarded( call closes");
     for route in [
-        position("\"/{id}/environments\","),
-        position("\"/{id}/environments/{name}\","),
-        position("\"/{id}/environments/{name}/planes\","),
-        position("\"/{id}/environments/{name}/reset\","),
+        // The sandboxes' routes arrive as the environments piece's console
+        // router (custom-apps split C6), merged here inside the stack.
+        position(".merge(environments.console)"),
         position("\"/{id}/environments/{name}/outbox\","),
     ] {
         assert!(
@@ -290,9 +293,37 @@ fn the_routes_are_mounted_inside_the_console_guards() {
             "a route registered outside `admin::apps::guarded(…)` is not covered by its layers"
         );
     }
-    for handler in ["list", "create", "show", "delete"] {
-        position(&format!("custom_apps_sandboxes::handlers::{handler})"));
+    // And that router holds the sandbox routes, under the same `id` name.
+    let pieces = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../api-custom-apps-environments/src/lib.rs"),
+    )
+    .expect("read the environments piece's src/lib.rs");
+    let piece = pieces
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let console_at = piece
+        .find("pub fn console_routes(")
+        .expect("the environments piece builds its console routes");
+    let in_console = |needle: &str| {
+        assert!(
+            piece[console_at..].contains(needle),
+            "the environments piece's console routes no longer contain {needle:?}"
+        );
+    };
+    for route in [
+        "\"/{id}/environments\",",
+        "\"/{id}/environments/{name}\",",
+        "\"/{id}/environments/{name}/planes\",",
+        "\"/{id}/environments/{name}/reset\",",
+    ] {
+        in_console(route);
     }
-    position("custom_apps_sandboxes::planes::set)");
-    position("custom_apps_sandboxes::reset::reset)");
+    for handler in ["list", "create", "show", "delete"] {
+        in_console(&format!("custom_apps_sandboxes::handlers::{handler})"));
+    }
+    in_console("custom_apps_sandboxes::planes::set)");
+    in_console("custom_apps_sandboxes::reset::reset)");
 }

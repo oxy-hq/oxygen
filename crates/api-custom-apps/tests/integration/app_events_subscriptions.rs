@@ -10,8 +10,8 @@
 use agentic_core::delegation::TaskOutcome;
 use chrono::Utc;
 use entity::{app_event_subscriptions as subs, organizations};
-use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_custom_apps_data::event_store::subscriptions::listeners;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

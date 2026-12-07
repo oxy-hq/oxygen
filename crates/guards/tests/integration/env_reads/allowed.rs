@@ -92,7 +92,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_SANDBOX_MAINTENANCE_INTERVAL_SECS",
-        "@ca/environments/custom_apps_sandboxes/maintenance.rs",
+        "@ca/custom_apps_sandboxes/maintenance.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -942,7 +942,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STAGING_AIRHOUSE_MIGRATION_DEADLINE_SECS",
-        "@ca/environments/custom_apps_nonproduction/staging_task_executor.rs",
+        "@ca/custom_apps_nonproduction/staging_task_executor.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

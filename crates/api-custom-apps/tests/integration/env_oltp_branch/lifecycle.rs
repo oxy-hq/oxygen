@@ -18,10 +18,10 @@
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_env_branch::task::run;
-use oxy_api_custom_apps::custom_apps_sandboxes::maintenance::sweep;
-use oxy_api_custom_apps::custom_apps_sandboxes::oltp_task::SANDBOX_OLTP_KIND;
 use oxy_oltp::env_branches::find_for_app;
+use oxy_server::custom_apps_environments_door::custom_apps_env_branch::task::run;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::maintenance::sweep;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::oltp_task::SANDBOX_OLTP_KIND;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

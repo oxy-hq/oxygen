@@ -5,10 +5,10 @@
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
-use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::{
+use oxy_server::custom_apps_environments_door::custom_apps_nonproduction::staging_task::{
     STAGING_MIGRATIONS_KIND, StagingMigrationTask, enqueue,
 };
-use oxy_api_custom_apps::custom_apps_nonproduction::staging_task_executor::StagingMigrationsExecutor;
+use oxy_server::custom_apps_environments_door::custom_apps_nonproduction::staging_task_executor::StagingMigrationsExecutor;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 

@@ -34,13 +34,13 @@ fn handed_in_tasks() -> String {
 /// customer's workspace unhealthy.
 #[test]
 fn the_sandbox_and_relay_task_kinds_are_platform_daemons_in_every_list() {
-    use oxy_api_custom_apps::custom_apps_env_branch::task::ENV_OLTP_BRANCH_KIND;
-    use oxy_api_custom_apps::custom_apps_sandboxes::migrations_task::SANDBOX_MIGRATIONS_KIND;
-    use oxy_api_custom_apps::custom_apps_sandboxes::oltp_task::SANDBOX_OLTP_KIND;
-    use oxy_api_custom_apps::custom_apps_sandboxes::teardown::SANDBOX_TEARDOWN_KIND;
     use oxy_server::custom_apps_data_door::app_events::relay::RELAY_KIND;
     use oxy_server::custom_apps_data_door::app_events::table_watch::TASK_KIND as TABLE_WATCH_KIND;
     use oxy_server::custom_apps_data_door::oltp_changes::relay::RELAY_KIND as OLTP_CHANGES_RELAY_KIND;
+    use oxy_server::custom_apps_environments_door::custom_apps_env_branch::task::ENV_OLTP_BRANCH_KIND;
+    use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::migrations_task::SANDBOX_MIGRATIONS_KIND;
+    use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::oltp_task::SANDBOX_OLTP_KIND;
+    use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::teardown::SANDBOX_TEARDOWN_KIND;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     for (file, list) in [
         (

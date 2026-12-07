@@ -15,10 +15,10 @@ use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::get;
-use oxy_api_custom_apps::custom_apps_secrets::{admin_list, admin_reveal};
 use oxy_authn::middleware::{AuthState, auth_middleware};
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_server::custom_apps_environments_door::custom_apps_secrets::{admin_list, admin_reveal};
 use oxy_server::router::middlewares::app_publish_token_scope::app_publish_token_scope_middleware;
 use serde_json::json;
 use tower::ServiceExt;
@@ -174,10 +174,10 @@ async fn a_publish_token_cannot_write_non_production_secrets_either() {
     use crate::publishing::secrets::{admin_delete, admin_set};
     use axum::extract::{Path, Query};
     use axum::{Extension, Json};
-    use oxy_api_custom_apps::custom_apps_secrets::SetSecretRequest;
-    use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
     use oxy_authn::user::LOCAL_GUEST_EMAIL;
     use oxy_authz::AuthenticatedUser;
+    use oxy_server::custom_apps_environments_door::custom_apps_secrets::SetSecretRequest;
+    use oxy_server::custom_apps_environments_door::custom_apps_secrets::environment::EnvironmentQuery;
 
     let t = seeded_tenant().await;
     let app = app_with_a_value_everywhere(&t).await;

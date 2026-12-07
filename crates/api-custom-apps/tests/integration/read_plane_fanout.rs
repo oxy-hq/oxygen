@@ -294,10 +294,10 @@ async fn only_a_project_with_a_read_only_function_sends() {
 #[tokio::test]
 async fn a_staging_migration_announces_its_project() {
     use agentic_core::delegation::TaskOutcome;
-    use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::{
+    use oxy_custom_apps::staging_build::StagingBuild;
+    use oxy_server::custom_apps_environments_door::custom_apps_nonproduction::staging_task::{
         StagingMigrationTask, StagingStore,
     };
-    use oxy_custom_apps::staging_build::StagingBuild;
 
     // `Schema::All`: the executor's outcome is filed on the task queue.
     let db = crate::common::test_db_with(crate::common::Schema::All).await;

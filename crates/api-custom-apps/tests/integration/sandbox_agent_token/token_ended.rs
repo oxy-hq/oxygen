@@ -9,9 +9,9 @@
 use axum::http::StatusCode;
 use chrono::{DateTime, Duration, Utc};
 use entity::{api_tokens, audit_events};
-use oxy_api_custom_apps::custom_apps_sandboxes::maintenance::sweep;
-use oxy_api_custom_apps::custom_apps_sandboxes::{ops, token_ended};
 use oxy_custom_apps::sandbox_activity::idle_ttl;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::maintenance::sweep;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{ops, token_ended};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;

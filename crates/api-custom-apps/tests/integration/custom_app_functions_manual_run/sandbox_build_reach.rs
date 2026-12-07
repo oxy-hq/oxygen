@@ -11,7 +11,7 @@
 
 use crate::publishing::publish_to;
 use axum::http::StatusCode;
-use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::json;

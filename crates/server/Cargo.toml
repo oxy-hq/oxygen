@@ -75,6 +75,12 @@ oxy-api-custom-apps-agent = { path = "../api-custom-apps-agent" }
 # handed into that crate's tree (`custom_apps_seams::build_check_routes`), its
 # executors registered beside the other custom-app tasks.
 oxy-api-custom-apps-build-checks = { path = "../api-custom-apps-build-checks" }
+# The environments (sandboxes, secrets, migrations, non-production, schedules,
+# the staging held list), cut out of oxy-api-custom-apps in custom-apps split
+# C6: its console routes handed into that crate's tree
+# (`custom_apps_seams::custom_apps_environment_routes`), its workspace routes on
+# the workspace seam, its executors registered beside the other custom-app tasks.
+oxy-api-custom-apps-environments = { path = "../api-custom-apps-environments" }
 # App events and the OLTP change stream, cut out of oxy-api-custom-apps in
 # custom-apps split C5: its public routes merge into the custom-app public
 # tree, and its relays, tracker and sweeps are this binary's task and fleet

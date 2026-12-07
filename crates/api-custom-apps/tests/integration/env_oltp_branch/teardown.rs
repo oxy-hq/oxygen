@@ -12,11 +12,11 @@
 
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_environments, apps};
-use oxy_api_custom_apps::custom_apps_sandboxes::delete::{Expect, delete_if};
-use oxy_api_custom_apps::custom_apps_sandboxes::maintenance::sweep;
-use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, teardown};
 use oxy_oltp::entity::tenants;
 use oxy_oltp::env_branches::find_for_app;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::delete::{Expect, delete_if};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::maintenance::sweep;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, teardown};
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use serde_json::json;
@@ -29,7 +29,7 @@ use crate::sandbox_oltp_isolation::{functions, publish};
 use crate::sandbox_oltp_teardown::begin_delete;
 use crate::sandbox_publish::sandbox;
 use crate::staging_functions_oltp::{OltpApp, run_then_cleanup};
-use oxy_api_custom_apps::custom_apps_env_branch::task::run;
+use oxy_server::custom_apps_environments_door::custom_apps_env_branch::task::run;
 
 const ADD_TIER: &[u8] = b"alter table orders add column tier text default 'gold';";
 const SIBLING: &str = "dev-b2";
@@ -296,9 +296,14 @@ async fn leftover_airhouse_copies_expire_from_the_fork() {
 /// A third sandbox, `dev-c3`, 31 days past its fork and in OLTP `branch`.
 async fn app_with_a_branch_sandbox_control(app: &OltpApp, row: &apps::Model) -> String {
     let c3 = sandbox("c3");
-    oxy_api_custom_apps::custom_apps_sandboxes::ops::create(&app.t.db, row, &c3, &app.t.guest())
-        .await
-        .expect("create dev-c3");
+    oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops::create(
+        &app.t.db,
+        row,
+        &c3,
+        &app.t.guest(),
+    )
+    .await
+    .expect("create dev-c3");
     set_planes(app, row, "dev-c3", json!({"oltp": "branch"})).await;
     set_fork_at(app, row.id, "dev-c3", Utc::now() - Duration::days(31)).await;
     "dev-c3".to_string()

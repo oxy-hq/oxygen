@@ -41,6 +41,12 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "api-custom-apps-build-checks",
         surface: true,
     },
+    // The environments (sandboxes, secrets, migrations, non-production,
+    // schedules, the staging held list), cut out in custom-apps split C6.
+    CustomAppsCrate {
+        dir: "api-custom-apps-environments",
+        surface: true,
+    },
     // App events and the OLTP change stream, cut out of the first crate in
     // custom-apps split C5.
     CustomAppsCrate {

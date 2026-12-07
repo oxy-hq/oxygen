@@ -13,12 +13,14 @@
 
 use async_trait::async_trait;
 use entity::{app_builds, apps};
-use oxy_api_custom_apps::custom_apps_migrations::{
+use oxy_api_custom_apps_data::app_events::gate;
+use oxy_api_custom_apps_environments::custom_apps_migrations::{
     PromoteFiles, apply_airhouse_on_promote, apply_on_promote, promote_nudge,
 };
-use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::queue_staging_migrations;
-use oxy_api_custom_apps::custom_apps_sandboxes::publish::{SandboxBuild, queue_migrations};
-use oxy_api_custom_apps_data::app_events::gate;
+use oxy_api_custom_apps_environments::custom_apps_nonproduction::staging_task::queue_staging_migrations;
+use oxy_api_custom_apps_environments::custom_apps_sandboxes::publish::{
+    SandboxBuild, queue_migrations,
+};
 use oxy_custom_apps::app_migrations::oltp_install::{InstallError, InstallSummary};
 use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
 use oxy_custom_apps::bundle_validation::BundleValidation;
@@ -61,8 +63,12 @@ impl OltpInstalls for OltpStoreInstalls {
         catalog_app_id: Uuid,
         build_pk: Uuid,
     ) -> Vec<(Uuid, MigrationError)> {
-        oxy_api_custom_apps::custom_apps_migrations::migrate_installs(db, catalog_app_id, build_pk)
-            .await
+        oxy_api_custom_apps_environments::custom_apps_migrations::migrate_installs(
+            db,
+            catalog_app_id,
+            build_pk,
+        )
+        .await
     }
 
     async fn migrate_new_install(
@@ -70,7 +76,8 @@ impl OltpInstalls for OltpStoreInstalls {
         db: &DatabaseConnection,
         install: &apps::Model,
     ) -> Result<Applied, MigrationError> {
-        oxy_api_custom_apps::custom_apps_migrations::migrate_new_install(db, install).await
+        oxy_api_custom_apps_environments::custom_apps_migrations::migrate_new_install(db, install)
+            .await
     }
 }
 
@@ -86,7 +93,7 @@ impl ScheduleReconcile for EnvScheduleRows {
         workspace_id: Uuid,
         specs: &[(String, serde_json::Value)],
     ) -> Vec<String> {
-        oxy_api_custom_apps::custom_apps_env_schedules::reconcile::reconcile_production(
+        oxy_api_custom_apps_environments::custom_apps_env_schedules::reconcile::reconcile_production(
             db,
             app_id,
             workspace_id,
@@ -101,7 +108,7 @@ impl ScheduleReconcile for EnvScheduleRows {
         app: &apps::Model,
         environment: &AppEnvironment,
     ) -> Result<Vec<String>, DbErr> {
-        oxy_api_custom_apps::custom_apps_env_schedules::reconcile::reconcile_environment(
+        oxy_api_custom_apps_environments::custom_apps_env_schedules::reconcile::reconcile_environment(
             db,
             app,
             environment,
@@ -116,7 +123,7 @@ impl ScheduleReconcile for EnvScheduleRows {
         app_id: Uuid,
         environment: &AppEnvironment,
     ) -> Result<usize, String> {
-        oxy_api_custom_apps::custom_apps_env_schedules::reconcile::retire_environment(
+        oxy_api_custom_apps_environments::custom_apps_env_schedules::reconcile::retire_environment(
             db,
             workspace_id,
             app_id,

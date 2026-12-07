@@ -17,9 +17,9 @@ use crate::publishing::secrets::{admin_delete, admin_set, workspace_set};
 use axum::extract::{Path, Query};
 use entity::audit_events;
 use oxy_access::role_guards::WorkspaceAdmin;
-use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::WorkspaceRole;
+use oxy_server::custom_apps_environments_door::custom_apps_secrets::environment::EnvironmentQuery;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

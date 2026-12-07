@@ -3367,37 +3367,37 @@ metric = "cognitive"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_migrations/airhouse.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_migrations/airhouse.rs"
 qualified = "apply_airhouse_on_promote"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_migrations/airhouse.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_migrations/airhouse.rs"
 qualified = "apply_airhouse_over"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_migrations/airhouse.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_migrations/airhouse.rs"
 qualified = "apply_airhouse_over_until"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_migrations/apply.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_migrations/apply.rs"
 qualified = "apply_on_promote"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_migrations/branch.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_migrations/branch.rs"
 qualified = "apply_on_branch"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_migrations/branch.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_migrations/branch.rs"
 qualified = "apply_to_staging_branch"
 metric = "nargs"
 value = 6.0
@@ -3487,85 +3487,85 @@ metric = "abc"
 value = 41.24318125460256
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/airhouse_overlay.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
 qualified = "diff_with"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/airhouse_overlay.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
 qualified = "reset_airhouse_overlay_over"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/airhouse_overlay.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
 qualified = "reset_with"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/delete.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/delete.rs"
 qualified = "delete_if"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/delete.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/delete.rs"
 qualified = "mark_and_queue"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/handlers.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/handlers.rs"
 qualified = "requested_branch"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/maintenance.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/maintenance.rs"
 qualified = "forked_sandboxes"
 metric = "abc"
 value = 56.97367813297646
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/mod.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/mod.rs"
 qualified = "SandboxError::code"
 metric = "cyclomatic"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/ops.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/ops.rs"
 qualified = "insert_within_limit"
 metric = "abc"
 value = 49.678969393496885
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/planes.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes.rs"
 qualified = "replace"
 metric = "abc"
 value = 56.50663677834667
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/planes.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes.rs"
 qualified = "replace"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/planes.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes.rs"
 qualified = "validate_choice"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/planes_pin.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes_pin.rs"
 qualified = "requested"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/environments/custom_apps_sandboxes/reset_oltp.rs"
+path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/reset_oltp.rs"
 qualified = "reset_oltp"
 metric = "abc"
 value = 47.3392015141785

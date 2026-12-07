@@ -44,6 +44,7 @@ pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_console_ports;
 mod custom_apps_domain_routes;
+mod custom_apps_environment_seams;
 mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;
@@ -73,6 +74,18 @@ pub mod custom_apps_publish_door {
         custom_apps_publish, custom_apps_publish_oidc,
     };
 }
+/// The environments piece's modules (`oxy-api-custom-apps-environments`,
+/// custom-apps split C6), as `oxy-api-custom-apps`' integration tests and the
+/// shared harness fixtures reach them: a sibling surface's tests take
+/// `oxy-server` as a dev-dependency, never the environments piece itself. A
+/// T3 re-export, which the re-export rule allows.
+pub mod custom_apps_environments_door {
+    pub use oxy_api_custom_apps_environments::{
+        EnvironmentsState, custom_apps_env_branch, custom_apps_env_schedules,
+        custom_apps_migrations, custom_apps_nonproduction, custom_apps_sandboxes,
+        custom_apps_secrets, custom_apps_staging_held,
+    };
+}
 /// The serve surface (`/customer-apps/{*path}`: the bundle route, the function
 /// request it dispatches, the live tail and the read plane's stream), as the
 /// integration tests and the shared harness fixtures of the custom-apps
@@ -83,11 +96,14 @@ pub mod custom_apps_serve_door {
     pub use oxy_api_custom_apps::serve;
 }
 mod threads_seams;
+pub use custom_apps_environment_seams::{
+    custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
+    custom_apps_sandbox_token_audit,
+};
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
-    custom_apps_domain_routes, custom_apps_env_branch_homes, custom_apps_function_invoker,
-    custom_apps_function_relay, custom_apps_public_routes, custom_apps_publisher,
-    custom_apps_sandbox_token_audit, custom_apps_state, custom_apps_usage_counter,
+    custom_apps_domain_routes, custom_apps_function_invoker, custom_apps_function_relay,
+    custom_apps_public_routes, custom_apps_publisher, custom_apps_state, custom_apps_usage_counter,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
@@ -467,6 +483,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_tenancy::workspace_route_roles())
                 .chain(oxy_api_airway::route_roles())
                 .chain(oxy_api_custom_apps::workspace_route_roles())
+                .chain(oxy_api_custom_apps_environments::workspace_route_roles())
                 .chain(oxy_api_experiment::workspace_route_roles())
                 .chain(oxy_api_world_model::workspace_route_roles())
                 .chain(oxy_api_metric_monitoring::workspace_route_roles())

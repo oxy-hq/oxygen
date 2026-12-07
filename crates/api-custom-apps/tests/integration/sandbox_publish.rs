@@ -7,7 +7,7 @@
 
 use crate::publishing::publish_to;
 use entity::{app_builds, app_environments, apps};
-use oxy_api_custom_apps::custom_apps_sandboxes::ops;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     PublishError, PublishResult, PublishTarget,
 };

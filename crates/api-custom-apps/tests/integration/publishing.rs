@@ -16,9 +16,11 @@ pub(crate) mod secrets {
     use axum::extract::{Path, Query, State};
     use axum::http::StatusCode;
     use oxy_access::role_guards::WorkspaceAdmin;
-    use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
-    use oxy_api_custom_apps::custom_apps_secrets::{self as real, SetSecretRequest};
     use oxy_authn::types::AppPublishTokenAuth;
+    use oxy_server::custom_apps_environments_door::custom_apps_secrets::environment::EnvironmentQuery;
+    use oxy_server::custom_apps_environments_door::custom_apps_secrets::{
+        self as real, SetSecretRequest,
+    };
     use oxy_surface_core::audit::RequestActor;
     use uuid::Uuid;
 

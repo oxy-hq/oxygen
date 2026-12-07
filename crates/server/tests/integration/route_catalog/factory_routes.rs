@@ -63,6 +63,7 @@ fn served_declarations() -> Vec<(&'static str, String, RouteRole)> {
         .chain(oxy_api_tenancy::workspace_route_roles())
         .chain(oxy_api_airway::route_roles())
         .chain(oxy_api_custom_apps::workspace_route_roles())
+        .chain(oxy_api_custom_apps_environments::workspace_route_roles())
         .chain(oxy_api_experiment::workspace_route_roles())
         .chain(oxy_api_world_model::workspace_route_roles())
         .chain(oxy_api_metric_monitoring::workspace_route_roles())

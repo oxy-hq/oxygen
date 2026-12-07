@@ -4,7 +4,7 @@
 //! and the drafts' window and the sandboxes' are what they were.
 
 use entity::app_builds;
-use oxy_api_custom_apps::custom_apps_sandboxes::ops;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::json;
 use uuid::Uuid;

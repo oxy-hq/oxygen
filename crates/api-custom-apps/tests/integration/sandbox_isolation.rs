@@ -9,9 +9,9 @@
 
 use crate::publishing::publish_to;
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     OrgRef, PublishInput, PublishTarget,
 };

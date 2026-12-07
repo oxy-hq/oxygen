@@ -13,12 +13,12 @@
 //! control-plane ledger.
 
 use entity::app_builds;
-use oxy_api_custom_apps::custom_apps_migrations::{
-    AirhouseHome, apply_airhouse_over, apply_airhouse_over_until,
-};
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps::declared_migrations::declare_airhouse;
+use oxy_server::custom_apps_environments_door::custom_apps_migrations::{
+    AirhouseHome, apply_airhouse_over, apply_airhouse_over_until,
+};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;

@@ -2,7 +2,7 @@
 //! per-token limit counts sandboxes still being torn down, and a delete whose
 //! row changed creator after the request was admitted touches nothing.
 
-use oxy_api_custom_apps::custom_apps_sandboxes::{
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
     MAX_SANDBOXES_PER_TOKEN, SandboxError, TeardownReason, ops,
 };
 use oxy_surface_core::custom_app_environment::AppEnvironment;

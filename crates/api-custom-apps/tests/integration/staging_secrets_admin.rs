@@ -18,14 +18,14 @@ use crate::publishing::secrets::{admin_delete, admin_set};
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
-use oxy_api_custom_apps::custom_apps_secrets::{
-    ListQuery, SetSecretRequest, admin_list, admin_reveal,
-};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_server::custom_apps_environments_door::custom_apps_secrets::environment::EnvironmentQuery;
+use oxy_server::custom_apps_environments_door::custom_apps_secrets::{
+    ListQuery, SetSecretRequest, admin_list, admin_reveal,
+};
 use oxy_surface_core::audit::RequestActor;
 use serde_json::json;
 use uuid::Uuid;
@@ -294,7 +294,9 @@ async fn staff_set_a_sandbox_secret_and_its_view_shows_what_staging_lends() {
     }
 
     type Row<'a> = (&'a str, bool, bool, bool);
-    fn rows(view: &oxy_api_custom_apps::custom_apps_secrets::AppSecretsResponse) -> Vec<Row<'_>> {
+    fn rows(
+        view: &oxy_server::custom_apps_environments_door::custom_apps_secrets::AppSecretsResponse,
+    ) -> Vec<Row<'_>> {
         let mut rows: Vec<Row<'_>> = view
             .entries
             .iter()

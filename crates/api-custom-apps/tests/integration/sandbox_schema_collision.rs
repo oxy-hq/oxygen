@@ -8,14 +8,14 @@
 //! so it covers staging's sibling as it covers a sandbox's.
 
 use entity::app_builds;
-use oxy_api_custom_apps::custom_apps_migrations::{
+use oxy_custom_apps::declared_migrations::declare_airhouse;
+use oxy_server::custom_apps_environments_door::custom_apps_migrations::{
     AirhouseDrop, AirhouseHome, apply_airhouse_over, drop_environment_schema_over,
 };
-use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::{
+use oxy_server::custom_apps_environments_door::custom_apps_nonproduction::staging_task::{
     StagingBuild, StagingMigrationTask, StagingStore,
 };
-use oxy_api_custom_apps::custom_apps_nonproduction::staging_task_executor;
-use oxy_custom_apps::declared_migrations::declare_airhouse;
+use oxy_server::custom_apps_environments_door::custom_apps_nonproduction::staging_task_executor;
 use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait, QueryFilter, Statement};
 use serde_json::json;
 
@@ -100,12 +100,16 @@ async fn a_staging_apply_into_another_apps_own_schema_fails_and_names_it() {
 #[tokio::test]
 async fn a_legacy_double_hyphen_slugs_schema_is_never_a_sandboxs_sibling() {
     use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
-    use oxy_api_custom_apps::custom_apps_nonproduction::staging_task::QueuedMigration;
-    use oxy_api_custom_apps::custom_apps_sandboxes::migrations_task::{
+    use oxy_server::custom_apps_environments_door::custom_apps_nonproduction::staging_task::QueuedMigration;
+    use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::migrations_task::{
         self, SandboxMigrationsTask,
     };
-    use oxy_api_custom_apps::custom_apps_sandboxes::teardown::{self, SandboxTeardownTask};
-    use oxy_api_custom_apps::custom_apps_sandboxes::{SandboxError, TeardownReason, ops};
+    use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::teardown::{
+        self, SandboxTeardownTask,
+    };
+    use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
+        SandboxError, TeardownReason, ops,
+    };
     use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
     const LEGACY: &str = "store-ops--dev-a1";
     const SHARED_NAME: &str = "app_store_ops__dev_a1";

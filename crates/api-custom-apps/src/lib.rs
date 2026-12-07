@@ -12,12 +12,13 @@
 //! - [`custom_apps_functions`]: the Oxy Functions host, the V8 runtime, the host
 //!   ops and their policy; [`webhooks`] and [`app_function_executor`] run them
 //!   from a provider's call or the task queue.
-//! - [`custom_apps_sandboxes`], [`custom_apps_secrets`],
-//!   [`custom_apps_migrations`], [`custom_apps_nonproduction`],
-//!   [`custom_apps_env_schedules`], [`custom_apps_tail`]: the lifecycle. Publish,
-//!   promote and rollback are `oxy-api-custom-apps-publish`'s (custom-apps split
-//!   C10b), a sibling this crate does not name: its routes arrive in [`routes`]
-//!   as [`PublishRoutes`].
+//! - [`custom_apps_tail`]: the lifecycle. Publish, promote and rollback are
+//!   `oxy-api-custom-apps-publish`'s (custom-apps split C10b), a sibling this
+//!   crate does not name: its routes arrive in [`routes`] as [`PublishRoutes`].
+//!   The environments (sandboxes, secrets, migrations, non-production,
+//!   schedules, the staging held list) are `oxy-api-custom-apps-environments`'
+//!   since custom-apps split C6, another sibling `oxy-server` mounts: their
+//!   console routes arrive in [`routes`] as [`EnvironmentRoutes`].
 //! - [`admin`]: the staff console, `/api/customer-apps`, behind
 //!   [`admin::apps::guarded`], and the CI publish tokens,
 //!   `/api/admin/app-publish-tokens`, on the admin seam ([`admin_sections`]).
@@ -64,7 +65,6 @@
 #![recursion_limit = "256"]
 
 pub mod admin;
-mod environments;
 mod functions;
 pub mod serve;
 mod state;
@@ -91,11 +91,6 @@ pub use admin::custom_apps_agent_refusal;
 // `oxy-api-custom-apps-build-checks`' since domain CA3 (2026-12-02): their
 // producer sank into `oxy-custom-apps` (`build_checks::queue`), and their
 // routes arrive in [`routes`] as [`BuildCheckRoutes`].
-pub use environments::{
-    custom_apps_env_branch, custom_apps_env_schedules, custom_apps_migrations,
-    custom_apps_nonproduction, custom_apps_sandboxes, custom_apps_secrets,
-    custom_apps_staging_held,
-};
 pub(crate) use functions::app_function_agent;
 pub use functions::{
     app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
@@ -260,9 +255,15 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// `state` is applied inside (domain S1); its platform database port is the
 /// one every guard here is mounted with. `checks` are the promote checks'
 /// routes, mounted inside this nest where they always were (domain CA3): see
-/// [`BuildCheckRoutes`]. `publish` are the publish saga's (custom-apps split
-/// C10b), mounted the same way: see [`PublishRoutes`].
-pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes, publish: PublishRoutes) -> Router {
+/// [`BuildCheckRoutes`]. `environments` are the environments' console routes
+/// (custom-apps split C6, see [`EnvironmentRoutes`]); `publish` are the publish
+/// saga's (custom-apps split C10b), mounted the same way: see [`PublishRoutes`].
+pub fn routes(
+    state: CustomAppsState,
+    checks: BuildCheckRoutes,
+    environments: EnvironmentRoutes,
+    publish: PublishRoutes,
+) -> Router {
     let platform = &state.platform.clone();
     Router::new()
         .merge(org_home_routes(platform))
@@ -297,78 +298,17 @@ pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes, publish: Publish
                     // (`oxy_api_custom_apps_build_checks::console_routes`),
                     // under this stack like the rest of the console.
                     .merge(checks.console)
-                    // What the caller's own staging requests held, newest first —
-                    // the console's staging banner. 404 unless oxy-authz lets the
-                    // caller open the app's staging. See `custom_apps_staging_held`.
-                    .route(
-                        "/{id}/staging/held",
-                        get(custom_apps_staging_held::list_held),
-                    )
+                    // The environments' console routes: the caller's staging
+                    // holds, an app's secrets, its sandboxes (create, list,
+                    // show, delete, diff, planes, reset) and an environment's
+                    // schedules (`oxy_api_custom_apps_environments::console_routes`,
+                    // custom-apps split C6), under this stack like the rest of
+                    // the console, which still covers every one of them.
+                    .merge(environments.console)
                     // Org / project browser: every workspace that granted Oxy
                     // access, flattened with its org + grant metadata. See
                     // `admin::oxy_access`.
                     .route("/oxy-access", get(admin::oxy_access::list_grants))
-                    // App-scoped secrets (`apps/<app_id>/<KEY>` — the namespace
-                    // `ctx.env` reads). The list is reconciled against what the
-                    // active build DECLARES, so a fresh deploy says which keys are
-                    // still missing instead of failing at the first invocation.
-                    // Creation lives only here and on the tenant twin: the project
-                    // secrets API rejects `/` in a name, which is why an app secret
-                    // had no write path at all. See `custom_apps_secrets`.
-                    .route(
-                        "/{id}/secrets",
-                        get(custom_apps_secrets::admin_list).post(custom_apps_secrets::admin_set),
-                    )
-                    .route(
-                        "/{id}/secrets/{key}",
-                        delete(custom_apps_secrets::admin_delete),
-                    )
-                    .route(
-                        "/{id}/secrets/{key}/value",
-                        get(custom_apps_secrets::admin_reveal),
-                    )
-                    // Sandbox environments (`dev-<handle>`): create, list, show and
-                    // delete — see `custom_apps_sandboxes` and
-                    // `internal-docs/custom-app-sandboxes.md` §5.1. Postgres only (the
-                    // teardown is a queued task), so FleetOk like the rest of the nest.
-                    // Registered above the four layers so all of them cover it;
-                    // each handler then also requires `Action::AppNonProduction` over
-                    // the app and refuses a publish token. The app id is named `id`
-                    // because `enforce_app_scope` reads it by that name.
-                    .route(
-                        "/{id}/environments",
-                        get(custom_apps_sandboxes::handlers::list)
-                            .post(custom_apps_sandboxes::handlers::create),
-                    )
-                    .route(
-                        "/{id}/environments/{name}",
-                        get(custom_apps_sandboxes::handlers::show)
-                            .delete(custom_apps_sandboxes::handlers::delete),
-                    )
-                    // The OLTP schema difference between a sandbox's own branch and
-                    // production (`oxyc env diff`): Postgres reads only, FleetOk with
-                    // the nest, admitted through `show`'s door.
-                    .route(
-                        "/{id}/environments/{name}/diff",
-                        get(custom_apps_sandboxes::handlers::diff),
-                    )
-                    // Choose an environment's plane modes (`PUT …/planes`, the body
-                    // replaces the stored object) and put planes back (`POST
-                    // …/reset`): see `custom_apps_sandboxes::{planes, reset}`.
-                    // Postgres only (a row write, and a queued run when a reset
-                    // ships one) — FleetOk with the nest. Registered above the four
-                    // layers so all of them cover it; each handler then asks the
-                    // delete door (`Door::Sandbox`): a person who may open the
-                    // environment, or a sandbox agent token for a sandbox it
-                    // created. Production is `409 production_has_no_planes`.
-                    .route(
-                        "/{id}/environments/{name}/planes",
-                        put(custom_apps_sandboxes::planes::set),
-                    )
-                    .route(
-                        "/{id}/environments/{name}/reset",
-                        post(custom_apps_sandboxes::reset::reset),
-                    )
                     // Live tail of one environment's function invocations (SSE) —
                     // see `custom_apps_tail`. FleetOk with the nest: producers
                     // `NOTIFY` and every replica `LISTEN`s, so any replica holds
@@ -388,15 +328,6 @@ pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes, publish: Publish
                     .route(
                         "/{id}/environments/{name}/outbox",
                         get(custom_apps_tail::outbox::list),
-                    )
-                    // A non-production environment's schedules switch (off by
-                    // default) and its rows: read it back, or flip it and
-                    // reconcile the rows. Postgres only — FleetOk with the nest.
-                    // See `custom_apps_env_schedules`.
-                    .route(
-                        "/{id}/environments/{name}/schedules",
-                        get(custom_apps_env_schedules::handlers::show)
-                            .put(custom_apps_env_schedules::handlers::set),
                     )
                     // The publish saga's console routes, promote and rollback
                     // (environments design §5.5a) and the trusted-publishing
@@ -471,6 +402,18 @@ pub struct BuildCheckRoutes {
     pub runner: Router<CustomAppsState>,
 }
 
+/// The environments' console routes (`oxy-api-custom-apps-environments`, a
+/// sibling this crate does not name, custom-apps split C6), built by
+/// `oxy-server` and handed to [`routes`], which merges them inside the
+/// `/customer-apps` nest's guard stack ([`admin::apps::guarded`]), where they
+/// have always been: all four layers cover them. Required: a tree without them
+/// has no sandboxes, secrets console or schedules. Its state is applied
+/// inside the piece (domain S1) and lifted into [`CustomAppsState`] by
+/// `oxy-server`.
+pub struct EnvironmentRoutes {
+    pub console: Router<CustomAppsState>,
+}
+
 /// The publish saga's routes (`oxy-api-custom-apps-publish`, a sibling this
 /// crate does not name, custom-apps split C10b), built by `oxy-server` and
 /// handed to [`routes`], which mounts them in the `/customer-apps` nest where
@@ -528,42 +471,19 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
     ROLES
 }
 
-/// The workspace-scoped routes: the workspace's own app list, creating an app
-/// secret from the tenant side (`apps/<app_id>/<KEY>`), and sharing a workspace
-/// secret with apps (`custom_apps_secrets::workspace_shared`).
-///
-/// POST only for the secret: list / reveal / rotate / delete already work on the
-/// project-secrets routes, which address a row by id and so never hit the name
-/// validator that rejects the `/`. Same handler as the staff
-/// `/customer-apps/{id}/secrets` mount, with a `WorkspaceAdmin` guard and a check
-/// that the app belongs to the workspace in the path. Postgres only, so FleetOk.
+/// The workspace-scoped routes: the workspace's own app list. Its app and
+/// shared secrets are `oxy-api-custom-apps-environments`' since custom-apps
+/// split C6 (`workspace_routes` there), mounted by `oxy-server` beside this.
 /// `state` is applied inside (domain S1).
 pub fn workspace_routes(state: CustomAppsState) -> Router {
     Router::new()
         .route("/custom-apps", get(workspace_custom_apps::list_custom_apps))
-        .route(
-            "/custom-apps/{app_id}/secrets",
-            post(custom_apps_secrets::workspace_set),
-        )
-        .route(
-            "/shared-secrets",
-            get(custom_apps_secrets::workspace_shared::list),
-        )
-        .route(
-            "/shared-secrets/{secret_id}",
-            put(custom_apps_secrets::workspace_shared::share),
-        )
         .with_state(state)
 }
 
 /// What [`workspace_routes`] declares, relative to the `/{workspace_id}` nest.
 pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
-    const ROLES: &[RouteRoleDecl] = &[
-        fleet("/custom-apps"),
-        fleet("/custom-apps/{app_id}/secrets"),
-        fleet("/shared-secrets"),
-        fleet("/shared-secrets/{secret_id}"),
-    ];
+    const ROLES: &[RouteRoleDecl] = &[fleet("/custom-apps")];
     ROLES
 }
 

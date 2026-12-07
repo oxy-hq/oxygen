@@ -1,0 +1,58 @@
+[package]
+name = "oxy-api-custom-apps-environments"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "Custom app environments: sandboxes, environment branches and schedules, non-production, staging holds, an environment's planes, an app's secrets and a bundle's OLTP and Airhouse migrations — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C6)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps (custom-apps split C6). A surface: it names the
+# custom-app cores and the infrastructure the moved code always used, never
+# oxy-api-custom-apps itself (a sibling). What the two need of each other goes
+# through ports oxy-server wires.
+[dependencies]
+oxy-custom-apps = { workspace = true }          # the env resolver, storage, the publisher ports, the token audit port
+oxy-custom-apps-data = { workspace = true }     # the event store a teardown retires, the OLTP change provenance a migration signs
+oxy-custom-apps-runtime = { workspace = true }  # the environment policy, a sandbox's OLTP state
+oxy-surface-core = { workspace = true }         # the audit actor, the agent refusal, the custom-app environment
+oxy-access = { workspace = true }               # Caller, the role guards (`WorkspaceAdmin`)
+oxy-authn = { workspace = true }                # the authenticated-user extractor, the publish-token marker
+oxy-authz = { workspace = true }
+oxy-feature-flags = { workspace = true }
+oxy-host-dispatch = { workspace = true }        # an environment's URL
+oxy-oltp = { workspace = true }
+oxy-platform = { workspace = true }             # the platform database connection, the master key
+oxy-shared = { workspace = true }               # RouteRoleDecl, OxyError, the planes and OLTP writer vocabulary
+oxy-tenancy = { workspace = true }              # `user_labels`, the created-by email lookup
+agentic-core = { workspace = true }
+agentic-runtime = { workspace = true }
+airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
+entity = { workspace = true }
+
+async-trait = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-postgres = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+# The in-source tests' agent fixture (`oxy_surface_core::agent_fixture`).
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

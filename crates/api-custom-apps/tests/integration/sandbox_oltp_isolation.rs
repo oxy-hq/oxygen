@@ -29,16 +29,16 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use axum::http::StatusCode;
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_sandboxes::oltp_task::{
-    SANDBOX_OLTP_KIND, SandboxOltpExecutor,
-};
-use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps_runtime::env_policy::NO_BRANCH_NOTE;
 use oxy_custom_apps_runtime::oltp_state::{self, OltpSchemaStatus};
 use oxy_oltp::OltpBranch::Staging;
 use oxy_oltp::sandbox_schema::exists_on_branch;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::oltp_task::{
+    SANDBOX_OLTP_KIND, SandboxOltpExecutor,
+};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{PublishResult, PublishTarget};
 use oxy_shared::oltp_writer::SandboxSchema;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement};

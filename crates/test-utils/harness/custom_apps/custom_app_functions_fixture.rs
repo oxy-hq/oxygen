@@ -458,11 +458,13 @@ pub(crate) fn surface_seams() -> oxy_surface_core::seams::SurfaceSeams {
 /// so the surface's trees are built here, over its state (domain S1) as
 /// `oxy-server`'s mount builds it, and lifted into the tree.
 pub(crate) fn flat_api_router() -> Router {
-    let state = oxy_server::custom_apps_state(&oxy_server::router::bare_app_state());
+    let app_state = oxy_server::router::bare_app_state();
+    let state = oxy_server::custom_apps_state(&app_state);
     oxy_server::router::flat_api_surface(
         oxy_api_custom_apps::routes(
             state.clone(),
             oxy_server::custom_apps_build_check_routes(),
+            oxy_server::custom_apps_environment_routes(&app_state),
             oxy_server::custom_apps_publish_routes(state.publisher.clone()),
         )
         .with_state(()),

@@ -367,6 +367,9 @@ jobs:
               - "crates/api-custom-apps-agent/**"
               # The promote checks, cut out of it in CA3's second cut.
               - "crates/api-custom-apps-build-checks/**"
+              # The environments (sandboxes, secrets, migrations), cut out of it in
+              # custom-apps split C6.
+              - "crates/api-custom-apps-environments/**"
               # App events and the OLTP change stream, cut out of it in
               # custom-apps split C5.
               - "crates/api-custom-apps-data/**"

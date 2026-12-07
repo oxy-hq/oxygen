@@ -37,6 +37,9 @@ crates/api-custom-apps-agent/                      @luong-komorebi @NTtanh
 # The promote checks, cut out of it in domain CA3 too (the second cut); owners
 # unchanged.
 crates/api-custom-apps-build-checks/               @luong-komorebi @NTtanh
+# The environments, cut out of oxy-api-custom-apps in custom-apps split C6;
+# owners unchanged.
+crates/api-custom-apps-environments/               @luong-komorebi @NTtanh
 # App events and the OLTP change stream, cut out of it in custom-apps split C5;
 # owners unchanged.
 crates/api-custom-apps-data/                       @luong-komorebi @NTtanh
