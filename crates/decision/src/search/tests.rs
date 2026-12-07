@@ -386,3 +386,37 @@ fn a_partial_baseline_is_completed_from_the_space() {
     assert_eq!(halving.candidates.len(), 64);
     assert!((1..64).all(|id| halving.candidate(id) != &full && halving.candidate(id).len() == 4));
 }
+
+/// DE-10: a cut keeps the top `ceil((n - 1) / 2)` non-baseline survivors, then the baseline.
+/// Keeping `ceil(n / 2)` and re-adding a cut baseline left three survivors round after round
+/// once `top_k` was under three. Here the baseline scores worst every round: 8 survivors cut
+/// to 4 + baseline, then 2 + baseline, then 1 + baseline, which the last round completes.
+#[test]
+fn halving_shrinks_to_one_beside_a_losing_baseline() {
+    let (space, baseline) = wide_space();
+    let search = Search::new(
+        &space,
+        baseline.clone(),
+        &SearchSpec {
+            budget: 8,
+            method: SearchMethod::Halving,
+            top_k: 1,
+        },
+        Draws {
+            scenarios: 500,
+            seed: 42,
+        },
+        goal("mean(m)", &[]),
+    );
+    // Distance from the baseline: the baseline is the worst candidate on every scenario.
+    let far = |c: &Candidate| c.iter().map(|(k, v)| (v - baseline[k]).abs()).sum::<f64>();
+    let run = drive(search, &|c, s| far(c) + noise(c, s, 0.01, 0.001));
+    let sizes: Vec<usize> = run.batches.iter().map(|(n, _)| *n).collect();
+    assert_eq!(sizes, [8, 5, 3, 2], "survivors per round");
+    let finished: Vec<&Evaluated> = (run.result.evaluated.iter())
+        .filter(|e| e.scenarios_scored == 500)
+        .collect();
+    assert_eq!(finished.len(), 2, "the winner and the baseline");
+    assert!(finished.iter().any(|e| e.id == run.result.baseline));
+    assert_eq!(run.result.top_k.len(), 1);
+}

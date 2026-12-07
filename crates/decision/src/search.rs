@@ -13,8 +13,8 @@
 //! **Halving** (η = 2): `n0 = min(budget, size)` distinct candidates drawn from
 //! `search_stream(seed)`, the baseline among them; with `R = ceil(log2 n0)`, round `r`
 //! scores the survivors on scenarios `0..s_r`, `s_0 = max(ceil(S / 2^R), min(S, 20))`,
-//! doubling up to `S`. After each round the top `ceil(n / 2)` by [`rank`] survive, plus
-//! the baseline if it was cut. The search ends once at most `top_k` survive with all
+//! doubling up to `S`. After each round the top `ceil((n - 1) / 2)` of the `n - 1`
+//! non-baseline survivors by [`rank`] survive, plus the baseline. The search ends once at most `top_k` survive with all
 //! `S` scenarios; when they number `top_k` or fewer but lack scenarios, one more round
 //! completes them. It also ends when the prefix reaches `S` with more than `top_k`
 //! left: no survivor could be scored further, and `top_k` takes the best of them.
@@ -254,22 +254,22 @@ impl Search {
         }
     }
 
-    /// The top half of the survivors on this round's prefix, plus the baseline.
+    /// The top half of the other survivors on this round's prefix, plus the baseline: it
+    /// is kept whatever its rank, so it is not ranked against them. Ranking it among them
+    /// and re-adding it when cut kept `ceil(n / 2) + 1`, which is `n` at three survivors:
+    /// the cut stopped shrinking there (DE-10).
     fn cut(&self) -> Vec<usize> {
-        let scores: Vec<Score> = self
-            .survivors
-            .iter()
+        let others: Vec<usize> = (self.survivors.iter().copied())
+            .filter(|&id| id != BASELINE)
+            .collect();
+        let scores: Vec<Score> = (others.iter())
             .map(|&id| self.goal.score(&self.on_prefix(id)))
             .collect();
-        let keep = self.survivors.len().div_ceil(2);
-        let mut kept: Vec<usize> = rank(&scores)
-            .into_iter()
-            .take(keep)
-            .map(|i| self.survivors[i])
+        let mut kept: Vec<usize> = (rank(&scores).into_iter())
+            .take(others.len().div_ceil(2))
+            .map(|i| others[i])
             .collect();
-        if !kept.contains(&BASELINE) {
-            kept.push(BASELINE);
-        }
+        kept.push(BASELINE);
         kept.sort_unstable();
         kept
     }
