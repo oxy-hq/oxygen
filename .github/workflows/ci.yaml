@@ -103,9 +103,9 @@ defaults:
 # The jobs that hold a publishing, signing or deploy credential are not part
 # of this: they name a WarpBuild label outright (internal-docs/ci-runners.md
 # says which and why).
-# Nothing in this repo runs GitHub-hosted except the two OIDC publishers
-# (`sdk-publish`, `catalog-apps`' `publish`: npm's exchange and Oxy's own both
-# refuse a self-hosted runner), each marked `# github-hosted:`; the public
+# Nothing in this repo runs GitHub-hosted except the OIDC publisher
+# (`sdk-publish`: npm's exchange refuses a self-hosted runner), marked
+# `# github-hosted:`; the public
 # mirror's side of each repository gate stays `ubuntu-latest`, free there.
 #
 # SPOT ON EVERY REF. The `_SPOT` twins are preferred everywhere, and the spot

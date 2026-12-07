@@ -41,7 +41,6 @@ batch_max: 4
 # running on a push to the candidate branch, or is called by ci.yaml.
 candidate_workflows:
   - ".github/workflows/airway-bump.yaml"
-  - ".github/workflows/catalog-apps.yaml"
   - ".github/workflows/clean-up-branches.yaml"
   - ".github/workflows/clear-cache.yaml"
   - ".github/workflows/content-changelog.yaml"
