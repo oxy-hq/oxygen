@@ -856,20 +856,6 @@ const TABLES: &[(&str, Placement)] = &[
     ),
     ("stripe_webhook_events", Control("Stripe webhook ledger")),
     (
-        "test_case_human_verdicts",
-        Control("human pass or fail per eval case"),
-    ),
-    ("test_project_runs", Control("eval run grouping")),
-    (
-        "test_run_cases",
-        Backlog {
-            holds: "eval scores with prompt, expected and actual output, judge reasoning",
-            belongs: "content → org OLTP; scores stay",
-        },
-    ),
-    ("test_run_sequences", Control("eval run counters")),
-    ("test_runs", Control("eval run header")),
-    (
         "threads",
         Backlog {
             holds: "thread header with title, input, output and references",

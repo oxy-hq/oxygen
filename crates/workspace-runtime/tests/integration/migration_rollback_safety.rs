@@ -126,6 +126,18 @@ const DECLARED: &[(&str, &str, Why)] = &[
     ),
     (
         "central",
+        "m20261207_000001_drop_orphaned_test_run_tables",
+        Why::Phase2 {
+            after: "the Tests page and the `/tests` routes were removed with the IDE \
+                    (factory-retirement.md, decided 2026-11-08), and on main nothing but \
+                    their own entity modules names test_runs, test_run_cases, \
+                    test_project_runs, test_run_sequences or test_case_human_verdicts \
+                    (no raw SQL, route or job reads or writes them), so the previous deploy \
+                    never touches them",
+        },
+    ),
+    (
+        "central",
         "m20260928_000001_drop_app_preflight_tables",
         Why::Phase2 {
             after: "#3362: the preflight went report-only and stopped using both tables; \

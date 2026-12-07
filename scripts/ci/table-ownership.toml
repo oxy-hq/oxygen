@@ -79,8 +79,7 @@ oltp = ["oxy-oltp"]
 airhouse = ["airhouse"]
 
 [tables]
-# Every table the `entity` crate declares. `eval` tables (`test_*`) sit in `analytics`
-# because the check-1 map puts oxy-api-eval there.
+# Every table the `entity` crate declares.
 # --- access
 admin_assume_sessions = "access"
 app_admin_scope_orgs = "access"
@@ -91,12 +90,6 @@ airway_pipelines = "airway"
 airway_source_config = "airway"
 backfill_checkpoints = "airway"
 backfill_ranges = "airway"
-# --- analytics
-test_case_human_verdicts = "analytics"
-test_project_runs = "analytics"
-test_run_cases = "analytics"
-test_run_sequences = "analytics"
-test_runs = "analytics"
 # --- billing
 custom_app_usage_report_deliveries = "billing"
 custom_app_usage_reports = "billing"
