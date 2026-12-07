@@ -215,7 +215,7 @@ pub use oxy_workspace_request::WorkspaceExtractor;
 /// deployments. (When whitelabelling lands, per-app allowed origins
 /// belong in the DB, not a global env var.)
 pub fn build_cors_layer() -> CorsLayer {
-    use oxy_api_custom_apps::custom_apps_functions::read_plane::wire as fn_wire;
+    use oxy_custom_apps_runtime::read_plane::wire as fn_wire;
     CorsLayer::new()
         .allow_private_network(true)
         .allow_origin(AllowOrigin::predicate(|origin, parts| {

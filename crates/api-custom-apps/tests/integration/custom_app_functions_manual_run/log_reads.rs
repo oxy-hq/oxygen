@@ -36,6 +36,7 @@ async fn read(t: &Tenant, app: &str, read: &str, query: &str) -> (StatusCode, Va
     let response = Router::new()
         .route(LOGS_ROUTE, get(custom_apps_logs::get_logs))
         .route(ERRORS_ROUTE, get(custom_apps_logs::get_errors))
+        .with_state(oxy_server::custom_apps_usage_counter())
         .oneshot(request)
         .await
         .expect("oneshot");

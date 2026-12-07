@@ -79,8 +79,10 @@ pub mod function_relay;
 pub mod function_request;
 pub mod health;
 pub mod html_cache;
+// The served request's and the beacon's wide events (custom-apps split C7-prep,
+// out of `usage::telemetry`).
 pub(crate) mod invocation_placement;
-pub mod sourcemap;
+pub mod serve_telemetry;
 
 use headers::*;
 use reserved::{Reserved, classify_reserved, reserved_platform_path};
@@ -142,7 +144,9 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
 /// nothing promoted asks its lazy compile through (domain wave S6). `relay` replays an invocation
 /// this pod cannot run to the Factory (S2-j). `invoker` runs a call placed here: the function host,
 /// behind [`function_request::FunctionInvoker`], which `oxy-server` builds over the shared data
-/// plane (`DataPlaneQueryExecutor`) and the usage sink (custom-apps split B5).
+/// plane (`DataPlaneQueryExecutor`) and the usage sink (custom-apps split B5). `usage_counter`
+/// counts a function call against the API token it used (`oxy-server`'s `AuthnUsageCounter`,
+/// custom-apps split C7-prep).
 #[derive(Clone)]
 pub struct ServeState {
     pub(crate) preagg: PreaggCacheCtx,
@@ -155,6 +159,9 @@ pub struct ServeState {
     pub(crate) relay: std::sync::Arc<dyn function_relay::FunctionRelay>,
     /// What runs a function call this pod takes (custom-apps split B5).
     pub(crate) invoker: std::sync::Arc<dyn function_request::FunctionInvoker>,
+    /// What counts a function call against the API token it used
+    /// (custom-apps split C7-prep).
+    pub(crate) usage_counter: std::sync::Arc<dyn oxy_custom_apps::usage_probe::UsageCounter>,
 }
 
 /// Everything a [`ServeState`] is built from, each one required (the fields
@@ -166,6 +173,7 @@ pub struct ServeParts {
     pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     pub relay: std::sync::Arc<dyn function_relay::FunctionRelay>,
     pub invoker: std::sync::Arc<dyn function_request::FunctionInvoker>,
+    pub usage_counter: std::sync::Arc<dyn oxy_custom_apps::usage_probe::UsageCounter>,
 }
 
 impl ServeState {
@@ -176,6 +184,7 @@ impl ServeState {
             revisions,
             relay,
             invoker,
+            usage_counter,
         } = parts;
         Self {
             preagg,
@@ -183,6 +192,7 @@ impl ServeState {
             revisions,
             relay,
             invoker,
+            usage_counter,
         }
     }
 }
@@ -670,7 +680,7 @@ impl ServeContext {
     /// `availability_sql`), so an asset failure is diagnosable without being
     /// able to drown out a shell failure.
     fn record_serve_event(&self, status: StatusCode, is_html: bool) {
-        crate::custom_apps_telemetry::record_serve(crate::custom_apps_telemetry::ServeEvent {
+        serve_telemetry::record_serve(serve_telemetry::ServeEvent {
             org_id: self.request.app.org_id,
             app_id: self.request.app.id,
             build_id: None,
@@ -990,7 +1000,7 @@ impl<'a> EarlyExit<'a> {
         let environment = request_environment(self.headers)
             .unwrap_or(AppEnvironment::Production)
             .name();
-        crate::custom_apps_telemetry::record_serve(crate::custom_apps_telemetry::ServeEvent {
+        serve_telemetry::record_serve(serve_telemetry::ServeEvent {
             org_id: self.app.org_id,
             app_id: self.app.id,
             build_id: None,

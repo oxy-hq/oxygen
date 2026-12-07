@@ -250,14 +250,12 @@ pub fn clear_session_cookie(headers: &HeaderMap) -> String {
 /// already public in its DNS.
 pub async fn tls_ask(
     axum::extract::State(platform): axum::extract::State<oxy_access::PlatformDatabase>,
+    axum::extract::State(routes): axum::extract::State<
+        std::sync::Arc<dyn custom_domains::DomainRoutes>,
+    >,
     Query(q): Query<TlsAskQuery>,
 ) -> StatusCode {
-    if custom_domains::is_verified(
-        (&platform, &super::routes::HostDispatchDomainRoutes),
-        &q.domain,
-    )
-    .await
-    {
+    if custom_domains::is_verified((&platform, routes.as_ref()), &q.domain).await {
         StatusCode::OK
     } else {
         StatusCode::NOT_FOUND

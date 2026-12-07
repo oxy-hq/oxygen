@@ -25,8 +25,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use axum::extract::Path;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use entity::prelude::{Apps, CatalogApps, Organizations};
@@ -556,7 +555,11 @@ pub async fn retire(
     scope: AdminScope,
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
-    Path(id): Path<Uuid>,
+    // One extractor, so the handler stays within five arguments.
+    (State(routes), Path(id)): (
+        State<std::sync::Arc<dyn oxy_custom_apps::custom_domains::DomainRoutes>>,
+        Path<Uuid>,
+    ),
 ) -> Result<StatusCode, ApiErr> {
     refuse_publish_token(marker.as_ref())?;
     let db = establish_connection().await.map_err(internal)?;
@@ -579,7 +582,7 @@ pub async fn retire(
     // back what this removes.
     clear_default(&db, id).await?;
     for install in &installs {
-        super::ops::delete_one(&db, install.id)
+        super::ops::delete_one(&db, install.id, routes.as_ref())
             .await
             .map_err(|e| api_err(e.status, e.message))?;
     }

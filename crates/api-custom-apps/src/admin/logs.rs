@@ -44,13 +44,15 @@
 //! `custom_apps_sourcemap`.
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 
 use crate::custom_apps_auth::authenticate_and_authorize;
 use oxy_custom_apps::authenticate::require_app_admin;
+use oxy_custom_apps::usage_probe::{UsageCounter, UsageProbe};
+use std::sync::Arc;
 
 /// Widest window a single read may span, and the most rows it may return.
 /// Unbounded observability queries have taken the backend offline before (see
@@ -150,13 +152,14 @@ fn store_or_501()
 }
 
 pub async fn get_logs(
+    State(counter): State<Arc<dyn UsageCounter>>,
     Path((org_slug, app_slug)): Path<(String, String)>,
     Query(q): Query<LogQuery>,
     headers: HeaderMap,
 ) -> Response {
     // An API token's read is counted as its `/api` requests are; a session, an
     // anonymous request and a legacy key run the handler untouched.
-    let probe = crate::usage::usage_probe::UsageProbe::of(&headers);
+    let probe = UsageProbe::of(&headers, counter);
     // This route authenticates in its handler, so no layer knows the caller.
     // A request that presents a sandbox agent token is refused in the token's
     // one body (a `401` aside); everyone else's response is returned as it is.

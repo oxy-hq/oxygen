@@ -122,7 +122,7 @@ fn a_wrong_method_or_unknown_name_is_simply_not_found() {
 /// app's gate, on GET only; nothing that merely starts with its name is it.
 #[test]
 fn the_fn_events_stream_is_a_get_only_reserved_path() {
-    let name = reserved_platform_path(crate::custom_apps_functions::read_plane::wire::EVENTS_PATH)
+    let name = reserved_platform_path(oxy_custom_apps_runtime::read_plane::wire::EVENTS_PATH)
         .expect("under the reserved prefix");
     assert_eq!(classify_reserved(name, &Method::GET), Reserved::FnEvents);
     assert_eq!(classify_reserved(name, &Method::POST), Reserved::Unknown);

@@ -6,12 +6,12 @@
 pub mod sessions;
 
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, FixedOffset};
 use entity::app_custom_domains;
-use oxy_custom_apps::custom_domains::{self, DomainOpError, dns::DohResolver};
+use oxy_custom_apps::custom_domains::{self, DomainOpError, DomainRoutes, dns::DohResolver};
 use oxy_host_dispatch::custom_domain_host::{challenge_name, challenge_value, cname_target};
 use oxy_platform::db::establish_connection;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
@@ -151,20 +151,12 @@ pub async fn list_domains(Path(app_id): Path<Uuid>) -> Result<Json<DomainList>, 
 pub async fn add_domain(
     _: RefuseSandboxAgent,
     actor: RequestActor,
+    State(routes): State<std::sync::Arc<dyn DomainRoutes>>,
     Path(app_id): Path<Uuid>,
     Json(body): Json<AddDomain>,
 ) -> Result<(StatusCode, Json<DomainView>), DomainHttpError> {
     let db = app_db(app_id).await?;
-    let row = custom_domains::claim(
-        (
-            &db,
-            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
-        ),
-        app_id,
-        &body.domain,
-        actor.id,
-    )
-    .await?;
+    let row = custom_domains::claim((&db, routes.as_ref()), app_id, &body.domain, actor.id).await?;
     tracing::info!(%app_id, domain = %row.domain, actor = %actor.id, "custom domain claimed");
     Ok((StatusCode::CREATED, Json(row.into())))
 }
@@ -172,20 +164,12 @@ pub async fn add_domain(
 /// `POST /customer-apps/{id}/domains/{domain_id}/verify`
 pub async fn verify_domain(
     _: RefuseSandboxAgent,
+    State(routes): State<std::sync::Arc<dyn DomainRoutes>>,
     Path((app_id, domain_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<DomainView>, DomainHttpError> {
     let db = app_db(app_id).await?;
     let resolver = DohResolver::from_env();
-    let row = custom_domains::verify(
-        (
-            &db,
-            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
-        ),
-        &resolver,
-        app_id,
-        domain_id,
-    )
-    .await?;
+    let row = custom_domains::verify((&db, routes.as_ref()), &resolver, app_id, domain_id).await?;
     if row.verified_at.is_some() {
         tracing::info!(%app_id, domain = %row.domain, "custom domain verified");
     }
@@ -196,15 +180,12 @@ pub async fn verify_domain(
 pub async fn remove_domain(
     _: RefuseSandboxAgent,
     actor: RequestActor,
+    State(routes): State<std::sync::Arc<dyn DomainRoutes>>,
     Path((app_id, domain_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, DomainHttpError> {
     let db = app_db(app_id).await?;
     let row = custom_domains::remove(
-        (
-            &db,
-            &sessions::OxyAuthDomainSessions,
-            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
-        ),
+        (&db, &sessions::OxyAuthDomainSessions, routes.as_ref()),
         app_id,
         domain_id,
         actor.id,

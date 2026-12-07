@@ -224,13 +224,14 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "outer").contains(
-            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{preagg:preagg_ctx,compile:crate::runtime_host::compile_host(),revisions:oxy_compile_runtime::compiled_revisions(),relay:custom_apps_function_relay(),invoker:custom_apps_function_invoker(query_executor(drivers)),}))"
+            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{preagg:preagg_ctx,compile:crate::runtime_host::compile_host(),revisions:oxy_compile_runtime::compiled_revisions(),relay:custom_apps_function_relay(),invoker:custom_apps_function_invoker(query_executor(drivers)),usage_counter:custom_apps_usage_counter(),}))"
         ),
         "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
          API router's Layer-1 preagg cache (`preagg_ctx`), the binary's compile host \
          (`compile_host()`), the compiled-revision resolver (`compiled_revisions()`), the \
-         relay to the Factory (`custom_apps_function_relay()`) and the function host over the \
-         `DataPlaneQueryExecutor` (`custom_apps_function_invoker(query_executor(drivers))`)"
+         relay to the Factory (`custom_apps_function_relay()`), the function host over the \
+         `DataPlaneQueryExecutor` (`custom_apps_function_invoker(query_executor(drivers))`) and \
+         the API-token usage counter (`custom_apps_usage_counter()`)"
     );
     assert!(
         fn_body(&server, "custom_apps_function_invoker")

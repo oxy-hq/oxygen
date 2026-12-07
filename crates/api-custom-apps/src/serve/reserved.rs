@@ -62,7 +62,7 @@ pub(super) fn classify_reserved(name: &str, method: &axum::http::Method) -> Rese
     let monogram = crate::client::MONOGRAM_ICON_PATH.trim_start_matches(prefix);
     let live_build = crate::client::LIVE_BUILD_PATH.trim_start_matches(prefix);
     let fn_events =
-        crate::custom_apps_functions::read_plane::wire::EVENTS_PATH.trim_start_matches(prefix);
+        oxy_custom_apps_runtime::read_plane::wire::EVENTS_PATH.trim_start_matches(prefix);
 
     match (name, method) {
         (n, &axum::http::Method::GET) if n == sw => Reserved::ServiceWorker,

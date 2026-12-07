@@ -7,8 +7,10 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 use oxy_access::PlatformDatabase;
+use oxy_custom_apps::custom_domains::DomainRoutes;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
+use oxy_custom_apps::usage_probe::UsageCounter;
 use oxy_custom_apps_data::ports::OltpChangeStatus;
 use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
@@ -45,6 +47,15 @@ pub struct CustomAppsState {
     /// required, and set by `oxy-server` to the one adapter, the publish
     /// group's `app_lifecycle::Lifecycle`, as it hands the partner console.
     pub lifecycle: Arc<dyn AppLifecycle>,
+    /// How a custom domain is normalized, routed and forgotten after a write
+    /// (custom-apps split C7-prep): the console's domain writes, an app's
+    /// delete and workspace move, and the sign-in handoff read it. Required,
+    /// and set by `oxy-server` to the one adapter, `HostDispatchDomainRoutes`.
+    pub domain_routes: Arc<dyn DomainRoutes>,
+    /// What counts a log read against the API token it used (custom-apps
+    /// split C7-prep): required, and set by `oxy-server` to the one adapter,
+    /// `AuthnUsageCounter`, as the serve route's state is.
+    pub usage_counter: Arc<dyn UsageCounter>,
     /// What the console's OLTP change stream routes ask of the relay: a
     /// resync, a queued pass, the store's backlog (custom-apps split C5-prep):
     /// required, and set by `oxy-server` to the one adapter, the `oltp`
@@ -96,6 +107,18 @@ impl FromRef<CustomAppsState> for Arc<dyn FunctionRuns> {
 impl FromRef<CustomAppsState> for Arc<dyn AppLifecycle> {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.lifecycle.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn DomainRoutes> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.domain_routes.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn UsageCounter> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.usage_counter.clone()
     }
 }
 

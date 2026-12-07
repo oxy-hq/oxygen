@@ -43,9 +43,11 @@ mod commands;
 pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_console_ports;
+mod custom_apps_domain_routes;
 mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;
+mod custom_apps_usage_counter;
 pub use custom_apps_console_ports::custom_apps_seed_moves;
 /// The publish saga's entry points, as the integration tests and the shared
 /// harness fixtures of the custom-apps surfaces reach them (custom-apps split
@@ -56,11 +58,21 @@ pub use custom_apps_console_ports::custom_apps_seed_moves;
 pub mod custom_apps_publish_door {
     pub use oxy_api_custom_apps::{custom_apps_promote, custom_apps_publish};
 }
+/// The serve surface (`/customer-apps/{*path}`: the bundle route, the function
+/// request it dispatches, the live tail and the read plane's stream), as the
+/// integration tests and the shared harness fixtures of the custom-apps
+/// surfaces reach it (custom-apps split C7-prep). The publish door's shape: the
+/// cut that moves `serve` into its own crate changes this module, not them. A
+/// T4 re-export, which the re-export rule allows.
+pub mod custom_apps_serve_door {
+    pub use oxy_api_custom_apps::serve;
+}
 mod threads_seams;
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
-    custom_apps_env_branch_homes, custom_apps_function_invoker, custom_apps_function_relay,
-    custom_apps_publisher, custom_apps_sandbox_token_audit, custom_apps_state,
+    custom_apps_domain_routes, custom_apps_env_branch_homes, custom_apps_function_invoker,
+    custom_apps_function_relay, custom_apps_publisher, custom_apps_sandbox_token_audit,
+    custom_apps_state, custom_apps_usage_counter,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.

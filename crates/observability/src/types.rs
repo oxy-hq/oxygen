@@ -310,6 +310,19 @@ pub mod custom_app_outcome {
     pub const BROKEN: &str = "broken";
     /// **Policy** failure — succeeded, but outside the objective.
     pub const SLOW: &str = "slow";
+
+    /// Policy-failure threshold: a request that succeeded but took longer than this
+    /// counts against availability.
+    ///
+    /// The SRE taxonomy's third error class ("if you committed to one second, any
+    /// request over one second is an error") — without it, an app that answers
+    /// every request in 40s reads as 100% available. 10s is deliberately generous:
+    /// this is a *failure* threshold, not a performance target, and a false
+    /// positive here burns an error budget that should be spent on real outages.
+    ///
+    /// One threshold for every row kind (a served request and a function
+    /// invocation alike), so it sits with the outcome it decides.
+    pub const SLOW_THRESHOLD_MS: u32 = 10_000;
 }
 
 /// One wide event per custom-app request. See `CREATE_CUSTOM_APP_EVENTS_TABLE`.

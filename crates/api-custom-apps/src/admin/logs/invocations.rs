@@ -33,7 +33,7 @@
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use oxy_platform::db::establish_connection;
@@ -42,6 +42,8 @@ use crate::custom_apps_auth::authenticate_and_authorize;
 
 use oxy_custom_apps::authenticate::AuthOutcome;
 use oxy_custom_apps::env_resolve::may_open_non_production;
+use oxy_custom_apps::usage_probe::{UsageCounter, UsageProbe};
+use std::sync::Arc;
 
 use crate::admin::apps::invocations::{
     InvocationQuery, environment_of_build, list_in_environment, rejected,
@@ -51,11 +53,12 @@ use crate::admin::apps::invocations::{
 const INVOCATIONS_ROUTE: &str = "/api/customer-apps/{org_slug}/{app_slug}/invocations";
 
 pub async fn get_invocations(
+    State(counter): State<Arc<dyn UsageCounter>>,
     Path((org_slug, app_slug)): Path<(String, String)>,
     query: Result<Query<InvocationQuery>, QueryRejection>,
     headers: HeaderMap,
 ) -> Response {
-    let probe = crate::usage::usage_probe::UsageProbe::of(&headers);
+    let probe = UsageProbe::of(&headers, counter);
     let handler = read_invocations(org_slug, app_slug, query, headers);
     probe.counted(INVOCATIONS_ROUTE, handler).await
 }

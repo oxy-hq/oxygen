@@ -23,7 +23,7 @@ use uuid::Uuid;
 
 use super::bus;
 use super::listener::Link;
-use crate::custom_apps_functions::read_plane::wire::{self, InvalidateEvent};
+use oxy_custom_apps_runtime::read_plane::wire::{self, InvalidateEvent};
 
 /// How often an idle stream sends a comment, so proxies and clients keep it.
 pub const KEEP_ALIVE: Duration = Duration::from_secs(15);

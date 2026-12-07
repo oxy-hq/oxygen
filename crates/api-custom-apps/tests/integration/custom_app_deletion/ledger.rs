@@ -19,6 +19,7 @@ impl World {
             RefuseSandboxAgent,
             AdminScope::unbounded(),
             self.actor.clone(),
+            axum::extract::State(oxy_server::custom_apps_domain_routes()),
             Path(self.apps[i]),
         )
         .await

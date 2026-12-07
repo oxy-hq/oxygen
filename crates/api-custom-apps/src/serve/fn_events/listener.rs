@@ -10,7 +10,9 @@
 //!   depends on it (rule 13), not only the processes holding a stream.
 //! - **It says what it is to a sink** ([`Signal`]), so a test can run two
 //!   listeners in one process, as two processes would. The process's own sink
-//!   ([`install`]) applies each signal to the cache, the bus and [`Link`].
+//!   ([`install`]) applies each signal to the cache, the bus and [`Link`]. The
+//!   cache is the function host's, reached through the `ReadPlaneCache` port
+//!   `oxy-server` hands [`install`] (custom-apps split C7-prep).
 
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -24,8 +26,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use uuid::Uuid;
 
+use oxy_custom_apps_runtime::read_plane::ReadPlaneCache;
+
 use super::bus;
-use crate::custom_apps_functions::read_plane;
 
 /// Whether this process is listening, and how many times anything may have
 /// been missed: bumped on every attach, and on a payload no project can be
@@ -74,18 +77,21 @@ fn link_sender() -> &'static watch::Sender<Link> {
 }
 
 /// Start this process's listener, with the task router's connection
-/// settings. The first call wins; a later one starts nothing.
+/// settings, applying every signal to `cache`: this process's result cache,
+/// the function host's `ProcessReadPlaneCache`. The first call wins; a later
+/// one starts nothing.
 pub fn install(
     factory: ListenerConfigFactory,
     verification: TlsVerification,
     shutdown: CancellationToken,
+    cache: Arc<dyn ReadPlaneCache>,
 ) -> Option<JoinHandle<()>> {
     SHUTDOWN.set(shutdown.clone()).ok()?;
     Some(spawn(
         factory,
         verification,
         shutdown,
-        Arc::new(process_sink),
+        Arc::new(move |signal| process_sink(cache.as_ref(), signal)),
     ))
 }
 
@@ -116,23 +122,23 @@ pub fn link() -> Link {
 
 /// What this process does with each signal: rule 13 for its cache, then its
 /// streams.
-fn process_sink(signal: Signal) {
+fn process_sink(cache: &dyn ReadPlaneCache, signal: Signal) {
     let link = link_sender();
     match signal {
         Signal::Attached => {
-            read_plane::reset();
-            read_plane::set_listener_attached(true);
+            cache.reset();
+            cache.set_listener_attached(true);
             link.send_modify(|l| {
                 l.attached = true;
                 l.epoch += 1;
             });
         }
         Signal::Detached => {
-            read_plane::set_listener_attached(false);
+            cache.set_listener_attached(false);
             link.send_modify(|l| l.attached = false);
         }
         Signal::Invalidation(i) => {
-            read_plane::apply(&i);
+            cache.apply(&i);
             oxy_telemetry::metrics::record::read_plane_invalidation(
                 &i.source,
                 scope_code(&i.scope),
@@ -140,7 +146,7 @@ fn process_sink(signal: Signal) {
             bus::deliver(&i);
         }
         Signal::Unreadable => {
-            read_plane::reset();
+            cache.reset();
             link.send_modify(|l| l.epoch += 1);
         }
     }

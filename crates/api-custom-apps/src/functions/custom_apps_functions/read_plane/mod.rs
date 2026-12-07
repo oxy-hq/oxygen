@@ -10,8 +10,10 @@
 //! - `route`: the lookup at the route door (H3); [`viewer_facts`]: who is
 //!   asking, resolved once per run (H4); [`etag`]: what an answer says about
 //!   its bytes; `observe`: observe mode's verdict.
-//! - [`wire`]: the headers and events the browser sees.
-//! - [`ReadPlaneMode`]: the org's mode, from the `fn_read_plane` flag.
+//! - [`ProcessReadPlaneCache`]: this cache behind the `ReadPlaneCache` port the
+//!   serve surface's listener drives it through. The org's mode and the wire
+//!   contract are `oxy_custom_apps_runtime::read_plane`'s (custom-apps split
+//!   C7-prep).
 //!
 //! The vocabulary the host, the cache and the fan-out share (relations, read
 //! sets, invalidations) is the kernel's, `oxy_shared::read_plane`; the tag a
@@ -30,7 +32,9 @@ mod observe;
 pub(super) mod route;
 mod settle;
 pub mod viewer_facts;
-pub mod wire;
+
+use oxy_custom_apps_runtime::read_plane::ReadPlaneCache;
+use oxy_shared::read_plane::Invalidation;
 
 pub use cache::MAX_BODY_BYTES;
 pub use class::{ORG_READ_TTL_SECS, ReadClass, fetch_read_class, read_class};
@@ -40,53 +44,29 @@ pub use local::{
     serving_allowed, set_listener_attached, storable,
 };
 
-/// What the org's `fn_read_plane` flag says to do with a `reactive`
-/// function's route call. A function that is not `reactive` is never looked
-/// up, whatever the mode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ReadPlaneMode {
-    /// Never look a result up.
-    Off,
-    /// Look it up and compare it with a fresh run, which always answers.
-    Observe,
-    /// Answer from the cache.
-    Serve,
-}
+/// This process's result cache as the `__oxy/fn-events` listener drives it
+/// (`oxy_custom_apps_runtime::read_plane::ReadPlaneCache`, custom-apps split
+/// C7-prep): the port's one implementation, over [`local`]'s process cache.
+/// `oxy-server` hands it to the serve surface's listener at boot.
+pub struct ProcessReadPlaneCache;
 
-impl ReadPlaneMode {
-    /// Every mode, in the flag's variant order.
-    pub const ALL: [ReadPlaneMode; 3] = [Self::Off, Self::Observe, Self::Serve];
-
-    /// The flag variant, and the `mode` label of the read plane's metrics.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::Off => "off",
-            Self::Observe => "observe",
-            Self::Serve => "serve",
-        }
+impl ReadPlaneCache for ProcessReadPlaneCache {
+    fn apply(&self, invalidation: &Invalidation) {
+        apply(invalidation);
     }
 
-    /// The mode a flag variant names; any other variant is [`Self::Off`].
-    pub fn from_variant(variant: &str) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|m| m.code() == variant)
-            .unwrap_or(Self::Off)
+    fn reset(&self) {
+        reset();
     }
 
-    /// The mode the `fn_read_plane` flag serves `org_id`, from this
-    /// process's flag cache.
-    pub fn of_org(org_id: uuid::Uuid) -> Self {
-        Self::from_variant(oxy_feature_flags::variant(
-            oxy_feature_flags::FN_READ_PLANE,
-            &oxy_feature_flags::FlagContext::org(org_id),
-        ))
+    fn set_listener_attached(&self, attached: bool) {
+        set_listener_attached(attached);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use oxy_custom_apps_runtime::read_plane::ReadPlaneMode;
 
     /// The modes are the flag's variants, in its order, and an unknown
     /// variant never caches.

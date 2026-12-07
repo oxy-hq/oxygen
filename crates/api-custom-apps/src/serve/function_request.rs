@@ -33,6 +33,7 @@ use super::function_relay::FunctionRelay;
 use super::invocation_placement;
 use super::{ServeParts, ServeState};
 use crate::custom_apps_auth::authenticate_and_authorize;
+use oxy_custom_apps::usage_probe::{UsageCounter, UsageProbe};
 
 /// The route template a sandbox agent token's `/fn` call is counted under.
 const FN_ROUTE: &str = "/customer-apps/{org_slug}/{app_slug}/fn/{name}";
@@ -88,7 +89,7 @@ pub fn handle_function_request(
     // the wrapper then holds a pointer, not the future. Held by value it was
     // moved through two more frames, and every test that called a function
     // overflowed its stack.
-    let probe = crate::custom_apps_agent::UsageProbe::of(&request.headers);
+    let probe = UsageProbe::of(&request.headers, state.usage_counter.clone());
     // A refusal is a response like any other; `Err` only lets the stages
     // above answer early with `?`.
     let invocation: BoxFuture<'_, Response> = Box::pin(async move {
@@ -127,7 +128,7 @@ async fn invoke_function(
         // an app that is not its own in the body the gate below tells it a
         // sandbox that is not its own, so the two read the same.
         Err(status) => {
-            return Err(crate::custom_apps_agent_body::status_response(
+            return Err(oxy_surface_core::agent_body::status_response(
                 &headers, status,
             ));
         }
@@ -231,6 +232,9 @@ pub struct Runtime {
     relay: Arc<dyn FunctionRelay>,
     /// What runs a call placed here (custom-apps split B5).
     invoker: Arc<dyn FunctionInvoker>,
+    /// What counts a call against the API token it used (custom-apps split
+    /// C7-prep).
+    usage_counter: Arc<dyn UsageCounter>,
 }
 
 impl Runtime {
@@ -239,12 +243,14 @@ impl Runtime {
         revisions: Arc<dyn oxy_compile::CompiledRevisions>,
         relay: Arc<dyn FunctionRelay>,
         invoker: Arc<dyn FunctionInvoker>,
+        usage_counter: Arc<dyn UsageCounter>,
     ) -> Self {
         Self {
             compile,
             revisions,
             relay,
             invoker,
+            usage_counter,
         }
     }
 }
@@ -257,6 +263,7 @@ impl FunctionRuntime for Runtime {
             revisions: self.revisions.clone(),
             relay: self.relay.clone(),
             invoker: self.invoker.clone(),
+            usage_counter: self.usage_counter.clone(),
         });
         handle_function_request(request, state)
     }

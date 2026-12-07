@@ -227,6 +227,7 @@ fn serve_with_rollups() -> Router {
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: crate::function_relay(),
                 invoker: crate::function_invoker(crate::query_executor()),
+                usage_counter: oxy_server::custom_apps_usage_counter(),
             },
         ))
 }

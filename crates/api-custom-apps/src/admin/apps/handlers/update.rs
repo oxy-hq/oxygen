@@ -1,7 +1,7 @@
 //! `PATCH /admin/apps/{id}`: rename, move, re-source.
 
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::apps;
@@ -17,6 +17,7 @@ use crate::admin::apps::ops::*;
 use crate::custom_apps_source::SourceSpec;
 
 use oxy_custom_apps::app_names::{is_valid_slug, validate_display_name};
+use oxy_custom_apps::custom_domains::DomainRoutes;
 use oxy_custom_apps::custom_domains::session::{Revoked, revoke_for_app, revoke_reason};
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.
@@ -85,7 +86,8 @@ pub async fn update_app(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     scope: AdminScope,
-    Path(id): Path<Uuid>,
+    // One extractor, so the handler stays within five arguments.
+    (State(routes), Path(id)): (State<std::sync::Arc<dyn DomainRoutes>>, Path<Uuid>),
     Json(req): Json<UpdateAppRequest>,
 ) -> Result<Json<AppResponse>, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
@@ -109,7 +111,7 @@ pub async fn update_app(
 
     let mut active: apps::ActiveModel = existing.into();
     apply_edits(&mut active, req)?;
-    let updated = save_update(&db, active, (id, user.id), moves_workspace).await?;
+    let updated = save_update(&db, active, (id, user.id), moves_workspace, routes.as_ref()).await?;
 
     // This handler can change the **slug**, which is the serve path's cache
     // KEY, as well as source/branch/project. Without this the old slug keeps
@@ -201,12 +203,14 @@ fn apply_edits(active: &mut apps::ActiveModel, req: UpdateAppRequest) -> Result<
 }
 
 /// Write `active` in one transaction, ending the custom-domain sessions of an
-/// app whose workspace moved; `(id, actor_id)` is the app and who edits it.
+/// app whose workspace moved; `(id, actor_id)` is the app and who edits it, and
+/// `routes` forgets the domains' cached routing after the commit.
 async fn save_update(
     db: &sea_orm::DatabaseConnection,
     active: apps::ActiveModel,
     (id, actor_id): (Uuid, Uuid),
     moves_workspace: bool,
+    routes: &dyn DomainRoutes,
 ) -> Result<apps::Model, ApiErr> {
     let txn = db.begin().await.map_err(internal)?;
     let updated = active.update(&txn).await.map_err(|e| {
@@ -225,7 +229,6 @@ async fn save_update(
     // In the move's transaction: a failed revoke fails the move, which can be
     // retried, rather than leaving twelve-hour sessions that reach nothing.
     let sessions = &crate::custom_domains_admin::sessions::OxyAuthDomainSessions;
-    let routes = &crate::serve::custom_domains::routes::HostDispatchDomainRoutes;
     let revoked = if moves_workspace {
         revoke_for_app(
             &txn,
@@ -246,7 +249,7 @@ async fn save_update(
     // request in between re-cache a token that is still live.
     revoked.forget(sessions, routes);
     if moves_workspace {
-        sweep_after_move(db, id, actor_id).await;
+        sweep_after_move(db, (id, actor_id), routes).await;
     }
     Ok(updated)
 }
@@ -254,9 +257,12 @@ async fn save_update(
 /// Once more after the commit: a sign-in that read the old workspace and
 /// minted while the move was in flight committed a token the sweep in the
 /// transaction could not see. Best effort — the move itself has landed.
-async fn sweep_after_move(db: &sea_orm::DatabaseConnection, id: Uuid, actor_id: Uuid) {
+async fn sweep_after_move(
+    db: &sea_orm::DatabaseConnection,
+    (id, actor_id): (Uuid, Uuid),
+    routes: &dyn DomainRoutes,
+) {
     let sessions = &crate::custom_domains_admin::sessions::OxyAuthDomainSessions;
-    let routes = &crate::serve::custom_domains::routes::HostDispatchDomainRoutes;
     match revoke_for_app(db, sessions, id, (Some(actor_id), revoke_reason::APP_MOVED)).await {
         Ok(late) => late.forget(sessions, routes),
         Err(e) => tracing::warn!("update_app {id}: post-move domain sweep failed: {e}"),

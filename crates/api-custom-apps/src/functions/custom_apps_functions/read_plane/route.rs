@@ -37,11 +37,12 @@ use super::cache::MAX_BODY_BYTES;
 use super::etag::{deps_header, etag_of, matches_if_none_match};
 use super::key::{FnCacheEntry, FnCacheKey, body_digest};
 use super::local::{self, Flight, LeadGuard};
+use super::observe;
 use super::viewer_facts::{self, Sent, ViewerFacts};
-use super::wire::{self, CacheStatus};
-use super::{ReadPlaneMode, observe};
 use crate::custom_apps_auth::AuthOutcome;
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
+use oxy_custom_apps_runtime::read_plane::ReadPlaneMode;
+use oxy_custom_apps_runtime::read_plane::wire::{self, CacheStatus};
 
 /// What the read plane does around one query-mode run.
 pub(in crate::functions::custom_apps_functions) struct QueryRun {

@@ -1,7 +1,9 @@
 //! The read side of custom domains, as this domain needs it: the one spelling a
 //! hostname is stored in, whether a verified one routes to an app, and dropping
 //! the cached routing answer after a write. Implemented over the host dispatch
-//! (its zones, resolver and cache) by the surface (`HostDispatchDomainRoutes`).
+//! (its zones, resolver and cache) by `oxy-server` (`HostDispatchDomainRoutes`),
+//! which hands it to the surfaces through their router state (custom-apps split
+//! C7-prep).
 
 use async_trait::async_trait;
 use oxy_shared::hosts::custom_domain::DomainError;

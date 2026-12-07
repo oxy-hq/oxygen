@@ -10,7 +10,7 @@ use std::time::Instant;
 use tracing::warn;
 
 use super::key::{FnCacheEntry, FnCacheKey};
-use super::wire::{CacheStatus, MISMATCH_LOG};
+use oxy_custom_apps_runtime::read_plane::wire::{CacheStatus, MISMATCH_LOG};
 
 /// What observe mode says of a fresh run whose etag is `fresh`, against the
 /// etag stored under `key` (`None`: nothing stored, a miss).

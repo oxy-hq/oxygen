@@ -344,7 +344,7 @@ fn record_error_details(
     events: &[(String, serde_json::Value)],
 ) {
     for (_, payload) in events.iter().filter(|(name, _)| name == "oxy-error") {
-        crate::custom_apps_telemetry::record_client_errors(
+        crate::serve::serve_telemetry::record_client_errors(
             origin.org_id,
             origin.app_id,
             origin.user_id,
@@ -380,8 +380,8 @@ fn mirror_health_events(
             .get("path")
             .and_then(|v| v.as_str())
             .unwrap_or_default();
-        crate::custom_apps_telemetry::record_client_event(
-            crate::custom_apps_telemetry::ClientEvent {
+        crate::serve::serve_telemetry::record_client_event(
+            crate::serve::serve_telemetry::ClientEvent {
                 org_id: origin.org_id,
                 app_id: origin.app_id,
                 user_id: origin.user_id,

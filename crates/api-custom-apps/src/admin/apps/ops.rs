@@ -318,6 +318,7 @@ pub(super) async fn load_org(
 pub(super) async fn delete_one(
     db: &DatabaseConnection,
     id: Uuid,
+    routes: &dyn oxy_custom_apps::custom_domains::DomainRoutes,
 ) -> Result<apps::Model, AppOpError> {
     let row = Apps::find_by_id(id)
         .one(db)
@@ -385,10 +386,7 @@ pub(super) async fn delete_one(
     let sessions = &crate::custom_domains_admin::sessions::OxyAuthDomainSessions;
     match revoke_for_app(db, sessions, id, (None, revoke_reason::APP_DELETED)).await {
         // Not in a transaction: the revoke has committed, so forget at once.
-        Ok(revoked) => revoked.forget(
-            sessions,
-            &crate::serve::custom_domains::routes::HostDispatchDomainRoutes,
-        ),
+        Ok(revoked) => revoked.forget(sessions, routes),
         Err(e) => tracing::warn!("delete_one {id}: custom-domain sessions not revoked: {e}"),
     }
     delete_row_and_queue_purge(db, &row).await.map_err(|e| {

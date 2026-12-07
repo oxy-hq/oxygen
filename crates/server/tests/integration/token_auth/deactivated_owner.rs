@@ -53,16 +53,19 @@ fn function_surface() -> Router {
                         oxy_server::agentic_surface::detached_drivers().airway,
                     ),
                 )),
+                usage_counter: oxy_server::custom_apps_usage_counter(),
             },
         ))
 }
 
 /// `GET /customer-apps/<org>/<app>/logs`, as `router/public.rs` mounts it.
 fn logs_surface() -> Router {
-    Router::new().route(
-        "/customer-apps/{org_slug}/{app_slug}/logs",
-        get(custom_apps_logs::get_logs),
-    )
+    Router::new()
+        .route(
+            "/customer-apps/{org_slug}/{app_slug}/logs",
+            get(custom_apps_logs::get_logs),
+        )
+        .with_state(oxy_server::custom_apps_usage_counter())
 }
 
 /// The two custom-app paths of one app.

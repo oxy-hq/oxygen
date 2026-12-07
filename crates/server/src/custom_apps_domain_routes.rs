@@ -2,6 +2,12 @@
 //! through which the app domain normalizes a hostname, asks whether a verified
 //! one routes, and drops the cached answer after a write. The zones, the
 //! resolver and its cache are `oxy_host_dispatch::custom_domain_host`.
+//!
+//! Moved here from `oxy-api-custom-apps`' `serve::custom_domains::routes`
+//! (custom-apps split C7-prep): the console's domain writes and the serve
+//! surface's sign-in handoff both use it, and a surface may not name another,
+//! so the binary builds it once ([`crate::custom_apps_domain_routes`]) and
+//! hands it to each through its router state.
 
 use async_trait::async_trait;
 use oxy_custom_apps::custom_domains::DomainRoutes;

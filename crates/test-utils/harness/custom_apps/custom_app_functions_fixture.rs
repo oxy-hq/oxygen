@@ -45,9 +45,10 @@ use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     OrgRef, PublishInput, PublishResult,
 };
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
-use oxy_api_custom_apps::serve as custom_apps_serve;
+// The serve surface, through `oxy-server`'s door (custom-apps split C7-prep).
 use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::Identity;
+use oxy_server::custom_apps_serve_door::serve as custom_apps_serve;
 use oxy_server::dev::seed::fixture as seed;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -501,13 +502,14 @@ pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
 /// (no rebuild worker runs here), production's relay to the Factory, and
 /// production's function host over the data-plane executor below and
 /// production's usage sink.
-pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
-    oxy_api_custom_apps::serve::ServeState::new(oxy_api_custom_apps::serve::ServeParts {
+pub(crate) fn serve_state() -> custom_apps_serve::ServeState {
+    custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts {
         preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         revisions: oxy_compile_runtime::compiled_revisions(),
         relay: function_relay(),
         invoker: function_invoker(query_executor()),
+        usage_counter: oxy_server::custom_apps_usage_counter(),
     })
 }
 
@@ -515,7 +517,7 @@ pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
 /// `HostFunctionInvoker`), over `query_exec` and production's usage sink.
 pub(crate) fn function_invoker(
     query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-) -> std::sync::Arc<dyn oxy_api_custom_apps::serve::function_request::FunctionInvoker> {
+) -> std::sync::Arc<dyn custom_apps_serve::function_request::FunctionInvoker> {
     std::sync::Arc::new(oxy_server::function_invoker::HostFunctionInvoker::new(
         query_exec,
         usage_sink(),
@@ -535,7 +537,7 @@ pub(crate) fn app_events_host() -> std::sync::Arc<dyn oxy_custom_apps_data::port
 /// placed exactly as production places it. A test that sets
 /// `OXY_IDE_UPSTREAM` (`custom_app_functions_forwarded`) drives the real hop.
 pub(crate) fn function_relay()
--> std::sync::Arc<dyn oxy_api_custom_apps::serve::function_relay::FunctionRelay> {
+-> std::sync::Arc<dyn custom_apps_serve::function_relay::FunctionRelay> {
     oxy_server::custom_apps_function_relay()
 }
 

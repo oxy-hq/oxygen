@@ -239,7 +239,10 @@ async fn retire_removes_every_install_and_unlists() {
         scope_of(&c.db, &c.staff).await,
         actor(&c.staff),
         None,
-        Path(c.app.id),
+        (
+            axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            Path(c.app.id),
+        ),
     )
     .await
     .expect("retire");
@@ -319,7 +322,10 @@ async fn retire_refused_outside_scope() {
         scope_of(&c.db, &operator).await,
         actor(&operator),
         None,
-        Path(c.app.id),
+        (
+            axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            Path(c.app.id),
+        ),
     )
     .await;
     assert_eq!(refused.err().map(|(s, _)| s), Some(StatusCode::FORBIDDEN));

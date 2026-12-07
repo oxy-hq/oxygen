@@ -241,7 +241,7 @@ async fn read_plane_request_headers_pass_a_cross_origin_preflight() {
     use axum::body::Body;
     use axum::http::Request;
     use axum::routing::post;
-    use oxy_api_custom_apps::custom_apps_functions::read_plane::wire as fn_wire;
+    use oxy_custom_apps_runtime::read_plane::wire as fn_wire;
     use tower::ServiceExt;
 
     let router = Router::new()
@@ -277,7 +277,7 @@ async fn read_plane_response_headers_are_readable_cross_origin() {
     use axum::body::Body;
     use axum::http::Request;
     use axum::routing::post;
-    use oxy_api_custom_apps::custom_apps_functions::read_plane::wire as fn_wire;
+    use oxy_custom_apps_runtime::read_plane::wire as fn_wire;
     use tower::ServiceExt;
 
     let router = Router::new()

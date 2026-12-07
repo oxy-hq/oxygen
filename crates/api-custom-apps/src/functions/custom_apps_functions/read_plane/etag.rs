@@ -9,7 +9,7 @@ use oxy_shared::read_plane::ReadSet;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::wire::{ALL_DEPS, ETAG_CHARS, MAX_DEP_TAGS};
+use oxy_custom_apps_runtime::read_plane::wire::{ALL_DEPS, ETAG_CHARS, MAX_DEP_TAGS};
 
 /// The `etag` of an answer: base64url of the SHA-256 of its status and
 /// body, cut to [`ETAG_CHARS`], in quotes. The same bytes always give the

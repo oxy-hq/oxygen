@@ -10,7 +10,7 @@
 use std::sync::{Arc, OnceLock};
 
 use agentic_core::run_observers::{LakeWrite, LakeWriteObserver, LakeWritten};
-use oxy_api_custom_apps::custom_apps_functions::read_plane::lake_sweep;
+use oxy_api_custom_apps::custom_apps_functions::read_plane::{self, lake_sweep};
 use oxy_api_custom_apps::serve::fn_events;
 use oxy_custom_apps::planes::read_plane_notify::PgNotifyInvalidator;
 use oxy_shared::read_plane::{
@@ -76,7 +76,14 @@ pub(crate) fn listener_seam() -> BackgroundSeam {
                 listener_tls_verification_from_env(),
             ) {
                 (Ok(factory), Ok(tls)) => {
-                    fn_events::listener::install(factory, tls, deps.shutdown.clone());
+                    // This process's result cache, the function host's, behind
+                    // the serve surface's `ReadPlaneCache` port (C7-prep).
+                    fn_events::listener::install(
+                        factory,
+                        tls,
+                        deps.shutdown.clone(),
+                        std::sync::Arc::new(read_plane::ProcessReadPlaneCache),
+                    );
                 }
                 (Err(e), _) | (_, Err(e)) => {
                     tracing::warn!(error = %e, "custom-app read plane listener not installed")

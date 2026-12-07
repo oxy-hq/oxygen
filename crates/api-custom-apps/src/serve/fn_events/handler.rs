@@ -22,7 +22,7 @@ use serde_json::json;
 
 use super::listener;
 use super::stream::{FnEvents, Target};
-use crate::custom_apps_functions::read_plane::ReadPlaneMode;
+use oxy_custom_apps_runtime::read_plane::ReadPlaneMode;
 
 /// How long a new stream waits for this process's listener to be attached.
 pub const ATTACH_TIMEOUT: Duration = Duration::from_secs(5);
@@ -33,12 +33,22 @@ const LAST_EVENT_ID: &str = "last-event-id";
 /// The `error` of the `503` a process without an attached listener answers.
 pub const UNAVAILABLE_ERROR: &str = "fn_events_unavailable";
 
+/// The mode the `fn_read_plane` flag serves `org_id`, from this process's
+/// flag cache (`ReadPlaneMode::of_org` until custom-apps split C7-prep moved
+/// the mode down to `oxy-custom-apps-runtime`, which does not read flags).
+fn mode_of_org(org_id: uuid::Uuid) -> ReadPlaneMode {
+    ReadPlaneMode::from_variant(oxy_feature_flags::variant(
+        oxy_feature_flags::FN_READ_PLANE,
+        &oxy_feature_flags::FlagContext::org(org_id),
+    ))
+}
+
 /// Open the stream of `app` in `environment` (its name). `404` when the read
 /// plane is off for the app's org; `503` when this process is not listening:
 /// a stream that could miss an invalidation would let the browser keep a
 /// stale result.
 pub async fn open(app: &entity::apps::Model, environment: &str, headers: &HeaderMap) -> Response {
-    if ReadPlaneMode::of_org(app.org_id) == ReadPlaneMode::Off {
+    if mode_of_org(app.org_id) == ReadPlaneMode::Off {
         return crate::client::reserved_not_found();
     }
     let link = match listener::attached(ATTACH_TIMEOUT).await {

@@ -62,7 +62,14 @@ fn verification() -> TlsVerification {
 /// What `custom_apps_seams` does at boot, against the test database.
 fn install_process_listener() {
     let factory = listener_factory_from_env().expect("the listener's connection factory");
-    listener::install(factory, verification(), CancellationToken::new());
+    listener::install(
+        factory,
+        verification(),
+        CancellationToken::new(),
+        std::sync::Arc::new(
+            oxy_api_custom_apps::custom_apps_functions::read_plane::ProcessReadPlaneCache,
+        ),
+    );
 }
 
 /// The read plane on for the orgs listed and off for every other, as org

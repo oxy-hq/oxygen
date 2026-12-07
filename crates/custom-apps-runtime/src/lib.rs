@@ -25,6 +25,9 @@
 //!   C6-prep).
 //! - [`oltp_state`]: a sandbox's own OLTP schema as its row records it, and
 //!   the `ctx.oltp` home that makes (custom-apps split C6-prep).
+//! - [`read_plane`]: the read plane's mode, wire contract and the
+//!   `ReadPlaneCache` port the serve surface's listener drives this process's
+//!   result cache through (custom-apps split C7-prep).
 
 pub mod env_policy;
 pub mod function_manifest;
@@ -32,4 +35,5 @@ pub mod function_runs;
 pub mod function_trigger;
 pub mod log_line;
 pub mod oltp_state;
+pub mod read_plane;
 pub mod tail;

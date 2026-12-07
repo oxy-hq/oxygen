@@ -246,6 +246,7 @@ async fn deleting_an_app_writes_an_audit_row_and_queues_the_purge_of_its_facts()
         RefuseSandboxAgent,
         oxy_access::staff::admin_scope::AdminScope::unbounded(),
         w.actor.clone(),
+        axum::extract::State(oxy_server::custom_apps_domain_routes()),
         Path(w.apps[0]),
     )
     .await
@@ -294,9 +295,15 @@ async fn a_batch_delete_audits_and_queues_each_deleted_app() {
     let scope = AdminScope::resolve(&w.db, &w.actor.user)
         .await
         .expect("the owner's reach");
-    let Json(resp) = batch_delete_apps(RefuseSandboxAgent, w.actor.clone(), scope, Json(req))
-        .await
-        .expect("batch delete");
+    let Json(resp) = batch_delete_apps(
+        RefuseSandboxAgent,
+        w.actor.clone(),
+        scope,
+        axum::extract::State(oxy_server::custom_apps_domain_routes()),
+        Json(req),
+    )
+    .await
+    .expect("batch delete");
     assert!(resp.results.iter().all(|r| r.ok), "{:?}", resp.results);
 
     assert_eq!(w.audit("app.deleted").await.len(), 2);

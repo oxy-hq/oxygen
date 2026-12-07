@@ -3,11 +3,12 @@
 //! this crate and the one binary that composes it, not into `oxy-app` and every
 //! one of its test binaries.
 //!
-//! - [`serve`], [`client`], [`beacon`], [`html_cache`], [`sourcemap`]: the
+//! - [`serve`], [`client`], [`beacon`], [`html_cache`]: the
 //!   `/customer-apps/{*path}` route that serves a published bundle (and
 //!   dispatches `POST …/fn/<name>` to the function runtime), the service worker
 //!   and client runtime it injects, and the browser beacon it answers for.
-//! - [`health`], [`logs`]: `/customer-apps/{org}/{app}/health`, `/logs`, `/errors`.
+//! - [`health`], [`logs`]: `/customer-apps/{org}/{app}/health`, `/logs`, `/errors`
+//!   ([`sourcemap`] resolves an error's stack for `/errors`).
 //! - [`custom_apps_functions`]: the Oxy Functions host, the V8 runtime, the host
 //!   ops and their policy; [`webhooks`] and [`app_function_executor`] run them
 //!   from a provider's call or the task queue.
@@ -79,7 +80,7 @@ pub use admin::{
     appearance, catalog_installs, custom_app_template, custom_apps_activity, custom_apps_debug,
     custom_apps_gates, custom_apps_scaffold, custom_apps_shell_context, custom_apps_usage_backfill,
     custom_apps_usage_purge, custom_domains_admin, home_widgets, logs, me_apps, seed, seed_apps,
-    seed_fixture, seed_storage, workspace_custom_apps,
+    seed_fixture, seed_storage, sourcemap, workspace_custom_apps,
 };
 // The agent ask, its run stream, the automation run, the bundle's thread
 // history and the data plane's query twins are `oxy-api-custom-apps-agent`'s
@@ -112,7 +113,7 @@ pub use publish::{
     custom_apps_publish, custom_apps_publish_form, custom_apps_publish_oidc,
     custom_apps_publish_refusal, custom_apps_sandbox_publish, custom_apps_seed_moves,
 };
-pub use serve::{beacon, client, custom_apps_tail, custom_domains, health, html_cache, sourcemap};
+pub use serve::{beacon, client, custom_apps_tail, custom_domains, health, html_cache};
 
 // ── the names the moved modules reach their neighbours by ─────────────────────
 //
@@ -170,9 +171,9 @@ pub mod custom_apps_usage_queue {
 pub use oxy_custom_apps::usage_reads as custom_apps_usage_reads;
 
 /// A sandbox agent token on the custom-app serving paths: the admission rules
-/// (`oxy_custom_apps::agent`) and the usage count that wraps `/fn` and `/logs`.
+/// (`oxy_custom_apps::agent`) and the token the resolver notes for the usage
+/// count that wraps `/fn` and `/logs` (`oxy_custom_apps::usage_probe`).
 pub mod custom_apps_agent {
-    pub use crate::usage::usage_probe::UsageProbe;
     pub use oxy_custom_apps::agent::*;
     pub use oxy_custom_apps::usage_probe::seen;
 }

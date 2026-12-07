@@ -5,10 +5,10 @@
 use axum::http::HeaderValue;
 use entity::prelude::{CustomAppEvent, CustomAppViewEvent};
 use oxy_api_custom_apps::custom_apps_auth::authenticate_and_authorize;
-use oxy_api_custom_apps::custom_apps_telemetry as telemetry;
 use oxy_api_custom_apps::custom_apps_usage_queue as usage_queue;
 use oxy_authn::token::SandboxAgent;
 use oxy_custom_apps::gate::{check_custom_app_gates, check_custom_app_read_gates};
+use oxy_server::custom_apps_serve_door::serve::serve_telemetry as telemetry;
 use sea_orm::PaginatorTrait;
 
 use super::*;

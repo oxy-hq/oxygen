@@ -30,10 +30,10 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
 use super::stream::Target;
-use crate::custom_apps_agent::{holds_staging, resolve_app_role_in};
-use crate::custom_apps_auth::resolve_app_role;
-use crate::custom_apps_env_resolve::{may_open_environment, may_open_non_production, sandbox_row};
-use crate::custom_apps_sandbox_instance::own_since;
+use oxy_custom_apps::agent::{holds_staging, resolve_app_role_in};
+use oxy_custom_apps::auth::resolve_app_role;
+use oxy_custom_apps::env_resolve::{may_open_environment, may_open_non_production, sandbox_row};
+use oxy_custom_apps::sandbox_instance::own_since;
 
 /// A refusal, as `{"error":"<code>","message"}` — the sandbox routes' shape.
 #[derive(Debug, thiserror::Error)]

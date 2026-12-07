@@ -250,6 +250,7 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
                         oxy_server::agentic_surface::detached_drivers().airway,
                     ),
                 )),
+                oxy_server::custom_apps_usage_counter(),
             ),
         )
             as std::sync::Arc<

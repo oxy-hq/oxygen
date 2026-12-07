@@ -40,6 +40,7 @@ async fn read(t: &Tenant, app: &str, query: &str) -> (StatusCode, Value) {
             SLUG_INVOCATIONS_ROUTE,
             get(slug_invocations::get_invocations),
         )
+        .with_state(oxy_server::custom_apps_usage_counter())
         .oneshot(request)
         .await
         .expect("oneshot");

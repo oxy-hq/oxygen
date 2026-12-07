@@ -289,9 +289,27 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         usage_sink: custom_apps_usage_sink(),
         function_runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns),
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
+        domain_routes: custom_apps_domain_routes(),
+        usage_counter: custom_apps_usage_counter(),
         oltp_status: Arc::new(oxy_api_custom_apps::oltp_changes::PlatformOltpChangeStatus),
         env_homes: custom_apps_env_branch_homes(),
     }
+}
+
+/// The custom-domain routing port (`oxy_custom_apps::custom_domains::
+/// DomainRoutes`) over the host dispatch: the one implementation, which the
+/// console's domain writes and the serve surface's sign-in handoff each take
+/// from this door (custom-apps split C7-prep).
+pub fn custom_apps_domain_routes() -> Arc<dyn oxy_custom_apps::custom_domains::DomainRoutes> {
+    Arc::new(crate::custom_apps_domain_routes::HostDispatchDomainRoutes)
+}
+
+/// The API-token usage count on the routes that authenticate inline
+/// (`oxy_custom_apps::usage_probe::UsageCounter`) over `oxy-authn`'s usage
+/// accumulator: the one implementation, which the function route and the log
+/// reads each take from this door (custom-apps split C7-prep).
+pub fn custom_apps_usage_counter() -> Arc<dyn oxy_custom_apps::usage_probe::UsageCounter> {
+    Arc::new(crate::custom_apps_usage_counter::AuthnUsageCounter)
 }
 
 /// App events, as the function host, the queued job and the decision loaders
@@ -435,6 +453,7 @@ pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRunt
         oxy_compile_runtime::compiled_revisions(),
         custom_apps_function_relay(),
         custom_apps_function_invoker(query_executor(drivers)),
+        custom_apps_usage_counter(),
     ))
 }
 
@@ -866,6 +885,7 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: custom_apps_function_relay(),
                 invoker: custom_apps_function_invoker(query_executor(drivers)),
+                usage_counter: custom_apps_usage_counter(),
             },
         ))
 }

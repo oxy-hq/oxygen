@@ -142,7 +142,10 @@ async fn patch(
         RefuseSandboxAgent,
         actor(f),
         oxy_access::staff::admin_scope::AdminScope::unbounded(),
-        Path(f.app_id),
+        (
+            axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            Path(f.app_id),
+        ),
         Json(req),
     )
     .await

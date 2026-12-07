@@ -462,6 +462,7 @@ impl Console {
             RefuseSandboxAgent,
             oxy_access::staff::admin_scope::AdminScope::unbounded(),
             RequestActor::session(self.staff.clone()),
+            axum::extract::State(oxy_server::custom_apps_domain_routes()),
             Path(id),
         )
         .await
@@ -475,7 +476,10 @@ impl Console {
             RefuseSandboxAgent,
             AuthenticatedUserExtractor(self.staff.clone()),
             oxy_access::staff::admin_scope::AdminScope::unbounded(),
-            Path(id),
+            (
+                axum::extract::State(oxy_server::custom_apps_domain_routes()),
+                Path(id),
+            ),
             Json(req),
         )
         .await

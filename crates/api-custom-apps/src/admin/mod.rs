@@ -42,4 +42,7 @@ pub mod home_widgets;
 /// slug-keyed `/invocations` listing, moved from `serve` (domain CA8b, 2026-12-06).
 pub mod logs;
 pub mod me_apps;
+// Source-map resolution for `/errors`, its only caller (custom-apps split
+// C7-prep; it sat in `serve` with the route that refuses to serve a map).
+pub mod sourcemap;
 pub mod workspace_custom_apps;

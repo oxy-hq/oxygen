@@ -178,6 +178,7 @@ pub async fn batch_delete_apps(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
+    State(routes): State<Arc<dyn oxy_custom_apps::custom_domains::DomainRoutes>>,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
     validate_batch(&req.ids)?;
@@ -187,7 +188,7 @@ pub async fn batch_delete_apps(
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
     for id in ids {
-        results.push(match delete_one(&db, id).await {
+        results.push(match delete_one(&db, id, routes.as_ref()).await {
             Ok(deleted) => {
                 oxy_surface_core::audit::record_best_effort(&db, deleted_entry(&actor, &deleted))
                     .await;
