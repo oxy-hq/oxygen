@@ -69,7 +69,7 @@ async fn published() -> (Tenant, Uuid) {
 }
 
 /// The org's `fn_read_plane` variant, as an admin's org override sets it.
-async fn set_mode(t: &Tenant, variant: &str) {
+pub(super) async fn set_mode(t: &Tenant, variant: &str) {
     let key = oxy_feature_flags::FN_READ_PLANE.to_string();
     let row = entity::feature_flag::ActiveModel {
         key: Set(key.clone()),
@@ -111,7 +111,7 @@ async fn query_at(t: &Tenant, function: &str, extra: &[(&str, &str)]) -> FnCall 
     call_function_with(&t.org_slug, APP, function, body(), &headers).await
 }
 
-fn header<'a>(call: &'a FnCall, name: &str) -> Option<&'a str> {
+pub(super) fn header<'a>(call: &'a FnCall, name: &str) -> Option<&'a str> {
     call.headers.get(name).and_then(|v| v.to_str().ok())
 }
 

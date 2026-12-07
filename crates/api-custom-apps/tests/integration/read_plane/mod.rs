@@ -6,5 +6,6 @@
 //! so the route cases seed the cache under the key a call is looked up by, as
 //! a settled cacheable run would have stored it.
 
+mod end_to_end;
 mod engine;
 mod route;

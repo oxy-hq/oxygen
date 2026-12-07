@@ -20,7 +20,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::PostgresConnector;
+use agentic_connector::{DatabaseConnector, PostgresConnector};
 use airhouse::LOCAL_ORG_ID;
 use futures::FutureExt as _;
 use oxy_oltp::provider::{LocalProvider, OltpProvider, database_name_for, host_from_dsn};
@@ -164,6 +164,19 @@ impl AppStore {
         let connector =
             PostgresConnector::from_dsn(&conn.dsn, conn.verify_tls).expect("writer connector");
         fill_zoo(&connector, Engine::Postgres, zoo).await;
+    }
+
+    /// Run `sql` through the writer's own DSN, the connection `ctx.oltp` uses.
+    pub(crate) async fn exec(&self, t: &Tenant, sql: &str) {
+        let conn = resolve_writer_connection_for_org(&t.db, self.org_id, &self.writer)
+            .await
+            .expect("resolve the app's writer");
+        let connector =
+            PostgresConnector::from_dsn(&conn.dsn, conn.verify_tls).expect("writer connector");
+        connector
+            .execute_statement(sql)
+            .await
+            .unwrap_or_else(|e| panic!("{e}\n{sql}"));
     }
 
     /// Database first, then the role: a role still owning tables cannot be dropped.

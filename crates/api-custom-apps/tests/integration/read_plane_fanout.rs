@@ -60,7 +60,7 @@ fn verification() -> TlsVerification {
 }
 
 /// What `custom_apps_seams` does at boot, against the test database.
-fn install_process_listener() {
+pub(crate) fn install_process_listener() {
     let factory = listener_factory_from_env().expect("the listener's connection factory");
     listener::install(
         factory,
