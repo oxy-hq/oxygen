@@ -23,7 +23,19 @@ use crate::custom_apps_functions::runtime::{
 };
 
 const BOOTSTRAP_JS: &str = include_str!("bootstrap.js");
+/// The placeholder in [`BOOTSTRAP_JS`] for the top level's `Math.random` seed.
+const TOP_LEVEL_SEED: &str = "__OXY_TOP_LEVEL_SEED__";
+/// The call key the top level's seed is derived from. A loader call's key is
+/// `<export>\0<args>`, and an export is a name, so none starts with `\0`.
+const TOP_LEVEL_KEY: &str = "\0top-level";
 const BOOTSTRAP_NAME: &str = "oxy:decision-bootstrap";
+
+/// [`BOOTSTRAP_JS`] with the module's top-level `Math.random` seeded from the run's seed,
+/// as a loader call is (DE-30): under its own key, which no export's call key can be.
+fn seeded_bootstrap(seed: u64) -> String {
+    let top_level = call_seed(seed, TOP_LEVEL_KEY, 0.0);
+    BOOTSTRAP_JS.replace(TOP_LEVEL_SEED, &top_level.to_string())
+}
 
 pub(super) type Reply<T> = SyncSender<Result<T, DecisionCallError>>;
 
@@ -167,7 +179,7 @@ impl Session {
 
         // Before the module: the shim must be in place when its top level runs.
         let bind = runtime
-            .execute_script(BOOTSTRAP_NAME, BOOTSTRAP_JS)
+            .execute_script(BOOTSTRAP_NAME, seeded_bootstrap(start.seed))
             .map_err(|e| spawn("the bootstrap failed", &e))?;
         let bind = as_function(&mut runtime, bind)
             .ok_or_else(|| DecisionHostError::Spawn("the bootstrap is not a function".into()))?;

@@ -10,9 +10,10 @@
 //     so a row draws the same numbers whatever its candidate and however the
 //     run split its batches (review M3). Bare Math.random throws there: one
 //     call computes every row, so a shared stream would hand each row
-//     whatever its batch position left it. Everywhere else (loaders, the
-//     module's top level) Math.random is a mulberry32 restarted every call
-//     from (run seed, export, arguments).
+//     whatever its batch position left it. In a loader, Math.random is a
+//     mulberry32 restarted every call from (run seed, export, arguments); at
+//     the module's top level, from (run seed, a top-level key), which
+//     session.rs writes in (the placeholder below) before the module loads.
 //   - The clock: Date.now(), new Date() / Date() with no arguments,
 //     performance.now() and Intl formatting of "now" all throw. A date from a
 //     number still works.
@@ -65,7 +66,8 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  let rngState = 0;
+  // The module's top level draws from the run's seed (session.rs fills it in).
+  let rngState = __OXY_TOP_LEVEL_SEED__ | 0;
   // The batched export running, while one is (set by every dispatch).
   let batchedExport = null;
   // Bumped by every dispatch: a `batch.random` draws only in the call it was

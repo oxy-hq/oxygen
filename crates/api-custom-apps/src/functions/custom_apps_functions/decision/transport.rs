@@ -29,6 +29,10 @@ use oxy_decision_wire::wire::{f64_values, span, whole_f64s};
 
 use super::seed::RowDraws;
 
+/// The most columns one answer may name. A policy or `businessLogic` answers one column per
+/// action, output or state field; far fewer than this.
+pub(crate) const MAX_ANSWER_COLUMNS: usize = 1024;
+
 /// Names the batch object already uses for itself.
 const RESERVED_GROUPS: [&str; 3] = ["t", "shape", "random"];
 
@@ -99,12 +103,17 @@ fn check_keys(keys: &RowKeys, shape: &BatchShape) -> Result<(), String> {
     Ok(())
 }
 
-/// Check what a module answered: one value per row in every column, inside
-/// the buffer, and no `NaN`.
+/// Check what a module answered: at most [`MAX_ANSWER_COLUMNS`] columns, one
+/// value per row in each, laid end to end over the whole buffer (DE-02: each
+/// column is copied out once, so columns sharing values, or a buffer longer
+/// than its columns, would make the host copy more than the module sent), and
+/// no `NaN`.
 pub(super) fn check_answer(header: &str, data: &[u8], rows: usize) -> Result<(), String> {
     let parsed: AnswerHeader =
         serde_json::from_str(header).map_err(|e| format!("the answer header is not valid: {e}"))?;
+    column_count(&parsed)?;
     let values = f64_values(data)?;
+    tiles(&parsed, values.len())?;
     for (group, fields) in &parsed.columns {
         check_names(group, fields.keys())?;
         for (field, &[offset, len]) in fields {
@@ -119,6 +128,50 @@ pub(super) fn check_answer(header: &str, data: &[u8], rows: usize) -> Result<(),
                 return Err(format!("{group}.{field} is NaN at row {row}"));
             }
         }
+    }
+    Ok(())
+}
+
+/// At most [`MAX_ANSWER_COLUMNS`] columns.
+fn column_count(parsed: &AnswerHeader) -> Result<usize, String> {
+    let columns: usize = parsed.columns.values().map(BTreeMap::len).sum();
+    if columns > MAX_ANSWER_COLUMNS {
+        return Err(format!(
+            "the answer names {columns} columns; an answer may name at most {MAX_ANSWER_COLUMNS}"
+        ));
+    }
+    Ok(columns)
+}
+
+/// The columns' spans, in offset order, start at 0, never overlap and end at
+/// the buffer's end: every value is one column's, and copied once.
+fn tiles(parsed: &AnswerHeader, len: usize) -> Result<(), String> {
+    let mut spans: Vec<(usize, usize, String)> = (parsed.columns.iter())
+        .flat_map(|(g, fields)| {
+            fields
+                .iter()
+                .map(move |(f, &[o, n])| (o, n, format!("{g}.{f}")))
+        })
+        .collect();
+    spans.sort();
+    let mut end = 0usize;
+    for (offset, n, name) in spans {
+        if offset < end {
+            return Err(format!("{name} overlaps another column of the answer"));
+        }
+        if offset > end {
+            return Err(format!(
+                "values {end}..{offset} of the answer's buffer are not covered by any column"
+            ));
+        }
+        end = offset
+            .checked_add(n)
+            .ok_or_else(|| format!("{name} lies outside the answer's buffer"))?;
+    }
+    if end < len {
+        return Err(format!(
+            "values {end}..{len} of the answer's buffer are not covered by any column"
+        ));
     }
     Ok(())
 }
@@ -151,7 +204,7 @@ fn is_name(s: &str) -> bool {
 pub(crate) fn answer_byte_cap(header: &str, rows: usize) -> Result<usize, String> {
     let parsed: AnswerHeader =
         serde_json::from_str(header).map_err(|e| format!("the answer header is not valid: {e}"))?;
-    let columns: usize = parsed.columns.values().map(BTreeMap::len).sum();
+    let columns = column_count(&parsed)?;
     columns
         .checked_mul(rows)
         .and_then(|n| n.checked_mul(8))
@@ -280,6 +333,43 @@ mod tests {
             check_answer(&answer, &data, 2).unwrap_err(),
             "action.x is NaN at row 1"
         );
+    }
+
+    fn values(n: usize) -> Vec<u8> {
+        (0..n).flat_map(|i| (i as f64).to_le_bytes()).collect()
+    }
+
+    /// DE-02: columns aliasing one span made the decoder copy the same values once per
+    /// column, so a small buffer could cost the host hundreds of MB.
+    #[test]
+    fn decision_answer_columns_may_not_share_values() {
+        let header = r#"{"columns":{"a":{"x":[0,2],"y":[0,2]}}}"#;
+        let why = check_answer(header, &values(2), 2).unwrap_err();
+        assert!(why.contains("overlap"), "{why}");
+        let partly = r#"{"columns":{"a":{"x":[0,2],"y":[1,2]}}}"#;
+        assert!(check_answer(partly, &values(3), 2).is_err());
+    }
+
+    #[test]
+    fn decision_answer_columns_cover_the_whole_buffer() {
+        let header = r#"{"columns":{"a":{"x":[0,2]}}}"#;
+        let why = check_answer(header, &values(4), 2).unwrap_err();
+        assert!(why.contains("not covered"), "{why}");
+        let gap = r#"{"columns":{"a":{"x":[0,2],"y":[3,2]}}}"#;
+        assert!(check_answer(gap, &values(5), 2).is_err());
+        // Contiguous columns in any order of the header are fine.
+        let ok = r#"{"columns":{"a":{"y":[0,2]},"b":{"x":[2,2]}}}"#;
+        assert_eq!(check_answer(ok, &values(4), 2), Ok(()));
+    }
+
+    #[test]
+    fn decision_answer_column_count_is_capped() {
+        let n = MAX_ANSWER_COLUMNS + 1;
+        let fields: Vec<String> = (0..n).map(|i| format!(r#""c{i}":[{i},1]"#)).collect();
+        let header = format!(r#"{{"columns":{{"a":{{{}}}}}}}"#, fields.join(","));
+        let why = check_answer(&header, &values(n), 1).unwrap_err();
+        assert!(why.contains("columns"), "{why}");
+        assert!(answer_byte_cap(&header, 1).is_err());
     }
 
     #[test]

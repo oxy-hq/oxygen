@@ -252,3 +252,27 @@ fn a_kept_batch_random_names_its_call() {
         other => panic!("expected the kept draw refused, got {other:?}"),
     }
 }
+
+/// DE-30: the module's top level draws from the run's seed, as a loader does: it ran at
+/// `rngState = 0` whatever the seed, so every run's top-level draws were the same.
+#[test]
+fn math_random_at_the_top_level_is_seeded_by_the_run() {
+    const TOP: &str = "const drawn = [Math.random(), Math.random()];
+export const sampler = () => drawn;";
+    let opts = |seed| IsolateOpts {
+        seed,
+        heap_mb: 256,
+        read_ctx: None,
+    };
+    let call = |seed: u64| {
+        open_with(TOP, opts(seed))
+            .call_json("sampler", "[]".into())
+            .expect("the sampler answers")
+    };
+    assert_eq!(call(42), call(42), "same seed, same top-level draws");
+    assert_ne!(
+        call(42),
+        call(43),
+        "another seed draws afresh at the top level"
+    );
+}
