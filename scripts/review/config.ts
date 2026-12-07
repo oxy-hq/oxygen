@@ -1,6 +1,7 @@
 // Every tunable of the PR review pipeline in one place. internal-docs/code-review.md
 // explains each choice; change the number there and here together.
 
+import { usd } from "./src/env.ts";
 import type { Category, Effort, Lens, Severity, Verdict } from "./src/types.ts";
 
 export { CATEGORIES, SEVERITIES } from "./src/types.ts";
@@ -157,6 +158,11 @@ export const BOT_LOGINS: readonly string[] = [
 // which is the CLAUDE.md chain that `settingSources: ["project"]` loads into every pass
 // (src/llm.ts). Shrinking that is worth ~$0.19 a round and is a real quality question, since
 // those files are the rules a review judges code by.
+//
+// A model name alone no longer says where the pass calls: `src/provider.ts` resolves a base
+// URL and a credential per pass too (`REVIEW_VERIFY_BASE_URL`, `REVIEW_VERIFY_KEY_ENV`), so
+// a pass can run on an Anthropic-format third-party endpoint. These stay the defaults, and
+// with no base URL set the resolver returns exactly what this table says.
 export const MODELS = {
   finder: process.env.REVIEW_MODEL || "claude-opus-5-5",
   lens: process.env.REVIEW_LENS_MODEL || process.env.REVIEW_MODEL || "claude-opus-5-5",
@@ -183,13 +189,21 @@ export const EFFORT: Record<"general" | "lens" | "verify" | "recheck", Effort> =
 // `total`: the SDK checks its cap after each model call, so the call in flight lands on
 // top (the largest seen was $0.22). The sum of everything that can run is above `total`
 // on purpose: lenses that do not fit are skipped and named, not run over budget.
+//
+// Every cap is env-tunable, not just `total`, because `maxBudgetUsd` is enforced on the
+// SDK's OWN cost figure -- and that figure is `costBasis: "unknown"` for a model name it
+// has no price for, which its `modelUsage` entry documents as "a guess at the default
+// model's rate". So a pass pointed at a cheaper provider (src/provider.ts) is capped as if
+// it were Opus: it stops after a quarter of the work it was paid to do, and a pass cut off
+// early looks exactly like a model that could not find the bug. Raising its cap by the
+// price ratio is the fix until the figure can be trusted.
 export const BUDGET = {
-  total: Number(process.env.REVIEW_BUDGET_USD || 6),
-  general: 2.0,
-  lens: 0.75,
-  verify: 1.0,
-  recheck: 0.5,
-  overshoot: 0.25
+  total: usd(process.env, "REVIEW_BUDGET_USD", 6),
+  general: usd(process.env, "REVIEW_GENERAL_BUDGET_USD", 2.0),
+  lens: usd(process.env, "REVIEW_LENS_BUDGET_USD", 0.75),
+  verify: usd(process.env, "REVIEW_VERIFY_BUDGET_USD", 1.0),
+  recheck: usd(process.env, "REVIEW_RECHECK_BUDGET_USD", 0.5),
+  overshoot: usd(process.env, "REVIEW_OVERSHOOT_USD", 0.25)
 };
 
 // A round's second and third lens start when the first lens's response begins arriving,

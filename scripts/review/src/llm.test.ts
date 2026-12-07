@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { consume, usageOf } from "./llm.ts";
+import { consume, costBasisOf, usageOf } from "./llm.ts";
 
 /** Just the fields consume() reads; the SDK's message types carry many more. */
 const msg = (m: Record<string, unknown>): SDKMessage => m as unknown as SDKMessage;
@@ -75,4 +75,26 @@ test("usage sums every model the pass called; no result means no usage", () => {
   );
   assert.equal(usageOf(null), undefined);
   assert.equal(usageOf({ modelUsage: {} }), undefined);
+});
+
+test("a pass whose model has no price table reports it; a priced one reports list", () => {
+  const priced = (costBasis?: "list" | "managed" | "unknown") => ({
+    inputTokens: 1,
+    cacheCreationInputTokens: 0,
+    cacheReadInputTokens: 0,
+    outputTokens: 1,
+    webSearchRequests: 0,
+    costUSD: 0,
+    contextWindow: 0,
+    maxOutputTokens: 0,
+    ...(costBasis ? { costBasis } : {})
+  });
+  // `maxBudgetUsd` is enforced on a figure that, on this basis, is "a guess at the default
+  // model's rate" -- so this is the difference between a real cap and a meaningless one.
+  assert.equal(costBasisOf({ modelUsage: { "deepseek-v4-pro": priced("unknown") } }), "unknown");
+  // Absent means list: the field is documented as "treat as 'list'" on older builds.
+  assert.equal(costBasisOf({ modelUsage: { "claude-opus-5-5": priced() } }), "list");
+  assert.equal(costBasisOf({ modelUsage: { a: priced("list"), b: priced("unknown") } }), "mixed");
+  assert.equal(costBasisOf({ modelUsage: {} }), undefined);
+  assert.equal(costBasisOf(null), undefined);
 });

@@ -225,6 +225,7 @@ export interface PassSummary {
   /** Absent on rounds recorded before usage was kept. */
   usage?: TokenUsage;
   first?: FirstCallUsage;
+  costBasis?: CostBasis;
 }
 
 export interface Round {
@@ -307,6 +308,14 @@ export interface RecheckOutput {
   results: RecheckResult[];
 }
 
+/**
+ * Which price table the SDK put on a pass's spend. `unknown` is the one that matters: its
+ * own type says that then "costUSD is a guess at the default model's rate", so the cap in
+ * `maxBudgetUsd` was enforced against a figure for a different model (see config.BUDGET).
+ * `mixed` means the pass called models priced on different bases.
+ */
+export type CostBasis = "list" | "managed" | "unknown" | "mixed";
+
 export interface PassResult<T = unknown> {
   name: string;
   ok: boolean;
@@ -319,6 +328,13 @@ export interface PassResult<T = unknown> {
   error: string;
   usage?: TokenUsage;
   first?: FirstCallUsage;
+  /**
+   * Which price table `cost` came from (llm.ts, `costBasisOf`); absent when the pass
+   * called no model. It has to be declared here, not only spread in: a spread into an
+   * object literal is not excess-property-checked, so `resultOf` could set a field this
+   * interface did not have, and `round.ts` could not read it back out.
+   */
+  costBasis?: CostBasis;
 }
 
 export interface PassSpec {
@@ -343,8 +359,23 @@ export interface PassSpec {
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
+/** Where the credential goes: `x-api-key`, or `Authorization: Bearer`. */
+export type KeyAs = "api-key" | "auth-token";
+
+/**
+ * Where one pass calls, on what, with which credential. `src/provider.ts` resolves it per
+ * pass and says what each field means; with nothing configured it is `config.MODELS`' model
+ * and no endpoint of its own, which is what every pass used to get.
+ */
+export interface Provider {
+  model: string;
+  baseUrl: string;
+  keyEnv: string;
+  keyAs: KeyAs;
+}
+
 export type RunPass = <T>(
-  spec: PassSpec & { model: string; budgetUsd: number; cwd: string; graph: boolean }
+  spec: PassSpec & { provider: Provider; budgetUsd: number; cwd: string; graph: boolean }
 ) => Promise<PassResult<T>>;
 
 // ---- GitHub -------------------------------------------------------------------------

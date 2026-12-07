@@ -148,7 +148,10 @@ test("the summary carries marker, verdict, findings, closed items, coverage and 
     mode: "incremental",
     since: "1234567890",
     lenses: [{ ...lensPick("authz"), reason: "touches x" }],
-    failedPasses: [{ name: "authz", subtype: "error_max_budget_usd" }],
+    failedPasses: [
+      { name: "authz", subtype: "error_max_budget_usd" },
+      { name: "verify", subtype: "error_max_budget_usd", costBasis: "unknown" }
+    ],
     notReviewed: ["web-app"],
     ignored: ["Cargo.lock"],
     closedNow: [must(state.findings[1])],
@@ -170,6 +173,8 @@ test("the summary carries marker, verdict, findings, closed items, coverage and 
     "Possible issues",
     "incremental",
     "error_max_budget_usd",
+    // The unpriced pass says the cap it hit was not its real spend; the priced one does not.
+    "raise that pass's `REVIEW_*_BUDGET_USD`",
     "Not reviewed: web-app",
     "$1.23",
     "1m15s",

@@ -6,6 +6,7 @@ import { isClosed } from "./state.ts";
 import { longestTickRun } from "./text.ts";
 import type {
   ChecklistPick,
+  CostBasis,
   Finding,
   LensPick,
   Mode,
@@ -24,6 +25,17 @@ const SEVERITY_LABEL: Record<Severity, string> = {
 };
 const SEVERITY_ORDER: readonly Severity[] = ["blocking", "should_fix", "nit"];
 
+/**
+ * A pass whose spend the SDK could not price, said so where it matters. `maxBudgetUsd` is
+ * enforced on that figure, so a pass pointed at a provider the SDK has no price for stops
+ * on a cap that belongs to another model: the pass looks like a model that ran out of ideas.
+ */
+const unpriced = (p: { costBasis?: CostBasis }): string =>
+  p.costBasis === "unknown"
+    ? ". Its spend was priced from no price table, so the cap it ran into is not its real" +
+      " spend -- raise that pass's `REVIEW_*_BUDGET_USD` before reading anything into this"
+    : "";
+
 /** What the summary says besides the state: how this round ran. */
 export interface SummaryView {
   cost: number;
@@ -32,7 +44,7 @@ export interface SummaryView {
   since?: string | null;
   lenses?: readonly LensPick[];
   skippedLenses?: readonly Skipped[];
-  failedPasses?: readonly { name: string; subtype: string }[];
+  failedPasses?: readonly { name: string; subtype: string; costBasis?: CostBasis }[];
   notReviewed?: readonly string[];
   warnings?: string[];
   ignored?: readonly string[];
@@ -193,7 +205,9 @@ function coverageSection(view: SummaryView, roadmap: RoadmapJudgement | undefine
   if (view.droppedChecklist?.length)
     lines.push(`- Checklist items past the cap, not asked: ${view.droppedChecklist.join(", ")}`);
   for (const p of view.failedPasses ?? [])
-    lines.push(`- Pass **${p.name}** did not finish (${p.subtype}); its findings are missing`);
+    lines.push(
+      `- Pass **${p.name}** did not finish (${p.subtype}); its findings are missing${unpriced(p)}`
+    );
   for (const n of view.notReviewed ?? []) lines.push(`- Not reviewed: ${oneLine(n)}`);
   for (const w of view.warnings ?? []) lines.push(`- **Could not finish posting:** ${oneLine(w)}`);
   if (view.ignored?.length)

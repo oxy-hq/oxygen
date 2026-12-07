@@ -5,9 +5,16 @@ import { parseUnifiedDiff } from "./diff.ts";
 import { must, passResult, prMeta, finding as storedFinding } from "./fixtures.ts";
 import { buildPlan } from "./plan.ts";
 import type { RoundInput } from "./round.ts";
-import { runRound, waitsFor } from "./round.ts";
+import { prefixKey, runRound, waitsFor } from "./round.ts";
 import { emptyState } from "./state.ts";
-import type { PassResult, RawFinding, ReviewState, ReviewStatus, RunPass } from "./types.ts";
+import type {
+  PassResult,
+  Provider,
+  RawFinding,
+  ReviewState,
+  ReviewStatus,
+  RunPass
+} from "./types.ts";
 
 const files = parseUnifiedDiff(`diff --git a/crates/authz/src/lib.rs b/crates/authz/src/lib.rs
 --- a/crates/authz/src/lib.rs
@@ -350,7 +357,7 @@ function twoLenses(): RoundInput {
 
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
-test("a round's later lenses start once its first lens answers; general does not wait, and usage is kept", async () => {
+test("a round's later lenses start once its first lens answers; general does not wait, and usage and costBasis are kept", async () => {
   const events: string[] = [];
   const usage = { input: 10, cacheWrite: 30_000, cacheRead: 5, output: 900 };
   const runPass: RunPass = async <T>(spec: Parameters<RunPass>[0]): Promise<PassResult<T>> => {
@@ -368,7 +375,10 @@ test("a round's later lenses start once its first lens answers; general does not
       output: output as T,
       cost: 0.1,
       usage,
-      first: { input: 10, cacheWrite: spec.name === "security" ? 0 : 30_000, cacheRead: 0 }
+      first: { input: 10, cacheWrite: spec.name === "security" ? 0 : 30_000, cacheRead: 0 },
+      // A pass on a model no price table knows; the others are priced as usual, which
+      // `costBasisOf` reports as `list` rather than as nothing.
+      costBasis: spec.name === "security" ? ("unknown" as const) : ("list" as const)
     });
   };
   const out = await runRound({ load: twoLenses(), repo: "o/r", runPass, cwd: ".", graph: false });
@@ -381,6 +391,11 @@ test("a round's later lenses start once its first lens answers; general does not
   const passes = must(out.state.rounds[0]?.passes, "passes");
   assert.deepEqual(passes.general?.usage, usage);
   assert.equal(passes.security?.first?.cacheWrite, 0);
+  // The round record keeps it, so a third-party trial can be read back: this pass's cost,
+  // and the cap it ran under, were priced for a model it did not call.
+  assert.equal(passes.security?.costBasis, "unknown");
+  // ...and leaves out `list`, which every Anthropic pass reports and absence already means.
+  assert.ok(!("costBasis" in must(passes.general, "general")));
 });
 
 test("a first lens that never answers does not hold the lenses behind it", async () => {
@@ -406,4 +421,19 @@ test("a pass waits only for the first pass of its own kind", () => {
   const waits = waitsFor(run, (r) => r.kind);
   const order = Object.fromEntries([...waits].map(([item, before]) => [item.name, before.name]));
   assert.deepEqual(order, { routes: "authz", ci: "authz" });
+});
+
+test("a prefix is shared by model and effort, and never across endpoints", () => {
+  const at = (baseUrl: string): Provider => ({
+    model: "claude-opus-5-5",
+    baseUrl,
+    keyEnv: "",
+    keyAs: "api-key"
+  });
+  const high = { effort: "high" as const };
+  assert.equal(prefixKey(high, at("")), prefixKey(high, at("")));
+  assert.notEqual(prefixKey(high, at("")), prefixKey({ effort: "medium" }, at("")));
+  // A cache lives at the provider, so the same model name at another base URL is another
+  // prefix: the second pass must write its own rather than wait for a read it cannot do.
+  assert.notEqual(prefixKey(high, at("")), prefixKey(high, at("https://api.z.ai/api/anthropic")));
 });

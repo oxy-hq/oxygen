@@ -8,6 +8,7 @@ import type { Loaded } from "./load.ts";
 import type { Scheduled, Verified } from "./passes.ts";
 import { applyVerification, Budget, collectCandidates, schedulePasses } from "./passes.ts";
 import { contextBlock, generalPrompt, lensPrompt, recheckPrompt, verifyPrompt } from "./prompts.ts";
+import { providerFor } from "./provider.ts";
 import type { SummaryView } from "./render.ts";
 import { judgementOf, roadmapLines } from "./roadmap.ts";
 import { OWNS_FINDINGS, OWNS_GENERAL, OWNS_RECHECK, OWNS_VERIFY, PASS_SCHEMA } from "./schemas.ts";
@@ -20,6 +21,7 @@ import type {
   LensPick,
   PassResult,
   PassSpec,
+  Provider,
   RecheckOutput,
   ReviewState,
   ReviewStatus,
@@ -125,17 +127,15 @@ function passSpec(item: Scheduled, prompts: Prompts): PassSpec {
  *
  * Before the shared schema this was the pass KIND, and a round wrote the ~32K-token prefix
  * once per kind: general, lens, recheck and verify each paid ~$0.15 for the same bytes.
+ *
+ * The endpoint is part of it because a cache lives at the provider: two passes on the same
+ * model name at two base URLs share nothing, so the second must not wait for the first.
  */
-export const prefixKey = (spec: Pick<PassSpec, "effort">, model: string): string =>
-  `${model}:${spec.effort}`;
+export const prefixKey = (spec: Pick<PassSpec, "effort">, provider: Provider): string =>
+  `${provider.baseUrl}|${provider.model}:${spec.effort}`;
 
-/** The model for a scheduled pass. One knob per kind, so a kind can be priced on its own. */
-const modelFor = (kind: Scheduled["kind"]): string =>
-  kind === "general"
-    ? config.MODELS.finder
-    : kind === "recheck"
-      ? config.MODELS.recheck
-      : config.MODELS.lens;
+// `Scheduled["kind"]` is three of provider.ts's four `PassKind`s, so it needs no mapping:
+// verify is the fourth and is not scheduled (it runs after the finders, in `verify`).
 
 interface Gate {
   opened: Promise<void>;
@@ -194,9 +194,9 @@ async function runScheduled(
   const items = run.map((item) => ({
     item,
     spec: passSpec(item, prompts),
-    model: modelFor(item.kind)
+    provider: providerFor(item.kind)
   }));
-  const waits = waitsFor(items, (i) => prefixKey(i.spec, i.model));
+  const waits = waitsFor(items, (i) => prefixKey(i.spec, i.provider));
   const gates = new Map(
     [...new Set(waits.values())].map((i) => [i, gate(config.STAGGER_MAX_WAIT_MS)])
   );
@@ -211,7 +211,7 @@ async function runScheduled(
           const result = await exec.runPass<unknown>({
             ...entry.spec,
             ...(mine ? { onFirstResponse: mine.open } : {}),
-            model: entry.model,
+            provider: entry.provider,
             budgetUsd: entry.item.cap,
             cwd: exec.cwd,
             graph: exec.graph
@@ -245,7 +245,7 @@ async function verify(
     owns: OWNS_VERIFY,
     effort: config.EFFORT.verify,
     taskTokens: config.TASK_TOKENS.verify,
-    model: config.MODELS.verify,
+    provider: providerFor("verify"),
     budgetUsd: config.BUDGET.verify,
     cwd: exec.cwd,
     graph: exec.graph
@@ -393,7 +393,14 @@ function roundRecord({
           turns: r.turns,
           tools: r.tools,
           ...(r.usage ? { usage: r.usage } : {}),
-          ...(r.first ? { first: r.first } : {})
+          ...(r.first ? { first: r.first } : {}),
+          // Which price table the pass's `cost` came from, when it is not the ordinary
+          // one: `unknown` means the cap it ran under was priced for another model, so a
+          // round from a third-party trial can be read later without guessing (llm.ts,
+          // `costBasisOf`). `list` is left out because it is what absence already means,
+          // and every Anthropic pass is on it -- recording it would put the field on every
+          // pass of every round to say nothing.
+          ...(r.costBasis && r.costBasis !== "list" ? { costBasis: r.costBasis } : {})
         }
       ])
     )

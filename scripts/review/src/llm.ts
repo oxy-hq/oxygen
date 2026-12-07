@@ -11,8 +11,9 @@ import * as config from "../config.ts";
 import { ALLOWED_TOOLS } from "../config.ts";
 import { guardHook } from "./guard.ts";
 import { narrowOutput } from "./narrow.ts";
-import { agentEnv } from "./redact.ts";
-import type { FirstCallUsage, PassResult, RunPass, TokenUsage } from "./types.ts";
+import { passEnv } from "./provider.ts";
+import type { PassOwns } from "./schemas.ts";
+import type { CostBasis, FirstCallUsage, PassResult, RunPass, TokenUsage } from "./types.ts";
 
 const SYSTEM_APPEND = [
   "You are an automated pull-request reviewer for this repository, running in CI.",
@@ -120,6 +121,20 @@ export function usageOf(
   };
 }
 
+/**
+ * Which price table the SDK's cost figure for this pass came from, when every model it
+ * called agrees; `undefined` when it called none. Absent on a model means `list` ("treat
+ * as 'list'", `ModelUsage.costBasis`), and `unknown` means no price table matched the
+ * model name -- the signal that `cost` and the dollar cap are about another model.
+ */
+export function costBasisOf(
+  result: Pick<SDKResultMessage, "modelUsage"> | null
+): CostBasis | undefined {
+  const bases = new Set(Object.values(result?.modelUsage ?? {}).map((m) => m.costBasis ?? "list"));
+  if (!bases.size) return undefined;
+  return bases.size === 1 ? [...bases][0] : "mixed";
+}
+
 interface Consumed {
   result: SDKResultMessage | null;
   tools: Record<string, number>;
@@ -169,6 +184,42 @@ function errorsOf(result: SDKResultMessage | null, crash: string | null): string
 }
 
 /**
+ * Everything a pass reports, out of what its stream gave and what it cost. Its own
+ * function because `runPass` is near the cognitive-complexity limit (`bca.toml`), and
+ * because reading a result is a separate job from running one.
+ */
+function resultOf<T>(
+  name: string,
+  started: number,
+  { result, tools, first }: Consumed,
+  crash: string | null,
+  owns: PassOwns | undefined
+): PassResult<T> {
+  // The SDK validated the answer against `schema`, which is now the one shared schema with
+  // every section optional, so it cannot have checked that this pass answered its own
+  // question. `narrowOutput` does, against `owns`; schemas.ts says why the schema is shared.
+  const output =
+    result?.subtype === "success" ? narrowOutput<T>(result.structured_output, owns) : null;
+  const usage = usageOf(result);
+  const costBasis = costBasisOf(result);
+  return {
+    name,
+    ok: output !== null,
+    // The CLI can exit non-zero after it has reported (a budget stop does): the result wins.
+    subtype: result?.subtype ?? (crash ? "crashed" : "no_result"),
+    output,
+    cost: result?.total_cost_usd ?? 0,
+    ms: Date.now() - started,
+    turns: result?.num_turns ?? 0,
+    tools,
+    error: errorsOf(result, crash),
+    ...(usage ? { usage } : {}),
+    ...(first ? { first } : {}),
+    ...(costBasis ? { costBasis } : {})
+  };
+}
+
+/**
  * Run one pass. Never throws for a model-side failure: the result says what happened,
  * so the caller can review with what finished and name what did not.
  */
@@ -176,7 +227,7 @@ export const runPass: RunPass = async <T>({
   name,
   prompt,
   schema,
-  model,
+  provider,
   effort,
   budgetUsd,
   taskTokens,
@@ -193,7 +244,7 @@ export const runPass: RunPass = async <T>({
     const stream = query({
       prompt,
       options: {
-        model,
+        model: provider.model,
         effort,
         cwd,
         maxBudgetUsd: budgetUsd,
@@ -211,9 +262,11 @@ export const runPass: RunPass = async <T>({
         strictMcpConfig: true,
         mcpServers: graph ? GRAPH_SERVER : {},
         persistSession: false,
-        // No GitHub token or other secret (redact.ts), and no path outside the checkout
-        // (guard.ts).
-        env: { ...agentEnv(process.env), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
+        // No GitHub token or other secret (redact.ts), no path outside the checkout
+        // (guard.ts), and the pass's own endpoint and credential when it has one
+        // (provider.ts). This is built inside the try: a provider configured without a
+        // credential throws here rather than calling anyone, and the pass reports it.
+        env: { ...passEnv(provider, process.env), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
         hooks: { PreToolUse: [{ hooks: [preToolUse(cwd)] }] }
       }
     });
@@ -221,25 +274,5 @@ export const runPass: RunPass = async <T>({
   } catch (err) {
     crash = (err instanceof Error ? err.message : String(err)).slice(0, 500);
   }
-  const { result, tools, first } = consumed;
-  // The SDK validated it against `schema`, which is now the one shared schema with every
-  // section optional, so it cannot have checked that this pass answered its own question.
-  // `narrowOutput` does, against `owns`; see schemas.ts for why the schema is shared.
-  const output =
-    result?.subtype === "success" ? narrowOutput<T>(result.structured_output, owns) : null;
-  const usage = usageOf(result);
-  return {
-    name,
-    ok: output !== null,
-    // The CLI can exit non-zero after it has reported (a budget stop does): the result wins.
-    subtype: result?.subtype ?? (crash ? "crashed" : "no_result"),
-    output,
-    cost: result?.total_cost_usd ?? 0,
-    ms: Date.now() - started,
-    turns: result?.num_turns ?? 0,
-    tools,
-    error: errorsOf(result, crash),
-    ...(usage ? { usage } : {}),
-    ...(first ? { first } : {})
-  };
+  return resultOf<T>(name, started, consumed, crash, owns);
 };
