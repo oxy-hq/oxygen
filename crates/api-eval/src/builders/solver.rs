@@ -86,14 +86,8 @@ pub(super) async fn run_solver(
         .map(|(actual, expected)| {
             let judge = judge.clone();
             let prompt_template = prompt_template.clone();
-            let metric_context = metric_context.clone();
             async move {
-                let prompt = render_correctness_prompt(
-                    &metric_context,
-                    &prompt_template,
-                    &actual,
-                    &expected,
-                )?;
+                let prompt = render_correctness_prompt(&prompt_template, &actual, &expected)?;
                 // The rendered prompt is self-contained; send it as the single
                 // user turn (empty system) so every vendor gets a user message.
                 let response = judge

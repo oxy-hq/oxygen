@@ -6,14 +6,11 @@ use tokio::sync::Mutex;
 
 use oxy_config::constants::EVAL_SOURCE;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
-use oxy_exec_types::{
-    exec_runtime::writer::EventHandler,
-    exec_types::{Event, EventKind, ProgressType},
-};
+use oxy_exec_types::exec_types::{Event, EventKind, ProgressType};
 use oxy_shared::errors::OxyError;
 
-use crate::builders::EvalLauncher;
 use crate::builders::types::{EvalInput, EvalResult};
+use crate::builders::{EvalLauncher, EventHandler};
 
 /// Global token stats accumulated across all eval runs, shared between
 /// the event handler and the calling command.

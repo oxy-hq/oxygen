@@ -1,8 +1,4 @@
 // Shared message types for agent/chat communication
-use async_openai::types::chat::{
-    ChatCompletionRequestMessage, ChatCompletionRequestUserMessage,
-    ChatCompletionRequestUserMessageContent,
-};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,17 +34,20 @@ impl Message {
     }
 }
 
-impl From<Message> for ChatCompletionRequestMessage {
-    fn from(msg: Message) -> Self {
-        match msg.role.as_str() {
-            "user" => ChatCompletionRequestMessage::User(ChatCompletionRequestUserMessage {
-                content: ChatCompletionRequestUserMessageContent::Text(msg.content),
-                name: None,
-            }),
-            _ => ChatCompletionRequestMessage::User(ChatCompletionRequestUserMessage {
-                content: ChatCompletionRequestUserMessageContent::Text(msg.content),
-                name: None,
-            }),
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `Message` is stored and sent as `{"role": .., "content": ..}`; the JSON is
+    /// pinned so a later change to the struct cannot alter it silently.
+    #[test]
+    fn message_json_is_role_and_content() {
+        let json = serde_json::to_value(Message::assistant("hi".into())).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({"role": "assistant", "content": "hi"})
+        );
+        let back: Message = serde_json::from_str(r#"{"role":"user","content":"q"}"#).unwrap();
+        assert_eq!((back.role.as_str(), back.content.as_str()), ("user", "q"));
     }
 }

@@ -19,24 +19,13 @@ oxy-shared = { workspace = true }
 
 anyhow = { workspace = true }
 arrow = { workspace = true, features = ["json", "ipc"] } # arrow version has to comply with duckdb version
-# The message wire shape (`types::message`): types only.
-async-openai = { workspace = true, features = [
-  "byot",
-  "chat-completion-types",
-  "response-types",
-  "_api",
-  "responses",
-  "chat-completion",
-] }
 async-trait = { workspace = true }
 chrono = { workspace = true }
-futures = { workspace = true }
 indexmap = { workspace = true }
 itertools = { workspace = true }
 minijinja = { workspace = true, features = ["loader"] }
 once_cell = { workspace = true }
 parquet = { workspace = true } # needs to be the same with arrow version
-regex = { workspace = true }
 # Model types only (`rmcp::model::ContentBlock`, `exec_types::output_container`).
 rmcp = { workspace = true, features = ["server"] }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }

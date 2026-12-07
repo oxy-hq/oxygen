@@ -19,7 +19,6 @@ use async_trait::async_trait;
 use futures::FutureExt;
 use oxy_config::artifacts::{ArtifactError, EvalTest};
 use oxy_config::test_config::TestFileConfig;
-use oxy_exec_types::exec_runtime::writer::EventHandler;
 use oxy_exec_types::exec_types::Event;
 use oxy_shared::errors::OxyError;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
@@ -28,8 +27,8 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::request::EvalRunPayload;
-use crate::builders::EvalLauncher;
 use crate::builders::types::{EvalInput, EvalResult, RegradeSource};
+use crate::builders::{EvalLauncher, EventHandler};
 
 /// The `kind` of the queued task. Persisted in `agentic_task_queue`: never
 /// rename it.

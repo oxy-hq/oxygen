@@ -188,7 +188,6 @@ oxy-unifi = { path = "crates/integration/unifi" }
 oxy-world-model = { path = "crates/world-model" }
 
 # External dependencies
-async-openai = { version = "0.43.0" }
 # `parquet` compiles DuckDB's Parquet reader in. Without it `read_parquet`
 # autoinstalls the extension from extensions.duckdb.org into ~/.duckdb, which
 # a pod with no cache or egress cannot do: Airhouse imports of `.parquet`

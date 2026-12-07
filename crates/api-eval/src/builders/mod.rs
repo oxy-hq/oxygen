@@ -1,19 +1,12 @@
 use std::sync::Arc;
 
 use crate::ports::{EvalContext, EvalContexts};
-use minijinja::Value;
-use tokio::sync::mpsc::Sender;
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tracing::Instrument;
 
 use oxy_config::constants::EVAL_SOURCE_ROOT;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
-use oxy_exec_types::{
-    exec_runtime::{
-        renderer::Renderer,
-        writer::{BufWriter, EventHandler},
-    },
-    exec_types::{Event, EventKind, ProgressType, Source},
-};
+use oxy_exec_types::exec_types::{Event, EventKind, ProgressType, Source};
 use oxy_shared::errors::OxyError;
 use types::{EvalInput, EvalResult};
 
@@ -34,16 +27,24 @@ mod solver;
 mod target_agentic;
 pub mod types;
 
+/// Receives the events an eval run emits: progress for the CLI bar and the
+/// Test Dashboard, and per-run token usage.
+#[async_trait::async_trait]
+pub trait EventHandler {
+    async fn handle_event(&mut self, event: Event) -> Result<(), OxyError>;
+}
+
+/// How many events may wait for the handler before a writer blocks.
+const EVENT_BUFFER: usize = 100;
+
 /// The slice of execution state the eval harness actually needs: the workspace
-/// (to resolve files and build the agentic judge context), a minijinja renderer
-/// (the correctness-prompt template), an event writer (progress /
-/// Test-Dashboard SSE / per-run token usage), and a source for event nesting.
+/// (to resolve files and build the agentic judge context), an event writer
+/// (progress / Test-Dashboard SSE / per-run token usage), and a source for
+/// event nesting.
 ///
-/// This took the eval harness off the pre-agentic tool-execution hub (since
-/// retired). Eval runs both the target agent and the judge on the agentic
-/// pipeline (`run_agentic_streaming` / `prepare_one_shot`), so it never needed
-/// the old hub's filters / connections / identity / sandbox fields — just the
-/// four fields above.
+/// Eval runs both the target agent and the judge on the agentic pipeline
+/// (`run_agentic_streaming` / `prepare_one_shot`), so it needs nothing of the
+/// pre-agentic tool-execution hub (since retired).
 #[derive(Clone)]
 pub(super) struct EvalRun {
     /// The workspace, through the working-copy port (depth G5b): the shared
@@ -55,7 +56,6 @@ pub(super) struct EvalRun {
     /// port (depth agentic-4, B2), handed to [`EvalLauncher::new`].
     analytics: Analytics,
     pub source: Source,
-    pub renderer: Renderer,
     writer: Sender<Event>,
 }
 
@@ -70,7 +70,6 @@ impl EvalRun {
                 id: source_id,
                 kind,
             },
-            renderer: self.renderer.clone(),
             writer: self.writer.clone(),
         }
     }
@@ -134,7 +133,7 @@ pub type Analytics = std::sync::Arc<dyn agentic_runtime::drivers::AnalyticsRuns>
 pub struct EvalLauncher {
     eval_run: Option<EvalRun>,
     analytics: Analytics,
-    buf_writer: BufWriter,
+    events: Option<Receiver<Event>>,
 }
 
 impl EvalLauncher {
@@ -143,8 +142,19 @@ impl EvalLauncher {
         Self {
             eval_run: None,
             analytics,
-            buf_writer: BufWriter::new(),
+            events: None,
         }
+    }
+
+    /// The sender every event of this run goes through; its receiver is drained
+    /// into the handler by [`launch`](Self::launch). One per launcher.
+    fn open_events(&mut self) -> Result<Sender<Event>, OxyError> {
+        if self.events.is_some() {
+            return Err(OxyError::RuntimeError("Writer already created".to_string()));
+        }
+        let (tx, rx) = channel::<Event>(EVENT_BUFFER);
+        self.events = Some(rx);
+        Ok(tx)
     }
 
     pub async fn with_workspace(
@@ -167,8 +177,7 @@ impl EvalLauncher {
                 id: "eval".to_string(),
                 kind: EVAL_SOURCE_ROOT.to_string(),
             },
-            renderer: Renderer::new(Value::UNDEFINED),
-            writer: self.buf_writer.create_writer(None)?,
+            writer: self.open_events()?,
         });
         Ok(self)
     }
@@ -185,8 +194,7 @@ impl EvalLauncher {
                 id: "eval".to_string(),
                 kind: EVAL_SOURCE_ROOT.to_string(),
             },
-            renderer: Renderer::new(Value::UNDEFINED),
-            writer: self.buf_writer.create_writer(None)?,
+            writer: self.open_events()?,
         });
         Ok(self)
     }
@@ -206,9 +214,16 @@ impl EvalLauncher {
         let handle = tokio::spawn(
             async move { eval::run_eval(&eval_run, eval_input).await }.instrument(current_span),
         );
-        let buf_writer = self.buf_writer;
-        let event_handle =
-            tokio::spawn(async move { buf_writer.write_to_handler(event_handler).await });
+        let mut events = self
+            .events
+            .ok_or(OxyError::RuntimeError("Writer not created".to_string()))?;
+        let event_handle = tokio::spawn(async move {
+            let mut handler = event_handler;
+            while let Some(event) = events.recv().await {
+                handler.handle_event(event).await?;
+            }
+            Ok::<(), OxyError>(())
+        });
         let response = handle.await?;
         event_handle.await??;
         response

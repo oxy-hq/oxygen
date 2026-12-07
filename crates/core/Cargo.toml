@@ -33,14 +33,6 @@ assert_cmd = { workspace = true }
 aws-config = { workspace = true, features = ["behavior-version-latest"] }
 aws-credential-types = { workspace = true }
 aws-sigv4 = { workspace = true }
-async-openai = { workspace = true, features = [
-  "byot",
-  "chat-completion-types",
-  "response-types",
-  "_api",
-  "responses",
-  "chat-completion",
-] }
 async-stream = { workspace = true }
 async-trait = { workspace = true }
 # `OpenedWorkspace::install` and `publish_manager` (depth G4a).

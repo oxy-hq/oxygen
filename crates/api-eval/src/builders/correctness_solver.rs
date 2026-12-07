@@ -1,8 +1,7 @@
-use minijinja::{Value, context};
+use minijinja::{Environment, Value, context};
 
 use oxy_exec_types::exec_types::{Output, TargetOutput};
 
-use super::EvalRun;
 use oxy_shared::errors::OxyError;
 
 use super::types::Record;
@@ -12,7 +11,6 @@ use super::types::Record;
 /// side's `task_description`). The rendered prompt is self-contained — it is sent
 /// as the single user turn of a one-shot completion.
 pub(super) fn render_correctness_prompt(
-    execution_context: &EvalRun,
     prompt_template: &str,
     actual: &TargetOutput,
     expected: &TargetOutput,
@@ -23,12 +21,43 @@ pub(super) fn render_correctness_prompt(
         expected => Value::from_safe_string(expected.output.to_string()),
         prompt => Value::from_safe_string(prompt.to_string()),
     };
-    execution_context
-        .renderer
-        .render_once(prompt_template, ctx)
-        .map_err(|_| {
-            OxyError::RuntimeError("Failed to render correctness evaluation prompt".to_string())
-        })
+    let failed =
+        || OxyError::RuntimeError("Failed to render correctness evaluation prompt".to_string());
+    let env = judge_env();
+    let template = env
+        .template_from_str(prompt_template)
+        .map_err(|_| failed())?;
+    oxy_shared::jinja::render_bounded(&template, ctx).map_err(|_| failed())
+}
+
+/// The environment the judge prompt renders in: `oxy_shared::jinja`'s limits and
+/// `now()`, plus `tojson` and `sqlquote`, so a prompt template written for the
+/// earlier renderer keeps rendering. Nothing rendered here reaches a database,
+/// so `sqlquote` refuses a value whose quoting depends on the engine.
+fn judge_env() -> Environment<'static> {
+    let mut env = Environment::new();
+    oxy_shared::jinja::apply_limits(&mut env);
+    oxy_shared::jinja::add_now_function(&mut env);
+    env.add_filter(
+        "tojson",
+        |value: Value| -> Result<String, minijinja::Error> {
+            serde_json::to_string(&value).map_err(|e| {
+                minijinja::Error::new(
+                    minijinja::ErrorKind::InvalidOperation,
+                    format!("Failed to convert to JSON: {e}"),
+                )
+            })
+        },
+    );
+    env.add_filter(
+        "sqlquote",
+        |value: Value| -> Result<String, minijinja::Error> {
+            oxy_shared::sql_literal::quote_engine_unknown(&value.to_string()).map_err(|refused| {
+                minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, refused.to_string())
+            })
+        },
+    );
+    env
 }
 
 /// Parse a correctness judge response into a Record.
