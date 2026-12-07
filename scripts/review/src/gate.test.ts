@@ -81,22 +81,33 @@ test("review-gate", () => {
   );
 });
 
-// Every verdict but the ones in GATE_VERDICTS_PASS fails, nits included: a finding the
-// review still holds open stops the merge until it is fixed or disputed.
-test("review-gate passes only a passing verdict", () => {
-  const held = (verdict: "Needs changes" | "LGTM with nits") =>
-    state({ verdict, findings: [finding({ id: "F4", severity: "nit" })] });
-  for (const verdict of ["Needs changes", "LGTM with nits"] as const) {
+// A verdict outside GATE_VERDICTS_PASS fails: a should_fix or blocking finding the review
+// still holds open stops the merge until it is fixed or disputed.
+test("review-gate fails a verdict that asks for changes", () => {
+  const held = (verdict: "Needs changes" | "Blocking") =>
+    state({ verdict, findings: [finding({ id: "F4", severity: "should_fix" })] });
+  for (const verdict of ["Needs changes", "Blocking"] as const) {
     assert.equal(gate(held(verdict)).state, "failure", verdict);
     assert.match(gate(held(verdict)).description, /F4/, "it names the finding to act on");
     assert.equal(gate(held(verdict), [OVERRIDE_LABEL]).state, "success", `${verdict} + override`);
   }
 });
 
+// Nits do not hold the merge: the shipped policy passes them, and says so in the status.
+test("review-gate passes a review whose only open findings are nits", () => {
+  const nits = state({
+    verdict: "LGTM with nits",
+    findings: [finding({ id: "F4", severity: "nit" })]
+  });
+  assert.deepEqual([...GATE_VERDICTS_PASS], ["LGTM", "LGTM with nits"]);
+  assert.equal(gate(nits).state, "success");
+  assert.match(gate(nits).description, /LGTM with nits/);
+});
+
 test("review-gate: the passing set is the policy, and the states that bypass the verdict", () => {
   const nits = state({ verdict: "LGTM with nits" });
-  const widened = { passingVerdicts: ["LGTM", "LGTM with nits"] } as const;
-  assert.equal(gate(nits, [], widened).state, "success", "passed in, not read in the function");
+  const strict = { passingVerdicts: ["LGTM"] } as const;
+  assert.equal(gate(nits, [], strict).state, "failure", "passed in, not read in the function");
   assert.equal(
     gate(state({ status: "partial" })).state,
     "success",

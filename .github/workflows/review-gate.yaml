@@ -4,8 +4,9 @@ name: Review gate
 #   review-gate          the automated review's verdict for the PR head: pending while
 #                        the review runs, then from its posted state when the review run
 #                        finishes, and again whenever `review-override` is added or
-#                        removed. Only `LGTM` passes (config.ts GATE_VERDICTS_PASS), so
-#                        an open finding of any severity holds the merge.
+#                        removed. `LGTM` and `LGTM with nits` pass (config.ts
+#                        GATE_VERDICTS_PASS): an open should_fix or blocking finding
+#                        holds the merge, a nit does not.
 #   high-risk-approval   a person (not the author, an owner in CODEOWNERS) approved a
 #                        PR touching the HIGH_RISK paths in scripts/review/config.ts.
 #   roadmap              the PR's `Roadmap:` trailer names the roadmap line it moves, and

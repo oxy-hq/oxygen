@@ -32,20 +32,22 @@ export const OVERRIDE_LABEL = "review-override";
 export const GATE_CONTEXT = "review-gate";
 
 /**
- * The verdicts `review-gate` passes. Everything else fails it, so a PR cannot merge while
- * the review still has an open finding of any severity -- a nit included.
+ * The verdicts `review-gate` passes. `Needs changes` and `Blocking` fail it, so a PR cannot
+ * merge while the review holds open a finding that changes behaviour. A nit does not hold
+ * the merge: it is true but changes nothing a user sees, and it stays on the PR to read.
  *
- * It was `["LGTM", "LGTM with nits", "Needs changes"]` in effect until 2026-12-06: only
- * `Blocking` failed, which meant the common verdicts changed no check and a reviewer's
- * findings were advisory unless they were severe. Two ways out of a red gate, both already
- * in the loop: fix the finding and push, or dispute it in its thread (the next push
- * re-checks it and a withdrawn finding changes the verdict). A whole review a maintainer
- * judges wrong is still the `review-override` label.
+ * History: until 2026-12-06 only `Blocking` failed, which left a real defect (`Needs
+ * changes`) advisory. From 2026-12-06 only `LGTM` passed, and a PR that was otherwise done
+ * went red, and cost a push and a review run, over a comment's wording. Since 2026-12-07 the
+ * line sits at severity: should_fix and blocking hold, nits do not. Two ways out of a red
+ * gate, both already in the loop: fix the finding and push, or dispute it in its thread
+ * (the next push re-checks it and a withdrawn finding changes the verdict). A whole review
+ * a maintainer judges wrong is still the `review-override` label.
  *
- * Widening this list back is a policy change, so it belongs in a PR of its own with the
- * reason, not in a patch that wants a green check.
+ * Changing this list is a policy change, so it belongs in a PR of its own with the reason,
+ * not in a patch that wants a green check.
  */
-export const GATE_VERDICTS_PASS: readonly Verdict[] = ["LGTM"];
+export const GATE_VERDICTS_PASS: readonly Verdict[] = ["LGTM", "LGTM with nits"];
 export const RISK_CONTEXT = "high-risk-approval";
 export const ROADMAP_CONTEXT = "roadmap";
 
