@@ -3,7 +3,7 @@
 // from the default branch (the review job itself holds no status permission):
 //   --gate  `review-gate` from the review state, after a push, a label change, or the
 //           review run finishing
-//   --risk  `high-risk-approval` from the PR's files and reviews
+//   --risk  `high-risk-approval` from the PR's files and reviews (advisory: never fails)
 //   --roadmap `roadmap` from the PR's files, its body's `Roadmap:` trailer, the
 //           roadmap doc at the PR head and, with no trailer, the review's judgement
 
@@ -13,7 +13,7 @@ import { parseTrailer } from "../roadmap/trailer.ts";
 import * as config from "./config.ts";
 import { parseCodeowners } from "./src/codeowners.ts";
 import type { GateInput } from "./src/gate.ts";
-import { evaluateGate, evaluateRisk, riskReport } from "./src/gate.ts";
+import { advisoryRisk, evaluateGate, evaluateRisk, riskReport } from "./src/gate.ts";
 import * as gh from "./src/github.ts";
 import { isReleaseAppPr, isReleaseBump, listingAsDiff } from "./src/release.ts";
 import { evaluateRoadmap } from "./src/roadmap.ts";
@@ -117,7 +117,8 @@ if (args.risk) {
     rules,
     highRisk: config.HIGH_RISK
   });
-  await report(config.RISK_CONTEXT, risk);
+  // Advisory: the status recommends an approval and never fails for want of one.
+  await report(config.RISK_CONTEXT, advisoryRisk(risk));
   // The status description has 140 characters, too few for why: the reasons go in the
   // run's summary, which the status links to.
   if (risk.areas.length) {

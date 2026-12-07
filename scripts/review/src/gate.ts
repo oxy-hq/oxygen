@@ -187,6 +187,19 @@ export function evaluateRisk({
   return { state: "failure", description: cap(long.length <= 140 ? long : needs(false)), areas };
 }
 
+/**
+ * `high-risk-approval` as the review gate posts it: a recommendation, never a failure. A
+ * PR that touches a HIGH_RISK path with no owner's approval still gets a green status,
+ * whose description says an approval is recommended and from whom. `evaluateRisk` keeps
+ * its strict answer because the merge train reads it (`headApproval` in train.ts): the
+ * train still merges a high-risk change by itself only after an owner approved its head.
+ */
+export function advisoryRisk(risk: CommitStatus): CommitStatus {
+  if (risk.state !== "failure") return { state: risk.state, description: risk.description };
+  const advice = risk.description.replace(/^Needs an approval/, "Recommended, not required");
+  return { state: "success", description: cap(advice) };
+}
+
 const MAX_FILES = 5;
 
 /** Up to MAX_FILES paths as code, then how many more. */

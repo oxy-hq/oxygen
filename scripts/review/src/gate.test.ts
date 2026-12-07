@@ -11,7 +11,7 @@ import { ownersFor, parseCodeowners } from "./codeowners.ts";
 import { discussion, threadReplies } from "./feedback.ts";
 import { finding, must, prMeta, reviewState } from "./fixtures.ts";
 import type { GateInput } from "./gate.ts";
-import { evaluateGate, evaluateRisk, riskReport, touchedAreas } from "./gate.ts";
+import { advisoryRisk, evaluateGate, evaluateRisk, riskReport, touchedAreas } from "./gate.ts";
 import type {
   DiffFile,
   GitHub,
@@ -423,4 +423,15 @@ test("the gate reads a release bump from the API listing, and only a whole one",
     "no patch is not proof of a version-only change"
   );
   assert.equal(listingAsDiff([{ ...toml, status: "added" }]), null);
+});
+
+test("high-risk-approval is posted as a recommendation, never a failure", () => {
+  const input = { reviews: [], author: "zed", rules: parseCodeowners(""), highRisk: HIGH_RISK };
+  const unapproved = evaluateRisk({ ...input, files: ["crates/authz/src/lib.rs"] });
+  assert.equal(unapproved.state, "failure", "the strict rule, which the merge train reads");
+  const posted = advisoryRisk(unapproved);
+  assert.equal(posted.state, "success");
+  assert.match(posted.description, /^Recommended, not required: authz/);
+  const none = evaluateRisk({ ...input, files: ["web-app/src/x.ts"] });
+  assert.deepEqual(advisoryRisk(none), { state: "success", description: none.description });
 });

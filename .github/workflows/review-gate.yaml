@@ -7,8 +7,10 @@ name: Review gate
 #                        removed. `LGTM` and `LGTM with nits` pass (config.ts
 #                        GATE_VERDICTS_PASS): an open should_fix or blocking finding
 #                        holds the merge, a nit does not.
-#   high-risk-approval   a person (not the author, an owner in CODEOWNERS) approved a
-#                        PR touching the HIGH_RISK paths in scripts/review/config.ts.
+#   high-risk-approval   advisory, never a failure: says whether a person (not the
+#                        author, an owner in CODEOWNERS) approved a PR touching the
+#                        HIGH_RISK paths in scripts/review/config.ts, and recommends an
+#                        approval when none has. The merge train still requires one.
 #   roadmap              the PR's `Roadmap:` trailer names the roadmap line it moves, and
 #                        that line cites the PR; or it says `none` and why; or, with no
 #                        trailer on product code, the review's general pass said whether
