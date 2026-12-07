@@ -63,8 +63,6 @@ pub mod failure_alert;
 mod failure_incident;
 /// The page `failure_alert` decides on: the finalization hook and Slack post.
 mod failure_page;
-/// A failed invocation's kind and fingerprint — the failure without its payload.
-mod failure_signal;
 /// The `app_functions` row by `(app, build, function)`: written once when the
 /// build is created and never rewritten, so an entry never goes stale.
 mod function_cache;
@@ -78,9 +76,6 @@ mod host_call_attrs;
 /// The policy it reads is `oxy_custom_apps_runtime::env_policy` (custom-apps split B2b).
 #[cfg(test)]
 mod host_contract_gen;
-/// A failed host call or invocation as a kind beside its text — the text is
-/// still the wire-and-classification contract.
-pub mod host_error;
 /// The kind-first `error.type` of a failed host call, over `host_call_attrs`'s
 /// text classification.
 mod host_error_class;
@@ -134,10 +129,6 @@ mod staged_invocation;
 mod tx;
 /// Which warehouses `ctx.warehouse.upsert` can reach, refused by name.
 mod upsert_support;
-/// A URL's scheme, host and port, never its path or query. `failure_signal`
-/// reads a host from it, and `host_call_attrs` hands the same parser to
-/// `runtime`'s fetch spans.
-mod url_shape;
 /// The shape of an audited write (`WriteRecord`, its actor and target) —
 /// shared with the staging held-call log.
 pub use oxy_custom_apps::write_record;
@@ -146,7 +137,6 @@ pub(crate) use check_run::QueuedBy;
 /// Named so `ProjectFunctionHost::new` can be called from outside the crate —
 /// the engine-backed tests in `tests/custom_apps/` build a real host.
 pub use data_audit::InvocationIdentity;
-pub(crate) use failure_signal::{seeded_error_kind, seeded_fingerprint};
 /// Every name a host op pages under. Read by `tests/custom_apps/canary_coverage.rs`,
 /// which checks the platform canary exercises each one or exempts it with a reason.
 pub use host_call_attrs::HOST_OPS;
@@ -160,18 +150,19 @@ use axum::response::{IntoResponse, Response};
 use entity::app_function_invocations;
 use entity::prelude::AppFunctionInvocations;
 use futures::future::BoxFuture;
-use host_error::HostErrorKind;
+use oxy_custom_apps_runtime::failure_signal;
+use oxy_custom_apps_runtime::host_error::HostErrorKind;
 use oxy_shared::utils::request_id::from_headers as request_id_from_headers;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 
-use crate::custom_apps_env_resolve::ResolvedEnvironment;
+use oxy_custom_apps::env_resolve::ResolvedEnvironment;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use sentry::SentryFutureExt;
 use tracing::error;
 use uuid::Uuid;
 
-use crate::custom_apps_auth::AuthOutcome;
 use manifest_entry::FunctionManifestEntry;
+use oxy_custom_apps::authenticate::AuthOutcome;
 use run_outcome::RunOutcome;
 
 /// The durable-queue `TaskPolicy` of a background function job, from its raw
@@ -1052,7 +1043,7 @@ async fn run_stage(args: RunArgs<'_>) -> RunOutcome {
     // largest future on the path, and every door's future would otherwise
     // reserve it inline, test stacks included.
     let run = Box::pin(run_with_runtime(args));
-    crate::custom_apps_staging_pin::with_staging_pin(semantic_pin, run).await
+    oxy_shared::pin_scope::with_staging_pin(semantic_pin, run).await
 }
 
 /// The route's answer: the captured log lines as `log` frames ahead of the
@@ -1709,7 +1700,7 @@ struct RunArgs<'a> {
     /// Subrequest count and setup time, read back after the run. Shared rather
     /// than returned because the isolate thread can outlive it — see
     /// `runtime::InvocationMeters`.
-    meters: crate::custom_apps_telemetry::InvocationMeters,
+    meters: oxy_custom_apps::call_trace::InvocationMeters,
     timeout: Duration,
     /// §11.3 allowlist — databases `ctx.warehouse.*` may write to (empty = none).
     write_destinations: Vec<String>,

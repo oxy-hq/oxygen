@@ -3,8 +3,8 @@
 
 use super::super::host::FunctionCapabilities;
 use super::super::host::read_record::ReadRecorder;
-use super::super::host_error::HostError;
 use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HeldTarget, HostOp};
+use oxy_custom_apps_runtime::host_error::HostError;
 
 /// Host-side data plane the isolate calls back into. Implemented in
 /// `mod.rs` against the resolved project context (connectors) + an HTTP
@@ -109,7 +109,9 @@ pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
     fn note_host_call_success(&self, _op: &'static str, _target: Option<&str>) {}
     /// The failure noted for this invocation — the first not recovered from —
     /// read once the isolate has finished.
-    fn host_call_failure(&self) -> Option<super::super::failure_signal::HostCallFailure> {
+    fn host_call_failure(
+        &self,
+    ) -> Option<oxy_custom_apps_runtime::failure_signal::HostCallFailure> {
         None
     }
     /// `ctx.queryStream(sql)` — read-only SQL with a higher row cap

@@ -37,7 +37,6 @@ use std::sync::Arc;
 
 use axum::extract::{Extension, Path, Query, State};
 use oxy_authn::types::AppPublishTokenAuth;
-use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;
 use oxy_surface_core::audit::RequestActor;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -46,6 +45,9 @@ use super::environment_scope::{EnvironmentQuery, ScopeError};
 use admission::{Admitted, admit};
 use catalog::{Column, Table};
 use home::{Absent, Store, store_for};
+/// The port the browser finds an environment's store through (custom-apps
+/// split C8-prep), which `oxy-server` implements over the function host.
+pub use home::{AppDataStores, HomeReadError};
 use page::{Caps, Cell, OrderTerm, PageRequest};
 
 /// Where the data is, or why there is none.
@@ -100,7 +102,7 @@ pub struct RowsResponse {
 
 /// The app's tables in the environment, or why it has none.
 pub async fn list_tables(
-    (actor, State(homes)): (RequestActor, State<Arc<dyn EnvBranchHomes>>),
+    (actor, State(stores)): (RequestActor, State<Arc<dyn AppDataStores>>),
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     Query(query): Query<EnvironmentQuery>,
@@ -112,7 +114,7 @@ pub async fn list_tables(
         app,
         environment,
     } = &admitted;
-    let (store, tables) = match store_for((db, &*homes), app, environment).await? {
+    let (store, tables) = match store_for((db, &*stores), app, environment).await? {
         Store::Absent(why) => (StoreState::Absent(why), Vec::new()),
         Store::Ready(connection) => {
             let tables = read::tables(&connection).await;
@@ -138,7 +140,7 @@ pub async fn list_tables(
 
 /// One page of one of the app's tables in the environment.
 pub async fn list_rows(
-    (actor, State(homes)): (RequestActor, State<Arc<dyn EnvBranchHomes>>),
+    (actor, State(stores)): (RequestActor, State<Arc<dyn AppDataStores>>),
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
     Query(query): Query<RowsQuery>,
@@ -156,7 +158,7 @@ pub async fn list_rows(
         app,
         environment,
     } = &admitted;
-    let connection = match store_for((db, &*homes), app, environment).await? {
+    let connection = match store_for((db, &*stores), app, environment).await? {
         Store::Ready(connection) => connection,
         Store::Absent(why) => return Err(error::no_store(&why.reason)),
     };

@@ -287,7 +287,11 @@ fn the_only_failure_in_the_history_is_r4s_one_fingerprint() {
         .expect("a failed row is fingerprinted");
     assert_eq!(
         Some(print),
-        crate::custom_apps_functions::seeded_fingerprint("error", 0, Some(super::R4_STORE_ERROR))
+        oxy_custom_apps_runtime::failure_signal::seeded_fingerprint(
+            "error",
+            0,
+            Some(super::R4_STORE_ERROR)
+        )
     );
 }
 

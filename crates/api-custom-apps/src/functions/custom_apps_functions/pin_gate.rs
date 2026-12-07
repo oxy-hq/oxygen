@@ -12,7 +12,7 @@ use axum::response::Response;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use super::environment_gate::{EnvironmentRefused, RefusedReason};
-use crate::custom_apps_staging_pin::PinNotReady;
+use oxy_custom_apps::staging_pin::PinNotReady;
 
 impl EnvironmentRefused {
     /// A run refused because `environment`'s semantic model is not ready.
@@ -59,7 +59,7 @@ pub(crate) async fn with_effective_pin(
     app_id: uuid::Uuid,
     build_id: uuid::Uuid,
 ) -> Result<oxy_custom_apps_runtime::env_policy::EnvPolicy, EnvironmentRefused> {
-    use crate::custom_apps_staging_pin::{
+    use oxy_custom_apps::staging_pin::{
         EnvironmentPin, effective_pin, environment_pin, pinned_revision_for,
     };
     if policy.is_production() {

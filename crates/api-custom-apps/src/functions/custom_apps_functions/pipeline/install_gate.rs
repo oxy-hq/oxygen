@@ -78,17 +78,15 @@ pub(super) fn refused_message(function_name: &str, power: &str) -> String {
 pub(in crate::functions::custom_apps_functions) fn refuse_op(
     catalog_install: bool,
     op: oxy_custom_apps_runtime::env_policy::HostOp,
-) -> Result<(), crate::custom_apps_functions::host_error::HostError> {
+) -> Result<(), oxy_custom_apps_runtime::host_error::HostError> {
     use oxy_custom_apps_runtime::env_policy::HostOp;
     if !catalog_install || op != HostOp::AirwayRun {
         return Ok(());
     }
-    Err(
-        crate::custom_apps_functions::host_error::HostError::refused(
-            "EnvironmentRefused: ctx.airway.run is not available to an installed catalog app: \
+    Err(oxy_custom_apps_runtime::host_error::HostError::refused(
+        "EnvironmentRefused: ctx.airway.run is not available to an installed catalog app: \
          it would start an Airway run in the installing org, which no admin there has approved",
-        ),
-    )
+    ))
 }
 
 #[cfg(test)]

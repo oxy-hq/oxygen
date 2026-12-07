@@ -21,10 +21,10 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::environment_gate::Entrance;
-use crate::custom_apps_agent::holds_staging;
-use crate::custom_apps_env_resolve::{ResolvedEnvironment, may_open_environment};
-use crate::custom_apps_sandbox_instance::own_since;
 use oxy_authz::Caller;
+use oxy_custom_apps::agent::holds_staging;
+use oxy_custom_apps::env_resolve::{ResolvedEnvironment, may_open_environment};
+use oxy_custom_apps::sandbox_instance::own_since;
 
 /// The sandbox agent token `caller` authenticated with, if that is its
 /// credential: what an invocation row and a held-write row are stamped with.

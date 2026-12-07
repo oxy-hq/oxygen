@@ -16,7 +16,7 @@ use super::failure_alert::{
     Verdict, claim, mark_delivered,
 };
 use super::failure_incident;
-use super::failure_signal::{Failure, HostCallFailure};
+use oxy_custom_apps_runtime::failure_signal::{Failure, HostCallFailure};
 
 /// The migration that added `failure_fingerprint`. Invocations from before it
 /// was applied carry none.

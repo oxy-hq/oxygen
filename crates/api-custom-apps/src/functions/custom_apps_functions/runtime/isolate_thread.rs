@@ -14,7 +14,7 @@ use super::isolate_limits::heap_limit_bytes;
 use super::ops::{FunctionLogs, OpContext};
 use super::warm_pool::Job;
 use super::{BOOTSTRAP_JS, FnRequest, FnResponse, InvocationCtx, RuntimeError};
-use crate::custom_apps_telemetry::InvocationMeters;
+use oxy_custom_apps::call_trace::InvocationMeters;
 
 /// Build the isolate thread on the request path — the thread, its Tokio
 /// runtime and the isolate — and run `job` on it. What every invocation did

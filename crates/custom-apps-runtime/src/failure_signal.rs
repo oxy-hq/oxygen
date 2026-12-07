@@ -17,12 +17,11 @@
 
 use sha2::{Digest, Sha256};
 
-use super::host_error::{HostError, HostErrorKind};
-use super::runtime::RuntimeError;
+use crate::host_error::{HostError, HostErrorKind};
 
 /// How an invocation failed, with nothing of what it said.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Failure {
+pub struct Failure {
     /// `threw` (the app's code threw) | `internal` (the runtime failed) |
     /// `exceeded_memory` (the app breached its isolate's heap ceiling) |
     /// `platform` (the invocation never reached the app's code) | `timeout` |
@@ -70,13 +69,9 @@ pub(super) struct Failure {
 // message carried the URL: a body read that timed out names no host, so two
 // vendors' timeouts were one pattern after all.
 //
-// Only the V8 runtime constructs one; without it the type is still named by
-// the run outcome, which always carries `None`.
-//
-// `pub`, not `pub(super)`: `FunctionHost::host_call_failure` is a method of a
-// `pub` trait, and a `pub(super)` return type there trips `private_interfaces`.
-// This module is private, so the type still reaches no further than
-// `custom_apps_functions`.
+// Only the V8 runtime constructs one (the function host, in
+// `oxy-api-custom-apps`); this crate holds the shape, down from there with the
+// rest of the failure classification in custom-apps split C8-prep.
 #[derive(Clone, PartialEq, Eq)]
 pub struct HostCallFailure {
     pub op: &'static str,
@@ -343,17 +338,13 @@ impl Failure {
 /// for rows written without running one: the demo fixture's seeded invocation
 /// history (`seed_fixture::history`), which must group with the rows its real
 /// runs produce. The struct stays private; this is the one rule, shared.
-pub(crate) fn seeded_fingerprint(
-    status: &str,
-    http_status: u16,
-    error: Option<&str>,
-) -> Option<String> {
+pub fn seeded_fingerprint(status: &str, http_status: u16, error: Option<&str>) -> Option<String> {
     Failure::of(status, http_status, error, None, None).map(|f| f.fingerprint)
 }
 
 /// The kind [`Failure::of`] gives the same outcome, which the runner stores
 /// beside the fingerprint (`app_function_invocations.error_kind`).
-pub(crate) fn seeded_error_kind(
+pub fn seeded_error_kind(
     status: &str,
     http_status: u16,
     error: Option<&str>,
@@ -363,7 +354,7 @@ pub(crate) fn seeded_error_kind(
 
 /// The kind of a `timeout` status: no text is read for it, and the reaper
 /// writes it on the rows it times out.
-pub(crate) const TIMEOUT_KIND: &str = "timeout";
+pub const TIMEOUT_KIND: &str = "timeout";
 
 /// Who an `error` status belongs to, from the [`HostError`] kind the failure
 /// carries: the app's code threw, the runtime failed, the app breached its
@@ -375,7 +366,7 @@ fn kind_of_host_error(error: &HostError) -> &'static str {
 
 /// [`kind_of_host_error`] for a kind that travels without its text: the run
 /// outcome carries the kind, and the row stores the label.
-pub(super) fn label_of_kind(kind: HostErrorKind) -> &'static str {
+pub fn label_of_kind(kind: HostErrorKind) -> &'static str {
     match kind {
         HostErrorKind::Threw => "threw",
         HostErrorKind::Internal => "internal",
@@ -390,19 +381,6 @@ pub(super) fn label_of_kind(kind: HostErrorKind) -> &'static str {
         | HostErrorKind::Held
         | HostErrorKind::Refused
         | HostErrorKind::Backend => "platform",
-    }
-}
-
-/// The kind of the failure a [`RuntimeError`] is, from the variant itself
-/// rather than from the start of its text. Only the variants recorded as an
-/// `error` status have one: a cancellation, a timeout and a shed are told by
-/// their status.
-pub(super) fn error_kind_of(error: &RuntimeError) -> Option<HostErrorKind> {
-    match error {
-        RuntimeError::Js(_) => Some(HostErrorKind::Threw),
-        RuntimeError::Internal(_) => Some(HostErrorKind::Internal),
-        RuntimeError::OutOfMemory => Some(HostErrorKind::MemoryLimit),
-        RuntimeError::Cancelled | RuntimeError::Timeout | RuntimeError::Overloaded => None,
     }
 }
 
@@ -432,7 +410,7 @@ fn kind_of_error(message: &str) -> &'static str {
 /// `ctx.storage.copy` conflict, which is never noted. Each keeps the
 /// fingerprint of what it threw.
 fn escaped_noted_call(message: &str, hc: &HostCallFailure) -> bool {
-    use super::host_error::{HOST_ERROR_NAME, THREW_HEAD};
+    use crate::host_error::{HOST_ERROR_NAME, THREW_HEAD};
     message
         .strip_prefix(THREW_HEAD)
         .and_then(|rest| rest.trim_start().strip_prefix(HOST_ERROR_NAME))
@@ -464,7 +442,7 @@ const FINGERPRINT_PREFIX: usize = 240;
 /// quotes back, the object key or URL a store or fetch names. [`normalize`]
 /// takes those out before hashing, so the Code 27 insert failure is one
 /// fingerprint across every invocation and every app it hit.
-pub(super) fn fingerprint(message: &str) -> String {
+pub fn fingerprint(message: &str) -> String {
     digest(&normalized_prefix(message))
 }
 
@@ -588,7 +566,7 @@ fn flush_run(run: &mut String, out: &mut String) {
 /// The host then takes the digit rule like any other words: a numbered shard
 /// (`api2.…`, `shop123.…`) is one input, not one per number.
 fn url_host(locator: &str) -> Option<String> {
-    let target = super::url_shape::fetch_target(locator);
+    let target = crate::url_shape::fetch_target(locator);
     let is_scheme = target.scheme.starts_with(|c: char| c.is_ascii_alphabetic())
         && target
             .scheme
@@ -1610,45 +1588,6 @@ mod tests {
         );
     }
 
-    /// Load shedding is the platform working as designed. Through the generic
-    /// `error` path it raised a `Failure`, which marks the invocation span
-    /// ERROR, writes a WARN on `oxy::app_function` and **pages** — reporting a
-    /// capacity decision as the app failing, precisely when the fleet is
-    /// busiest and a page storm is least welcome.
-    #[test]
-    fn a_shed_invocation_raises_no_failure_signal() {
-        assert_eq!(
-            Failure::of(
-                "shed",
-                0,
-                Some(&super::super::runtime::RuntimeError::Overloaded.to_string()),
-                None,
-                None,
-            ),
-            None,
-            "a shed must not page, mark the span ERROR, or dent the app's rate"
-        );
-    }
-
-    /// The heap ceiling exists to make a tenant's runaway allocation
-    /// *attributable*. Falling through to the `platform` default inverted that
-    /// — on-call would see an Oxy fault for the one failure that is squarely
-    /// the app's.
-    ///
-    /// Driven from the real `Display` string rather than a copy of it: the
-    /// prefix match is coupled to that text, and a reworded error would
-    /// otherwise silently reclassify to `platform` with every test still green.
-    #[test]
-    fn an_out_of_memory_error_is_attributed_to_the_app() {
-        let message = super::super::runtime::RuntimeError::OutOfMemory.to_string();
-        let failure =
-            Failure::of("error", 0, Some(&message), None, None).expect("an OOM is a failure");
-        assert_eq!(
-            failure.kind, "exceeded_memory",
-            "a heap breach must not read as a platform fault"
-        );
-    }
-
     /// The other two prefixes keep working — this is a closed list an alert
     /// facets on, so a new arm must not shadow an existing one.
     #[test]
@@ -1671,7 +1610,7 @@ mod tests {
     /// fingerprint.
     #[test]
     fn the_stored_kind_and_the_prefix_fallback_agree() {
-        use super::super::host_error::CapabilityArea;
+        use crate::host_error::CapabilityArea;
         for (error, expected) in [
             (HostError::threw("TypeError: x"), "threw"),
             (HostError::internal("boom"), "internal"),
@@ -1726,28 +1665,6 @@ mod tests {
                 failure.kind, "platform",
                 "{unusable:?} is not an error kind"
             );
-        }
-    }
-
-    /// The kind a run outcome carries for a [`RuntimeError`] is the one the
-    /// text of that error parses to, for every variant recorded as an `error`
-    /// — and there is none for the three told by their status.
-    #[test]
-    fn the_kind_a_runtime_error_carries_matches_its_text() {
-        for error in [
-            RuntimeError::Js("TypeError: x".into()),
-            RuntimeError::Internal("bootstrap failed".into()),
-            RuntimeError::OutOfMemory,
-        ] {
-            let typed = error_kind_of(&error).expect("an error status carries a kind");
-            assert_eq!(typed, HostError::from(error.to_string()).kind, "{error}");
-        }
-        for error in [
-            RuntimeError::Cancelled,
-            RuntimeError::Timeout,
-            RuntimeError::Overloaded,
-        ] {
-            assert_eq!(error_kind_of(&error), None, "{error}");
         }
     }
 

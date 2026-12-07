@@ -25,7 +25,7 @@ use entity::prelude::AppFunctions;
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
-use crate::custom_apps_cache::{TtlLru, standard_cache};
+use oxy_custom_apps::cache::{TtlLru, standard_cache};
 
 type Key = (Uuid, Uuid, String);
 

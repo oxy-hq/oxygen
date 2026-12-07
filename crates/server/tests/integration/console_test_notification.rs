@@ -31,6 +31,12 @@ use uuid::Uuid;
 use crate::common::Schema;
 
 /// The catalogue port `oxy-server` layers onto the console's routes.
+/// The inbox the console's test notification writes through, as
+/// `oxy-server` hands it on the surface's state: `ctx.notify`'s writer.
+fn inbox() -> &'static dyn oxy_notifications::ports::InboxWriter {
+    &oxy_api_custom_apps::notification_inbox::OltpInbox
+}
+
 fn live_kinds() -> &'static dyn oxy_notifications::catalog::live_kinds::LiveKinds {
     static LIVE: std::sync::OnceLock<
         std::sync::Arc<dyn oxy_notifications::catalog::live_kinds::LiveKinds>,
@@ -199,7 +205,7 @@ async fn console_test_notification_reaches_the_caller_alone_as_the_app() {
 
         let id = sent(
             send_test(
-                &fx.db,
+                (&fx.db, inbox()),
                 live_kinds(),
                 w.member,
                 &w.app,
@@ -245,18 +251,32 @@ async fn console_test_notification_honours_the_callers_mute_but_not_for_a_critic
 
         let now = Utc::now();
         let muted = sent(
-            send_test(&fx.db, live_kinds(), w.member, &w.app, "list_overdue", now)
-                .await
-                .expect("send"),
+            send_test(
+                (&fx.db, inbox()),
+                live_kinds(),
+                w.member,
+                &w.app,
+                "list_overdue",
+                now,
+            )
+            .await
+            .expect("send"),
         );
         deliver_send(&fx.db, muted).await;
         assert_eq!(push_reason(&fx.db, muted).await.as_deref(), Some("muted"));
 
         let later = now + Duration::seconds(11);
         let critical = sent(
-            send_test(&fx.db, live_kinds(), w.member, &w.app, "temp_alarm", later)
-                .await
-                .expect("send"),
+            send_test(
+                (&fx.db, inbox()),
+                live_kinds(),
+                w.member,
+                &w.app,
+                "temp_alarm",
+                later,
+            )
+            .await
+            .expect("send"),
         );
         deliver_send(&fx.db, critical).await;
         assert_eq!(
@@ -280,7 +300,7 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
 
         let (a, b) = tokio::join!(
             send_test(
-                &fx.db,
+                (&fx.db, inbox()),
                 live_kinds(),
                 w.member,
                 &w.app,
@@ -288,7 +308,7 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
                 Utc::now()
             ),
             send_test(
-                &fx.db,
+                (&fx.db, inbox()),
                 live_kinds(),
                 w.member,
                 &w.app,
@@ -305,7 +325,7 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
         assert_eq!(signals_of_app(&fx.db, w.app.id).await.len(), 1);
 
         let again = send_test(
-            &fx.db,
+            (&fx.db, inbox()),
             live_kinds(),
             w.member,
             &w.app,
@@ -327,7 +347,7 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
         // The teammate has their own allowance.
         sent(
             send_test(
-                &fx.db,
+                (&fx.db, inbox()),
                 live_kinds(),
                 w.teammate,
                 &w.app,
@@ -341,7 +361,7 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
         let later = Utc::now() + Duration::seconds(11);
         sent(
             send_test(
-                &fx.db,
+                (&fx.db, inbox()),
                 live_kinds(),
                 w.member,
                 &w.app,
@@ -372,7 +392,7 @@ async fn console_test_notification_waits_out_ten_seconds_across_a_window_edge() 
         let clicked = Utc::now();
         let first = sent(
             send_test(
-                &fx.db,
+                (&fx.db, inbox()),
                 live_kinds(),
                 w.member,
                 &w.app,
@@ -404,9 +424,16 @@ async fn console_test_notification_waits_out_ten_seconds_across_a_window_edge() 
             "under ten seconds after the send: {edge} vs {at}"
         );
 
-        let outcome = send_test(&fx.db, live_kinds(), w.member, &w.app, "list_overdue", edge)
-            .await
-            .expect("edge");
+        let outcome = send_test(
+            (&fx.db, inbox()),
+            live_kinds(),
+            w.member,
+            &w.app,
+            "list_overdue",
+            edge,
+        )
+        .await
+        .expect("edge");
         assert!(
             matches!(outcome, TestOutcome::RateLimited { .. }),
             "{outcome:?}"
@@ -428,7 +455,7 @@ async fn console_test_notification_refuses_outsiders_and_undeclared_kinds() {
         let w = seed_world(&fx.db, fx.org_id).await;
 
         let outsider = send_test(
-            &fx.db,
+            (&fx.db, inbox()),
             live_kinds(),
             w.stranger,
             &w.app,
@@ -439,7 +466,7 @@ async fn console_test_notification_refuses_outsiders_and_undeclared_kinds() {
         .expect("outsider");
         assert_eq!(outsider, TestOutcome::NotInAudience);
         let undeclared = send_test(
-            &fx.db,
+            (&fx.db, inbox()),
             live_kinds(),
             w.member,
             &w.app,

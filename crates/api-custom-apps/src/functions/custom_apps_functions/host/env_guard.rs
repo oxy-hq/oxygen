@@ -31,10 +31,10 @@
 
 use std::sync::atomic::Ordering;
 
-use super::super::host_error::PolicyErrors;
 use super::provider_fetch::{self, FetchGate};
 use super::*;
 use oxy_custom_apps_runtime::env_policy::{self, Decision, HostOp, Target};
+use oxy_custom_apps_runtime::host_error::PolicyErrors;
 
 pub(super) use oxy_custom_apps_runtime::env_policy::HeldTarget;
 

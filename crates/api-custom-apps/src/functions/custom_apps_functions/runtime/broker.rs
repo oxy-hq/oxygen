@@ -13,7 +13,7 @@ use super::isolate_limits::TIMEOUT_GRACE;
 use super::isolate_thread::IsolateRun;
 use super::warm_pool::{self, Job};
 use super::{FnRequest, FnResponse, FunctionHost, InvocationCtx, RuntimeError, host_call_task};
-use crate::custom_apps_telemetry::InvocationMeters;
+use oxy_custom_apps::call_trace::InvocationMeters;
 
 /// [`run`] on an explicit warm pool, so a test can pick the pool's size.
 #[allow(clippy::too_many_arguments)]

@@ -24,8 +24,8 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
-use crate::custom_apps_env_resolve::may_open_environment;
 use oxy_access::Caller;
+use oxy_custom_apps::env_resolve::may_open_environment;
 
 /// The token a task says asked for it. A value that is not a uuid names no
 /// token, so the run is refused rather than started unchecked.

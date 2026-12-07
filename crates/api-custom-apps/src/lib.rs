@@ -68,7 +68,6 @@ mod state;
 pub mod usage;
 
 pub use state::CustomAppsState;
-pub use usage::telemetry as custom_apps_telemetry;
 pub use usage::{availability, open_builds};
 
 // Every grouped module at the root, where its paths have always been.
@@ -90,8 +89,8 @@ pub use admin::custom_apps_agent_refusal;
 // routes arrive in [`routes`] as [`BuildCheckRoutes`].
 pub(crate) use functions::app_function_agent;
 pub use functions::{
-    app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
-    webhooks, write_record_audit,
+    app_function_executor, custom_apps_functions, function_runtime, notification_inbox,
+    org_directory, staging_held, webhooks, write_record_audit,
 };
 
 // ── the names the moved modules reach their neighbours by ─────────────────────
@@ -633,14 +632,6 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
 // its first `#[cfg(test)]`, and the route builders above must be in what it reads.
 #[cfg(test)]
 pub(crate) use oxy_surface_core::agent_fixture as custom_apps_agent_fixture;
-
-/// The deployment's master key, which seals secrets at rest and from which
-/// the provenance MACs' per-org keys derive (`oxy_custom_apps_data::events::
-/// provenance`, `oltp_changes::provenance`): read here and handed to them, so
-/// the domain names no platform crate (domain CA7).
-pub(crate) fn master_key() -> [u8; 32] {
-    oxy_platform::secrets::get_encryption_key()
-}
 
 /// The auth port every `oxy-authn` entry point in this crate is handed: this
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).

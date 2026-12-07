@@ -37,7 +37,7 @@ pub fn matches_if_none_match(header: &str, etag: &str) -> bool {
 /// across the fleet, and with what the fan-out's event stream names.
 pub fn deps_key(org_id: Uuid) -> [u8; 32] {
     static MASTER: OnceLock<[u8; 32]> = OnceLock::new();
-    tag_key(MASTER.get_or_init(crate::master_key), org_id)
+    tag_key(MASTER.get_or_init(crate::functions::master_key), org_id)
 }
 
 /// The `x-oxy-fn-deps` value of a result `org_id`'s `app` computed in

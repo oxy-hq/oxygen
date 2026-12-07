@@ -31,7 +31,7 @@ use lru::LruCache;
 use tokio::sync::OnceCell;
 use uuid::Uuid;
 
-use crate::custom_apps_build_store::{self, BuildStoreError};
+use oxy_custom_apps::build_store::{self, BuildStoreError};
 
 /// Bytes the process-wide cache may hold. 64 MiB is a few hundred bundled
 /// modules — more builds than one replica serves live.
@@ -151,7 +151,7 @@ fn global() -> &'static ArtifactCache<BuildStoreError> {
 
 /// The build-store object `artifact_rel` of build `build_id` of `app_id`,
 /// through the process-wide cache. Same contract as
-/// [`custom_apps_build_store::get_object`]: `Ok(None)` when absent.
+/// [`build_store::get_object`]: `Ok(None)` when absent.
 pub(super) async fn get(
     app_id: Uuid,
     build_id: &str,
@@ -161,7 +161,7 @@ pub(super) async fn get(
     let (build_id, artifact_rel) = (key.1.clone(), key.2.clone());
     global()
         .get_or_fetch(key, move || async move {
-            custom_apps_build_store::get_object(app_id, &build_id, &artifact_rel).await
+            build_store::get_object(app_id, &build_id, &artifact_rel).await
         })
         .await
 }

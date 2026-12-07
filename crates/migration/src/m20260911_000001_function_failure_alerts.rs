@@ -10,7 +10,7 @@ use sea_orm_migration::prelude::*;
 /// nothing read them.
 ///
 /// `failure_fingerprint` is a digest of the failure with its data taken out
-/// (`custom_apps_functions::failure_signal`), so "has this function failed
+/// (`oxy_custom_apps_runtime::failure_signal`), so "has this function failed
 /// this way before?" is an indexed lookup instead of a scan over message text.
 /// Nullable, no backfill: a success has none, and rows from before this
 /// migration were never classified. The alert holds a function's first week

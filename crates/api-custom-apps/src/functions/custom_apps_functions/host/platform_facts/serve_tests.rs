@@ -107,7 +107,9 @@ fn a_bad_weeks_is_the_apps_own_error_and_never_pages() {
 #[tokio::test]
 async fn a_database_failure_reaches_the_function_as_the_fixed_message() {
     let db = sea_orm::DatabaseConnection::default();
-    let sink = crate::usage::airhouse_usage_sink::AirhouseUsageSink::default();
+    // The database read fails first; the sink is never reached. A stand-in,
+    // so this group names nothing of the usage group (custom-apps split C8-prep).
+    let sink = oxy_custom_apps::usage_fixtures::FakeAirhouse::default();
     let reads = oxy_custom_apps::usage_reads::Reads {
         db: &db,
         sink: &sink,

@@ -20,7 +20,7 @@ mod stores;
 
 use super::ops::reply_json;
 use super::*;
-use crate::custom_apps_functions::host_error::HostError;
+use oxy_custom_apps_runtime::host_error::HostError;
 
 // What `runtime.rs` had in scope before it was split, and the topic modules
 // still reach through `use super::*`. Kept as one block so the split moved

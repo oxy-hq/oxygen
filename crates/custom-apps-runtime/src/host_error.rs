@@ -22,18 +22,18 @@
 //!
 //! [`Display`]: std::fmt::Display
 
-use oxy_custom_apps_runtime::env_policy::{
+use crate::env_policy::{
     EnvPolicy, HELD_LABEL, HostOp, REFUSED_LABEL, branch_held_message, branch_refused_message,
     held_message, refused_message,
 };
 
 /// What a function sees when the isolate's own code threw, ahead of the
 /// message (`RuntimeError::Js`).
-pub(super) const THREW_HEAD: &str = "function threw:";
+pub const THREW_HEAD: &str = "function threw:";
 /// The JS `name` of the error a failed `ctx.*` call throws into the isolate
 /// (`runtime::ops::reply_json`). Behind [`THREW_HEAD`] it says the handler let
 /// a platform call's failure escape rather than raising one of its own.
-pub(super) const HOST_ERROR_NAME: &str = "HostError";
+pub const HOST_ERROR_NAME: &str = "HostError";
 /// What a runtime failure that is the platform's, not the app's, says first
 /// (`RuntimeError::Internal`); the classifier has always matched it without
 /// the colon.

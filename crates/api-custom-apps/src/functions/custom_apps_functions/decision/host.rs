@@ -210,12 +210,12 @@ mod tests {
         // SAFETY: set before any build-store call, in a process of its own
         // (nextest runs each test in one).
         unsafe {
-            std::env::remove_var(crate::custom_apps_build_store::BUCKET_VAR);
+            std::env::remove_var(oxy_custom_apps::build_store::BUCKET_VAR);
             std::env::set_var("OXY_STATE_DIR", dir.path());
         }
         let store_id = Uuid::new_v4();
         let files = vec![(DECISION_MODULE_PATH.to_string(), MODULE.as_bytes().to_vec())];
-        crate::custom_apps_build_store::put_build(store_id, "b1", files)
+        oxy_custom_apps::build_store::put_build(store_id, "b1", files)
             .await
             .expect("the build is stored");
 

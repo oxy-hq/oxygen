@@ -26,7 +26,7 @@ use entity::{app_environments, apps};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
 
-use crate::custom_apps_env_resolve::ResolvedEnvironment;
+use oxy_custom_apps::env_resolve::ResolvedEnvironment;
 use oxy_custom_apps::sandbox_activity as activity;
 use oxy_custom_apps_runtime::function_trigger::declared_schedule;
 

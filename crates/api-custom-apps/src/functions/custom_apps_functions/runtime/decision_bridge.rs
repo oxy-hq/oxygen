@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 
 use super::FunctionHost;
 use super::host_call::HostCall;
-use crate::custom_apps_telemetry::InvocationMeters;
+use oxy_custom_apps::call_trace::InvocationMeters;
 
 /// The isolate's end of a broker channel.
 #[derive(Clone)]

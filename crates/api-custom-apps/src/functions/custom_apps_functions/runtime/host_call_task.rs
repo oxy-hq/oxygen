@@ -15,14 +15,14 @@ use tracing::Instrument;
 
 use oxy_shared::read_plane::Uncacheable;
 
-use super::super::host_error::HostError;
 use super::FunctionHost;
 use super::call_label::CallLabel;
 use super::host_call::{
     HostCall, dispatch_host_call, host_call_span, host_call_target, outcome_facets,
     record_host_call_outcome,
 };
-use crate::custom_apps_telemetry::InvocationMeters;
+use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::host_error::HostError;
 
 /// Count `call`, begin its trace record, and service it on a spawned task
 /// under its own span — a child of the invocation span the broker is polled

@@ -34,14 +34,16 @@ use super::environment_gate::{self, Admission, EnvironmentRefused, GateError};
 use super::queued_admission::{self, QueuedRefused, QueuedTrigger};
 use super::{
     FunctionManifestEntry, LogLine, RunOutcome, artifact_cache, check_run, failure_page,
-    failure_signal, function_cache, json_error, no_build_response, run_policy,
+    function_cache, json_error, no_build_response, run_policy,
 };
-use crate::custom_apps_cache::{cached_build, set_cached_build};
-use crate::custom_apps_env_resolve::{
+use crate::functions::custom_apps_telemetry::{self, FunctionEvent};
+use oxy_custom_apps::cache::{cached_build, set_cached_build};
+use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps::env_resolve::{
     ResolvedEnvironment, resolve_function_environment, resolve_function_environment_cached,
 };
-use crate::custom_apps_telemetry::{self, FunctionEvent, InvocationMeters};
 use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, EnvPolicy};
+use oxy_custom_apps_runtime::failure_signal;
 
 /// What a catalog install's function may not declare yet: a data home, or a
 /// power an admin approves per install.
@@ -541,7 +543,7 @@ pub(super) async fn record(
         .await;
     }
     // The waterfall's trace: spawned, so the answer never waits on it.
-    crate::custom_apps_call_trace_store::spawn_settled(
+    oxy_custom_apps::call_trace_store::spawn_settled(
         db,
         finished.app.id,
         finished.invocation_id,

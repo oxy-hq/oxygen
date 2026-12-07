@@ -4,9 +4,9 @@
 use oxy_shared::read_plane::ReadSet;
 use uuid::Uuid;
 
-use super::failure_signal;
-use super::host_error::HostErrorKind;
 use super::runtime::{FnResponse, FunctionHost, RuntimeError};
+use oxy_custom_apps_runtime::failure_signal;
+use oxy_custom_apps_runtime::host_error::HostErrorKind;
 
 /// Outcome of a run:
 /// `(status_str, error, body, http_status, host_call, error_kind, read_set)`.
@@ -142,8 +142,27 @@ fn ended(
         // a 503.
         Err(e @ RuntimeError::Overloaded) => ("shed", Some(e.to_string()), String::new(), 0, None),
         Err(e) => {
-            let kind = failure_signal::error_kind_of(&e);
+            let kind = error_kind_of(&e);
             ("error", Some(e.to_string()), String::new(), 0, kind)
         }
     }
 }
+
+/// The kind of the failure a [`RuntimeError`] is, from the variant itself
+/// rather than from the start of its text. Only the variants recorded as an
+/// `error` status have one: a cancellation, a timeout and a shed are told by
+/// their status. Beside the runtime's error type rather than with the failure
+/// classification (`oxy_custom_apps_runtime::failure_signal`, custom-apps
+/// split C8-prep), which names no part of the V8 runtime.
+fn error_kind_of(error: &RuntimeError) -> Option<HostErrorKind> {
+    match error {
+        RuntimeError::Js(_) => Some(HostErrorKind::Threw),
+        RuntimeError::Internal(_) => Some(HostErrorKind::Internal),
+        RuntimeError::OutOfMemory => Some(HostErrorKind::MemoryLimit),
+        RuntimeError::Cancelled | RuntimeError::Timeout | RuntimeError::Overloaded => None,
+    }
+}
+
+#[cfg(test)]
+#[path = "run_outcome_tests.rs"]
+mod tests;

@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
 use super::super::LogLine;
-use super::super::host_error::HostError;
 use super::host_call::HostCall;
+use oxy_custom_apps_runtime::host_error::HostError;
 
 /// An op that failed. Surfaces in JS as a plain `Error` whose message is this
 /// text — the engine binding must not add to it (`JsErrorBox::generic` today).
@@ -241,7 +241,7 @@ pub(super) fn reply_json(what: &str, result: Result<serde_json::Value, HostError
         // `Display` is the text, byte for byte, so the JS-visible message and
         // the audit rows are what they were when this was a `String`.
         Err(error) => serde_json::json!({
-            "__oxyError": super::super::host_error::HOST_ERROR_NAME,
+            "__oxyError": oxy_custom_apps_runtime::host_error::HOST_ERROR_NAME,
             "message": format!("{what}: {error}"),
         })
         .to_string(),

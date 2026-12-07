@@ -13,11 +13,11 @@
 //! transaction) stays on underneath for one that does (`host/oltp_guard`).
 
 use super::super::host::read_record::READ_ONLY_FUNCTION;
-use super::super::host_error::HostError;
 use super::super::read_plane::{ReadClass, fetch_read_class, read_class};
 use super::FunctionHost;
 use super::host_call::HostCall;
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::host_error::HostError;
 
 /// `Err` when a `readOnly` function's `call` (op `op`) would write or send.
 pub(super) fn refuse_side_effect(

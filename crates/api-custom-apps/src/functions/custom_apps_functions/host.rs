@@ -18,16 +18,16 @@ use uuid::Uuid;
 use oxy_http::public_only::{PublicOnlyDnsResolver, is_safe_outbound};
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 
-use crate::custom_apps_storage::RetentionPolicy;
+use oxy_custom_apps::storage::RetentionPolicy;
 
 use super::data_audit::{self, InvocationIdentity, WriteRecord};
 use super::host_call_attrs::db_query_summary;
-use super::host_error::{CapabilityArea, HostError};
 use super::runtime::{FUNCTION_MAX_ROWS, FUNCTION_STREAM_MAX_ROWS, FunctionHost};
 use super::seam::{FunctionProjectContext, FunctionQueryExecutor};
 use super::upsert_support;
 use agentic_connector::SqlTransaction;
 use agentic_connector::{SqlDialect, StringLiteral};
+use oxy_custom_apps_runtime::host_error::{CapabilityArea, HostError};
 
 mod airhouse_ops;
 mod airhouse_overlay;
@@ -193,7 +193,8 @@ pub struct ProjectFunctionHost {
     /// mutex. What it holds of the host's message and of the target is the
     /// normalized, bounded form the fingerprint digests — `noted` takes the
     /// raw text and keeps none of it.
-    host_call_failure: std::sync::Mutex<Option<super::failure_signal::HostCallFailure>>,
+    host_call_failure:
+        std::sync::Mutex<Option<oxy_custom_apps_runtime::failure_signal::HostCallFailure>>,
     /// What each op may do in the environment this run was admitted to
     /// (`environment_gate::Admission`), with the staging pin already in scope
     /// where this host was built folded in — host calls run on tasks of their
@@ -210,7 +211,7 @@ pub struct ProjectFunctionHost {
     /// This invocation's running total for its environment storage silo,
     /// measured on the first write (`env_homes::storage_limit`). Unused in
     /// production, which answers to the org quota.
-    environment_meter: crate::custom_apps_storage::environment_limits::SiloMeter,
+    environment_meter: oxy_custom_apps::storage::environment_limits::SiloMeter,
     /// The upload URLs this invocation's `ctx.storage.getUploadUrl` minted
     /// into its environment's silo — what a `ctx.fetch` PUT outside
     /// production is matched against (`uploads`). Empty in production.
@@ -532,7 +533,7 @@ impl ProjectFunctionHost {
         identity: InvocationIdentity,
         policy: oxy_custom_apps_runtime::env_policy::EnvPolicy,
     ) -> Self {
-        let policy = policy.within_scope_pin(crate::custom_apps_staging_pin::current_staging_pin());
+        let policy = policy.within_scope_pin(oxy_shared::pin_scope::current_staging_pin());
         Self {
             held: held_log::HeldLog::new(
                 db.clone(),
@@ -925,8 +926,13 @@ impl FunctionHost for ProjectFunctionHost {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         // `noted` normalizes the message and the target before they are
         // stored; the raw text goes no further than this call.
-        *noted =
-            super::failure_signal::HostCallFailure::noted(noted.take(), op, kind, message, target);
+        *noted = oxy_custom_apps_runtime::failure_signal::HostCallFailure::noted(
+            noted.take(),
+            op,
+            kind,
+            message,
+            target,
+        );
     }
 
     fn note_host_call_success(&self, op: &'static str, target: Option<&str>) {
@@ -934,7 +940,11 @@ impl FunctionHost for ProjectFunctionHost {
             .host_call_failure
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *noted = super::failure_signal::HostCallFailure::recovered(noted.take(), op, target);
+        *noted = oxy_custom_apps_runtime::failure_signal::HostCallFailure::recovered(
+            noted.take(),
+            op,
+            target,
+        );
     }
 
     fn decides_by_environment(&self) -> bool {
@@ -953,7 +963,9 @@ impl FunctionHost for ProjectFunctionHost {
         self.note_held(op, target).await;
     }
 
-    fn host_call_failure(&self) -> Option<super::failure_signal::HostCallFailure> {
+    fn host_call_failure(
+        &self,
+    ) -> Option<oxy_custom_apps_runtime::failure_signal::HostCallFailure> {
         self.host_call_failure
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1108,7 +1120,7 @@ impl FunctionHost for ProjectFunctionHost {
         // runs on a task of its own, which does not inherit the invocation's
         // task-locals, and the pin is what makes the rollup short-circuit
         // stand aside for a branch's model. `None` in production.
-        crate::custom_apps_staging_pin::with_staging_pin(
+        oxy_shared::pin_scope::with_staging_pin(
             self.policy.semantic_pin(),
             self.semantic_query_unpinned(spec),
         )
@@ -1532,7 +1544,7 @@ impl FunctionHost for ProjectFunctionHost {
         op: String,
         payload: serde_json::Value,
     ) -> Result<serde_json::Value, HostError> {
-        use crate::custom_apps_storage as st;
+        use oxy_custom_apps::storage as st;
 
         // Resolved against the registry, as the broker resolved it: one off
         // the list is refused as unknown, and a direct caller gets the same

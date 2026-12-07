@@ -45,7 +45,7 @@ pub struct Model {
     pub result_status: Option<i16>,
     /// A digest of how the invocation failed, with the message's data taken
     /// out — `None` when it did not fail, and on rows from before the column.
-    /// Written with `error`; see `custom_apps_functions::failure_signal`.
+    /// Written with `error`; see `oxy_custom_apps_runtime::failure_signal`.
     pub failure_fingerprint: Option<String>,
     /// The app environment the invocation ran in: `production`, `staging` or
     /// `dev-<handle>` (`oxy_surface_core::custom_app_environment::AppEnvironment`).

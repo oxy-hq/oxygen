@@ -10,6 +10,9 @@
 pub(crate) mod app_function_agent;
 pub mod app_function_executor;
 pub mod custom_apps_functions;
+/// A function invocation's wide event and its kept log lines (out of the
+/// `usage` group with custom-apps split C8-prep: the host is its one caller).
+pub(crate) mod custom_apps_telemetry;
 // The production `FunctionProjectContext` and `FunctionQueryExecutor` are
 // `oxy-server`'s (`surface_contexts::custom_apps`, domain S3-7).
 pub mod function_runtime;
@@ -33,3 +36,13 @@ pub mod webhooks;
 /// The audit entries a custom app's writes and held calls are recorded as
 /// (out of the `serve` group with custom-apps split B5).
 pub mod write_record_audit;
+
+/// The deployment's master key, which seals secrets at rest and from which
+/// the provenance MACs' per-org keys derive (`oxy_custom_apps_data::events::
+/// provenance`, `oltp_changes::provenance`): read here and handed to them, so
+/// the domain names no platform crate (domain CA7). The function host is its
+/// one reader (`ctx.events` publish, `ctx.oltp` signing, the read plane's
+/// etags), so it sits in this group since custom-apps split C8-prep.
+pub(crate) fn master_key() -> [u8; 32] {
+    oxy_platform::secrets::get_encryption_key()
+}

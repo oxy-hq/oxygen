@@ -92,7 +92,7 @@ pub mod health;
 pub mod html_cache;
 pub(crate) mod invocation_placement;
 // The served request's and the beacon's wide events (custom-apps split C7-prep,
-// out of `usage::telemetry`).
+// out of `usage::telemetry`, now `functions::custom_apps_telemetry`).
 pub mod serve_telemetry;
 
 use headers::*;

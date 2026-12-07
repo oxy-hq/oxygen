@@ -15,16 +15,32 @@
 //! publish routes for `oxy_api_custom_apps::routes`, and its public route and
 //! role for the public seam.
 //!
+//! And the console's two ports onto the function host (custom-apps split
+//! C8-prep), so the admin console names no part of the host:
+//!
+//! - **The app-data browser's port** (`oxy_api_custom_apps::admin::apps::data::
+//!   AppDataStores`): its one implementation, [`OltpAppDataStores`], forwards
+//!   to the host's `oltp_connection::{admitted_home, writer_connection}`, so
+//!   the browser decides and connects an environment's store as a function run
+//!   does.
+//! - **The test notification's inbox** (`oxy_notifications::ports::
+//!   InboxWriter`): the host's own writer for `ctx.notify`, `OltpInbox`.
+//!
 //! No line here logs, so no Sentry path changes.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use oxy_api_custom_apps::admin::apps::data::{AppDataStores, HomeReadError};
+use oxy_api_custom_apps::custom_apps_functions::oltp_connection::{self, AdmittedHomeError};
 use oxy_api_custom_apps::seed::{FixtureRelease, SeedMoves};
 use oxy_api_custom_apps_publish::custom_apps_seed_moves as seed_moves;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, OltpHome};
+use oxy_oltp::resolver::WriterConnection;
 use oxy_shared::errors::OxyError;
 use oxy_surface_core::audit::RequestActor;
+use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -110,4 +126,52 @@ pub fn custom_apps_publish_public_routes() -> axum::Router {
 pub fn custom_apps_publish_public_route_roles() -> &'static [oxy_shared::fleet_role::RouteRoleDecl]
 {
     oxy_api_custom_apps_publish::public_route_roles()
+}
+
+/// The app-data browser's port over the function host: the one adapter, over
+/// this binary's env-branch homes (`custom_apps_env_branch_homes`).
+pub(crate) fn app_data_stores() -> Arc<dyn AppDataStores> {
+    Arc::new(OltpAppDataStores {
+        homes: crate::custom_apps_environment_seams::custom_apps_env_branch_homes(),
+    })
+}
+
+/// The inbox the console's test notification writes through: `ctx.notify`'s
+/// own writer.
+pub(crate) fn notification_inbox() -> Arc<dyn oxy_notifications::ports::InboxWriter> {
+    Arc::new(oxy_api_custom_apps::notification_inbox::OltpInbox)
+}
+
+/// [`AppDataStores`] over the function host's `oltp_connection`: the home is
+/// the function gate's (planes, then the OLTP home, a sandbox's own branch read
+/// through `homes`), the connection the one `ctx.oltp` opens.
+pub(crate) struct OltpAppDataStores {
+    pub(crate) homes: Arc<dyn EnvBranchHomes>,
+}
+
+#[async_trait]
+impl AppDataStores for OltpAppDataStores {
+    async fn oltp_home(
+        &self,
+        db: &DatabaseConnection,
+        app: &entity::apps::Model,
+        environment: &AppEnvironment,
+    ) -> Result<Result<OltpHome, String>, HomeReadError> {
+        oltp_connection::admitted_home((db, &*self.homes), app, environment)
+            .await
+            .map_err(|e| match e {
+                AdmittedHomeError::Planes(e) => HomeReadError::Planes(e),
+                AdmittedHomeError::Home(e) => HomeReadError::Home(e),
+            })
+    }
+
+    async fn writer_connection(
+        &self,
+        db: &DatabaseConnection,
+        org_id: Uuid,
+        writer: &str,
+        home: &OltpHome,
+    ) -> Result<WriterConnection, String> {
+        oltp_connection::writer_connection(db, org_id, writer, home).await
+    }
 }

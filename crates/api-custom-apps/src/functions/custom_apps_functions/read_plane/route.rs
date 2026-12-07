@@ -39,7 +39,7 @@ use super::key::{FnCacheEntry, FnCacheKey, body_digest};
 use super::local::{self, Flight, LeadGuard};
 use super::observe;
 use super::viewer_facts::{self, Sent, ViewerFacts};
-use crate::custom_apps_auth::AuthOutcome;
+use oxy_custom_apps::authenticate::AuthOutcome;
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 use oxy_custom_apps_runtime::read_plane::ReadPlaneMode;
 use oxy_custom_apps_runtime::read_plane::wire::{self, CacheStatus};

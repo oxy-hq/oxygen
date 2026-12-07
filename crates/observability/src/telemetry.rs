@@ -76,7 +76,7 @@ fn observability_filter_for(level: &str) -> EnvFilter {
         // `custom_apps_functions::host_call_attrs::HOST_CALL_TARGET`.
         .add_directive("oxy::host_call=off".parse().unwrap())
         // The platform's line for a failed custom-app invocation
-        // (`custom_apps_functions::failure_signal`): on-call's, in the stderr
+        // (`oxy_custom_apps_runtime::failure_signal`): on-call's, in the stderr
         // log. The tenant's store already holds the invocation and its error.
         .add_directive("oxy::app_function=off".parse().unwrap())
         // HTTP request spans are platform telemetry too. Nothing tenant-facing

@@ -27,7 +27,7 @@
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
@@ -44,6 +44,7 @@ use uuid::Uuid;
 use oxy_notifications::audience::PersonReach;
 use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
 use oxy_notifications::platform::self_test::{COOLDOWN, cooldown_left};
+use oxy_notifications::ports::InboxWriter;
 use oxy_notifications::send::{AppRef, Outgoing, SendError, key_hash, send};
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 
@@ -96,9 +97,11 @@ pub enum TestOutcome {
 }
 
 /// Send `user_id` one notification of `kind` from `app`, at `now`, reading the
-/// app's kinds through `catalogue`.
+/// app's kinds through `catalogue` and writing its inbox row through `inbox`
+/// (`ctx.notify`'s own writer, `OltpInbox`, which `oxy-server` hands in on
+/// `CustomAppsState`, custom-apps split C8-prep).
 pub async fn send_test(
-    db: &DatabaseConnection,
+    (db, inbox): (&DatabaseConnection, &dyn InboxWriter),
     catalogue: &dyn LiveKinds,
     user_id: Uuid,
     app: &apps::Model,
@@ -138,13 +141,7 @@ pub async fn send_test(
     };
     // `oxy_surface_core`'s send, not the notifications surface's inline-delivering
     // wrapper: this send always has a workspace, so it is always queued.
-    let sent = send(
-        db,
-        &crate::functions::notification_inbox::OltpInbox,
-        &agentic_runtime::run_queue::DurableRunQueue,
-        out,
-    )
-    .await?;
+    let sent = send(db, inbox, &agentic_runtime::run_queue::DurableRunQueue, out).await?;
     if sent.deduplicated {
         // Another click in this window sent it first.
         let retry_after_secs = cooling_down(db, user_id, app.id, now).await?.unwrap_or(1);
@@ -254,7 +251,7 @@ pub async fn list_kinds(
 /// `POST /api/customer-apps/{id}/notification-test`
 #[instrument(skip_all, fields(app = %id, user = %user.id))]
 pub async fn send_test_notification(
-    _: RefuseSandboxAgent,
+    (_, State(inbox)): (RefuseSandboxAgent, State<Arc<dyn InboxWriter>>),
     Extension(catalogue): Extension<Arc<dyn LiveKinds>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path(id): Path<Uuid>,
@@ -272,7 +269,15 @@ pub async fn send_test_notification(
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(e) => return internal(e.into()),
     };
-    match send_test(&db, catalogue.as_ref(), user.id, &app, &kind, Utc::now()).await {
+    let sent = send_test(
+        (&db, inbox.as_ref()),
+        catalogue.as_ref(),
+        user.id,
+        &app,
+        &kind,
+        Utc::now(),
+    );
+    match sent.await {
         Ok(TestOutcome::Sent { id }) => Json(json!({ "id": id, "kind": kind })).into_response(),
         Ok(TestOutcome::UnknownKind) => refuse(StatusCode::BAD_REQUEST, "unknown_kind"),
         Ok(TestOutcome::NotInAudience) => refuse(StatusCode::CONFLICT, "not_in_audience"),

@@ -12,14 +12,14 @@
 
 /// Where a URL points — never the path or query.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct FetchTarget {
+pub struct FetchTarget {
     pub scheme: String,
     pub host: String,
     // Read only by the runtime's fetch span; the fingerprint folds the port.
     pub port: Option<u16>,
 }
 
-pub(super) fn fetch_target(url: &str) -> FetchTarget {
+pub fn fetch_target(url: &str) -> FetchTarget {
     let (scheme, rest) = match url.split_once("://") {
         Some((s, r)) => (s.to_ascii_lowercase(), r),
         None => (String::new(), url),

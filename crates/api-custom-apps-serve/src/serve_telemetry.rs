@@ -3,7 +3,7 @@
 //! One place that knows how a served request and a browser beacon each become
 //! a [`CustomAppEventRecord`], so the hot paths that call in stay one-liners
 //! and the classification below is testable without a server. A function
-//! invocation's row is the function host's (`usage::telemetry`); this half
+//! invocation's row is the function host's (`functions::custom_apps_telemetry`); this half
 //! moved here from it in custom-apps split C7-prep, and the two share the
 //! outcome taxonomy and its slow threshold
 //! ([`custom_app_outcome::SLOW_THRESHOLD_MS`]).

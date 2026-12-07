@@ -260,7 +260,7 @@ pub enum RuntimeError {
     ///
     /// The platform declining to start the work, not the function failing. The
     /// caller maps it to the `shed` invocation status, which
-    /// [`super::super::failure_signal::Failure::of`] treats like a cancellation: no
+    /// [`oxy_custom_apps_runtime::failure_signal::Failure::of`] treats like a cancellation: no
     /// page, no `error.type`, and no dent in the app's availability. The count
     /// lives in `oxy_custom_app_admission_shed_total`.
     ///

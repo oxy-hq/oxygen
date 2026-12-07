@@ -121,7 +121,7 @@ fn declared_capabilities(
         // An install's are marked by `withheld_from_an_install`.
         catalog_install: false,
         read_only: entry.read_only(),
-        storage_retention: crate::custom_apps_manifest::retention_policy_from_build_manifest(
+        storage_retention: oxy_custom_apps::manifest::retention_policy_from_build_manifest(
             build.manifest_json.as_ref(),
             app.id,
         ),

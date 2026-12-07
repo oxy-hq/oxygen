@@ -5,12 +5,12 @@ use std::time::Instant;
 
 use super::super::call_note::CallNote;
 use super::super::host::FunctionCapabilities;
-use super::super::host_error::{HostError, PolicyErrors};
 use super::call_label::CallLabel;
 use super::host_call::{Facets, HostCall, HostCallKind, host_call_span, outcome_facets};
 use super::test_calls::{SENTINEL, loaded};
-use crate::custom_apps_call_trace::{CallRecord, CallStatus, CallTrace};
+use oxy_custom_apps::call_trace::{CallRecord, CallStatus, CallTrace};
 use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
+use oxy_custom_apps_runtime::host_error::{HostError, PolicyErrors};
 
 /// Label `call`, end it with `result`, and record it, as the broker does.
 fn traced(

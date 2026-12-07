@@ -163,7 +163,7 @@ pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
 /// what a query-mode call resolves before its lookup.
 pub async fn of_route_caller(
     db: &DatabaseConnection,
-    outcome: &crate::custom_apps_auth::AuthOutcome,
+    outcome: &oxy_custom_apps::authenticate::AuthOutcome,
     policy: &EnvPolicy,
     sent: Sent<'_>,
 ) -> (ViewerFacts, [u8; 32]) {

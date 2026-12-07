@@ -2,7 +2,6 @@
 //! the classifiers pin, and the constructor's kind is the kind that text
 //! parses to — the typed route and the prefix fallback agree.
 
-use super::super::runtime::RuntimeError;
 use super::*;
 
 /// The kind the string's head names, as an untyped string would get it.
@@ -95,24 +94,6 @@ fn memory_limit_renders_its_whole_text() {
     let error = HostError::memory_limit();
     assert_eq!(error, "function exceeded its memory limit");
     assert_eq!(parsed(&error), HostErrorKind::MemoryLimit);
-}
-
-/// The runtime's own `Display` is the same sentence (`RuntimeError`'s
-/// `#[error(..)]` strings), so the two owners cannot drift apart.
-#[test]
-fn the_invocation_kinds_render_what_the_runtime_error_renders() {
-    assert_eq!(
-        HostError::threw("TypeError: x is undefined").to_string(),
-        RuntimeError::Js("TypeError: x is undefined".into()).to_string()
-    );
-    assert_eq!(
-        HostError::internal("isolate thread vanished").to_string(),
-        RuntimeError::Internal("isolate thread vanished".into()).to_string()
-    );
-    assert_eq!(
-        HostError::memory_limit().to_string(),
-        RuntimeError::OutOfMemory.to_string()
-    );
 }
 
 #[test]

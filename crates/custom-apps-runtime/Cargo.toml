@@ -26,6 +26,9 @@ sea-orm = { workspace = true }
 sentry = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# A failed invocation's fingerprint (`failure_signal`).
+hex = { workspace = true }
+sha2 = { workspace = true }
 # The environment policy's SQL fences walk the parsed statement
 # (`env_policy::{destination_sql, oltp_sql, oltp_branch_sql, oltp_sandbox_sql}`).
 sqlparser = { workspace = true, features = ["visitor"] }

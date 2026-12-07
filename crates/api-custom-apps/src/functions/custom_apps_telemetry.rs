@@ -32,8 +32,9 @@ fn now_ms() -> i64 {
 
 // The per-invocation meters are `oxy_custom_apps::call_trace`'s since domain
 // CA4: plain atomics the call-trace store reads too, so they stay in the
-// domain while this emit side, over the observability sink, sits here.
-pub use oxy_custom_apps::call_trace::InvocationMeters;
+// domain, and the host imports them from there. This emit side, over the
+// observability sink, is the functions group's, its one caller, since
+// custom-apps split C8-prep (it was `usage::telemetry`).
 
 /// One Oxy Function invocation, in any mode.
 pub struct FunctionEvent<'a> {

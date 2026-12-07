@@ -93,8 +93,8 @@ pub(super) async fn post(
 
 #[cfg(test)]
 mod tests {
-    use super::super::failure_signal::{Failure, HostCallFailure};
     use super::*;
+    use oxy_custom_apps_runtime::failure_signal::{Failure, HostCallFailure};
 
     fn incident<'a>(failure: &'a Failure, org_slug: Option<&'a str>) -> Incident<'a> {
         Incident {

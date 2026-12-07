@@ -28,12 +28,20 @@
 //! - [`read_plane`]: the read plane's mode, wire contract and the
 //!   `ReadPlaneCache` port the serve surface's listener drives this process's
 //!   result cache through (custom-apps split C7-prep).
+//! - [`host_error`], [`failure_signal`], [`url_shape`]: a failed `ctx.*` call
+//!   or invocation as a kind beside its text, and the failure without its
+//!   payload (kind and fingerprint) that pages, down from the function host
+//!   with custom-apps split C8-prep, so the demo seed's invocation history
+//!   fingerprints by the runner's own rule without naming the host.
 
 pub mod env_policy;
+pub mod failure_signal;
 pub mod function_manifest;
 pub mod function_runs;
 pub mod function_trigger;
+pub mod host_error;
 pub mod log_line;
 pub mod oltp_state;
 pub mod read_plane;
 pub mod tail;
+pub mod url_shape;

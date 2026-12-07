@@ -24,7 +24,7 @@ impl ProjectFunctionHost {
     ) -> (Uuid, Vec<Value>) {
         let row = self.row_of(checked);
         let mac = provenance::sign_hex(
-            &crate::master_key(),
+            &crate::functions::master_key(),
             self.org_id,
             &row.signed(checked, writer_role),
         );
@@ -72,7 +72,7 @@ impl ProjectFunctionHost {
                         .map(|t| t.to_string())
                         .unwrap_or_default(),
                     provenance::sign_invoker_hex(
-                        &crate::master_key(),
+                        &crate::functions::master_key(),
                         self.org_id,
                         &signed,
                         invoker,

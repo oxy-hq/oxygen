@@ -1,8 +1,10 @@
 //! Which OLTP store an environment's data is in — decided exactly as a
-//! function run's `ctx.oltp` home is (`environment_gate::with_planes` then
-//! `with_oltp_home`), and connected through the same resolver the host uses
-//! (`oltp_connection::writer_connection`). So the browser reads what the app's
-//! own code in that environment would read, and nothing else:
+//! function run's `ctx.oltp` home is, and connected through the same resolver
+//! the host uses, both through [`AppDataStores`], the port the function host's
+//! side implements in `oxy-server` (`OltpAppDataStores`, over
+//! `oltp_connection::{admitted_home, writer_connection}`; custom-apps split
+//! C8-prep). So the browser reads what the app's own code in that environment
+//! would read, and nothing else:
 //!
 //! - **production** — the app's writer schema on the org's database;
 //! - **staging** — the app's writer schema on the org's staging branch;
@@ -23,12 +25,47 @@ use sea_orm::DatabaseConnection;
 use serde::Serialize;
 
 use super::super::environment_scope::ScopeError;
-use crate::custom_apps_env_resolve::ResolvedEnvironment;
-use crate::custom_apps_functions::environment_gate::{
-    Admission, GateError, with_oltp_home, with_planes,
-};
-use crate::custom_apps_functions::oltp_connection::writer_connection;
-use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, EnvPolicy, OltpHome};
+use oxy_custom_apps_runtime::env_policy::OltpHome;
+use uuid::Uuid;
+
+/// Where the console's app-data browser finds an environment's OLTP store:
+/// the function host's own two answers, so the browser cannot drift from what
+/// a function run reads. A driven port this console owns; its one
+/// implementation is `oxy-server`'s `OltpAppDataStores`, over the function
+/// host's `oltp_connection` (custom-apps split C8-prep). Required on
+/// `CustomAppsState`.
+#[async_trait::async_trait]
+pub trait AppDataStores: Send + Sync {
+    /// The `ctx.oltp` home a function run in `environment` of `app` is
+    /// admitted to (the function gate's planes, then its OLTP home), or the
+    /// refusal's message when the environment's planes cannot be read.
+    async fn oltp_home(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        environment: &AppEnvironment,
+    ) -> Result<Result<OltpHome, String>, HomeReadError>;
+
+    /// The connection `ctx.oltp` opens as the app writer `writer` in
+    /// `org_id`, on `home`.
+    async fn writer_connection(
+        &self,
+        db: &DatabaseConnection,
+        org_id: Uuid,
+        writer: &str,
+        home: &OltpHome,
+    ) -> Result<WriterConnection, String>;
+}
+
+/// Why [`AppDataStores::oltp_home`] has no answer: a read that failed, by the
+/// step it failed in.
+#[derive(Debug)]
+pub enum HomeReadError {
+    /// Reading the environment's planes.
+    Planes(sea_orm::DbErr),
+    /// Deciding where its `ctx.oltp` lands.
+    Home(sea_orm::DbErr),
+}
 
 /// Where an environment's data is.
 #[derive(Debug)]
@@ -53,10 +90,10 @@ fn absent(code: &'static str, reason: impl Into<String>) -> Store {
     })
 }
 
-/// The store `environment` of `app` reads and writes. A sandbox's own branch
-/// is read through `homes`, as the function gate reads it.
+/// The store `environment` of `app` reads and writes, through `stores`, as the
+/// function gate decides and connects it.
 pub async fn store_for(
-    (db, homes): (&DatabaseConnection, &dyn EnvBranchHomes),
+    (db, stores): (&DatabaseConnection, &dyn AppDataStores),
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<Store, ScopeError> {
@@ -69,7 +106,7 @@ pub async fn store_for(
     if *environment == AppEnvironment::Production {
         return production(db, app, &writer).await;
     }
-    let home = match home_of((db, homes), app, environment).await? {
+    let home = match home_of((db, stores), app, environment).await? {
         Ok(home) => home,
         Err(refused) => return Ok(refused),
     };
@@ -77,7 +114,10 @@ pub async fn store_for(
         return Ok(why);
     }
     Ok(
-        match writer_connection(db, app.org_id, &writer, &home).await {
+        match stores
+            .writer_connection(db, app.org_id, &writer, &home)
+            .await
+        {
             Ok(connection) => Store::Ready(connection),
             Err(reason) => absent("store_unavailable", reason),
         },
@@ -118,28 +158,18 @@ async fn production(
 /// The home a function run in `environment` would be admitted to, or the
 /// absence that says why it has none.
 async fn home_of(
-    (db, homes): (&DatabaseConnection, &dyn EnvBranchHomes),
+    (db, stores): (&DatabaseConnection, &dyn AppDataStores),
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<Result<OltpHome, Store>, ScopeError> {
-    let admission = Admission {
-        environment: ResolvedEnvironment {
-            environment: environment.clone(),
-            build_id: None,
-        },
-        policy: EnvPolicy::for_environment(environment.clone()),
-    };
-    let admission = match with_planes(db, admission, app).await {
-        Ok(admission) => admission,
-        Err(GateError::Refused(refused)) => {
-            return Ok(Err(absent("planes_unreadable", refused.message())));
+    match stores.oltp_home(db, app, environment).await {
+        Ok(Ok(home)) => Ok(Ok(home)),
+        Ok(Err(refused)) => Ok(Err(absent("planes_unreadable", refused))),
+        Err(HomeReadError::Planes(e)) => Err(ScopeError::internal("app data: read planes", e)),
+        Err(HomeReadError::Home(e)) => {
+            Err(ScopeError::internal("app data: decide the OLTP home", e))
         }
-        Err(GateError::Db(e)) => return Err(ScopeError::internal("app data: read planes", e)),
-    };
-    let admission = with_oltp_home((db, homes), admission, app)
-        .await
-        .map_err(|e| ScopeError::internal("app data: decide the OLTP home", e))?;
-    Ok(Ok(admission.policy.oltp_home().clone()))
+    }
 }
 
 /// The absence a non-production `home` stands for, if it is one.

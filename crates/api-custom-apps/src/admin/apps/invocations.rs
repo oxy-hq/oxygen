@@ -143,7 +143,7 @@ pub struct InvocationSummary {
 }
 
 /// Whether the platform counted an invocation as a failure: the rule
-/// `custom_apps_functions::failure_signal::Failure::of` applies at
+/// `oxy_custom_apps_runtime::failure_signal::Failure::of` applies at
 /// finalization, read back from the row it finalized. Every invocation that
 /// rule counts gets a `failure_fingerprint` — including a `success` that
 /// answered 5xx or caught a failed host call — so the fingerprint is the

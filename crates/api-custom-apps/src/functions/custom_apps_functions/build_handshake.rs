@@ -21,7 +21,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use uuid::Uuid;
 
-use crate::custom_apps_updates::{CLIENT_BUILD_HEADER, LIVE_BUILD_HEADER};
+use oxy_custom_apps::updates::{CLIENT_BUILD_HEADER, LIVE_BUILD_HEADER};
 
 /// `response`, naming the build that answered it. Applied to every response
 /// once the build is resolved, from this one place, so no branch can forget.

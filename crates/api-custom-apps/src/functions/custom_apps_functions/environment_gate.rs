@@ -42,9 +42,9 @@ use entity::app_environments;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DbErr, EntityTrait};
 
-use crate::custom_apps_env_resolve::{ResolvedEnvironment, may_open_non_production};
-use crate::custom_apps_staging_pin::PinNotReady;
+use oxy_custom_apps::env_resolve::{ResolvedEnvironment, may_open_non_production};
 use oxy_custom_apps::planes::planes_from_row;
+use oxy_custom_apps::staging_pin::PinNotReady;
 use oxy_custom_apps_runtime::env_policy::{
     EnvBranchHomes, EnvPolicy, OltpHome, SandboxUnready, own_branch_mode,
 };
@@ -148,7 +148,7 @@ impl EnvironmentRefused {
     /// obstacle.
     pub(crate) fn into_response(self) -> Response {
         if self.reason == RefusedReason::NotOwnSandbox {
-            return crate::custom_apps_agent_body::Refusal::not_found().into_response();
+            return oxy_surface_core::agent_body::Refusal::not_found().into_response();
         }
         if self.reason == RefusedReason::SemanticPinNotReady {
             return self.not_ready_response();

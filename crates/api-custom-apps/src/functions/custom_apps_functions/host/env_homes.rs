@@ -74,7 +74,7 @@ impl ProjectFunctionHost {
     /// cap, never the org's, so a staging loop cannot pause production's
     /// writes. The silo is listed once per invocation (`SiloMeter`).
     pub(super) async fn storage_limit(&self, silo: &Silo, incoming: u64) -> Result<(), String> {
-        use crate::custom_apps_storage::quota;
+        use oxy_custom_apps::storage::quota;
         let checked = if silo.is_production() {
             quota::check_write_allowed(&self.db, self.org_id, incoming).await
         } else {

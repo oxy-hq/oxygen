@@ -171,7 +171,7 @@ allowed = [
   # kept when the code moved down to oxy-compile. Remove: callers import from oxy-
   # compile.
   "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_compile::servability::PinRefusal",
-  # oxy-api-custom-apps -> oxy-custom-apps (64): the surface over a lower crate: old
+  # oxy-api-custom-apps -> oxy-custom-apps (63): the surface over a lower crate: old
   # paths kept when the code moved down to oxy-custom-apps. Remove: callers import
   # from oxy-custom-apps.
   "oxy-api-custom-apps <- oxy_custom_apps::asset_manifest as custom_apps_asset_manifest",
@@ -231,7 +231,6 @@ allowed = [
   "oxy-api-custom-apps-publish::custom_apps_publish <- oxy_custom_apps::catalog::CATALOG_INSTALL_CODE",
   "oxy-api-custom-apps::admin::custom_apps_gates <- oxy_custom_apps::gate::CustomAppContext",
   "oxy-api-custom-apps::admin::custom_apps_gates <- oxy_custom_apps::gate::frontline_worker_with_app_grant",
-  "oxy-api-custom-apps::usage::telemetry <- oxy_custom_apps::call_trace::InvocationMeters",
   # oxy-api-custom-apps -> oxy-notifications (1): the surface over a lower crate: old
   # paths kept when the code moved down to oxy-notifications. Remove: callers import
   # from oxy-notifications.

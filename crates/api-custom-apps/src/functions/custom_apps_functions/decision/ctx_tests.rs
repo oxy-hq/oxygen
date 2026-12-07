@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use super::tests::{batch, column, open_with};
 use super::{IsolateOpts, ReadCtx};
 use crate::custom_apps_functions::host::FunctionCapabilities;
-use crate::custom_apps_functions::host_error::HostError;
 use crate::custom_apps_functions::runtime::FunctionHost;
+use oxy_custom_apps_runtime::host_error::HostError;
 
 /// Answers every read with what it was asked; records every call it gets.
 #[derive(Default)]

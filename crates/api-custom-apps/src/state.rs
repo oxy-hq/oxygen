@@ -12,11 +12,13 @@ use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_probe::UsageCounter;
 use oxy_custom_apps_data::ports::OltpChangeStatus;
-use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
+use oxy_notifications::ports::InboxWriter;
 use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
+
+use crate::admin::apps::data::AppDataStores;
 
 /// What the custom-app routes take from router state.
 #[derive(Clone)]
@@ -61,11 +63,16 @@ pub struct CustomAppsState {
     /// required, and set by `oxy-server` to the one adapter, the `oltp`
     /// group's `oltp_changes::PlatformOltpChangeStatus`.
     pub oltp_status: Arc<dyn OltpChangeStatus>,
-    /// Where the console's app-data browser reads a sandbox's own OLTP branch
-    /// from, as the function gate does (custom-apps split C6-prep): required,
-    /// and set by `oxy-server` to the one adapter,
-    /// `custom_apps_env_branch_homes()`.
-    pub env_homes: Arc<dyn EnvBranchHomes>,
+    /// Where the console's app-data browser finds an environment's OLTP store,
+    /// decided and connected as the function gate does (custom-apps split
+    /// C8-prep, in place of the env-branch homes it read since C6-prep):
+    /// required, and set by `oxy-server` to the one adapter,
+    /// `OltpAppDataStores`, over the function host's `oltp_connection`.
+    pub app_data: Arc<dyn AppDataStores>,
+    /// Where the console's test notification writes its inbox row: the
+    /// `ctx.notify` writer (custom-apps split C8-prep), required, and set by
+    /// `oxy-server` to the one adapter, the functions group's `OltpInbox`.
+    pub inbox: Arc<dyn InboxWriter>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -128,8 +135,14 @@ impl FromRef<CustomAppsState> for Arc<dyn OltpChangeStatus> {
     }
 }
 
-impl FromRef<CustomAppsState> for Arc<dyn EnvBranchHomes> {
+impl FromRef<CustomAppsState> for Arc<dyn AppDataStores> {
     fn from_ref(state: &CustomAppsState) -> Self {
-        state.env_homes.clone()
+        state.app_data.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn InboxWriter> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.inbox.clone()
     }
 }

@@ -113,7 +113,7 @@ pub(super) fn db_query_summary(sql: &str) -> QuerySummary {
 /// `url_shape`, because the failure fingerprint reads a URL's host by the
 /// same rule. Handed on from here so a span's attributes still come
 /// from one place.
-pub(super) use super::url_shape::fetch_target;
+pub(super) use oxy_custom_apps_runtime::url_shape::fetch_target;
 
 /// `classify_host_error_for` on a production host, where no label is the
 /// environment policy's.

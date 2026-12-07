@@ -9,7 +9,7 @@
 //! holds that for every capability gate and for the environment's labels.
 
 use super::host_call_attrs::classify_host_error_for;
-use super::host_error::{HostError, HostErrorKind};
+use oxy_custom_apps_runtime::host_error::{HostError, HostErrorKind};
 
 /// The kind-first classification of a failed host call.
 ///
@@ -32,9 +32,9 @@ pub(super) fn classify_host_error_typed(
 #[cfg(test)]
 mod tests {
     use super::super::host::{FunctionCapabilities, WriterCapability};
-    use super::super::host_error::PolicyErrors;
     use super::*;
     use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
+    use oxy_custom_apps_runtime::host_error::PolicyErrors;
 
     /// The typed route and the text route give one answer for each message.
     fn agree(error: &HostError, expected: &str) {

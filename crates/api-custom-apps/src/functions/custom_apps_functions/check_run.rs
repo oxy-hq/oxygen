@@ -29,7 +29,7 @@ use super::queued_admission::{
     self, Declared, EnvironmentState, QueuedRefusal, QueuedRefused, QueuedTrigger,
 };
 use super::{FunctionJobTrigger, function_task_policy};
-use crate::custom_apps_env_resolve::{ResolvedEnvironment, resolve_function_environment};
+use oxy_custom_apps::env_resolve::{ResolvedEnvironment, resolve_function_environment};
 
 /// Why a run was not queued, and what queued it: the port's vocabulary,
 /// `oxy-custom-apps`' since custom-apps split B4.

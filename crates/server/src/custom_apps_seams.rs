@@ -303,7 +303,8 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         domain_routes: custom_apps_domain_routes(),
         usage_counter: custom_apps_usage_counter(),
         oltp_status: Arc::new(oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus),
-        env_homes: custom_apps_env_branch_homes(),
+        app_data: crate::custom_apps_console_ports::app_data_stores(),
+        inbox: crate::custom_apps_console_ports::notification_inbox(),
     }
 }
 

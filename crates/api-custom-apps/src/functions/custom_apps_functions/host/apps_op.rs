@@ -47,10 +47,10 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::super::call_run::{self, CallRun, ChainStart};
-use super::super::host_error::HostError;
 use super::super::runtime::{CtxCaller, EventCause};
 use super::*;
 use entity::apps;
+use oxy_custom_apps_runtime::host_error::HostError;
 
 /// The whole of what a function without `calls` is told.
 pub(in crate::functions::custom_apps_functions) const CAPABILITY_MISSING: &str = "AppsCapabilityMissing: this function has not declared the apps it calls (add \"calls\": { \"<app>\": [\"<function>\"] } to oxy-app.json)";

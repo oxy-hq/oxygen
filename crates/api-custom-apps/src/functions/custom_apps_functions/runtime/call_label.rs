@@ -18,7 +18,7 @@
 use super::super::call_note::CallNote;
 use super::super::host_call_attrs::{db_query_summary, fetch_target};
 use super::host_call::{Facets, HostCall};
-use crate::custom_apps_call_trace::{CallFacts, CallStatus};
+use oxy_custom_apps::call_trace::{CallFacts, CallStatus};
 
 /// A call's identifiers, before it runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

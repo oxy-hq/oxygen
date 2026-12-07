@@ -92,8 +92,8 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
-    use crate::custom_apps_env_resolve::ResolvedEnvironment;
     use crate::custom_apps_functions::environment_gate::Entrance;
+    use oxy_custom_apps::env_resolve::ResolvedEnvironment;
 
     fn app_row() -> apps::Model {
         let now = chrono::Utc::now().fixed_offset();

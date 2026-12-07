@@ -28,7 +28,7 @@ pub(super) async fn staged_reason(
     captured_pin: Option<Uuid>,
     context_revision: Option<Uuid>,
 ) -> Option<String> {
-    let pin = captured_pin.or_else(crate::custom_apps_staging_pin::current_staging_pin);
+    let pin = captured_pin.or_else(oxy_shared::pin_scope::current_staging_pin);
     if let Some(pin) = pin {
         return Some(format!("it is pinned to staging revision {pin}"));
     }

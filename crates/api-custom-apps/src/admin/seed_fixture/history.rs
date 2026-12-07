@@ -22,7 +22,7 @@ use sea_orm::{ActiveValue::Set, ConnectionTrait, DbErr, EntityTrait};
 use uuid::Uuid;
 
 use super::calendar::{Calendar, LIVE, Stretch};
-use crate::custom_apps_functions::{seeded_error_kind, seeded_fingerprint};
+use oxy_custom_apps_runtime::failure_signal::{seeded_error_kind, seeded_fingerprint};
 
 /// What r4's `store` stores for an unknown id: the TypeError the real runtime
 /// records for `customer-apps/examples/pulse-demo/r4/functions/store.js`. The

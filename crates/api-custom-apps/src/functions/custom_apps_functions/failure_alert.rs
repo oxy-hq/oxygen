@@ -74,7 +74,7 @@
 //! nothing is recorded for it. A new failure below the threshold adds a count
 //! that stops at the threshold. None of it grows with how long a failure lasts.
 //!
-//! [fingerprint]: super::failure_signal::fingerprint
+//! [fingerprint]: oxy_custom_apps_runtime::failure_signal::fingerprint
 
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DbErr, Statement, Value};
