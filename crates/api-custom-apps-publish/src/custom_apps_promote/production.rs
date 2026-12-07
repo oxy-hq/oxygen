@@ -65,17 +65,12 @@ use super::second_person;
 use super::target::BuildRef;
 use crate::custom_apps_agent_built::AgentBuilt;
 use crate::custom_apps_build_history as history;
-use oxy_custom_apps::app_migrations::oltp_install::InstallSummary;
-use oxy_custom_apps::app_migrations::types::MigrationError;
 use oxy_custom_apps::build_checks::queue as build_checks;
 use oxy_custom_apps::build_state::{BuildState, PromoteRefusal};
 use oxy_custom_apps::cache as custom_apps_cache;
 use oxy_custom_apps::declared_migrations::declared_in_build;
 use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
-use oxy_custom_apps::publisher::{GateScope, PromotedBuild, Publisher};
-
-/// The read plane's `source` for an invalidation a migration sends.
-pub(crate) const MIGRATION_SOURCE: &str = "migration";
+use oxy_custom_apps::publisher::{GateScope, PromotedBuild, PromotedFiles, Publisher};
 
 /// One move of production's pointer.
 #[derive(Debug, Clone)]
@@ -482,27 +477,9 @@ async fn agent_built_refusal<C: ConnectionTrait>(
 
 /// Step 2: the build's pending files, OLTP then Airhouse, applied to
 /// production before the pointer moves, and change capture installed on the
-/// tables it declares between the two.
+/// tables it declares between the two (`Publisher::apply_promoted_files`,
+/// which also announces them to the read plane).
 async fn apply_migrations(
-    (db, publisher): (&DatabaseConnection, &Publisher),
-    app: &apps::Model,
-    build: &app_builds::Model,
-) -> Result<MigrationsApplied, PromoteError> {
-    let result = apply_files((db, publisher), app, build).await;
-    // The data's shape changed: every cached function result of the project
-    // may now be wrong (read plane, rule 11). A failure may follow files that
-    // applied and are never rolled back, so it announces too.
-    let applied_nothing = matches!(&result, Ok(m) if m.oltp.is_empty() && m.airhouse.is_empty());
-    if !applied_nothing {
-        publisher
-            .announce_project_wide(app.project_id, MIGRATION_SOURCE)
-            .await;
-    }
-    result
-}
-
-/// [`apply_migrations`]' steps.
-async fn apply_files(
     (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
     build: &app_builds::Model,
@@ -515,60 +492,28 @@ async fn apply_files(
         workspace_id: app.project_id,
         build_pk: build.id,
     };
-    let oltp = publisher
-        .migrations
-        .apply_oltp(
-            db,
-            promoted,
-            &declared.oltp,
-            oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
-        )
-        .await?;
-    let captured = install_capture((db, publisher), app, build).await?;
-    publisher
-        .migrations
-        .nudge_after_install(
-            db,
-            app.org_id,
-            oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
-        )
-        .await;
-    let airhouse = publisher
-        .migrations
-        .apply_airhouse(db, promoted, &declared.airhouse)
-        .await?;
-    for summary in [oltp.summary(), captured.summary(), airhouse.summary()] {
-        if !summary.is_empty() {
-            tracing::info!(app_id = %app.id, build = %build.build_id, "promote: {summary}");
-        }
-    }
-    // A listed catalog app's installs, each in its own org (`install`).
-    publisher.oltp.migrate_installs(db, app.id, build.id).await;
-    Ok(MigrationsApplied {
-        oltp: oltp.applied,
-        airhouse: airhouse.applied,
-    })
-}
-
-/// Change capture on the tables the stored build declares under
-/// `oltpChanges`, read from its manifest strictly, as the publish that stored
-/// it read it (`oltp_changes::install`). A refusal is answered as a
-/// migration's: the author's `422`, a retryable `409`.
-async fn install_capture(
-    (db, publisher): (&DatabaseConnection, &Publisher),
-    app: &apps::Model,
-    build: &app_builds::Model,
-) -> Result<InstallSummary, PromoteError> {
-    let declared = build
+    // Read strictly from the stored manifest, as the publish that stored it
+    // read it (`oltp_changes::install`). A refusal is answered as a
+    // migration's: the author's `422`, a retryable `409`.
+    let oltp_changes = build
         .manifest_json
         .as_ref()
         .map(oltp_changes_from_manifest)
         .transpose()
-        .map_err(|e| MigrationError::BadManifest(e.to_string()))?
-        .flatten();
-    publisher
-        .oltp
-        .install_on_promote(db, app.org_id, &app.slug, declared.as_ref())
-        .await
-        .map_err(|e| PromoteError::Migration(e.into()))
+        .map(Option::flatten)
+        .map_err(|e| e.to_string());
+    let files = PromotedFiles {
+        oltp: &declared.oltp,
+        airhouse: &declared.airhouse,
+        captures_changes: oxy_custom_apps_data::oltp_changes::signs(build.manifest_json.as_ref()),
+        oltp_changes: oltp_changes
+            .as_ref()
+            .map(Option::as_ref)
+            .map_err(String::as_str),
+    };
+    let applied = publisher.apply_promoted_files(db, promoted, files).await?;
+    Ok(MigrationsApplied {
+        oltp: applied.oltp.applied,
+        airhouse: applied.airhouse.applied,
+    })
 }

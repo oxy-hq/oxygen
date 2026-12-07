@@ -44,9 +44,10 @@ use super::{
     move_pointers, queue_migrations_for, reconcile_moved_environment, record_build,
     record_functions, sandbox_agent_publish, store,
 };
-use crate::custom_apps_promote::production::MIGRATION_SOURCE;
 use oxy_custom_apps::publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
-use oxy_custom_apps::publisher::{BundleSeed, PromotedBuild, Publisher as PublishSteps};
+use oxy_custom_apps::publisher::{
+    BundleSeed, PromotedBuild, PromotedFiles, Publisher as PublishSteps,
+};
 use oxy_custom_apps::staging_build::StagingBuild;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 
@@ -349,24 +350,12 @@ async fn record(
 /// worse than a promote that did not happen). A draft shares production's
 /// `app_<writer>` schema and never applies its DDL. A partial apply is not
 /// rolled back: the files that succeeded are in the ledger, so the fixed
-/// re-publish resumes. Change capture on the declared tables is installed
-/// between the OLTP and the Airhouse files, under the same rule.
+/// re-publish resumes. The steps, and the read plane's announcement of them,
+/// are `Publisher::apply_promoted_files`'s, the production move's too.
 async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishError> {
     if !ctx.input.promote {
         return Ok(());
     }
-    let result = apply_files(ctx, build_pk).await;
-    // The data's shape may have changed, and a failure may follow files that
-    // applied and are never rolled back: every cached function result of the
-    // project may now be wrong (read plane, rule 11).
-    ctx.steps
-        .announce_project_wide(ctx.input.project_id, MIGRATION_SOURCE)
-        .await;
-    result
-}
-
-/// [`promote`]'s steps: the build's files, change capture, the catalog installs.
-async fn apply_files(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishError> {
     let (input, app_id) = (ctx.input, ctx.app_id);
     let promoted = PromotedBuild {
         app_id,
@@ -375,71 +364,21 @@ async fn apply_files(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), Publish
         workspace_id: input.project_id,
         build_pk,
     };
-    let applied_oltp = ctx
-        .steps
-        .migrations
-        .apply_oltp(
-            ctx.db,
-            promoted,
-            &ctx.inflated.declared_migrations,
-            oxy_custom_apps_data::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
-        )
-        .await
-        .map_err(|e| {
-            tracing::warn!("publish: schema migrations failed for app {app_id}: {e}");
-            PublishError::Migration(e)
-        })?;
-    if !applied_oltp.summary().is_empty() {
-        tracing::info!("publish: {} for app {app_id}", applied_oltp.summary());
-    }
-    // Change capture on the tables the build declares, now that its
-    // migrations made them, and off those it no longer declares; refused, still
-    // before the pointer moves, with a migration's statuses
-    // (`oltp_changes::install`). Nothing without the org's `oltp_changes`.
-    let captured = ctx
-        .steps
-        .oltp
-        .install_on_promote(
-            ctx.db,
-            ctx.org.id,
-            &input.app_slug,
-            ctx.inflated.declared_oltp_changes.as_ref(),
-        )
-        .await
-        .map_err(|e| {
-            tracing::warn!("publish: change capture failed for app {app_id}: {e}");
-            PublishError::Migration(e.into())
-        })?;
-    if !captured.is_empty() {
-        tracing::info!("publish: {} for app {app_id}", captured.summary());
-    }
+    let manifest = ctx.inflated.manifest_json.as_ref();
+    let files = PromotedFiles {
+        oltp: &ctx.inflated.declared_migrations,
+        airhouse: &ctx.inflated.declared_airhouse,
+        captures_changes: oxy_custom_apps_data::oltp_changes::signs(manifest),
+        oltp_changes: Ok(ctx.inflated.declared_oltp_changes.as_ref()),
+    };
     ctx.steps
-        .migrations
-        .nudge_after_install(
-            ctx.db,
-            ctx.org.id,
-            oxy_custom_apps_data::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
-        )
-        .await;
-    // The app's Airhouse tables, after its OLTP schema and under the same rule.
-    let applied = ctx
-        .steps
-        .migrations
-        .apply_airhouse(ctx.db, promoted, &ctx.inflated.declared_airhouse)
+        .apply_promoted_files(ctx.db, promoted, files)
         .await
+        .map(drop)
         .map_err(|e| {
-            tracing::warn!("publish: Airhouse migrations failed for app {app_id}: {e}");
+            tracing::warn!("publish: promote migrations failed for app {app_id}: {e}");
             PublishError::Migration(e)
-        })?;
-    if !applied.summary().is_empty() {
-        tracing::info!("publish: Airhouse {} for app {app_id}", applied.summary());
-    }
-    // A listed catalog app's installs, each in its own org (`install`).
-    ctx.steps
-        .oltp
-        .migrate_installs(ctx.db, app_id, build_pk)
-        .await;
-    Ok(())
+        })
 }
 
 /// Move the pointers, then reconcile the schedules that follow them. Only the

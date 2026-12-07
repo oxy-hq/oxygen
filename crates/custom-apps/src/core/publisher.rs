@@ -329,4 +329,105 @@ impl Publisher {
             .invalidate(Invalidation::project_wide(project_id, source))
             .await;
     }
+
+    /// A promote's pending files, applied to production's stores in the one
+    /// order every promote uses: the OLTP files, change capture on the tables
+    /// the build declares, the change stream's nudge, the Airhouse files, then
+    /// a listed catalog app's installs. A promoting publish and a production
+    /// move both call it, before the pointer moves, and each maps the
+    /// [`MigrationError`] to its own error type.
+    ///
+    /// **Announce rule** (read plane, rule 11): the project is announced
+    /// (`migration`) once the apply is over, unless it succeeded having
+    /// applied no file. A failure announces too, because it may follow files
+    /// that applied and are never rolled back. The pointer move that follows
+    /// announces on its own, always.
+    pub async fn apply_promoted_files(
+        &self,
+        db: &DatabaseConnection,
+        promoted: PromotedBuild<'_>,
+        files: PromotedFiles<'_>,
+    ) -> Result<PromotedApplied, MigrationError> {
+        let result = self.apply_promoted_steps(db, promoted, files).await;
+        if announces_migration(&result) {
+            self.announce_project_wide(promoted.workspace_id, MIGRATION_SOURCE)
+                .await;
+        }
+        result
+    }
+
+    async fn apply_promoted_steps(
+        &self,
+        db: &DatabaseConnection,
+        promoted: PromotedBuild<'_>,
+        files: PromotedFiles<'_>,
+    ) -> Result<PromotedApplied, MigrationError> {
+        let captures_changes = files.captures_changes;
+        let oltp = self
+            .migrations
+            .apply_oltp(db, promoted, files.oltp, captures_changes)
+            .await?;
+        // Read after the OLTP files, so a build whose declaration cannot be
+        // read still has them applied and refused with a migration's status.
+        let declared = files
+            .oltp_changes
+            .map_err(|why| MigrationError::BadManifest(why.to_string()))?;
+        let captured = self
+            .oltp
+            .install_on_promote(db, promoted.org_id, promoted.app_slug, declared)
+            .await?;
+        self.migrations
+            .nudge_after_install(db, promoted.org_id, captures_changes)
+            .await;
+        let airhouse = self
+            .migrations
+            .apply_airhouse(db, promoted, files.airhouse)
+            .await?;
+        for summary in [oltp.summary(), captured.summary(), airhouse.summary()] {
+            if !summary.is_empty() {
+                tracing::info!(app_id = %promoted.app_id, build_pk = %promoted.build_pk,
+                    "promote: {summary}");
+            }
+        }
+        self.oltp
+            .migrate_installs(db, promoted.app_id, promoted.build_pk)
+            .await;
+        Ok(PromotedApplied { oltp, airhouse })
+    }
 }
+
+/// The `source` of the announcement a promote's apply makes.
+pub const MIGRATION_SOURCE: &str = "migration";
+
+/// The files [`Publisher::apply_promoted_files`] applies: where they come
+/// from (the bundle a publish holds, or the stored build a move reads) is the
+/// caller's.
+#[derive(Clone, Copy, Debug)]
+pub struct PromotedFiles<'a> {
+    pub oltp: &'a [DeclaredMigration],
+    pub airhouse: &'a [DeclaredMigration],
+    /// Whether each OLTP file's transaction is signed for the change stream
+    /// (`oltp_changes::signs` of the build's manifest).
+    pub captures_changes: bool,
+    /// The tables the build declares change capture on, read strictly; an
+    /// `Err` is the reason, refused as a bad manifest once the OLTP files are
+    /// applied.
+    pub oltp_changes: Result<Option<&'a OltpChangesConfig>, &'a str>,
+}
+
+/// The files a promote applied, per store.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PromotedApplied {
+    pub oltp: Applied,
+    pub airhouse: Applied,
+}
+
+/// Whether an apply's result is announced: not when it succeeded and applied
+/// no file (see [`Publisher::apply_promoted_files`]).
+fn announces_migration(result: &Result<PromotedApplied, MigrationError>) -> bool {
+    !matches!(result, Ok(a) if a.oltp.applied.is_empty() && a.airhouse.applied.is_empty())
+}
+
+#[cfg(test)]
+#[path = "publisher_tests.rs"]
+mod tests;
