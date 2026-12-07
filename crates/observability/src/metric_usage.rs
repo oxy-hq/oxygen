@@ -31,7 +31,7 @@ pub fn port() -> &'static dyn MetricUsage {
 
 impl MetricUsage for ObservabilityMetricUsage {
     fn is_recording(&self) -> bool {
-        // A run with `OXY_OBSERVABILITY_BACKEND` unset (or a removed label)
+        // A run with `OXY_OBSERVABILITY_BACKEND` unset (or an unrecognised label)
         // leaves the global as `None` — not `--enterprise`, which does not gate
         // observability.
         crate::global::get_global().is_some()

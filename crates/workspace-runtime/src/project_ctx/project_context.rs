@@ -85,7 +85,7 @@ impl MetricWorkspace for OxyProjectContext {
     fn metric_sink(&self) -> Option<SharedMetricSink> {
         // Only hand back a sink when an observability store is actually
         // registered (the host's `MetricUsage` port says, at call time). A run
-        // with `OXY_OBSERVABILITY_BACKEND` unset (or a removed label) has none
+        // with `OXY_OBSERVABILITY_BACKEND` unset (or an unrecognised label) has none
         // — not `--enterprise`, which does not gate observability — and the
         // adapter's first call would just log-and-skip anyway —
         // returning `None` here keeps the pipeline hot path free of the

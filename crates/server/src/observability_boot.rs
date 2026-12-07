@@ -95,7 +95,7 @@ fn take_receiver() -> Option<UnboundedReceiver<SpanRecord>> {
 /// Whether observability is enabled, from env. Strictly honors
 /// `OXY_OBSERVABILITY_BACKEND` — no default, no silent fallbacks. When the env
 /// var is unset, observability is disabled entirely. ClickHouse is the sole
-/// backend; removed labels get a migration error via
+/// backend; any other label is a config error from
 /// [`oxy_observability::backends::validate_backend_label`].
 fn backend_enabled() -> bool {
     let Ok(backend) = std::env::var("OXY_OBSERVABILITY_BACKEND") else {

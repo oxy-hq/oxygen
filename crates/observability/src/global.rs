@@ -22,7 +22,7 @@ pub fn set_global(store: Arc<dyn ObservabilityStore>) {
 ///
 /// **`--enterprise` does not enable observability, and three call sites used to
 /// say it did.** The gate is `OXY_OBSERVABILITY_BACKEND`: unset means capture is
-/// off in every mode, and a removed label (`duckdb`, `postgres`, `airhouse`)
+/// off in every mode, and an unrecognised label
 /// fails validation and leaves the global unset too. Both produce this error,
 /// and pointing at `--enterprise` sent operators to a flag that changes nothing
 /// here — including on `oxy start --enterprise`, where the flag is accepted
@@ -38,7 +38,7 @@ pub fn require_global() -> Result<&'static Arc<dyn ObservabilityStore>, OxyError
             "Observability storage not initialized. Set OXY_OBSERVABILITY_BACKEND=clickhouse \
              (with OXY_CLICKHOUSE_URL / _USER / _PASSWORD / _DATABASE — `oxy start` provisions \
              the container and sets these for you). If it is already set, check startup logs \
-             for a backend error: a removed label such as 'duckdb' fails validation and leaves \
+             for a backend error: an unrecognised label fails validation and leaves \
              observability disabled."
                 .into(),
         )
