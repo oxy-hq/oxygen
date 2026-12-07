@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-pub(crate) use oxy_notifications::task::*;
+use oxy_notifications::task::{DeliverPayload, NOTIFICATION_DELIVER_KIND};
 
 pub struct NotificationDeliverExecutor {
     pub db: DatabaseConnection,

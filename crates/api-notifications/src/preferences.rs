@@ -29,9 +29,9 @@ use uuid::Uuid;
 
 use super::delivery::Channel;
 use super::inbox_view::InboxApp;
-use super::input::{is_reserved_kind, valid_kind};
 use super::settings::model::Node;
 use super::settings::store;
+use oxy_notifications::input::{is_reserved_kind, valid_kind};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct KindPreference {

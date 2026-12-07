@@ -23,8 +23,8 @@ use uuid::Uuid;
 use super::catalog::model::{GENERAL, valid_path};
 use super::catalog::platform::oxygen;
 use super::catalog::source::{KindSet, SourceCatalogue};
-use super::input::valid_kind;
 use super::stream::{Stream, operations_kinds};
+use oxy_notifications::input::valid_kind;
 
 /// Longest `thread` filter: a thread key is 32 hex characters.
 const MAX_THREAD_FILTER: usize = 64;

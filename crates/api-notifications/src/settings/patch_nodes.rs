@@ -24,8 +24,8 @@ use crate::catalog::model::{Level, is_within, valid_path};
 use crate::catalog::platform::oxygen;
 use crate::catalog::source::{KindInfo, SourceCatalogue};
 use crate::delivery::Channel;
-use crate::input::{is_reserved_kind, valid_kind};
 use crate::platform::kinds::is_platform_kind;
+use oxy_notifications::input::{is_reserved_kind, valid_kind};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

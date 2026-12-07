@@ -95,7 +95,6 @@ pub mod app_hosts;
 pub mod badge;
 pub mod catalog;
 pub mod channels;
-pub mod compose;
 pub mod deliver;
 pub mod delivery;
 pub mod devices;
@@ -105,14 +104,11 @@ pub mod handlers;
 pub mod inbox;
 pub mod inbox_store;
 pub mod inbox_view;
-pub mod input;
-pub mod links;
 mod native_push;
 pub mod operators;
 pub mod platform;
 pub mod preferences;
 pub mod push_routing;
-pub mod recipients;
 pub mod scope_mutes;
 pub mod send;
 pub mod settings;
@@ -282,7 +278,7 @@ pub fn tasks() -> Vec<TaskSeam> {
         // kind fails the task as unknown and the retry policy lands it on one
         // that knows.
         TaskSeam {
-            kind: task::NOTIFICATION_DELIVER_KIND,
+            kind: oxy_notifications::task::NOTIFICATION_DELIVER_KIND,
             build: |deps| {
                 Arc::new(task::NotificationDeliverExecutor {
                     db: deps.db.clone(),

@@ -63,7 +63,7 @@ impl About {
 /// newer binary still reads as Oxygen's plain fallback instead of being looked
 /// up in an OLTP store that never held it.
 pub fn is_platform(n: &notifications::Model) -> bool {
-    n.app_id.is_none() && crate::input::is_reserved_kind(&n.kind)
+    n.app_id.is_none() && oxy_notifications::input::is_reserved_kind(&n.kind)
 }
 
 /// The words for each of `abouts`.

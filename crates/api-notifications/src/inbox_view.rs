@@ -24,8 +24,8 @@ use uuid::Uuid;
 use super::catalog::model::{ActionView, Level};
 use super::catalog::platform::oxygen;
 use super::catalog::source::{KindInfo, SourceCatalogue};
-use super::links::inbox_href;
 use super::platform::render::{self, About, Rendered};
+use oxy_notifications::links::inbox_href;
 
 /// The app a notification came from, as the inbox names it.
 #[derive(Debug, Clone, Serialize)]
