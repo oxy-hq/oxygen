@@ -10,8 +10,7 @@
 //!
 //! Up from `oxy_custom_apps::org_directory` (depth D5): it reads app-core's
 //! `audience` and `operating_graph`, and `oxy-custom-apps` no longer depends on
-//! `oxy-surface-core`. It is ungated by `custom-app-functions`, so the
-//! operating-graph tests reach it without the isolate.
+//! `oxy-surface-core`. The operating-graph tests reach it without the isolate.
 
 use oxy_notifications::audience::{Audience, app_audience};
 use sea_orm::DatabaseConnection;

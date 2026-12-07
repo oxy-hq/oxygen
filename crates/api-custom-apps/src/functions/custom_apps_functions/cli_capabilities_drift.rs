@@ -11,8 +11,7 @@
 //! own values by `host_contract_gen.rs`, which fails when the committed
 //! TypeScript is stale.
 //!
-//! Text scans, so it needs neither the `custom-app-functions` feature nor a
-//! database, and `include_str!` makes a rename of `host.rs` a compile error
+//! Text scans, so it needs no database, and `include_str!` makes a rename of `host.rs` a compile error
 //! rather than a test that quietly scans nothing.
 
 use std::collections::BTreeSet;

@@ -75,7 +75,6 @@ pub(super) fn refused_message(function_name: &str, power: &str) -> String {
 /// manifest key names: `ctx.airway.run`, which would start production ELT in
 /// the installing org that no admin there approved. An environment refusal,
 /// classified and never paged, before the host or the queue sees the call.
-#[cfg(feature = "custom-app-functions")]
 pub(in crate::functions::custom_apps_functions) fn refuse_op(
     catalog_install: bool,
     op: oxy_custom_apps_runtime::env_policy::HostOp,

@@ -8,9 +8,6 @@
 //! nothing to drift. The refusal sentences, absent globals and fetch rules stay
 //! with `sdk_testing_drift.rs`, which still scans for them.
 //!
-//! Compiled only with the `custom-app-functions` feature (on by default),
-//! because `host` and `tx`, which own two of the limits, are behind it.
-//!
 //! To refresh after changing a host fact: `just gen-host-contract`
 //! (`BLESS_HOST_CONTRACT=1` makes the freshness test write instead of compare).
 

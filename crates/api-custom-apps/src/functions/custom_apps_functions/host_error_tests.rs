@@ -2,7 +2,6 @@
 //! the classifiers pin, and the constructor's kind is the kind that text
 //! parses to — the typed route and the prefix fallback agree.
 
-#[cfg(feature = "custom-app-functions")]
 use super::super::runtime::RuntimeError;
 use super::*;
 
@@ -100,7 +99,6 @@ fn memory_limit_renders_its_whole_text() {
 
 /// The runtime's own `Display` is the same sentence (`RuntimeError`'s
 /// `#[error(..)]` strings), so the two owners cannot drift apart.
-#[cfg(feature = "custom-app-functions")]
 #[test]
 fn the_invocation_kinds_render_what_the_runtime_error_renders() {
     assert_eq!(

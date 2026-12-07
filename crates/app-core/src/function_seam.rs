@@ -1,13 +1,10 @@
 //! Dependency-inversion seam for custom-app functions — always compiled.
 //!
 //! These two traits are the ABSTRACT contract between the function runtime and
-//! the rest of the app. They live here, independent of the `custom-app-functions`
-//! feature, so non-gated call sites (the serve-router wiring, the
-//! `OxyProjectContext` adapter, the data-plane executor) can name them even when
-//! the V8 runtime (`runtime.rs`) is compiled out. Only the concrete V8
-//! implementation is feature-gated; the abstract seam is not — otherwise
-//! `--no-default-features` fails to compile (the trait names vanish under
-//! non-gated `use`s).
+//! the rest of the app. They live here so the call sites (the serve-router wiring, the
+//! `OxyProjectContext` adapter, the data-plane executor) can name them without
+//! depending on the V8 runtime (`runtime.rs`), which holds the concrete
+//! implementation.
 //!
 //! Lives in `oxy-surface-core` because both sides of it are outside the custom-apps
 //! crate: the data plane and `agentic_wiring` implement it, the function runtime

@@ -25,7 +25,7 @@ pub enum HeldActor {
     /// The verified user (`audit_events.actor_user_id`).
     User { id: Uuid, email: Option<String> },
     /// The platform acting for the app (`system:app:<slug>`). Only a
-    /// function run (behind `custom-app-functions`) has no human caller.
+    /// function run has no human caller.
     System,
 }
 

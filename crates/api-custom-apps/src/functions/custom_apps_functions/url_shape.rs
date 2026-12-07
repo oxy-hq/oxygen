@@ -7,11 +7,8 @@
 //! function stay two patterns (`failure_signal::url_host`). They must not
 //! disagree about what a host is, so there is one parser.
 //!
-//! Always compiled, unlike `host_call_attrs`: that module exists only for the
-//! V8 runtime's spans and is gated with it, but a failure is fingerprinted in
-//! every configuration — the feature-off build still writes an invocation row
-//! — and a normalizer that kept hosts under one set of build flags and not
-//! another would give one message two fingerprints.
+//! Kept apart from `host_call_attrs`, which exists for the V8 runtime's spans:
+//! the failure fingerprint reads hosts by the same rule.
 
 /// Where a URL points — never the path or query.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,7 +16,6 @@ pub(super) struct FetchTarget {
     pub scheme: String,
     pub host: String,
     // Read only by the runtime's fetch span; the fingerprint folds the port.
-    #[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
     pub port: Option<u16>,
 }
 

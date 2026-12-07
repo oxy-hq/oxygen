@@ -26,9 +26,7 @@
 use agentic_core::delegation::TaskOutcome;
 use oxy_custom_apps::calls::SendTarget;
 
-#[cfg(feature = "custom-app-functions")]
 use super::sender::NotRun;
-#[cfg(feature = "custom-app-functions")]
 use crate::custom_apps_functions::host::apps_op::Person;
 use oxy_custom_apps_data::events::provenance::Invoker;
 
@@ -74,7 +72,6 @@ pub(super) async fn deliver(job: &JobArgs, delivery_id: Uuid) -> TaskOutcome {
 /// system, which every ordinary event's listener runs as. Only a send is ever
 /// run as a person: the relay stores an invoker for no other event, and an
 /// invoker on one would be ignored here all the same.
-#[cfg(feature = "custom-app-functions")]
 async fn sender_of(
     job: &JobArgs,
     envelope: &OxyEvent,
@@ -84,16 +81,6 @@ async fn sender_of(
     super::sender::person_for(job, envelope, invoker).await
 }
 
-#[cfg(not(feature = "custom-app-functions"))]
-async fn sender_of(
-    job: &JobArgs,
-    envelope: &OxyEvent,
-    invoker: Option<Invoker>,
-) -> Result<Option<Person>, NotRun> {
-    let _ = (job, envelope, invoker);
-    Ok(None)
-}
-
 /// The outbox name of the event: its type without the publisher
 /// (`<publisher>/<name>`), which a directed event's target is read from.
 fn event_name(envelope: &OxyEvent) -> String {
@@ -101,17 +88,6 @@ fn event_name(envelope: &OxyEvent) -> String {
         .event_type
         .split_once('/')
         .map_or_else(String::new, |(_, name)| name.to_string())
-}
-
-/// Without the functions runtime there is no person to run as.
-#[cfg(not(feature = "custom-app-functions"))]
-type Person = ();
-
-/// [`super::sender::NotRun`], which needs the functions runtime.
-#[cfg(not(feature = "custom-app-functions"))]
-enum NotRun {
-    Refused(String),
-    Retry(String),
 }
 
 /// The delivery one task answers for, and how this module answers the task.
@@ -238,7 +214,6 @@ fn delivered(http_status: u16) -> String {
 /// Run the listener with `envelope` as its body, chaining what it publishes
 /// from the event, `ctx.delivery` set to `info`. A send runs as `person` when
 /// one was stood up for it (`sender::person_for`), else as the system.
-#[cfg(feature = "custom-app-functions")]
 async fn run_listener(
     job: &JobArgs,
     envelope: &oxy_custom_apps_data::events::OxyEvent,
@@ -285,17 +260,6 @@ async fn run_listener(
         person,
     };
     run_function(job, body, Some(event)).await
-}
-
-#[cfg(not(feature = "custom-app-functions"))]
-async fn run_listener(
-    job: &JobArgs,
-    envelope: &oxy_custom_apps_data::events::OxyEvent,
-    info: &deliveries::DeliveryInfo,
-    person: Option<Person>,
-) -> Result<FunctionRun, String> {
-    let _ = (envelope, info, person);
-    run_function(job, Vec::new(), None).await
 }
 
 /// How one run of a listener ended, as the attempt judges it. Not what it

@@ -10,8 +10,8 @@ fn root_commands() -> Vec<String> {
     oxy_cli_shim::subcommand_names(&cli_owners())
 }
 
-/// The release build (`--no-default-features --features
-/// custom-app-functions`, `.github/actions/build-oxy-cli`) has no dev
+/// The release build (`--no-default-features`,
+/// `.github/actions/build-oxy-cli`) has no dev
 /// tooling: no `dev`, no top-level `seed` or `test`. CI compiles this test
 /// (the release-shape clippy line in `ci.yaml`, `--profile test`).
 #[cfg(not(feature = "dev-tools"))]

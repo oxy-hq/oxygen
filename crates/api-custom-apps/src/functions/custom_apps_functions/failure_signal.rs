@@ -18,7 +18,6 @@
 use sha2::{Digest, Sha256};
 
 use super::host_error::{HostError, HostErrorKind};
-#[cfg(feature = "custom-app-functions")]
 use super::runtime::RuntimeError;
 
 /// How an invocation failed, with nothing of what it said.
@@ -78,7 +77,6 @@ pub(super) struct Failure {
 // `pub` trait, and a `pub(super)` return type there trips `private_interfaces`.
 // This module is private, so the type still reaches no further than
 // `custom_apps_functions`.
-#[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
 #[derive(Clone, PartialEq, Eq)]
 pub struct HostCallFailure {
     pub op: &'static str,
@@ -113,7 +111,6 @@ impl std::fmt::Debug for HostCallFailure {
 /// The rule for the note a host keeps across one invocation's calls. The host
 /// holds the state (`ProjectFunctionHost::host_call_failure`); the broker
 /// reports each call's outcome; these decide what the note becomes.
-#[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
 impl HostCallFailure {
     /// After a call of `op` against `target` failed as `kind`, saying
     /// `message`: the first failure stands. One page names one failure, and
@@ -315,7 +312,6 @@ impl Failure {
     /// platform log. Call inside the `custom_app_function` span: the line then
     /// carries that span's app, function, invocation and request ids, which is
     /// how on-call gets from HyperDX to the invocation row and its message.
-    #[cfg(feature = "custom-app-functions")]
     pub fn report(&self) {
         let span = tracing::Span::current();
         span.record("otel.status_code", "ERROR");
@@ -401,7 +397,6 @@ pub(super) fn label_of_kind(kind: HostErrorKind) -> &'static str {
 /// rather than from the start of its text. Only the variants recorded as an
 /// `error` status have one: a cancellation, a timeout and a shed are told by
 /// their status.
-#[cfg(feature = "custom-app-functions")]
 pub(super) fn error_kind_of(error: &RuntimeError) -> Option<HostErrorKind> {
     match error {
         RuntimeError::Js(_) => Some(HostErrorKind::Threw),
@@ -588,9 +583,8 @@ fn flush_run(run: &mut String, out: &mut String) {
 /// query are what change per call or say nothing, so they still fold. A host
 /// is shape, not payload, by the rule that already puts it on a platform span;
 /// the parser is the one that span uses (`url_shape::fetch_target`), so the
-/// two cannot disagree. It is read from `url_shape` and not from
-/// `host_call_attrs`, which is gated with the runtime: this module compiles,
-/// and must normalize identically, with the feature off.
+/// two cannot disagree. It is read from `url_shape`, the same parser
+/// `host_call_attrs` hands its spans.
 /// The host then takes the digit rule like any other words: a numbered shard
 /// (`api2.…`, `shop123.…`) is one input, not one per number.
 fn url_host(locator: &str) -> Option<String> {
@@ -1738,7 +1732,6 @@ mod tests {
     /// The kind a run outcome carries for a [`RuntimeError`] is the one the
     /// text of that error parses to, for every variant recorded as an `error`
     /// — and there is none for the three told by their status.
-    #[cfg(feature = "custom-app-functions")]
     #[test]
     fn the_kind_a_runtime_error_carries_matches_its_text() {
         for error in [

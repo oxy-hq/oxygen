@@ -7,8 +7,8 @@
 //! own rows (the notification catalogue's question, asked for every app at once
 //! in three queries rather than one roster read per app).
 //!
-//! Outside the `custom-app-functions` feature on purpose: the notification
-//! service resolves recipients with it, and compiles in every configuration.
+//! Lives here, not with the functions runtime: the notification service
+//! resolves recipients with it.
 
 use std::collections::HashSet;
 

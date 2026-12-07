@@ -1,9 +1,7 @@
 //! The real runs a freshly built fixture queues, and what `oxy dev seed` prints.
 //!
 //! The runs are durable `app_function` tasks the server's worker executes on
-//! production's build (r4), exactly as the console's Run now queues them. They
-//! need the functions runtime, so a binary built without it queues none and
-//! says so rather than reporting runs that will never execute.
+//! production's build (r4), exactly as the console's Run now queues them.
 
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger};
@@ -33,7 +31,6 @@ const RUNS: &[(&str, &str)] = &[
 /// How many real runs a fresh fixture queues.
 pub const QUEUED_RUNS: usize = RUNS.len();
 
-#[cfg(feature = "custom-app-functions")]
 pub(super) async fn queue_real_runs(
     (conn, runs): (&DatabaseConnection, &dyn FunctionRuns),
     app_id: Uuid,
@@ -52,14 +49,6 @@ pub(super) async fn queue_real_runs(
             .map_err(|e| format!("queue {name}: {e}"))?;
     }
     Ok(RUNS.len())
-}
-
-#[cfg(not(feature = "custom-app-functions"))]
-pub(super) async fn queue_real_runs(
-    _: (&DatabaseConnection, &dyn FunctionRuns),
-    _app_id: Uuid,
-) -> Result<usize, String> {
-    Err("the functions runtime is not built into this binary (custom-app-functions)".into())
 }
 
 pub(super) fn print_outcome(outcome: &Outcome) {

@@ -8,26 +8,18 @@ use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// Opens decision modules for `oxy-app`'s decision runs
 /// (`SurfaceSeams::decision_host`), their loaders reading through `executor`
-/// as a function's host does. `None` on a build without the V8 runtime.
+/// as a function's host does.
 pub fn decision_host(
     executor: Arc<dyn FunctionQueryExecutor>,
     usage_sink: Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
     app_events: Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     env_homes: Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
 ) -> Option<Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>> {
-    #[cfg(feature = "custom-app-functions")]
-    {
-        Some(Arc::new(
-            crate::custom_apps_functions::decision::DecisionHost::new(
-                executor, usage_sink, app_events, env_homes,
-            ),
-        ))
-    }
-    #[cfg(not(feature = "custom-app-functions"))]
-    {
-        let _ = (executor, usage_sink, app_events, env_homes);
-        None
-    }
+    Some(Arc::new(
+        crate::custom_apps_functions::decision::DecisionHost::new(
+            executor, usage_sink, app_events, env_homes,
+        ),
+    ))
 }
 
 /// Resolve the function concurrency ceilings and the isolate heap limit at boot.
@@ -45,7 +37,6 @@ pub fn decision_host(
 /// on a default serve an `info!` is disabled everywhere and anything called inside
 /// its field list NEVER RUNS. Prod happened to be covered only because it runs at
 /// `info`.
-#[cfg(feature = "custom-app-functions")]
 pub fn resolve_limits_at_boot() {
     use crate::custom_apps_functions::{limits, runtime};
     let max_concurrency = limits::max_concurrency();
@@ -63,7 +54,3 @@ pub fn resolve_limits_at_boot() {
         "custom-app function limits"
     );
 }
-
-/// Without the V8 runtime the ceilings mean nothing.
-#[cfg(not(feature = "custom-app-functions"))]
-pub fn resolve_limits_at_boot() {}

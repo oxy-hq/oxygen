@@ -84,7 +84,7 @@ oxy-compile-runtime = { workspace = true }
 # The demo seed (`oxy_server::dev::seed`, up from oxy-app in decompose SD) that
 # `tests/integration/tenant_secrets.rs` builds its org from; it is compiled only
 # with oxy-server's `dev-tools`. A dev-dependency cycle Cargo allows.
-# default-features off so V8 (`custom-app-functions`) stays out of the test build.
+# default-features off so the test build takes `dev-tools` only as listed.
 oxy-server = { path = "../server", default-features = false, features = ["dev-tools"] }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),

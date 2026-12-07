@@ -2,24 +2,17 @@
 //! settling of the isolate's result into it, out of `run_with_runtime_inner`.
 
 use oxy_shared::read_plane::ReadSet;
-#[cfg(feature = "custom-app-functions")]
 use uuid::Uuid;
 
 use super::failure_signal;
 use super::host_error::HostErrorKind;
-#[cfg(feature = "custom-app-functions")]
 use super::runtime::{FnResponse, FunctionHost, RuntimeError};
 
-/// Outcome shared by both feature arms:
+/// Outcome of a run:
 /// `(status_str, error, body, http_status, host_call, error_kind, read_set)`.
 ///
-/// SEVEN elements, and the count is load-bearing across a `cfg`. The
-/// feature-off arm builds this tuple through [`backend_error`], so widening
-/// it here without widening there compiles under the default features and
-/// fails only under `--no-default-features` — which is a supported
-/// configuration (`oxy-api-github` takes `oxy-app` that way so a V8-less build
-/// really drops V8), and which a `--workspace` build unifies back on. That is
-/// exactly how the fourth element shipped broken the first time.
+/// SEVEN elements; [`backend_error`] builds this tuple too, so widening it
+/// means widening there.
 ///
 /// The fourth element is the status the FUNCTION returned, which used to be
 /// dropped here — `run_with_runtime` matched on `Ok(resp)` and kept only
@@ -71,7 +64,6 @@ pub(super) fn backend_error(message: String) -> RunOutcome {
 /// notes the clock and random use the isolate reported, and is `non_success`
 /// unless the function answered a 2xx. A failed host call, caught or not,
 /// already marked it so (the broker's `note_outcome`).
-#[cfg(feature = "custom-app-functions")]
 pub(super) fn settle(
     result: Result<FnResponse, RuntimeError>,
     host: &dyn FunctionHost,
@@ -92,7 +84,6 @@ pub(super) fn settle(
 }
 
 /// What the run's status, error, body, function status and error kind are.
-#[cfg(feature = "custom-app-functions")]
 fn ended(
     result: Result<FnResponse, RuntimeError>,
     org_id: Uuid,

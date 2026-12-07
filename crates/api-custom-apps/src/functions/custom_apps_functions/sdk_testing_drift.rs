@@ -24,9 +24,8 @@
 //! committed file is stale. It also carries no paging classification, because
 //! `classify_host_error`'s heuristics stay in one place.
 //!
-//! Text scans, not rendered gates: it needs neither the `custom-app-functions`
-//! feature nor a database, runs in `cargo nextest run -p oxy-api-custom-apps --lib` in
-//! every configuration, and a rename of any scanned file is a compile error
+//! Text scans, not rendered gates: it needs no database,
+//! runs in `cargo nextest run -p oxy-api-custom-apps --lib`, and a rename of any scanned file is a compile error
 //! rather than a scan of nothing.
 
 use std::collections::BTreeSet;

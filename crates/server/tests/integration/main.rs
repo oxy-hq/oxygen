@@ -28,7 +28,6 @@ mod oltp_fx;
 mod operating_graph_fixture;
 
 // The decision engine in V8: the isolate is one surface's, the executor another's.
-#[cfg(feature = "custom-app-functions")]
 mod decision_radish_isolate;
 // Notifications driven through a custom app: the console's "Test notifications"
 // (`oxy-api-custom-apps`, reading the catalogue through the port the

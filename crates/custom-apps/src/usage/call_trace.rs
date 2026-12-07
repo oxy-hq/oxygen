@@ -234,11 +234,8 @@ impl CallTrace {
 // ── Invocation meters ────────────────────────────────────────────────────────
 //
 // These live here rather than in `custom_apps_functions::runtime` because that
-// module is behind `#[cfg(feature = "custom-app-functions")]` and this type is
-// not: it is plain atomics with no deno_core in it, and the ungated emit path
-// below reads it. A `--no-default-features` build of `oxy-app` is a CI job, so
-// an ungated reference to a gated symbol fails the build rather than just
-// whoever happens to run it.
+// module holds the deno_core runtime and this type is plain atomics with no
+// deno_core in it, which the emit path below reads.
 
 /// Per-invocation counters the caller reads once the run is over.
 ///
@@ -304,9 +301,8 @@ impl InvocationMeters {
     /// `runtime::execute_isolate` between platform setup and the tenant's own
     /// module evaluating.
     ///
-    /// That caller is behind `custom-app-functions`, so without the feature
-    /// nothing calls this — the meters stay at their zero values, which is the
-    /// honest reading for a build that cannot run a function at all.
+    /// Only the isolate calls this; a run that never reaches that boundary
+    /// leaves the meters at their zero values.
     pub fn mark_tenant_code_entered(&self) {
         let ms = self.started.elapsed().as_millis().min(u32::MAX as u128) as u32;
         self.init_ms.store(ms, Ordering::Relaxed);

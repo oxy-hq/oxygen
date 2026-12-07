@@ -305,8 +305,7 @@ fn byte_budget() -> usize {
 /// That is the same defect the admission-limit gauge already had and already
 /// fixed; `sources` states the rule in bold — publish at boot, not lazily —
 /// and this reintroduced it for a sibling gauge. Unlike the admission limits
-/// this is **not** behind `custom-app-functions`: the bundle cache serves
-/// static assets and exists whether or not the V8 runtime is compiled in.
+/// this is the bundle cache's, which serves static assets, not the V8 runtime's.
 pub fn resolve_budget() -> usize {
     byte_budget()
 }

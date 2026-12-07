@@ -110,9 +110,8 @@ pub(super) fn db_query_summary(sql: &str) -> QuerySummary {
 }
 
 /// Where a `ctx.fetch` goes — never the path or query. The parser lives in
-/// `url_shape`, which compiles in every configuration, because the failure
-/// fingerprint reads a URL's host by the same rule and this module is gated
-/// with the runtime. Handed on from here so a span's attributes still come
+/// `url_shape`, because the failure fingerprint reads a URL's host by the
+/// same rule. Handed on from here so a span's attributes still come
 /// from one place.
 pub(super) use super::url_shape::fetch_target;
 

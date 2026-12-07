@@ -23,8 +23,7 @@ mod agent_gate;
 mod artifact_cache;
 /// Drift guard: `oxyc`'s copy of the capability gates
 /// (`sdk/cli/src/publish/capabilities.ts`) names exactly the fields of
-/// `FunctionCapabilities`. Text scans of `host.rs` and the TypeScript, so it
-/// runs whether or not the feature that compiles `host` is on.
+/// `FunctionCapabilities`. Text scans of `host.rs` and the TypeScript.
 /// Who can reach an app — the rule `ctx.org.*` and `ctx.notify` share.
 pub use oxy_notifications::audience;
 /// `x-oxy-live-build` on every `/fn` answer, and `409 ClientBuildStale` for a
@@ -32,14 +31,11 @@ pub use oxy_notifications::audience;
 mod build_handshake;
 /// What the host learned about one `ctx.*` call (namespace, verb, table),
 /// handed back to the broker for the call's trace record.
-#[cfg(feature = "custom-app-functions")]
 mod call_note;
-#[cfg(feature = "custom-app-functions")]
 pub(crate) mod call_run;
 /// Whose call this is — the scope every per-call key (result cache,
 /// idempotency record, rate-limit bucket) is built from, environment included.
 mod call_scope;
-#[cfg(feature = "custom-app-functions")]
 mod capabilities;
 /// A queued run in a named app environment: how one is triggered, and the
 /// admission [`queued_admission`] decides for it.
@@ -53,7 +49,6 @@ mod cli_capabilities_drift;
 mod client_gone;
 /// The audit record for every data-plane write a function makes (session
 /// tag, statement trailer, `audit_events` row).
-#[cfg(feature = "custom-app-functions")]
 pub(crate) mod data_audit;
 /// `ctx.env` per (project, app, environment, shared keys), validated by one
 /// stamp read over the app's secret rows in place of listing and fetching
@@ -73,31 +68,26 @@ mod failure_signal;
 /// The `app_functions` row by `(app, build, function)`: written once when the
 /// build is created and never rewritten, so an entry never goes stale.
 mod function_cache;
-#[cfg(feature = "custom-app-functions")]
 pub mod host;
 /// What a host op may say about itself on the platform trace (shape, never
 /// payload) — the helpers behind `runtime`'s per-op spans.
-#[cfg(feature = "custom-app-functions")]
 mod host_call_attrs;
 /// Renders `host-contract.gen.ts` (the op list, gates, limits and dialect facts
 /// the SDK and `oxyc` copy) from the host's compiled values and fails when the
-/// committed file is stale. `host` and `tx` are behind the feature, hence the gate.
+/// committed file is stale.
 /// The policy it reads is `oxy_custom_apps_runtime::env_policy` (custom-apps split B2b).
-#[cfg(all(test, feature = "custom-app-functions"))]
+#[cfg(test)]
 mod host_contract_gen;
 /// A failed host call or invocation as a kind beside its text — the text is
 /// still the wire-and-classification contract.
 pub mod host_error;
 /// The kind-first `error.type` of a failed host call, over `host_call_attrs`'s
 /// text classification.
-#[cfg(feature = "custom-app-functions")]
 mod host_error_class;
 /// How many invocations may run at once, globally and per org. Bounds the
 /// thread and heap count the per-isolate ceiling cannot.
-#[cfg(feature = "custom-app-functions")]
 pub mod limits;
 /// This run's lines to a live tail of its environment (`oxy_custom_apps_runtime::tail`).
-#[cfg(feature = "custom-app-functions")]
 mod live_tail;
 /// What a function's `oxy-app.json` entry declares, as the host reads it.
 mod manifest_entry;
@@ -112,7 +102,6 @@ pub(crate) mod pin_gate;
 /// the route and the queue, which only differ in how they enter and answer.
 mod pipeline;
 /// `oxy migrate`'s check that a release does not stop a working live function.
-#[cfg(feature = "custom-app-functions")]
 pub mod preflight;
 /// What a queued run may be outside production, by what queued it: a check,
 /// Run now `as=schedule`, a cron fire with the switch on, a webhook.
@@ -127,47 +116,39 @@ mod run_outcome;
 /// The one place a run's `EnvPolicy` is assembled, for a route call and a
 /// queued run alike.
 mod run_policy;
-#[cfg(feature = "custom-app-functions")]
 pub mod runtime;
 /// Drift guard: `@oxy-hq/sdk/testing`'s copy of the host's refusal words,
 /// absent globals and fetch rules (`sdk/typescript/src/testing/host-contract.ts`)
 /// says what the host says. Same shape as `cli_capabilities_drift`: text scans,
-/// no feature, no database.
+/// no database.
 #[cfg(test)]
 mod sdk_testing_drift;
 /// The always-compiled dependency-inversion seam (see `seam.rs`).
 pub use oxy_surface_core::function_seam as seam;
 /// The decision isolate: one warm V8 isolate per decision run, calling the
 /// decision module's batched named exports.
-#[cfg(feature = "custom-app-functions")]
 pub mod decision;
 /// Whether an invocation reads a branch, so may not start production work.
-#[cfg(feature = "custom-app-functions")]
 mod staged_invocation;
 /// Per-invocation registry of open `ctx.tx()` transactions.
-#[cfg(feature = "custom-app-functions")]
 mod tx;
 /// Which warehouses `ctx.warehouse.upsert` can reach, refused by name.
-#[cfg(feature = "custom-app-functions")]
 mod upsert_support;
-/// A URL's scheme, host and port, never its path or query. Always compiled:
-/// `failure_signal` reads a host from it in every configuration, and the gated
-/// `host_call_attrs` hands the same parser to `runtime`'s fetch spans.
+/// A URL's scheme, host and port, never its path or query. `failure_signal`
+/// reads a host from it, and `host_call_attrs` hands the same parser to
+/// `runtime`'s fetch spans.
 mod url_shape;
 /// The shape of an audited write (`WriteRecord`, its actor and target) —
-/// ungated, so the staging held-call log builds without the V8 feature.
+/// shared with the staging held-call log.
 pub use oxy_custom_apps::write_record;
 
-#[cfg_attr(not(feature = "custom-app-functions"), allow(unused_imports))]
 pub(crate) use check_run::QueuedBy;
 /// Named so `ProjectFunctionHost::new` can be called from outside the crate —
 /// the engine-backed tests in `tests/custom_apps/` build a real host.
-#[cfg(feature = "custom-app-functions")]
 pub use data_audit::InvocationIdentity;
 pub(crate) use failure_signal::{seeded_error_kind, seeded_fingerprint};
 /// Every name a host op pages under. Read by `tests/custom_apps/canary_coverage.rs`,
 /// which checks the platform canary exercises each one or exempts it with a reason.
-#[cfg(feature = "custom-app-functions")]
 pub use host_call_attrs::HOST_OPS;
 
 use std::sync::Mutex;
@@ -177,7 +158,6 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use entity::app_function_invocations;
-#[cfg(feature = "custom-app-functions")]
 use entity::prelude::AppFunctionInvocations;
 use futures::future::BoxFuture;
 use host_error::HostErrorKind;
@@ -1006,7 +986,6 @@ async fn run_route(
 }
 
 /// The isolate, under the invoking user's identity.
-#[cfg(feature = "custom-app-functions")]
 async fn isolate_route(
     run: RouteRun<'_>,
     prepared: pipeline::PreparedRun,
@@ -1063,31 +1042,10 @@ async fn isolate_route(
     run_stage(args).await
 }
 
-#[cfg(not(feature = "custom-app-functions"))]
-async fn isolate_route(
-    run: RouteRun<'_>,
-    prepared: pipeline::PreparedRun,
-    clock: &pipeline::RunClock,
-    cancel: tokio_util::sync::CancellationToken,
-) -> RunOutcome {
-    let _ = (
-        prepared,
-        clock,
-        cancel,
-        &run.query_exec,
-        &run.usage_sink,
-        &run.app_events,
-        &run.preagg,
-        &run.query,
-    );
-    run_outcome::backend_error("custom-app-functions feature not enabled".to_string())
-}
-
 /// Drive the isolate inside the build's semantic pin, as every door does: a
 /// non-production build may pin the semantic model compiled from a branch
 /// (`custom_apps_staging_pin`, #3370), and the run reads inside that pin.
 /// Production carries none and always reads the promoted revision.
-#[cfg(feature = "custom-app-functions")]
 async fn run_stage(args: RunArgs<'_>) -> RunOutcome {
     let semantic_pin = args.policy.semantic_pin();
     // Boxed for the reason `invoke_admitted` gives: this is the
@@ -1143,7 +1101,6 @@ fn respond_route(
 /// Max `function_log` events emitted per run. Bounds the run's event log (the
 /// n8n/Windmill/Hatchet DB-bloat lesson — treat the event store as a buffer, not
 /// an unbounded sink). Overflow is reported, never silently dropped.
-#[cfg(feature = "custom-app-functions")]
 const MAX_LOG_EVENTS: usize = 500;
 
 /// A sink for run-lifecycle events (`function_log`, `app_function_completed`)
@@ -1156,13 +1113,11 @@ const MAX_LOG_EVENTS: usize = 500;
 /// `agentic_run_events` via the coordinator, so a scheduled/manual run's logs
 /// survive the isolate and render in the orchestrator dashboard. `None` for
 /// callers that don't observe events.
-#[cfg(feature = "custom-app-functions")]
 pub(crate) type RunEventSink = tokio::sync::mpsc::Sender<(String, serde_json::Value)>;
 
 /// What an event delivery hands the run of its listener: the event a publish
 /// from it chains from (`InvocationCtx::event`) and the attempt `ctx.delivery`
 /// reports.
-#[cfg(feature = "custom-app-functions")]
 pub(crate) struct EventRun {
     pub cause: runtime::EventCause,
     pub delivery: oxy_custom_apps_data::event_store::deliveries::DeliveryInfo,
@@ -1179,7 +1134,6 @@ pub(crate) struct EventRun {
 /// The executor answers a plain run by `status` alone; an event delivery
 /// reads the rest to tell an answer outside 2xx, a timeout and a heap kill
 /// apart.
-#[cfg(feature = "custom-app-functions")]
 pub(crate) struct QueuedReport {
     pub invocation_id: Uuid,
     /// `success` (the isolate answered, whatever its status), `error`,
@@ -1217,7 +1171,6 @@ pub(crate) struct QueuedReport {
 /// `Err` is a run refused before it started, with no invocation row; a run
 /// that started answers its [`QueuedReport`], failed or not. `event_run` is
 /// set for an event's delivery only.
-#[cfg(feature = "custom-app-functions")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_scheduled_function(
     db: &sea_orm::DatabaseConnection,
@@ -1324,7 +1277,6 @@ pub(crate) async fn run_scheduled_function(
 /// scheduled run has no invoking user). Threads into build_project_context
 /// (Airhouse role), `ctx.user.id`, and the `set_app_secret` created_by
 /// (non-null FK).
-#[cfg(feature = "custom-app-functions")]
 async fn org_owner(db: &sea_orm::DatabaseConnection, org_id: Uuid) -> Result<Uuid, String> {
     entity::org_members::Entity::find()
         .filter(entity::org_members::Column::OrgId.eq(org_id))
@@ -1338,7 +1290,6 @@ async fn org_owner(db: &sea_orm::DatabaseConnection, org_id: Uuid) -> Result<Uui
 
 /// Who and what a queued run's row names beyond the app and function: the
 /// invocation that made it, and the person it runs for (a call from a person).
-#[cfg(feature = "custom-app-functions")]
 pub(crate) struct QueuedFor {
     pub parent: Option<Uuid>,
     pub user_id: Option<Uuid>,
@@ -1346,7 +1297,6 @@ pub(crate) struct QueuedFor {
 
 /// The queued run's invocation row, written up front so cancellation has
 /// something to poll. `user_id` is `None`: no caller to attribute the run to.
-#[cfg(feature = "custom-app-functions")]
 async fn insert_queued_invocation(
     db: &sea_orm::DatabaseConnection,
     app: &entity::apps::Model,
@@ -1388,7 +1338,6 @@ async fn insert_queued_invocation(
 
 /// A queued run: the app, what was admitted, who queued it, and the org
 /// owner it executes as.
-#[cfg(feature = "custom-app-functions")]
 struct QueuedRun<'a> {
     db: &'a sea_orm::DatabaseConnection,
     app: &'a entity::apps::Model,
@@ -1407,7 +1356,6 @@ struct QueuedRun<'a> {
     call: Option<call_run::CallRun>,
 }
 
-#[cfg(feature = "custom-app-functions")]
 impl QueuedRun<'_> {
     /// The person the run is for: a call's, or a delivered send's sender.
     fn person(&self) -> Option<&host::apps_op::Person> {
@@ -1420,7 +1368,6 @@ impl QueuedRun<'_> {
 
 /// Run the isolate, record the run, hand its events to the sink, and report
 /// how it ended.
-#[cfg(feature = "custom-app-functions")]
 async fn run_queued(
     run: QueuedRun<'_>,
     prepared: pipeline::PreparedRun,
@@ -1476,7 +1423,6 @@ async fn run_queued(
 }
 
 /// The runtime's inputs for a queued run: the org owner's id, no caller.
-#[cfg(feature = "custom-app-functions")]
 fn system_run_args<'a>(
     run: QueuedRun<'a>,
     prepared: pipeline::PreparedRun,
@@ -1586,7 +1532,6 @@ fn system_run_args<'a>(
 /// `agentic_run_events` (capped at [`MAX_LOG_EVENTS`], overflow reported), then
 /// `app_function_completed`. The lines were already persisted to the log sink
 /// by `pipeline::record`, whether or not anyone is watching the run live.
-#[cfg(feature = "custom-app-functions")]
 async fn emit_run_events(
     events: Option<RunEventSink>,
     recorded: &pipeline::Recorded,
@@ -1665,7 +1610,6 @@ pub(crate) use oxy_custom_apps_runtime::log_line::LogLine;
 ///   least-privilege Reader credential as a second, independent layer over the
 ///   read surfaces for read-only apps: `ctx.warehouse.query` is deliberately
 ///   NOT behind the write allowlist, so for those apps this is the layer.
-#[cfg(feature = "custom-app-functions")]
 fn should_resolve_role(
     identity_kind: runtime::CtxIdentityKind,
     has_org: bool,
@@ -1674,7 +1618,7 @@ fn should_resolve_role(
     identity_kind == runtime::CtxIdentityKind::User && has_org && !no_write_destinations
 }
 
-#[cfg(all(test, feature = "custom-app-functions"))]
+#[cfg(test)]
 mod role_resolution_tests {
     // Fully qualified, not `use super::…`: the custom-apps boundary test
     // resolves a `use` against the FILE's module path and does not model nested
@@ -1709,7 +1653,6 @@ mod role_resolution_tests {
     }
 }
 
-#[cfg(feature = "custom-app-functions")]
 struct RunArgs<'a> {
     db: &'a sea_orm::DatabaseConnection,
     /// Runs `ctx.query`/`ctx.queryStream`; injected at the composition root so
@@ -1809,7 +1752,6 @@ struct RunArgs<'a> {
     facts: Option<read_plane::viewer_facts::ViewerFacts>,
 }
 
-#[cfg(feature = "custom-app-functions")]
 impl RunArgs<'_> {
     /// The platform database, the usage sink, app events and the sandbox
     /// branch homes, as the host takes them.
@@ -1834,7 +1776,6 @@ impl RunArgs<'_> {
 /// `run_with_runtime_inner` for why it has no `tracing` parent, and
 /// `oxy_telemetry::propagation::adopt_current_parent` for how it still lands in
 /// the invocation's trace.
-#[cfg(feature = "custom-app-functions")]
 fn isolate_span(
     app_id: Uuid,
     org_id: Uuid,
@@ -1878,7 +1819,6 @@ fn isolate_span(
 /// `duration_ms` land on **every** return path — the body has several early
 /// returns for workspace/context resolution failures, and a span that reports
 /// only the happy path is worse than one that reports nothing.
-#[cfg(feature = "custom-app-functions")]
 #[tracing::instrument(
     name = "custom_app_function",
     skip_all,
@@ -1979,7 +1919,6 @@ async fn run_with_runtime(args: RunArgs<'_>) -> RunOutcome {
 /// written, and the rest fails closed: staff reading a tenant's airhouse still
 /// works, and staff needing to write it should hold real membership rather
 /// than acquire write authority as a side effect of invoking an app function.
-#[cfg(feature = "custom-app-functions")]
 async fn resolve_project_context(
     args: &RunArgs<'_>,
 ) -> Result<std::sync::Arc<dyn seam::FunctionProjectContext>, RunOutcome> {
@@ -2040,7 +1979,6 @@ async fn resolve_project_context(
 /// Build the project context + host, spawn the cancel watchdog, and drive
 /// the isolate. Kept off the main handler body to hold it under the
 /// function-size budget.
-#[cfg(feature = "custom-app-functions")]
 async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     // Everything the isolate needs before it can start, resolved together:
     // `ctx.env` and the identity facts (`read_plane::viewer_facts`, which says
@@ -2246,7 +2184,6 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
 /// task — e.g. fleet shutdown, an operator cancel, or a route caller hanging
 /// up via `client_gone`) or `app_function_invocations.cancel_requested_at`
 /// going non-null (cross-process: dashboard cancel), polled once per second.
-#[cfg(feature = "custom-app-functions")]
 async fn spawn_cancel_watchdog(
     db: sea_orm::DatabaseConnection,
     invocation_id: Uuid,

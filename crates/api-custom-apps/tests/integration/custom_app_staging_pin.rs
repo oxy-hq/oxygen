@@ -507,8 +507,6 @@ async fn promoting_a_pinned_build_names_the_views_that_differ() {
     assert!(notice.topics_differ.is_empty());
 }
 
-// The function host exists only with the `custom-app-functions` feature.
-#[cfg(feature = "custom-app-functions")]
 mod airway_host;
 
 /// I9: a staging (or preview) invocation cannot start production ELT. Refused
@@ -520,7 +518,6 @@ mod airway_host;
 /// The pinned run is a preview, so it holds every other write as staging does
 /// (a `POST` answers 409 unsent) — and, being production-admitted, logs no
 /// `app.staging.held` row for any of it.
-#[cfg(feature = "custom-app-functions")]
 #[tokio::test]
 async fn ctx_airway_run_is_refused_under_a_staging_pin() {
     const REFUSED: &str = "isn't available in a staging or preview invocation";

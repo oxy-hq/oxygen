@@ -26,7 +26,6 @@ use tracing::Instrument;
 pub use agentic_runtime::app_function_task::APP_FUNCTION_KIND;
 
 mod delivery;
-#[cfg(feature = "custom-app-functions")]
 mod sender;
 
 /// A queued task, read and checked: everything the job needs, typed.
@@ -327,7 +326,6 @@ async fn run_job(mut args: JobArgs) {
 }
 
 /// How a run of the function ended, the fields of it this module reads.
-#[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
 struct FunctionRun {
     invocation_id: uuid::Uuid,
     status: &'static str,
@@ -339,7 +337,6 @@ struct FunctionRun {
 
 /// Run the function once under the org owner's identity; `event` is set for
 /// an event's delivery. `Err` is a run refused before it started.
-#[cfg(feature = "custom-app-functions")]
 async fn run_function(
     job: &JobArgs,
     input: Vec<u8>,
@@ -378,29 +375,6 @@ async fn run_function(
         error: report.error,
         memory_limit: report.memory_limit,
     })
-}
-
-#[cfg(not(feature = "custom-app-functions"))]
-async fn run_function(
-    job: &JobArgs,
-    input: Vec<u8>,
-    event: Option<()>,
-) -> Result<FunctionRun, String> {
-    let _ = (
-        (
-            &job.preagg,
-            &job.executor,
-            &job.usage_sink,
-            &job.app_events,
-            &job.env_homes,
-            &job.cancel,
-            job.trigger,
-            &job.mode,
-        ),
-        input,
-        event,
-    );
-    Err("custom-app-functions feature not enabled".to_string())
 }
 
 /// The invocation `mode` a queued job reports, from the trigger its seeding path

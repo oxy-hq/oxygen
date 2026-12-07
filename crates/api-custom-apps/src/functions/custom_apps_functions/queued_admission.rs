@@ -194,7 +194,6 @@ pub(crate) fn decide(
 /// The environment's state, for a cron fire, a webhook or an event outside
 /// production — the triggers whose rule reads it. `None` for every other run, which
 /// pays no read.
-#[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
 pub(crate) async fn environment_state<C: ConnectionTrait>(
     db: &C,
     app: &apps::Model,

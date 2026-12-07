@@ -58,8 +58,7 @@ use super::environment_scope::{self, ScopeError};
 
 /// The window read when the caller names none: the pager's own lookback
 /// (`failure_alert::LOOKBACK_DAYS`), so "new" here and "new" in a page mean
-/// the same week. Restated rather than imported — that module is compiled only
-/// with the functions feature, and this route exists without it.
+/// the same week. Restated rather than imported, so this read does not depend on the pager.
 pub const DEFAULT_DAYS: i64 = 7;
 /// The widest window one read spans.
 pub const MAX_DAYS: i64 = 30;

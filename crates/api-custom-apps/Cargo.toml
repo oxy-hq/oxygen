@@ -10,15 +10,6 @@ documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
 
-[features]
-default = ["custom-app-functions"]
-# The V8-isolate runtime for Oxy Functions. On by default so `oxy serve --local`
-# runs the real runtime (design doc §11.8); `--no-default-features` drops V8 and
-# the Functions endpoints go inert. oxy-server forwards this feature, and every
-# crate that depends on this one sets `default-features = false`, so the switch
-# is one place.
-custom-app-functions = ["deno_core", "deno_error"]
-
 [dependencies]
 oxy-decision-wire = { workspace = true }   # the decision module's columnar wire, the backtest window
 # The data plane's query routes (and their OpenAPI operations), the metric
@@ -76,8 +67,8 @@ uuid = { workspace = true }
 
 # ── what the functions host, publish, sandboxes, secrets, migrations and the
 # console brought with them (they were oxy-app's) ─────────────────────────────
-deno_core = { workspace = true, optional = true }
-deno_error = { workspace = true, optional = true }
+deno_core = { workspace = true }
+deno_error = { workspace = true }
 agentic-connector = { workspace = true, features = [
     "duckdb",
     "postgres",
@@ -174,8 +165,8 @@ tower = { workspace = true, features = ["util"] }
 # `surface::testing` in decompose LIFT, and the demo seed their fixtures build
 # on (`oxy_server::dev::seed::fixture`, up from oxy-app in decompose SD; it is
 # compiled only with `dev-tools`). A dev-dependency cycle Cargo allows.
-# default-features off so the test build does not turn on oxy-server's V8
-# forwarding (`custom-app-functions`).
+# default-features off so the test build leaves out oxy-server's `dev-tools`
+# except where listed.
 oxy-server = { path = "../server", default-features = false, features = ["dev-tools"] }
 # The integration tests reuse the shared harness (`#[path]`-included from
 # crates/test-utils/harness), which clones a per-run template database and needs

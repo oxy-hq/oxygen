@@ -73,9 +73,7 @@ pub(crate) async fn build(
 }
 
 /// `policy`, reading the semantic model `build` (or, failing that, the
-/// environment) pins. Only a node built with the isolate reads the pin; one
-/// built without it never runs the function.
-#[cfg(feature = "custom-app-functions")]
+/// environment) pins.
 async fn with_effective_pin(
     db: &DatabaseConnection,
     policy: EnvPolicy,
@@ -85,16 +83,6 @@ async fn with_effective_pin(
     super::pin_gate::with_effective_pin(db, policy, app.id, build.id)
         .await
         .map_err(GateError::Refused)
-}
-
-#[cfg(not(feature = "custom-app-functions"))]
-async fn with_effective_pin(
-    _db: &DatabaseConnection,
-    policy: EnvPolicy,
-    _app: &apps::Model,
-    _build: &app_builds::Model,
-) -> Result<EnvPolicy, GateError> {
-    Ok(policy)
 }
 
 #[cfg(test)]

@@ -248,7 +248,6 @@ impl ViewerFacts {
     }
 }
 
-#[cfg(feature = "custom-app-functions")]
 impl<'a> Asking<'a> {
     /// What a run asks for when no lookup resolved its facts first.
     pub(in crate::functions::custom_apps_functions) fn of_run(

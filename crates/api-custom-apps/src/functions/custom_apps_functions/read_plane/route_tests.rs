@@ -126,7 +126,6 @@ fn only_a_reactive_function_outside_a_sandbox_is_looked_up() {
     assert!(reactive_max_age(&not_reactive, &AppEnvironment::Production).is_none());
 }
 
-#[cfg(feature = "custom-app-functions")]
 #[test]
 fn a_query_mode_run_sees_content_type_alone() {
     let mut headers = query_headers();

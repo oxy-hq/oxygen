@@ -143,13 +143,12 @@ runs:
 
     # `--no-default-features` drops oxy-server's `dev-tools` (`oxy dev seed |
     # compile | test`): a shipped binary cannot write demo rows into whatever
-    # database OXY_DATABASE_URL names. `custom-app-functions` (V8) is the other
-    # default and stays on. internal-docs/oxy-cli-to-oxyc.md, "Dev tooling".
+    # database OXY_DATABASE_URL names. internal-docs/oxy-cli-to-oxyc.md, "Dev tooling".
     # With `dev_tools`, the showcase's seeding variant adds the feature back.
     - name: Build oxy CLI
       shell: bash
       env:
-        FEATURES: ${{ inputs.dev_tools == 'true' && 'custom-app-functions,dev-tools' || 'custom-app-functions' }}
+        FEATURES: ${{ inputs.dev_tools == 'true' && 'dev-tools' || '' }}
       run: |
         set -euo pipefail
         log="$RUNNER_TEMP/cargo-build.log"

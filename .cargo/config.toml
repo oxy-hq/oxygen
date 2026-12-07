@@ -15,29 +15,6 @@ incremental = true
 [net]
 git-fetch-with-cli = true
 
-[alias]
-# Fast local loop — full debug info (debuggability unchanged), but skips the V8
-# (deno_core) isolate that powers Oxy Functions, so `oxy` still runs and only
-# Functions endpoints are inert. Use plain cargo (default features) when editing
-# custom-app functions/*.ts — CI and release always do.
-#
-# NOTE: measured 2026-07-20, the binary only shrinks 1.2 GB → 1.16 GB and an
-# incremental rebuild moves ~184s → ~178s — a few percent, not the "hundreds of
-# MB" an earlier draft claimed. The 1.2 GB is overwhelmingly DWARF debug info
-# across the whole dep graph, not deno_core. The real link/codegen levers are in
-# `[profile.dev]` (`debug = "line-tables-only"`), not feature-trimming. Keep
-# these aliases for the Functions-inert convenience, not for a build-time win.
-# `cf` checks the `oxy-server` crate without linking (the fastest inner loop;
-# it checked the oxy-app library until decompose DEL deleted it). `bf`/`rf`
-# build/run the `oxy` binary (the `oxy-server` crate). All three pass
-# `--no-default-features`, which drops V8: oxy-server's own
-# `custom-app-functions` feature is the single switch that turns V8 back on for
-# the default build. They put `dev-tools` back (`oxy dev seed | compile |
-# test`), which `--no-default-features` would otherwise drop with V8.
-cf = "check --no-default-features --features dev-tools -p oxy-server"
-bf = "build --no-default-features --features dev-tools -p oxy-server"
-rf = "run   --no-default-features --features dev-tools -p oxy-server"
-
 # mold linker is automatically set via Github Actions
 # on macos, ld64 already works fairly well so there is no reason to use mold
 # and this keeps the development environment simple

@@ -16,8 +16,7 @@
 //! sat in a queue, and the environment's pointer may have moved to a build
 //! where the function no longer declares what it was queued as.
 //!
-//! Always compiled: the trigger only writes a run and a task, so it works on a
-//! node built without the isolate (`custom-app-functions`).
+//! The trigger only writes a run and a task; it never runs the isolate.
 
 use entity::prelude::AppFunctions;
 use entity::{app_functions, apps};
@@ -108,7 +107,6 @@ impl QueuedError {
 /// always has.
 ///
 /// Called by the runner, which only a node built with the isolate has.
-#[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
 pub(crate) fn admit_queued(
     resolved: &ResolvedEnvironment,
     trigger: QueuedTrigger,
@@ -199,7 +197,6 @@ fn refused(why: QueuedRefusal, function: &str, environment: &AppEnvironment) -> 
 /// How a queued run is recorded by the worker that runs it: its invocation
 /// `mode`, and the sandbox agent token that queued it, when one did — which
 /// stamps the invocation row and the run's held-write row.
-#[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct QueuedBy<'a> {
     pub mode: &'a str,

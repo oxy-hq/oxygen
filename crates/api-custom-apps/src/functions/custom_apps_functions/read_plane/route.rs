@@ -100,7 +100,6 @@ enum Step {
 /// What a query-mode run is handed.
 pub(in crate::functions::custom_apps_functions) struct RunInput {
     /// The facts the lookup resolved, so the run does not read them again.
-    #[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
     pub(in crate::functions::custom_apps_functions) facts: Option<ViewerFacts>,
 }
 
@@ -166,7 +165,6 @@ pub(in crate::functions::custom_apps_functions) fn refuse_writer(
 
 /// The request headers a run sees: `content-type` alone in query mode
 /// (rule 6), otherwise every header a route function may see.
-#[cfg(feature = "custom-app-functions")]
 pub(in crate::functions::custom_apps_functions) fn run_headers(
     query: bool,
     headers: &HeaderMap,

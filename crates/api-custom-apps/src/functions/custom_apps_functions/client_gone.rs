@@ -145,7 +145,7 @@ pub(super) async fn settle_abandoned(
     }
 }
 
-#[cfg(all(test, feature = "custom-app-functions"))]
+#[cfg(test)]
 mod tests {
     use std::time::Duration;
 

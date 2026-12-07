@@ -1524,15 +1524,6 @@ jobs:
           # was left as a plain E0308 that CI could not see. The first person
           # to hit it would have been someone setting up the demo.
           cargo clippy --workspace --all-targets
-          # Gate the feature-off build: the custom-app-functions (V8) feature is
-          # compiled out by the `cf`/`bf`/`rf` aliases in .cargo/config.toml (`cf` is
-          # this exact command), and an ungated `use` of a gated symbol only breaks
-          # for whoever runs them — which is how the seam-trait regression this guards
-          # against reached main. `clippy` (not `check`) so the workspace-member
-          # fingerprints from the line above are reused; the check pass runs first, so
-          # an E0433 fails it identically. It checked `-p oxy-app` until decompose
-          # DEL deleted that crate; oxy-server is where every piece of it went.
-          cargo clippy --no-default-features --features dev-tools -p oxy-server
           # The release shape (`.github/actions/build-oxy-cli`): no `dev-tools`,
           # so no `oxy dev seed | compile | test`. Only oxy-server's own code
           # differs from the line above (its `dev` module is compiled out).
@@ -1540,7 +1531,7 @@ jobs:
           # guard `a_build_without_dev_tools_cannot_seed` builds. `--lib`: those
           # tests live in oxy-server's library since decompose LT gave it one;
           # `--bin oxy` alone would compile only the thin `main.rs`.
-          cargo clippy -p oxy-server --lib --bin oxy --profile test --no-default-features --features custom-app-functions
+          cargo clippy -p oxy-server --lib --bin oxy --profile test --no-default-features
       # The test selector is its own workspace, so nothing above reaches it,
       # and a change to it only proves the full suite passes, not that it
       # still selects correctly. Its tests do (scripts/ci/test-selection/src/tests.rs).

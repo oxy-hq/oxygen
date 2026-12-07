@@ -21,18 +21,13 @@ name = "oxy"
 path = "src/main.rs"
 
 [features]
-default = ["custom-app-functions", "dev-tools"]
-# Forwards to oxy-api-custom-apps' V8 (deno_core) Oxy Functions runtime. On by
-# default so a plain build runs the real runtime; `--no-default-features` drops V8
-# (Functions endpoints go inert) for the fast local loop — see `.cargo/config.toml`
-# bf/rf.
-custom-app-functions = ["oxy-api-custom-apps/custom-app-functions"]
+default = ["dev-tools"]
 
 # `oxy dev seed | compile | test`: dev tooling that writes demo rows straight
 # into a database. On by default, so debug builds, `just up`, CI's agentic job
 # and the fleet image have it; the release build
-# (`.github/actions/build-oxy-cli`) passes `--no-default-features --features
-# custom-app-functions`, so a shipped binary cannot seed. `oxy dev test` is
+# (`.github/actions/build-oxy-cli`) passes `--no-default-features`, so a shipped
+# binary cannot seed. `oxy dev test` is
 # oxy-api-eval's command, registered only under this feature (`src/dev.rs`);
 # the crate itself is linked in every build for its eval-run routes and task.
 # The seed itself (up from oxy-app in decompose SD) is `oxy-commands`'
@@ -65,8 +60,7 @@ oxy-api-documents = { path = "../api-documents" }
 oxy-api-frontline = { path = "../identity/api-frontline" }
 oxy-api-identity = { path = "../identity/api" }
 oxy-api-operating-graph = { path = "../tenancy/api-operating-graph" }
-# default-features off so the `custom-app-functions` feature above is the one switch for V8.
-oxy-api-custom-apps = { path = "../api-custom-apps", default-features = false }
+oxy-api-custom-apps = { path = "../api-custom-apps" }
 # The custom-app data plane and agent surface, cut out of oxy-api-custom-apps
 # in domain CA3: mounted on the public seam (`driver_seams`), its executors
 # registered in `drivers::driver_tasks`.

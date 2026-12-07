@@ -53,7 +53,6 @@ impl EnvironmentRefused {
 /// [`RefusedReason::SemanticPinNotReady`] when the build pins nothing and the
 /// environment follows a branch with no ready compile. Production never looks:
 /// a promoted build always reads `workspaces.current_revision_id`.
-#[cfg(feature = "custom-app-functions")]
 pub(crate) async fn with_effective_pin(
     db: &sea_orm::DatabaseConnection,
     policy: oxy_custom_apps_runtime::env_policy::EnvPolicy,

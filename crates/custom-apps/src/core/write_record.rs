@@ -1,11 +1,11 @@
 //! The shape of a data-plane write, as an audit row describes it — the
 //! part of `data_audit` that needs no function runtime.
 //!
-//! `data_audit` is compiled only with `custom-app-functions` (V8), but the
+//! `data_audit` lives with the V8 runtime, but the
 //! staging held-call log (`custom_apps_staging_held`), a held agent ask
 //! (`oxy-api-custom-apps`' `agent_ask_staging`) and a held automation start
 //! (`projects::automation_run`) build the same rows without running a
-//! function. These items are therefore ungated; `data_audit` re-exports them
+//! function. These items are therefore kept here; `data_audit` re-exports them
 //! so its own callers are unchanged. The audit-entry builders that pick the
 //! row's actor (`actor_entry`, `app_action_entry`, `with_first_target`) are
 //! `oxy_api_custom_apps::write_record_audit`'s since depth D5: they name

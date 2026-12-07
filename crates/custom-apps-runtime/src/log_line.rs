@@ -5,8 +5,8 @@
 
 /// A captured `ctx.log` / `console.*` line from a function run, surfaced back to
 /// the app (as SSE `log` frames) so a developer sees output without opening the
-/// oxy server logs. Un-gated, so the handler can hold the buffer regardless of
-/// the `custom-app-functions` feature.
+/// oxy server logs. Lives here so the handler can hold the buffer without
+/// the function host.
 #[derive(Clone, serde::Serialize)]
 pub struct LogLine {
     pub level: String,

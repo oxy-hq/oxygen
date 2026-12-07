@@ -621,11 +621,7 @@ pub fn surface_seams() -> SurfaceSeams {
         decision_runs: Some(oxy_api_decision::decision_runs(
             crate::runtime_host::decision_ports(),
         )),
-        // The functions preflight needs the V8 runtime; a V8-off build skips it.
-        #[cfg(feature = "custom-app-functions")]
         post_migrate: Some(custom_apps_seams::post_migrate()),
-        #[cfg(not(feature = "custom-app-functions"))]
-        post_migrate: None,
         example_apps: Some(oxy_api_custom_apps::seed::example_apps::<
             custom_apps_seams::SeamPublisher,
         >()),

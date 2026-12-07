@@ -19,7 +19,7 @@
 //! sets, invalidations) is the kernel's, `oxy_shared::read_plane`; the tag a
 //! browser sees for a relation is `oxy_custom_apps_data::read_plane_tag`.
 //!
-//! Compiled with or without the V8 feature: nothing here runs an isolate.
+//! Nothing here runs an isolate.
 
 mod cache;
 mod class;

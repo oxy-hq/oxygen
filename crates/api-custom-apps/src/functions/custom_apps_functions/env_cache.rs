@@ -80,7 +80,6 @@ impl ResolvedEnv {
     /// The values of the keys read through the fallback, never the keys: a
     /// provider-sandbox `ctx.fetch` carrying one is held
     /// (`host::provider_fetch`).
-    #[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
     pub(super) fn fallback_values(&self) -> Vec<String> {
         self.read_through_fallback
             .iter()
@@ -263,7 +262,6 @@ fn secrets_home(policy: &EnvPolicy) -> SecretsHome {
 ///
 /// Served from the cache when the app's secrets have not moved since the
 /// entry was resolved (module docs); resolved and remembered otherwise.
-#[cfg_attr(not(feature = "custom-app-functions"), allow(dead_code))]
 pub(super) async fn resolve(
     db: &DatabaseConnection,
     project_id: Uuid,

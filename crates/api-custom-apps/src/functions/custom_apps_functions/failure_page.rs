@@ -351,14 +351,11 @@ fn where_to_look(failure: &Failure) -> String {
 }
 
 /// The heap limit in force in this process, as ` (128 MiB)` — the process that
-/// finalizes an invocation is the one that ran it. Empty when no limit is set
-/// or the runtime is not compiled in; neither produces an `exceeded_memory`.
+/// finalizes an invocation is the one that ran it. Empty when no limit is set,
+/// which produces no `exceeded_memory`.
 fn heap_limit() -> String {
-    #[cfg(feature = "custom-app-functions")]
-    {
-        if let Some(bytes) = super::runtime::heap_limit_bytes() {
-            return format!(" ({} MiB)", bytes / (1024 * 1024));
-        }
+    if let Some(bytes) = super::runtime::heap_limit_bytes() {
+        return format!(" ({} MiB)", bytes / (1024 * 1024));
     }
     String::new()
 }
