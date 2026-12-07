@@ -472,7 +472,7 @@ why = "url is `hosts`, the host parsers (`HostsConfig`'s `OXY_API_URL`, a custom
 # The kernel rule is "no I/O", and these named sites still read the disk or
 # the environment: oxy-config `auth.rs::from_env` and `validate.rs` (env
 # vars). Each moves to its adapter or behind a port at its
-# next touch; this list only shrinks. Gone: oxy-semantic's `parser.rs` readers (now `oxy_compile::semantic_dir`);
+# next touch; this list only shrinks. Gone: oxy-semantic's `parser.rs` readers (the parser itself went in the one-parser change);
 # oxy-config's `parser.rs` and
 # `config_impl.rs` directory readers (dead, deleted), and agentic-semantic's
 # `rollup_manifests.rs` (now oxy-airlayer-compat's `query/rollup_manifests.rs`),
@@ -482,8 +482,8 @@ crates = ["garde", "minijinja", "schemars", "secrecy", "url", "utoipa"]
 why = "It is the workspace configuration language: garde's Validate rules and schemars' JSON schema are its published contract, utoipa (without axum_extras) its OpenAPI schemas, url parses its connection strings, secrecy is its secret value type, and minijinja its templated values (`Variables`, the prompt syntax check)."
 
 [kernel.exceptions.oxy-semantic]
-crates = ["minijinja", "regex", "schemars"]
-why = "It is the semantic model language: views and topics are templated (minijinja, strict undefined), their names and variables are validated by pattern (regex, pure, already compiled in through airlayer), and their YAML schema is published (schemars)."
+crates = ["schemars"]
+why = "It is the authoring schema of views and topics: the JSON Schemas `oxyc validate` reads are generated from its types (schemars). It parses nothing; the one parser is oxy-airlayer-compat's."
 
 [kernel.exceptions.oxy-airlayer-compat]
 crates = ["airlayer", "chrono-english"]

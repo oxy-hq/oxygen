@@ -19,14 +19,14 @@ use axum::{
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use oxy_airlayer_compat::engine::promotions::Promotions;
-use oxy_semantic::parser::{ParserConfig, SemanticLayerParser};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use oxy_airlayer_compat::layer_source::LayerSource;
+use oxy_airlayer_compat::layer_source::{LayerSource, check_named_yaml};
 use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile_cached};
 use oxy_airlayer_compat::query::config::SemanticQueryConfig;
+use oxy_airlayer_compat::{parse_topic_yaml_checked, parse_view_yaml_checked};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::{ResultFormat, SQLParams, SemanticQueryResponse, WithPorts, WithState};
@@ -131,19 +131,14 @@ pub async fn get_view_details(
     .await?;
     let source_revision = scan.source_revision(&*workspace_manager);
 
-    let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
-    let view = match &target {
-        SemanticTarget::File(path) => oxy_compile::semantic_dir::parse_view_file(&parser, path),
-        SemanticTarget::Yaml { file_path, yaml } => {
-            parser.parse_view_str(yaml, std::path::Path::new(file_path))
-        }
-    }
-    .map_err(|e| {
-        semantic_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Failed to parse view file: {e}"),
-        )
-    })?;
+    let view = read_target(&target)
+        .and_then(|(path, yaml)| parse_view_yaml_checked(&yaml, &path).map_err(|e| e.to_string()))
+        .map_err(|e| {
+            semantic_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to parse view file: {e}"),
+            )
+        })?;
 
     // Load the full airlayer semantic model to compute the promotion closure.
     // Induced measures are defined on fine-grain views but become queryable at
@@ -211,25 +206,23 @@ pub async fn get_topic_details(
     .await?;
     let source_revision = scan.source_revision(&*workspace_manager);
 
-    let parser = SemanticLayerParser::new(ParserConfig::new(parser_root(&scan)));
-    let topic = match &target {
-        SemanticTarget::File(path) => oxy_compile::semantic_dir::parse_topic_file(&parser, path),
-        SemanticTarget::Yaml { file_path, yaml } => {
-            parser.parse_topic_str(yaml, std::path::Path::new(file_path))
-        }
+    let topic = read_target(&target)
+        .and_then(|(path, yaml)| parse_topic_yaml_checked(&yaml, &path).map_err(|e| e.to_string()))
+        .map_err(|e| {
+            semantic_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to parse topic file: {e}"),
+            )
+        })?;
+
+    // Hold every file of the model to the authoring rules, as the whole-model
+    // parse this replaced did: a topic's details are refused while any file
+    // in the workspace breaks one.
+    match scan.compiled_named_yaml() {
+        Some((views, topics)) => check_named_yaml(&views, &topics),
+        None => LayerSource::from_parts(scan.directory(), None).check_authoring(),
     }
     .map_err(|e| {
-        semantic_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Failed to parse topic file: {e}"),
-        )
-    })?;
-
-    // Hydrate referenced views from the full semantic model parse. A
-    // missing reference is a real authoring error — return 400 with
-    // the offending name rather than silently dropping the view, so the
-    // IDE can surface it to the user.
-    let parse_result = parse_semantic_model(&scan).map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             extract::Json(ErrorResponse {
@@ -260,12 +253,7 @@ pub async fn get_topic_details(
 
     let mut views_with_data = Vec::with_capacity(topic.views.len());
     for view_name in &topic.views {
-        let Some(view) = parse_result
-            .semantic_layer
-            .views
-            .iter()
-            .find(|v| v.name == *view_name)
-        else {
+        let Some(view) = airlayer_layer.views.iter().find(|v| v.name == *view_name) else {
             return Err((
                 StatusCode::BAD_REQUEST,
                 extract::Json(ErrorResponse {
@@ -312,35 +300,15 @@ fn database_configs(workspace: &dyn WorkspaceSource) -> Vec<oxy_airlayer_compat:
         .collect()
 }
 
-/// Parse (and so validate) the whole semantic model a scan holds, with the
-/// `oxy_semantic` parser. `oxy_config_loader::config::scan::ScanDirParse` as it was, here so
-/// this surface does not name `oxy` (domain S7-3b(iii)); `oxy-config` cannot
-/// hold it, since a kernel crate does not depend on `oxy-semantic`. Blocking,
-/// like loading the layer (`LayerSource::load_layer`).
-fn parse_semantic_model(
-    scan: &ScanDir,
-) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError> {
-    match scan {
-        ScanDir::Real(root) => oxy_compile::semantic_dir::parse_semantic_layer_from_dir(root),
-        ScanDir::Compiled(files) => {
-            let named = |files: &[oxy_config::semantic_files::SemanticFile]| {
-                files
-                    .iter()
-                    .map(|f| (std::path::PathBuf::from(&f.file_path), f.yaml.clone()))
-                    .collect::<Vec<_>>()
-            };
-            SemanticLayerParser::new(ParserConfig::new("semantics"))
-                .parse_sources(&named(files.views()), &named(files.topics()))
-        }
+/// The text of the file a detail route was asked about, with the name to give
+/// it in a message. Blocking, like the parse that follows.
+fn read_target(target: &SemanticTarget) -> Result<(String, String), String> {
+    match target {
+        SemanticTarget::File(path) => std::fs::read_to_string(path)
+            .map(|yaml| (path.display().to_string(), yaml))
+            .map_err(|e| format!("Failed to read file {}: {e}", path.display())),
+        SemanticTarget::Yaml { file_path, yaml } => Ok((file_path.clone(), yaml.clone())),
     }
-}
-
-/// The directory the file-based `oxy_semantic` parser names files relative to:
-/// the working copy's, or a placeholder for a compiled revision, which has no
-/// directory and whose files are parsed from text.
-fn parser_root(scan: &ScanDir) -> &std::path::Path {
-    scan.directory()
-        .unwrap_or(std::path::Path::new("semantics"))
 }
 
 /// Resolve where to read a single view/topic: the compile boundary (the

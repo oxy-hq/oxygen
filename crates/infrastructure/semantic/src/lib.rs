@@ -33,6 +33,7 @@
 //! re-export or a helper above instead.
 
 pub mod anomaly_store;
+pub mod authoring;
 pub mod content_alias;
 pub mod engine_cache;
 pub mod layer_cache;
@@ -50,6 +51,9 @@ pub mod request_caches;
 pub mod rollup_liveness;
 pub mod workspace_semantic;
 
+pub use authoring::{
+    check_topic_authoring, check_view_authoring, parse_topic_yaml_checked, parse_view_yaml_checked,
+};
 pub use engine_cache::{EngineKey, LayerSource, SemanticEngineCache, dialect_fingerprint};
 pub use layer_cache::{LayerKey, SemanticLayerCache};
 pub use lever_conflicts::{LeverConflict, lever_conflicts, reject_lever_conflicts};
@@ -86,6 +90,10 @@ pub enum SemanticError {
     /// A `binding:` on an entity that the operating graph cannot honour.
     #[error("entity binding: {0}")]
     Binding(String),
+    /// A file broke an authoring rule the lenient shim lets through
+    /// ([`authoring`]). The message names the file.
+    #[error("{0}")]
+    Authoring(String),
 }
 
 // ── YAML shim types ──────────────────────────────────────────────────────────
@@ -286,7 +294,14 @@ struct TopicShim {
 /// - `description` defaults to `None` when absent
 /// - `data_source` accepted as an alias for `datasource`
 pub fn parse_view_yaml(yaml: &str) -> Result<airlayer::View, SemanticError> {
-    let shim: ViewShim = serde_yaml::from_str(yaml)?;
+    let shim: ViewShim = match serde_yaml::from_str(yaml) {
+        Ok(shim) => shim,
+        // `type: avg` is a spelling of `average` the engine's enum lacks. Retry
+        // with it rewritten, and report the original error if that fails too.
+        Err(first) => authoring::alias_avg(yaml)
+            .and_then(|v| serde_yaml::from_value(v).ok())
+            .ok_or(first)?,
+    };
     Ok(airlayer::View {
         name: shim.name,
         description: shim.description,
@@ -326,7 +341,7 @@ pub fn parse_topic_yaml(yaml: &str) -> Result<airlayer::Topic, SemanticError> {
 // ── File-set loading / validation ────────────────────────────────────────────
 
 /// Returns `true` for a `.view.yml` / `.view.yaml` file name.
-fn is_view_file(name: &str) -> bool {
+pub(crate) fn is_view_file(name: &str) -> bool {
     name.ends_with(".view.yml") || name.ends_with(".view.yaml")
 }
 
@@ -451,7 +466,7 @@ fn inject_row_count_measures(views: &mut Vec<airlayer::View>) {
 /// in the IDE has a worktree on disk, while a fresh local checkout does not.
 /// `.git` / `.repositories` / `.oxy_state` are skipped for the same reason.
 ///
-/// Mirrors the skip list in `oxy_semantic`'s parser and the IDE file-tree's
+/// Mirrors the IDE file-tree's
 /// `HIDDEN_DIRS` so every walker over the workspace agrees on what is and isn't
 /// project source.
 fn is_skipped_dir(name: &str) -> bool {
@@ -459,7 +474,7 @@ fn is_skipped_dir(name: &str) -> bool {
 }
 
 /// Recursively collect `.view.yml` / `.topic.yml` files under `root`.
-fn collect_semantic_paths(root: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn collect_semantic_paths(root: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };

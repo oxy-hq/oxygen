@@ -63,38 +63,6 @@ use oxy_config::scan_dir::{
     SemanticTarget,
 };
 
-/// [`ScanDir::parse_semantic_model`] as it was: parsing with `oxy_semantic`,
-/// which `oxy-config` cannot depend on, so it is an extension trait here
-/// (depth G4a). The layer load moved to compat in domain V3-c
-/// (`oxy_airlayer_compat::layer_source::LayerSource`).
-pub trait ScanDirParse {
-    /// Parse the semantic model with the `oxy_semantic` parser, which also
-    /// validates it. Blocking, like loading the layer (`LayerSource::load_layer`).
-    fn parse_semantic_model(
-        &self,
-    ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError>;
-}
-
-impl ScanDirParse for ScanDir {
-    fn parse_semantic_model(
-        &self,
-    ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError> {
-        match self {
-            ScanDir::Real(root) => oxy_compile::semantic_dir::parse_semantic_layer_from_dir(root),
-            ScanDir::Compiled(files) => {
-                let named = |files: &[SemanticFile]| -> Vec<(PathBuf, String)> {
-                    files
-                        .iter()
-                        .map(|f| (PathBuf::from(&f.file_path), f.yaml.clone()))
-                        .collect()
-                };
-                oxy_semantic::SemanticLayerParser::new(oxy_semantic::ParserConfig::new("semantics"))
-                    .parse_sources(&named(files.views()), &named(files.topics()))
-            }
-        }
-    }
-}
-
 /// The scan for whichever source this manager reads.
 ///
 /// Replaces a `materialise -> Option` that only knew the compiled arm and left
@@ -1439,10 +1407,9 @@ mod tests {
             ["alpha", "zeta"],
             "sorted by path below the kind, as the directory loader orders them"
         );
-        let parsed = scan
-            .parse_semantic_model()
-            .expect("and parses and validates");
-        assert_eq!(parsed.semantic_layer.views.len(), 2);
+        LayerSource::from_parts(scan.directory(), scan.compiled_yaml())
+            .check_authoring()
+            .expect("and holds to the authoring rules");
 
         // The entity lookup goes by the row's own path, not the path below the kind.
         let ScanDir::Compiled(files) = &scan else {

@@ -9947,7 +9947,6 @@ dependencies = [
  "oxy-compile",
  "oxy-config",
  "oxy-preagg",
- "oxy-semantic",
  "oxy-shared",
  "oxy-surface-core",
  "oxy-workspace-request",
@@ -10509,7 +10508,6 @@ dependencies = [
  "hex",
  "http 1.5.0",
  "oxy-decision-wire",
- "oxy-semantic",
  "sea-orm",
  "serde",
  "serde_json",
@@ -10634,7 +10632,6 @@ dependencies = [
  "oxy-config",
  "oxy-git",
  "oxy-platform",
- "oxy-semantic",
  "oxy-shared",
  "oxy-test-utils",
  "parquet",
@@ -11196,17 +11193,11 @@ dependencies = [
 name = "oxy-semantic"
 version = "0.5.163"
 dependencies = [
- "minijinja",
  "oxy-airlayer-compat",
- "oxy-shared",
- "regex",
  "schemars 0.8.22",
  "serde",
  "serde_json",
  "serde_yaml",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
  "workspace-hack",
 ]
 

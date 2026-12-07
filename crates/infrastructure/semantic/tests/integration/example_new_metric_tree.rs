@@ -16,7 +16,7 @@ use std::path::PathBuf;
 /// Repo-root-relative path to the fixture's views.
 fn views_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../example_new/semantics/views")
+        .join("../../../example_new/semantics/views")
         .canonicalize()
         .expect("example_new fixture should exist at the repo root")
 }

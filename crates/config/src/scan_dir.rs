@@ -3,8 +3,7 @@
 //! in memory) and the materialised tempdirs an agent's `context:` globs and a
 //! monitor scan read. Moved here from `oxy_config_loader::config::scan` in depth G4a (wave G)
 //! so the workspace ports ([`crate::workspace_source::WorkspaceScan`]) can name
-//! them; `oxy` re-exports them at their old paths. Parsing with `oxy_semantic`
-//! stays in `oxy` (`oxy_config_loader::config::scan::ScanDirParse`).
+//! them; `oxy` re-exports them at their old paths.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -108,7 +107,30 @@ impl ScanDir {
             )),
         }
     }
+
+    /// [`Self::compiled_yaml`] with each file's workspace path beside its text,
+    /// for a check that names the file it refuses.
+    pub fn compiled_named_yaml(&self) -> Option<NamedYaml<'_>> {
+        match self {
+            ScanDir::Real(_) => None,
+            ScanDir::Compiled(files) => Some((
+                files
+                    .views
+                    .iter()
+                    .map(|f| (f.file_path.as_str(), f.yaml.as_str()))
+                    .collect(),
+                files
+                    .topics
+                    .iter()
+                    .map(|f| (f.file_path.as_str(), f.yaml.as_str()))
+                    .collect(),
+            )),
+        }
+    }
 }
+
+/// `(path, yaml)` pairs of a compiled revision's views and topics.
+pub type NamedYaml<'a> = (Vec<(&'a str, &'a str)>, Vec<(&'a str, &'a str)>);
 
 /// Which semantic entity a single-read resolves.
 #[derive(Clone, Copy)]

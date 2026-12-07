@@ -1898,7 +1898,7 @@ mod tests {
             "oxy_api_admin::routing",
             "oxy::connectors_admin",
             "oxy::database::client",
-            "oxy_semantic::parser",
+            "oxy_semantic::models",
             "oxy_airlayer_compat::engine",
             "agentic_connector_probe",
         ] {

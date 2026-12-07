@@ -2,7 +2,7 @@
 name = "oxy-semantic"
 version.workspace = true
 authors.workspace = true
-description = "Oxy Semantic Model"
+description = "Authoring schema of semantic view and topic files"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -12,21 +12,13 @@ exclude.workspace = true
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
-regex = { workspace = true }
-serde_yaml = { workspace = true }
-minijinja = { workspace = true }
-tracing = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# The oracle for `SemanticLayerError`'s messages (errors_tests.rs); not a
-# normal dependency, since a kernel contract names no other kernel crate.
-oxy-shared = { workspace = true }
-# The oracle for the `DriverForm` mirror (models.rs) and the example_new
-# metric tree test; a dev-dependency since V3-a moved `metric_tree` into it.
+# The oracle for the `DriverForm` mirror and the measure-type spellings
+# (models.rs): the schema must not advertise what airlayer refuses.
 oxy-airlayer-compat = { workspace = true }
-tempfile = { workspace = true }
+serde_yaml = { workspace = true }
 
 [lints]
 workspace = true

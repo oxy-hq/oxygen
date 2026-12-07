@@ -17,7 +17,7 @@ tests may take it as a dev-dependency:
 
 ```
 oxy-server  ── may import →  oxy (T2)  ── imports →  oxy-compile, oxy-git, oxy-platform (T1);
-                                                     kernel, oxy-config, oxy-semantic (T0)
+                                                     kernel, oxy-config (T0)
 ```
 
 - **Inner tiers take ports from `oxy-config`, never the `oxy` adapter; only `oxy-server`

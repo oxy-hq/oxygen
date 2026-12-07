@@ -17,7 +17,7 @@ use entity::{semantic_topics, semantic_views};
 use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 use oxy_config::scan_dir::{SemanticEntity, SemanticTarget};
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
-use oxy_config_loader::config::scan::{ScanDirParse, read_semantic_entity, scan_dir};
+use oxy_config_loader::config::scan::{read_semantic_entity, scan_dir};
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
 use uuid::Uuid;
@@ -156,10 +156,9 @@ async fn a_compiled_model_is_read_and_parsed_without_writing_a_directory() {
         "the path below the kind is not the row's path"
     );
 
-    let parsed = scan
-        .parse_semantic_model()
-        .expect("the validating parser reads the same text");
-    assert_eq!(parsed.semantic_layer.views.len(), 2);
+    LayerSource::from_parts(scan.directory(), scan.compiled_yaml())
+        .check_authoring()
+        .expect("the authoring check reads the same text");
 
     assert!(
         entries(tmp.path()).is_empty(),

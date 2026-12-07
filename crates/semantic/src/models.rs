@@ -1,12 +1,5 @@
-use regex::Regex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashMap,
-    fmt::{Display, Formatter},
-    hash::Hash,
-    sync::OnceLock,
-};
 
 /// Represents the type of an entity in the semantic model
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
@@ -38,26 +31,6 @@ pub struct Entity {
     pub keys: Option<Vec<String>>,
 }
 
-impl Entity {
-    /// Returns all keys for the entity as a vector
-    /// If both `key` and `keys` are set, returns `keys`
-    /// If only `key` is set, returns a single-element vector
-    pub fn get_keys(&self) -> Vec<String> {
-        if let Some(ref keys) = self.keys {
-            keys.clone()
-        } else if let Some(ref key) = self.key {
-            vec![key.clone()]
-        } else {
-            vec![]
-        }
-    }
-
-    /// Returns true if this entity has composite keys (multiple keys)
-    pub fn is_composite(&self) -> bool {
-        self.keys.as_ref().map(|k| k.len() > 1).unwrap_or(false)
-    }
-}
-
 /// Represents the data type of a dimension
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -67,22 +40,6 @@ pub enum DimensionType {
     Date,
     Datetime,
     Boolean,
-}
-
-impl Display for DimensionType {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                DimensionType::String => "String",
-                DimensionType::Number => "Number",
-                DimensionType::Date => "Date",
-                DimensionType::Datetime => "Datetime",
-                DimensionType::Boolean => "Boolean",
-            }
-        )
-    }
 }
 
 /// Represents a dimension in the semantic model
@@ -131,27 +88,6 @@ pub enum MeasureType {
     Median,
     Custom,
     Number,
-}
-
-impl Display for MeasureType {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                MeasureType::Count => "Count",
-                MeasureType::Sum => "Sum",
-                MeasureType::Average => "Average",
-                MeasureType::Min => "Min",
-                MeasureType::Max => "Max",
-                MeasureType::CountDistinct => "Count Distinct",
-                MeasureType::CountDistinctApprox => "Count Distinct Approx",
-                MeasureType::Median => "Median",
-                MeasureType::Custom => "Custom",
-                MeasureType::Number => "Number",
-            }
-        )
-    }
 }
 
 /// Represents a filter condition for measures
@@ -283,54 +219,6 @@ pub struct Measure {
     pub drivers: Option<Vec<Driver>>,
 }
 
-impl Dimension {
-    /// Check if the dimension expression contains variable references
-    pub fn has_variables(&self) -> bool {
-        static VARIABLE_REGEX: OnceLock<Regex> = OnceLock::new();
-        let regex = VARIABLE_REGEX.get_or_init(|| {
-            Regex::new(r"\{\{variables\.[^}]+\}\}").expect("Variable regex pattern should be valid")
-        });
-
-        regex.is_match(&self.expr)
-    }
-}
-
-impl Measure {
-    /// Check if the measure expression contains variable references
-    pub fn has_variables(&self) -> bool {
-        static VARIABLE_REGEX: OnceLock<Regex> = OnceLock::new();
-        let regex = VARIABLE_REGEX.get_or_init(|| {
-            Regex::new(r"\{\{variables\.[^}]+\}\}").expect("Variable regex pattern should be valid")
-        });
-
-        // Check both the main expression and filter expressions
-        let expr_has_vars = self
-            .expr
-            .as_ref()
-            .map(|e| regex.is_match(e))
-            .unwrap_or(false);
-        let filters_have_vars = self
-            .filters
-            .as_ref()
-            .map(|filters| filters.iter().any(|f| f.has_variables()))
-            .unwrap_or(false);
-
-        expr_has_vars || filters_have_vars
-    }
-}
-
-impl MeasureFilter {
-    /// Check if the filter expression contains variable references
-    pub fn has_variables(&self) -> bool {
-        static VARIABLE_REGEX: OnceLock<Regex> = OnceLock::new();
-        let regex = VARIABLE_REGEX.get_or_init(|| {
-            Regex::new(r"\{\{variables\.[^}]+\}\}").expect("Variable regex pattern should be valid")
-        });
-
-        regex.is_match(&self.expr)
-    }
-}
-
 /// Represents a view in the semantic model
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct View {
@@ -436,70 +324,6 @@ pub enum TopicFilterType {
     NotInDateRange(TopicDateRangeFilter),
 }
 
-impl PartialEq for TopicFilterType {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (TopicFilterType::Eq(a), TopicFilterType::Eq(b))
-            | (TopicFilterType::Neq(a), TopicFilterType::Neq(b))
-            | (TopicFilterType::Gt(a), TopicFilterType::Gt(b))
-            | (TopicFilterType::Gte(a), TopicFilterType::Gte(b))
-            | (TopicFilterType::Lt(a), TopicFilterType::Lt(b))
-            | (TopicFilterType::Lte(a), TopicFilterType::Lte(b)) => {
-                serde_json::to_string(&a.value).ok() == serde_json::to_string(&b.value).ok()
-            }
-            (TopicFilterType::In(a), TopicFilterType::In(b))
-            | (TopicFilterType::NotIn(a), TopicFilterType::NotIn(b)) => {
-                a.values.len() == b.values.len()
-                    && a.values.iter().zip(b.values.iter()).all(|(x, y)| {
-                        serde_json::to_string(x).ok() == serde_json::to_string(y).ok()
-                    })
-            }
-            (TopicFilterType::InDateRange(a), TopicFilterType::InDateRange(b))
-            | (TopicFilterType::NotInDateRange(a), TopicFilterType::NotInDateRange(b)) => {
-                serde_json::to_string(&a.from).ok() == serde_json::to_string(&b.from).ok()
-                    && serde_json::to_string(&a.to).ok() == serde_json::to_string(&b.to).ok()
-            }
-            _ => false,
-        }
-    }
-}
-
-impl Eq for TopicFilterType {}
-
-impl Hash for TopicFilterType {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        std::mem::discriminant(self).hash(state);
-        // Then hash the value(s)
-        match self {
-            TopicFilterType::Eq(f)
-            | TopicFilterType::Neq(f)
-            | TopicFilterType::Gt(f)
-            | TopicFilterType::Gte(f)
-            | TopicFilterType::Lt(f)
-            | TopicFilterType::Lte(f) => {
-                if let Ok(s) = serde_json::to_string(&f.value) {
-                    s.hash(state);
-                }
-            }
-            TopicFilterType::In(f) | TopicFilterType::NotIn(f) => {
-                for v in &f.values {
-                    if let Ok(s) = serde_json::to_string(v) {
-                        s.hash(state);
-                    }
-                }
-            }
-            TopicFilterType::InDateRange(f) | TopicFilterType::NotInDateRange(f) => {
-                if let Ok(s) = serde_json::to_string(&f.from) {
-                    s.hash(state);
-                }
-                if let Ok(s) = serde_json::to_string(&f.to) {
-                    s.hash(state);
-                }
-            }
-        }
-    }
-}
-
 /// Filter for topic-level filtering - simpler version of SemanticFilter
 /// Uses the same structure as query filters for consistency
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -509,43 +333,6 @@ pub struct TopicFilter {
     /// Filter type with embedded value
     #[serde(flatten)]
     pub filter_type: TopicFilterType,
-}
-
-impl PartialEq for TopicFilter {
-    fn eq(&self, other: &Self) -> bool {
-        self.field == other.field && self.filter_type == other.filter_type
-    }
-}
-
-impl Eq for TopicFilter {}
-
-impl Hash for TopicFilter {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.field.hash(state);
-        self.filter_type.hash(state);
-    }
-}
-
-/// Represents the complete semantic model configuration
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct SemanticLayer {
-    /// List of views in the semantic model
-    pub views: Vec<View>,
-    /// List of topics in the semantic model
-    pub topics: Option<Vec<Topic>>,
-    /// Global metadata and configuration
-    pub metadata: Option<HashMap<String, serde_json::Value>>,
-}
-
-impl SemanticLayer {
-    /// Creates a new semantic model with the specified views and topics
-    pub fn new(views: Vec<View>, topics: Option<Vec<Topic>>) -> Self {
-        Self {
-            views,
-            topics,
-            metadata: None,
-        }
-    }
 }
 
 #[cfg(test)]
@@ -654,9 +441,9 @@ drivers:
         assert_eq!(drivers[0].measure, "marketing.ad_spend");
     }
 
-    /// `crates/semantic/src/parser.rs` deserializes `.view.yml` through these
-    /// types, not airlayer's, so a measure type airlayer accepts and this enum
-    /// lacks fails to parse here — the drift this covers.
+    /// The JSON Schema is generated from these types, so
+    /// a measure type airlayer accepts and this enum
+    /// lacks would be rejected by `oxyc validate` — the drift this covers.
     #[test]
     fn measure_types_airlayer_accepts_deserialize() {
         for (yaml_name, expected) in [
