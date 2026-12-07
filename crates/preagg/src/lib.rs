@@ -6,8 +6,10 @@
 //!   `sql:` probe, through the in-memory cache, the manifest and the ledger).
 //! - [`rebuild`] rebuilds one stale rollup: CTAS, pull, manifest and cache.
 //!   `built_table` drops the warehouse table the build made once it is done
-//!   with it, and `leftover_tables` sweeps an Airhouse rollup schema of the
-//!   ones earlier builds left (off unless `OXY_PREAGG_LEFTOVER_SWEEP` is set).
+//!   with it, `failed_drops` remembers a table whose drop failed and drops it
+//!   in a later cycle, and `leftover_tables` sweeps an Airhouse rollup schema
+//!   of the ones earlier builds left (off unless `OXY_PREAGG_LEFTOVER_SWEEP`
+//!   is set).
 //! - [`retract`] removes a rollup's artifacts (a zero-row rebuild, a wrong
 //!   builder) under the manifest's publish lock.
 //! - [`generation`] is the builder-generation lever: the sweep that retracts
@@ -57,6 +59,7 @@
 pub mod blob;
 pub(crate) mod built_table;
 pub mod cycle;
+pub(crate) mod failed_drops;
 pub mod freshness;
 pub mod generation;
 pub mod ledger;

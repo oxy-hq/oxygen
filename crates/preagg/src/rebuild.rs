@@ -103,6 +103,7 @@ pub async fn rebuild_rollup(
     // Claimed before the CTAS, so a twin build in this process that finishes
     // first leaves the table for this one to pull (see `built_table`).
     let claim = crate::built_table::BuiltTable::enter(
+        rebuild_ctx.workspace_id,
         &rebuild_ctx.database_name,
         &rebuild_ctx.schema,
         &crate::built_table::built_table_name(&view.name, &rollup.hash, &date_str),
@@ -114,23 +115,29 @@ pub async fn rebuild_rollup(
             .get_connector(&rebuild_ctx.database_name)
             .await
             .map_err(|e| format!("get_connector failed: {e}"))?;
-        let entry = build_warehouse_table(
+        let dialect = connector_to_airlayer_dialect(connector.dialect());
+        let plan = plan_rollup_build(
             &view,
             &rollup,
             &current_refresh_key_value,
+            &rebuild_ctx.engine,
+            &rebuild_ctx.schema,
             &date_str,
-            &connector,
-            &rebuild_ctx,
-        )
-        .await?;
+            &dialect,
+        )?;
+        // From here the table may exist, whatever happens to this build.
+        claim.mark_statements_sent();
+        let entry = build_warehouse_table(&connector, plan, &rollup.hash).await?;
         let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(rebuild_ctx.workspace_id);
         tokio::fs::create_dir_all(&cache_dir)
             .await
             .map_err(|e| e.to_string())?;
         Ok::<_, String>((connector, entry, cache_dir))
     };
-    // A halt here drops `claim`, which releases it: either the CTAS never ran,
-    // or it failed and what it left is the sweep's (`leftover_tables`).
+    // A halt here drops `claim`, which releases it. When the statements had
+    // been sent the table may exist (the CTAS ran and a later statement
+    // failed, or the phase was stopped while the warehouse went on), so the
+    // claim remembers it for a later cycle to drop (`failed_drops`).
     let (connector, entry, cache_dir) =
         match bounded::run_phase(permits, &mut budget, cancel, prepare).await {
             Ok(prepared) => prepared,
@@ -286,45 +293,21 @@ pub(crate) async fn mirror_manifest_to_s3(blob: &dyn PreaggBlobStore, cache_dir:
 
 // ── Phase 1: warehouse CTAS ───────────────────────────────────────────────────
 
-/// Execute the warehouse CTAS statement for a single rollup.
-///
-/// Marks every other rollup in the view as fresh so the planner only
-/// generates a CTAS for the target rollup, avoiding invalid SQL from other
-/// rollups (e.g. aggregate-only rollups with no GROUP BY).
-///
-/// The engine is built from the cycle's whole layer while generation stays
-/// scoped to this one view — see `RebuildContext::engine` for why the two
-/// scopes have to differ.
-///
-/// Returns the `ManifestEntry` for the rebuilt rollup on success.
+/// Run a rollup's build plan on the warehouse: the CTAS, then the warehouse
+/// manifest's row. Returns the manifest entry of `rollup_hash`.
 async fn build_warehouse_table(
-    view: &oxy_airlayer_compat::View,
-    rollup: &oxy_airlayer_compat::preagg::RollupSpec,
-    current_refresh_key_value: &Option<String>,
-    date_str: &str,
     connector: &Arc<dyn DatabaseConnector>,
-    rebuild_ctx: &RebuildContext,
+    plan: oxy_airlayer_compat::preagg::BuildPlan,
+    rollup_hash: &str,
 ) -> Result<oxy_airlayer_compat::preagg::ManifestEntry, String> {
-    let dialect = connector_to_airlayer_dialect(connector.dialect());
-
-    let plan = plan_rollup_build(
-        view,
-        rollup,
-        current_refresh_key_value,
-        &rebuild_ctx.engine,
-        &rebuild_ctx.schema,
-        date_str,
-        &dialect,
-    )?;
-
     crate::warehouse::execute_build_plan(connector, &plan)
         .await
         .map_err(|e| e.to_string())?;
 
     plan.manifest_entries
         .into_iter()
-        .find(|e| e.rollup_hash == rollup.hash)
-        .ok_or_else(|| format!("manifest entry not found for {}", rollup.hash))
+        .find(|e| e.rollup_hash == rollup_hash)
+        .ok_or_else(|| format!("manifest entry not found for {rollup_hash}"))
 }
 
 /// Build the cycle's shared planning engine over the whole layer.
@@ -345,7 +328,11 @@ pub fn build_layer_engine(
 }
 
 /// Plan the CTAS for one rollup against the cycle's layer-wide engine,
-/// generating SQL for this view alone.
+/// generating SQL for this view alone. Nothing is sent to the warehouse.
+///
+/// Every other rollup in the view is marked fresh, so the planner generates a
+/// CTAS for the target rollup only and not invalid SQL from the others (an
+/// aggregate-only rollup with no GROUP BY, for one).
 ///
 /// The two scopes are deliberately different. The engine sees every view the
 /// cycle loaded, because that is what resolves a `parent:` chain or a measure

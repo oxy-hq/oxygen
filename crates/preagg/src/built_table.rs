@@ -12,8 +12,15 @@
 //! second), so a table left behind is one table leaked per rebuild: on a
 //! scheduled refresh, and on every worker restart, whose builder-generation
 //! sweep rebuilds every rollup. Dropping it here, when the build is over,
-//! stops that. [`crate::leftover_tables`] sweeps what was left before this
-//! existed, and what a crash between the CTAS and this drop still leaves.
+//! stops that.
+//!
+//! The drop can fail: a warehouse that ends in the middle of a cycle closes
+//! the connection every build of that cycle would drop through. A table whose
+//! drop failed, and one a build stopped on after it had sent its statements,
+//! is remembered in [`crate::failed_drops`], and a later cycle of the same
+//! workspace drops it. [`crate::leftover_tables`] sweeps what was left before
+//! any of this existed, and what a process that dies before the drop still
+//! leaves.
 //!
 //! One name can be in use by two builds at once: two same-shape rollups of
 //! one view hash identically and so share a table name within a cycle, and
@@ -30,10 +37,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use agentic_core::connector::DatabaseConnector;
+use uuid::Uuid;
 
 /// How long the drop may take. A drop is a catalog write and is fast on every
 /// engine; a warehouse that does not answer in this long leaves the table to
-/// the sweep rather than hold the rebuild's task.
+/// a later cycle (`crate::failed_drops`) rather than hold the rebuild's task.
 const DROP_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The table name airlayer gives one build of a rollup. It must match
@@ -43,9 +51,18 @@ pub(crate) fn built_table_name(view: &str, rollup_hash: &str, date_str: &str) ->
     format!("{view}__{rollup_hash}__{date_str}")
 }
 
+/// The builds in this process that hold one table.
+#[derive(Default)]
+struct Holders {
+    /// How many builds may still read the table.
+    count: usize,
+    /// Whether any of them sent its build statements, so the table may exist.
+    statements_sent: bool,
+}
+
 /// Builds in this process that may still read a table, by [`key`].
-fn in_flight() -> &'static Mutex<HashMap<String, usize>> {
-    static IN_FLIGHT: OnceLock<Mutex<HashMap<String, usize>>> = OnceLock::new();
+fn in_flight() -> &'static Mutex<HashMap<String, Holders>> {
+    static IN_FLIGHT: OnceLock<Mutex<HashMap<String, Holders>>> = OnceLock::new();
     IN_FLIGHT.get_or_init(Default::default)
 }
 
@@ -61,50 +78,83 @@ fn key(database: &str, schema: &str, table: &str) -> String {
 pub(crate) fn is_in_flight(database: &str, schema: &str, table: &str) -> bool {
     let map = in_flight().lock().unwrap_or_else(|p| p.into_inner());
     map.get(&key(database, schema, table))
-        .is_some_and(|count| *count > 0)
+        .is_some_and(|holders| holders.count > 0)
+}
+
+/// What releasing a claim found.
+enum Released {
+    /// Another build in this process still holds the table, or this claim was
+    /// already released.
+    NotLast,
+    /// No build in this process holds the table any more.
+    Last {
+        /// Whether a holder sent its build statements, so the table may exist.
+        statements_sent: bool,
+    },
 }
 
 /// One build's claim on its table, taken before the CTAS. Released by
-/// [`BuiltTable::finish`], or by `Drop` if the build is aborted (the table is
-/// then the sweep's).
+/// [`BuiltTable::finish`], or by `Drop` if the build stops before it gets
+/// there (a failed or cancelled CTAS, an aborted task).
 pub(crate) struct BuiltTable {
     key: String,
+    workspace_id: Uuid,
+    database: String,
     schema: String,
     table: String,
     released: bool,
 }
 
 impl BuiltTable {
-    pub(crate) fn enter(database: &str, schema: &str, table: &str) -> Self {
+    pub(crate) fn enter(workspace_id: Uuid, database: &str, schema: &str, table: &str) -> Self {
         let key = key(database, schema, table);
         let mut map = in_flight().lock().unwrap_or_else(|p| p.into_inner());
-        *map.entry(key.clone()).or_default() += 1;
+        map.entry(key.clone()).or_default().count += 1;
         Self {
             key,
+            workspace_id,
+            database: database.to_string(),
             schema: schema.to_string(),
             table: table.to_string(),
             released: false,
         }
     }
 
-    /// Release the claim. `true` when no other build in this process still
-    /// holds the table, so this one may drop it.
-    fn release(&mut self) -> bool {
+    /// The build is about to send its statements to the warehouse. From here
+    /// the table may exist, so a build that stops without reaching
+    /// [`BuiltTable::finish`] leaves a table to drop.
+    pub(crate) fn mark_statements_sent(&self) {
+        let mut map = in_flight().lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(holders) = map.get_mut(&self.key) {
+            holders.statements_sent = true;
+        }
+    }
+
+    /// Release the claim, and say whether any other build in this process
+    /// still holds the table.
+    fn release(&mut self) -> Released {
         if self.released {
-            return false;
+            return Released::NotLast;
         }
         self.released = true;
         let mut map = in_flight().lock().unwrap_or_else(|p| p.into_inner());
-        let Some(count) = map.get_mut(&self.key) else {
-            return true;
+        let Some(holders) = map.get_mut(&self.key) else {
+            return Released::Last {
+                statements_sent: false,
+            };
         };
-        *count = count.saturating_sub(1);
-        if *count == 0 {
-            map.remove(&self.key);
-            true
-        } else {
-            false
+        holders.count = holders.count.saturating_sub(1);
+        if holders.count > 0 {
+            return Released::NotLast;
         }
+        let statements_sent = holders.statements_sent;
+        map.remove(&self.key);
+        Released::Last { statements_sent }
+    }
+
+    /// Keep the table for a later cycle of this workspace to drop.
+    fn remember_failed_drop(&self) {
+        crate::failed_drops::remember(self.workspace_id, &self.database, &self.schema, &self.table);
     }
 
     /// The build is over, whatever its outcome: drop the table unless another
@@ -112,34 +162,44 @@ impl BuiltTable {
     /// build never reached the warehouse, so there is nothing to drop.
     ///
     /// Never fails the rebuild: a drop that errors or times out is logged, and
-    /// the table is left to [`crate::leftover_tables`] (Airhouse) or stays
-    /// behind as before (other warehouses).
+    /// the table is remembered for a later cycle of this workspace to drop
+    /// ([`crate::failed_drops`]).
     pub(crate) async fn finish(mut self, connector: Option<&Arc<dyn DatabaseConnector>>) {
-        let last = self.release();
+        let released = self.release();
         let Some(connector) = connector else {
             return;
         };
         let dialect = crate::rebuild::connector_to_airlayer_dialect(connector.dialect());
         let fq_table = dialect.qualify_table(&self.schema, &self.table);
-        if !last {
+        if matches!(released, Released::NotLast) {
             tracing::debug!(
                 table = %fq_table,
                 "preagg: another build in this process shares this rollup table; it drops it"
             );
             return;
         }
-        drop_table(connector, &fq_table).await;
+        if !drop_table(connector, &fq_table).await {
+            self.remember_failed_drop();
+        }
     }
 }
 
 impl Drop for BuiltTable {
+    /// A build that stopped before [`BuiltTable::finish`]. When it had sent
+    /// its statements the table may exist, and nothing else would drop it.
     fn drop(&mut self) {
-        self.release();
+        if let Released::Last {
+            statements_sent: true,
+        } = self.release()
+        {
+            self.remember_failed_drop();
+        }
     }
 }
 
-/// `DROP TABLE IF EXISTS` through the connector the build wrote with, bounded
-/// by [`DROP_TIMEOUT`]. Logged either way; never an error.
+/// `DROP TABLE IF EXISTS` through a connector, bounded by [`DROP_TIMEOUT`].
+/// Logged either way; never an error. `false` when the table was not dropped:
+/// what happens to it then is the caller's to decide.
 pub(crate) async fn drop_table(connector: &Arc<dyn DatabaseConnector>, fq_table: &str) -> bool {
     let sql = format!("DROP TABLE IF EXISTS {fq_table}");
     match tokio::time::timeout(DROP_TIMEOUT, connector.execute_statement(&sql)).await {
@@ -151,7 +211,7 @@ pub(crate) async fn drop_table(connector: &Arc<dyn DatabaseConnector>, fq_table:
             tracing::warn!(
                 table = %fq_table,
                 error = %e,
-                "preagg: could not drop the rollup's warehouse table; it is left behind"
+                "preagg: could not drop the rollup's warehouse table"
             );
             false
         }
@@ -159,7 +219,7 @@ pub(crate) async fn drop_table(connector: &Arc<dyn DatabaseConnector>, fq_table:
             tracing::warn!(
                 table = %fq_table,
                 timeout_secs = DROP_TIMEOUT.as_secs(),
-                "preagg: dropping the rollup's warehouse table timed out; it is left behind"
+                "preagg: dropping the rollup's warehouse table timed out"
             );
             false
         }

@@ -3,8 +3,9 @@
 //! Until [`crate::built_table`], no build dropped its warehouse table, and each
 //! build names a new one (`{view}__{hash}__{YYYYMMDDTHHMMSS}`), so every
 //! rebuild leaked one: a staging tenant reached ~104,800 columns of them and
-//! its warehouse went out of memory. A build now drops its own table, but a
-//! process that dies between the CTAS and that drop still leaves one. This
+//! its warehouse went out of memory. A build now drops its own table, and a
+//! drop that fails is retried in a later cycle ([`crate::failed_drops`]), but
+//! a process that ends before the table is dropped still leaves one. This
 //! sweep removes both kinds, once per untargeted cycle, for the workspace the
 //! cycle is for.
 //!

@@ -13,9 +13,9 @@ use uuid::Uuid;
 use crate::built_table::{BuiltTable, built_table_name, is_in_flight};
 use crate::rebuild::{RebuildContext, RebuildOutcome, build_layer_engine, rebuild_rollup};
 
-const SCHEMA: &str = "preagg";
+pub(crate) const SCHEMA: &str = "preagg";
 
-fn orders_view() -> oxy_airlayer_compat::View {
+pub(crate) fn orders_view() -> oxy_airlayer_compat::View {
     serde_yaml::from_str(
         r#"
 name: orders
@@ -44,13 +44,15 @@ measures:
     .expect("orders view fixture parses")
 }
 
-fn by_status(view: &oxy_airlayer_compat::View) -> oxy_airlayer_compat::preagg::RollupSpec {
+pub(crate) fn by_status(
+    view: &oxy_airlayer_compat::View,
+) -> oxy_airlayer_compat::preagg::RollupSpec {
     oxy_airlayer_compat::preagg::resolve_rollups(view)
         .expect("rollups resolve")
         .remove(0)
 }
 
-async fn duckdb_with_orders() -> Arc<dyn DatabaseConnector> {
+pub(crate) async fn duckdb_with_orders() -> Arc<dyn DatabaseConnector> {
     let duck: Arc<dyn DatabaseConnector> =
         Arc::new(DuckDbConnector::in_memory().expect("in-memory duckdb"));
     duck.execute_statement(
@@ -62,7 +64,7 @@ async fn duckdb_with_orders() -> Arc<dyn DatabaseConnector> {
     duck
 }
 
-async fn tables_in(connector: &Arc<dyn DatabaseConnector>, schema: &str) -> Vec<String> {
+pub(crate) async fn tables_in(connector: &Arc<dyn DatabaseConnector>, schema: &str) -> Vec<String> {
     let sql = format!(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = '{schema}' \
          ORDER BY table_name"
@@ -82,7 +84,7 @@ async fn tables_in(connector: &Arc<dyn DatabaseConnector>, schema: &str) -> Vec<
 }
 
 /// Every database name resolves to the one DuckDB.
-struct OneDatabase(Arc<dyn DatabaseConnector>);
+pub(crate) struct OneDatabase(pub(crate) Arc<dyn DatabaseConnector>);
 
 #[async_trait::async_trait]
 impl ConnectorProvider for OneDatabase {
@@ -92,7 +94,7 @@ impl ConnectorProvider for OneDatabase {
 }
 
 /// Removes the workspace's cache directory under the state dir.
-struct RemoveOnDrop(std::path::PathBuf);
+pub(crate) struct RemoveOnDrop(pub(crate) std::path::PathBuf);
 
 impl Drop for RemoveOnDrop {
     fn drop(&mut self) {
@@ -194,8 +196,9 @@ async fn a_table_two_builds_share_is_dropped_by_the_last_to_finish() {
     .await
     .expect("table");
 
-    let first = BuiltTable::enter(database, SCHEMA, table);
-    let second = BuiltTable::enter(database, SCHEMA, table);
+    let workspace_id = Uuid::new_v4();
+    let first = BuiltTable::enter(workspace_id, database, SCHEMA, table);
+    let second = BuiltTable::enter(workspace_id, database, SCHEMA, table);
     first.finish(Some(&duck)).await;
     assert_eq!(tables_in(&duck, SCHEMA).await, vec![table.to_string()]);
     assert!(is_in_flight(database, SCHEMA, table));
@@ -205,12 +208,15 @@ async fn a_table_two_builds_share_is_dropped_by_the_last_to_finish() {
     assert!(!is_in_flight(database, SCHEMA, table));
 }
 
-/// A build that is aborted releases its claim, so the table is the sweep's.
+/// A build that is aborted before it sent anything releases its claim, and
+/// there is no table to remember.
 #[test]
 fn an_aborted_build_releases_its_claim() {
     let (database, table) = ("wh-abort-test", "orders__a1b2c3d4__20260101T000000");
-    let claim = BuiltTable::enter(database, SCHEMA, table);
+    let workspace_id = Uuid::new_v4();
+    let claim = BuiltTable::enter(workspace_id, database, SCHEMA, table);
     assert!(is_in_flight(database, SCHEMA, table));
     drop(claim);
     assert!(!is_in_flight(database, SCHEMA, table));
+    assert_eq!(crate::failed_drops::remembered(workspace_id), Vec::new());
 }
