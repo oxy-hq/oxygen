@@ -111,6 +111,14 @@ fn parameters_decl(value: Value) -> Result<ParametersDecl, String> {
 /// Parse a `*.decision.yml` document without resolving or validating it.
 pub fn parse_file(yaml: &str) -> Result<DecisionFile, SpecError> {
     let mut root: Value = serde_yaml::from_str(yaml).map_err(fail)?;
+    let inline = (root.get("parameters")).is_some_and(|p| p.get("schema").is_none());
+    if inline {
+        // As `spec::parse` reads it: a parameter's `per_entity:` joins the spec's list.
+        let problems = crate::spec::move_per_entity(&mut root);
+        if !problems.is_empty() {
+            return Err(SpecError { problems });
+        }
+    }
     let map = root
         .as_mapping_mut()
         .ok_or_else(|| fail("a decision file must be a mapping"))?;

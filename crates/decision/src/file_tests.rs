@@ -384,3 +384,50 @@ fn app_and_shares_are_refused_naming_the_manifest() {
 }
 
 const CONTROL_INLINE: &str = "parameters:\n  knob: { type: number, min: 50, max: 100, step: 5, default: 75 }\n  cover: { type: int, min: 1, max: 7, default: 3 }";
+
+#[test]
+fn inline_per_entity_resolves_as_spec_parse_does() {
+    // DE-03: `parse_file` refused `per_entity: true` as an unknown field, though
+    // `spec::parse` reads it into the spec's `per_entity` list.
+    let params = "parameters: { knob: { type: number, min: 50, max: 100, step: 5, default: 75, per_entity: true } }";
+    let file = parse_file(&doc(false, params)).unwrap();
+    let resolved = resolve(&file, None).unwrap();
+    assert!(
+        resolved.per_entity.contains("knob"),
+        "{:?}",
+        resolved.per_entity
+    );
+    assert_eq!(resolved, spec::parse(&doc(false, params)).unwrap());
+    let bad = params.replace("per_entity: true", "per_entity: maybe");
+    let p = parse_file(&doc(false, &bad)).unwrap_err().problems;
+    assert!(
+        p.iter().any(|l| l.contains("parameters.knob.per_entity")),
+        "{p:?}"
+    );
+}
+
+#[test]
+fn a_narrowing_that_excludes_the_schema_default_is_accepted() {
+    // DE-16: the default belongs to the control schema, which the decision cannot change; a
+    // `search:` range that leaves it out is still a narrowing (schema 50..100, default 75).
+    let spec = resolved("    knob: { min: 80, max: 100 }").unwrap();
+    assert!(matches!(
+        spec.parameters["knob"],
+        ParameterSpec::Number {
+            min: 80.0,
+            max: 100.0,
+            default: 75.0,
+            ..
+        }
+    ));
+    let off_step = resolved("    knob: { min: 52, max: 100, step: 4 }").unwrap();
+    assert!(matches!(
+        off_step.parameters["knob"],
+        ParameterSpec::Number {
+            min: 52.0,
+            step: Some(4.0),
+            ..
+        }
+    ));
+    resolved("    cover: { min: 4, max: 7 }").unwrap();
+}

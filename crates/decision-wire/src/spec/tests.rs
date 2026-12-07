@@ -2,6 +2,7 @@ use super::*;
 
 mod measure_metrics;
 mod names_and_limits;
+mod review_checks;
 mod sources;
 
 const FBM: &str = r#"
@@ -320,7 +321,7 @@ fn edge_shape_rules_are_enforced() {
     assert!(
         problems(&bad_at)
             .iter()
-            .any(|l| l.contains(".at must be > 0"))
+            .any(|l| l.contains(".at must be a finite number > 0"))
     );
     let affects = AD_EDGES.replace("affects: demand_a", "affects: ghost");
     assert!(

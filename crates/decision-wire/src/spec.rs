@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer};
 mod tests;
 mod validate;
 pub use validate::MAX_HORIZON;
-pub(crate) use validate::{is_identifier, parameter as validate_parameter};
+pub(crate) use validate::{is_identifier, move_per_entity, parameter as validate_parameter};
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -429,6 +429,7 @@ pub fn parse(yaml: &str) -> Result<DecisionSpec, SpecError> {
     let mut value: serde_yaml::Value =
         serde_yaml::from_str(yaml).map_err(|e| fail(e.to_string()))?;
     let mut problems = validate::refuse_deferred(&mut value);
+    problems.extend(validate::move_per_entity(&mut value));
     let spec = match serde_yaml::from_value::<DecisionSpec>(value) {
         Ok(spec) => {
             problems.extend(validate::validate(&spec));

@@ -11,16 +11,17 @@ use crate::limits::{MAX_LEVELS, quantile_key, stepped_count};
 
 /// The longest `history.length`, in steps.
 pub const MAX_HISTORY: usize = 10_000;
+/// The largest `seed`: the module receives it as a JavaScript number, exact only up to
+/// `2^53 - 1` (`Number.MAX_SAFE_INTEGER`); a larger one would reach it rounded.
+pub const MAX_SEED: u64 = (1 << 53) - 1;
 /// The longest horizon a decision may plan, in steps (ruling B12′): every grid and the
 /// forecast view are sized by it, so a huge one is refused before any date arithmetic.
 pub const MAX_HORIZON: usize = 5000;
 
 /// Inspect the raw YAML for constructs a later phase resolves, report them in
-/// the plan's words, and strip them so the rest still deserializes. A parameter's
-/// `per_entity: true` moves to the spec's `per_entity` list.
+/// the plan's words, and strip them so the rest still deserializes.
 pub(super) fn refuse_deferred(root: &mut Value) -> Vec<String> {
     let mut problems = Vec::new();
-    let mut per_entity = Vec::new();
     let Some(params) = root.get_mut("parameters").and_then(Value::as_mapping_mut) else {
         return problems;
     };
@@ -32,6 +33,17 @@ pub(super) fn refuse_deferred(root: &mut Value) -> Vec<String> {
         params.remove("schema");
         params.remove("search");
     }
+    problems
+}
+
+/// Move each inline parameter's `per_entity: true` to the spec's `per_entity` list, so the
+/// parameter deserializes. `spec::parse` and `file::parse_file` both read it this way.
+pub(crate) fn move_per_entity(root: &mut Value) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut per_entity = Vec::new();
+    let Some(params) = root.get_mut("parameters").and_then(Value::as_mapping_mut) else {
+        return problems;
+    };
     for (name, def) in params.iter_mut() {
         let Some(map) = def.as_mapping_mut() else {
             continue;
@@ -64,7 +76,10 @@ pub(super) fn validate(spec: &DecisionSpec) -> Vec<String> {
     unique_names(spec, &mut p);
     shape(spec, &mut p);
     for (name, param) in &spec.parameters {
-        parameter(name, param, &mut p);
+        match spec.live_bounds.get(name) {
+            Some(&schema) => parameter_within(name, param, Some(schema), &mut p),
+            None => parameter(name, param, &mut p),
+        }
     }
     names_parameters(spec, &mut p);
     if let Some(h) = &spec.history {
@@ -94,6 +109,13 @@ fn shape(spec: &DecisionSpec, p: &mut Vec<String>) {
     }
     if spec.scenarios < 1 {
         p.push("scenarios must be at least 1".into());
+    }
+    if spec.seed > MAX_SEED {
+        p.push(format!(
+            "seed {} is over {MAX_SEED}, the largest a module receives exactly (a JavaScript \
+             number)",
+            spec.seed
+        ));
     }
     if spec.policies.is_empty() {
         p.push("policies must list at least one export".into());
@@ -254,6 +276,19 @@ fn on_step(value: f64, min: f64, step: f64) -> bool {
 }
 
 pub(crate) fn parameter(name: &str, param: &ParameterSpec, p: &mut Vec<String>) {
+    parameter_within(name, param, None, p);
+}
+
+/// `parameter`, for one a `search:` entry may have narrowed inside its control schema's
+/// `schema` bounds (`spec.live_bounds`). Its `default` is the schema's, which the decision
+/// cannot change, so it is checked against those bounds and not against the narrowed range
+/// or step: a narrowing may leave the default out.
+fn parameter_within(
+    name: &str,
+    param: &ParameterSpec,
+    schema: Option<(f64, f64)>,
+    p: &mut Vec<String>,
+) {
     let at = format!("parameters.{name}");
     match param {
         ParameterSpec::Number {
@@ -267,9 +302,10 @@ pub(crate) fn parameter(name: &str, param: &ParameterSpec, p: &mut Vec<String>) 
                 p.push(format!("{at}: min, max and default must be finite numbers"));
                 return;
             }
-            bounds(&at, *min, *max, *default, p);
+            let narrowed = narrowed_default(&at, *default, schema, p);
+            bounds(&at, *min, *max, narrowed, p);
             if let Some(s) = step {
-                step_ok(&at, (*min, *max, *default), *s, p);
+                step_ok(&at, (*min, *max, narrowed), *s, p);
             }
             if let Some(m) = max_step {
                 max_step_ok(&at, *m, max - min, p);
@@ -281,7 +317,8 @@ pub(crate) fn parameter(name: &str, param: &ParameterSpec, p: &mut Vec<String>) 
             default,
             max_step,
         } => {
-            bounds(&at, *min as f64, *max as f64, *default as f64, p);
+            let narrowed = narrowed_default(&at, *default as f64, schema, p);
+            bounds(&at, *min as f64, *max as f64, narrowed, p);
             if let Some(m) = max_step {
                 max_step_ok(&at, *m as f64, *max as f64 - *min as f64, p);
             }
@@ -297,28 +334,52 @@ pub(crate) fn parameter(name: &str, param: &ParameterSpec, p: &mut Vec<String>) 
     }
 }
 
-/// A number parameter's `step`: positive, within [`MAX_LEVELS`] levels, and landing on the
-/// default.
-fn step_ok(at: &str, (min, max, default): (f64, f64, f64), s: f64, p: &mut Vec<String>) {
+/// The default to check against the parameter's own bounds and step: itself, unless a
+/// control schema's bounds hold it, when it is checked against those here instead (`None`).
+fn narrowed_default(
+    at: &str,
+    default: f64,
+    schema: Option<(f64, f64)>,
+    p: &mut Vec<String>,
+) -> Option<f64> {
+    let Some((lo, hi)) = schema else {
+        return Some(default);
+    };
+    if !(lo <= default && default <= hi) {
+        p.push(format!(
+            "{at}.default {default} is outside the control schema's bounds"
+        ));
+    }
+    None
+}
+
+/// A number parameter's `step`: a finite number above 0, within [`MAX_LEVELS`] levels, and
+/// landing on the default when there is one to check (a narrowed parameter's is the schema's).
+fn step_ok(at: &str, (min, max, default): (f64, f64, Option<f64>), s: f64, p: &mut Vec<String>) {
     let count = stepped_count(min, max, s);
-    if !(s > 0.0) {
-        p.push(format!("{at}.step must be > 0"));
+    if !(s > 0.0 && s.is_finite()) {
+        p.push(format!("{at}.step must be a finite number > 0"));
     } else if !(count <= MAX_LEVELS as f64) {
         p.push(format!(
             "{at}.step {s} makes {count} levels from {min} to {max}, over the limit of \
              {MAX_LEVELS}"
         ));
-    } else if !on_step(default, min, s) {
+    } else if let Some(default) = default
+        && !on_step(default, min, s)
+    {
         p.push(format!(
             "{at}.default {default} is not on step {s} from min {min}"
         ));
     }
 }
 
-fn bounds(at: &str, min: f64, max: f64, default: f64, p: &mut Vec<String>) {
+/// `min <= max`, and the default inside them when there is one to check.
+fn bounds(at: &str, min: f64, max: f64, default: Option<f64>, p: &mut Vec<String>) {
     if min > max {
         p.push(format!("{at}: min {min} is above max {max}"));
-    } else if default < min || default > max {
+    } else if let Some(default) = default
+        && (default < min || default > max)
+    {
         p.push(format!(
             "{at}.default {default} is outside bounds [{min}, {max}]"
         ));
@@ -383,13 +444,26 @@ fn edge_shape(at: &str, e: &CausalEdgeSpec, p: &mut Vec<String>) {
             "{at}: shape and at scale a multiply edge; form: add takes neither"
         ));
     }
-    if e.at.is_some_and(|a| !(a > 0.0)) {
-        p.push(format!("{at}.at must be > 0"));
+    if e.at.is_some_and(|a| !(a > 0.0 && a.is_finite())) {
+        p.push(format!("{at}.at must be a finite number > 0"));
     }
 }
 
 /// An assumed edge's coefficient, and a range's order.
 fn coefficient(at: &str, e: &CausalEdgeSpec, p: &mut Vec<String>) {
+    let finite = match &e.coefficient {
+        Some(RangeSpec::Fixed(c)) => c.is_finite(),
+        Some(RangeSpec::Range { low, likely, high }) => {
+            [low, likely, high].iter().all(|v| v.is_finite())
+        }
+        None => true,
+    };
+    if !finite {
+        p.push(format!(
+            "{at}.coefficient must be finite numbers (no .inf or .nan)"
+        ));
+        return;
+    }
     match &e.coefficient {
         None if e.source == super::EdgeSource::Assumed => {
             p.push(format!("{at}: an assumed edge needs a coefficient"));
@@ -499,8 +573,8 @@ fn driver(spec: &DecisionSpec, at: &str, d: &str, p: &mut Vec<String>) {
 
 fn goal_and_expressions(spec: &DecisionSpec, p: &mut Vec<String>) {
     match (&spec.goal.maximize, &spec.goal.minimize) {
-        (Some(g), None) => parses("goal.maximize", g, p),
-        (None, Some(g)) => parses("goal.minimize", g, p),
+        (Some(g), None) => goal_side("goal.maximize", g, spec, p),
+        (None, Some(g)) => goal_side("goal.minimize", g, spec, p),
         _ => p.push("goal needs exactly one of maximize / minimize".into()),
     }
     for (name, m) in &spec.metrics {
@@ -510,7 +584,52 @@ fn goal_and_expressions(spec: &DecisionSpec, p: &mut Vec<String>) {
         }
     }
     for (i, c) in spec.constraints.iter().enumerate() {
-        parses(&format!("constraints[{i}]"), c, p);
+        constraint(&format!("constraints[{i}]"), c, spec, p);
+    }
+}
+
+/// A goal reads `pNN(m)` / `mean(m)` of declared metrics only: what the run compiles
+/// (`oxy_decision::goal`), checked here so a typo is a compile problem, not a failed run.
+fn goal_side(at: &str, src: &str, spec: &DecisionSpec, p: &mut Vec<String>) {
+    match expr::parse(src) {
+        Ok(e) => goal_reads(at, &e, spec, p),
+        Err(e) => p.push(format!("{at}: {e}")),
+    }
+}
+
+/// A constraint is one inequality between two goal-language sides.
+fn constraint(at: &str, src: &str, spec: &DecisionSpec, p: &mut Vec<String>) {
+    use expr::{CmpOp, Expr};
+    match expr::parse(src) {
+        Err(e) => p.push(format!("{at}: {e}")),
+        Ok(Expr::Cmp(CmpOp::Eq | CmpOp::Ne, ..)) => p.push(format!(
+            "{at}: equality constraints are refused: a quantile never meets them exactly"
+        )),
+        Ok(Expr::Cmp(_, l, r)) => {
+            goal_reads(at, &l, spec, p);
+            goal_reads(at, &r, spec, p);
+        }
+        Ok(_) => p.push(format!(
+            "{at}: a constraint is one comparison (<, <=, >, >=)"
+        )),
+    }
+}
+
+fn goal_reads(at: &str, e: &expr::Expr, spec: &DecisionSpec, p: &mut Vec<String>) {
+    let mut next = 0;
+    let compiled = expr::compile(e, expr::CallSet::Goal, &mut |_| {
+        next += 1;
+        Some(next - 1)
+    });
+    match compiled {
+        Err(e) => p.push(format!("{at}: {e}")),
+        Ok(c) => {
+            for call in c.goal_calls() {
+                if !spec.metrics.contains_key(&call.metric) {
+                    p.push(format!("{at}: unknown metric `{}`", call.metric));
+                }
+            }
+        }
     }
 }
 
