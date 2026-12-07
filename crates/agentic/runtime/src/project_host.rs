@@ -125,7 +125,7 @@ pub trait ProjectHost: Send + Sync {
     /// up by id when they pick up a queued row.
     ///
     /// No default (B16): no answer is safe. The nil UUID is a real id (the
-    /// local single workspace, `LOCAL_WORKSPACE_ID`), so a cloud host that
+    /// local single workspace, `CLI_WORKSPACE_ID`), so a cloud host that
     /// left it to a default would stamp runs, backfill ranges and automation
     /// runs into the wrong workspace, and recovery would look them up there.
     fn workspace_id(&self) -> uuid::Uuid;

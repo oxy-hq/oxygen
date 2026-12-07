@@ -105,14 +105,6 @@ const ALLOWED: &[(&str, &str)] = &[
          never cached, and it never updates a slug nor deletes a row",
     ),
     (
-        // Was `airhouse/src/local_seed.rs` until crate-depth B2, then
-        // `server/src/commands/local_seed.rs` until domain G-root-a. Not under
-        // `commands/src/dev/seed/` (SEED_PREFIXES): `serve` runs it on boot.
-        "commands/src/local_seed.rs",
-        "creates the nil-UUID local-mode org only if it is missing — a miss is \
-         never cached, and it never updates a slug or deletes a row",
-    ),
-    (
         "api-airway/src/admin/handlers_tests.rs",
         "test fixture: inserts an org per case under a fresh uuid slug so the \
          platform-scope cases have something to scope against. Inserts only — a \

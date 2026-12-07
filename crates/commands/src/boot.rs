@@ -31,8 +31,8 @@ pub trait BootHost {
 
     /// For the role just declared: the shared-state settings a fleet role needs
     /// (`shared_state_check::check_process_env`), then the sign-in provider
-    /// (`auth_provider_check::check`). `local`: `oxy serve --local`.
-    fn check_process_env(&self, role: Role, local: bool) -> Result<(), OxyError>;
+    /// (`auth_provider_check::check`).
+    fn check_process_env(&self, role: Role) -> Result<(), OxyError>;
 
     /// The notifications seam (`SurfaceSeams::notifications`): refuse a
     /// composition without it, then install it over the binary's run queue.

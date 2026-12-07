@@ -114,7 +114,7 @@ fn every_customer_route_is_served_by_a_serve_pod() {
         }
     }
     assert!(
-        checked > 50,
+        checked > 40,
         "the walk should reach the customer surface ({checked} routes checked)"
     );
     assert!(

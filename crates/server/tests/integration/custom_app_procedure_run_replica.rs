@@ -24,7 +24,6 @@ use oxy_api_custom_apps_agent::automation_run::{
     cancel_automation_run, poll_automation_run, start_automation_run_with,
 };
 use oxy_server::app_state::AppState;
-use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::DatabaseConnection;
@@ -46,7 +45,6 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
     let state = AppState {
         enterprise: false,
         internal: false,
-        mode: ServeMode::Cloud,
         observability: None,
         startup_cwd: PathBuf::new(),
         preagg_cache: None,

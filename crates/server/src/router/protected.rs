@@ -1,8 +1,5 @@
-//! Composes protected (auth-gated) routes for cloud and local modes.
-//!
-//! Cloud mounts [`build_global_routes`] alongside the workspace tree and
-//! applies the standard auth middleware. Local mode omits global routes
-//! and swaps in a guest-only auth stack plus the local workspace context.
+//! Composes protected (auth-gated) routes: [`build_global_routes`] alongside
+//! the workspace tree, under the standard auth middleware.
 
 use std::sync::Arc;
 
@@ -20,11 +17,9 @@ use oxy_shared::errors::OxyError;
 use crate::router::middlewares::api_key_query::api_key_query_middleware;
 use crate::router::middlewares::app_grant_scope::app_grant_scope_middleware;
 use crate::router::middlewares::app_publish_token_scope::app_publish_token_scope_middleware;
-use crate::router::middlewares::local_context::local_context_middleware;
 use crate::router::middlewares::timeout::timeout_middleware;
 use crate::router::middlewares::token_grant_scope::token_grant_scope_middleware;
 use crate::router::middlewares::token_usage::token_usage_middleware;
-use oxy_shared::serve_mode::ServeMode;
 use oxy_surface_core::agent_body::shape_for_agent;
 use oxy_workspace_runtime::request::workspace_context::{
     workspace_access_middleware, workspace_middleware,
@@ -44,7 +39,6 @@ pub(super) fn build_protected_routes(
     // Workspace-scoped surface crates (composed by the `oxy-server` root) merge
     // HERE — before the workspace middleware — so they inherit the workspace
     // subscription guard + `workspace_middleware` rather than reproducing them.
-    // Empty in local mode.
     //
     // They carry their own role declarations because a merge has no prefix to
     // hang one on, and unlike the Postgres-only surfaces this seam also carries
@@ -80,7 +74,7 @@ pub(super) fn build_protected_routes(
             ))
         });
     let extra_workspace_routes = with_agentic_state(extra_workspace_routes, &agentic.state);
-    let workspace = build_workspace_routes(app_state.clone(), agentic, false)
+    let workspace = build_workspace_routes(app_state.clone(), agentic)
         .merge_declared(extra_workspace_routes, &extra_workspace_decls)
         .map_router(|r| {
             r.layer(middleware::from_fn_with_state(
@@ -191,73 +185,6 @@ pub fn external_auth_layers<S: Clone + Send + Sync + 'static>(routes: Router<S>)
         .layer(middleware::from_fn(api_key_query_middleware))
 }
 
-/// Local-mode protected routes: mount the same `build_workspace_routes` content
-/// surface under `/{workspace_id}` (mirroring the cloud router's URL shape, so
-/// existing `Path<WorkspacePath>` extractors still work). The URL segment in
-/// local mode is always `LOCAL_WORKSPACE_ID` (nil UUID) — clients hardcode it.
-///
-/// `build_global_routes` (org + workspace CRUD) is intentionally omitted.
-/// However the per-user Airhouse routes ARE mounted here too: they're per-user
-/// + per-org and don't depend on workspace context. Local mode seeds a
-/// nil-UUID org with the local guest user as Owner, so the existing
-/// per-org provision flow works untouched.
-pub(super) fn build_local_protected_routes(
-    app_state: AppState,
-    agentic: AgenticSurface,
-    // Local mode reaches these too — their handlers carry live `is_local()`
-    // branches — so merge before the local-context layer, exactly as cloud does.
-    extra_workspace_routes: Router<AppState>,
-    extra_workspace_decls: Vec<oxy_shared::fleet_role::RouteRoleDecl>,
-    catalog: SurfaceSeam,
-) -> (Router<AppState>, Vec<Decl>) {
-    // Same discovery surface as cloud. Local mode omits the global tree, so it
-    // is merged separately rather than inherited — a CLI that can enumerate
-    // production but not a developer's own box is the wrong way round.
-    let root = RoleRouter::new(app_state.clone())
-        .merge_declared(catalog.routes.with_state(()), &catalog.decls);
-    let extra_workspace_routes = with_agentic_state(extra_workspace_routes, &agentic.state);
-    let workspace = build_workspace_routes(app_state.clone(), agentic, true)
-        .merge_declared(extra_workspace_routes, &extra_workspace_decls)
-        .map_router(|r| {
-            r.route_layer(middleware::from_fn_with_state(
-                app_state,
-                local_context_middleware,
-            ))
-        });
-
-    let (router, decls, _) = root
-        .merge_undeclared(
-            oxy_api_data_plane::airhouse::router::<AppState>(),
-            "airhouse provisioning is per-user and per-org, never per-workspace",
-        )
-        .merge_undeclared(
-            oxy_api_data_plane::oltp::router::<AppState>(),
-            "per-org OLTP status is Postgres-only; no workspace files on any path",
-        )
-        .nest("/{workspace_id}", workspace)
-        .into_parts();
-    // Same as the cloud arm: absolute paths, because `install_declarations` no
-    // longer prefixes.
-    (router, crate::role_manifest::api_prefixed(decls))
-}
-
-/// See [`apply_middleware`] — same reason, local mode.
-pub(super) fn apply_local_middleware(
-    protected_routes: Router<AppState>,
-    declarations: Vec<Decl>,
-) -> Result<Router<AppState>, OxyError> {
-    crate::role_manifest::install_declarations(declarations);
-    Ok(protected_routes
-        .route_layer(middleware::from_fn(timeout_middleware))
-        .route_layer(middleware::from_fn_with_state(
-            AuthState::guest_only(oxy_authn::ports::AuthPlatform::new(
-                oxy_platform::ProcessPlatformDb,
-            )),
-            auth_middleware,
-        ))
-        .route_layer(middleware::from_fn(api_key_query_middleware)))
-}
-
 /// Loud JSON 404 for the external API surface. Without an explicit fallback,
 /// an unmatched `/external/api/*` path lets its default 404 propagate up to
 /// serve.rs's `.fallback_service(main)` and gets the SPA HTML back — which is
@@ -291,7 +218,6 @@ async fn external_api_not_found() -> Response {
 pub(super) fn build_external_api_router(
     app_state: AppState,
     agentic: AgenticSurface,
-    mode: ServeMode,
     // The external seam (`SurfaceSeams::external`): surface crates' routes for
     // standalone apps, merged here so they get the same workspace context, auth
     // and CORS as the curated routes beside them.
@@ -302,23 +228,17 @@ pub(super) fn build_external_api_router(
         .into_router()
         .merge(extra_external_routes);
 
-    // Resolve the `{workspace_id}` context exactly as the main surface does,
-    // per mode. Runs AFTER auth (it needs the authenticated user).
-    let with_context = match mode {
-        ServeMode::Cloud => curated.layer(middleware::from_fn_with_state(
-            oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                crate::app_state::workspace_request_state(&app_state),
-                crate::runtime_host::runtime_host(),
-                crate::platform_publisher::PipelinePlatformPublisher::shared(),
-                crate::ide_forwarder::IdeProxyForwarder::shared(),
-            ),
-            workspace_middleware,
-        )),
-        ServeMode::Local => curated.route_layer(middleware::from_fn_with_state(
-            app_state.clone(),
-            local_context_middleware,
-        )),
-    };
+    // Resolve the `{workspace_id}` context exactly as the main surface does.
+    // Runs AFTER auth (it needs the authenticated user).
+    let with_context = curated.layer(middleware::from_fn_with_state(
+        oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+            crate::app_state::workspace_request_state(&app_state),
+            crate::runtime_host::runtime_host(),
+            crate::platform_publisher::PipelinePlatformPublisher::shared(),
+            crate::ide_forwarder::IdeProxyForwarder::shared(),
+        ),
+        workspace_middleware,
+    ));
 
     let routes = Router::new()
         .nest("/{workspace_id}", with_context)
@@ -420,7 +340,7 @@ mod tests {
             .split('/')
             .map(|seg| {
                 if seg.starts_with('{') {
-                    // Not a UUID: the nil UUID is `LOCAL_WORKSPACE_ID`
+                    // Not a UUID: the nil UUID is `CLI_WORKSPACE_ID`
                     // elsewhere in this crate, and a token that means nothing
                     // reads better in the failure message.
                     "__param__"

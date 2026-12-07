@@ -340,7 +340,7 @@ mod tests {
     /// The surface state over the real workspace ports, built as `oxy-server`'s
     /// mount builds it from a bare router state (domain S1-6c: no `AppState`).
     fn test_state() -> WorldModelState {
-        use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
+        use oxy_surface_core::sub_states::SemanticCaches;
         use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};
         let compile_host = oxy_compile_runtime::reconcile::enqueue::compile_host();
         let local_duckdb = crate::workspace_ports::local_duckdb();
@@ -367,7 +367,6 @@ mod tests {
             ),
             caches: SemanticCaches::fresh(),
             tenancy: crate::workspace_ports::tenancy_membership(),
-            profile: ServeProfile::cloud(),
             revisions: oxy_compile_runtime::compiled_revisions(),
             opener: crate::workspace_ports::read_only_workspace_opener(),
         }

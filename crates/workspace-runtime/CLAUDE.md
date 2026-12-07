@@ -56,8 +56,7 @@ hands both to `agentic_http::router(state, drivers)` and its siblings.
 `workspace_middleware` (`src/request/workspace_context.rs`, in this crate)
 builds the per-workspace adapter and inserts it as an extension. The
 background drivers (`crates/server/src/drivers/`) build the same adapter
-through `src/driver_ctx.rs`. `crates/server/src/router/middlewares/local_context.rs`
-also builds one, but it is the legacy `--local` path: do not design around it.
+through `src/driver_ctx.rs`.
 
 ```rust
 // The host's opener builds the workspace (depth G5b); `install` puts the

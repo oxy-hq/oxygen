@@ -32,13 +32,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The routes `build_workspace_routes` mounts, each with its handler. The two
-/// legacy `--local` `/setup` handlers (`router/local_setup.rs`) are all of them
-/// since the semantic surface left (2026-11-16); both are POST and `route_fleet`.
-const EXPECTED_MOUNTS: &[(&str, &str)] = &[
-    ("/setup/empty", "setup_empty"),
-    ("/setup/demo", "setup_demo"),
-];
+/// The routes `build_workspace_routes` mounts itself, each with its handler.
+/// Empty since the legacy `--local` `/setup` handlers were removed: every
+/// workspace route now rides a surface seam. A route mounted here again is
+/// listed (POST and `route_fleet`) so the parser keeps being exercised.
+const EXPECTED_MOUNTS: &[(&str, &str)] = &[];
 
 /// Routes whose handler takes the extractor but which are deliberately not
 /// IdeOnly. Each needs a reason, because each is a place the derivation is
@@ -52,8 +50,8 @@ const FLEET_OK_DESPITE_EXTRACTOR: &[(&str, &str)] = &[
 /// Where the handlers the workspace router mounts live, each with the prefix
 /// its files are keyed under. Before decompose LIFT (2026-11-23) this was
 /// `oxy-app`'s `src/server/api` alone; the router took its own handler files up
-/// into `oxy-server` with it (`router/local_setup.rs` and the router-only
-/// middlewares, `admin/mod.rs`), so those directories were walked beside what
+/// into `oxy-server` with it (the router-only
+/// middlewares and `admin/mod.rs`), so those directories were walked beside what
 /// was left of `oxy-app`'s, until decompose DEL deleted that crate
 /// (2026-11-25) with no handler left in it.
 fn api_roots() -> Vec<(&'static str, PathBuf)> {
@@ -65,7 +63,7 @@ fn api_roots() -> Vec<(&'static str, PathBuf)> {
 }
 
 /// Every `.rs` file under the [`api_roots`], keyed by its root's prefix and its
-/// path relative to that root (`router/local_setup.rs`), never by its file name.
+/// path relative to that root (`router/workspace.rs`), never by its file name.
 ///
 /// It was keyed by file stem, and this tree reuses names freely: `mod.rs`,
 /// `handlers.rs`, `dto.rs`, and two `app.rs`. Each collision kept whichever
@@ -395,13 +393,13 @@ fn api_sources_keeps_every_file_even_when_names_repeat() {
     // handlers went missing rather than only that a count is off. (The
     // sentinel was `thread.rs` until it left for `oxy-api-threads` on
     // 2026-11-16, then `data.rs` until it left for `oxy-api-semantic` the same
-    // day; `local_setup.rs` is as unique a name in this tree, and the router
-    // mounts its handlers.)
-    let local_setup = sources
-        .get("router/local_setup.rs")
-        .expect("router/local_setup.rs is where the router's `local_setup::` handlers live");
+    // day; `workspace.rs` is as unique a name in this tree, and it holds
+    // the workspace router's assembly.)
+    let workspace = sources
+        .get("router/workspace.rs")
+        .expect("router/workspace.rs is where the workspace router is assembled");
     assert!(
-        local_setup.contains("fn setup_empty("),
-        "the `router/local_setup.rs` entry is not router/local_setup.rs, so every `/setup` handler is missing",
+        workspace.contains("fn build_workspace_routes("),
+        "the `router/workspace.rs` entry is not router/workspace.rs, so the workspace router's source is missing",
     );
 }

@@ -15,7 +15,7 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub id: Uuid,
     /// Owning workspace (scopes the range in shared multi-tenant Postgres).
-    /// `Uuid::nil()` (LOCAL_WORKSPACE_ID) for the single-tenant local/CLI path.
+    /// `Uuid::nil()` (CLI_WORKSPACE_ID) for the single-tenant local/CLI path.
     pub workspace_id: Uuid,
     /// The `*.airway.yml` pipeline this backfill targets.
     pub pipeline_ref: String,

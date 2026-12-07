@@ -175,7 +175,6 @@ AREAS = [
     ("crates/server/src/role_middleware.rs",              "HTTP router / fleet routing"),
     ("crates/server/src/role_middleware_tests.rs",        "HTTP router / fleet routing"),
     ("crates/server/tests/integration/routing",           "HTTP router / fleet routing"),
-    ("crates/server/tests/integration/local_mode_router.rs", "HTTP router / fleet routing"),
     ("crates/observability",                              "Observability (traces)"),
     # The console's handlers moved out of oxy-app into crates/api-observability
     # 2026-11-15; the old paths keep their history.

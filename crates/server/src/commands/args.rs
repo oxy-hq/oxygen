@@ -65,15 +65,6 @@ pub struct ServeArgs {
     #[clap(long, default_value_t = false)]
     pub enterprise: bool,
 
-    /// Run in local mode: single workspace rooted at the current directory,
-    /// no orgs, guest authentication. Ignores configured auth provider env vars.
-    ///
-    /// WARNING: local mode disables authentication entirely. Do not expose
-    /// a `--local` instance on a non-loopback interface without a reverse
-    /// proxy that restricts access.
-    #[clap(long, default_value_t = false)]
-    pub local: bool,
-
     /// Disable in-process agentic workers: HTTP only, no startup recovery and
     /// no periodic global driver loop.
     ///
@@ -157,16 +148,12 @@ mod tests {
     use super::*;
     use clap::Parser;
 
+    /// `--local` was the legacy single-workspace, no-auth mode. It is gone, and
+    /// clap must refuse it rather than ignore it, so nobody believes they are
+    /// running without authentication.
     #[test]
-    fn local_flag_defaults_to_false() {
-        let args = ServeArgs::parse_from(["oxy"]);
-        assert!(!args.local);
-    }
-
-    #[test]
-    fn local_flag_is_parsed() {
-        let args = ServeArgs::parse_from(["oxy", "--local"]);
-        assert!(args.local);
+    fn local_flag_is_refused() {
+        assert!(ServeArgs::try_parse_from(["oxy", "--local"]).is_err());
     }
 
     #[test]

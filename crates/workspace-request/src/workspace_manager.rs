@@ -7,7 +7,7 @@
 //!
 //! Each reads the value its publisher left through
 //! `oxy_config::workspace_request_values` (oxy's `publish_manager`, behind
-//! both `workspace_middleware` and `local_context`); the publishers cannot
+//! `workspace_middleware`); the publishers cannot
 //! name this crate, so the key lives in the kernel.
 //!
 //! The route-classification type gate is the `S: IdeRouterState` bound on

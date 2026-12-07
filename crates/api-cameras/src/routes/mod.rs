@@ -73,8 +73,7 @@ pub fn router(db: DatabaseConnection, airhouse: SharedCameraAirhouse) -> Router 
 
 /// Operator-facing workspace-scoped tree. Designed to be merged into
 /// the app crate's `build_workspace_routes`, which nests it under
-/// `/{workspace_id}` and applies `workspace_middleware` (cloud) or
-/// `local_context_middleware` (local).
+/// `/{workspace_id}` and applies `workspace_middleware`.
 ///
 /// Mount with something like:
 ///

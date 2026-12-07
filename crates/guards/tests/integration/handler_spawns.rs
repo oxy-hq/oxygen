@@ -36,8 +36,7 @@
 //! ## Scope and precision
 //!
 //! The walk covers the handler layer that went up into `oxy-server` with the
-//! router (`server/src/{admin,router/middlewares}/**` and
-//! `server/src/router/local_setup.rs`; `crates/app/src/server/api/**` was walked
+//! router (`server/src/{admin,router/middlewares}/**`; `crates/app/src/server/api/**` was walked
 //! until decompose DEL deleted oxy-app), every `crates/api-*/src/**`
 //! (`crates/app/src/integrations/**` too, until its last request path, the OAuth
 //! connects, left for `oxy-api-workspace-config` on 2026-11-21), and the request-path
@@ -548,7 +547,7 @@ fn scan_roots() -> Vec<PathBuf> {
     let mut roots = vec![
         // What of `app/src/server/api` went up into `oxy-server` with the router
         // (decompose LIFT, 2026-11-23): the console shell and the router-only
-        // middlewares, with `local_setup.rs` (see `scanned_files`). Not the
+        // middlewares. Not the
         // rest of `router/`: route assembly was never this rule's layer.
         crates.join("server/src/admin"),
         crates.join("server/src/router/middlewares"),
@@ -674,9 +673,6 @@ fn scanned_files() -> Vec<PathBuf> {
     for root in scan_roots() {
         rust_sources(&root, &mut files);
     }
-    // The legacy `/setup` handlers, `app/src/server/api/local_setup.rs` until
-    // decompose LIFT: one file, beside the router assembly that is not walked.
-    files.push(crates_root().join("server/src/router/local_setup.rs"));
     files.retain(|f| !is_test_file(&rel_of(f)));
     files.sort();
     files

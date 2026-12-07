@@ -245,7 +245,7 @@ and CI fails if it grows. Where the code is right and the rule is not, say so at
   (`cargo run --bin migration` to force). Entities in `entity`, migrations in `migration`.
 - **Local development runs the production path** — `oxy serve --enterprise`, or `oxy start`
   for a Docker-Postgres dev box. Use it for tests, demos, role-split, S3/worker-fleet, and
-  anything production-shaped. (`--local` is the legacy no-auth mode; see product-context.md.)
+  anything production-shaped. (The old `--local` no-auth mode is removed.)
 - **A dev box is cloud mode with non-prod secrets**, so it is indistinguishable from prod by
   `ServeMode` — never gate dev behavior on `ServeMode::Local` or on error heuristics.
   Concretely: `ctx.email.send` hits real SES, so set `OXY_APP_EMAIL_LOCAL_TEST=1` (and

@@ -1005,10 +1005,11 @@ fn every_workspace_mount_is_declared() {
     // `/semantic/compile`, the topic and view details, `/semantic/objects`,
     // `/context-graph/sources`, the three `/revision*` reads and the two
     // `/semantic/preagg-*` routes) to `oxy-api-semantic`, floor `> 15` ->
-    // `> 5`. The floor guards the parser, not a count: surfaces leaving
-    // lower it.
+    // `> 5`; 4 after the legacy `/setup/*` pair left with `--local`, floor
+    // `> 5` -> `> 2`. The floor guards the parser, not a count: surfaces
+    // leaving lower it.
     assert!(
-        mounts.len() > 5,
+        mounts.len() > 2,
         "parser found only {} mounts — the router shape changed; fix parse_mounts",
         mounts.len()
     );
@@ -1216,37 +1217,29 @@ fn tenant_data_plane_routes_are_fleet_ok() {
     }
 }
 
-/// Both routers must mount the OLTP surface.
+/// The global router must mount the OLTP surface.
 ///
 /// This guards a failure that already happened once and is recorded in the
-/// design doc: `/oltp/me/connection` was mounted only in
-/// `build_local_protected_routes`, but cloud reaches these through
-/// `build_global_routes`. A missing route is not a 404 here — the SPA
-/// catch-all answers unknown paths with **HTTP 200 and `index.html`**, so
-/// the settings panel read it as "not provisioned" and the bug looked like
-/// a data problem. Source-level, like
+/// design doc: `/oltp/me/connection` was mounted in only one of two routers,
+/// and a missing route is not a 404 here — the SPA catch-all answers unknown
+/// paths with **HTTP 200 and `index.html`**, so the settings panel read it as
+/// "not provisioned" and the bug looked like a data problem. Source-level, like
 /// `fully_fs_builder_routes_classify_ide_only`, because the failure is a
 /// missing line rather than a wrong value.
 #[test]
-fn the_oltp_router_is_mounted_in_both_global_and_protected_routers() {
-    for (file, src) in [
-        ("router/global.rs", include_str!("router/global.rs")),
-        ("router/protected.rs", include_str!("router/protected.rs")),
-    ] {
-        assert!(
-            // The `.merge` prefix is part of the needle on purpose: matching
-            // the bare path would let a doc comment — or a commented-out
-            // mount, which is exactly how this broke the first time — satisfy
-            // the test. Both doors count: this branch mounts another crate's
-            // router through `merge_undeclared`, which carries the reason the
-            // merge has no declaration to hang a role on.
-            src.contains(".merge(oxy_api_data_plane::oltp::router")
-                || src.contains(".merge_undeclared(\n            oxy_api_data_plane::oltp::router")
-                || src.contains(".merge_undeclared(oxy_api_data_plane::oltp::router"),
-            "{file} must merge oxy_api_data_plane::oltp::router — a route missing from \
-                 one of the two routers answers 200 + index.html, not 404"
-        );
-    }
+fn the_oltp_router_is_mounted_in_the_global_router() {
+    let src = include_str!("router/global.rs");
+    assert!(
+        // The `.merge` prefix is part of the needle on purpose: matching
+        // the bare path would let a doc comment — or a commented-out
+        // mount, which is exactly how this broke the first time — satisfy
+        // the test.
+        src.contains(".merge(oxy_api_data_plane::oltp::router")
+            || src.contains(".merge_undeclared(\n            oxy_api_data_plane::oltp::router")
+            || src.contains(".merge_undeclared(oxy_api_data_plane::oltp::router"),
+        "router/global.rs must merge oxy_api_data_plane::oltp::router — a missing \
+         route answers 200 + index.html, not 404"
+    );
 }
 
 #[test]

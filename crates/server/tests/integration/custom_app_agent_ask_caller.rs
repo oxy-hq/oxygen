@@ -223,7 +223,8 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
 /// tick's entry point lives in `drivers/periodic/mod.rs` since the cloud tick
 /// moved out of `recovery.rs`, so both files are read.
 ///
-/// Four, not five, since domain G-root-a (2026-12-01): the driver loops moved
+/// Three, not four, since the local-mode stranded-run drive left with
+/// `--local`; four, not five, since domain G-root-a (2026-12-01): the driver loops moved
 /// to `oxy-commands`, which cannot name `agentic-pipeline` and reaches the
 /// entry points only through `oxy-server`'s `DriverHost` in `recovery.rs`. The
 /// startup pass's two call sites (local and per-workspace) became the one
@@ -247,7 +248,7 @@ fn every_recovery_entry_point_is_handed_the_caller_resolver() {
         + code.matches("recover_stranded_runs(").count()
         + code.matches("recover_pending_global_runs(").count();
     assert_eq!(
-        entry_points, 4,
+        entry_points, 3,
         "recovery.rs / periodic/mod.rs call a recovery entry point somewhere this test does not know about"
     );
     // The loops themselves (`oxy-commands`) reach the entry points only through

@@ -55,18 +55,6 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
     };
 
     let meta = oxy_api_workspaces::workspaces::get_workspace_meta(
-        axum::extract::State(oxy_api_workspaces::WorkspaceDetailsState {
-            profile: oxy_surface_core::sub_states::ServeProfile::cloud(),
-            opener: crate::workspace_ports::workspace_opener(),
-        }),
-        oxy_authn::extractor::AuthenticatedUserExtractor(oxy_authz::AuthenticatedUser {
-            id: uuid::Uuid::new_v4(),
-            email: Some("canary@example.com".to_string()),
-            name: "canary".to_string(),
-            picture: None,
-            status: oxy_authz::UserStatus::Active,
-            credential: None,
-        }),
         oxy_workspace_request::WorkspaceRoleExtractor(oxy_authz::WorkspaceRole::Admin),
         axum::extract::Extension(row),
         axum::extract::Path(workspace_id),

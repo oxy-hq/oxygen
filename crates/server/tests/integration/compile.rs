@@ -2,8 +2,7 @@
 //!
 //! Both tests are `#[ignore]` because they require a running
 //! PostgreSQL with the workspaces table seeded (a row with id =
-//! `Uuid::nil()`). Run locally after `oxy serve --local` or `oxy
-//! start` has primed the DB:
+//! `Uuid::nil()`). Run locally against a database that has one:
 //!
 //! ```text
 //! cargo nextest run -p oxy-server --test integration -E 'test(compile::)' --run-ignored only --no-fail-fast

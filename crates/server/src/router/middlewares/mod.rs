@@ -7,7 +7,6 @@
 pub mod api_key_query;
 pub mod app_grant_scope;
 pub mod app_publish_token_scope;
-pub mod local_context;
 pub mod request_id;
 pub mod timeout;
 pub mod token_grant_scope;

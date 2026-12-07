@@ -16,7 +16,6 @@ use oxy_commands::boot::BootHost;
 use oxy_commands::serve::{DevLogin, ListenHost, ServeApps, ServeBuild, ServeHost, ServeOptions};
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
-use oxy_shared::serve_mode::ServeMode;
 use tokio_util::sync::CancellationToken;
 use tower::service_fn;
 use utoipa_swagger_ui::SwaggerUi;
@@ -28,7 +27,6 @@ pub async fn start_server_and_web_app(
     seams: crate::router::SurfaceSeams,
 ) -> Result<(), OxyError> {
     let options = ServeOptions {
-        local: args.local,
         enterprise: args.enterprise,
         host: args.host.clone(),
         port: args.port,
@@ -66,23 +64,15 @@ impl BootHost for ServeComposition {
         Ok(crate::role_manifest::init_process_role_from_env())
     }
 
-    fn check_process_env(
-        &self,
-        role: crate::role_manifest::Role,
-        local: bool,
-    ) -> Result<(), OxyError> {
+    fn check_process_env(&self, role: crate::role_manifest::Role) -> Result<(), OxyError> {
         // Any role but `all` shares state with other nodes, and these settings are
         // what make the state shareable. Refuse here, before anything is built,
         // rather than boot onto this node's disk.
         crate::shared_state_check::check_process_env(role).map_err(OxyError::RuntimeError)?;
         // Same reason for sign-in: a fleet process with no provider would serve
         // every request as the guest user.
-        crate::auth_provider_check::check(
-            role,
-            local,
-            crate::auth_provider_check::provider_configured(),
-        )
-        .map_err(OxyError::RuntimeError)
+        crate::auth_provider_check::check(role, crate::auth_provider_check::provider_configured())
+            .map_err(OxyError::RuntimeError)
     }
 
     fn install_notifications(&mut self) -> Result<bool, OxyError> {
@@ -158,7 +148,6 @@ impl ServeHost for ServeComposition {
         // app consumes them below; axum `Router` clones are cheap.
         let internal_seams = self.seams.clone();
         let app = create_web_application(
-            build.mode,
             build.enterprise,
             build.observability.clone(),
             build.startup_cwd,
@@ -246,7 +235,6 @@ async fn init_service_tokens() -> Result<(), OxyError> {
 }
 
 async fn create_web_application(
-    mode: ServeMode,
     enterprise: bool,
     observability: Option<std::sync::Arc<dyn oxy_observability::ObservabilityStore>>,
     startup_cwd: std::path::PathBuf,
@@ -258,7 +246,6 @@ async fn create_web_application(
     let surface_openapi = seams.openapi.clone();
     let (api_router, external_api_router, preagg_ctx, drivers) =
         super::serve_background::api_router_and_boot(crate::router::ApiRouterArgs {
-            mode,
             enterprise,
             observability,
             startup_cwd,

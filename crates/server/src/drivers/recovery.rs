@@ -23,17 +23,13 @@ use std::sync::Arc;
 
 use agentic_http::AgenticState;
 use agentic_pipeline::platform::PlatformContext;
-use agentic_pipeline::recovery::{recover_active_runs, recover_stranded_runs};
+use agentic_pipeline::recovery::recover_active_runs;
 use agentic_runtime::state::RuntimeState;
 use oxy_commands::drivers::host::{
     DriverContext, DriverHost, PeriodicTick, RecoverArgs, WorkspaceAt,
 };
-use oxy_shared::serve_mode::ServeMode;
-
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_runtime::driver_ctx::{
-    DriverEnv, build_commit_compile_ctx, build_local_project_ctx,
-};
+use oxy_workspace_runtime::driver_ctx::{DriverEnv, build_commit_compile_ctx};
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::workspace_cache::{WorkspaceContextCache, new_workspace_context_cache};
 // `worker_ctx` is re-exported so `periodic` keeps this path.
@@ -59,7 +55,6 @@ pub use oxy_commands::drivers::recovery::INPROC_GLOBAL_WORKER_ENV;
 /// registry a driver injects is built from it.
 pub fn spawn_recovery(
     agentic_state: Arc<AgenticState>,
-    mode: ServeMode,
     // The node's Layer-1 preagg cache, from the same `AppState` the HTTP
     // middleware reads (see the moved function).
     preagg: PreaggCacheCtx,
@@ -68,7 +63,6 @@ pub fn spawn_recovery(
 ) {
     oxy_commands::drivers::recovery::spawn_recovery(
         agentic_state,
-        mode,
         preagg,
         Arc::new(ServerDriverHost {
             custom_tasks,
@@ -100,23 +94,6 @@ fn driver_context(ctx: Arc<OxyProjectContext>) -> DriverContext {
 
 #[async_trait::async_trait]
 impl DriverHost for ServerDriverHost {
-    async fn local_context(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        cwd: &std::path::Path,
-        preagg: &PreaggCacheCtx,
-    ) -> Option<DriverContext> {
-        // The host ports are built on a miss only, as the loops built them.
-        let ctx = self
-            .ws_cache
-            .get_or_build(oxy_shared::serve_mode::LOCAL_WORKSPACE_ID, || async {
-                let host = crate::runtime_host::runtime_host();
-                build_local_project_ctx(cwd, db, &preagg.parts(), &host).await
-            })
-            .await?;
-        Some(driver_context(ctx))
-    }
-
     async fn worker_context(
         &self,
         db: &sea_orm::DatabaseConnection,
@@ -177,22 +154,6 @@ impl DriverHost for ServerDriverHost {
         .await
     }
 
-    async fn drive_stranded_runs(&self, args: RecoverArgs<'_>) -> usize {
-        let db = args.db;
-        let platform: Arc<dyn PlatformContext> = args.ctx.platform;
-        recover_stranded_runs(
-            db.clone(),
-            args.runtime,
-            platform,
-            super::run_resolver(db),
-            args.router,
-            args.workspace_id,
-            build_custom_task_registry(db, args.preagg, &self.custom_tasks),
-            args.policy,
-        )
-        .await
-    }
-
     async fn drive_pending_runs(&self, args: RecoverArgs<'_>) -> usize {
         drive_pending(
             args.db,
@@ -205,25 +166,6 @@ impl DriverHost for ServerDriverHost {
             args.policy,
         )
         .await
-    }
-
-    async fn tick_schedules(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        workspace_id: uuid::Uuid,
-        ctx: &DriverContext,
-    ) -> usize {
-        // Airway seeds need a workspace surface: the context's other face.
-        agentic_pipeline::scheduler::tick_schedules(db, workspace_id, ctx.workspace.as_ref()).await
-    }
-
-    async fn tick_monitor_schedules(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        workspace_id: uuid::Uuid,
-        ctx: DriverContext,
-    ) -> usize {
-        agentic_pipeline::scheduler::tick_monitor_schedules(db, workspace_id, ctx.platform).await
     }
 
     async fn tick_health_schedules(&self, db: &sea_orm::DatabaseConnection) -> usize {
@@ -245,15 +187,6 @@ impl DriverHost for ServerDriverHost {
             policy: tick.policy,
         })
         .await
-    }
-
-    async fn bootstrap_monitors_from_file(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        workspace_id: uuid::Uuid,
-        cwd: &std::path::Path,
-    ) {
-        super::periodic::monitors::bootstrap_from_file(db, workspace_id, cwd).await;
     }
 
     async fn startup_housekeeping(&self, db: &sea_orm::DatabaseConnection, prune_orphans: bool) {

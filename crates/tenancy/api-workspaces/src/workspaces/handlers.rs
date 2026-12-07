@@ -13,7 +13,6 @@ use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_config::workspace_source::WorkspaceOpener;
 use oxy_git::GitClient;
 use oxy_git::cli::CliGitClient;
-use oxy_surface_core::sub_states::ServeProfile;
 use oxy_workspace_request::WorkspaceRoleExtractor;
 
 use super::detached::active_head;
@@ -52,49 +51,17 @@ pub fn workspace_repository_facts(
 /// Additive: `/details` is untouched and still serves both halves. This exists
 /// so the frontend can move one query at a time, and so the half that needs no
 /// working copy stops being unavailable whenever the ide is.
-///
-/// It delegates rather than duplicating the local-mode short-circuit and the
-/// storage-key computation, both of which have earned their comments. Splitting
-/// the *surface* is what unblocks the frontend; splitting the *bodies* can wait
-/// until the old route is retired.
 pub async fn get_workspace_meta(
-    state: State<crate::WorkspaceDetailsState>,
-    user: AuthenticatedUserExtractor,
     WorkspaceRoleExtractor(role): WorkspaceRoleExtractor,
     project: Extension<entity::workspaces::Model>,
     path: Path<Uuid>,
     oxy_workspace_request::FactoryAccess(factory_access): oxy_workspace_request::FactoryAccess,
 ) -> Result<ResponseJson<WorkspaceMetaResponse>, Response> {
-    // Local mode keeps the delegation. Both of the fields that can only be
-    // answered from disk — `requires_local_setup` and `workspace_error` — are
-    // set nowhere else, and the short-circuit that computes them has earned
-    // its comments.
-    if state.profile.mode.is_local() {
-        let ResponseJson(d) =
-            get_workspace(state, user, WorkspaceRoleExtractor(role), project, path).await?;
-        return Ok(ResponseJson(WorkspaceMetaResponse {
-            id: d.id,
-            name: d.name,
-            workspace_id: d.workspace_id,
-            created_at: d.created_at,
-            updated_at: d.updated_at,
-            workspace_error: d.workspace_error,
-            storage_key: d.storage_key,
-            current_user_role: d.current_user_role,
-            requires_local_setup: d.requires_local_setup,
-            // Local mode is one guest owner on their own machine: no Factory to gate.
-            factory_access: true,
-            // `--local` is the unmaintained no-remote mode: nothing to clone.
-            git_remote_url: None,
-            default_branch: None,
-            repo_subdir: None,
-        }));
-    }
-
-    // Cloud: not one field of this response comes off the filesystem.
+    // Not one field of this response comes off the filesystem.
     // `workspace_id`, `created_at` and `updated_at` are the same constants in
-    // both arms of `build_workspace_details_response`; `workspace_error` is
-    // only ever `Some` under `is_local`; `requires_local_setup` is `false`.
+    // `build_workspace_details_response`; `workspace_error` is `None` and
+    // `requires_local_setup` is `false`, both kept on the wire for a web app
+    // from before the `--local` removal.
     //
     // Delegating anyway meant inheriting `get_workspace`'s work AND its
     // failures: four git subprocesses and an `Origin::Disk` ConfigManager per
@@ -114,7 +81,7 @@ pub async fn get_workspace_meta(
         created_at: now.clone(),
         updated_at: now,
         workspace_error: None,
-        storage_key: compute_workspace_storage_key(workspace_id, None),
+        storage_key: compute_workspace_storage_key(workspace_id),
         current_user_role: role.as_str().to_string(),
         requires_local_setup: false,
         factory_access,
@@ -188,48 +155,20 @@ pub async fn get_workspace(
     Path(workspace_id): Path<Uuid>,
 ) -> Result<ResponseJson<WorkspaceDetailsResponse>, Response> {
     info!("Getting workspace details for ID: {}", workspace_id);
-    let profile: &ServeProfile = &state.profile;
 
     let role_str = role.as_str().to_string();
-
-    // Local-mode short-circuit: when there is no resolvable config.yml,
-    // skip the normal path (which 500s on path: None) and return the
-    // "setup required" shape so the FE renders the bootstrap dialog.
-    if profile.mode.is_local() {
-        let config_exists = match &project.path {
-            Some(p) => tokio::fs::try_exists(std::path::Path::new(p).join("config.yml"))
-                .await
-                .unwrap_or(false),
-            None => false,
-        };
-        if !config_exists {
-            // `setup_demo` / `setup_empty` write into `startup_cwd`, so hashing
-            // it here keeps the storage_key stable across the bootstrap → ready
-            // transition (the workspace path resolves to the same dir post-setup).
-            let storage_key =
-                compute_workspace_storage_key(workspace_id, Some(profile.startup_cwd.as_path()));
-            return Ok(build_workspace_details_response_for_uninitialized_local(
-                workspace_id,
-                &project.name,
-                role_str,
-                storage_key,
-            ));
-        }
-    }
 
     let workspace_root = workspace_root(&project)
         .await
         .map_err(IntoResponse::into_response)?;
 
-    let local_path_for_key = profile.mode.is_local().then_some(workspace_root.as_path());
-    let storage_key = compute_workspace_storage_key(workspace_id, local_path_for_key);
+    let storage_key = compute_workspace_storage_key(workspace_id);
 
     // A missing working copy is "not ready yet" only when THIS instance owns the
     // workspace filesystem. A stateless serve replica has no PVC, so `exists()`
     // is false there in normal operation; answering 503 would turn a benign
     // degraded page into an unusable one.
-    let missing_copy_is_transient =
-        !profile.mode.is_local() && oxy_surface_core::pods::role_manifest::process_is_fs_writable();
+    let missing_copy_is_transient = oxy_surface_core::pods::role_manifest::process_is_fs_writable();
 
     build_workspace_details_response(
         WorkspaceDetailsTarget {
@@ -238,7 +177,6 @@ pub async fn get_workspace(
             workspace_root: &workspace_root,
             opener: &*state.opener,
         },
-        profile.mode.is_local(),
         missing_copy_is_transient,
         role_str,
         storage_key,
@@ -312,18 +250,13 @@ pub struct WorkspaceDetailsTarget<'a> {
 
 pub async fn build_workspace_details_response(
     target: WorkspaceDetailsTarget<'_>,
-    // Set to true in local mode so the response reports `GitMode::None`
-    // even when a `.git` folder exists on disk. Opposite polarity from
-    // the router's `include_git_features` — matches `ServeMode::is_local`.
-    is_local: bool,
     // Whether a MISSING working copy should be reported as transient (503) or
     // as the flagged degrade (200). Deliberately a separate flag rather than
-    // derived from `is_local`: three distinct situations produce a missing
+    // derived from the role: two distinct situations produce a missing
     // directory and only one of them is transient.
-    //   - ide/all in cloud, volume not populated yet → TRANSIENT. Ours to own.
-    //   - serve replica in cloud → the ide is down and we are serving the
+    //   - ide/all, volume not populated yet → TRANSIENT. Ours to own.
+    //   - serve replica → the ide is down and we are serving the
     //     documented graceful degrade. Not ours, not transient.
-    //   - local mode → no upstream to restore from, so it is genuinely gone.
     missing_copy_is_transient: bool,
     current_user_role: String,
     storage_key: String,
@@ -340,46 +273,19 @@ pub async fn build_workspace_details_response(
         if missing_copy_is_transient {
             return Err(workspace_materializing_response(workspace_root));
         }
-        // The 200 with safe defaults and git shown as unavailable. Whether it
-        // carries a user-visible message depends on who is asking:
-        //
-        //   - LOCAL: the directory really is gone and the path is the user's
-        //     own filesystem, so naming it is the actionable thing to say.
-        //   - CLOUD serve replica: this is the DOCUMENTED degrade for a down
-        //     ide, i.e. expected operation — not an error. A server-side path
-        //     is our vocabulary, not the user's; they can neither verify nor
-        //     act on it. And the FE toasts `workspace_error` AND redirects to
-        //     the org root, which would defeat the very degrade this path
-        //     exists to serve. `git_mode: None` already tells the UI that git
-        //     is unavailable, and the ide-unavailable banner (raised by the
-        //     other IdeOnly requests 502ing) explains why.
-        let workspace_error = is_local.then(|| {
-            format!(
-                "Workspace directory not found: {}",
-                workspace_root.display()
-            )
-        });
+        // The 200 with safe defaults and git shown as unavailable, and no
+        // user-visible message. This is the DOCUMENTED degrade for a down ide on
+        // a serve replica, i.e. expected operation — not an error. A
+        // server-side path is our vocabulary, not the user's; they can neither
+        // verify nor act on it. And the FE toasts `workspace_error` AND
+        // redirects to the org root, which would defeat the very degrade this
+        // path exists to serve. `git_mode: None` already tells the UI that git
+        // is unavailable, and the ide-unavailable banner (raised by the other
+        // IdeOnly requests 502ing) explains why.
         return Ok(no_git_response(
             workspace_id,
             name,
             now,
-            workspace_error,
-            false,
-            current_user_role,
-            storage_key,
-        ));
-    }
-
-    // Local-mode servers disable all git features — routes are not
-    // mounted, capabilities must match. Force None regardless of
-    // what lives on disk.
-    if is_local {
-        return Ok(no_git_response(
-            workspace_id,
-            name,
-            now,
-            None,
-            false,
             current_user_role,
             storage_key,
         ));

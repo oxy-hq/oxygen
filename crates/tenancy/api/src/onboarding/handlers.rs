@@ -10,7 +10,6 @@ use tracing::error;
 
 use oxy_access::role_guards::{OrgWorkspaceProvisioner, WorkspaceAdmin};
 use oxy_shared::request_path::WorkspacePath;
-use oxy_surface_core::sub_states::ServeProfile;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
 
 use super::dto::*;
@@ -117,21 +116,18 @@ pub async fn setup_github(
 /// the workspace's config.yml. Runs behind workspace_middleware so access to the
 /// workspace is already verified.
 pub async fn onboarding_readiness(
-    State(profile): State<ServeProfile>,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Json<ReadinessResponse> {
     // Route is under /{workspace_id}/ behind workspace_middleware, which has
     // already enforced org membership. No separate access check needed.
     //
-    // Presence is resolved exactly as the runtime resolves the key — DB-only in
-    // cloud (an env var on the server must not mask a genuinely-missing
-    // workspace secret), DB + env fallback in local. Checking `std::env` alone
+    // Presence is DB-only (an env var on the server must not mask a
+    // genuinely-missing workspace secret). Checking `std::env` alone
     // reported every cloud-stored key as missing; see `secret_is_set`, which
     // `github_setup` shares so the two checks can't drift.
     let config_manager = workspace_manager.as_ref();
     let db_secret_manager = SecretManagerService::new(workspace_id);
-    let is_local = profile.mode.is_local();
 
     // Deduplicate by var name — two models sharing a key_var only surface once.
     let mut seen = std::collections::HashSet::new();
@@ -145,14 +141,7 @@ pub async fn onboarding_readiness(
         if !seen.insert(key.to_string()) {
             continue;
         }
-        if secret_is_set(
-            workspace_manager.secrets(),
-            &db_secret_manager,
-            is_local,
-            key,
-        )
-        .await
-        {
+        if secret_is_set(&db_secret_manager, key).await {
             llm_keys_present.push(key.to_string());
         } else {
             llm_keys_missing.push(key.to_string());
@@ -206,18 +195,14 @@ pub async fn test_llm_key(
 /// GET /{workspace_id}/onboarding/github-setup — return the setup work needed
 /// before a GitHub-imported workspace can be queried. See `GithubSetupResponse`.
 pub async fn github_setup(
-    State(profile): State<ServeProfile>,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
 ) -> Result<Json<GithubSetupResponse>, (StatusCode, String)> {
     let config_manager = workspace_manager.as_ref();
-    // Cloud mode uses a DB-only SecretManagerService so that env vars set on
-    // the server don't silently suppress the "add key" prompt.
+    // A DB-only SecretManagerService so that env vars set on the server don't
+    // silently suppress the "add key" prompt.
     let db_secret_manager = SecretManagerService::new(workspace_id);
-    // Local mode uses the workspace's SecretsManager (DB + env fallback) so
-    // keys set in .env are treated as present, matching runtime behaviour.
-    let is_local = profile.mode.is_local();
 
     // ── LLM keys ──────────────────────────────────────────────────────────────
     // Deduplicate by var name — two models sharing a key_var only surface once.
@@ -230,13 +215,7 @@ pub async fn github_setup(
         if !seen_llm_keys.insert(key_var.to_string()) {
             continue;
         }
-        let is_set = secret_is_set(
-            workspace_manager.secrets(),
-            &db_secret_manager,
-            is_local,
-            key_var,
-        )
-        .await;
+        let is_set = secret_is_set(&db_secret_manager, key_var).await;
         if is_set {
             continue;
         }
@@ -253,13 +232,7 @@ pub async fn github_setup(
         let vars = collect_warehouse_vars(&database);
         let mut missing_vars: Vec<GithubSetupMissingVar> = Vec::new();
         for var in vars {
-            let is_set = secret_is_set(
-                workspace_manager.secrets(),
-                &db_secret_manager,
-                is_local,
-                &var.var_name,
-            )
-            .await;
+            let is_set = secret_is_set(&db_secret_manager, &var.var_name).await;
             if is_set {
                 continue;
             }

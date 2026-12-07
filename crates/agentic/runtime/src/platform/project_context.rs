@@ -136,7 +136,7 @@ pub trait ProjectContext: Send + Sync {
     /// up by id when they pick up a queued row.
     ///
     /// Defaults to the nil UUID so test fakes + the local single-workspace
-    /// mode (where nil == `LOCAL_WORKSPACE_ID`) compile unchanged.
+    /// mode (where nil == `CLI_WORKSPACE_ID`) compile unchanged.
     fn workspace_id(&self) -> uuid::Uuid {
         uuid::Uuid::nil()
     }

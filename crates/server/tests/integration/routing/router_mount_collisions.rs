@@ -78,12 +78,13 @@ fn the_real_router_has_no_colliding_mounts() {
     // cloud-only global tree for the same crate. 104 the same day (read off
     // it) after Wave D2's thirteen semantic routes left the workspace tree for
     // `oxy-api-semantic` (both modes) and its three left the external tree,
-    // floor `> 120` -> `> 80`.
+    // floor `> 120` -> `> 80`. 46 (read off it) once the local router's
+    // duplicate declarations were gone with `--local`, floor `> 80` -> `> 30`.
     // Surfaces declare their own routes, so this drops
     // with each one that leaves; the floor guards against a tree that stopped
     // building, not a count.
     assert!(
-        declared.len() > 80,
+        declared.len() > 30,
         "only {} routes declared — the builder shape changed and this guard \
          stopped covering the tree",
         declared.len()

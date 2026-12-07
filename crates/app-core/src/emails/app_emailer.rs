@@ -153,10 +153,10 @@ impl AppEmailer {
     /// - `OXY_APP_EMAIL_FROM` — sender mailbox (default `noreply@oxygen-hq.com`).
     /// - `OXY_APP_EMAIL_REGION` — SES region (else the default AWS env chain).
     ///
-    /// Local mode (see `serve_mode`) defaults to the browser live-preview —
-    /// never SES on a laptop; cloud sends via SES. `OXY_APP_EMAIL_LOCAL_TEST`
-    /// optionally overrides (`0`/`false` → force SES; any other value → force
-    /// preview).
+    /// Sends via SES by default. `OXY_APP_EMAIL_LOCAL_TEST` switches to the
+    /// browser live-preview (`0`/`false`/`no` → SES; any other non-empty value →
+    /// preview); a dev box sets it (`.env.example` does) so it never sends for
+    /// real.
     pub fn from_env(app_name: impl Into<String>) -> Self {
         let from_mailbox = std::env::var("OXY_APP_EMAIL_FROM")
             .ok()
@@ -165,12 +165,11 @@ impl AppEmailer {
         let aws_region = std::env::var("OXY_APP_EMAIL_REGION")
             .ok()
             .filter(|s| !s.trim().is_empty());
-        // Default to the browser live-preview in local mode — never call SES on
-        // a dev laptop; cloud sends for real. The env var is an optional
-        // override (`0`/`false` → SES, any other value → preview).
+        // Sends for real unless `OXY_APP_EMAIL_LOCAL_TEST` asks for the preview
+        // (`0`/`false`/`no` → SES, any other non-empty value → preview).
         let local_test = match std::env::var("OXY_APP_EMAIL_LOCAL_TEST") {
             Ok(v) if !v.trim().is_empty() => !matches!(v.trim(), "0" | "false" | "no"),
-            _ => oxy_shared::serve_mode::process_is_local().unwrap_or(false),
+            _ => false,
         };
         Self {
             app_name: app_name.into(),
@@ -193,7 +192,7 @@ impl AppEmailer {
         // `messageId` anyway would reopen, one layer up, exactly the
         // dev-vs-prod blind spot that let the 7bit bug ship.
         let mime = self.compose(&msg)?;
-        // Local mode (or the `OXY_APP_EMAIL_LOCAL_TEST` override) previews in the
+        // The `OXY_APP_EMAIL_LOCAL_TEST` override previews in the
         // browser and never touches SES. In cloud, SES errors PROPAGATE: a
         // transient failure (DispatchFailure, credential rotation) must re-run via
         // the durable queue — never get swallowed behind a fake `messageId`. A

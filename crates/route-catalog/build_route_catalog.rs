@@ -683,8 +683,7 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// edit went 12.8 s to 21.4 s, decompose P1). `tests::doc_dirs_watched`
 /// fails if a handler doc lives in an oxy-server file outside these dirs.
 const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
-    // `oxy-server`: the handlers `core_routes` and the router mount (`healthcheck`,
-    // `local_setup`); first, in the slot of `crates/app/src` (dropped in Z0, deleted
+    // `oxy-server`: the handlers `core_routes` and the router mount (`healthcheck`); first, in the slot of `crates/app/src` (dropped in Z0, deleted
     // in DEL; `tests::doc_dirs_watched` pins that neither list names it again).
     "crates/server/src/core_routes",
     "crates/server/src/router",
@@ -981,11 +980,18 @@ fn collect_file(
         });
     }
 
+    // The role-declaring forms count too: `build_workspace_routes` mounts
+    // nothing but `.nest_declared(` and `.merge_undeclared(`, and without them
+    // the file would be skipped and its seed reported as not found.
     if !src.contains(".route(")
         && !src.contains(".route_fleet(")
         && !src.contains(".route_ide(")
         && !src.contains(".nest(")
+        && !src.contains(".nest_declared(")
+        && !src.contains(".nest_all(")
         && !src.contains(".merge(")
+        && !src.contains(".merge_declared(")
+        && !src.contains(".merge_undeclared(")
     {
         return;
     }

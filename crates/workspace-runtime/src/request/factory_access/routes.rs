@@ -236,7 +236,6 @@ pub const FACTORY: &[(&str, &str)] = &[
     // The setup checks: the Factory's setup wizard and the launcher's "Finish
     // setup" rows, which only staff are shown.
     ("GET", "/onboarding-readiness"),
-    ("*", "/setup/{*rest}"),
     ("*", "/source-uploads/{*rest}"),
     // ── Observability ─────────────────────────────────────────────────────────
     ("*", "/traces"),

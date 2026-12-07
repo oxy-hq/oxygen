@@ -1,7 +1,6 @@
 //! Public entry points that assemble the full router.
 //!
-//! [`api_router`] is the user-facing API (cloud or local, driven by
-//! [`ServeMode`]). [`internal_api_router`] is the internal port — always
+//! [`api_router`] is the user-facing API. [`internal_api_router`] is the internal port — always
 //! cloud-shape, protected by an API-key-only middleware.
 //!
 //! The builders only build. The background work a serve process runs — the
@@ -29,13 +28,9 @@ use oxy_shared::errors::OxyError;
 use tokio_util::sync::CancellationToken;
 
 use crate::router::middlewares::timeout::timeout_middleware;
-use oxy_shared::serve_mode::ServeMode;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
-use super::protected::{
-    apply_local_middleware, apply_middleware, build_external_api_router,
-    build_local_protected_routes, build_protected_routes,
-};
+use super::protected::{apply_middleware, build_external_api_router, build_protected_routes};
 use super::public::build_public_routes;
 use super::{AppState, build_cors_layer};
 use oxy_surface_core::function_seam::FunctionRuntime;
@@ -49,7 +44,6 @@ use oxy_surface_core::seams::{SurfaceSeam, SurfaceSeams};
 /// Starts no background work: [`api_router_with_state`] without the state.
 /// `oxy serve` calls that one and starts the boot jobs from the state.
 pub async fn api_router(
-    mode: ServeMode,
     enterprise: bool,
     observability: Option<std::sync::Arc<dyn oxy_observability::ObservabilityStore>>,
     startup_cwd: std::path::PathBuf,
@@ -58,7 +52,6 @@ pub async fn api_router(
     seams: SurfaceSeams,
 ) -> Result<(Router, Router, PreaggCacheCtx), OxyError> {
     let (router, external_router, preagg, _agentic_state) = api_router_with_state(ApiRouterArgs {
-        mode,
         enterprise,
         observability,
         startup_cwd,
@@ -73,7 +66,6 @@ pub async fn api_router(
 /// [`api_router`]'s arguments, gathered into one value for
 /// [`api_router_with_state`].
 pub struct ApiRouterArgs {
-    pub mode: ServeMode,
     pub enterprise: bool,
     pub observability: Option<std::sync::Arc<dyn oxy_observability::ObservabilityStore>>,
     pub startup_cwd: std::path::PathBuf,
@@ -83,10 +75,9 @@ pub struct ApiRouterArgs {
     pub disable_inprocess_workers: bool,
     /// Surface routes composed by the caller (the top `oxy-server` crate), by
     /// which side of the auth stack each lands on — see [`SurfaceSeams`]. The
-    /// api seam joins the protected tree BEFORE `apply_middleware` (cloud mode
-    /// only: local mode never mounts the org/global tree and drops it); the
+    /// api seam joins the protected tree BEFORE `apply_middleware`; the
     /// workspace seam goes INSIDE the `/{workspace_id}` nest; the public seam
-    /// merges beside `build_public_routes` in BOTH modes, with no auth layer.
+    /// merges beside `build_public_routes`, with no auth layer.
     pub seams: SurfaceSeams,
 }
 
@@ -98,7 +89,6 @@ pub async fn api_router_with_state(
     args: ApiRouterArgs,
 ) -> Result<(Router, Router, PreaggCacheCtx, Arc<AgenticState>), OxyError> {
     let ApiRouterArgs {
-        mode,
         enterprise,
         observability,
         startup_cwd,
@@ -188,7 +178,6 @@ pub async fn api_router_with_state(
     let app_state = AppState {
         enterprise,
         internal: false,
-        mode,
         observability,
         startup_cwd,
         preagg_cache,
@@ -251,68 +240,52 @@ pub async fn api_router_with_state(
     let public_decls = crate::role_manifest::api_prefixed(public_decls);
     let public_router = public_router.merge(extra_public_routes);
 
-    let protected_routes = match mode {
-        ServeMode::Cloud => {
-            // Surface crates mounted by the composition root (`oxy-server`) —
-            // e.g. `oxy-api-github`, `oxy-api-partner-console`, `oxy-api-onboarding`
-            // — are merged into the protected tree HERE, before `apply_middleware`,
-            // so they inherit the exact standard auth stack (auth / api-key /
-            // timeout / publish-token-scope) rather than re-applying it themselves
-            // (a reproduction that could drift into an auth bypass). A surface
-            // still re-applies its own inner middleware (e.g. github's org routes
-            // carry org_middleware).
-            //
-            // `extra_api_decls` is what keeps the seam honest: most of these mount
-            // Postgres-only routes and the FleetOk default is right for them, but
-            // onboarding clones a checkout onto node-local disk, so it declares.
-            let (routes, decls) = build_protected_routes(
-                app_state.clone(),
-                agentic.clone(),
-                extra_workspace_routes,
-                extra_workspace_decls,
-                preview_routes,
-                preview_decls,
-                catalog,
-                admin,
-                admin_nests,
-            );
-            // `build_protected_routes` already returned these `/api`-prefixed;
-            // a seam's declarations are relative to the same tree, so they need
-            // the same prefix or `classify` never matches them and the route
-            // silently takes the FleetOk default.
-            let mut decls = decls;
-            decls.extend(crate::role_manifest::api_prefixed(
-                extra_api_decls
-                    .iter()
-                    .map(|d| (d.method, d.path.to_string(), d.role))
-                    .collect(),
-            ));
-            decls.extend(public_decls.clone());
-            // `/customer-apps/{*path}` is mounted on the OUTER router in serve.rs,
-            // not in this tree, but this is the declaration set that gets
-            // installed — so the split its crate declares rides along rather than
-            // living in a table. Absolute: no `/api` prefix.
-            decls.extend(
-                outer_decls
-                    .iter()
-                    .map(|d| (d.method, d.path.to_string(), d.role)),
-            );
-            apply_middleware(routes.merge(extra_api_routes), decls)?
-        }
-        ServeMode::Local => {
-            // Workspace previews are staff-only and cloud-only; local mode drops
-            // the seam, as it did the in-tree mount.
-            drop((preview_routes, preview_decls));
-            let (routes, mut decls) = build_local_protected_routes(
-                app_state.clone(),
-                agentic.clone(),
-                extra_workspace_routes,
-                extra_workspace_decls,
-                catalog,
-            );
-            decls.extend(public_decls.clone());
-            apply_local_middleware(routes, decls)?
-        }
+    let protected_routes = {
+        // Surface crates mounted by the composition root (`oxy-server`) —
+        // e.g. `oxy-api-github`, `oxy-api-partner-console`, `oxy-api-onboarding`
+        // — are merged into the protected tree HERE, before `apply_middleware`,
+        // so they inherit the exact standard auth stack (auth / api-key /
+        // timeout / publish-token-scope) rather than re-applying it themselves
+        // (a reproduction that could drift into an auth bypass). A surface
+        // still re-applies its own inner middleware (e.g. github's org routes
+        // carry org_middleware).
+        //
+        // `extra_api_decls` is what keeps the seam honest: most of these mount
+        // Postgres-only routes and the FleetOk default is right for them, but
+        // onboarding clones a checkout onto node-local disk, so it declares.
+        let (routes, decls) = build_protected_routes(
+            app_state.clone(),
+            agentic.clone(),
+            extra_workspace_routes,
+            extra_workspace_decls,
+            preview_routes,
+            preview_decls,
+            catalog,
+            admin,
+            admin_nests,
+        );
+        // `build_protected_routes` already returned these `/api`-prefixed;
+        // a seam's declarations are relative to the same tree, so they need
+        // the same prefix or `classify` never matches them and the route
+        // silently takes the FleetOk default.
+        let mut decls = decls;
+        decls.extend(crate::role_manifest::api_prefixed(
+            extra_api_decls
+                .iter()
+                .map(|d| (d.method, d.path.to_string(), d.role))
+                .collect(),
+        ));
+        decls.extend(public_decls);
+        // `/customer-apps/{*path}` is mounted on the OUTER router in serve.rs,
+        // not in this tree, but this is the declaration set that gets
+        // installed — so the split its crate declares rides along rather than
+        // living in a table. Absolute: no `/api` prefix.
+        decls.extend(
+            outer_decls
+                .iter()
+                .map(|d| (d.method, d.path.to_string(), d.role)),
+        );
+        apply_middleware(routes.merge(extra_api_routes), decls)?
     };
 
     // Camera-fleet routes split across two mounting points:
@@ -344,12 +317,8 @@ pub async fn api_router_with_state(
     // `agentic_state` (never a second AgenticState) and returned separately so
     // the caller mounts it OUTSIDE the global `build_cors_layer` — that's what
     // lets its own permissive CORS govern preflight for these routes.
-    let external_router = build_external_api_router(
-        app_state.clone(),
-        agentic.clone(),
-        mode,
-        extra_external_routes,
-    );
+    let external_router =
+        build_external_api_router(app_state.clone(), agentic.clone(), extra_external_routes);
 
     // The Layer-1 cache is handed back so the caller can reach the surfaces it
     // mounts OUTSIDE this router — today the `/customer-apps/{*path}` serve
@@ -423,7 +392,6 @@ pub async fn internal_api_router(
     let app_state = AppState {
         enterprise,
         internal: true,
-        mode: ServeMode::Cloud,
         observability,
         startup_cwd: std::path::PathBuf::new(),
         preagg_cache: None,

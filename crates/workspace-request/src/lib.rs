@@ -58,9 +58,8 @@ pub type PlatformDatabase =
     Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>>;
 
 /// The workspace the workspace middleware resolved. `workspace_middleware`
-/// (cloud) and `local_context_middleware` (local) leave the row in the
-/// request's extensions; this reads it back. A handler that takes it is
-/// answered 401 on a tree those middlewares do not wrap.
+/// leaves the row in the request's extensions; this reads it back. A handler
+/// that takes it is answered 401 on a tree that middleware does not wrap.
 #[derive(Clone)]
 pub struct WorkspaceExtractor(pub workspaces::Model);
 

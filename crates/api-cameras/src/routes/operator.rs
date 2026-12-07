@@ -1,6 +1,6 @@
 //! Workspace-scoped operator routes. Mounted by the app crate under
-//! `/{workspace_id}/...` behind the standard `workspace_middleware`
-//! (cloud) or `local_context_middleware` (local). The path's
+//! `/{workspace_id}/...` behind the standard `workspace_middleware`.
+//! The path's
 //! `workspace_id` is therefore trusted — `workspace_middleware`
 //! rejects callers who aren't in the workspace's org *before* a
 //! handler in here runs.

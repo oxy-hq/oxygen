@@ -29,7 +29,7 @@ credentials = [
     "dep:tracing",
 ]
 # Tenant + user provisioners + admin HTTP client + env-driven config. Implies
-# `credentials`. No `oxy-authn`: the local-mode seeder that needed its
+# `credentials`. No `oxy-authn`: the seeder that needed its
 # `Identity` went up to oxy-server (`commands/local_seed.rs`).
 admin = [
     "credentials",

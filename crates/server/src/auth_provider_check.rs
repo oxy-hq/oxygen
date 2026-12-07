@@ -9,9 +9,8 @@
 //! signed-in user instead of failing.
 //!
 //! `OXY_ROLE=all` (what `oxy serve` is without an `OXY_ROLE`, and what
-//! `oxy start` runs) keeps the guest fallback, and so does `--local`, whose
-//! whole point is the guest. Every other role (`ide`, `serve`, `worker`) refuses
-//! to start.
+//! `oxy start` runs) keeps the guest fallback. Every other role (`ide`, `serve`,
+//! `worker`) refuses to start.
 
 use oxy_surface_core::process_role::Role;
 
@@ -25,11 +24,11 @@ pub fn provider_configured() -> bool {
         .unwrap_or(false)
 }
 
-/// `Err(message)` when `role` is not the single process, `local` is off, and no
-/// provider is configured. Inputs are passed in so the rule is testable without
-/// the process environment.
-pub fn check(role: Role, local: bool, provider_configured: bool) -> Result<(), String> {
-    if role == Role::All || local || provider_configured {
+/// `Err(message)` when `role` is not the single process and no provider is
+/// configured. Inputs are passed in so the rule is testable without the process
+/// environment.
+pub fn check(role: Role, provider_configured: bool) -> Result<(), String> {
+    if role == Role::All || provider_configured {
         return Ok(());
     }
     Err(format!(
@@ -50,7 +49,7 @@ mod tests {
     #[test]
     fn fleet_roles_refuse_without_a_provider() {
         for role in [Role::Ide, Role::Serve, Role::Worker] {
-            let err = check(role, false, false).expect_err("must refuse");
+            let err = check(role, false).expect_err("must refuse");
             assert!(err.contains(role.as_str()), "{err}");
             assert!(err.contains("MAGIC_LINK_FROM_EMAIL"), "{err}");
         }
@@ -59,17 +58,12 @@ mod tests {
     #[test]
     fn fleet_roles_start_with_a_provider() {
         for role in [Role::Ide, Role::Serve, Role::Worker] {
-            assert_eq!(check(role, false, true), Ok(()));
+            assert_eq!(check(role, true), Ok(()));
         }
     }
 
     #[test]
     fn the_single_process_keeps_the_guest_fallback() {
-        assert_eq!(check(Role::All, false, false), Ok(()));
-    }
-
-    #[test]
-    fn local_mode_keeps_the_guest_fallback() {
-        assert_eq!(check(Role::Serve, true, false), Ok(()));
+        assert_eq!(check(Role::All, false), Ok(()));
     }
 }

@@ -29,7 +29,6 @@ use oxy_authz::AuthenticatedUser;
 use oxy_compile::{CompileRequest, Promotion, RevisionKind, compile_workspace, compiler_version};
 use oxy_compile_runtime::config_gate::runtime_config_gate;
 use oxy_server::app_state::AppState;
-use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{EntityTrait, PaginatorTrait};
 use serde_json::json;
@@ -56,7 +55,6 @@ fn state(t: &Tenant) -> AppState {
     AppState {
         enterprise: false,
         internal: false,
-        mode: ServeMode::Cloud,
         observability: None,
         startup_cwd: std::path::PathBuf::new(),
         preagg_cache: None,

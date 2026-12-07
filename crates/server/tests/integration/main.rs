@@ -54,13 +54,10 @@ mod route_roles;
 // `oxy-app`'s routing tests that build the real router, up with it (decompose
 // LIFT): no database, carved out of `db-per-test` like the two above.
 mod routing;
-// Local mode's router (decompose LIFT, from `oxy-app`'s `platform` group): it
-// builds `api_router(..)`, the unscoped `cleanup_stale_runs` writer, so it is
-// pinned into `serial-db` and out of `db-per-test`.
-mod local_mode_router;
 // The staff-console handlers with no extractor of their own, pinned behind the
-// guard their section relies on. It builds `api_router(..)` too, so it is
-// pinned into `serial-db` beside `local_mode_router`.
+// guard their section relies on. It builds `api_router(..)`, the unscoped
+// `cleanup_stale_runs` writer, so it is pinned into `serial-db` and out of
+// `db-per-test`.
 mod admin_guard_pins;
 mod token_auth;
 

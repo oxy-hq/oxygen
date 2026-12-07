@@ -7,8 +7,8 @@
 //! inventing a new test harness.
 
 use oxy_api_workspaces::workspaces::{
-    GitCapabilities, GitMode, WorkspaceDetailsTarget, build_workspace_details_response,
-    build_workspace_details_response_for_uninitialized_local, compute_workspace_storage_key,
+    GitMode, WorkspaceDetailsTarget, build_workspace_details_response,
+    compute_workspace_storage_key,
 };
 use std::process::Command;
 use tempfile::TempDir;
@@ -65,7 +65,6 @@ async fn git_enabled_workspace_reports_local_mode() {
             workspace_root: tmp.path(),
             opener: opener(),
         },
-        false,
         true, // owns the fs; irrelevant here — the dir exists
         "owner".to_string(),
         workspace_id.to_string(),
@@ -80,7 +79,7 @@ async fn git_enabled_workspace_reports_local_mode() {
     assert_eq!(
         body.storage_key,
         workspace_id.to_string(),
-        "cloud-mode storage_key must be the workspace UUID"
+        "storage_key must be the workspace UUID"
     );
     assert!(
         body.workspace_error.is_none(),
@@ -135,7 +134,6 @@ async fn a_detached_workspace_reports_the_label_and_its_sha() {
                 workspace_root: tmp.path(),
                 opener: opener(),
             },
-            false,
             true,
             "owner".to_string(),
             id.to_string(),
@@ -169,7 +167,7 @@ async fn a_detached_workspace_reports_the_label_and_its_sha() {
     assert!(detached.capabilities.can_switch_branch);
 }
 
-/// CLOUD: a missing working copy is a READINESS state, not a failure — git is
+/// FS-OWNING NODE (ide / all): a missing working copy is a READINESS state, not a failure — git is
 /// the source of truth, so the checkout is always re-clonable.
 ///
 /// This must not be a `200`. It used to be, and during a k8s rolling update
@@ -179,7 +177,7 @@ async fn a_detached_workspace_reports_the_label_and_its_sha() {
 /// unavailable banner, and the FE toasted the error string then navigated away
 /// — remounting the shell, refetching, and toasting again.
 #[tokio::test]
-async fn missing_workspace_directory_in_cloud_is_a_transient_503() {
+async fn missing_workspace_directory_on_an_fs_owning_node_is_a_transient_503() {
     let tmp = TempDir::new().expect("tempdir");
     let missing = tmp.path().join("does-not-exist");
     assert!(!missing.exists());
@@ -192,13 +190,12 @@ async fn missing_workspace_directory_in_cloud_is_a_transient_503() {
             workspace_root: &missing,
             opener: opener(),
         },
-        false, // cloud
-        true,  // this instance owns the workspace fs (ide / all)
+        true, // this instance owns the workspace fs (ide / all)
         "admin".to_string(),
         workspace_id.to_string(),
     )
     .await
-    .expect_err("cloud must report a missing working copy as transient, not 200");
+    .expect_err("an fs-owning node must report a missing working copy as transient, not 200");
 
     assert_eq!(
         resp.status(),
@@ -233,7 +230,7 @@ async fn missing_workspace_directory_in_cloud_is_a_transient_503() {
 ///
 /// So this must stay a flagged `200`, NOT the materializing 503. Answering 503
 /// here turns a benign degraded page into an unusable one: the shell would spin
-/// on a condition that lasts as long as the ide outage. Cloud mode alone does
+/// on a condition that lasts as long as the ide outage. Being a server alone does
 /// not make a missing directory transient — only owning the filesystem does.
 #[tokio::test]
 async fn missing_workspace_directory_on_a_serve_replica_still_degrades() {
@@ -248,7 +245,6 @@ async fn missing_workspace_directory_on_a_serve_replica_still_degrades() {
             workspace_root: &missing,
             opener: opener(),
         },
-        false, // cloud
         false, // stateless serve replica — owns no workspace filesystem
         "admin".to_string(),
         workspace_id.to_string(),
@@ -273,227 +269,13 @@ async fn missing_workspace_directory_on_a_serve_replica_still_degrades() {
     assert!(!body.capabilities.can_push);
 }
 
-/// LOCAL: no upstream to restore from, so a missing directory really is gone.
-/// Keep the flagged `200` the FE renders as a toast.
+/// The storage key is the workspace UUID. (It was a hash of the working
+/// directory under the removed `--local` mode.)
 #[tokio::test]
-async fn missing_workspace_directory_in_local_reports_workspace_error() {
-    let tmp = TempDir::new().expect("tempdir");
-    let missing = tmp.path().join("does-not-exist");
-    assert!(!missing.exists());
-
+async fn storage_key_is_the_workspace_uuid() {
     let workspace_id = Uuid::new_v4();
-    let resp = build_workspace_details_response(
-        WorkspaceDetailsTarget {
-            workspace_id,
-            name: "gone",
-            workspace_root: &missing,
-            opener: opener(),
-        },
-        true,  // is_local
-        false, // local: nothing to restore from, so it is genuinely gone
-        "admin".to_string(),
-        workspace_id.to_string(),
-    )
-    .await
-    .expect("local keeps the flagged 200");
-
-    let body = resp.0;
-    assert_eq!(body.id, workspace_id);
-    let err = body
-        .workspace_error
-        .as_ref()
-        .expect("workspace_error should be set");
-    assert!(
-        !err.is_empty(),
-        "workspace_error message should be non-empty"
-    );
     assert_eq!(
-        body.git_mode,
-        GitMode::None,
-        "git_mode must be None when dir missing"
-    );
-    assert!(
-        !body.capabilities.can_commit,
-        "no capabilities when dir missing"
-    );
-    assert!(
-        !body.capabilities.can_push,
-        "no capabilities when dir missing"
-    );
-    assert_eq!(body.default_branch, "main");
-    assert_eq!(body.protected_branches, vec!["main".to_string()]);
-    assert!(
-        body.active_branch.is_none(),
-        "active_branch should be None when dir missing"
-    );
-    assert!(
-        !body.requires_local_setup,
-        "requires_local_setup must be false here"
-    );
-}
-
-#[tokio::test]
-async fn local_mode_forces_git_mode_none_even_with_dot_git_present() {
-    // User runs `oxy start` inside a directory that already has a .git
-    // folder (e.g. the oxy source checkout). detect_git_mode would
-    // otherwise report Local; we must force None so the frontend does
-    // not light up UI for routes that are not mounted.
-    let tmp = TempDir::new().expect("tempdir");
-    init_git_repo(tmp.path());
-
-    let workspace_id = Uuid::new_v4();
-    let local_storage_key = compute_workspace_storage_key(workspace_id, Some(tmp.path()));
-    let resp = build_workspace_details_response(
-        WorkspaceDetailsTarget {
-            workspace_id,
-            name: "local-workspace",
-            workspace_root: tmp.path(),
-            opener: opener(),
-        },
-        true,  // is_local
-        false, // local: a missing copy is never transient
-        "owner".to_string(),
-        local_storage_key.clone(),
-    )
-    .await
-    .expect("builder returned error");
-
-    let body = resp.0;
-    assert_eq!(
-        body.git_mode,
-        GitMode::None,
-        "local mode must force git_mode=None regardless of on-disk .git"
-    );
-    assert!(
-        body.storage_key.starts_with("local:"),
-        "local-mode storage_key must use the local: prefix, got {:?}",
-        body.storage_key
-    );
-    assert_eq!(body.storage_key, local_storage_key);
-    let expected_caps: GitCapabilities = GitMode::None.into();
-    assert_eq!(
-        body.capabilities, expected_caps,
-        "capabilities must exactly match GitMode::None"
-    );
-    assert!(
-        body.active_branch.is_none(),
-        "active_branch must be None when git is disabled"
-    );
-    assert!(
-        !body.requires_local_setup,
-        "requires_local_setup must be false here"
-    );
-}
-
-#[tokio::test]
-async fn uninitialized_local_workspace_returns_requires_local_setup_true() {
-    let workspace_id = Uuid::new_v4();
-    let resp = build_workspace_details_response_for_uninitialized_local(
-        workspace_id,
-        "local",
-        "owner".to_string(),
-        "local:abc123def456".to_string(),
-    );
-
-    let body = resp.0;
-    assert!(body.requires_local_setup);
-    assert_eq!(body.git_mode, GitMode::None);
-    assert!(body.workspace_error.is_none());
-    assert_eq!(body.name, "local");
-    assert_eq!(body.current_user_role, "owner");
-    assert_eq!(body.storage_key, "local:abc123def456");
-}
-
-#[tokio::test]
-async fn storage_key_differs_per_local_path_and_matches_uuid_for_cloud() {
-    let workspace_id = Uuid::new_v4();
-    let cloud = compute_workspace_storage_key(workspace_id, None);
-    assert_eq!(
-        cloud,
-        workspace_id.to_string(),
-        "cloud storage_key must equal the UUID"
-    );
-
-    let a = TempDir::new().expect("tempdir-a");
-    let b = TempDir::new().expect("tempdir-b");
-    let key_a = compute_workspace_storage_key(workspace_id, Some(a.path()));
-    let key_b = compute_workspace_storage_key(workspace_id, Some(b.path()));
-    assert!(key_a.starts_with("local:"));
-    assert!(key_b.starts_with("local:"));
-    assert_ne!(
-        key_a, key_b,
-        "different local paths must yield different storage_keys"
-    );
-    // Same path → same key (deterministic).
-    assert_eq!(
-        key_a,
-        compute_workspace_storage_key(workspace_id, Some(a.path()))
-    );
-}
-
-#[tokio::test]
-async fn storage_key_resolves_symlinks() {
-    let workspace_id = Uuid::new_v4();
-    let target = TempDir::new().expect("tempdir-target");
-    let parent = TempDir::new().expect("tempdir-parent");
-    let link = parent.path().join("alias");
-
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(target.path(), &link).expect("symlink");
-    #[cfg(windows)]
-    std::os::windows::fs::symlink_dir(target.path(), &link).expect("symlink");
-
-    let direct = compute_workspace_storage_key(workspace_id, Some(target.path()));
-    let via_link = compute_workspace_storage_key(workspace_id, Some(&link));
-    assert_eq!(
-        direct, via_link,
-        "symlinked path must hash to the same storage_key as its target"
-    );
-}
-
-#[tokio::test]
-async fn storage_key_handles_missing_path() {
-    let workspace_id = Uuid::new_v4();
-    let tmp = TempDir::new().expect("tempdir");
-    let missing = tmp.path().join("does-not-exist");
-    assert!(!missing.exists());
-
-    let key = compute_workspace_storage_key(workspace_id, Some(&missing));
-    assert!(
-        key.starts_with("local:"),
-        "missing-path key must still use local: prefix, got {key:?}"
-    );
-    // Same missing path → same key (deterministic) even without canonicalize.
-    assert_eq!(
-        key,
-        compute_workspace_storage_key(workspace_id, Some(&missing))
-    );
-}
-
-// `#[serial]` because the test mutates process cwd; nextest's
-// process-per-test isolation makes this safe on the project's default
-// runner but a `cargo test` (threaded) run would race.
-#[tokio::test]
-#[serial_test::serial]
-async fn storage_key_normalizes_relative_to_absolute() {
-    let workspace_id = Uuid::new_v4();
-    let tmp = TempDir::new().expect("tempdir");
-    let original_cwd = std::env::current_dir().expect("get cwd");
-
-    let parent = tmp.path().parent().expect("tempdir parent");
-    let leaf = tmp.path().file_name().expect("tempdir name");
-    std::env::set_current_dir(parent).expect("set cwd");
-
-    let relative_key =
-        compute_workspace_storage_key(workspace_id, Some(std::path::Path::new(leaf)));
-    let absolute_key = compute_workspace_storage_key(workspace_id, Some(tmp.path()));
-
-    // Restore before any assertion that could panic so a failure doesn't
-    // leave the process cwd in the temp dir.
-    std::env::set_current_dir(&original_cwd).expect("restore cwd");
-
-    assert_eq!(
-        relative_key, absolute_key,
-        "relative and absolute paths to the same directory must hash equally"
+        compute_workspace_storage_key(workspace_id),
+        workspace_id.to_string()
     );
 }

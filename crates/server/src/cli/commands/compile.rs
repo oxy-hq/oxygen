@@ -33,9 +33,9 @@ pub struct CompileArgs {
     pub workspace_path: Option<PathBuf>,
 
     /// Workspace UUID to associate the compile with. Defaults to the
-    /// nil UUID, which is the local-mode workspace ID (matches the
-    /// row seeded by `oxy start` / `oxy serve --local`). In cloud
-    /// mode this must be supplied.
+    /// nil UUID, the CLI's single-tenant workspace id
+    /// (`oxy_shared::cli_workspace::CLI_WORKSPACE_ID`). Against a real
+    /// deployment this must be supplied.
     #[clap(long)]
     pub workspace_id: Option<Uuid>,
 

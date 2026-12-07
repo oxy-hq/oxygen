@@ -12,8 +12,6 @@
 //! - [`docker`]: the local Postgres, ClickHouse and Airhouse containers
 //!   `oxy start` runs, and the shutdown that removes only what this process
 //!   created (from `oxy::database::docker`, domain S7-2).
-//! - [`local_seed`]: the local-mode org, workspace and guest `oxy serve` seeds
-//!   on boot.
 //! - `dev::seed` (`dev-tools` only): `oxy dev seed`, the demo workspace,
 //!   partners, tenants and platform grants.
 //! - [`boot`], [`serve`] and [`worker`]: the bodies of `oxy serve` (which
@@ -36,7 +34,6 @@ pub mod boot;
 pub mod dev;
 pub mod docker;
 pub mod drivers;
-pub mod local_seed;
 pub mod serve;
 pub mod worker;
 pub mod workspace_creator;

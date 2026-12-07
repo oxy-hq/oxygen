@@ -30,8 +30,6 @@
 
 use std::sync::Arc;
 
-use oxy_shared::serve_mode::ServeMode;
-
 use crate::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
 
 /// The node's semantic caches: the Layer-1 pre-aggregation refresh-key cache
@@ -62,14 +60,13 @@ impl SemanticCaches {
     }
 }
 
-/// How this process was started: the serve mode, the enterprise and internal
-/// flags, and the working directory at startup (local setup only; empty in
-/// cloud). What a handler that answers differently per deployment reads.
+/// How this process was started: the enterprise and internal
+/// flags, and the working directory at startup (empty in the internal router).
+/// What a handler that answers differently per deployment reads.
 #[derive(Clone)]
 pub struct ServeProfile {
     pub enterprise: bool,
     pub internal: bool,
-    pub mode: ServeMode,
     pub startup_cwd: std::path::PathBuf,
 }
 
@@ -81,7 +78,6 @@ impl ServeProfile {
         Self {
             enterprise: false,
             internal: false,
-            mode: ServeMode::Cloud,
             startup_cwd: std::path::PathBuf::new(),
         }
     }

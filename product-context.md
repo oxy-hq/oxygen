@@ -13,8 +13,8 @@ chat, where agents write and run SQL.
 Deployment mode decides almost every bug report. **Cloud / enterprise**
 (`oxy serve [--enterprise]`, `oxy start`) is the real path — and **"run it
 locally" means this**, so dev-vs-prod is *not* distinguishable by mode.
-**Legacy** `--local` is one workspace with **no auth**, **unmaintained**; never
-design behavior around it. Anything acting on a deployment is **`oxyc`**, not the
+The old `--local` single-workspace, no-auth mode is **removed**; `oxy serve --local`
+is a CLI error. Anything acting on a deployment is **`oxyc`**, not the
 `oxy` binary: the old `oxy` verbs print their `oxyc` replacement and exit `2`.
 
 ---

@@ -622,8 +622,8 @@ fn shift_session_headers(token: &str, req_headers: &HeaderMap) -> HeaderMap {
     // second rule that happens to agree in production.
     //
     // `Secure` from the REQUEST, not from the serve mode. A dev box is cloud
-    // mode with non-prod secrets served over plain `http://localhost`, so
-    // `!process_is_local()` set `Secure`, the browser discarded the cookie, and
+    // mode with non-prod secrets served over plain `http://localhost`, so a
+    // mode-derived rule set `Secure`, the browser discarded the cookie, and
     // kiosk sign-in returned 200 without sticking while magic-link login on the
     // same box worked. `is_request_secure` also honours `X-Forwarded-Proto`,
     // which matters behind an ingress terminating TLS with neither env var set.

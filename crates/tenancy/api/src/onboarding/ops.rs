@@ -88,27 +88,15 @@ async fn connect() -> Result<sea_orm::DatabaseConnection, (StatusCode, String)> 
     })
 }
 
-/// True if `var_name` has a secret set for this workspace, resolved the same way
-/// the runtime resolves it: DB-only in cloud (so an env var set on the server
-/// can't mask a genuinely-missing workspace secret) and DB + env fallback in
-/// local. Shared by `onboarding_readiness` and `github_setup` so the two
-/// presence checks can't drift out of sync again.
+/// True if `var_name` has a secret set for this workspace: DB-only, so an env
+/// var set on the server can't mask a genuinely-missing workspace secret.
+/// Shared by `onboarding_readiness` and `github_setup` so the two presence
+/// checks can't drift out of sync again.
 pub(super) async fn secret_is_set(
-    secrets_manager: &dyn oxy_config::secret_resolver::SecretResolver,
     db_secret_manager: &SecretManagerService,
-    is_local: bool,
     var_name: &str,
 ) -> bool {
-    if is_local {
-        secrets_manager
-            .resolve_secret(var_name)
-            .await
-            .ok()
-            .flatten()
-            .is_some()
-    } else {
-        db_secret_manager.get_secret(var_name).await.is_some()
-    }
+    db_secret_manager.get_secret(var_name).await.is_some()
 }
 
 pub(super) fn vendor_label_for_model(model: &oxy_config::model::Model) -> String {

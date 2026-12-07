@@ -215,8 +215,6 @@ pub const REFUSED: &[(&str, &str, &str)] = &[
         "Connecting an integration",
     ),
     ("*", "/integrations/unifi/import", "Importing from UniFi"),
-    ("*", "/setup/demo", "Setting up the workspace"),
-    ("*", "/setup/empty", "Setting up the workspace"),
     ("*", "/onboarding/{*rest}", "Onboarding"),
     ("*", "/source-uploads/reports", "Uploading a report"),
     // Cameras and the edge fleet.

@@ -46,8 +46,7 @@ post-rule = "skip-rules"
 # `sentry_hub_scan` and the workspace-path scans walk `router/` and `admin/`),
 # oxy-workspace-runtime's `rollout_gates` reads `commands/{serve,worker}.rs` and
 # `cli/commands/compile.rs` (up from oxy-app in decompose CLI), its
-# `workspace_context_tests` include_str!s
-# `router/middlewares/local_context.rs`; and oxy-api-previews' `airhouse_duckdb`
+# `workspace_context_tests` include_str!s other crates' sources; and oxy-api-previews' `airhouse_duckdb`
 # scan walks the whole of `crates/server/src` (since decompose DEL; the scan
 # moved there from oxy-workspace-runtime in depth E4). oxy-api-tenancy's
 # `onboarding_write_guards` `#[path]`-includes `platform_publisher.rs`, the

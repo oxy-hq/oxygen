@@ -136,7 +136,7 @@ pub async fn get_config(
         .and_then(|auth| auth.magic_link.as_ref())
         .is_some();
 
-    let auth_enabled = (has_google || has_okta || has_magic_link) && !profile.mode.is_local();
+    let auth_enabled = has_google || has_okta || has_magic_link;
 
     let github_client_id = std::env::var("GITHUB_CLIENT_ID").ok();
 
@@ -155,7 +155,7 @@ pub async fn get_config(
             enterprise: profile.enterprise,
             observability_enabled,
             github: github_client_id.map(|client_id| GitHubAuthConfig { client_id }),
-            mode: profile.mode.label(),
+            mode: AUTH_CONFIG_MODE,
             dev_login,
         }));
     }
@@ -180,7 +180,7 @@ pub async fn get_config(
         enterprise: profile.enterprise,
         observability_enabled,
         github: github_client_id.map(|client_id| GitHubAuthConfig { client_id }),
-        mode: profile.mode.label(),
+        mode: AUTH_CONFIG_MODE,
         dev_login,
     };
 
@@ -503,10 +503,12 @@ pub async fn verify_magic_link(
 #[cfg(test)]
 mod mode_field_tests {
     use super::*;
-    use oxy_shared::serve_mode::ServeMode;
 
+    /// The wire still carries `mode`, and it answers `"cloud"` for every
+    /// server: a web app from before the `--local` removal branches on it, and
+    /// must never be told `"local"` (`internal-docs/legacy-removal.md`).
     #[test]
-    fn local_mode_serializes() {
+    fn mode_always_serializes_as_cloud() {
         let response = AuthConfigResponse {
             auth_enabled: false,
             google: None,
@@ -515,24 +517,7 @@ mod mode_field_tests {
             enterprise: false,
             observability_enabled: false,
             github: None,
-            mode: ServeMode::Local.label(),
-            dev_login: false,
-        };
-        let json = serde_json::to_value(&response).expect("serialize");
-        assert_eq!(json["mode"], "local");
-    }
-
-    #[test]
-    fn cloud_mode_serializes() {
-        let response = AuthConfigResponse {
-            auth_enabled: false,
-            google: None,
-            okta: None,
-            magic_link: None,
-            enterprise: false,
-            observability_enabled: false,
-            github: None,
-            mode: ServeMode::Cloud.label(),
+            mode: AUTH_CONFIG_MODE,
             dev_login: false,
         };
         let json = serde_json::to_value(&response).expect("serialize");

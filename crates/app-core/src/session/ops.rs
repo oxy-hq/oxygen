@@ -200,8 +200,8 @@ pub fn clear_session_cookie() -> String {
 /// cookie to work on `http://localhost`.
 ///
 /// `pub` so every path that mints a session answers this the same way. It is not
-/// derivable from the serve mode: a dev box is cloud mode with non-prod secrets
-/// and is served over plain `http://localhost`, so `!process_is_local()` sets
+/// derivable from a serve mode: a dev box is cloud mode with non-prod secrets
+/// and is served over plain `http://localhost`, so a mode-derived rule sets
 /// `Secure` there and the browser silently discards the cookie — a sign-in that
 /// returns 200 and does not stick.
 pub fn is_request_secure(headers: &HeaderMap) -> bool {

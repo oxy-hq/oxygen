@@ -149,10 +149,9 @@ retries = 2
 # parallelism. Its `shared_db_registry` scans its own group along with the rest
 # and fails the build the day that stops being true.
 #
-# (The exclusion oxy-app's override carried, `local_mode_router`, went up into
-# `oxy-server`'s integration group with the router in decompose LIFT,
-# 2026-11-23, and its exclusion and `serial-db` pin with it: see the
-# `oxy-server` overrides below.)
+# (The exclusion oxy-app's override carried went up into `oxy-server`'s
+# integration group with the router in decompose LIFT, 2026-11-23, and its
+# exclusion and `serial-db` pin with it: see the `oxy-server` overrides below.)
 
 # `oxy-workspace-runtime`'s integration group (decompose R, 2026-11-24): the
 # database-backed tests that left oxy-app, on the same harness, so the same
@@ -201,11 +200,8 @@ retries = 2
 
 # `oxy-api-experiment`'s integration group moved out of oxy-app's `platform`
 # binary with the experiments context — same harness, same group.
-# `simulation_router` builds `api_router(..)` (the unscoped `cleanup_stale_runs`
-# writer, see the `local_mode_router` note below) and keeps the `serial-db` seat
-# it had under `platform`, in its own override further down.
 [[profile.default.overrides]]
-filter = "kind(test) & package(=oxy-api-experiment) & binary(=integration) & !test(/^simulation_router::/)"
+filter = "kind(test) & package(=oxy-api-experiment) & binary(=integration)"
 test-group = "db-per-test"
 retries = 2
 
@@ -347,15 +343,15 @@ retries = 2
 # from that crate's unit tests in decompose RT) opens no database either, so it
 # is carved out the same way, as it ran there. So is `routing` (`oxy-app`'s
 # routing tests that build the real router, up with it in decompose LIFT),
-# which ran ungrouped in `oxy-app`'s `routing` binary. `local_mode_router` and
-# `admin_guard_pins` are excluded for the opposite reason: they reach the SHARED
-# database (below).
+# which ran ungrouped in `oxy-app`'s `routing` binary. `admin_guard_pins` is
+# excluded for the opposite reason: it reaches the SHARED database (below).
 [[profile.default.overrides]]
-filter = "kind(test) & package(=oxy-server) & binary(=integration) & !test(/^route_roles::/) & !test(/^route_catalog::/) & !test(/^routing::/) & !test(/^local_mode_router::/) & !test(/^admin_guard_pins::/)"
+filter = "kind(test) & package(=oxy-server) & binary(=integration) & !test(/^route_roles::/) & !test(/^route_catalog::/) & !test(/^routing::/) & !test(/^admin_guard_pins::/)"
 test-group = "db-per-test"
 retries = 2
 
-# `local_mode_router`, `oxy-app`'s `platform` binary's until the router went
+# `admin_guard_pins` (the staff handlers with no extractor, pinned behind their
+# section's guard), `oxy-app`'s `platform` binary's until the router went
 # up into `oxy-server` (decompose LIFT, 2026-11-23): it calls `api_router(..)`,
 # which builds `new_agentic_state`, which calls `establish_connection()` on the
 # ambient `OXY_DATABASE_URL` and then `cleanup_stale_runs(&db)` — an UNSCOPED
@@ -364,13 +360,11 @@ retries = 2
 # below), not in `db-per-test`: test groups are independent semaphores, so
 # `db-per-test` would bound it against the others and not at all against the
 # `agentic-runtime`/`agentic-pipeline` tests that own those rows.
-# `admin_guard_pins` (the staff handlers with no extractor, pinned behind their
-# section's guard) builds the same router, so it sits here for the same reason.
 # `oxy-guards`' `shared_db_registry.rs` reads this alternation as oxy-server's
 # list of shared-database modules (the first `package(=oxy-server)` override
 # with one), so keep it the only one.
 [[profile.default.overrides]]
-filter = "kind(test) & package(=oxy-server) & binary(=integration) & test(/^(local_mode_router|admin_guard_pins)::/)"
+filter = "kind(test) & package(=oxy-server) & binary(=integration) & test(/^(admin_guard_pins)::/)"
 test-group = "serial-db"
 retries = 2
 
@@ -452,9 +446,8 @@ retries = 2
 #     the six that were the `slack` binary's, now `oxy-api-slack`'s,
 #     `admin_membership_audit`, now `oxy-api-identity`'s, and
 #     `org_invitations`, now `oxy-api-tenancy`'s, below);
-#   * `local_mode_router`, `simulation_router` (now
-#     `oxy-api-experiment`) and `staging_preview_cookie_retired` (now
-#     `oxy-api-custom-apps`) call `api_router(..)`, which
+#   * `staging_preview_cookie_retired` (now `oxy-api-custom-apps`) calls
+#     `api_router(..)`, which
 #     reaches it through `new_agentic_state` and then runs `cleanup_stale_runs` —
 #     an unscoped UPDATE over `agentic_runs`. That one is a writer, and the rows
 #     it rewrites belong to the agentic-runtime/pipeline tests.
@@ -504,14 +497,6 @@ filter = "kind(test) & package(=oxy-api-identity) & binary(=integration) & test(
 test-group = "serial-db"
 retries = 2
 
-# `oxy-api-experiment`'s `simulation_router`, which was `platform`'s: it builds
-# `api_router(..)` and so is the same unscoped `cleanup_stale_runs` writer as
-# `local_mode_router` above.
-[[profile.default.overrides]]
-filter = "kind(test) & package(=oxy-api-experiment) & binary(=integration) & test(/^(simulation_router)::/)"
-test-group = "serial-db"
-retries = 2
-
 # `oxy-api-notifications`' `slack_notify_dm`, which was the `slack` binary's:
 # it calls `establish_connection()` on the shared database (see the note above).
 [[profile.default.overrides]]
@@ -521,7 +506,7 @@ retries = 2
 
 # The modules of `oxy-api-custom-apps`' integration binary that
 # `shared_db_registry` reads as reaching the shared database: the one that builds
-# `api_router(..)` (see the `local_mode_router` note above), and `public_routes`,
+# `api_router(..)` (see the `admin_guard_pins` note above), and `public_routes`,
 # which only names `flat_api_router()` (the scan matches `api_router(` as a
 # substring). Pinned rather than weakening the scan. (`custom_app_functions_fixture`
 # held no tests and moved to `crates/test-utils/harness/custom_apps/`, out of the scan.)
@@ -532,7 +517,7 @@ retries = 2
 
 # `oxy-server`'s `served_router_tests` build `api_router(..)` from the real
 # surface seams (whether cloud mode serves `/orgs` is only visible there), so
-# they are the same unscoped `cleanup_stale_runs` writer as `local_mode_router`
+# they are the same unscoped `cleanup_stale_runs` writer as `admin_guard_pins`
 # above. Unit tests in `oxy-server`'s library (its binary's until decompose LT), which
 # `shared_db_registry.rs` (integration groups only) does not scan: this entry is
 # the only thing that serializes them.

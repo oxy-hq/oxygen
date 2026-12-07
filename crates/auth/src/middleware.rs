@@ -105,13 +105,9 @@ async fn run_stamped(
 
 pub struct AuthState<T> {
     authenticator: Arc<T>,
-    /// What the guest and app-publish-token paths read through; the
-    /// authenticator holds its own clone.
+    /// What the app-publish-token path reads through; the authenticator holds
+    /// its own clone.
     platform: AuthPlatform,
-    /// When true, auth_middleware short-circuits: it never calls the
-    /// authenticator and injects the local guest user into extensions.
-    /// Set by `AuthState::guest_only(platform)`. Used only by the local-mode router.
-    pub guest_only: bool,
 }
 
 impl<T> Clone for AuthState<T> {
@@ -119,7 +115,6 @@ impl<T> Clone for AuthState<T> {
         Self {
             authenticator: Arc::clone(&self.authenticator),
             platform: self.platform.clone(),
-            guest_only: self.guest_only,
         }
     }
 }
@@ -132,21 +127,6 @@ impl AuthState<BuiltInAuthenticator> {
         Self {
             authenticator: Arc::new(BuiltInAuthenticator::new(sandbox_agent, platform.clone())),
             platform,
-            guest_only: false,
-        }
-    }
-
-    /// Returns an `AuthState` that bypasses the authenticator entirely and
-    /// always attaches the local guest user. Only appropriate for the
-    /// local-mode router.
-    pub fn guest_only(platform: AuthPlatform) -> Self {
-        Self {
-            authenticator: Arc::new(BuiltInAuthenticator::new(
-                crate::token::SandboxAgent::Refuse,
-                platform.clone(),
-            )),
-            platform,
-            guest_only: true,
         }
     }
 }
@@ -158,34 +138,6 @@ pub async fn auth_middleware<T: Authenticator>(
 ) -> Result<Response, StatusCode> {
     // Allow OPTIONS requests (CORS preflight) to pass through without authentication
     if request.method() == Method::OPTIONS {
-        return Ok(next.run(request).await);
-    }
-
-    // Guest-only mode (local server): never consult the authenticator, always
-    // attach the local guest user. Reuses the existing LOCAL_GUEST_EMAIL
-    // mechanism rather than inventing a new sentinel.
-    if auth_state.guest_only {
-        let identity = oxy_authz::Identity {
-            // Same reasoning as the built-in guest: this must be able to create.
-            user_id: None,
-            email: crate::user::LOCAL_GUEST_EMAIL.to_string(),
-            name: Some("Local User".to_string()),
-            picture: None,
-        };
-        let user = UserService::get_or_create_user(auth_state.platform.clone(), &identity)
-            .await
-            .map_err(|e| {
-                tracing::error!("Failed to get or create local guest user: {}", e);
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?;
-        if user.status != UserStatus::Active {
-            tracing::warn!(
-                "Local guest user is not active (status: {}) — refusing request",
-                user.status.as_str()
-            );
-            return Err(StatusCode::FORBIDDEN);
-        }
-        crate::attach_user(request.extensions_mut(), user, None);
         return Ok(next.run(request).await);
     }
 
@@ -410,21 +362,6 @@ pub async fn internal_auth_middleware(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn built_in_state_is_not_guest_only() {
-        let state = AuthState::<BuiltInAuthenticator>::built_in(
-            crate::token::SandboxAgent::Refuse,
-            crate::ports::test_platform(),
-        );
-        assert!(!state.guest_only);
-    }
-
-    #[test]
-    fn guest_only_state_flags_itself() {
-        let state = AuthState::<BuiltInAuthenticator>::guest_only(crate::ports::test_platform());
-        assert!(state.guest_only);
-    }
 
     async fn body_of(response: Response) -> String {
         let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)

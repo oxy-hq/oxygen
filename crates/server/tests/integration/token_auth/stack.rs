@@ -120,7 +120,6 @@ fn state_built_api_surfaces() -> Router {
     let state = oxy_server::router::bare_app_state();
     oxy_api_tenancy::onboarding::routes(oxy_api_tenancy::onboarding::OnboardingState {
         compile_host: oxy_compile::CompileHost::from_ref(&state),
-        profile: oxy_surface_core::sub_states::ServeProfile::from_ref(&state),
         platform: state.platform_db.clone(),
         run_queue: oxy_server::runtime_host::run_queue(),
     })

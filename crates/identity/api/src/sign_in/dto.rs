@@ -76,6 +76,9 @@ pub struct OAuthStateResponse {
     pub state: String,
 }
 
+/// What `GET /api/auth/config` answers in [`AuthConfigResponse::mode`].
+pub const AUTH_CONFIG_MODE: &str = "cloud";
+
 #[derive(Serialize)]
 pub struct AuthConfigResponse {
     pub auth_enabled: bool,
@@ -89,8 +92,10 @@ pub struct AuthConfigResponse {
     pub observability_enabled: bool,
     /// Present when `GITHUB_CLIENT_ID` is set — enables "Login with GitHub".
     pub github: Option<GitHubAuthConfig>,
-    /// "local" when the server is running `oxy serve --local`, "cloud" otherwise.
-    /// Frontend uses this to pick a route tree.
+    /// Always [`AUTH_CONFIG_MODE`] (`"cloud"`). It was `"local"` under the
+    /// removed `oxy serve --local`, and a web app from before that removal still
+    /// reads it to pick a route tree, so it stays one release
+    /// (`internal-docs/legacy-removal.md`, step 7).
     pub mode: &'static str,
     /// True when `OXY_DEV_LOGIN_EMAILS` is set, i.e. the dev sign-in bypass is
     /// available. Drives the "Dev sign-in" button on the login page — the one

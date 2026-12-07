@@ -48,8 +48,8 @@
 //!    a developer happens to visit cannot navigate them into a session.
 //!
 //! A dev box is cloud mode with non-prod secrets, so it is indistinguishable
-//! from prod by `ServeMode` (see product-context.md) — the explicit env opt-in
-//! is the gate, and a mode heuristic must not be added here.
+//! from prod by mode — the explicit env opt-in is the gate, and a mode
+//! heuristic must not be added here.
 //!
 //! **Why not `#[cfg(debug_assertions)]` on the route** (considered, rejected):
 //! it would make the bypass physically absent from shipped binaries, but

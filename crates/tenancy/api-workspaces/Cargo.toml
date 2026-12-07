@@ -33,12 +33,10 @@ entity = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }           # the list fans the per-workspace reads out
-hex = { workspace = true }               # the local-mode storage key
 reqwest = { workspace = true }           # StatusCode, as the handlers spell it
 sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }

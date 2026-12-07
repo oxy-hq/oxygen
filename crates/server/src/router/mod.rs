@@ -1,10 +1,10 @@
 //! HTTP router, split into per-concern modules.
 //!
 //! - [`public`] — unauthenticated routes (health, auth, Slack, current-user)
-//! - [`global`] — cloud-only org/workspace CRUD and GitHub integration
+//! - [`global`] — org/workspace CRUD and GitHub integration
 //! - [`workspace`] — the per-workspace route tree and its sub-builders
 //! - [`secrets`] — secret routes gated behind an admin-only middleware
-//! - [`protected`] — cloud/local composition of protected routes + middleware
+//! - [`protected`] — composition of protected routes + middleware
 //! - [`entry`] — [`api_router`] / [`internal_api_router`] public entry points
 //! - [`SurfaceSeams`], the named seams extracted surface crates mount through, is
 //!   `oxy_surface_core::seams`' (decompose R0), re-exported here
@@ -12,9 +12,6 @@
 
 mod entry;
 mod global;
-// The workspace tree's `/setup` handlers (legacy `--local` only), mounted by
-// `workspace`; with `local_context` (`middlewares`), what DEL-L deletes.
-pub mod local_setup;
 // The middlewares only this router layers (`protected`): up from `oxy-app`'s
 // `server::api::middlewares` with it (decompose LIFT, 2026-11-23).
 pub mod middlewares;
@@ -169,30 +166,22 @@ pub fn route_declarations() -> Vec<role_router::Decl> {
     // tests, and a seam's routes are the composition root's to supply.
     let (_, cloud) = protected::build_protected_routes(
         app_state.clone(),
-        agentic.clone(),
-        Router::new(),
-        Vec::new(),
-        Router::new(),
-        Vec::new(),
-        Default::default(),
-        Vec::new(),
-        Vec::new(),
-    );
-    let (_, local) = protected::build_local_protected_routes(
-        app_state.clone(),
         agentic,
         Router::new(),
         Vec::new(),
+        Router::new(),
+        Vec::new(),
         Default::default(),
+        Vec::new(),
+        Vec::new(),
     );
-    // The public tree is served in BOTH modes and now declares its own routes,
+    // The public tree declares its own routes,
     // so the guards have to see it too — otherwise `classify` answers correctly
     // at runtime while every test still reads the FleetOk default and cannot
     // tell a declaration from an omission.
     let (_, public, _) = public::build_public_routes(&app_state).into_parts();
     cloud
         .into_iter()
-        .chain(local)
         .chain(crate::role_manifest::api_prefixed(public))
         .collect()
 }
@@ -352,32 +341,10 @@ use oxy_surface_core::origin::cors_allow;
 pub use oxy_surface_core::origin::{is_allowed_origin, is_loopback_host};
 
 #[cfg(test)]
-mod app_state_tests {
-    use super::*;
-    use oxy_shared::serve_mode::ServeMode;
-
-    #[test]
-    fn app_state_carries_mode() {
-        let local = AppState {
-            mode: ServeMode::Local,
-            startup_cwd: std::path::PathBuf::from("/tmp"),
-            ..crate::router::bare_app_state()
-        };
-        let cloud = AppState {
-            mode: ServeMode::Cloud,
-            ..crate::router::bare_app_state()
-        };
-        assert!(local.mode.is_local());
-        assert!(!cloud.mode.is_local());
-    }
-}
-
-#[cfg(test)]
 mod router_split_tests {
     use super::*;
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
-    use oxy_shared::serve_mode::ServeMode;
     use tower::ServiceExt;
 
     /// `api_router()` wires database-backed middleware during construction.
@@ -390,17 +357,11 @@ mod router_split_tests {
     }
 
     // `/orgs` is mounted by `oxy-server` through the api seam since #3460, so
-    // with `SurfaceSeams::empty()` it 404s in BOTH modes: the cloud "is mounted"
-    // check could only fail here and the local "is not" could only pass. The
-    // pair moved to `oxy-server`'s `served_router_tests`, which builds this
-    // router from the seams boot hands it.
-
-    // Was `local_router_serves_health` (`GET /live` = 200). The probes are
-    // `oxy-server`'s since 2026-11-16 and absent from an empty-seam router;
-    // `served_router_tests::both_modes_mount_the_health_probes` holds `/live`
-    // on the served one.
+    // with `SurfaceSeams::empty()` it 404s here. It is pinned in `oxy-server`'s
+    // `served_router_tests`, which builds this router from the seams boot hands
+    // it, as are the health probes.
     #[tokio::test]
-    async fn local_router_mounts_the_public_tree() {
+    async fn the_router_mounts_the_public_tree() {
         if db_unavailable() {
             return;
         }
@@ -409,7 +370,7 @@ mod router_split_tests {
         // `oxy-api-workspace-config`), so the probe is a route handed in on the
         // public seam, which is where every public route arrives now: it is
         // merged beside the public tree, so it answering proves the public
-        // tree is mounted on the local router. (`oxy-server`'s
+        // tree is mounted. (`oxy-server`'s
         // `served_router_tests` holds the real callbacks, and the Stripe
         // webhook before them, on the served router in both modes.)
         let seams = SurfaceSeams {
@@ -420,7 +381,6 @@ mod router_split_tests {
             ..SurfaceSeams::empty()
         };
         let (router, _external_router, _preagg) = api_router(
-            ServeMode::Local,
             false,
             None,
             std::path::PathBuf::new(),
@@ -448,48 +408,6 @@ mod router_split_tests {
             trace("/webhooks/nothing-mounts-this").await,
             StatusCode::NOT_FOUND,
             "control"
-        );
-    }
-
-    #[tokio::test]
-    async fn local_router_mounts_workspace_routes_under_nil_uuid() {
-        if db_unavailable() {
-            return;
-        }
-        use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-        let (router, _external_router, _preagg) = api_router(
-            ServeMode::Local,
-            false,
-            None,
-            std::path::PathBuf::new(),
-            tokio_util::sync::CancellationToken::new(),
-            false,
-            SurfaceSeams::empty(),
-        )
-        .await
-        .expect("router built");
-        // `/analytics/runs`, an in-tree workspace route (the agentic chat's
-        // run start, `nest_declared` in `build_workspace_routes`), by TRACE (no
-        // handler runs: 405 when mounted). It probed `GET /agents` until that
-        // left for `oxy-api-threads`, then `/meta` until that left for
-        // `oxy-api-workspaces`, then `/revision` until that left for
-        // `oxy-api-semantic` (all 2026-11-16), then
-        // `/integrations/quickbooks/authorize` until that left for
-        // `oxy-api-workspace-config` (2026-11-21); `oxy-server`'s served-router
-        // tests hold all four in local mode now.
-        let uri = format!("/{}/analytics/runs", LOCAL_WORKSPACE_ID);
-        let req = Request::builder()
-            .method(axum::http::Method::TRACE)
-            .uri(&uri)
-            .body(Body::empty())
-            .unwrap();
-        let resp = router.oneshot(req).await.expect("oneshot");
-        assert_ne!(
-            resp.status(),
-            StatusCode::NOT_FOUND,
-            "local mode must mount workspace routes under /{{workspace_id}}, got {} for {}",
-            resp.status(),
-            uri
         );
     }
 
@@ -684,7 +602,6 @@ mod router_split_tests {
         // reach this fallback and not `with_context`'s own — needs a seeded API
         // key; left as a follow-up.)
         let (_router, external_router, _preagg) = api_router(
-            ServeMode::Cloud,
             false,
             None,
             std::path::PathBuf::new(),

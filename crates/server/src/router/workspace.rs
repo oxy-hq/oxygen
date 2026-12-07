@@ -1,5 +1,4 @@
-//! The per-workspace route tree. Mounted under `/{workspace_id}` in both
-//! cloud and local modes (local always uses the nil UUID).
+//! The per-workspace route tree. Mounted under `/{workspace_id}`.
 //!
 //! This module owns the tree shape plus the per-resource sub-builders still
 //! in-tree. The workspace's databases, secrets and integrations (the Looker
@@ -7,11 +6,8 @@
 //! threads, agents and run artifacts `oxy-api-threads`', merged in through
 //! the workspace seam.
 
-use axum::routing::post;
-
 use agentic_http::{airway_router, automation_router, router as agentic_router};
 
-use super::local_setup;
 use crate::agentic_surface::AgenticSurface;
 
 use oxy_shared::fleet_role::RouteRole;
@@ -19,24 +15,20 @@ use oxy_shared::fleet_role::RouteRole;
 use super::AppState;
 use super::role_router::RoleRouter;
 
-pub(super) fn build_workspace_routes(
-    app_state: AppState,
-    agentic: AgenticSurface,
-    include_local_setup: bool,
-) -> RoleRouter {
+pub(super) fn build_workspace_routes(app_state: AppState, agentic: AgenticSurface) -> RoleRouter {
     // The driver ports go to the four agentic mounts below: each router takes
     // them as a required argument (depth agentic-4, B5).
     let AgenticSurface {
         state: agentic_state,
         drivers,
     } = agentic;
-    let mut router = RoleRouter::new(app_state.clone())
+    RoleRouter::new(app_state.clone())
         // `/meta` (the workspace's metadata, the Postgres half of the retired
         // `/details`) is `oxy-api-workspaces`' since 2026-11-16, merged inside
         // this nest by `oxy-server` through the workspace seam, still FleetOk.
         // Camera fleet operator endpoints (sites / cameras / edge-boxes /
         // UniFi integration). Mounted here so `workspace_middleware`
-        // (cloud) / `local_context_middleware` (local) gate them, and
+        // gate them, and
         // the URL's `workspace_id` flows into the service layer for
         // resource-ownership checks. The edge-facing `/control/*` tree
         // is mounted separately at the app root (bearer auth resolves
@@ -157,21 +149,9 @@ pub(super) fn build_workspace_routes(
             "/agentic-airway",
             airway_router(agentic_state, drivers),
             agentic_http::airway_router_roles(),
-        );
-    // `/agentic-schedules` (schedule CRUD, run-now, backfill; relocated from
-    // agentic-http by §12 FU4b because the handlers need `WorkspaceAdmin`) is
-    // `oxy-api-automations`' since 2026-11-15, merged inside this nest by
-    // `oxy-server` through `SurfaceSeams::workspace`. The `AgenticState`
-    // extension its handlers extract, which `build_schedule_routes` layered
-    // here, now comes from `protected::with_agentic_state` over the seam.
-
-    if include_local_setup {
-        router = router
-            .route_fleet("/setup/empty", post(local_setup::setup_empty))
-            .route_fleet("/setup/demo", post(local_setup::setup_demo));
-    }
-
-    router
+        )
+    // `/agentic-schedules` (schedule CRUD, run-now, backfill) is `oxy-api-automations`',
+    // merged inside this nest by `oxy-server` through `SurfaceSeams::workspace`.
 }
 
 /// Curated subset of workspace routes for the EXTERNAL API surface
@@ -257,13 +237,10 @@ mod tests {
     use tokio_util::sync::CancellationToken;
     use tower::ServiceExt;
 
-    use oxy_shared::serve_mode::ServeMode;
-
     fn test_app_state() -> AppState {
         AppState {
             enterprise: false,
             internal: false,
-            mode: ServeMode::Local,
             observability: None,
             startup_cwd: std::path::PathBuf::new(),
             preagg_cache: None,
@@ -323,13 +300,10 @@ mod tests {
     #[tokio::test]
     async fn the_ide_git_and_file_routes_are_gone() {
         let state = test_app_state();
-        let router = build_workspace_routes(
-            state.clone(),
-            AgenticSurface::new(test_agentic_state()),
-            false,
-        )
-        .into_router()
-        .with_state(state);
+        let router =
+            build_workspace_routes(state.clone(), AgenticSurface::new(test_agentic_state()))
+                .into_router()
+                .with_state(state);
 
         let cases: &[(&str, &str)] = &[
             ("GET", "/branches"),
@@ -375,48 +349,21 @@ mod tests {
         }
     }
 
-    /// Setup endpoints are mounted when `include_local_setup: true` (local mode).
+    /// The legacy `--local` bootstrap endpoints are gone: `POST /setup/*` 404s.
     #[tokio::test]
-    async fn setup_routes_present_when_include_local_setup_true() {
+    async fn the_local_setup_routes_are_gone() {
         let state = test_app_state();
-        let router = build_workspace_routes(
-            state.clone(),
-            AgenticSurface::new(test_agentic_state()),
-            true,
-        )
-        .into_router()
-        .with_state(state);
-
-        for path in ["/setup/empty", "/setup/demo"] {
-            let status = status_for(router.clone(), "POST", path).await;
-            assert_ne!(
-                status,
-                StatusCode::NOT_FOUND,
-                "{} must be mounted when include_local_setup=true (got {})",
-                path,
-                status
-            );
-        }
-    }
-
-    /// Setup endpoints are absent when `include_local_setup: false` (cloud mode).
-    #[tokio::test]
-    async fn setup_routes_absent_when_include_local_setup_false() {
-        let state = test_app_state();
-        let router = build_workspace_routes(
-            state.clone(),
-            AgenticSurface::new(test_agentic_state()),
-            false,
-        )
-        .into_router()
-        .with_state(state);
+        let router =
+            build_workspace_routes(state.clone(), AgenticSurface::new(test_agentic_state()))
+                .into_router()
+                .with_state(state);
 
         for path in ["/setup/empty", "/setup/demo"] {
             let status = status_for(router.clone(), "POST", path).await;
             assert_eq!(
                 status,
                 StatusCode::NOT_FOUND,
-                "{} must 404 when include_local_setup=false (got {})",
+                "{} must 404: the local bootstrap endpoints are removed (got {})",
                 path,
                 status
             );
@@ -426,7 +373,7 @@ mod tests {
     /// The camera fleet operator surface (sites / cameras / edge boxes /
     /// UniFi integration / preview proxies) MUST be merged into
     /// `build_workspace_routes`. That's the only thing keeping it
-    /// behind `workspace_middleware`/`local_context_middleware` +
+    /// behind `workspace_middleware` +
     /// `auth_middleware` — see the cross-workspace write incident
     /// closed by commit `21735f047`. If someone re-merges these routes
     /// at the app root (or under an un-authed mount), this test fails
@@ -434,13 +381,10 @@ mod tests {
     #[tokio::test]
     async fn camera_operator_routes_mounted_inside_workspace_tree() {
         let state = test_app_state();
-        let router = build_workspace_routes(
-            state.clone(),
-            AgenticSurface::new(test_agentic_state()),
-            false,
-        )
-        .into_router()
-        .with_state(state);
+        let router =
+            build_workspace_routes(state.clone(), AgenticSurface::new(test_agentic_state()))
+                .into_router()
+                .with_state(state);
 
         // One representative from each operator sub-area. Wildcard
         // routes (HLS / recording) aren't worth poking here — the

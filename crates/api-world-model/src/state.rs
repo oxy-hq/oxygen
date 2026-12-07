@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 use oxy_shared::domain::tenancy::TenancyMembership;
-use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
+use oxy_surface_core::sub_states::SemanticCaches;
 
 use crate::ports::CustomAppBoundaries;
 use crate::runtime_pool::{Executors, Sql};
@@ -30,9 +30,6 @@ pub struct WorldModelState {
     /// The kernel's org-membership port the viewer's reach is asked through
     /// (`AppState::tenancy`).
     pub tenancy: Arc<dyn TenancyMembership>,
-    /// How this process was started: the Toast webhook accepts an unsigned
-    /// delivery in local mode only.
-    pub profile: ServeProfile,
     /// The compiled-revision resolver the Toast webhook pins its workspace
     /// read through (`AppState::compiled_revisions`, domain S2-f).
     pub revisions: Arc<dyn oxy_compile::CompiledRevisions>,
@@ -69,12 +66,6 @@ impl FromRef<WorldModelState> for Executors {
 impl FromRef<WorldModelState> for Sql {
     fn from_ref(state: &WorldModelState) -> Self {
         state.sql.clone()
-    }
-}
-
-impl FromRef<WorldModelState> for ServeProfile {
-    fn from_ref(state: &WorldModelState) -> Self {
-        state.profile.clone()
     }
 }
 

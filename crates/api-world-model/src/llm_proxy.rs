@@ -73,7 +73,7 @@ struct LlmProxyTool {
 ///
 /// Auth + workspace/project context come from the external router's
 /// middleware; `Extension<Arc<dyn PlatformContext>>` is injected by
-/// `workspace_middleware` (cloud) / `local_context_middleware` (local), so the
+/// `workspace_middleware`, so the
 /// Anthropic key is resolved per-workspace exactly like the agentic pipeline.
 #[tracing::instrument(skip_all)]
 pub async fn proxy_llm_messages(

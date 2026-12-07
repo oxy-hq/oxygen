@@ -33,7 +33,6 @@ use agentic_http::AgenticState;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use oxy_shared::errors::OxyError;
-use oxy_shared::serve_mode::ServeMode;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_surface_core::seams::BackgroundSeam;
 use tokio_util::sync::CancellationToken;
@@ -72,7 +71,7 @@ pub(crate) async fn api_router_and_boot(
     mut args: ApiRouterArgs,
 ) -> Result<(Router, Router, PreaggCacheCtx, AgenticDrivers), OxyError> {
     let jobs = SeamJobs::take(&mut args.seams);
-    let (mode, disable_inprocess_workers) = (args.mode, args.disable_inprocess_workers);
+    let disable_inprocess_workers = args.disable_inprocess_workers;
     let (router, external_router, preagg, agentic_state) = api_router_with_state(args)
         .await
         .map_err(|e| OxyError::RuntimeError(format!("Failed to create API router: {}", e)))?;
@@ -81,7 +80,6 @@ pub(crate) async fn api_router_and_boot(
     let drivers = crate::agentic_surface::drivers_for(&agentic_state);
     let boot = ServeBoot {
         agentic_state,
-        mode,
         preagg: preagg.clone(),
         disable_inprocess_workers,
     };
@@ -106,7 +104,6 @@ pub(crate) async fn internal_api_router_with_hook(
 /// What the boot jobs start from.
 struct ServeBoot {
     agentic_state: Arc<AgenticState>,
-    mode: ServeMode,
     /// The same Layer-1 preagg cache the request path uses.
     preagg: PreaggCacheCtx,
     disable_inprocess_workers: bool,
@@ -152,7 +149,6 @@ impl ServeBoot {
             // rollups on the tier its request-driven twin does.
             spawn_recovery(
                 self.agentic_state.clone(),
-                self.mode,
                 self.preagg.clone(),
                 // The seams with the driver ports, over this same state.
                 crate::agentic_surface::CustomTasks::new(
@@ -201,13 +197,11 @@ impl ServeBoot {
         // token-usage flush above. Each is in-process, not a `TaskSpec`: it acts on
         // this process's memory or is a cheap idempotent sweep that every replica
         // runs.
-        // Slack's (cloud only): its Socket Mode runs start agents, on this
+        // Slack's: its Socket Mode runs start agents, on this
         // process's driver ports. Before 2026-11-30 (depth agentic-4 B2) it
         // started ahead of the router, which had no drivers to give it.
-        if matches!(self.mode, ServeMode::Cloud) {
-            let drivers = crate::agentic_surface::drivers_for(&self.agentic_state);
-            crate::runtime_host::start_slack_background(drivers.analytics);
-        }
+        let drivers = crate::agentic_surface::drivers_for(&self.agentic_state);
+        crate::runtime_host::start_slack_background(drivers.analytics);
         let run_queue = crate::runtime_host::run_queue();
         let deps = oxy_surface_core::seams::BackgroundDeps {
             db: &self.agentic_state.db,

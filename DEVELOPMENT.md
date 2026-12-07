@@ -73,8 +73,8 @@ stdout from passing tests too.
 
 ## Running the app locally
 
-Local development runs the production path — cloud/enterprise mode with real auth. Never
-`--local`: that is the unmaintained single-workspace, no-auth mode.
+Local development runs the production path — cloud/enterprise mode with real auth. There is no
+`--local` mode any more.
 
 ### One command: `just up`
 
@@ -162,7 +162,7 @@ What follows from it:
 - **`--clean` and `down --db` are machine-wide**, so they refuse while another checkout's
   stack runs (`--force` to insist).
 - **Only `just up` keeps the containers alive.** `oxy start` (and `just dev-backend`,
-  `--local`, the agentic test runner's spawned backend) *recreates* `oxy-postgres` on every
+  the agentic test runner's spawned backend) *recreates* `oxy-postgres` on every
   start, and removes the containers it created when it stops. So does `just up` on an older
   branch whose `scripts/dev-up.sh` still runs `oxy start --enterprise`; rebase it. `just up`
   stops such a legacy backend when it finds one recorded in its own checkout.
@@ -462,7 +462,7 @@ Postgres. It is `docker-compose.airhouse.yml` without its HAProxy and its own Po
 | Data | the `oxy-airhouse-minio-data` volume and the Postgres volume — `--clean` wipes both |
 
 New workspaces get a tenant when they are created and `oxy dev seed` gives every seeded one its
-tenant. A separate `oxy dev seed`, `oxy compile` or `oxy serve --local` finds this Airhouse on
+tenant. A separate `oxy dev seed`, `oxy compile` or `oxy serve` finds this Airhouse on
 its own: with no `AIRHOUSE_*` set, it looks at `localhost:8080`. When an Airhouse already
 answers there (`just airhouse-up`), `oxy start` uses it instead of starting its own. Set
 `AIRHOUSE_*` to use another one, or pass `--no-airhouse` to run without.

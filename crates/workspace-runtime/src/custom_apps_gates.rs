@@ -356,8 +356,7 @@ async fn build_project_context_inner(
     // etc.) and any http_request `secrets:`. Without it the manager falls back
     // to an env-only SecretsManager, so on the stateless serve fleet those
     // secrets resolve to nothing and e.g. the ClickHouse connector defaults to
-    // localhost. Same DB-first+env-fallback wiring as workspace_context.rs /
-    // local_context.rs, but deliberately fails CLOSED here (500,
+    // localhost. Same DB-first+env-fallback wiring as workspace_context.rs, but deliberately fails CLOSED here (500,
     // `IfStoreUnavailable::Fail`) rather than their warn-and-continue: this
     // path exists specifically to reach the project's data + secrets, so
     // proceeding without them would silently reintroduce the env-only bug. The

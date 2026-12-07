@@ -38,7 +38,6 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
 use entity::prelude::Workspaces;
 use hmac::{Hmac, KeyInit, Mac};
-use oxy_config::local_workspace::resolve_local_workspace_path;
 use oxy_config::workspace_source::{
     IfStoreUnavailable, OpenReadOnly, OpenSecrets, OpenWorkspaceError, ReadOnlyWorkspaceOpener,
     WorkspaceSource,
@@ -51,8 +50,6 @@ use sha2::Sha256;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-use oxy_surface_core::sub_states::ServeProfile;
 use oxy_world_model::live_feed::{OrderEvent, publish_order};
 
 #[derive(Debug, Deserialize)]
@@ -115,7 +112,6 @@ pub struct ToastCheck {
 #[axum::debug_handler(state = crate::WorldModelState)]
 #[tracing::instrument(skip_all)]
 pub async fn toast_order_webhook(
-    State(profile): State<ServeProfile>,
     State(ports): State<crate::state::ToastPorts>,
     Query(query): Query<ToastWebhookQuery>,
     headers: HeaderMap,
@@ -135,21 +131,19 @@ pub async fn toast_order_webhook(
         None => {
             // This endpoint is unauthenticated and reachable by anyone with a
             // workspace UUID. Without a configured integration there's no
-            // signing secret, so we cannot verify the payload. Accepting
-            // unsigned events is only safe in single-tenant local dev — fail
-            // closed everywhere else so a workspace that hasn't set up Toast
-            // (i.e. every workspace on first install) can't have order_ripple
-            // events forged against it.
-            if !profile.mode.is_local() {
-                tracing::warn!(
-                    workspace = %query.project_id,
-                    "rejecting unsigned toast webhook: no toast integration configured",
-                );
-                return Err((
-                    StatusCode::UNAUTHORIZED,
-                    "toast integration not configured for this workspace".to_string(),
-                ));
-            }
+            // signing secret, so we cannot verify the payload. Fail closed so
+            // a workspace that hasn't set up Toast (i.e. every workspace on
+            // first install) can't have order_ripple events forged against it.
+            // (The `--local` mode used to accept unsigned events here; it is
+            // gone, and so is the carve-out.)
+            tracing::warn!(
+                workspace = %query.project_id,
+                "rejecting unsigned toast webhook: no toast integration configured",
+            );
+            return Err((
+                StatusCode::UNAUTHORIZED,
+                "toast integration not configured for this workspace".to_string(),
+            ));
         }
     }
 
@@ -283,12 +277,7 @@ async fn open_workspace(
     open_at(opener, project_id, &path, revision_id).await
 }
 
-/// Workspace directory for this request.
-///
-/// Local mode: the nil-UUID workspace row carries no `path` column — its
-/// directory is the server's resolved local workspace (the startup cwd),
-/// exactly as `local_context_middleware` resolves it for the authenticated
-/// routes. The cloud path reads `path` off the DB row.
+/// Workspace directory for this request, read off the DB row.
 async fn resolve_manager_path(
     project_id: Uuid,
     workspace_row: &entity::workspaces::Model,
@@ -300,14 +289,6 @@ async fn resolve_manager_path(
             "invalid workspace path".to_string(),
         )
     };
-    if project_id == LOCAL_WORKSPACE_ID {
-        return resolve_local_workspace_path().map_err(|e| {
-            invalid(oxy_shared::errors::OxyError::from_kind(
-                e.kind(),
-                e.to_string(),
-            ))
-        });
-    }
     effective_workspace_path(workspace_row, None)
         .await
         .map_err(invalid)

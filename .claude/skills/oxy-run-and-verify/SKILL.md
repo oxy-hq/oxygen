@@ -170,7 +170,7 @@ An agent token, without blocking on the person:
 ## Gotchas
 
 - **`127.0.0.1`, not `localhost`.** Vite binds IPv4 loopback only, and macOS resolves `localhost` to `::1` first.
-- **Never `--local`**: it's the unmaintained no-auth single-workspace mode, and nothing you see there says anything about the product.
+- **There is no `--local`**: the old no-auth single-workspace mode was removed, and `oxy serve --local` is a CLI error.
 - **`RUSTC_WRAPPER=sccache` in your shell breaks the build** ("could not execute process `sccache`"; `.cargo/config.toml` forbids it). `just up` drops it for its own build; a bare `cargo build` does not.
 - **`invalid archive member … librusty_v8.a` / `could not find native static library rusty_v8`**: the V8 prebuilt (~39 MB `.gz`) download was cut short. The sandbox proxy does this, and so do two cargo processes racing on `target/debug/gn_out`. Delete `target/debug/gn_out/obj/librusty_v8.*`, run `cargo clean -p v8`, and rebuild once, unsandboxed and alone.
 - **`pnpm exec` can run an implicit `pnpm install`** when `node_modules` is behind the lockfile. For one-off tools call the binary directly: `web-app/node_modules/.bin/{tsc,vitest}`, and `node_modules/.bin/biome` from the repo root.

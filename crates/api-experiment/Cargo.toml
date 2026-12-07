@@ -94,10 +94,10 @@ agentic-automation = { workspace = true }
 oxy-config-loader = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true, features = ["test-util"] }
-# `simulation_router` builds the real router (`oxy_server::router::api_router`,
-# up from oxy-app's `surface::testing` in decompose LIFT); the route-role test
-# moved up to oxy-server (decompose TR). Dev-only, a dev-dependency cycle Cargo
-# allows. default-features off so the test build leaves out `dev-tools`.
+# The tests name oxy-server's experiment adapters (`experiment_seams`,
+# `surface_contexts`); the route-role test moved up to oxy-server (decompose
+# TR). Dev-only, a dev-dependency cycle Cargo allows. default-features off so
+# the test build leaves out `dev-tools`.
 oxy-server = { path = "../server", default-features = false }
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 

@@ -135,7 +135,7 @@ pub struct PipelineBuilder {
     analytics_sql_mode: bool,
     /// Workspace owning the run; stamped onto `agentic_runs.workspace_id`
     /// at insert. HTTP handlers read this from the `/{workspace_id}/...`
-    /// path; CLI / eval default to the nil UUID (= `LOCAL_WORKSPACE_ID`,
+    /// path; CLI / eval default to the nil UUID (= `CLI_WORKSPACE_ID`,
     /// the single-workspace local serve mode's implicit id).
     workspace_id: Uuid,
     /// Host keys merged into the run's `metadata` at insert — see

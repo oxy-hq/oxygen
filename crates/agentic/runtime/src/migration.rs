@@ -1555,7 +1555,7 @@ impl MigrationTrait for AddScheduleWorkspaceId {
 // `crates/agentic/CLAUDE.md`), NOT NULL with the nil UUID as backfill so
 // the column lands without rewriting historical rows. `start_*_run`
 // paths stamp it at insert from here on; the nil UUID functions as the
-// implicit `LOCAL_WORKSPACE_ID` for the local serve mode.
+// implicit `CLI_WORKSPACE_ID` for the local serve mode.
 
 struct AddRunWorkspaceId;
 

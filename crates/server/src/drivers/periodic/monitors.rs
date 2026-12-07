@@ -1,16 +1,15 @@
 //! `monitor_scan` schedule rows follow `.monitor.yml`'s `schedule:` block.
 //!
-//! In Cloud mode the block is read from the compile boundary — the
+//! The block is read from the compile boundary — the
 //! `monitor_configs` row of the workspace's promoted revision — never from the
 //! workspace filesystem. A worker holds no checkout, and the ide's checkout
 //! holds whatever is being edited, so the promoted revision is both the only
 //! copy every node can read and the right one. Before this the read went to
 //! disk on every node on every tick, and a worker warned once per workspace
 //! per tick that it had no file to read: 1,463 warnings in two hours on
-//! oxy-dev. Local mode, which has a working copy by definition and no
-//! revisions, keeps the file read ([`bootstrap_from_file`]).
+//! oxy-dev.
 //!
-//! Both sources feed [`bootstrap_from_config`]: create a row for any
+//! The block feeds [`bootstrap_from_config`]: create a row for any
 //! granularity the block names that has none yet, and reconcile the
 //! `timezone` column on rows already present. Otherwise create-only — never
 //! touches cadence, the enabled flag or variables on existing rows, and never
@@ -77,45 +76,6 @@ pub(super) async fn bootstrap_from_compiled(
             true
         }
     }
-}
-
-/// Read `.monitor.yml` from a working copy and reconcile the workspace's
-/// `monitor_scan` rows to it. Local mode only: in Cloud mode the file is read
-/// from the compiled revision ([`bootstrap_from_compiled`]).
-pub(crate) async fn bootstrap_from_file(
-    db: &DatabaseConnection,
-    workspace_id: Uuid,
-    workspace_root: &std::path::Path,
-) {
-    let config_path = oxy_metric_monitoring::default_config_path(workspace_root);
-    let cfg = match oxy_metric_monitoring::load_from_file(&config_path) {
-        Ok(c) => c,
-        // "This node holds no working copy" is an ordinary answer, not a
-        // failure. A malformed or unreadable file is a genuine problem and
-        // stays loud. `WorkspaceAbsent` only — `load_from_file` returns
-        // `Ok(default)` for a merely missing file, so `NotFound` is
-        // unconstructible there and an arm for it would read as coverage it
-        // does not provide.
-        Err(e @ oxy_metric_monitoring::ConfigLoadError::WorkspaceAbsent(_)) => {
-            tracing::debug!(
-                target: "metric_monitoring",
-                %workspace_id,
-                error = %e,
-                "bootstrap: no readable .monitor.yml on this node; skipping"
-            );
-            return;
-        }
-        Err(e) => {
-            tracing::warn!(
-                target: "metric_monitoring",
-                %workspace_id,
-                error = %e,
-                "bootstrap: failed to read .monitor.yml; skipping"
-            );
-            return;
-        }
-    };
-    bootstrap_from_config(db, workspace_id, &cfg).await;
 }
 
 /// The timezone a workspace's `monitor_scan` schedule rows should fire in.

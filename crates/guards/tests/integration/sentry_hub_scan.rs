@@ -460,7 +460,7 @@ const GATE_ENTRY_POINTS: [&str; 5] = [
 /// same walk). The router assembly, its middlewares, the admin console shell,
 /// the route-role installer and the boot's auth-provider check, `oxy-server`'s
 /// since 2026-11-23 (decompose LIFT, was `src/server/{router,api/middlewares,
-/// api/admin,api/local_setup.rs,role_manifest.rs,role_middleware.rs,
+/// api/admin,role_manifest.rs,role_middleware.rs,
 /// auth_provider_check.rs}`, inside the same walk). None is on the data plane;
 /// walked so a gate call added there is seen.
 fn oxy_server_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {

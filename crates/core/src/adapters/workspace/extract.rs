@@ -16,8 +16,7 @@ use crate::config::{ReadOnly, WorkingCopy};
 
 /// Publish a workspace manager for the request extractors: the read-only
 /// source and the secret write port always, and the working copy only when
-/// `owns_files`. The one publisher both the opener's `OpenedWorkspace::install`
-/// and oxy-server's `local_context` call.
+/// `owns_files`. The one publisher the opener's `OpenedWorkspace::install` calls.
 ///
 /// Each capability goes out as its `oxy_config::workspace_request_values`
 /// port value, which `oxy_workspace_request::workspace_manager` reads. The

@@ -1,6 +1,5 @@
 //! Typed role-guard extractors. Each guard reads an upstream extension
-//! populated by `org_middleware` / `workspace_middleware` /
-//! `local_context_middleware` and fails extraction with `403 FORBIDDEN`
+//! populated by `org_middleware` / `workspace_middleware` and fails extraction with `403 FORBIDDEN`
 //! if the caller's role is insufficient.
 //!
 //! Using a guard type as a handler parameter is the check — it cannot be

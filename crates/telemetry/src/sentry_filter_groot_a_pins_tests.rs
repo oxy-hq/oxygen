@@ -37,10 +37,6 @@ const PAIRS: &[(&str, &str)] = &[
         "oxy_commands::drivers::preview_tick",
     ),
     ("oxy_server::drivers", "oxy_commands::drivers::host"),
-    (
-        "oxy_server::commands::local_seed",
-        "oxy_commands::local_seed",
-    ),
     ("oxy_server::dev::seed", "oxy_commands::dev::seed"),
     (
         "oxy_server::dev::seed::seed",

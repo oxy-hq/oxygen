@@ -185,22 +185,14 @@ impl BootHost for WorkerComposition {
         Ok(role)
     }
 
-    fn check_process_env(
-        &self,
-        role: crate::role_manifest::Role,
-        local: bool,
-    ) -> Result<(), OxyError> {
+    fn check_process_env(&self, role: crate::role_manifest::Role) -> Result<(), OxyError> {
         // A worker is never the single process unless OXY_ROLE=all says so; its
         // secrets and custom-app files must come from state every node can read.
         crate::shared_state_check::check_process_env(role).map_err(OxyError::RuntimeError)?;
         // And it is never the guest-mode single process either: refuse without a
         // sign-in provider, as `serve` does for its fleet roles.
-        crate::auth_provider_check::check(
-            role,
-            local,
-            crate::auth_provider_check::provider_configured(),
-        )
-        .map_err(OxyError::RuntimeError)
+        crate::auth_provider_check::check(role, crate::auth_provider_check::provider_configured())
+            .map_err(OxyError::RuntimeError)
     }
 
     fn install_notifications(&mut self) -> Result<bool, OxyError> {
@@ -323,7 +315,6 @@ fn spawn_worker_run_drivers(
         WorkerRuntime::agentic_state(runtime.db(), runtime.router(), shutdown.clone());
     spawn_run_drivers(
         agentic_state.clone(),
-        oxy_shared::serve_mode::ServeMode::Cloud,
         // No Layer-1 preagg cache on this pod. `#3013` threaded the serve
         // node's cache into background work so queued runs resolve rollups on
         // the same tier their request-driven twins do; a standalone worker

@@ -5,7 +5,7 @@
 //! what they then call is `agentic-pipeline`'s (the recovery entry points and
 //! the schedule ticks, tier 3), or `oxy-server`'s own (the task registry over
 //! the surfaces' seams, the run resolver over two surfaces, the claimed
-//! periodic cloud tick, the monitor bootstrap and the startup housekeeping).
+//! periodic cloud tick and the startup housekeeping).
 //! This crate may name neither, so `oxy-server` implements [`DriverHost`] over
 //! them and hands it to [`super::recovery::spawn_recovery`]. It is required,
 //! never an `Option`: a driver that is not handed it does not compile.
@@ -13,18 +13,15 @@
 //! Each method is one call the loops made inline before the move, with the
 //! same arguments, in the same order. The resolver and the task registry are
 //! not passed per call: [`DriverHost::resume_active_runs`],
-//! [`DriverHost::drive_stranded_runs`] and [`DriverHost::drive_pending_runs`]
-//! build them, as every call site did, so a recovery entry point cannot be
+//! and [`DriverHost::drive_pending_runs`] build them, as every call site did, so a recovery entry point cannot be
 //! reached without them.
 //!
 //! Since domain S3-4 the host also builds each workspace's context
-//! ([`DriverHost::local_context`], [`DriverHost::worker_context`],
-//! [`DriverHost::commit_compile_context`]) and owns the per-driver context
+//! ([`DriverHost::worker_context`], [`DriverHost::commit_compile_context`]) and owns the per-driver context
 //! cache those builds go through, so this crate never names the workspace
 //! runtime. The loops hold the context as a [`DriverContext`] and only hand it
 //! back.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use agentic_core::task_router::TaskRouter;
@@ -82,17 +79,7 @@ pub struct PeriodicTick {
 /// The composition root's half of the global driver. See the module docs.
 #[async_trait::async_trait]
 pub trait DriverHost: Send + Sync {
-    /// Local mode's one workspace context, over the working copy at `cwd`:
-    /// from the host's context cache, built on a miss
-    /// (`driver_ctx::build_local_project_ctx`). `None` when it cannot be built.
-    async fn local_context(
-        &self,
-        db: &DatabaseConnection,
-        cwd: &Path,
-        preagg: &PreaggCacheCtx,
-    ) -> Option<DriverContext>;
-
-    /// A cloud workspace's context at its pinned revision, from the host's
+    /// A workspace's context at its pinned revision, from the host's
     /// context cache (`driver_ctx::worker_ctx::worker_project_ctx`). `None`
     /// when nothing is compiled and this node cannot compile a working copy.
     async fn worker_context(
@@ -124,32 +111,10 @@ pub trait DriverHost: Send + Sync {
     /// (`agentic_pipeline::recovery::recover_active_runs`).
     async fn resume_active_runs(&self, args: RecoverArgs<'_>) -> usize;
 
-    /// The periodic pass: drive stranded runs only
-    /// (`agentic_pipeline::recovery::recover_stranded_runs`).
-    async fn drive_stranded_runs(&self, args: RecoverArgs<'_>) -> usize;
-
     /// The latency worker's pass: drive freshly queued Global runs
     /// (`oxy-server`'s `drivers::recovery::drive_pending`, over
     /// `agentic_pipeline::recovery::recover_pending_global_runs`).
     async fn drive_pending_runs(&self, args: RecoverArgs<'_>) -> usize;
-
-    /// Fire the workspace's due cron schedules
-    /// (`agentic_pipeline::scheduler::tick_schedules`).
-    async fn tick_schedules(
-        &self,
-        db: &DatabaseConnection,
-        workspace_id: Uuid,
-        ctx: &DriverContext,
-    ) -> usize;
-
-    /// Enqueue the workspace's due monitor scans
-    /// (`agentic_pipeline::scheduler::tick_monitor_schedules`).
-    async fn tick_monitor_schedules(
-        &self,
-        db: &DatabaseConnection,
-        workspace_id: Uuid,
-        ctx: DriverContext,
-    ) -> usize;
 
     /// Fire the due workspace-health rows
     /// (`agentic_pipeline::scheduler::tick_health_schedules`).
@@ -162,15 +127,6 @@ pub trait DriverHost: Send + Sync {
     /// The cloud periodic tick: claim a bounded batch of workspaces and drive
     /// each (`oxy-server`'s `drivers::periodic::tick`).
     async fn periodic_tick(&self, tick: PeriodicTick) -> usize;
-
-    /// Local mode: bootstrap the monitor schedules from the working copy's
-    /// `.monitor.yml` files (`drivers::periodic::monitors::bootstrap_from_file`).
-    async fn bootstrap_monitors_from_file(
-        &self,
-        db: &DatabaseConnection,
-        workspace_id: Uuid,
-        cwd: &Path,
-    );
 
     /// Legacy-row and orphan cleanup, once per boot
     /// (`drivers::periodic::reconcile::startup_housekeeping`).

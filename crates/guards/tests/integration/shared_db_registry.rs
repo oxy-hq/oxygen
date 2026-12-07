@@ -13,7 +13,7 @@
 //!
 //! Two routes in, which is the reason this gate looks for more than one string:
 //! four call `oxy_platform::db::establish_connection()` directly, and
-//! `local_mode_router` reaches it through `api_router(..)`.
+//! `admin_guard_pins` reaches it through `api_router(..)`.
 //!
 //! An explicit list is only as good as its freshness, and this one fails in the
 //! quietest possible way: the tests skip when `OXY_DATABASE_URL` is unset, so a

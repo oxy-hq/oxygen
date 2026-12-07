@@ -25,7 +25,6 @@ use axum::http::{Method, Request, StatusCode, header};
 use axum::routing::get;
 use oxy_api_custom_apps::custom_apps_debug;
 use oxy_server::router::api_router;
-use oxy_shared::serve_mode::ServeMode;
 use tower::ServiceExt;
 
 use crate::app_environments_phase_1b::{
@@ -106,7 +105,6 @@ async fn staging_preview_draft_route_is_gone() {
     let _t = seeded_tenant().await;
     make_guest_staff();
     let (router, _external, _preagg) = api_router(
-        ServeMode::Cloud,
         false,
         None,
         std::path::PathBuf::new(),

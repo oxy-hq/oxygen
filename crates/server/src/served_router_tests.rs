@@ -2,17 +2,9 @@
 //!
 //! `oxy-app` cannot depend on the surface crates (the dependency runs the other
 //! way), so its own router tests build `api_router` with `SurfaceSeams::empty()`.
-//! Once #3460 moved `/orgs` into `oxy-api-tenancy`, an assertion there that cloud
-//! mode serves `/orgs` could only fail, and its local-mode mirror could only
-//! pass. Both halves — `api_router` mounting the api seam in cloud mode and
-//! dropping it in local mode, and this crate putting tenancy on that seam — are
-//! visible only here, so the pair lives here.
-//!
-//! The routes under one org, and the GitHub namespace routes that hang off the
-//! same prefix from `oxy-api-github`, came over from `oxy-app`'s
-//! `local_mode_router` for the same reason, with one more: that file asked for
-//! `/organizations…` and `/github/namespaces…`, which no crate registers in any
-//! mode, so its 404s said nothing about either surface.
+//! Once #3460 moved `/orgs` into `oxy-api-tenancy`, `api_router` mounting the
+//! api seam, and this crate putting tenancy on that seam, are visible only
+//! here, so the assertions live here.
 //!
 //! # Why the org id in these paths is not a UUID
 //!
@@ -25,7 +17,7 @@
 //! with [`ORG`] a mounted route is never 404 and an unmounted one always is.
 //!
 //! Each helper also asserts its control first — an unmounted path is 404 in
-//! cloud mode, the local router serves `/live` — so if either stops holding the
+//! cloud mode, the router serves `/live` — so if either stops holding the
 //! control fails, instead of the assertion passing for nothing.
 //!
 //! `api_router` connects to `OXY_DATABASE_URL` while it builds, and runs the
@@ -36,7 +28,6 @@ use crate::router::api_router;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use oxy_shared::serve_mode::ServeMode;
 use tower::ServiceExt;
 
 use crate::surface_seams;
@@ -105,9 +96,8 @@ fn notification_routes() -> Vec<(Method, String)> {
 }
 
 /// The router `serve` builds in `mode`, from the seams boot hands it.
-async fn served(mode: ServeMode) -> Router {
+async fn served() -> Router {
     let (router, _external_router, _preagg) = api_router(
-        mode,
         false,
         None,
         std::path::PathBuf::new(),
@@ -132,7 +122,7 @@ async fn status(router: &Router, method: &Method, path: &str) -> StatusCode {
 /// Cloud mode serves every one of `routes`: each gets some answer other than
 /// the 404 a path nobody mounts gets from the same router.
 async fn assert_cloud_mounts(routes: Vec<(Method, String)>) {
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     assert_eq!(
         status(&router, &Method::GET, UNMOUNTED).await,
         StatusCode::NOT_FOUND,
@@ -148,39 +138,12 @@ async fn assert_cloud_mounts(routes: Vec<(Method, String)>) {
     }
 }
 
-/// Local mode serves none of `routes`: it never mounts the org tree, so it must
-/// drop the api seam they ride — while still serving its own routes.
-async fn assert_local_drops(routes: Vec<(Method, String)>) {
-    let router = served(ServeMode::Local).await;
-    assert_eq!(
-        status(&router, &Method::GET, "/live").await,
-        StatusCode::OK,
-        "control: the local router must serve something, or a 404 below proves nothing"
-    );
-    for (method, path) in routes {
-        let got = status(&router, &method, &path).await;
-        assert_eq!(
-            got,
-            StatusCode::NOT_FOUND,
-            "local mode must not serve {method} {path}, got {got}"
-        );
-    }
-}
-
 #[tokio::test]
 async fn cloud_mode_mounts_the_organizations_surface() {
     if db_unavailable() {
         return;
     }
     assert_cloud_mounts(organization_routes()).await;
-}
-
-#[tokio::test]
-async fn local_mode_drops_the_organizations_surface() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(organization_routes()).await;
 }
 
 #[tokio::test]
@@ -192,14 +155,6 @@ async fn cloud_mode_mounts_the_github_namespace_surface() {
 }
 
 #[tokio::test]
-async fn local_mode_drops_the_github_namespace_surface() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(github_namespace_routes()).await;
-}
-
-#[tokio::test]
 async fn cloud_mode_mounts_the_frontline_crew_routes() {
     if db_unavailable() {
         return;
@@ -207,20 +162,12 @@ async fn cloud_mode_mounts_the_frontline_crew_routes() {
     assert_cloud_mounts(frontline_crew_routes()).await;
 }
 
-#[tokio::test]
-async fn local_mode_drops_the_frontline_crew_routes() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(frontline_crew_routes()).await;
-}
-
 /// `oxy-api-custom-apps`'s public seam. Unlike the routes above, "mounted" cannot
 /// be read off "not 404" here: the Host-resolved health read answers 404 itself
 /// when the `Host` names no custom app. What tells the handler's 404 from the
 /// router's is the body — the router's is empty, the handler explains itself.
-async fn custom_app_health_answers_from_its_handler(mode: ServeMode) {
-    let router = served(mode).await;
+async fn custom_app_health_answers_from_its_handler() {
+    let router = served().await;
     let req = Request::builder()
         .method(Method::GET)
         .uri("/customer-apps/health")
@@ -234,7 +181,7 @@ async fn custom_app_health_answers_from_its_handler(mode: ServeMode) {
         .expect("body");
     assert!(
         String::from_utf8_lossy(&body).contains("not a custom-app subdomain"),
-        "`/customer-apps/health` must reach `oxy-api-custom-apps`'s handler in {mode:?}, got {:?}",
+        "`/customer-apps/health` must reach `oxy-api-custom-apps`'s handler, got {:?}",
         String::from_utf8_lossy(&body)
     );
 }
@@ -244,16 +191,7 @@ async fn cloud_mode_mounts_the_custom_app_health_read() {
     if db_unavailable() {
         return;
     }
-    custom_app_health_answers_from_its_handler(ServeMode::Cloud).await;
-}
-
-/// The public seam is merged in BOTH modes, unlike the api seam above.
-#[tokio::test]
-async fn local_mode_mounts_the_custom_app_health_read_too() {
-    if db_unavailable() {
-        return;
-    }
-    custom_app_health_answers_from_its_handler(ServeMode::Local).await;
+    custom_app_health_answers_from_its_handler().await;
 }
 
 #[tokio::test]
@@ -262,14 +200,6 @@ async fn cloud_mode_mounts_the_notification_routes() {
         return;
     }
     assert_cloud_mounts(notification_routes()).await;
-}
-
-#[tokio::test]
-async fn local_mode_drops_the_notification_routes() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(notification_routes()).await;
 }
 
 /// The composition hands `serve` and `worker` everything the notifications
@@ -308,728 +238,6 @@ fn the_composition_carries_the_insights_delivery() {
     assert_eq!(crate::router::require_task_kinds(&seams.tasks), Ok(()));
 }
 
-/// One request with an optional API key and JSON body, for the world-model
-/// routes, whose handlers reject an empty body before they answer.
-async fn status_with(
-    router: &Router,
-    method: &Method,
-    path: &str,
-    api_key: Option<&str>,
-    json: &str,
-) -> StatusCode {
-    let mut req = Request::builder()
-        .method(method)
-        .uri(path)
-        .header("content-type", "application/json");
-    if let Some(key) = api_key {
-        req = req.header("x-api-key", key);
-    }
-    router
-        .clone()
-        .oneshot(req.body(Body::from(json.to_string())).unwrap())
-        .await
-        .expect("oneshot")
-        .status()
-}
-
-/// `oxy-api-world-model`'s routes, as `(method, path under /{workspace_id}, body)`.
-/// "Served" is "not the router's 404", as above: foot traffic answers 503 with
-/// no BestTime key configured, which is its handler speaking. (The feed's SSE is
-/// a stream, so it is left out; the external tree also checks the LLM proxy.)
-fn world_model_routes() -> Vec<(Method, &'static str, &'static str)> {
-    vec![
-        (
-            Method::POST,
-            "/world-model/competitors",
-            r#"{"anchors":[]}"#,
-        ),
-        (Method::POST, "/world-model/foot-traffic/current", "[]"),
-        (Method::POST, "/world-model/foot-traffic/radar", "[]"),
-    ]
-}
-
-/// The camera list and the weather, `oxy-api-world-model`'s since 2026-11-15
-/// (out of `oxy-app`'s `api/video.rs`), on both trees. Probed with TRACE, which
-/// none of them takes: a mounted path answers 405 from its method router
-/// without calling UniFi or OpenWeatherMap (whose handlers may answer their own
-/// 404 or 503 with no key configured), an unmounted one the router's 404.
-fn world_model_video_routes() -> Vec<&'static str> {
-    vec![
-        "/world-model/cameras",
-        "/world-model/weather/precipitation_new/3/4/5",
-        "/world-model/weather/current",
-    ]
-}
-
-/// The IDE's World Model Graph and peer cohorts, `oxy-api-world-model`'s since
-/// they left `oxy-app`, on the workspace tree only. Each probe is a request its
-/// extractors reject (a missing query or body field: 400 / 422) or the model
-/// load refuses (no compiled model: 503), so none can be its handler's own 404.
-fn world_model_graph_routes() -> Vec<(Method, &'static str, &'static str)> {
-    vec![
-        (Method::GET, "/semantic/world-model", ""),
-        (Method::GET, "/semantic/world-model/instances", ""),
-        (Method::GET, "/semantic/world-model/filter-instances", ""),
-        (Method::POST, "/semantic/world-model/filter-counts", "{}"),
-        (Method::GET, "/semantic/world-model/instance-detail", ""),
-        (Method::GET, "/semantic/world-model/measure-breakdown", ""),
-        (Method::POST, "/semantic/cohort", "{}"),
-    ]
-}
-
-/// The workspace seam carries the world-model app into the `/{workspace_id}`
-/// tree. Local mode, because there the guest user and the nil workspace get a
-/// request past auth and workspace context to the router, so a 404 can only be
-/// the router's own.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_world_model_app() {
-    if db_unavailable() {
-        return;
-    }
-    let router = served(ServeMode::Local).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    assert_eq!(
-        status_with(
-            &router,
-            &Method::POST,
-            &format!("/{ws}/world-model/nothing-mounts-this"),
-            None,
-            "{}"
-        )
-        .await,
-        StatusCode::NOT_FOUND,
-        "control: an unmounted path must be 404, or a non-404 below proves nothing"
-    );
-    for (method, path, body) in world_model_routes()
-        .into_iter()
-        .chain(world_model_graph_routes())
-    {
-        let got = status_with(&router, &method, &format!("/{ws}{path}"), None, body).await;
-        assert_ne!(
-            got,
-            StatusCode::NOT_FOUND,
-            "{method} /{{ws}}{path} must be served, got {got}"
-        );
-    }
-    for path in world_model_video_routes() {
-        let got = status_with(&router, &Method::TRACE, &format!("/{ws}{path}"), None, "").await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "/{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-}
-
-/// `oxy-api-metric-monitoring`'s routes under `/{workspace_id}`: the metric
-/// tree, `/semantic/monitors` and the anomaly inbox. Probed with TRACE, which no
-/// route takes: a mounted path answers 405 from its method router without
-/// running a handler (a scan would otherwise run, and a handler can answer its
-/// own 404 for a missing anomaly), an unmounted one the router's 404.
-fn metric_monitoring_routes() -> Vec<&'static str> {
-    vec![
-        "/semantic/metric-tree",
-        "/semantic/metric-tree/revenue/sensitivity",
-        "/semantic/metric-tree/predict",
-        "/semantic/metric-tree/explain",
-        "/semantic/metric-tree/opportunity",
-        "/semantic/metric-tree/drill",
-        "/semantic/metric-tree/time-dimensions",
-        "/semantic/metric-tree/distribution",
-        "/semantic/metric-tree/baseline",
-        "/semantic/metric-tree/projection",
-        "/semantic/monitors",
-    ]
-}
-
-/// The anomaly inbox, on both the workspace and the external tree.
-fn anomaly_inbox_routes() -> Vec<&'static str> {
-    vec![
-        "/semantic/anomalies",
-        "/semantic/anomalies/scan",
-        "/semantic/anomalies/preview",
-        "/semantic/anomalies/status",
-        "/semantic/anomalies/3f2504e0-4f89-11d3-9a0c-0305e82c3301/status",
-        "/semantic/anomalies/3f2504e0-4f89-11d3-9a0c-0305e82c3301/explain",
-    ]
-}
-
-/// One GET, answered as `(status, body)`, with an optional API key.
-async fn get_with_body(router: &Router, path: &str, api_key: Option<&str>) -> (StatusCode, String) {
-    let mut req = Request::builder().method(Method::GET).uri(path);
-    if let Some(key) = api_key {
-        req = req.header("x-api-key", key);
-    }
-    let response = router
-        .clone()
-        .oneshot(req.body(Body::empty()).unwrap())
-        .await
-        .expect("oneshot");
-    let status = response.status();
-    let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
-        .await
-        .expect("body");
-    (status, String::from_utf8_lossy(&body).into_owned())
-}
-
-/// What axum answers when a handler's `Extension<T>` is absent: a 500 with this
-/// body. The anomaly handlers extract `Extension<Arc<AgenticState>>`, which the
-/// composition (`oxy-app`'s `with_agentic_state`, over the workspace and
-/// external seams) must supply; the surface cannot layer it itself.
-const MISSING_EXTENSION: &str = "Missing request extension";
-
-/// The anomaly inbox, served through the composition `serve` uses, still gets
-/// the `AgenticState` extension its handlers extract. Before the lift the
-/// inbox's own builder layered it; now the seams do, and dropping that layer
-/// compiles fine and fails every inbox request with a 500 at run time. A real
-/// GET of the list runs the handler (it reads `metric_anomalies` through the
-/// state's database), so anything but the extension rejection proves the layer.
-#[tokio::test]
-async fn the_workspace_tree_hands_the_anomaly_inbox_its_agentic_state() {
-    if db_unavailable() {
-        return;
-    }
-    // A real (empty) workspace for local mode to serve, so the workspace
-    // middleware and `WorkspaceManagerReadOnly` resolve and the handler's
-    // `Extension` extractor is actually reached. Without one the middleware
-    // answers 503 first, and this check would pass with the layer dropped.
-    // Local mode finds its workspace by walking up from the process's current
-    // directory (`resolve_local_workspace_path`), so the test moves there.
-    // Safe because nextest runs each test in its own process (the repo never
-    // runs `cargo test`), as the `set_var` role tests rely on too.
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .expect("write config.yml");
-    std::env::set_current_dir(dir.path()).expect("enter the workspace");
-    let (router, _external, _preagg) = api_router(
-        ServeMode::Local,
-        false,
-        None,
-        dir.path().to_path_buf(),
-        tokio_util::sync::CancellationToken::new(),
-        false,
-        surface_seams(),
-    )
-    .await
-    .expect("router built");
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    for path in [
-        format!("/{ws}/semantic/anomalies?limit=1"),
-        format!("/{ws}/semantic/monitors"),
-    ] {
-        let (status, body) = get_with_body(&router, &path, None).await;
-        assert!(
-            !body.contains(MISSING_EXTENSION),
-            "GET {path} reached its handler without the AgenticState extension \
-             ({status}: {body}) — the seam layer was dropped"
-        );
-        // The handler ran: the list and the monitor listing both answer 200
-        // from an empty workspace. Pinned so a refusal upstream of the
-        // extractors (the 503 above) can never make this check vacuous again.
-        assert_eq!(
-            status,
-            StatusCode::OK,
-            "GET {path} must reach its handler and answer from the empty workspace, \
-             got {status}: {body}"
-        );
-    }
-}
-
-/// The workspace seam carries the metric tree and the anomaly inbox into the
-/// `/{workspace_id}` tree. Local mode, for the reason
-/// `the_workspace_tree_mounts_the_world_model_app` gives.
-#[tokio::test]
-async fn the_workspace_tree_mounts_metric_monitoring() {
-    if db_unavailable() {
-        return;
-    }
-    let router = served(ServeMode::Local).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    assert_eq!(
-        status_with(
-            &router,
-            &Method::TRACE,
-            &format!("/{ws}/semantic/nothing-mounts-this"),
-            None,
-            ""
-        )
-        .await,
-        StatusCode::NOT_FOUND,
-        "control: an unmounted path must be 404, or a 405 below proves nothing"
-    );
-    for path in metric_monitoring_routes()
-        .into_iter()
-        .chain(anomaly_inbox_routes())
-    {
-        let got = status_with(&router, &Method::TRACE, &format!("/{ws}{path}"), None, "").await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "/{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-}
-
-/// `oxy-api-observability`'s three nests under `/{workspace_id}`, one concrete
-/// route each and the parameterised ones, probed with TRACE as above.
-fn observability_routes() -> Vec<&'static str> {
-    vec![
-        "/traces",
-        "/traces/0af7651916cd43dd8448eb211c80319c",
-        "/metrics/analytics",
-        "/metrics/list",
-        "/metrics/revenue",
-        "/execution-analytics/summary",
-        "/execution-analytics/time-series",
-        "/execution-analytics/agents",
-        "/execution-analytics/executions",
-        "/execution-analytics/percentiles",
-        "/execution-analytics/histogram",
-        "/execution-analytics/cost",
-    ]
-}
-
-/// The workspace seam carries the observability console into the
-/// `/{workspace_id}` tree, and with it the six FleetOk declarations `oxy-app`'s
-/// `nest_all` used to write. Local mode, for the reason
-/// `the_workspace_tree_mounts_the_world_model_app` gives.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_observability_console() {
-    // The declarations reach the seam (no database needed for this half).
-    let decls = surface_seams().workspace.decls;
-    for path in [
-        "/traces",
-        "/traces/{*rest}",
-        "/metrics",
-        "/metrics/{*rest}",
-        "/execution-analytics",
-        "/execution-analytics/{*rest}",
-    ] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let router = served(ServeMode::Local).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    // The control sits outside the three prefixes: `/traces/{trace_id}` and
-    // `/metrics/{metric_name}` take any one segment, so a made-up path under
-    // them would answer 405 too.
-    assert_eq!(
-        status_with(
-            &router,
-            &Method::TRACE,
-            &format!("/{ws}/observability-nothing-mounts-this"),
-            None,
-            ""
-        )
-        .await,
-        StatusCode::NOT_FOUND,
-        "control: an unmounted path must be 404, or a 405 below proves nothing"
-    );
-    for path in observability_routes() {
-        let got = status_with(&router, &Method::TRACE, &format!("/{ws}{path}"), None, "").await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "/{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-}
-
-/// A GET of the trace list, through the composition `serve` uses, reaches the
-/// moved handler with the router state it reads (the observability handle
-/// `state_seams` builds from `AppState`).
-/// The handler answers 200 when a store is configured and its own
-/// `Failed to query traces` 500 when not; anything else (the router's 404, the
-/// workspace middleware's 503) means the request never got there.
-#[tokio::test]
-async fn the_trace_list_answers_through_the_composed_router() {
-    if db_unavailable() {
-        return;
-    }
-    // A real (empty) workspace, so the workspace middleware lets the request
-    // through (see `the_workspace_tree_hands_the_anomaly_inbox_its_agentic_state`).
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .expect("write config.yml");
-    std::env::set_current_dir(dir.path()).expect("enter the workspace");
-    let (router, _external, _preagg) = api_router(
-        ServeMode::Local,
-        false,
-        None,
-        dir.path().to_path_buf(),
-        tokio_util::sync::CancellationToken::new(),
-        false,
-        surface_seams(),
-    )
-    .await
-    .expect("router built");
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    let (status, body) = get_with_body(&router, &format!("/{ws}/traces?limit=1"), None).await;
-    let handled = status == StatusCode::OK
-        || (status == StatusCode::INTERNAL_SERVER_ERROR && body == "Failed to query traces");
-    assert!(
-        handled,
-        "GET /{{ws}}/traces must reach the trace-list handler, got {status}: {body}"
-    );
-}
-
-/// `oxy-api-automations`' routes under `/{workspace_id}`, probed with TRACE as
-/// above (a mounted path answers 405 without running a handler).
-fn automation_routes() -> Vec<&'static str> {
-    vec![
-        "/procedures",
-        "/procedures/YXV0b21hdGlvbnMvbmlnaHRseS5hdXRvbWF0aW9uLnltbA",
-        "/automations",
-        "/automations/YXV0b21hdGlvbnMvbmlnaHRseS5hdXRvbWF0aW9uLnltbA",
-        "/agentic-schedules",
-        "/agentic-schedules/65c121b2-0000-0000-0000-000000000000",
-        "/agentic-schedules/65c121b2-0000-0000-0000-000000000000/run-now",
-        "/agentic-schedules/65c121b2-0000-0000-0000-000000000000/backfill",
-    ]
-}
-
-/// The workspace seam carries the automation listing and the schedules into
-/// the `/{workspace_id}` tree, with the eight FleetOk declarations `oxy-app`'s
-/// `route_fleet` used to write; and the schedule list, served through the
-/// composition `serve` uses, still gets the `AgenticState` extension its
-/// handlers extract. Their own builder in `oxy-app` layered it before the lift;
-/// now `with_agentic_state` over the seam does, and dropping that compiles fine
-/// and fails every schedule request with a 500 at run time. A real GET of the
-/// list runs the handler (it reads `agentic_schedules` through the state's
-/// database), so a 200 proves both the mount and the layer.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_automations_surface() {
-    let decls = surface_seams().workspace.decls;
-    for path in [
-        "/procedures",
-        "/procedures/{path_b64}",
-        "/automations",
-        "/automations/{path_b64}",
-        "/agentic-schedules",
-        "/agentic-schedules/{id}",
-        "/agentic-schedules/{id}/run-now",
-        "/agentic-schedules/{id}/backfill",
-    ] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    // A real (empty) workspace, so the workspace middleware lets the request
-    // through (see `the_workspace_tree_hands_the_anomaly_inbox_its_agentic_state`).
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .expect("write config.yml");
-    std::env::set_current_dir(dir.path()).expect("enter the workspace");
-    let (router, _external, _preagg) = api_router(
-        ServeMode::Local,
-        false,
-        None,
-        dir.path().to_path_buf(),
-        tokio_util::sync::CancellationToken::new(),
-        false,
-        surface_seams(),
-    )
-    .await
-    .expect("router built");
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    assert_eq!(
-        status_with(
-            &router,
-            &Method::TRACE,
-            &format!("/{ws}/automations-nothing-mounts-this"),
-            None,
-            ""
-        )
-        .await,
-        StatusCode::NOT_FOUND,
-        "control: an unmounted path must be 404, or a 405 below proves nothing"
-    );
-    for path in automation_routes() {
-        let got = status_with(&router, &Method::TRACE, &format!("/{ws}{path}"), None, "").await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "/{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-    let (status, body) = get_with_body(&router, &format!("/{ws}/agentic-schedules"), None).await;
-    assert!(
-        !body.contains(MISSING_EXTENSION),
-        "GET /{{ws}}/agentic-schedules reached its handler without the AgenticState \
-         extension ({status}: {body}) — the seam layer was dropped"
-    );
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "GET /{{ws}}/agentic-schedules must reach its handler and answer from the \
-         empty workspace, got {status}: {body}"
-    );
-    // The listing reads the empty workspace's automations: none, but answered.
-    let (status, body) = get_with_body(&router, &format!("/{ws}/automations"), None).await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "GET /{{ws}}/automations must reach its handler, got {status}: {body}"
-    );
-}
-
-/// `oxy-api-workspace-config`'s routes under `/{workspace_id}`, probed with
-/// TRACE as above.
-fn workspace_config_routes() -> Vec<&'static str> {
-    vec![
-        "/databases",
-        "/databases/inspect",
-        "/databases/inspect-schemas",
-        "/databases/inspect-schema-tables",
-        "/databases/warehouse/schema",
-        "/databases/sync",
-        "/secrets",
-        "/secrets/bulk",
-        "/secrets/7c9e6679-7425-40de-944b-e07fc1f90ae7",
-        "/secrets/7c9e6679-7425-40de-944b-e07fc1f90ae7/value",
-    ]
-}
-
-/// The workspace seam carries the workspace's databases and secrets into the
-/// `/{workspace_id}` tree, with the nine FleetOk declarations `oxy-app`'s
-/// `route_fleet` used to write (and `/databases/sync`, added 2026-11-21); and a real GET of the databases list, through
-/// the composition `serve` uses, reaches its handler and answers from the
-/// empty workspace's config, not the router's 404 or the workspace
-/// middleware's 503.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_workspace_config_surface() {
-    let decls = surface_seams().workspace.decls;
-    for path in [
-        "/databases",
-        "/databases/inspect",
-        "/databases/inspect-schemas",
-        "/databases/inspect-schema-tables",
-        "/databases/{database_name}/schema",
-        "/databases/sync",
-        "/secrets",
-        "/secrets/bulk",
-        "/secrets/{id}",
-        "/secrets/{id}/value",
-    ] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .expect("write config.yml");
-    std::env::set_current_dir(dir.path()).expect("enter the workspace");
-    let (router, _external, _preagg) = api_router(
-        ServeMode::Local,
-        false,
-        None,
-        dir.path().to_path_buf(),
-        tokio_util::sync::CancellationToken::new(),
-        false,
-        surface_seams(),
-    )
-    .await
-    .expect("router built");
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    assert_eq!(
-        status_with(
-            &router,
-            &Method::TRACE,
-            &format!("/{ws}/workspace-config-nothing-mounts-this"),
-            None,
-            ""
-        )
-        .await,
-        StatusCode::NOT_FOUND,
-        "control: an unmounted path must be 404, or a 405 below proves nothing"
-    );
-    for path in workspace_config_routes() {
-        let got = status_with(&router, &Method::TRACE, &format!("/{ws}{path}"), None, "").await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "/{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-    let (status, body) = get_with_body(&router, &format!("/{ws}/databases"), None).await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "GET /{{ws}}/databases must reach its handler, got {status}: {body}"
-    );
-    assert_eq!(body, "[]", "the empty workspace configures no database");
-}
-
-/// The external seam carries the world-model app, and the LLM proxy, into the
-/// curated `/external/api/{workspace_id}` tree, behind its API-key-only auth.
-/// Auth runs before routing there, so the check needs a real key: a legacy key
-/// for the local guest user, minted the way the key endpoint mints one.
-#[tokio::test]
-async fn the_external_tree_mounts_the_world_model_app() {
-    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-    if db_unavailable() {
-        return;
-    }
-    // A real (empty) workspace, so the anomaly-inbox check below reaches its
-    // handler instead of the workspace middleware's 503 (see
-    // `the_workspace_tree_hands_the_anomaly_inbox_its_agentic_state`).
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .expect("write config.yml");
-    std::env::set_current_dir(dir.path()).expect("enter the workspace");
-    let (router, external, _preagg) = api_router(
-        ServeMode::Local,
-        false,
-        None,
-        std::path::PathBuf::new(),
-        tokio_util::sync::CancellationToken::new(),
-        false,
-        surface_seams(),
-    )
-    .await
-    .expect("router built");
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    // The first guest request creates the guest user the token will belong to.
-    status(&router, &Method::GET, "/live").await;
-    let db = sea_orm::Database::connect(std::env::var("OXY_DATABASE_URL").unwrap())
-        .await
-        .expect("connect");
-    let guest = entity::users::Entity::find()
-        .filter(entity::users::Column::Email.eq(oxy_authn::user::LOCAL_GUEST_EMAIL))
-        .one(&db)
-        .await
-        .expect("query the guest")
-        .expect("the guest user exists after a guest request");
-    let key = oxy_authn::token::personal::create(
-        &db,
-        oxy_authn::token::personal::NewToken {
-            user_id: guest.id,
-            name: "served-router".into(),
-            all_access: true,
-            platform: true,
-            partner: true,
-            grants: Vec::new(),
-            expires_at: None,
-            source: oxy_authn::token::credential::source::UI,
-        },
-    )
-    .await
-    .expect("mint a token")
-    .secret;
-
-    let unmounted = format!("/{ws}/world-model/nothing-mounts-this");
-    assert_eq!(
-        status_with(&external, &Method::POST, &unmounted, Some(&key), "{}").await,
-        StatusCode::NOT_FOUND,
-        "control: with the key, an unmounted path must reach the 404 fallback"
-    );
-    assert_eq!(
-        status_with(&external, &Method::POST, &unmounted, None, "{}").await,
-        StatusCode::UNAUTHORIZED,
-        "control: without the key nothing gets past auth, mounted or not"
-    );
-    for (method, path, body) in world_model_routes() {
-        let got = status_with(
-            &external,
-            &method,
-            &format!("/{ws}{path}"),
-            Some(&key),
-            body,
-        )
-        .await;
-        assert_ne!(
-            got,
-            StatusCode::NOT_FOUND,
-            "external {method} /{{ws}}{path} must be served, got {got}"
-        );
-    }
-    // The camera list and the weather, on this tree as on the workspace one.
-    for path in world_model_video_routes() {
-        let got = status_with(
-            &external,
-            &Method::TRACE,
-            &format!("/{ws}{path}"),
-            Some(&key),
-            "",
-        )
-        .await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "external /{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-    // ...and the external seam hands the inbox the AgenticState extension too:
-    // a real GET runs the list handler, which extracts it.
-    let (status, body) = get_with_body(
-        &external,
-        &format!("/{ws}/semantic/anomalies?limit=1"),
-        Some(&key),
-    )
-    .await;
-    assert!(
-        !body.contains(MISSING_EXTENSION),
-        "external GET /{{ws}}/semantic/anomalies reached its handler without the \
-         AgenticState extension ({status}: {body}) — the seam layer was dropped"
-    );
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "external GET /{{ws}}/semantic/anomalies must reach its handler and answer \
-         from the empty workspace, got {status}: {body}"
-    );
-    // The anomaly inbox, `oxy-api-metric-monitoring`'s on the external seam:
-    // the SDK's `client.anomalies.*` reaches it only here. TRACE, as in
-    // `the_workspace_tree_mounts_metric_monitoring`.
-    for path in anomaly_inbox_routes() {
-        let got = status_with(
-            &external,
-            &Method::TRACE,
-            &format!("/{ws}{path}"),
-            Some(&key),
-            "",
-        )
-        .await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "external /{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-    let got = status_with(
-        &external,
-        &Method::POST,
-        &format!("/{ws}/world-model/llm/messages"),
-        Some(&key),
-        r#"{"messages":[]}"#,
-    )
-    .await;
-    assert_ne!(
-        got,
-        StatusCode::NOT_FOUND,
-        "external LLM proxy must be served, got {got}"
-    );
-}
-
 /// `oxy-api-identity`'s api-seam routes (cloud only, like the global tree they
 /// left): the caller's tokens, the create dialog's options, and an org's API
 /// access under the org middleware ([`ORG`] makes it answer 400, never 404).
@@ -1053,14 +261,6 @@ async fn cloud_mode_mounts_the_identity_token_routes() {
     assert_cloud_mounts(identity_token_routes()).await;
 }
 
-#[tokio::test]
-async fn local_mode_drops_the_identity_token_routes() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(identity_token_routes()).await;
-}
-
 /// `oxy-api-identity`'s public seam, served in BOTH modes, outside the auth
 /// stack: each answers its extractor's refusal of an empty body, never 404.
 #[tokio::test]
@@ -1068,8 +268,9 @@ async fn both_modes_mount_the_identity_handshakes() {
     if db_unavailable() {
         return;
     }
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         assert_eq!(
             status(&router, &Method::POST, "/auth/nothing-mounts-this").await,
             StatusCode::NOT_FOUND,
@@ -1103,8 +304,9 @@ async fn both_modes_mount_the_sign_in_routes() {
     if db_unavailable() {
         return;
     }
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         assert_eq!(
             status(&router, &Method::TRACE, "/auth/nothing-mounts-this").await,
             StatusCode::NOT_FOUND,
@@ -1151,45 +353,6 @@ async fn cloud_mode_mounts_logout_and_the_mobile_approval() {
     assert_cloud_mounts(identity_session_routes()).await;
 }
 
-#[tokio::test]
-async fn local_mode_drops_logout_and_the_mobile_approval() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(identity_session_routes()).await;
-}
-
-/// The data plane's `/query` (`oxy-api-custom-apps`' `data_plane`, on the
-/// public seam) refuses an anonymous caller with 401 before it reads the body,
-/// with a well-formed body or a malformed one: the handler takes raw bytes so
-/// the gate runs first, and no extractor error leaks the route's body shape to
-/// a caller who is not signed in. Auth is forced on, so a missing cookie cannot
-/// fall through to local mode's guest user. Was `oxy-app`'s
-/// `platform::projects_query`, which could not see the route once it left.
-#[tokio::test]
-async fn the_data_plane_query_refuses_an_anonymous_caller_before_its_body() {
-    if db_unavailable() {
-        return;
-    }
-    oxy_authn::built_in::set_auth_configured(true);
-    let router = served(ServeMode::Local).await;
-    for body in [r#"{"sql":"SELECT 1"}"#, "{}"] {
-        let request = Request::builder()
-            .method(Method::POST)
-            .uri("/projects/00000000-0000-0000-0000-000000000000/query")
-            .header("content-type", "application/json")
-            .body(Body::from(body))
-            .unwrap();
-        let got = router
-            .clone()
-            .oneshot(request)
-            .await
-            .expect("oneshot")
-            .status();
-        assert_eq!(got, StatusCode::UNAUTHORIZED, "body {body}");
-    }
-}
-
 /// The public seam carries the world model's customer-app twins beside the
 /// public tree, in both modes, outside the auth stack (a bundle passes the
 /// customer-app gate inline). PUT, which none of them takes, answers 405 from a
@@ -1200,8 +363,9 @@ async fn both_modes_mount_the_world_model_customer_app_twins() {
         return;
     }
     let project = "00000000-0000-0000-0000-000000000001";
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         assert_eq!(
             status(
                 &router,
@@ -1233,48 +397,6 @@ async fn both_modes_mount_the_world_model_customer_app_twins() {
     }
 }
 
-/// The workspace seam carries the token inventory into the `/{workspace_id}`
-/// tree. PUT, which the path does not take, answers 405 from a mounted path and
-/// 404 from an unmounted one, whatever the handler would say. Local mode for the
-/// reason `the_workspace_tree_mounts_the_world_model_app` gives.
-///
-/// `/api-keys` was mounted beside it until legacy API keys were removed on
-/// 2026-11-16; it is now one of the unmounted paths this asserts 404 for, which
-/// is the point rather than an omission.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_token_inventory() {
-    if db_unavailable() {
-        return;
-    }
-    let router = served(ServeMode::Local).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    assert_eq!(
-        status(
-            &router,
-            &Method::PUT,
-            &format!("/{ws}/api-nothing-mounts-this")
-        )
-        .await,
-        StatusCode::NOT_FOUND,
-        "control: an unmounted path must be 404"
-    );
-    let got = status(&router, &Method::PUT, &format!("/{ws}/api-tokens")).await;
-    assert_eq!(
-        got,
-        StatusCode::METHOD_NOT_ALLOWED,
-        "PUT /{{ws}}/api-tokens must reach a mounted route, got {got}"
-    );
-
-    // And the removed one is gone from the tree, not merely refused by its
-    // handler: 404, the same as a path nobody ever mounted.
-    let got = status(&router, &Method::PUT, &format!("/{ws}/api-keys")).await;
-    assert_eq!(
-        got,
-        StatusCode::NOT_FOUND,
-        "PUT /{{ws}}/api-keys must be unmounted, got {got}"
-    );
-}
-
 /// The admin seam carries the two token sections into the staff console, behind
 /// its guard: the guest is refused, which a path nobody mounts is not.
 #[tokio::test]
@@ -1282,7 +404,7 @@ async fn cloud_mode_mounts_the_token_staff_sections_behind_the_guard() {
     if db_unavailable() {
         return;
     }
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let control = status(&router, &Method::GET, "/admin/nothing-mounts-this").await;
     for path in ["/admin/sandbox-agent-tokens", "/admin/standing-tokens"] {
         let got = status(&router, &Method::GET, path).await;
@@ -1333,14 +455,6 @@ async fn cloud_mode_mounts_the_operating_graph() {
     assert_cloud_mounts(operating_graph_routes()).await;
 }
 
-#[tokio::test]
-async fn local_mode_drops_the_operating_graph() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(operating_graph_routes()).await;
-}
-
 /// A POST with `body` and `headers`, answered by the composed router: status
 /// and body text.
 async fn post_with(
@@ -1384,8 +498,9 @@ async fn both_modes_mount_the_github_webhook() {
     // SAFETY: nextest runs each test in its own process (this module is in
     // `serial-db`), and nothing in it has read the variable yet.
     unsafe { std::env::set_var("GITHUB_WEBHOOK_SECRET", "whsec_served_router_test") };
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         assert_eq!(
             post_with(&router, "/webhooks/nothing-mounts-this", &[], "{}")
                 .await
@@ -1422,8 +537,9 @@ async fn both_modes_mount_the_toast_webhook() {
     if db_unavailable() {
         return;
     }
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         assert_eq!(
             post_with(&router, "/webhooks/toast/nothing-mounts-this", &[], "{}").await,
             (StatusCode::NOT_FOUND, String::new()),
@@ -1457,173 +573,6 @@ async fn both_modes_mount_the_toast_webhook() {
             "{mode:?}: an unknown workspace must get the handler's own answer"
         );
     }
-}
-
-/// The router `serve` builds in local mode over a throwaway workspace directory
-/// (`config.yml` with nothing in it), from the seams boot hands it: the shape
-/// `the_workspace_tree_mounts_the_workspace_config_surface` uses, so the
-/// workspace middleware lets a request on the nil workspace reach its handler.
-async fn served_over_an_empty_workspace() -> (Router, tempfile::TempDir) {
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .expect("write config.yml");
-    std::env::set_current_dir(dir.path()).expect("enter the workspace");
-    let (router, _external, _preagg) = api_router(
-        ServeMode::Local,
-        false,
-        None,
-        dir.path().to_path_buf(),
-        tokio_util::sync::CancellationToken::new(),
-        false,
-        surface_seams(),
-    )
-    .await
-    .expect("router built");
-    (router, dir)
-}
-
-/// TRACE, which none of the workspace routes takes, answers 405 from a mounted
-/// path and 404 from an unmounted one. Asserts the control first.
-async fn assert_workspace_paths_mounted(router: &Router, paths: &[&str]) {
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    assert_eq!(
-        status_with(
-            router,
-            &Method::TRACE,
-            &format!("/{ws}/wave-a-nothing-mounts-this"),
-            None,
-            ""
-        )
-        .await,
-        StatusCode::NOT_FOUND,
-        "control: an unmounted path must be 404, or a 405 below proves nothing"
-    );
-    for path in paths {
-        let got = status_with(router, &Method::TRACE, &format!("/{ws}{path}"), None, "").await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "/{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-}
-
-/// `oxy-api-tenancy`'s three leaves from `oxy-app` (2026-11-16). The org
-/// subdomain's status and the logo ride the workspace seam in both modes, with
-/// the two FleetOk declarations `route_fleet` wrote; the partner-publish
-/// consent switch rides the api seam under `/orgs/{org_id}`, cloud only, as
-/// `build_org_routes` had it, declared FleetOk too.
-#[tokio::test]
-async fn the_tenancy_leaves_are_mounted_where_oxy_app_had_them() {
-    let seams = surface_seams();
-    for (decls, path) in [
-        (&seams.workspace.decls, "/org-subdomain"),
-        (&seams.workspace.decls, "/logo"),
-        (&seams.api.decls, "/orgs/{org_id}/partner-publish-consent"),
-    ] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let consent = || {
-        vec![
-            (Method::GET, format!("/orgs/{ORG}/partner-publish-consent")),
-            (Method::PUT, format!("/orgs/{ORG}/partner-publish-consent")),
-        ]
-    };
-    assert_cloud_mounts(consent()).await;
-    assert_local_drops(consent()).await;
-    let (router, _dir) = served_over_an_empty_workspace().await;
-    assert_workspace_paths_mounted(&router, &["/org-subdomain", "/logo"]).await;
-}
-
-/// `oxy-api-workspace-config`'s Looker listing (2026-11-16, out of
-/// `build_integration_routes`) is merged into `/{workspace_id}/integrations`
-/// beside the OAuth connects (the same crate's since 2026-11-21, out of the
-/// same builder, until then `oxy-app`'s nest under that prefix), so every
-/// route under the prefix must answer. A real GET reaches the handler and
-/// answers from the empty workspace's config: no Looker integration, `[]`.
-/// The credentials check beside it (`/integrations/looker/{name}/test`,
-/// 2026-11-21) rides the same seam.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_looker_listing_beside_the_oauth_connects() {
-    let decls = surface_seams().workspace.decls;
-    for path in [
-        "/integrations/looker",
-        "/integrations/looker/{name}/test",
-        "/integrations/quickbooks/authorize",
-        "/integrations/oauth/{provider}/authorize",
-    ] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let (router, _dir) = served_over_an_empty_workspace().await;
-    assert_workspace_paths_mounted(
-        &router,
-        &[
-            "/integrations/looker",
-            "/integrations/looker/my_looker/test",
-            // The OAuth connects, `oxy-app`'s half of the prefix until
-            // 2026-11-21 (`build_integration_routes`), now the same crate's.
-            "/integrations/quickbooks/authorize",
-            "/integrations/oauth/google/authorize",
-        ],
-    )
-    .await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    let (status, body) = get_with_body(&router, &format!("/{ws}/integrations/looker"), None).await;
-    assert_eq!(
-        (status, body.as_str()),
-        (StatusCode::OK, "[]"),
-        "GET /{{ws}}/integrations/looker must reach its handler"
-    );
-}
-
-/// `oxy-api-previews`' staging branch compile (2026-11-16) rides the WORKSPACE
-/// seam, inside the `/{workspace_id}` tree where `build_workspace_routes` had
-/// it (not the previews seam beside it), with the two FleetOk declarations
-/// `route_fleet` wrote. A real status read reaches its handler: nothing has
-/// compiled that commit, so it is `pending`.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_staging_compile() {
-    let decls = surface_seams().workspace.decls;
-    for path in ["/compile/staging", "/compile/staging/status"] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let (router, _dir) = served_over_an_empty_workspace().await;
-    assert_workspace_paths_mounted(&router, &["/compile/staging", "/compile/staging/status"]).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    let sha = "0123456789abcdef0123456789abcdef01234567";
-    let (status, body) = get_with_body(
-        &router,
-        &format!("/{ws}/compile/staging/status?git_sha={sha}"),
-        None,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "status read: {body}");
-    let json: serde_json::Value = serde_json::from_str(&body).expect("a JSON body");
-    assert_eq!(json["status"], "pending", "{body}");
 }
 
 /// GET `path` and parse the body as JSON.
@@ -1664,8 +613,9 @@ async fn both_modes_mount_the_health_probes() {
     if db_unavailable() {
         return;
     }
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         assert_eq!(
             status(&router, &Method::GET, "/health-nothing-mounts-this").await,
             StatusCode::NOT_FOUND,
@@ -1734,8 +684,9 @@ async fn both_modes_serve_the_route_catalog() {
     if db_unavailable() {
         return;
     }
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         let (code, catalog) = get_json(&router, "/_catalog").await;
         assert_eq!(code, StatusCode::OK, "{mode:?}");
         let routes = catalog["routes"].as_array().expect("routes");
@@ -1785,21 +736,17 @@ async fn both_modes_serve_the_route_catalog() {
 /// The catalog is a reconnaissance gift, so it sits BEHIND the auth stack, as
 /// it did in `oxy-app`; the probes sit in front of it. Auth is forced on, so a
 /// missing credential cannot fall through to the guest user: cloud mode
-/// refuses the catalog. Local mode's protected tree runs the guest-only stack
-/// (`apply_local_middleware`), which admits the guest whatever is configured,
-/// and the catalog is merged inside it exactly as `build_catalog_routes` was,
-/// so there it answers. The probes answer in both.
+/// refuses the catalog. The probes answer.
 #[tokio::test]
 async fn the_route_catalog_refuses_an_anonymous_caller_and_the_probes_do_not() {
     if db_unavailable() {
         return;
     }
     oxy_authn::built_in::set_auth_configured(true);
-    for (mode, catalog) in [
-        (ServeMode::Cloud, StatusCode::UNAUTHORIZED),
-        (ServeMode::Local, StatusCode::OK),
-    ] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let catalog = StatusCode::UNAUTHORIZED;
+        let router = served().await;
         assert_eq!(
             status(&router, &Method::GET, "/_catalog").await,
             catalog,
@@ -1811,66 +758,6 @@ async fn the_route_catalog_refuses_an_anonymous_caller_and_the_probes_do_not() {
             "{mode:?}: the probes are outside the auth stack"
         );
     }
-}
-
-/// `oxy-api-threads`' workspace routes under `/{workspace_id}`, probed with
-/// TRACE as above.
-fn thread_workspace_routes() -> Vec<&'static str> {
-    vec![
-        "/threads",
-        "/threads/bulk-delete",
-        "/threads/65c121b2-0000-0000-0000-000000000000",
-        "/threads/65c121b2-0000-0000-0000-000000000000/stop",
-        "/agents",
-        "/artifacts/65c121b2-0000-0000-0000-000000000000",
-        "/charts/chart-1.json",
-        "/logs",
-        "/results/files/65c121b2-0000-0000-0000-000000000000.parquet",
-    ]
-}
-
-/// The conversation surface (Wave B, 2026-11-16) rides the WORKSPACE seam,
-/// inside the `/{workspace_id}` tree where `build_workspace_routes` had it,
-/// with its nine FleetOk declarations (`route_fleet` wrote ten; the tenth,
-/// `/builder-availability`, was deleted with the builder agent). Real reads, through
-/// the composition `serve` uses, reach their handlers: the thread list (the
-/// guest's threads in the empty workspace: none, but answered) and the agent
-/// listing `oxy-app`'s local-mode router test used to probe.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_conversation_surface() {
-    let decls = surface_seams().workspace.decls;
-    for path in [
-        "/threads",
-        "/threads/bulk-delete",
-        "/threads/{id}",
-        "/threads/{id}/stop",
-        "/agents",
-        "/artifacts/{id}",
-        "/charts/{file_path}",
-        "/logs",
-        "/results/files/{file_id}",
-    ] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let (router, _dir) = served_over_an_empty_workspace().await;
-    assert_workspace_paths_mounted(&router, &thread_workspace_routes()).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    let (status, body) = get_json(&router, &format!("/{ws}/threads")).await;
-    assert_eq!(status, StatusCode::OK, "GET /{{ws}}/threads: {body}");
-    assert!(
-        body["threads"].is_array(),
-        "GET /{{ws}}/threads must answer the paginated list: {body}"
-    );
-    let (status, body) = get_with_body(&router, &format!("/{ws}/agents"), None).await;
-    assert_eq!(status, StatusCode::OK, "GET /{{ws}}/agents: {body}");
 }
 
 /// `oxy-api-threads`' org chat (Wave B, 2026-11-16): the api seam, at the root
@@ -1887,11 +774,10 @@ fn chat_routes() -> Vec<(Method, String)> {
 }
 
 /// Chat rides the api seam with the five FleetOk declarations `route_fleet`
-/// wrote (the SSE stream included), is mounted in cloud mode and dropped in
-/// local mode as the global tree was, and a real read reaches its handler:
+/// wrote (the SSE stream included), is mounted in cloud mode, and a real read reaches its handler:
 /// the guest belongs to no channel, so the list is empty but answered.
 #[tokio::test]
-async fn cloud_mode_mounts_org_chat_and_local_mode_drops_it() {
+async fn cloud_mode_mounts_org_chat() {
     let decls = surface_seams().api.decls;
     for path in [
         "/chat/channels",
@@ -1911,7 +797,7 @@ async fn cloud_mode_mounts_org_chat_and_local_mode_drops_it() {
         return;
     }
     assert_cloud_mounts(chat_routes()).await;
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     for (method, path) in chat_routes() {
         assert_eq!(
             status(&router, &method, &path).await,
@@ -1925,7 +811,6 @@ async fn cloud_mode_mounts_org_chat_and_local_mode_drops_it() {
         body.is_array(),
         "GET /chat/channels must answer a list: {body}"
     );
-    assert_local_drops(chat_routes()).await;
 }
 
 /// The composition starts chat's delivery listener through
@@ -1943,73 +828,6 @@ fn the_composition_starts_the_chat_delivery_listener() {
         assert!(names.contains(&name), "no job `{name}`: {names:?}");
     }
     assert_eq!(crate::router::require_custom_apps(&seams), Ok(()));
-}
-
-/// `oxy-api-workspaces`' workspace routes under `/{workspace_id}`, probed with
-/// TRACE as above.
-fn workspaces_workspace_routes() -> Vec<&'static str> {
-    vec![
-        "/meta",
-        "/members",
-        "/members/65c121b2-0000-0000-0000-000000000000",
-        "/oxy-access",
-        "/app-integrations",
-    ]
-}
-
-/// The workspaces surface (Wave C, 2026-11-16) rides the WORKSPACE seam,
-/// inside the `/{workspace_id}` tree where `build_workspace_routes` had it,
-/// in both modes, with the five FleetOk declarations `route_fleet` wrote. Real
-/// reads, through the composition `serve` uses, reach their handlers: the
-/// workspace's metadata, its members (the guest owner) and the app
-/// integrations its `config.yml` declares (none).
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_workspaces_surface() {
-    let decls = surface_seams().workspace.decls;
-    for path in [
-        "/meta",
-        "/members",
-        "/members/{user_id}",
-        "/oxy-access",
-        "/app-integrations",
-    ] {
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let (router, _dir) = served_over_an_empty_workspace().await;
-    assert_workspace_paths_mounted(&router, &workspaces_workspace_routes()).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    let (status, body) = get_json(&router, &format!("/{ws}/meta")).await;
-    assert_eq!(status, StatusCode::OK, "GET /{{ws}}/meta: {body}");
-    assert_eq!(
-        body["id"].as_str(),
-        Some(ws.to_string().as_str()),
-        "GET /{{ws}}/meta must answer this workspace's metadata: {body}"
-    );
-    let (status, body) = get_json(&router, &format!("/{ws}/members")).await;
-    assert_eq!(status, StatusCode::OK, "GET /{{ws}}/members: {body}");
-    assert!(
-        body.is_array(),
-        "GET /{{ws}}/members must answer a list: {body}"
-    );
-    let (status, body) = get_json(&router, &format!("/{ws}/app-integrations")).await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "GET /{{ws}}/app-integrations: {body}"
-    );
-    assert_eq!(
-        body,
-        serde_json::json!([]),
-        "the empty workspace's config.yml declares no app integrations"
-    );
 }
 
 /// `oxy-api-workspaces`' org routes (Wave C, 2026-11-16): the api seam, under
@@ -2032,10 +850,9 @@ fn workspaces_org_routes() -> Vec<(Method, String)> {
 }
 
 /// The org's workspace list, delete and rename ride the api seam with the
-/// three FleetOk declarations `route_fleet` wrote, are mounted in cloud mode
-/// and dropped in local mode as the global tree was.
+/// three FleetOk declarations `route_fleet` wrote, are mounted in cloud mode.
 #[tokio::test]
-async fn cloud_mode_mounts_the_org_workspace_routes_and_local_mode_drops_them() {
+async fn cloud_mode_mounts_the_org_workspace_routes() {
     let decls = surface_seams().api.decls;
     for path in [
         "/orgs/{org_id}/workspaces",
@@ -2053,7 +870,6 @@ async fn cloud_mode_mounts_the_org_workspace_routes_and_local_mode_drops_them() 
         return;
     }
     assert_cloud_mounts(workspaces_org_routes()).await;
-    assert_local_drops(workspaces_org_routes()).await;
 }
 
 /// A real read of the org's workspace list through the composed cloud router:
@@ -2065,7 +881,7 @@ async fn the_served_cloud_router_lists_an_orgs_workspaces() {
         return;
     }
     use sea_orm::{ActiveModelTrait, ActiveValue};
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
@@ -2122,177 +938,6 @@ async fn the_served_cloud_router_lists_an_orgs_workspaces() {
         .filter_map(|w| w["id"].as_str())
         .collect();
     assert_eq!(ids, [workspace_id.to_string()], "{body}");
-}
-
-/// `oxy-api-semantic`'s workspace routes under `/{workspace_id}` (Wave D2,
-/// 2026-11-16), probed with TRACE as above. Concrete paths for the two
-/// parameterised reads and the SQL file execute.
-fn semantic_workspace_routes() -> Vec<&'static str> {
-    vec![
-        "/sql/cXVlcmllcy9hLnNxbA==",
-        "/sql/query",
-        "/semantic/objects",
-        "/context-graph/sources",
-        "/revision",
-        "/revision/files",
-        "/revision/files/content",
-        "/semantic/topic/c2FsZXMudG9waWMueW1s",
-        "/semantic/view/b3JkZXJzLnZpZXcueW1s",
-        "/semantic/preagg-status",
-        "/semantic/preagg-rebuild",
-        "/semantic/compile",
-        "/semantic",
-    ]
-}
-
-/// The semantic surface (Wave D2, 2026-11-16) rides the WORKSPACE seam, inside
-/// the `/{workspace_id}` tree where `build_workspace_routes` had it, with the
-/// thirteen `*` FleetOk declarations `route_fleet` wrote. Every route is
-/// mounted, and a real read reaches its handler through the composition
-/// `serve` uses: the empty workspace serves no views and no topics.
-#[tokio::test]
-async fn the_workspace_tree_mounts_the_semantic_surface() {
-    let decls = surface_seams().workspace.decls;
-    for path in [
-        "/sql/{pathb64}",
-        "/sql/query",
-        "/semantic/objects",
-        "/context-graph/sources",
-        "/revision",
-        "/revision/files",
-        "/revision/files/content",
-        "/semantic/topic/{file_path_b64}",
-        "/semantic/view/{file_path_b64}",
-        "/semantic/preagg-status",
-        "/semantic/preagg-rebuild",
-        "/semantic/compile",
-        "/semantic",
-    ] {
-        assert_eq!(
-            decls.iter().filter(|d| d.path == path).count(),
-            1,
-            "the workspace seam must carry `{path}` exactly once"
-        );
-        assert!(
-            decls.iter().any(|d| d.method == "*"
-                && d.path == path
-                && d.role == oxy_shared::fleet_role::RouteRole::FleetOk),
-            "the workspace seam must carry `* {path}` as FleetOk"
-        );
-    }
-    if db_unavailable() {
-        return;
-    }
-    let (router, _dir) = served_over_an_empty_workspace().await;
-    assert_workspace_paths_mounted(&router, &semantic_workspace_routes()).await;
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    let (status, body) = get_json(&router, &format!("/{ws}/semantic/objects")).await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "GET /{{ws}}/semantic/objects: {body}"
-    );
-    assert_eq!(
-        body,
-        serde_json::json!({ "views": [], "topics": [] }),
-        "the empty workspace serves no views and no topics"
-    );
-}
-
-/// The semantic surface's three routes on the curated external tree (Wave D2):
-/// `/sql/query`, `/semantic` and `/semantic/compile`, behind the API-key-only
-/// auth, as `build_external_workspace_routes` mounted them. Auth runs before
-/// routing there, so the probe carries a real token (minted as
-/// `the_external_tree_mounts_the_world_model_app` mints one); TRACE, which none
-/// of them takes, answers 405 from a mounted path and the external fallback's
-/// 404 from an unmounted one.
-#[tokio::test]
-async fn the_external_tree_mounts_the_semantic_surface() {
-    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-    if db_unavailable() {
-        return;
-    }
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("config.yml"), "models: []\ndatabases: []\n")
-        .expect("write config.yml");
-    std::env::set_current_dir(dir.path()).expect("enter the workspace");
-    let (router, external, _preagg) = api_router(
-        ServeMode::Local,
-        false,
-        None,
-        std::path::PathBuf::new(),
-        tokio_util::sync::CancellationToken::new(),
-        false,
-        surface_seams(),
-    )
-    .await
-    .expect("router built");
-    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-    // The first guest request creates the guest user the token will belong to.
-    status(&router, &Method::GET, "/live").await;
-    let db = sea_orm::Database::connect(std::env::var("OXY_DATABASE_URL").unwrap())
-        .await
-        .expect("connect");
-    let guest = entity::users::Entity::find()
-        .filter(entity::users::Column::Email.eq(oxy_authn::user::LOCAL_GUEST_EMAIL))
-        .one(&db)
-        .await
-        .expect("query the guest")
-        .expect("the guest user exists after a guest request");
-    let key = oxy_authn::token::personal::create(
-        &db,
-        oxy_authn::token::personal::NewToken {
-            user_id: guest.id,
-            name: "served-router-semantic".into(),
-            all_access: true,
-            platform: true,
-            partner: true,
-            grants: Vec::new(),
-            expires_at: None,
-            source: oxy_authn::token::credential::source::UI,
-        },
-    )
-    .await
-    .expect("mint a token")
-    .secret;
-
-    let unmounted = format!("/{ws}/semantic/nothing-mounts-this");
-    assert_eq!(
-        status_with(&external, &Method::TRACE, &unmounted, Some(&key), "").await,
-        StatusCode::NOT_FOUND,
-        "control: with the key, an unmounted path must reach the 404 fallback"
-    );
-    for path in ["/sql/query", "/semantic", "/semantic/compile"] {
-        let got = status_with(
-            &external,
-            &Method::TRACE,
-            &format!("/{ws}{path}"),
-            Some(&key),
-            "",
-        )
-        .await;
-        assert_eq!(
-            got,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "external /{{ws}}{path} must be mounted, got {got}"
-        );
-    }
-    // The rest of the surface is the IDE's and never was on this tree.
-    for path in ["/semantic/objects", "/revision", "/semantic/preagg-status"] {
-        let got = status_with(
-            &external,
-            &Method::TRACE,
-            &format!("/{ws}{path}"),
-            Some(&key),
-            "",
-        )
-        .await;
-        assert_eq!(
-            got,
-            StatusCode::NOT_FOUND,
-            "external /{{ws}}{path} must stay off the curated tree, got {got}"
-        );
-    }
 }
 
 /// The three staff sections the admin split's first PR took out of `oxy-app`'s
@@ -2352,7 +997,7 @@ async fn the_admin_seam_mounts_the_first_split_sections_behind_the_staff_layers(
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let org = uuid::Uuid::new_v4().to_string();
     let routes: Vec<(Method, String)> = ADMIN_SPLIT_ROUTES
         .iter()
@@ -2588,7 +1233,7 @@ async fn the_admin_seam_mounts_the_second_split_sections_behind_the_staff_layers
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let (x, y) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
     let routes: Vec<(Method, String, u16)> = ADMIN_SPLIT_PR2_ROUTES
         .iter()
@@ -2920,7 +1565,7 @@ async fn the_admin_seam_mounts_the_fourth_split_sections_behind_the_staff_layers
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let (x, y) = (
         uuid::Uuid::new_v4().to_string(),
         uuid::Uuid::new_v4().to_string(),
@@ -3321,7 +1966,7 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let (x, y, z) = (
         uuid::Uuid::new_v4().to_string(),
         uuid::Uuid::new_v4().to_string(),
@@ -3949,7 +2594,7 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     for prefix in ["/admin/internal-jobs", "/admin/compiles"] {
         for path in [prefix.to_string(), format!("{prefix}/anything")] {
             assert_eq!(
@@ -4346,7 +2991,7 @@ async fn the_admin_seam_mounts_the_audit_section_behind_the_staff_layers() {
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let nobody = uuid::Uuid::new_v4().to_string();
     for (m, p, ..) in ADMIN_AUDIT_ROUTES {
         assert_eq!(
@@ -4727,7 +3372,7 @@ async fn the_admin_seam_mounts_the_app_admins_section_behind_the_staff_layers() 
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     for (m, p, ..) in ADMIN_APP_ADMINS_ROUTES {
         let path = p.replace("{row}", &uuid::Uuid::new_v4().to_string());
         assert_eq!(
@@ -5036,7 +3681,7 @@ async fn the_admin_seam_mounts_the_usage_report_behind_the_staff_layers() {
     use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
     use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     for (m, p, _) in USAGE_REPORT_ROUTES {
         assert_eq!(
             classify(m, &format!("/api{p}")),
@@ -5308,7 +3953,7 @@ async fn the_api_seam_mounts_assume_role_outside_the_staff_console() {
         );
     }
 
-    let router = served(ServeMode::Cloud).await;
+    let router = served().await;
     let db = oxy_platform::db::establish_connection()
         .await
         .expect("database");
@@ -5440,8 +4085,9 @@ async fn neither_mode_serves_the_stripe_webhook() {
     if db_unavailable() {
         return;
     }
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         assert_eq!(
             status(&router, &Method::TRACE, "/webhooks/stripe").await,
             StatusCode::NOT_FOUND,
@@ -5479,8 +4125,9 @@ async fn both_modes_mount_the_oauth_callbacks() {
     if db_unavailable() {
         return;
     }
-    for mode in [ServeMode::Cloud, ServeMode::Local] {
-        let router = served(mode).await;
+    {
+        let mode = "cloud";
+        let router = served().await;
         for path in ["/quickbooks/oauth/callback", "/oauth/google/callback"] {
             assert_eq!(
                 status(&router, &Method::TRACE, path).await,
@@ -5525,14 +4172,6 @@ async fn cloud_mode_mounts_the_org_feature_flag_read() {
         RouteRole::FleetOk,
         "the flag cache, loaded from Postgres on every replica: FleetOk"
     );
-}
-
-#[tokio::test]
-async fn local_mode_drops_the_org_feature_flag_read() {
-    if db_unavailable() {
-        return;
-    }
-    assert_local_drops(org_feature_flag_routes()).await;
 }
 
 /// The composition hands the feature-flag routes to the seams `oxy-app`

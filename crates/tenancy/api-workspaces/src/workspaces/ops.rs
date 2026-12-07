@@ -9,34 +9,11 @@ use oxy_git::workspace_path::effective_workspace_path;
 
 use super::dto::*;
 
-/// Returns the value to put in `WorkspaceDetailsResponse.storage_key`.
-/// `None` (cloud) yields the workspace UUID; `Some(path)` (local) yields
-/// `local:{hash}` over the canonical, absolute, OS-encoded path bytes so
-/// two `--local` sessions in different directories on the same dev port
-/// don't collide and a dev alternating `--local` and cloud on the same
-/// origin keeps separate keyspaces. Falls back through raw / current_dir
-/// joins when `canonicalize` fails so the helper is total.
-pub fn compute_workspace_storage_key(
-    workspace_id: Uuid,
-    local_path: Option<&std::path::Path>,
-) -> String {
-    match local_path {
-        Some(path) => {
-            use sha2::{Digest, Sha256};
-            let normalized = std::fs::canonicalize(path).unwrap_or_else(|_| {
-                if path.is_absolute() {
-                    path.to_path_buf()
-                } else {
-                    std::env::current_dir()
-                        .map(|cwd| cwd.join(path))
-                        .unwrap_or_else(|_| path.to_path_buf())
-                }
-            });
-            let digest = Sha256::digest(normalized.as_os_str().as_encoded_bytes());
-            format!("local:{}", &hex::encode(digest)[..16])
-        }
-        None => workspace_id.to_string(),
-    }
+/// The value to put in `WorkspaceDetailsResponse.storage_key`: the workspace
+/// UUID. (It was `local:{hash}` of the working directory under the removed
+/// `oxy serve --local`, which had no workspace row to key on.)
+pub fn compute_workspace_storage_key(workspace_id: Uuid) -> String {
+    workspace_id.to_string()
 }
 
 pub(super) async fn workspace_root(
@@ -48,16 +25,13 @@ pub(super) async fn workspace_root(
     })
 }
 
-/// Build a `WorkspaceDetailsResponse` in one of the two "no git visible"
-/// shapes. Shared between the missing-directory branch and the
-/// local-mode short-circuit so a future field addition only lands in
-/// one place.
+/// Build a `WorkspaceDetailsResponse` in the "no git visible" shape, for a
+/// missing working copy. `workspace_error` and `requires_local_setup` stay on
+/// the wire (`None`, `false`) for a web app from before the `--local` removal.
 pub(super) fn no_git_response(
     workspace_id: Uuid,
     name: &str,
     now: String,
-    workspace_error: Option<String>,
-    requires_local_setup: bool,
     current_user_role: String,
     storage_key: String,
 ) -> ResponseJson<WorkspaceDetailsResponse> {
@@ -70,36 +44,15 @@ pub(super) fn no_git_response(
         updated_at: now,
         active_branch: None,
         detached_head: None,
-        workspace_error,
+        workspace_error: None,
         git_mode: mode,
         capabilities: mode.into(),
         default_branch: "main".to_string(),
         protected_branches: vec!["main".to_string()],
-        requires_local_setup,
+        requires_local_setup: false,
         current_user_role,
         storage_key,
     })
-}
-
-/// Response builder for the local-mode "no config.yml yet" case. Exposed
-/// publicly so integration tests can assert the shape without spinning up
-/// the full router + DB.
-pub fn build_workspace_details_response_for_uninitialized_local(
-    workspace_id: Uuid,
-    name: &str,
-    current_user_role: String,
-    storage_key: String,
-) -> ResponseJson<WorkspaceDetailsResponse> {
-    let now = chrono::Utc::now().to_string();
-    no_git_response(
-        workspace_id,
-        name,
-        now,
-        None,
-        true,
-        current_user_role,
-        storage_key,
-    )
 }
 
 /// The workspace card's agent count: the agents each workspace's promoted

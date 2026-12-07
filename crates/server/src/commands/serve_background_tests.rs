@@ -5,8 +5,6 @@
 //! database as `served_router_tests`: it skips without a database, and
 //! `.config/nextest.toml` pins this module into `serial-db`.
 
-use oxy_shared::serve_mode::ServeMode;
-
 use crate::surface_seams;
 
 /// The listener `serve`'s boot starts through the seam really attaches. A
@@ -24,7 +22,6 @@ async fn the_served_router_starts_the_chat_delivery_listener() {
         return;
     }
     let _router = super::api_router_and_boot(crate::router::ApiRouterArgs {
-        mode: ServeMode::Cloud,
         enterprise: false,
         observability: None,
         startup_cwd: std::path::PathBuf::new(),

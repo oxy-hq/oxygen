@@ -178,8 +178,7 @@ async fn seed_camera(
 /// - `routes::workspace_routes(db, alerts, secrets, airhouse)` nested under `/{workspace_id}`,
 ///   mirroring how `crates/server/src/router/workspace.rs` wires
 ///   it. In production this subtree is also behind
-///   `workspace_middleware` (cloud) / `local_context_middleware`
-///   (local), but for Tier-A we exercise the cameras crate in
+///   `workspace_middleware`, but for Tier-A we exercise the cameras crate in
 ///   isolation — the service-layer ownership checks are the assertion.
 fn router(db: DatabaseConnection) -> axum::Router {
     router_with_alerts(db, RecordingAlerts::shared())

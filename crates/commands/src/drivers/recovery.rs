@@ -29,7 +29,6 @@ use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 // every driver loop this process runs (it holds the custom-app task kinds and
 // the driver ports the registry is built from).
 use super::host::{DriverHost, PeriodicTick, RecoverArgs, WorkspaceAt};
-use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 
 /// Handles for the hooks spawned by [`spawn_shutdown_hook`], so the serve
 /// command can wait for them before the process exits.
@@ -366,7 +365,6 @@ const LAPSED_LEASE_PASS_DELAY: std::time::Duration =
 /// the second, delayed startup pass safe.
 pub fn spawn_recovery(
     agentic_state: Arc<AgenticState>,
-    mode: ServeMode,
     // The node's Layer-1 preagg cache, from the same `AppState` the HTTP
     // middleware reads. Threaded down to the two background context builders so
     // queued work — scheduled monitor scans, automations, agentic runs — resolves
@@ -400,12 +398,11 @@ pub fn spawn_recovery(
     // so a gate that skipped either would hand that worker's run to this node.
     let policy = super::drive_policy::drive_policy();
 
-    // §12 FU4c latency worker — shared across local and cloud modes.
+    // §12 FU4c latency worker.
     // Drains `queued scope_owned=false` rows at sub-second latency
     // instead of waiting for the periodic loop's grace window.
     //
-    // The cloud-mode branch (added when `agentic_runs.workspace_id`
-    // landed) groups pending rows by workspace and routes each to the
+    // It groups pending rows by workspace and routes each to the
     // right cached `PlatformContext` via the host's context cache; no need for one
     // worker per workspace.
     if inproc_global_worker_enabled() {
@@ -417,13 +414,12 @@ pub fn spawn_recovery(
             db.clone(),
             runtime.clone(),
             router.clone(),
-            mode,
             shutdown.clone(),
             preagg.clone(),
             host.clone(),
             policy,
         );
-    } else if matches!(mode, ServeMode::Cloud) {
+    } else {
         // Reached only when the global driver was explicitly disabled
         // (`OXY_INPROC_GLOBAL_WORKER=0`) on a non-serve node — the derived
         // default already turns it OFF for `serve` (which offloads to the worker
@@ -450,7 +446,6 @@ pub fn spawn_recovery(
                     &db,
                     runtime.clone(),
                     router.clone(),
-                    mode,
                     false, // one-shot startup recovery: every coordinator is dead
                     preagg.clone(),
                     host.clone(),
@@ -461,7 +456,7 @@ pub fn spawn_recovery(
                     tracing::info!(
                         target: "recovery",
                         recovered,
-                        mode = mode.label(),
+                        mode = "cloud",
                         "startup recovery resumed interrupted runs"
                     );
                 }
@@ -480,12 +475,12 @@ pub fn spawn_recovery(
                         _ = tokio::time::sleep(LAPSED_LEASE_PASS_DELAY) => {}
                     }
                     let recovered =
-                        run_recovery(&db, runtime, router, mode, false, preagg, host, policy).await;
+                        run_recovery(&db, runtime, router, false, preagg, host, policy).await;
                     if recovered > 0 {
                         tracing::info!(
                             target: "recovery",
                             recovered,
-                            mode = mode.label(),
+                            mode = "cloud",
                             "startup recovery resumed runs whose previous driver's lease lapsed"
                         );
                     }
@@ -493,7 +488,7 @@ pub fn spawn_recovery(
             }
             StartupPass::Skip => tracing::info!(
                 target: "recovery",
-                mode = mode.label(),
+                mode = "cloud",
                 "skipping the one-shot startup pass: this process hosts no \
                  coordinators, so a resumable-looking run may belong to a live \
                  peer. Stranded work is picked up by the queue-gated loops \
@@ -508,7 +503,7 @@ pub fn spawn_recovery(
         tracing::info!(
             target: "recovery",
             interval_secs = interval.as_secs(),
-            mode = mode.label(),
+            mode = "cloud",
             "in-process global driver loop enabled (OXY_INPROC_GLOBAL_WORKER)"
         );
         // The preview step's run ports, built once for the loop's life.
@@ -534,7 +529,6 @@ pub fn spawn_recovery(
                         &db,
                         runtime.clone(),
                         router.clone(),
-                        mode,
                         true, // periodic tick: stranded runs only (never poach a live interactive run)
                         preagg.clone(),
                         host.clone(),
@@ -574,7 +568,6 @@ pub(super) async fn run_recovery(
     db: &DatabaseConnection,
     runtime: Arc<RuntimeState>,
     router: Arc<dyn agentic_core::task_router::TaskRouter>,
-    mode: ServeMode,
     // `true` = periodic global-driver tick (drive stranded runs only);
     // `false` = one-shot startup recovery (drive all resumable runs).
     periodic: bool,
@@ -586,118 +579,20 @@ pub(super) async fn run_recovery(
     // `recover_active_runs`).
     policy: DrivePolicy,
 ) -> usize {
-    match mode {
-        ServeMode::Local => {
-            recover_local(db, runtime, router, periodic, preagg, host, policy).await
-        }
+    if periodic {
         // The periodic tick claims a bounded batch of workspaces instead of
         // visiting every one on every node — see `oxy-server`'s
         // `drivers::periodic`.
-        ServeMode::Cloud if periodic => {
-            host.periodic_tick(PeriodicTick {
-                db: db.clone(),
-                runtime,
-                router,
-                preagg,
-                policy,
-            })
-            .await
-        }
-        ServeMode::Cloud => recover_all_workspaces(db, runtime, router, preagg, host, policy).await,
-    }
-}
-
-async fn recover_local(
-    db: &DatabaseConnection,
-    runtime: Arc<RuntimeState>,
-    router: Arc<dyn agentic_core::task_router::TaskRouter>,
-    periodic: bool,
-    preagg: PreaggCacheCtx,
-    host: Arc<dyn DriverHost>,
-    policy: DrivePolicy,
-) -> usize {
-    let cwd = match std::env::current_dir() {
-        Ok(p) => p,
-        Err(e) => {
-            tracing::warn!(target: "recovery", error = %e, "local recovery: no cwd, skipping");
-            return 0;
-        }
-    };
-
-    let Some(project_ctx) = host.local_context(db, &cwd, &preagg).await else {
-        return 0;
-    };
-    // The run platform, the monitor scan's platform and the Phase 2 scheduler
-    // tick's workspace surface (airway seeds need one) are all this context;
-    // the host takes it as each of them.
-
-    if periodic {
-        // Local-mode workspace_id == LOCAL_WORKSPACE_ID (Uuid::nil()).
-        // Stamped on every local run by the `start_*_run` paths; we
-        // filter the selection by it so the SELECT can't drift across
-        // workspaces if a cloud DB is ever pointed at a local server.
-        let recovered = host
-            .drive_stranded_runs(RecoverArgs {
-                db,
-                runtime,
-                ctx: project_ctx.clone(),
-                router,
-                workspace_id: Some(LOCAL_WORKSPACE_ID),
-                preagg: &preagg,
-                policy,
-            })
-            .await;
-        // Periodic tick drives the cron scheduler, scoped to this
-        // workspace (§12 FU4b). Local mode = the single LOCAL_WORKSPACE_ID.
-        let fired = host
-            .tick_schedules(db, LOCAL_WORKSPACE_ID, &project_ctx)
-            .await;
-        if fired > 0 {
-            tracing::info!(target: "scheduler", fired, workspace_id = %LOCAL_WORKSPACE_ID, "periodic tick fired schedules");
-        }
-        host.bootstrap_monitors_from_file(db, LOCAL_WORKSPACE_ID, &cwd)
-            .await;
-        let monitor_fired = host
-            .tick_monitor_schedules(db, LOCAL_WORKSPACE_ID, project_ctx.clone())
-            .await;
-        if monitor_fired > 0 {
-            tracing::info!(
-                target: "metric_monitoring",
-                fired = monitor_fired,
-                workspace_id = %LOCAL_WORKSPACE_ID,
-                "monitor tick enqueued scans"
-            );
-        }
-        // Fire due per-workspace health rows. Cheap indexed SELECT of due rows
-        // only; reconciliation of the rows themselves is NOT done here (see the
-        // startup branch below).
-        let health_fired = host.tick_health_schedules(db).await;
-        if health_fired > 0 {
-            tracing::info!(target: "health_eval", "health schedule fired");
-        }
-        let preagg_fired = host.tick_preagg_schedules(db).await;
-        if preagg_fired > 0 {
-            tracing::info!(target: "preagg", "preagg schedule fired");
-        }
-        // The surfaces' global ticks (`SurfaceSeams::global_ticks`; the experiment
-        // tick, which advances due runs). Each is exactly-once across replicas by
-        // its own CAS, like the schedule ticks above.
-        oxy_surface_core::seams::run_global_ticks(db, chrono::Utc::now()).await;
-        recovered + fired
-    } else {
-        // Local mode: the single workspace has no `workspaces` row, so skip the
-        // orphan prune (an empty table there is not evidence of orphans).
-        host.startup_housekeeping(db, false).await;
-        host.resume_active_runs(RecoverArgs {
-            db,
+        host.periodic_tick(PeriodicTick {
+            db: db.clone(),
             runtime,
-            ctx: project_ctx,
             router,
-            workspace_id: Some(LOCAL_WORKSPACE_ID),
-            preagg: &preagg,
+            preagg,
             policy,
         })
         .await
+    } else {
+        recover_all_workspaces(db, runtime, router, preagg, host, policy).await
     }
 }
 
@@ -796,7 +691,7 @@ fn spawn_airhouse_tenant_sweeper(
 
 // ── Per-workspace context builders (used by the cache, §12 FU4c) ───────────
 
-/// §12 FU4c latency-worker spawn (local + cloud).
+/// §12 FU4c latency-worker spawn.
 ///
 /// Polls `find_pending_global_runs` every ~1s and drives any
 /// freshly-seeded `queued scope_owned = false` runs immediately, instead
@@ -804,19 +699,15 @@ fn spawn_airhouse_tenant_sweeper(
 /// Concurrency-safe vs. the periodic loop: both call `recover_single_run`
 /// which CAS-acquires the driver lease, so the loser of any race skips.
 ///
-/// **Local mode:** rebuild/reuse the single `LOCAL_WORKSPACE_ID` context
-/// every tick and drive any pending row.
-///
-/// **Cloud mode:** discover which workspaces actually have pending rows
-/// via `find_pending_global_runs(None)`, then drive each workspace's
-/// rows with its own cached context. This is a single shared worker, not
+/// Discovers which workspaces actually have pending rows via
+/// `find_pending_global_runs(None)`, then drives each workspace's rows with its
+/// own cached context. This is a single shared worker, not
 /// one-per-workspace — the routing is per-row via `agentic_runs.workspace_id`.
 #[allow(clippy::too_many_arguments)]
 fn spawn_latency_worker(
     db: sea_orm::DatabaseConnection,
     runtime: Arc<RuntimeState>,
     router: Arc<dyn agentic_core::task_router::TaskRouter>,
-    mode: ServeMode,
     shutdown: tokio_util::sync::CancellationToken,
     preagg: PreaggCacheCtx,
     host: Arc<dyn DriverHost>,
@@ -837,7 +728,7 @@ fn spawn_latency_worker(
     tracing::info!(
         target: "recovery",
         poll_ms = poll.as_millis() as u64,
-        mode = mode.label(),
+        mode = "cloud",
         "latency worker enabled (OXY_INPROC_GLOBAL_WORKER)"
     );
     tokio::spawn(async move {
@@ -856,32 +747,7 @@ fn spawn_latency_worker(
                     // shutdown we abandon the tick and break; any half-driven
                     // Global run is picked back up by recovery on restart (or
                     // by a peer), gated by the driver lease.
-                    let tick = async {
-                        match mode {
-                            ServeMode::Local => {
-                                tick_local(
-                                    &db,
-                                    &runtime,
-                                    &router,
-                                    &preagg,
-                                    &host,
-                                    policy,
-                                )
-                                .await
-                            }
-                            ServeMode::Cloud => {
-                                tick_cloud(
-                                    &db,
-                                    &runtime,
-                                    &router,
-                                    &preagg,
-                                    &host,
-                                    policy,
-                                )
-                                .await
-                            }
-                        }
-                    };
+                    let tick = tick_cloud(&db, &runtime, &router, &preagg, &host, policy);
                     let n = tokio::select! {
                         _ = shutdown.cancelled() => {
                             tracing::info!(target: "recovery", "latency worker: shutdown during poll");
@@ -893,7 +759,7 @@ fn spawn_latency_worker(
                         tracing::debug!(
                             target: "recovery",
                             picked_up = n,
-                            mode = mode.label(),
+                            mode = "cloud",
                             "latency worker: drove pending Global runs"
                         );
                     }
@@ -903,7 +769,11 @@ fn spawn_latency_worker(
     });
 }
 
-/// Local-mode tick: single cached context, no per-row routing needed.
+/// Cloud-mode tick: discover which workspaces have pending rows, then
+/// drive each one with its own cached context. We probe the unfiltered
+/// SELECT once per tick to avoid scanning every workspace in the DB when
+/// most have no work; the per-workspace re-select inside `drive_pending`
+/// CAS-protects against double-drive across replicas.
 ///
 /// One span per driver pass, which is what makes the `recovery`, `scheduler`,
 /// `metric_monitoring`, `health_eval` and `preagg` lines emitted underneath it
@@ -912,49 +782,8 @@ fn spawn_latency_worker(
 /// (`internal-docs/2026-09-09-hyperdx-observability-findings.md` §3). The span
 /// sits on the outer pass rather than on each `tick_*` so a workspace fleet
 /// does not multiply one heartbeat into hundreds of spans — one pass, one
-/// trace, every line in it.
-#[allow(clippy::too_many_arguments)]
-#[tracing::instrument(
-    target = "recovery",
-    name = "driver_tick",
-    skip_all,
-    fields(mode = "local")
-)]
-async fn tick_local(
-    db: &sea_orm::DatabaseConnection,
-    runtime: &Arc<RuntimeState>,
-    router: &Arc<dyn agentic_core::task_router::TaskRouter>,
-    preagg: &PreaggCacheCtx,
-    host: &Arc<dyn DriverHost>,
-    policy: DrivePolicy,
-) -> usize {
-    let Ok(cwd) = std::env::current_dir() else {
-        return 0;
-    };
-    let Some(ctx) = host.local_context(db, &cwd, preagg).await else {
-        return 0;
-    };
-    host.drive_pending_runs(RecoverArgs {
-        db,
-        runtime: runtime.clone(),
-        ctx,
-        router: router.clone(),
-        workspace_id: Some(LOCAL_WORKSPACE_ID),
-        preagg,
-        policy,
-    })
-    .await
-}
-
-/// Cloud-mode tick: discover which workspaces have pending rows, then
-/// drive each one with its own cached context. We probe the unfiltered
-/// SELECT once per tick to avoid scanning every workspace in the DB when
-/// most have no work; the per-workspace re-select inside `drive_pending`
-/// CAS-protects against double-drive across replicas.
-///
-/// Spanned for the same reason as [`tick_local`], and it matters more here:
-/// cloud is the mode the fleet actually runs, so this is the root every
-/// scheduler / recovery / monitor line on `oxy-worker` hangs off.
+/// trace, every line in it. This is the root every scheduler / recovery /
+/// monitor line on `oxy-worker` hangs off.
 #[allow(clippy::too_many_arguments)]
 #[tracing::instrument(
     target = "recovery",
@@ -1320,8 +1149,8 @@ mod experiment_tick_wiring_tests {
         let passes = [
             between(
                 s,
-                "async fn recover_local(",
                 "async fn recover_all_workspaces(",
+                "fn spawn_airhouse_tenant_sweeper(",
             ),
             include_str!("../../../server/src/drivers/periodic/mod.rs"),
         ];
@@ -1336,20 +1165,12 @@ mod experiment_tick_wiring_tests {
     /// The regression is an ABSENCE: drop the call and everything compiles,
     /// and no experiment ever advances on that path.
     #[test]
-    fn both_global_driver_passes_tick_experiments() {
-        let s = src();
-        let local = between(
-            s,
-            "async fn recover_local(",
-            "async fn recover_all_workspaces(",
+    fn the_global_driver_pass_ticks_experiments() {
+        let pass = include_str!("../../../server/src/drivers/periodic/mod.rs");
+        assert!(
+            pass.contains("run_global_ticks("),
+            "the global-driver pass must run the surfaces' global ticks \
+             (the experiment tick among them)"
         );
-        let cloud = include_str!("../../../server/src/drivers/periodic/mod.rs");
-        for (pass, body) in [("local", local), ("cloud", cloud)] {
-            assert!(
-                body.contains("run_global_ticks("),
-                "the {pass} global-driver pass must run the surfaces' global ticks \
-                 (the experiment tick among them)"
-            );
-        }
     }
 }

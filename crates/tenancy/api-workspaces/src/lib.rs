@@ -127,25 +127,17 @@ pub fn workspace_routes(state: WorkspacesState) -> Router {
     surface_workspace_routes().with_state(state)
 }
 
-/// The router state of [`workspace_routes`]: the serve profile `/meta` answers
-/// local mode and the storage key from, the authority port and platform
+/// The router state of [`workspace_routes`]: the authority port and platform
 /// database `FactoryAccess` decides through, and the platform database the
 /// `OrgAdmin` and `WorkspaceAdmin` guards read their facts through.
 #[derive(Clone)]
 pub struct WorkspacesState {
-    pub profile: oxy_surface_core::sub_states::ServeProfile,
     pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     pub platform: oxy_access::PlatformDatabase,
     /// What the workspace details open the working copy's `config.yml`
     /// through, for its protected branches (domain S7-3b(vi); `oxy-server`
     /// wires `oxy`'s opener).
     pub opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
-}
-
-impl FromRef<WorkspacesState> for oxy_surface_core::sub_states::ServeProfile {
-    fn from_ref(state: &WorkspacesState) -> Self {
-        state.profile.clone()
-    }
 }
 
 impl FromRef<WorkspacesState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {
@@ -160,20 +152,17 @@ impl FromRef<WorkspacesState> for oxy_access::PlatformDatabase {
     }
 }
 
-/// What the workspace details (`/meta`'s local arm, and the documented
-/// `GET /workspaces/{workspace_id}`) read: the serve profile, and the opener
-/// the working copy's `config.yml` is opened through for its protected
-/// branches (domain S7-3b(vi)).
+/// What the workspace details (the documented
+/// `GET /workspaces/{workspace_id}`) read: the opener the working copy's
+/// `config.yml` is opened through for its protected branches (domain S7-3b(vi)).
 #[derive(Clone)]
 pub struct WorkspaceDetailsState {
-    pub profile: oxy_surface_core::sub_states::ServeProfile,
     pub opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
 }
 
 impl FromRef<WorkspacesState> for WorkspaceDetailsState {
     fn from_ref(state: &WorkspacesState) -> Self {
         WorkspaceDetailsState {
-            profile: state.profile.clone(),
             opener: state.opener.clone(),
         }
     }

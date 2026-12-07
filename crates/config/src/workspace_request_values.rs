@@ -2,7 +2,7 @@
 //! extractors to read (domain S7-3a).
 //!
 //! The extractors live in `oxy-workspace-request` (T1), and the publishers
-//! (`oxy`'s `OpenedWorkspace::install` and oxy-server's `local_context`) may
+//! (`oxy`'s `OpenedWorkspace::install`) may
 //! not name that crate, so both sides meet here, in the kernel: the writer and
 //! the readers share one private key per capability and cannot disagree on
 //! it, as `oxy_shared::workspace_request_facts` does for its fact.

@@ -255,7 +255,7 @@ pub async fn run_worker(
     // secrets and custom-app files must come from state every node can read.
     // And it is never the guest-mode single process either: refuse without a
     // sign-in provider, as `serve` does for its fleet roles.
-    host.check_process_env(role, false)?;
+    host.check_process_env(role)?;
 
     // As at `oxy serve` boot: in Kubernetes, the master key from `server_keys`
     // (sealed by KMS), before and after migrations.
@@ -384,10 +384,10 @@ pub async fn run_worker(
     // direct-drive never takes that lease, so a worker restart would re-drive
     // whatever the app node happens to be running.
     //
-    // `ServeMode::Cloud` unconditionally: a worker fleet only exists in a
-    // deployment that has a `workspaces` table to enumerate. Local development
-    // runs the production path (`oxy serve --enterprise`), which is Cloud mode
-    // too, so this is also what a local split-fleet box wants.
+    // A worker fleet only exists in a deployment that has a `workspaces` table
+    // to enumerate, and the driver enumerates it. Local development runs the
+    // production path (`oxy serve --enterprise`), so this is also what a local
+    // split-fleet box wants.
     //
     // Turn it off with `OXY_INPROC_GLOBAL_WORKER=0` — the same switch that
     // governs the loops inside `oxy serve`, and the kill switch if a fleet

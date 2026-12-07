@@ -11,7 +11,7 @@
 //! The Rust `oxy api --routes` answered it from the table baked into the
 //! binary. That has one flaw this endpoint fixes: the baked table describes
 //! what the BINARY could mount, and several mounts are mode-conditional
-//! (`/setup/*` and the git routes exist only in local mode), so a listed path
+//! (a surface mounted only on some roles), so a listed path
 //! could still 404 on the deployment in front of you. Asking the deployment
 //! is strictly more truthful, and it is the only form of the question that
 //! stays correct as a caller moves between local, dev and production.

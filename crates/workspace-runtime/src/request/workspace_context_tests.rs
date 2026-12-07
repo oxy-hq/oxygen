@@ -39,11 +39,11 @@ fn only_a_well_formed_label_is_a_conflict() {
 /// inserts only `WorkingCopy` leaves every read-only handler with nothing
 /// to find, and its extractor answers a missing extension with 503.
 ///
-/// `local_context` did exactly that, and nothing in the type system or the
-/// suite noticed: `--local` is the mode the agentic browser flows boot, so
-/// the first sign was four of them failing in CI with 503s from the moment
-/// the server came up. A source scan is crude, but it is the only thing
-/// here that can see "this file publishes one and not the other".
+/// The removed `--local` context middleware did exactly that, and nothing in
+/// the type system or the suite noticed: the first sign was four agentic
+/// browser flows failing in CI with 503s from the moment the server came up.
+/// A source scan is crude, but it is the only thing here that can see "this
+/// file publishes one and not the other".
 ///
 /// Since depth G5b `workspace_middleware` publishes through the opener's
 /// `OpenedWorkspace::install` (`oxy_config_loader::adapters::workspace::source`), so that is
@@ -58,8 +58,7 @@ fn every_context_middleware_publishes_both_managers() {
     );
     // Since domain S7-3a both publishers go through one function,
     // `oxy_config_loader::adapters::workspace::publish_manager`: the opener's `install`
-    // calls it with the process's file ownership, `local_context` with `true`
-    // (local mode owns its files). What it publishes is driven at runtime by
+    // calls it with the process's file ownership. What it publishes is driven at runtime by
     // `publish_manager_resolves_every_port_extractor`; this keeps both
     // callers on it, and its body publishing each port value.
     let source = include_str!("../../../core/src/adapters/workspace/source.rs");
@@ -69,14 +68,6 @@ fn every_context_middleware_publishes_both_managers() {
     assert!(
         install.contains("publish_manager("),
         "the opener's install must publish through `publish_manager`"
-    );
-    let local = include_str!("../../../server/src/router/middlewares/local_context.rs");
-    let local = &local[..local.find("#[cfg(test)]").unwrap_or(local.len())];
-    // Whitespace-insensitive: rustfmt wraps the call by the length of the path.
-    let local_flat: String = local.split_whitespace().collect();
-    assert!(
-        local_flat.contains("publish_manager(request.extensions_mut(),workspace_manager,true"),
-        "local_context.rs must publish through `publish_manager`, owning its files"
     );
     // `publish_manager` sits in `extract.rs`. Since domain S7-5 it publishes
     // the port values only (oxy's concrete twins and their private key are

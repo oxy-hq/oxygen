@@ -29,7 +29,6 @@ use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::{AuthenticatedUser, Identity};
 use oxy_server::app_state::AppState;
 use oxy_server::dev::seed::fixture as seed;
-use oxy_shared::serve_mode::ServeMode;
 use sea_orm::QueryFilter;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
@@ -197,7 +196,6 @@ fn state() -> AppState {
     AppState {
         enterprise: true,
         internal: false,
-        mode: ServeMode::Cloud,
         observability: None,
         startup_cwd: std::path::PathBuf::new(),
         preagg_cache: None,

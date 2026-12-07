@@ -382,8 +382,7 @@ pub struct UnifiImportBody {
 
 /// Workspace id extracted from the URL path. The route layer mounts
 /// these handlers under `/{workspace_id}/...` so the value is enforced
-/// by the upstream `workspace_middleware` (cloud) or
-/// `local_context_middleware` (local). Trust this value; do NOT trust
+/// by the upstream `workspace_middleware`. Trust this value; do NOT trust
 /// any `workspace_id` that arrives in a request body.
 #[derive(Debug, Deserialize)]
 pub struct WorkspacePath {

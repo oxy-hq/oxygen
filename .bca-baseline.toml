@@ -8833,12 +8833,6 @@ metric = "abc"
 value = 57.99137866959192
 
 [[entry]]
-path = "crates/server/src/router/middlewares/local_context.rs"
-qualified = "attach_workspace_manager"
-metric = "nargs"
-value = 7.0
-
-[[entry]]
 path = "crates/server/src/router/protected.rs"
 qualified = "build_protected_routes"
 metric = "nargs"

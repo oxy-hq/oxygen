@@ -39,7 +39,6 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use oxy_access::Action;
 use oxy_server::router::api_router;
-use oxy_shared::serve_mode::ServeMode;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use tower::ServiceExt;
 
@@ -232,7 +231,6 @@ async fn no_extractor_admin_handlers_refuse_callers_without_their_guard() {
         return;
     }
     let (router, _external, _preagg) = api_router(
-        ServeMode::Cloud,
         false,
         None,
         std::path::PathBuf::new(),

@@ -14,11 +14,9 @@ mod listen;
 
 use async_trait::async_trait;
 use axum::Router;
-use oxy_config::local_workspace::resolve_local_workspace_path;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use oxy_shared::fleet_role::current_process_role;
-use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 use oxy_shared::state_dir::get_state_dir;
 use tokio_util::sync::CancellationToken;
 
@@ -30,8 +28,6 @@ use crate::boot::{BootHost, init_feature_flags};
 /// so only after the boot declared it ([`ServeHost::workers_disabled`]).
 #[derive(Debug, Clone)]
 pub struct ServeOptions {
-    /// `--local`: the legacy single-workspace, no-auth mode.
-    pub local: bool,
     /// `--enterprise`.
     pub enterprise: bool,
     /// `--host` and `--port`: the main listener.
@@ -51,7 +47,6 @@ pub struct ServeOptions {
 /// What the router assembly is handed (`oxy-server`'s `create_web_application`
 /// and `create_internal_application`).
 pub struct ServeBuild {
-    pub mode: ServeMode,
     pub enterprise: bool,
     pub observability: Option<std::sync::Arc<dyn oxy_observability::ObservabilityStore>>,
     pub startup_cwd: std::path::PathBuf,
@@ -143,7 +138,7 @@ pub async fn start_server_and_web_app(
     // what make the state shareable. Refuse here, before anything is built,
     // rather than boot onto this node's disk. Same reason for sign-in: a fleet
     // process with no provider would serve every request as the guest user.
-    host.check_process_env(role, args.local)?;
+    host.check_process_env(role)?;
 
     // Before anything is built: a composition that dropped a custom-app task
     // kind or background job would otherwise boot and fail later, as tasks
@@ -181,14 +176,6 @@ pub async fn start_server_and_web_app(
              iOS: OXY_APNS_KEY_P8, OXY_APNS_KEY_ID, OXY_APNS_TEAM_ID; \
              Android: OXY_FCM_SERVICE_ACCOUNT_JSON)"
         );
-    }
-
-    // In local mode, autodetect a running local Airhouse stack
-    // (docker-compose.airhouse.yml) and inject the well-known AIRHOUSE_*
-    // defaults so per-workspace provisioning works without manual env
-    // configuration. Must run before AirhouseConfig is read below.
-    if args.local {
-        airhouse::config::autodetect_local_airhouse().await;
     }
 
     // Fail fast if Airhouse vars are partially set.
@@ -245,29 +232,11 @@ pub async fn start_server_and_web_app(
     // never installed and there's no receiver to drain.
     host.finalize_observability().await;
 
-    // Detect whether any cloud auth provider is configured — used only to
-    // surface an informational log when `--local` is requested with providers
-    // present (the providers are ignored in local mode).
-    let auth_configured = std::env::var("GOOGLE_CLIENT_ID").is_ok()
-        || std::env::var("OKTA_CLIENT_ID").is_ok()
-        || std::env::var("MAGIC_LINK_FROM_EMAIL").is_ok();
-
     // Tell `oxy-authn`'s built-in authenticator whether at least one provider
     // is configured in the parsed OxyConfig. Reads the YAML, not just the env
     // vars above (the YAML check is what `BuiltInAuthenticator` historically
     // used). Lifted here so `oxy-authn` can stay free of an `oxy` dep.
-    //
-    // In `--local` mode the authenticator must run guest-mode regardless of
-    // what providers are configured — the local-mode router pins all callers
-    // to the local guest user, and the customer-apps gates (which sit in the
-    // shared public router, not the local-only protected stack) call
-    // `BuiltInAuthenticator` directly without consulting `AuthState`. Without
-    // this override they'd reject the implicit local-guest session and the
-    // bundle's data hooks would 401 in `oxy start --local`.
-    {
-        let yaml_provider = !args.local && host.auth_provider_configured();
-        oxy_authn::built_in::set_auth_configured(yaml_provider);
-    }
+    oxy_authn::built_in::set_auth_configured(host.auth_provider_configured());
 
     // Ensure `$OXY_STATE_DIR/workspaces/` exists, migrating the legacy
     // "projects" directory on first boot. The canonical on-disk layout is
@@ -278,38 +247,6 @@ pub async fn start_server_and_web_app(
     let observability = oxy_observability::global::get_global().cloned();
 
     let _available_port = listen::find_available_port(args.host.clone(), args.port).await?;
-    let mode = if args.local {
-        if auth_configured {
-            tracing::info!(
-                "--local: ignoring configured auth providers — all requests will run as the local guest user"
-            );
-        }
-        match resolve_local_workspace_path() {
-            Ok(path) => {
-                tracing::info!("Local mode: workspace resolved to {}", path.display());
-            }
-            Err(e) => {
-                tracing::info!(
-                    "local mode: no workspace found ({}), waiting for setup via web UI",
-                    e
-                );
-            }
-        }
-        // Seed the local-mode organization + guest membership so the per-org
-        // Airhouse provision flow works without a real org picker. Best-effort:
-        // failures are logged but don't block startup (Airhouse may not even
-        // be configured).
-        if let Err(e) = crate::local_seed::ensure_local_org_seeded(LOCAL_WORKSPACE_ID).await {
-            tracing::warn!("local-mode org seeding failed: {e}");
-        }
-        ServeMode::Local
-    } else {
-        ServeMode::Cloud
-    };
-    // Capture the mode process-wide so request-agnostic code (e.g. the app email
-    // sender, which defaults to a browser preview locally instead of SES) can
-    // read it without threading it through every call.
-    oxy_shared::serve_mode::set_process_mode(mode);
 
     // Slack's background work (Socket Mode, the stale-row sweep) starts with
     // the other surface jobs, once the driver ports exist
@@ -350,7 +287,6 @@ pub async fn start_server_and_web_app(
     let internal = args.internal_port > 0;
     let (ServeApps { app, internal_app }, listen) = host
         .build_apps(ServeBuild {
-            mode,
             enterprise: args.enterprise,
             observability,
             startup_cwd,

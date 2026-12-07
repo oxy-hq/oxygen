@@ -12,25 +12,21 @@ mounted under `/api` by `oxy serve` (`crate::commands::serve`).
 | [`public.rs`](./public.rs) | Routes with no *user session* gate (the Stripe webhook receiver and the OAuth callbacks; the health probes are `oxy-server`'s `core_routes` and, like the other receivers — Slack, Toast's `POST /webhooks/toast/orders` (`oxy-api-world-model`), the GitHub App's `POST /webhooks/github` (`oxy-api-github`) and `POST /webhooks/apps/{org}/{app}/{fn}` with its non-production twin `POST /webhooks/apps-env/{environment}/{org}/{app}/{fn}` — are merged beside it through `SurfaceSeams::public`, and authenticate the sender by HMAC instead) |
 | [`global.rs`](./global.rs) | Cloud-only flat routes (the admin console; logout is `oxy-api-identity`'s, org chat `oxy-api-threads`', work `oxy-api-operating-graph`'s) |
 | [`workspace.rs`](./workspace.rs) | The `/{workspace_id}/…` tree and every per-resource sub-builder |
-| [`protected.rs`](./protected.rs) | Cloud/local composition: which route sets are mounted and which middleware wraps them |
+| [`protected.rs`](./protected.rs) | Composition: which route sets are mounted and which middleware wraps them |
 | [`openapi.rs`](./openapi.rs) | Curated `utoipa` router used by Swagger UI |
 
 ## Middleware stacks
 
-Both modes share the same outer wrapping from `entry.rs`:
+The outer wrapping from `entry.rs`:
 
 ```
 CORS → global 60s timeout → Sentry → <router>
 ```
 
-The protected-route inner stack differs by mode:
+The protected-route inner stack:
 
-- **Cloud** (`apply_middleware`): `auth_middleware(AuthState::built_in)` → `timeout_middleware`
+- `apply_middleware`: `auth_middleware(AuthState::built_in)` → `timeout_middleware`
   then `workspace_middleware` on every `/{workspace_id}/…` request.
-- **Local** (`apply_local_middleware`): `auth_middleware(AuthState::guest_only)` → `timeout_middleware`
-  then `local_context_middleware` on every `/{workspace_id}/…` request.
-
-`build_global_routes` (org routes) is **not** mounted in local mode.
 
 Inside the cloud auth layer, `token_grant_scope_middleware` answers 404 to a grant-bound API
 token (`all_access = false`) on every flat route that cannot honour its grants. The honoured
@@ -98,7 +94,7 @@ prints every endpoint the binary mounts from a catalog
 build time. `oxy-route-catalog` holds the table, its types and search, and the
 completeness tests beside them.
 
-Legend: `🌐` public · `☁️` cloud only · `🏢` cloud + local (per-workspace)
+Legend: `🌐` public · `☁️` cloud only · `🏢` per-workspace
 
 ### 🌐 Public (always mounted)
 
@@ -173,8 +169,7 @@ POST   /auth/browser-ticket                   (a personal token only — `oxyc l
 
 ### 🏢 Workspace — `/{workspace_id}/…`
 
-Mounted in both modes. Cloud uses the real workspace UUID; local always uses
-`LOCAL_WORKSPACE_ID` (nil UUID).
+Every request carries the real workspace UUID.
 
 ```
 /{workspace_id}/
@@ -221,11 +216,9 @@ Mounted in both modes. Cloud uses the real workspace UUID; local always uses
 ## Where to add a new route
 
 1. **Per-workspace resource** → add a builder in `workspace.rs` and nest it in
-   `build_workspace_routes`. It will automatically be available in both cloud
-   and local modes.
-2. **Org-level / cloud-only** → add it in `global.rs`. It will not be mounted
-   in local mode.
-3. **No auth required** → add it in `public.rs`. It is mounted in both modes.
+   `build_workspace_routes`. 
+2. **Org-level** → add it in `global.rs`.
+3. **No auth required** → add it in `public.rs`. 
 4. **Admin-only** → take a `role_guards` extractor in the handler (the
    workspace's secrets, `oxy-api-workspace-config` since 2026-11-15, take
    `WorkspaceAdmin` that way), or add your own middleware alongside an

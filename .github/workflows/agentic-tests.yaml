@@ -120,8 +120,6 @@ jobs:
           #
           # `mode` — `cloud` is enterprise mode, the production path and every
           # bucket's mode: `oxy serve --enterprise` on the public port (3000).
-          # `local` is the legacy no-auth `--local` mode; keep a bucket on it
-          # only for a flow that tests legacy local mode itself.
           #
           # `seed_path` — WHICH workspace `oxy dev seed` writes as the Demo
           # workspace. This is the change that made the core testable at all:
@@ -176,9 +174,8 @@ jobs:
           #
           # Starting one is not a one-line change: `docker compose -f
           # docker-compose.airhouse.yml up -d` is seven containers and a GHCR
-          # pull, and `oxy serve` autodetects a local Airhouse ONLY under
-          # `--local` (commands/serve.rs), so the job would also have to set
-          # the `AIRHOUSE_*` vars by hand for the server half.
+          # pull, and the job would also have to set the `AIRHOUSE_*` vars by
+          # hand for the server half.
           #
           # DELIBERATELY NOT HERE, and each for a reason that is not "we
           # forgot":
@@ -374,21 +371,11 @@ jobs:
             nohup oxy serve --enterprise > web-app/tests/agentic/.logs/backend.log 2>&1 &
           echo $! > /tmp/oxy-server.pid
 
-      # Legacy no-auth mode. No bucket uses it; kept for a flow that tests
-      # `--local` itself.
-      - name: Start Oxy backend (legacy local mode)
-        if: matrix.flow.mode == 'local'
-        working-directory: demo_project
-        run: |
-          mkdir -p ../web-app/tests/agentic/.logs
-          nohup oxy serve --local --enterprise > ../web-app/tests/agentic/.logs/backend.log 2>&1 &
-          echo $! > /tmp/oxy-server.pid
-
       - name: Wait for backend health
         id: wait-backend
         run: |
           # Generous timeout — cold binary + first-boot migrations
-          # take longer than the e2e job's local-mode boot.
+          # take longer than the e2e job's boot.
           for i in {1..120}; do
             curl -k -s "$OXY_HEALTH_URL" > /dev/null 2>&1 && break
             [ "$i" -eq 120 ] && {

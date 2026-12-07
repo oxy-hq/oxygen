@@ -40,10 +40,6 @@
 //! ticks that need no workspace context — health evals, pre-aggregation
 //! cycles, experiments and the compile reconcile — each exactly-once by its
 //! own CAS. [`metrics`] records how long it took and how much it claimed.
-//!
-//! Local mode has one workspace and no `workspaces` row, so it keeps its own
-//! path in `recovery::recover_local`; it shares [`monitors::bootstrap_from_file`]
-//! and [`reconcile::startup_housekeeping`] with this module.
 
 pub mod claim;
 pub(crate) mod metrics;

@@ -1,4 +1,5 @@
-//! The simulation routes, driven through the **real** router.
+//! The simulation routes, driven through their **real** route set, nested where
+//! the workspace tree nests them.
 //!
 //! Every other test in `simulation_routes` calls `list_worlds` / `start_run`
 //! directly, which proves the logic and skips the transport layer. Three bugs
@@ -20,20 +21,21 @@
 //! *extractor rejection*. That is the whole class, and it needs no auth and no
 //! seeded data to check.
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use oxy_server::router::api_router;
-use oxy_shared::serve_mode::ServeMode;
+use axum::middleware::{self, Next};
+use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use tower::ServiceExt;
 
 /// Stand up a per-test database and point the process at it.
 ///
-/// **Not** an ambient-`OXY_DATABASE_URL` skip like `local_mode_router`. A guard
+/// **Not** an ambient-`OXY_DATABASE_URL` skip. A guard
 /// that silently returns when the environment is bare is a guard that passes
 /// forever on a laptop — this one skipped in 0.00s and reported success while
-/// the very bug it was written for was still in the tree. `api_router` builds
-/// database-backed middleware, so it needs a real database; `fresh_db` gives it
-/// one unconditionally.
+/// the very bug it was written for was still in the tree. The platform-database
+/// port the routes read through needs a real database; `fresh_db` gives it one
+/// unconditionally.
 async fn boot_db() {
     let (_db, url) = crate::common::fresh_db(crate::common::Schema::Central).await;
     // SAFETY: single-threaded test setup; nextest isolates each test in its own
@@ -60,6 +62,52 @@ async fn body_text(response: axum::response::Response) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// What `workspace_middleware` leaves in the request, stated directly: the
+/// workspace manager, published through the same `publish_manager` call. The
+/// auth stack is deliberately absent — an unauthenticated request to the full
+/// router is a 401 before any extractor runs, which would make this check
+/// vacuous — so the routes are mounted at `/{workspace_id}` exactly as the
+/// workspace tree nests them, and nothing but the manager is supplied.
+async fn workspace_tree() -> Router {
+    let root = tempfile::TempDir::new().expect("temp workspace");
+    tokio::fs::write(
+        root.path().join("config.yml"),
+        "models: []\ndatabases: []\n",
+    )
+    .await
+    .expect("write config.yml");
+    let manager = WorkspaceBuilder::new(uuid::Uuid::nil())
+        .with_working_copy(
+            root.path(),
+            None,
+            oxy_config_loader::config::OnMissing::Empty,
+        )
+        .await
+        .expect("builder")
+        .build()
+        .await
+        .expect("manager");
+    // Kept for the life of the process: the manager reads it per request.
+    std::mem::forget(root);
+    let routes =
+        oxy_api_experiment::workspace_routes(crate::workspace_ports::platform_db()).with_state(());
+    Router::new()
+        .nest("/{workspace_id}", routes)
+        .layer(middleware::from_fn(
+            move |mut req: Request<Body>, next: Next| {
+                let manager = manager.clone();
+                async move {
+                    oxy_config_loader::adapters::workspace::publish_manager(
+                        req.extensions_mut(),
+                        manager,
+                        true,
+                    );
+                    next.run(req).await
+                }
+            },
+        ))
+}
+
 #[tokio::test]
 async fn no_simulation_route_fails_on_its_own_extractors() {
     boot_db().await;
@@ -79,29 +127,7 @@ async fn no_simulation_route_fails_on_its_own_extractors() {
     ];
 
     for (method, path) in cases {
-        let (router, _external, _preagg) = api_router(
-            ServeMode::Local,
-            false,
-            None,
-            std::path::PathBuf::new(),
-            tokio_util::sync::CancellationToken::new(),
-            false,
-            // The simulation routes arrive through the workspace seam now, as
-            // `oxy-server` mounts them; an empty seam set would make every case
-            // below the unmounted 404 this test exists to distinguish.
-            oxy_surface_core::seams::SurfaceSeams {
-                workspace: oxy_surface_core::seams::SurfaceSeam {
-                    routes: oxy_api_experiment::workspace_routes(
-                        crate::workspace_ports::platform_db(),
-                    )
-                    .with_state(()),
-                    decls: oxy_api_experiment::workspace_route_roles().to_vec(),
-                },
-                ..oxy_surface_core::seams::SurfaceSeams::empty()
-            },
-        )
-        .await
-        .expect("build router");
+        let router = workspace_tree().await;
 
         let req = Request::builder()
             .method(method)

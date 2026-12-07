@@ -355,7 +355,23 @@ fn every_route_tree_is_scanned() {
 /// is the guard for that shape.
 #[test]
 fn every_scanned_tree_contributes_routes() {
+    // Trees that only compose: every route they reach is mounted by another
+    // tree's builder, so the count attributes none to them. They stay in
+    // `SOURCE_DIRS` because the seeds name their builders
+    // (`build_global_routes`, `build_workspace_routes`). `oxy-server`'s router
+    // joined this list when the `--local` `/setup/*` pair, the last routes it
+    // mounted itself, left.
+    const COMPOSITION_ONLY: &[&str] = &["crates/server/src/router"];
+    for known in COMPOSITION_ONLY {
+        assert!(
+            GENERATED_SCANNED_DIRS.iter().any(|(dir, _)| dir == known),
+            "COMPOSITION_ONLY lists {known:?}, which is no longer scanned — remove the entry."
+        );
+    }
     for (dir, contributed) in GENERATED_SCANNED_DIRS {
+        if COMPOSITION_ONLY.contains(dir) {
+            continue;
+        }
         assert!(
             *contributed > 0,
             "{dir:?} is in SOURCE_DIRS but produced no routes. Most likely its \

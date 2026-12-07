@@ -16,7 +16,7 @@ pub struct Model {
     /// relative `pipeline_ref` path never collide in shared multi-tenant
     /// Postgres — otherwise coverage would leak the other tenant's chunks and
     /// resume could skip a period another tenant marked `done`. `Uuid::nil()`
-    /// (LOCAL_WORKSPACE_ID) for the single-tenant local/CLI path.
+    /// (CLI_WORKSPACE_ID) for the single-tenant local/CLI path.
     pub workspace_id: Uuid,
     /// The `backfill_ranges` row that owns this chunk. Chunks belong to exactly
     /// one range (per-run): the same period backfilled by two ranges is two

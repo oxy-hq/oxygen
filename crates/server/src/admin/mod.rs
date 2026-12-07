@@ -515,7 +515,6 @@ mod tests {
         AppState {
             enterprise: false,
             internal: false,
-            mode: oxy_shared::serve_mode::ServeMode::Cloud,
             observability: None,
             startup_cwd: std::path::PathBuf::new(),
             preagg_cache: None,

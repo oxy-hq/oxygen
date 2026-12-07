@@ -14,7 +14,6 @@ use oxy_config::workspace_origin::OnMissing;
 use oxy_config::workspace_source::{
     IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError, OpenedWorkspace,
 };
-use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use crate::project_ctx::OxyProjectContext;
@@ -36,50 +35,6 @@ pub struct DriverEnv<'a> {
 /// The global driver's default tick interval, in seconds. The kernel's since
 /// domain S3 B2 (`oxy_shared::fleet_role`); re-exported here at its old path.
 pub use oxy_shared::fleet_role::DEFAULT_INPROC_GLOBAL_WORKER_INTERVAL_SECS;
-
-pub async fn build_local_project_ctx(
-    cwd: &std::path::Path,
-    db: &DatabaseConnection,
-    preagg: &PreaggParts,
-    host: &RuntimeHost,
-) -> Option<Arc<OxyProjectContext>> {
-    // Opened with the same DB-first (env-fallback) secrets manager the
-    // request middleware builds — otherwise a resumed run can't resolve
-    // workspace secrets stored in the DB (e.g. a ClickHouse `password_var`, a
-    // Toast `TOAST_CLIENT_SECRET`) and only sees process env vars. This is the
-    // difference between the resume path and a direct run.
-    let opened = match open_for_driver(host, LOCAL_WORKSPACE_ID, cwd, None).await {
-        Ok(opened) => opened,
-        Err(OpenWorkspaceError::Config(e)) => {
-            tracing::warn!(
-                target: "recovery",
-                cwd = %cwd.display(),
-                error = %e,
-                "local recovery: failed to resolve workspace path"
-            );
-            return None;
-        }
-        Err(e) => {
-            tracing::warn!(
-                target: "recovery",
-                cwd = %cwd.display(),
-                error = %e,
-                "local recovery: failed to build WorkspaceManager"
-            );
-            return None;
-        }
-    };
-    // Wire the DB handle exactly like the HTTP workspace middleware does.
-    // The in-process global driver executes `TaskSpec::Compile` through this
-    // context, and `compile_dispatcher()` (like the anomaly tools) is `None`
-    // unless `db` is set — without it every compile fails with
-    // "compile_dispatcher() returned None". See OxyProjectContext::with_db.
-    Some(Arc::new(
-        OxyProjectContext::from_opened(&*opened, host)
-            .with_db(Arc::new(db.clone()))
-            .with_preagg(preagg),
-    ))
-}
 
 /// Open a driver context's workspace through the host's opener: the working
 /// copy at `path`, read at `revision_id` when there is one, with the
@@ -120,7 +75,7 @@ async fn open_for_driver(
 
 /// Build a workspace-scoped `OxyProjectContext` for a background sweep given
 /// only a `workspace_id` (resolving its path from the `workspaces` table).
-/// Returns `None` when the workspace has no path (e.g. a local-mode sentinel) —
+/// Returns `None` when the workspace has no path —
 /// the caller degrades gracefully. Cloud path only; reuses
 /// [`build_cloud_project_ctx_inner`]. Not cached here — callers that touch many
 /// checks should build once per workspace and reuse.
@@ -371,7 +326,7 @@ async fn assemble_cloud_project_ctx(
 ) -> Result<OxyProjectContext, RequesterBaseError> {
     // Same DB-first secrets manager as the request middleware, so a
     // resumed run resolves this workspace's DB-stored secrets (not just
-    // process env). See `build_local_project_ctx`.
+    // process env).
     let opened = match open_for_driver(
         env.host,
         workspace_id,

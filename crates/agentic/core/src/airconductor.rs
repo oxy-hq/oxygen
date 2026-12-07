@@ -199,7 +199,7 @@ pub struct StuckRun {
     pub task_status: Option<String>,
     /// Owning workspace — used by recovery loops to look up the right
     /// cached `PlatformContext` before driving the run. Nil UUID for
-    /// local serve mode (== `LOCAL_WORKSPACE_ID`).
+    /// local serve mode (== `CLI_WORKSPACE_ID`).
     pub workspace_id: Uuid,
     /// What kind of work this run is (`compile`, `airway`, `workflow`, …).
     ///

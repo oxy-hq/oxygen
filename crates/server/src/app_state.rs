@@ -10,7 +10,6 @@
 //! `FromRef<AppState>` impls are here, beside the type.
 
 use axum::extract::FromRef;
-use oxy_shared::serve_mode::ServeMode;
 use oxy_surface_core::app_state::PlatformDatabase;
 use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
 use oxy_surface_core::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
@@ -19,15 +18,13 @@ use oxy_surface_core::workspace_cache::{SemanticEngineCache, SemanticLayerCache}
 pub struct AppState {
     pub enterprise: bool,
     pub internal: bool,
-    pub mode: ServeMode,
     /// Snapshot of the global store taken when the router is built. **Read it
     /// through [`AppState::observability`], not directly**: a pod that booted
     /// while ClickHouse was unavailable gets its store later, from the
     /// background retry in `observability_boot`, and only the global sees it.
     pub observability: Option<std::sync::Arc<dyn oxy_observability::ObservabilityStore>>,
-    /// The server's working directory at startup. In local mode, used as the
-    /// target for `POST /{workspace_id}/setup/*`. In cloud/internal mode,
-    /// unused — populated with `PathBuf::new()`.
+    /// The server's working directory at startup. Empty (`PathBuf::new()`) in
+    /// the internal router.
     pub startup_cwd: std::path::PathBuf,
     /// Shared Layer-1 preagg refresh-key cache. Set when a background preagg
     /// worker is running (i.e. `startup_cwd` is non-empty). `None` in the
@@ -194,7 +191,6 @@ impl FromRef<AppState> for ServeProfile {
         Self {
             enterprise: state.enterprise,
             internal: state.internal,
-            mode: state.mode,
             startup_cwd: state.startup_cwd.clone(),
         }
     }
@@ -261,7 +257,6 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
     AppState {
         enterprise: false,
         internal: false,
-        mode: ServeMode::Cloud,
         observability: None,
         startup_cwd: std::path::PathBuf::new(),
         preagg_cache: None,
@@ -301,7 +296,6 @@ mod tests {
         let state = AppState {
             enterprise: false,
             internal: false,
-            mode: ServeMode::Cloud,
             observability: None,
             startup_cwd: std::path::PathBuf::new(),
             preagg_cache: None,

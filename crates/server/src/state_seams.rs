@@ -212,7 +212,6 @@ fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
         ),
         caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(state),
         tenancy: state.tenancy.clone(),
-        profile: oxy_surface_core::sub_states::ServeProfile::from_ref(state),
         revisions: state.compiled_revisions.clone(),
         // Read-only by pod (domain S7-3a-2): the world-model routes serve on
         // fleet replicas (the Toast webhook is FleetOk), so the state holds an
@@ -351,13 +350,12 @@ pub(crate) fn with_state_routes(
 }
 
 /// `oxy-api-tenancy`'s onboarding state: the compile ports a GitHub import
-/// queues through, the serve profile, the platform database port its guards
-/// and `org_middleware` read through, and the run queue the workspace-ready
-/// notice is delivered through.
+/// queues through, the platform database port its guards and `org_middleware`
+/// read through, and the run queue the workspace-ready notice is delivered
+/// through.
 fn onboarding_state(state: &AppState) -> oxy_api_tenancy::onboarding::OnboardingState {
     oxy_api_tenancy::onboarding::OnboardingState {
         compile_host: CompileHost::from_ref(state),
-        profile: ServeProfile::from_ref(state),
         platform: PlatformDatabase::from_ref(state),
         run_queue: crate::runtime_host::run_queue(),
     }
@@ -398,12 +396,10 @@ fn workspace_config_workspace_routes(state: &AppState) -> axum::Router {
     .with_state(())
 }
 
-/// `oxy-api-workspaces`' state: the serve profile `/meta` reads, and the
-/// authority port and platform database `FactoryAccess` and the guards read
-/// through.
+/// `oxy-api-workspaces`' state: the authority port and platform database
+/// `FactoryAccess` and the guards read through.
 fn workspaces_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_workspaces::workspace_routes(oxy_api_workspaces::WorkspacesState {
-        profile: ServeProfile::from_ref(state),
         authz: state.authz.clone(),
         platform: PlatformDatabase::from_ref(state),
         opener: crate::workspace_ports::workspace_opener(),

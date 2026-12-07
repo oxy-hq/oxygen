@@ -13,16 +13,13 @@
 //!
 //! Resolution order on every call:
 //!
-//! 1. If the workspace is the nil-UUID local/single-instance workspace →
-//!    `Ok(None)`. Local mode has the live working copy on disk and no
-//!    compile-on-save, so it always reads FS.
-//! 2. **IDE / single-process only:** if `branch_hint` is `Some(name)` and that
+//! 1. **IDE / single-process only:** if `branch_hint` is `Some(name)` and that
 //!    name is not the workspace's default branch → `Ok(None)`. Non-default
 //!    branches are drafts; the FS working copy (with uncommitted edits) is
 //!    freshest. A stateless `serve` replica SKIPS this gate — it has no working
 //!    copy, so it serves the latest promoted revision regardless of branch.
-//! 3. Read `workspaces.current_revision_id`. If null → `Ok(None)`.
-//! 4. Query the per-entity table keyed by that revision_id.
+//! 2. Read `workspaces.current_revision_id`. If null → `Ok(None)`.
+//! 3. Query the per-entity table keyed by that revision_id.
 //!
 //! A workspace **preview** never enters this resolution. The workspace
 //! middleware pins a preview's revision for a request that asked for one (see
@@ -40,10 +37,10 @@ use uuid::Uuid;
 // crate below this one can scope a request without naming it.
 
 /// Resolve the one revision this request should read, applying the full
-/// branch / promotion / local-mode / DB-health logic exactly once. The caller
+/// branch / promotion / DB-health logic exactly once. The caller
 /// (`workspace_middleware`) stashes the result via [`with_pinned_revision`] so
 /// every downstream reader is consistent. `None` → the request reads the
-/// filesystem everywhere (non-default branch, unpromoted, local mode, or a DB
+/// filesystem everywhere (non-default branch, unpromoted, or a DB
 /// hiccup), matching the per-call fallback contract.
 pub async fn resolve_request_revision(
     workspace_id: Uuid,
@@ -58,7 +55,7 @@ pub async fn resolve_request_revision(
 ///
 /// The row must have been read for this request, not remembered from an earlier
 /// one — it stands in for the lookup, so a stale row would pin a stale revision.
-/// Every other step (pin, local mode, branch gate, last-known-good walk) is the
+/// Every other step (pin, branch gate, last-known-good walk) is the
 /// same as [`resolve_request_revision`].
 pub async fn resolve_request_revision_for_workspace(
     workspace: &entity::workspaces::Model,
@@ -416,16 +413,8 @@ async fn open_compiled_revision(
     branch_hint: Option<&str>,
     workspace_row: Option<&entity::workspaces::Model>,
 ) -> Result<Option<(DatabaseConnection, Uuid)>, sea_orm::DbErr> {
-    // Local / single-instance mode (the nil-UUID workspace) always has the live
-    // working copy on disk and there's no compile-on-save, so serve from the
-    // filesystem — otherwise an on-disk edit to a promoted workspace wouldn't
-    // show until the next manual compile. The compile boundary exists for the
-    // stateless cloud fleet, which has no working copy.
-    if workspace_id == oxy_shared::serve_mode::LOCAL_WORKSPACE_ID {
-        return Ok(None);
-    }
     // Request-scoped pin: `workspace_middleware` already ran the branch /
-    // promotion / local checks once and stashed the result, so trust it and
+    // promotion checks once and stashed the result, so trust it and
     // skip the re-resolve. Every reader in the request thus shares one revision
     // (no torn reads). `Some(None)` means "this request reads FS everywhere".
     if let Some(pinned) = oxy_shared::pin_scope::pinned_revision() {
