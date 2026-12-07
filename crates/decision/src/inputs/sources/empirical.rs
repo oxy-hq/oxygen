@@ -69,10 +69,16 @@ impl InputSource for EmpiricalSource {
         steps: usize,
     ) -> Result<Vec<f64>, InputError> {
         let key = self.pool.get(entity).map_or(entity, String::as_str);
-        let history = self
-            .values
-            .get(key)
-            .ok_or_else(|| refuse(input, entity, format!("no history for `{key}`")))?;
+        let history = self.values.get(key).ok_or_else(|| {
+            // Not the key: it is the entity or its pool, and the reason is stored for every
+            // caller who may see the run (DE-25). The refusal carries the entity, which the
+            // run logs.
+            refuse(
+                input,
+                entity,
+                "no history for this entity or its pool".into(),
+            )
+        })?;
         let idx = (self.draws).get(
             (self.seed, &self.group),
             scenario,
@@ -150,6 +156,26 @@ mod tests {
         // an entity outside the pool map reads its own history
         let c = s.path("d", "lone", 2, &mut rng(), 8).unwrap();
         assert_eq!(c, vec![-1.0; 8]);
+    }
+
+    /// DE-25: the reason is stored for every caller who may see the run, so it names
+    /// neither the entity nor the `group_by` pool it reads (a value of another entity's).
+    #[test]
+    fn a_missing_pool_is_refused_without_naming_it() {
+        let s = EmpiricalSource::new(
+            "g".into(),
+            BTreeMap::new(),
+            BTreeMap::from([("STORE-42".to_string(), "region-north".to_string())]),
+            Dates {
+                observable: vec![true; 20],
+                block: 3,
+                seed: 11,
+            },
+        );
+        let e = s.path("d", "STORE-42", 0, &mut rng(), 8).unwrap_err();
+        assert!(e.why.contains("no history"), "{}", e.why);
+        assert!(!e.why.contains("region-north"), "{}", e.why);
+        assert!(!e.why.contains("STORE-42"), "{}", e.why);
     }
 
     #[test]

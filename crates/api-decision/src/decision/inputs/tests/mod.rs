@@ -30,6 +30,8 @@ struct Fake {
     attrs: BTreeMap<String, String>,
     slopes: BTreeMap<(String, String), DriverSlope>,
     reads: Mutex<Vec<(String, String, (NaiveDateTime, NaiveDateTime))>>,
+    /// Every series read fails with this, as a warehouse does.
+    fail: Option<String>,
 }
 
 impl Fake {
@@ -64,6 +66,9 @@ impl SeriesReader for Fake {
             .lock()
             .unwrap()
             .push((measure.into(), time_dimension.into(), period));
+        if let Some(why) = &self.fail {
+            return Err(why.clone());
+        }
         let all = self
             .series
             .get(&(measure.into(), filter.map(str::to_string)));
@@ -419,5 +424,24 @@ async fn entities_in_a_group_share_dates_and_an_added_entity_keeps_paths() {
         let old: Vec<_> = p2[input].chunks(2).map(|c| c.to_vec()).collect();
         let new: Vec<_> = p3[input].chunks(3).map(|c| c[..2].to_vec()).collect();
         assert_eq!(old, new, "{input}: adding C moved A or B");
+    }
+}
+
+/// DE-25: a warehouse's error text (its host, its SQL, its relation names) is logged, not
+/// stored: the refusal names the input and the measure it read.
+#[tokio::test]
+async fn a_failed_series_read_stores_no_warehouse_text() {
+    let s = spec(&[("demand", PROJ)]);
+    let fake = Fake {
+        fail: Some(
+            "Code: 60. DB::Exception: Table secret_db.orders doesn't exist (10.0.0.7)".into(),
+        ),
+        ..Fake::default()
+    };
+    let e = input_err(built(&s, &["A"], &fake).await);
+    assert_eq!(e.input, "demand");
+    assert!(e.why.contains("sales.units"), "{}", e.why);
+    for raw in ["secret_db", "10.0.0.7", "DB::Exception"] {
+        assert!(!e.why.contains(raw), "{}", e.why);
     }
 }

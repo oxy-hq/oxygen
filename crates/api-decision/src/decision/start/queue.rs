@@ -17,30 +17,35 @@ use super::super::reconcile;
 use super::super::store::{self, NewRun};
 use super::{IN_FLIGHT_MAX_AGE_HOURS, StartError, internal};
 
-/// The run row, its `agentic_runs` twin and its task, atomically, after the cap is checked
-/// under the workspace's lock. A refusal rolls back (the transaction is dropped).
+/// Each run's row, its `agentic_runs` twin and its task, atomically, after the cap is checked
+/// under the workspace's lock: one request's runs (a comparison's sides, a series' windows)
+/// all queue or none do, and they share one slot of the cap (DE-13). A refusal rolls back
+/// (the transaction is dropped).
 pub(super) async fn queue(
     db: &DatabaseConnection,
-    payload: &DecisionRunPayload,
-    run: NewRun,
+    runs: Vec<(&DecisionRunPayload, NewRun)>,
     max_in_flight: u32,
 ) -> Result<(), StartError> {
+    let Some(&(first, _)) = runs.first() else {
+        return Ok(());
+    };
+    let workspace_id = first.workspace_id;
     let txn = db.begin().await.map_err(internal("begin queue"))?;
     txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         "SELECT pg_advisory_xact_lock($1)",
-        [advisory_lock_key(payload.workspace_id).into()],
+        [advisory_lock_key(workspace_id).into()],
     ))
     .await
     .map_err(internal("lock the workspace's decision runs"))?;
-    reconcile::close_lost(&txn, payload.workspace_id, None)
+    reconcile::close_lost(&txn, workspace_id, None)
         .await
         .map_err(internal("close lost decision runs"))?;
-    let holds_slot = match &payload.series {
-        Some(tag) => series_in_flight(&txn, payload.workspace_id, tag.id).await?,
+    let holds_slot = match group_of(first) {
+        Some((key, id)) => group_in_flight(&txn, workspace_id, key, id).await?,
         None => false,
     };
-    let in_flight = count_in_flight(&txn, payload.workspace_id).await?;
+    let in_flight = count_in_flight(&txn, workspace_id).await?;
     if !holds_slot && in_flight >= u64::from(max_in_flight) {
         return Err(StartError::TooMany(format!(
             "{in_flight} decision runs are already queued or running in this workspace, the \
@@ -48,11 +53,23 @@ pub(super) async fn queue(
              finishes stops counting {IN_FLIGHT_MAX_AGE_HOURS}h after it was queued."
         )));
     }
-    store::queue_run(&txn, run)
-        .await
-        .map_err(internal("queue decision run"))?;
-    enqueue(&txn, payload).await?;
+    for (payload, run) in runs {
+        store::queue_run(&txn, run)
+            .await
+            .map_err(internal("queue decision run"))?;
+        enqueue(&txn, payload).await?;
+    }
     txn.commit().await.map_err(internal("commit queue"))
+}
+
+/// The request a run is one of, by its `request` key and id: a series' window or a
+/// comparison's side. `None` for a run started on its own.
+fn group_of(payload: &DecisionRunPayload) -> Option<(&'static str, Uuid)> {
+    match (&payload.series, &payload.comparison) {
+        (Some(s), _) => Some(("series", s.id)),
+        (None, Some(c)) => Some(("comparison", c.id)),
+        (None, None) => None,
+    }
 }
 
 async fn enqueue(
@@ -119,7 +136,8 @@ pub fn retry_policy() -> TaskPolicy {
 
 /// Requests of `workspace_id` that count against the in-flight cap: runs queued or running,
 /// and queued within [`IN_FLIGHT_MAX_AGE_HOURS`]; a backtest series' windows count once
-/// ([`super::super::backtest_series`]). The start route refuses past the cap; the runs list
+/// ([`super::super::backtest_series`]), and so do a comparison's sides
+/// ([`super::super::comparison`]). The start route refuses past the cap; the runs list
 /// reports the same count.
 pub(crate) async fn count_in_flight<C: ConnectionTrait>(
     db: &C,
@@ -129,9 +147,12 @@ pub(crate) async fn count_in_flight<C: ConnectionTrait>(
     let row = db
         .query_one_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
-            "SELECT (COUNT(*) FILTER (WHERE request -> 'series' IS NULL \
-                     OR jsonb_typeof(request -> 'series') = 'null') \
-                   + COUNT(DISTINCT request -> 'series' ->> 'id'))::bigint AS n \
+            "SELECT (COUNT(*) FILTER (WHERE (request -> 'series' IS NULL \
+                       OR jsonb_typeof(request -> 'series') = 'null') \
+                     AND (request -> 'comparison' IS NULL \
+                       OR jsonb_typeof(request -> 'comparison') = 'null')) \
+                   + COUNT(DISTINCT request -> 'series' ->> 'id') \
+                   + COUNT(DISTINCT request -> 'comparison' ->> 'id'))::bigint AS n \
              FROM decision_runs \
              WHERE workspace_id = $1 AND status IN ('queued', 'running') AND queued_at >= $2",
             [workspace_id.into(), cutoff.fixed_offset().into()],
@@ -145,12 +166,13 @@ pub(crate) async fn count_in_flight<C: ConnectionTrait>(
     Ok(n.max(0) as u64)
 }
 
-/// Is a window of `series` already in flight? Its series holds a slot then, so another of
-/// its windows needs none.
-async fn series_in_flight<C: ConnectionTrait>(
+/// Is a run of the request `id` (under `request -> key`) already in flight? The request
+/// holds a slot then, so another of its runs needs none.
+async fn group_in_flight<C: ConnectionTrait>(
     db: &C,
     workspace_id: Uuid,
-    series: Uuid,
+    key: &'static str,
+    id: Uuid,
 ) -> Result<bool, StartError> {
     let cutoff = Utc::now() - Duration::hours(IN_FLIGHT_MAX_AGE_HOURS);
     let found = decision_runs::Entity::find()
@@ -158,12 +180,12 @@ async fn series_in_flight<C: ConnectionTrait>(
         .filter(decision_runs::Column::Status.is_in(["queued", "running"]))
         .filter(decision_runs::Column::QueuedAt.gte(cutoff.fixed_offset()))
         .filter(sea_orm::sea_query::Expr::cust_with_values(
-            "(request -> 'series' ->> 'id') = $1",
-            [series.to_string()],
+            format!("(request -> '{key}' ->> 'id') = $1"),
+            [id.to_string()],
         ))
         .count(db)
         .await
-        .map_err(internal("count the series' runs in flight"))?;
+        .map_err(internal("count the request's runs in flight"))?;
     Ok(found > 0)
 }
 

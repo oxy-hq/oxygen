@@ -196,12 +196,25 @@ fn payload_of(req: &StartRequest, revision_id: Uuid, listing: Vec<Listing>) -> D
 
 /// Queue a run [`prepare_run`] checked, under the workspace's in-flight cap.
 pub async fn queue_prepared(db: &DatabaseConnection, run: PreparedRun) -> Result<Uuid, StartError> {
-    let PreparedRun { payload, app_slug } = run;
+    let ids = queue_all(db, vec![run]).await?;
+    Ok(ids[0])
+}
+
+/// Queue the runs of one request ([`prepare_run`] checked each), in one transaction: all of
+/// them or, refused, none. Their ids, in order.
+pub async fn queue_all(
+    db: &DatabaseConnection,
+    runs: Vec<PreparedRun>,
+) -> Result<Vec<Uuid>, StartError> {
     let max = ServerCaps::from_env().max_in_flight_per_workspace;
-    queue(db, &payload, new_run(&payload, app_slug), max).await?;
-    let run_id = payload.run_id;
-    tracing::info!(%run_id, workspace_id = %payload.workspace_id, decision = %payload.decision_name, "decision run queued");
-    Ok(run_id)
+    let rows = (runs.iter())
+        .map(|r| (&r.payload, new_run(&r.payload, r.app_slug.clone())))
+        .collect();
+    queue(db, rows, max).await?;
+    for PreparedRun { payload: p, .. } in &runs {
+        tracing::info!(run_id = %p.run_id, workspace_id = %p.workspace_id, decision = %p.decision_name, "decision run queued");
+    }
+    Ok(runs.iter().map(|r| r.payload.run_id).collect())
 }
 
 /// `hold` names parameters of the decision, each once, and only on `optimize`: the other

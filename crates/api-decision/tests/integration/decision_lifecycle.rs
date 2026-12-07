@@ -12,6 +12,7 @@ pub(crate) mod fake;
 pub(crate) mod harness;
 mod inputs;
 mod isolation;
+mod lost_claim;
 mod resume;
 pub(crate) mod seed;
 
@@ -27,7 +28,7 @@ use serde_json::{Map, json};
 use self::fake::Script;
 use self::harness::{
     CALLS_PER_BATCH, NoEntities, candidates, executor, executor_listing, payload, row, run,
-    saved_totals, setup, start,
+    saved_totals, setup, start, stop,
 };
 
 #[tokio::test(flavor = "multi_thread")]
@@ -139,6 +140,9 @@ async fn decision_lifecycle_cancel_between_steps_ends_cancelled_keeping_batches(
         .await
         .unwrap()
         .expect("the run reaches its third batch");
+    // A person's Stop: the route closes the row and raises the cancel flag, then the task's
+    // token is cancelled.
+    stop(&db, run_id).await;
     task.cancel.cancel();
     go_tx.send(()).unwrap();
     let outcome = task.outcomes.recv().await.unwrap();

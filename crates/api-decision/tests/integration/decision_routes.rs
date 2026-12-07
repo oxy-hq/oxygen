@@ -10,6 +10,7 @@
 mod backtest;
 mod backtest_series;
 mod builds;
+mod comparison;
 mod function;
 mod harness;
 mod list;

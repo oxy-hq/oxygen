@@ -210,27 +210,33 @@ pub fn ending(result: &Result<EngineEnd, EngineError>, now: Circumstances) -> En
         return Ending::Crashed;
     }
     match result {
-        Ok(end) => match end.partial() {
-            None => Ending::Done,
-            Some(Partial {
-                reason: Stop::WallTime,
-                batches_done: 0,
-            }) => Ending::Partial(WALL_TIME_NOTHING.to_string()),
-            Some(Partial {
-                reason: Stop::WallTime,
-                ..
-            }) => Ending::Partial(WALL_TIME.to_string()),
-            Some(Partial {
-                reason: Stop::Cancelled,
-                ..
-            }) => Ending::Cancelled,
-        },
+        Ok(end) => finished(end),
         Err(EngineError::Engine(DecisionError::Cancelled { .. })) => Ending::Cancelled,
         Err(EngineError::Engine(e)) if stopped_by_us(e) && now.cancelled => Ending::Cancelled,
         Err(EngineError::Engine(e)) if stopped_by_us(e) && now.past_deadline => {
             Ending::Partial(WALL_TIME_STOPPED.to_string())
         }
+        Err(EngineError::Engine(e)) => Ending::Failed(super::run::errors::stored(e)),
         Err(e) => Ending::Failed(e.to_string()),
+    }
+}
+
+/// The ending of an engine that returned: done, or partial at the stop it read.
+fn finished(end: &EngineEnd) -> Ending {
+    match end.partial() {
+        None => Ending::Done,
+        Some(Partial {
+            reason: Stop::WallTime,
+            batches_done: 0,
+        }) => Ending::Partial(WALL_TIME_NOTHING.to_string()),
+        Some(Partial {
+            reason: Stop::WallTime,
+            ..
+        }) => Ending::Partial(WALL_TIME.to_string()),
+        Some(Partial {
+            reason: Stop::Cancelled,
+            ..
+        }) => Ending::Cancelled,
     }
 }
 

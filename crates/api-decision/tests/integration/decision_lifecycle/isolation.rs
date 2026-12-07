@@ -10,14 +10,14 @@ use oxy_api_decision::decision::isolation::{self, Isolation};
 use oxy_api_decision::decision::{DecisionRunExecutor, Mode};
 
 use super::fake::Script;
-use super::harness::{executor, payload, row, run, setup, start};
+use super::harness::{executor, payload, row, run, setup, start, stop};
 use super::seed;
 
 /// Set only on a child this binary spawned of itself; names what it does.
 const MODE: &str = "OXY_TEST_DECISION_RUN_CHILD";
 
 /// This binary as the child, running [`child_entry`] in `mode`, limited to `limit_mb`.
-fn isolation(mode: &str, limit_mb: u64) -> Isolation {
+pub(super) fn isolation(mode: &str, limit_mb: u64) -> Isolation {
     Isolation {
         exe: std::env::current_exe().expect("the test binary's path"),
         args: [
@@ -70,7 +70,11 @@ async fn child_entry() {
     std::process::exit(0);
 }
 
-fn isolated(db: &sea_orm::DatabaseConnection, mode: &str, limit_mb: u64) -> DecisionRunExecutor {
+pub(super) fn isolated(
+    db: &sea_orm::DatabaseConnection,
+    mode: &str,
+    limit_mb: u64,
+) -> DecisionRunExecutor {
     executor(db, &Arc::new(Script::default())).isolated(Some(isolation(mode, limit_mb)))
 }
 
@@ -122,6 +126,7 @@ async fn decision_lifecycle_cancelled_isolated_run_ends_cancelled() {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    stop(&db, run_id).await;
     task.cancel.cancel();
     let outcome = task.outcomes.recv().await.expect("an outcome");
     assert!(matches!(outcome, TaskOutcome::Cancelled), "{outcome:?}");

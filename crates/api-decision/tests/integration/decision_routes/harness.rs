@@ -15,6 +15,7 @@ use migration::MigratorTrait;
 use oxy_api_decision::api::decision_backtest_series::{
     read_decision_backtest_series, start_decision_backtest_series,
 };
+use oxy_api_decision::api::decision_comparison::start_decision_comparison;
 use oxy_api_decision::api::decision_run::{
     cancel_decision_run, list_decision_runs, poll_decision_run, read_decision_detail,
     start_decision_run, trace_decision_search,
@@ -178,6 +179,10 @@ fn router() -> Router {
         .route(
             "/projects/{project_id}/decisions/backtests/{series_id}",
             get(read_decision_backtest_series),
+        )
+        .route(
+            "/projects/{project_id}/decisions/{name}/comparisons",
+            post(start_decision_comparison),
         )
         .layer(axum::Extension(crate::no_runtime::ports()))
 }

@@ -24,7 +24,7 @@ use oxy_decision::{DecisionError, DecisionSpec};
 use super::super::entities::qualify;
 use super::super::inputs::SeriesReader;
 use super::super::inputs::grid::Grid;
-use super::super::inputs::params::refuse;
+use super::super::inputs::params::{read_failed, refuse};
 
 /// Per entity, one value per window bucket.
 pub type PerEntity = BTreeMap<String, Vec<f64>>;
@@ -220,11 +220,8 @@ async fn observable(
         })
         .await
         .map_err(|e| {
-            refuse(
-                &format!("backtest.observable.{output}"),
-                "",
-                format!("reading `{measure}`: {e}"),
-            )
+            let at = format!("backtest.observable.{output}");
+            read_failed(&at, &format!("`{measure}`"), e)
         })?;
     let aligned: BTreeMap<String, Vec<Option<f64>>> =
         rows.into_iter().map(|(k, r)| (k, grid.align(&r))).collect();
@@ -273,7 +270,7 @@ async fn observed(
                     filter: None,
                 })
                 .await
-                .map_err(|e| refuse(&at, "", format!("reading `{measure}`: {e}")))?;
+                .map_err(|e| read_failed(&at, &format!("`{measure}`"), e))?;
             Ok::<_, DecisionError>(
                 (rows.into_iter())
                     .map(|(k, r)| (k, grid.align(&r)))
@@ -330,7 +327,7 @@ async fn one(
             filter: None,
         })
         .await
-        .map_err(|e| refuse(&s.what, "", format!("reading `{}`: {e}", s.measure)))?;
+        .map_err(|e| read_failed(&s.what, &format!("`{}`", s.measure), e))?;
     covered(s, grid, &rows, entities)
 }
 

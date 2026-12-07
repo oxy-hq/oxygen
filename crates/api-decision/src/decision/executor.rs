@@ -29,6 +29,7 @@ use super::hooks::Fault;
 use super::inputs::{SeriesReaders, load};
 use super::isolation::{ChildEnd, Isolation};
 use super::payload::{DECISION_RUN_KIND, DecisionRunPayload};
+use super::run::errors::internal;
 use super::run::{Closing, run};
 use super::store;
 
@@ -178,12 +179,7 @@ async fn execute_in_child(
     let input = match serde_json::to_value(&payload) {
         Ok(input) => input,
         Err(e) => {
-            return close(
-                db,
-                run_id,
-                Closing::Failed(format!("encoding the run: {e}")),
-            )
-            .await;
+            return close(db, run_id, internal(run_id, "encoding the run", e)).await;
         }
     };
     let stop_asked = cancel.clone();
@@ -218,7 +214,7 @@ async fn execute_in_child(
                 _ => "no exit status".into(),
             }
         )),
-        Err(e) => Closing::Failed(format!("starting the run's process: {e}")),
+        Err(e) => internal(run_id, "starting the run's process", e),
     };
     close(db, run_id, closing).await
 }
@@ -241,12 +237,7 @@ pub(super) async fn execute_run(
             };
         }
         Err(e) => {
-            return close(
-                &deps.db,
-                run_id,
-                Closing::Failed(format!("mark run running: {e}")),
-            )
-            .await;
+            return close(&deps.db, run_id, internal(run_id, "claiming the run", e)).await;
         }
     }
     let span = tracing::info_span!(
@@ -264,6 +255,14 @@ pub(super) async fn execute_run(
 /// (not retried) and the row stays `running` until a read or the in-flight count finds its
 /// task ended and closes it `failed` (`reconcile`); nothing re-claims it.
 async fn close(db: &DatabaseConnection, run_id: uuid::Uuid, closing: Closing) -> TaskOutcome {
+    if matches!(closing, Closing::Cancelled) && !stop_was_asked(db, run_id).await {
+        tracing::warn!(
+            %run_id,
+            "decision run: its task was cancelled with no Stop asked (its queue claim was \
+             lost); no terminal write, the re-claim runs it on"
+        );
+        return TaskOutcome::Cancelled;
+    }
     let written = match closing {
         Closing::Done(outcome) => {
             let n = outcome.candidates.len();
@@ -296,6 +295,25 @@ async fn close(db: &DatabaseConnection, run_id: uuid::Uuid, closing: Closing) ->
         }
     };
     written.unwrap_or_else(|e| TaskOutcome::Failed(format!("closing decision run: {e}")))
+}
+
+/// Whether a person asked this run to stop. The cancel route closes the row `cancelled`,
+/// then raises its `agentic_runs` cancel flag ([`super::read::cancel`]). A task cancelled
+/// with neither was cancelled by its heartbeat on a lost queue claim (reaped, or taken by a
+/// re-claim): not a Stop, so the run gets no terminal write and is left to the re-claim, its
+/// batches kept (DE-01). A read that fails counts as not asked: a wrong `cancelled` ends a
+/// healthy run for good, while a missed Stop only lets the re-claim find the row closed.
+async fn stop_was_asked(db: &DatabaseConnection, run_id: uuid::Uuid) -> bool {
+    match store::get_run(db, run_id).await {
+        Ok(Some(row)) if row.status == "cancelled" => return true,
+        Ok(_) => {}
+        Err(e) => tracing::warn!(%run_id, error = %e, "decision run: reading its row failed"),
+    }
+    let flag = agentic_runtime::crud::is_cancel_requested(db, &run_id.to_string()).await;
+    flag.unwrap_or_else(|e| {
+        tracing::warn!(%run_id, error = %e, "decision run: reading its cancel flag failed");
+        false
+    })
 }
 
 /// Map an [`Ending`] to its terminal write. `outcome` is what the engine left, when it left

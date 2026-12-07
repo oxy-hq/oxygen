@@ -303,7 +303,31 @@ fn hide_span_count(view: &mut RunView) {
 /// Whether `view` carries any cross-entity aggregate. The span's entity count is scoped on
 /// its own, by the reach alone ([`scope_view`]).
 pub fn has_aggregates(view: &RunView) -> bool {
-    !view.candidates.is_empty() || view.sensitivity.is_some() || view.backtest.is_some()
+    !view.candidates.is_empty()
+        || view.sensitivity.is_some()
+        || view.backtest.is_some()
+        || has_note_aggregates(view)
+}
+
+/// Whether an input note carries a total over every entity ([`NOTE_AGGREGATES`]).
+fn has_note_aggregates(view: &RunView) -> bool {
+    let notes = view.run.input_notes.as_ref().and_then(Value::as_object);
+    (notes.into_iter().flat_map(|n| n.values()))
+        .filter_map(Value::as_object)
+        .any(|note| NOTE_AGGREGATES.iter().any(|k| note.contains_key(*k)))
+}
+
+/// Withhold each input note's [`NOTE_AGGREGATES`]; its grid (`history_steps`,
+/// `observable_steps`) and how its error was modelled stay.
+fn hide_note_aggregates(notes: &mut Option<Value>) {
+    let Some(notes) = notes.as_mut().and_then(Value::as_object_mut) else {
+        return;
+    };
+    for note in notes.values_mut().filter_map(Value::as_object_mut) {
+        for key in NOTE_AGGREGATES {
+            note.remove(key);
+        }
+    }
 }
 
 /// Withhold `view`'s cross-entity aggregates, with [`NOTE_AGGREGATES_HIDDEN`] in their place,
@@ -323,6 +347,7 @@ fn hide_aggregates(view: &mut RunView, note: &str) {
     }
     hide_ranking(&mut view.candidates);
     hide_span_count(view);
+    hide_note_aggregates(&mut view.run.input_notes);
     let status = view.run.detail_status.take();
     view.run.detail_status = DetailStatus::uncounted(status);
     if let Some(s) = view.sensitivity.as_mut().and_then(Value::as_object_mut) {
@@ -404,6 +429,11 @@ fn by_value(a: &Value, b: &Value) -> Ordering {
 /// where their coefficient came from) and the scoped `overridden` rows are not, though each
 /// edge's `fit` is ([`hide_fits`]).
 const SENSITIVITY_AGGREGATES: [&str; 3] = ["parameters", "edges", "causal_floor_hits"];
+
+/// An input note's totals over every entity (DE-09): a `projection`'s `regressors` effects
+/// are means over the entities, and `negative_draws` counts every entity's draws (its
+/// `negative_draws_partial` says only whether that count is known).
+const NOTE_AGGREGATES: [&str; 3] = ["regressors", "negative_draws", "negative_draws_partial"];
 
 /// The per-entity suggestion's totals over every entity; its `rows` are scoped
 /// ([`scope_sensitivity`]) and its `method`, `passes` and `converged` are not data.

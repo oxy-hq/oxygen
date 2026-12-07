@@ -107,6 +107,18 @@ fn regressors(
         .collect()
 }
 
+/// A warehouse read that failed. The refusal names what was read; the warehouse's own error
+/// (its host, its SQL, its relation names) is logged, never stored in the run's `error`
+/// (DE-25).
+pub fn read_failed(input: &str, what: &str, e: impl std::fmt::Display) -> DecisionError {
+    tracing::warn!(input, error = %e, "decision run: reading {what} failed");
+    refuse(
+        input,
+        "",
+        format!("reading {what} failed in the warehouse; the server log has its error"),
+    )
+}
+
 pub fn refuse(input: &str, entity: &str, why: impl Into<String>) -> DecisionError {
     DecisionError::Input(InputError {
         input: input.to_string(),

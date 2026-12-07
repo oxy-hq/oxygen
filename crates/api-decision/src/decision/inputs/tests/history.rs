@@ -13,6 +13,18 @@ async fn entity_with_no_rows_is_refused() {
     assert!(e.why.contains("no rows"), "{}", e.why);
 }
 
+/// DE-25 (review F1): the reason is stored for every caller who may see the run, so the
+/// refused key (an entity, or a pooled input's `group_by` value) goes to the log only.
+#[tokio::test]
+async fn a_no_rows_refusal_keeps_the_key_out_of_its_reason() {
+    let s = spec(&[("demand", PROJ)]);
+    let fake = Fake::default().with("sales.units", None, "A", daily(70, 0, demand));
+    let e = input_err(built(&s, &["A", "STORE-42"], &fake).await);
+    assert_eq!(e.entity, "STORE-42");
+    assert!(e.why.contains("no rows"), "{}", e.why);
+    assert!(!e.why.contains("STORE-42"), "{}", e.why);
+}
+
 #[tokio::test]
 async fn entity_under_the_fit_floor_is_refused() {
     // A missing bucket is a zero, so only `fit_only_when` can leave an entity short: B was

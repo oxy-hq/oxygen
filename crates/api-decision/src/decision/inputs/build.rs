@@ -183,11 +183,21 @@ fn rows(f: &Aligned, (input, entity): (&str, &str), key: &str) -> Result<Vec<f64
         Some(v) if v.iter().any(Option::is_some) => {
             Ok(v.iter().map(|x| x.unwrap_or(0.0)).collect())
         }
-        _ => Err(refuse(
-            input,
-            entity,
-            format!("the measure returned no rows for `{key}`"),
-        )),
+        _ => {
+            // The reason is stored for every caller who may see the run; the key (the
+            // entity, or its `group_by` pool) is logged only (DE-25).
+            tracing::warn!(
+                input,
+                entity,
+                key,
+                "decision input: the measure returned no rows"
+            );
+            Err(refuse(
+                input,
+                entity,
+                "the measure returned no rows for one of the run's entities",
+            ))
+        }
     }
 }
 

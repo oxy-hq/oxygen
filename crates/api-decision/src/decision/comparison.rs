@@ -23,7 +23,7 @@ use uuid::Uuid;
 
 use super::payload::{ComparisonTag, Mode};
 use super::read::RunView;
-use super::start::{StartError, StartRequest, start_run};
+use super::start::{StartError, StartRequest, prepare_run, queue_all};
 
 /// The most sides one comparison starts: joint and three single sides.
 pub const MAX_SIDES: usize = 4;
@@ -57,8 +57,9 @@ pub fn check_sides(sides: &[Side]) -> Result<(), String> {
 }
 
 /// Start every side as its own `optimize` run of `base`'s decision. A side refused (its
-/// hold names no parameter, the in-flight cap) refuses the comparison; sides already
-/// queued run to their end, unread.
+/// hold names no parameter) refuses the comparison with nothing queued: every side is
+/// checked first, then all are queued in one transaction holding one slot of the in-flight
+/// cap, as a backtest series' windows are (DE-13).
 pub async fn start(
     apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
@@ -67,7 +68,7 @@ pub async fn start(
 ) -> Result<(Uuid, Vec<(String, Uuid)>), StartError> {
     check_sides(sides).map_err(StartError::BadRequest)?;
     let id = Uuid::new_v4();
-    let mut runs = Vec::with_capacity(sides.len());
+    let mut prepared = Vec::with_capacity(sides.len());
     for s in sides {
         let req = StartRequest {
             mode: Mode::Optimize,
@@ -82,9 +83,11 @@ pub async fn start(
             series: None,
             ..base.clone()
         };
-        runs.push((s.name.clone(), start_run(apps, db, req).await?));
+        prepared.push(prepare_run(apps, db, req).await?);
     }
-    Ok((id, runs))
+    let ids = queue_all(db, prepared).await?;
+    let names = sides.iter().map(|s| s.name.clone());
+    Ok((id, names.zip(ids).collect()))
 }
 
 /// The comparison's runs in this workspace, in the order they were queued.

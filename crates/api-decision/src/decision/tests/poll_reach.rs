@@ -521,3 +521,40 @@ fn decision_poll_reach_per_entity_totals_are_withheld() {
         (json!(2), json!(true))
     );
 }
+
+/// DE-09: an input note's `regressors` (each effect a mean over every entity) and its
+/// `negative_draws` (a count over every entity's draws) are cross-entity aggregates, withheld
+/// as an edge's fit is; the note's own facts (its history grid) stay.
+fn noted() -> RunView {
+    let mut v = view();
+    v.run.input_notes = Some(json!({
+        "demand": {
+            "history_steps": 30,
+            "negative_draws": 12,
+            "negative_draws_partial": true,
+            "regressors": { "promo": 0.12 },
+        },
+        "price": { "history_steps": 30, "negative_draws": 0 },
+    }));
+    v
+}
+
+#[test]
+fn decision_poll_reach_input_note_aggregates_are_withheld() {
+    let mut v = noted();
+    scope_aggregates(&mut v, &within(&["A"]), &entities(&["A", "B"]));
+    assert_eq!(
+        json_of(&v)["run"]["input_notes"],
+        json!({
+            "demand": { "history_steps": 30 },
+            "price": { "history_steps": 30 },
+        })
+    );
+}
+
+#[test]
+fn decision_poll_reach_a_covering_caller_keeps_the_input_notes() {
+    let mut v = noted();
+    scope_aggregates(&mut v, &within(&["A", "B"]), &entities(&["A", "B"]));
+    assert_eq!(v.run.input_notes, noted().run.input_notes);
+}

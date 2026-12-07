@@ -22,9 +22,11 @@ use super::measures::MeasureRows;
 use super::payload::{DecisionRunPayload, Mode};
 use super::pin::{self, Loaded, PinStep};
 use super::store;
+use errors::internal;
 use oxy_decision::spec::MetricSpec;
 
 mod close;
+pub(crate) mod errors;
 
 /// The terminal write a run asks for.
 #[derive(Debug)]
@@ -59,7 +61,7 @@ async fn prepare(deps: &Deps, p: &DecisionRunPayload) -> Result<Prepared, Closin
     let failed = |e: String| Closing::Failed(e);
     let row = store::get_run(&deps.db, p.run_id)
         .await
-        .map_err(|e| failed(format!("reading the run: {e}")))?
+        .map_err(|e| internal(p.run_id, "reading the run", e))?
         .ok_or_else(|| failed("the run row is gone".into()))?;
     let started_at = row.started_at.map_or_else(chrono::Utc::now, |t| t.to_utc());
     let mut def = definition::load(p.revision_id, &p.decision_name)
@@ -113,7 +115,7 @@ async fn pin_once(
     }
     store::pin_entities(&deps.db, run_id, entities)
         .await
-        .map_err(|e| Closing::Failed(format!("pinning the run's entities: {e}")))
+        .map_err(|e| internal(run_id, "pinning the run's entities", e))
 }
 
 /// What a run reads before the engine runs: its inputs, a backtest's plan, the entities it
@@ -178,7 +180,11 @@ async fn entities_of(
         None => (deps.entities)
             .list(p.workspace_id, p.revision_id, &spec.entities)
             .await
-            .map_err(|e| format!("listing entities: {e}"))?,
+            .map_err(|e| {
+                tracing::warn!(run_id = %p.run_id, error = %e, "decision run: listing entities failed");
+                "listing the entities failed in the warehouse; the server log has its error"
+                    .to_string()
+            })?,
     };
     if entities.is_empty() {
         return Err(DecisionError::NoEntities.to_string());
@@ -219,7 +225,7 @@ async fn resolve_edges(
     let series = (deps.series)(p.workspace_id);
     let resolved = edges::resolve(&def.spec, entities, series.as_ref(), as_of)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| errors::stored(&e))?;
     for (edge, note) in &resolved.notes {
         tracing::info!(run_id = %p.run_id, edge, %note, "decision run: causal edge resolved");
     }
@@ -270,13 +276,13 @@ async fn read_inputs(
             backtest::prepare(reader, &mut def.spec, entities, window)
                 .await
                 .map(|(built, plan)| (built, Some(plan)))
-                .map_err(|e| e.to_string())
+                .map_err(|e| errors::stored(&e))
         }
         (Mode::Backtest, None) => Err("a backtest run carries no `window`".into()),
         _ => build::for_run(reader, &def.spec, entities, started_at)
             .await
             .map(|built| (built, None))
-            .map_err(|e| e.to_string()),
+            .map_err(|e| errors::stored(&e)),
     }
 }
 
@@ -346,7 +352,10 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
     let span = tracing::Span::current();
     tokio::task::spawn_blocking(move || span.in_scope(f))
         .await
-        .map_err(|e| Closing::Failed(format!("the decision run's thread panicked: {e}")))
+        .map_err(|e| {
+            tracing::error!(error = %e, "decision run: its thread panicked");
+            Closing::Failed("the decision run's thread panicked; the server log has why".into())
+        })
 }
 
 pub(super) async fn run(
@@ -441,7 +450,7 @@ async fn with_session(
     match pin::compare(&prep.row, &now) {
         PinStep::Store => store::pin_inputs(&deps.db, p.run_id, now)
             .await
-            .map_err(|e| Closing::Failed(format!("pinning the run's inputs: {e}")))?,
+            .map_err(|e| internal(p.run_id, "pinning the run's inputs", e))?,
         PinStep::Same => {}
         PinStep::Changed(why) => return Err(Closing::Failed(why.to_string())),
     }

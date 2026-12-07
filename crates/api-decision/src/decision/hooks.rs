@@ -117,7 +117,11 @@ impl RunHooks for DbHooks {
 
     fn save(&mut self, _key: &BatchKey, totals: &BatchTotals) -> Result<(), String> {
         let saved = store::save_batch(&self.db, self.run_id, totals);
-        self.handle.block_on(saved).map_err(|e| e.to_string())?;
+        if let Err(e) = self.handle.block_on(saved) {
+            // Logged here, under the run's id: the run stores only that the save failed.
+            tracing::error!(run_id = %self.run_id, error = %e, "decision run: saving a finished batch failed");
+            return Err(e.to_string());
+        }
         self.saves += 1;
         self.progress();
         if self.fault.crash_after_saves == Some(self.saves) {

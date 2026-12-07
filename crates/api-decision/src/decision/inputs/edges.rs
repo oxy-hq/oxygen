@@ -28,7 +28,7 @@ use serde_json::{Value, json};
 
 use super::SeriesReader;
 use super::grid::Grid;
-use super::params::refuse;
+use super::params::{read_failed, refuse};
 
 /// What the edges resolved to: the engine's `external_coefficients`, and per edge what the
 /// run reports about where its number came from.
@@ -126,7 +126,7 @@ async fn fitted(
                     .map(|(k, r)| (k.clone(), grid.align(r)))
                     .collect()
             })
-            .map_err(|why| edge_refusal(name, format!("reading `{measure}`: {why}")))
+            .map_err(|why| read_failed(&format!("causal.{name}"), &format!("`{measure}`"), why))
         }
     };
     let ys = read(target, None).await?;
@@ -200,7 +200,13 @@ async fn measured(
         ));
     };
     let slope = (reader.driver_slope(target, driver).await)
-        .map_err(|why| edge_refusal(name, format!("reading `{target}`'s drivers: {why}")))?
+        .map_err(|why| {
+            read_failed(
+                &format!("causal.{name}"),
+                &format!("`{target}`'s drivers"),
+                why,
+            )
+        })?
         .ok_or_else(|| {
             edge_refusal(
                 name,

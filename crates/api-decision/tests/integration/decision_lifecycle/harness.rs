@@ -121,6 +121,16 @@ pub(super) async fn row(db: &DatabaseConnection, run_id: Uuid) -> decision_runs:
         .expect("the run row")
 }
 
+/// A person's Stop, as the cancel route makes it: the row closed `cancelled` and the run's
+/// durable cancel flag raised. The task's token is the caller's to cancel.
+pub(super) async fn stop(db: &DatabaseConnection, run_id: Uuid) {
+    let run = row(db, run_id).await;
+    let done = oxy_api_decision::decision::read::cancel(db, &run)
+        .await
+        .unwrap();
+    assert_eq!(done, oxy_api_decision::decision::read::Cancel::Cancelled);
+}
+
 /// The stored candidates, without their run id.
 pub(super) async fn candidates(
     db: &DatabaseConnection,

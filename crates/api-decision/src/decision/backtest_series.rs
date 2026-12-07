@@ -23,7 +23,7 @@ use uuid::Uuid;
 use super::backtest::compare::error_pct;
 use super::payload::{Mode, SeriesTag};
 use super::read::RunView;
-use super::start::{StartError, StartRequest, prepare_run, queue_prepared};
+use super::start::{StartError, StartRequest, prepare_run, queue_all};
 
 /// The most windows one series replays: a year of weeks.
 pub const MAX_WINDOWS: usize = 52;
@@ -107,11 +107,9 @@ pub async fn start(
         })?;
         prepared.push((window, run));
     }
-    let mut runs = Vec::with_capacity(prepared.len());
-    for (window, run) in prepared {
-        runs.push((window, queue_prepared(db, run).await?));
-    }
-    Ok((id, runs))
+    let (windows, runs): (Vec<_>, Vec<_>) = prepared.into_iter().unzip();
+    let ids = queue_all(db, runs).await?;
+    Ok((id, windows.into_iter().zip(ids).collect()))
 }
 
 /// The series' runs in this workspace, window by window: by the indexed `series_id`, and

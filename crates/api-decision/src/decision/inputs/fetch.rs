@@ -8,7 +8,7 @@ use oxy_decision::spec::{InputSourceKind, StepUnit};
 use oxy_decision::{DecisionError, DecisionSpec};
 
 use super::grid::Grid;
-use super::params::{self, Params, refuse};
+use super::params::{self, Params, read_failed, refuse};
 use super::{InputAsOf, SeriesReader};
 
 /// Per series key, values on a grid (`None` where the bucket was not returned).
@@ -162,7 +162,7 @@ impl Reads<'_> {
                 filter: None,
             })
             .await
-            .map_err(|e| refuse(self.name, "", format!("reading regressor `{measure}`: {e}")))?;
+            .map_err(|e| read_failed(self.name, &format!("regressor `{measure}`"), e))?;
         Ok((rows.iter())
             .map(|(k, r)| (k.clone(), grid.align(r)))
             .collect())
@@ -185,7 +185,7 @@ impl Reads<'_> {
                 filter,
             })
             .await
-            .map_err(|e| refuse(self.name, "", format!("reading `{measure}`: {e}")))?;
+            .map_err(|e| read_failed(self.name, &format!("`{measure}`"), e))?;
         if filter.is_none() {
             let latest = rows.values().filter_map(|r| grid.latest(r)).max();
             self.latest = self.latest.max(latest);
@@ -231,7 +231,7 @@ pub async fn input(
     };
     let pool = match pooled {
         Some(g) => (reader.attribute(&p.measure, &spec.entities.key, g).await)
-            .map_err(|e| refuse(name, "", format!("reading `group_by` `{g}`: {e}")))?,
+            .map_err(|e| read_failed(name, &format!("`group_by` `{g}`"), e))?,
         None => BTreeMap::new(),
     };
     let latest_bucket = r.latest;

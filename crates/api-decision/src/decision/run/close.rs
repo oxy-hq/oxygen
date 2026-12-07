@@ -13,6 +13,7 @@ use super::super::executor::{Deps, closing};
 use super::super::inputs::InputNotes;
 use super::super::payload::DecisionRunPayload;
 use super::super::{results, store};
+use super::errors::internal;
 use super::{Attempt, Closing};
 
 /// How the engine ended, and what the run stores of it. A run that ends without results
@@ -66,7 +67,7 @@ async fn outcome(
             r.detail.as_ref(),
         ),
     };
-    let candidates = candidates.map_err(|e| Closing::Failed(format!("storing candidates: {e}")))?;
+    let candidates = candidates.map_err(|e| internal(p.run_id, "storing candidates", e))?;
     let backtest = match (&end, backtest) {
         (EngineEnd::Evaluated(r), Some(plan)) => backtest::compare::report(plan, spec, r),
         _ => None,
