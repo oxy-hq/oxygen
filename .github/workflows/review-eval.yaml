@@ -12,8 +12,10 @@ on:
       max_total_usd:
         description: "Hard cap for the whole run, in USD (each case reserves the per-review cap before it starts)"
         required: true
-        # Six cases, each reserving $6.25 before it starts; the golden file says 25.
-        default: "25"
+        # Six cases, each reserving $6.25 before it starts, so under $37.50 some are
+        # never run: the floor is `cases x (REVIEW_BUDGET_USD + 0.25)`, not the expected
+        # spend (internal-docs/code-review.md, "Running a provider trial").
+        default: "40"
       only:
         description: "Comma-separated case ids (empty: all)"
         required: false
