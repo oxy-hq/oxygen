@@ -360,3 +360,27 @@ async fn a_held_scoped_method_is_reported_as_its_verb() {
     let out: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(out["preview"]["method"], "DELETE");
 }
+
+/// A step whose body did not decode loads (as an `Unknown` step carrying the reason) so an
+/// automation that never reaches it still runs; reaching it fails with that reason, before
+/// anything is asked of the workspace.
+#[tokio::test]
+async fn an_undecodable_step_fails_with_its_reason() {
+    let e = events();
+    let host = PlainHost { events: e.clone() };
+    let config: oxy_config::model::Task = serde_json::from_value(
+        json!({ "name": "s", "type": "execute_sql", "database": "warehouse" }),
+    )
+    .expect("loads");
+    let err = run_automation_step(
+        &host,
+        unreachable_ports(),
+        serde_json::to_value(&config).expect("serializes"),
+        json!({}),
+        json!({}),
+    )
+    .await
+    .expect_err("fails");
+    assert!(err.starts_with("execute_sql: "), "{err}");
+    assert!(logged(&e).is_empty());
+}

@@ -26,7 +26,7 @@ call between domains is shaped, is stated once in
 | **Core** | `agentic-core` | External only (serde, tokio) | Any `agentic-*` crate |
 | **Runtime** | `agentic-runtime` | `core`, `oxy-airlayer-compat` (the semantic contract the platform handle names, domain R5) | analytics, workflow, connector, llm, pipeline, http |
 | **Infrastructure** | `agentic-connector`, `agentic-llm` | `core`, `oxy-shared` (the bottom platform crate), `oxy-http` (kernel: the one `reqwest` client) | analytics, workflow, runtime, pipeline, http |
-| **Domains** | `agentic-analytics`, `agentic-automation`, `agentic-airway` | `core` and the kernel (`oxy-airlayer-compat`, the semantic contract); `runtime`, `connector`, `llm` only as dev-dependencies (same tier, T1, so the tiers refuse a normal one) | Each other, runtime, connector, llm, ports, pipeline, http |
+| **Domains** | `agentic-analytics`, `agentic-automation`, `agentic-airway` | `core` and the kernel (`oxy-airlayer-compat`, the semantic contract; `oxy-config`, which `agentic-automation` reads its task definition from); `runtime`, `connector`, `llm` only as dev-dependencies (same tier, T1, so the tiers refuse a normal one) | Each other, runtime, connector, llm, ports, pipeline, http |
 | **Pipeline** (the composition, T2) | `agentic-pipeline` | All agentic crates but `http` | `http`; and no crate but `oxy-server` may depend on it (tests aside). Takes no `oxy` today |
 | **HTTP** | `agentic-http` | `runtime` (the driver ports and the platform handle, since domain R5), `oxy-authn` | pipeline, analytics, automation, airway, connector, llm, core, entity |
 

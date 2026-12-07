@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::airway_admission::AirwayAdmissionResolver;
-use crate::config::{AutomationConfig, TaskType};
+use crate::config::AutomationConfig;
 use crate::resolve::build_subrun_steps;
 use crate::step_decider::build_agent_extra;
 use agentic_core::delegation::{
@@ -26,6 +26,7 @@ use agentic_core::delegation::{
 };
 use agentic_core::evaluator::ConsistencyEvaluator;
 use agentic_core::human_input::SuspendedRunData;
+use oxy_config::model::{AgentOutputMode, ConditionalTask, TaskType};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -446,8 +447,8 @@ impl AutomationStepOrchestrator {
 
             TaskType::Agent(agent_task) => {
                 let output_mode = agent_task.output.as_ref().map(|o| match o.mode {
-                    crate::config::AgentOutputMode::Answer => "answer",
-                    crate::config::AgentOutputMode::Sql => "sql",
+                    AgentOutputMode::Answer => "answer",
+                    AgentOutputMode::Sql => "sql",
                 });
                 StepKind::Agent {
                     agent_ref: agent_task.agent_ref.clone(),
@@ -481,7 +482,7 @@ impl AutomationStepOrchestrator {
             },
 
             // All I/O task types: delegate to coordinator.
-            TaskType::ExecuteSql(_)
+            TaskType::ExecuteSQL(_)
             | TaskType::SemanticQuery(_)
             | TaskType::OmniQuery(_)
             | TaskType::LookerQuery(_)
@@ -530,21 +531,18 @@ impl AutomationStepOrchestrator {
 
     /// Evaluate conditional branches and return the first matching branch's
     /// placeholder result, or the else branch.
-    fn execute_conditional(
-        &self,
-        cond: &crate::config::ConditionalConfig,
-    ) -> Result<Value, String> {
+    fn execute_conditional(&self, cond: &ConditionalTask) -> Result<Value, String> {
         let env = crate::render::automation_env();
         let ctx = build_minijinja_context(&self.render_context);
 
         for branch in &cond.conditions {
-            if crate::render::condition_holds(&env, &branch.condition, &ctx)? {
+            if crate::render::condition_holds(&env, &branch.if_expr, &ctx)? {
                 // Return branch task names as the result — the actual
                 // execution of branch tasks would require delegation.
                 let task_names: Vec<String> = branch.tasks.iter().map(|t| t.name.clone()).collect();
                 return Ok(json!({
                     "branch": "matched",
-                    "condition": &branch.condition,
+                    "condition": &branch.if_expr,
                     "tasks": task_names,
                 }));
             }

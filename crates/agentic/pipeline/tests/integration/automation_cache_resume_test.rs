@@ -17,15 +17,14 @@
 use std::collections::HashMap;
 
 use agentic_automation::AutomationDecider;
-use agentic_automation::config::{
-    AutomationConfig as WfConfig, FormatterConfig, TaskConfig, TaskType,
-};
+use agentic_automation::config::AutomationConfig as WfConfig;
 use agentic_automation::extension::{
     AutomationMigrator, DecisionClaim, DecisionCommit, DecisionTerminal, commit_decision,
     insert_automation_state, load_automation_state,
 };
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
+use oxy_config::model::{FormatterTask, Task, TaskType};
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::{Value, json};
 
@@ -57,24 +56,17 @@ fn make_automation(step2_seed: &str) -> WfConfig {
         consistency_prompt: None,
         consistency_model: None,
         tasks: vec![
-            TaskConfig {
-                name: "step1".into(),
-                task_type: TaskType::Formatter(FormatterConfig {
-                    template: "a".into(),
-                }),
-            },
-            TaskConfig {
-                name: "step2".into(),
-                task_type: TaskType::Formatter(FormatterConfig {
-                    template: format!("{{{{ step1.text }}}}-{step2_seed}"),
-                }),
-            },
-            TaskConfig {
-                name: "step3".into(),
-                task_type: TaskType::Formatter(FormatterConfig {
-                    template: "final-{{ step2.text }}".into(),
-                }),
-            },
+            Task::new("step1", TaskType::Formatter(FormatterTask::new("a"))),
+            Task::new(
+                "step2",
+                TaskType::Formatter(FormatterTask::new(format!(
+                    "{{{{ step1.text }}}}-{step2_seed}"
+                ))),
+            ),
+            Task::new(
+                "step3",
+                TaskType::Formatter(FormatterTask::new("final-{{ step2.text }}")),
+            ),
         ],
     }
 }

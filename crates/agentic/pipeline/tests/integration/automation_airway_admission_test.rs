@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use agentic_airway::AirwayMigrator;
-use agentic_automation::config::{AirwayConfig, AutomationConfig, TaskConfig, TaskType};
+use agentic_automation::config::AutomationConfig;
 use agentic_automation::extension::AutomationRunState;
 use agentic_automation::{AutomationDecider, AutomationDecision};
 use agentic_core::delegation::TaskSpec;
@@ -29,6 +29,7 @@ use agentic_runtime::migration::RuntimeMigrator;
 use async_trait::async_trait;
 use entity::airway_source_config;
 use entity::workspaces::{self, WorkspaceStatus};
+use oxy_config::model::{AirwayTask, Task, TaskType};
 use sea_orm::{ActiveModelTrait, Database, DatabaseConnection, Set};
 use serde_json::json;
 use uuid::Uuid;
@@ -136,13 +137,13 @@ fn airway_automation_state() -> AutomationRunState {
         run_id: format!("automation-admission-{}", Uuid::new_v4()),
         workflow: AutomationConfig {
             name: "admission".into(),
-            tasks: vec![TaskConfig {
-                name: "load_sales".into(),
-                task_type: TaskType::Airway(AirwayConfig {
+            tasks: vec![Task::new(
+                "load_sales",
+                TaskType::Airway(AirwayTask {
                     pipeline: PIPELINE_REF.to_string(),
                     resources: None,
                 }),
-            }],
+            )],
             description: String::new(),
             variables: None,
             consistency_prompt: None,

@@ -1235,10 +1235,10 @@
             {
               "type": "object",
               "required": [
-                "sql_file"
+                "sql_query"
               ],
               "properties": {
-                "sql_file": {
+                "sql_query": {
                   "type": "string"
                 }
               }
@@ -1246,10 +1246,10 @@
             {
               "type": "object",
               "required": [
-                "sql_query"
+                "sql_file"
               ],
               "properties": {
-                "sql_query": {
+                "sql_file": {
                   "type": "string"
                 }
               }
@@ -1288,6 +1288,7 @@
               ]
             },
             "variables": {
+              "description": "Values are rendered when they are strings; any other JSON value passes through to the SQL context as it is, which the runner has always accepted.",
               "default": null,
               "type": [
                 "object",
@@ -1690,7 +1691,7 @@
               }
             },
             "form": {
-              "description": "Form fields serialized as `application/x-www-form-urlencoded` (values templated).",
+              "description": "Form fields serialized as `application/x-www-form-urlencoded` (values templated). A value that is not a string is skipped, as for `headers`.",
               "default": null,
               "type": [
                 "object",
@@ -1701,7 +1702,7 @@
               }
             },
             "headers": {
-              "description": "Request headers; values are Jinja-templated and may reference `{{ secrets.X }}`.",
+              "description": "Request headers; values are Jinja-templated and may reference `{{ secrets.X }}`. A value that is not a string is skipped when the request is built, as it always was.",
               "default": {},
               "type": "object",
               "additionalProperties": {

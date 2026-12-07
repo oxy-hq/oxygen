@@ -6,8 +6,9 @@
 
 use agentic_core::result::CellValue;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
-use crate::config::{SemanticQueryConfig, TaskType};
+use crate::config::SemanticQueryConfig;
 use crate::ports::{
     LookerConnection, LookerExploreQueries, LookerExploreQuery, OmniConnection, OmniTopicQueries,
     OmniTopicQuery, RollupReads, StepPorts,
@@ -18,6 +19,10 @@ use crate::render::{
 };
 use crate::workspace::WorkspaceContext;
 use agentic_core::step_review::{HttpReview, SqlReview};
+use oxy_config::model::{
+    ExecuteSQLTask, HttpRequestTask, LookerQueryTask, OmniQueryTask, SQL, SemanticQueryTask, Task,
+    TaskType,
+};
 
 /// Default row limit for step execution results.
 const DEFAULT_SAMPLE_LIMIT: u64 = 10_000;
@@ -33,11 +38,11 @@ pub async fn run_automation_step(
     render_context: Value,
     _automation_context: Value,
 ) -> Result<String, String> {
-    let task: crate::config::TaskConfig = serde_json::from_value(step_config)
+    let task: Task = serde_json::from_value(step_config)
         .map_err(|e| format!("failed to deserialize step config: {e}"))?;
 
     let result = match &task.task_type {
-        TaskType::ExecuteSql(cfg) => execute_sql(workspace, cfg, &render_context).await,
+        TaskType::ExecuteSQL(cfg) => execute_sql(workspace, cfg, &render_context).await,
         TaskType::SemanticQuery(cfg) => execute_semantic_query(workspace, ports.rollups, cfg).await,
 
         // These should never reach step_executor — handled by orchestrator.
@@ -54,9 +59,13 @@ pub async fn run_automation_step(
         TaskType::LookerQuery(cfg) => execute_looker_query(workspace, ports.looker, cfg).await,
         TaskType::HttpRequest(cfg) => execute_http_request(workspace, cfg, &render_context).await,
 
-        // Catches the retired `type: visualize` (now `#[serde(other)]`)
-        // and any unknown task type the schema doesn't recognise.
-        TaskType::Unknown => Err("unknown task type".into()),
+        // Catches the retired `type: visualize` (now `#[serde(other)]`), any unknown
+        // task type the schema doesn't recognise, and an I/O step whose body did not
+        // decode (`Task::invalid` says why).
+        TaskType::Unknown => Err(task
+            .invalid
+            .clone()
+            .unwrap_or_else(|| "unknown task type".into())),
     }?;
 
     serde_json::to_string(&result).map_err(|e| format!("failed to serialize result: {e}"))
@@ -79,13 +88,10 @@ pub async fn run_automation_step(
 /// `Renderer::eval_expression` / `render` behavior.
 async fn execute_sql(
     workspace: &dyn WorkspaceContext,
-    cfg: &Value,
+    cfg: &ExecuteSQLTask,
     render_context: &Value,
 ) -> Result<Value, String> {
-    let database = cfg
-        .get("database")
-        .and_then(|v| v.as_str())
-        .ok_or("execute_sql: missing 'database' field")?;
+    let database = cfg.database.as_str();
 
     // `sqlquote` escapes by the rule of the engine this task's SQL is sent
     // to. Asked of the host by name rather than of the connector: the SQL is
@@ -95,16 +101,16 @@ async fn execute_sql(
     // Render the per-task `variables` map (its own values may reference
     // `render_context`) and merge into the SQL render env. They feed this
     // task's SQL, so they are quoted by the same rule.
-    let sql_context = merge_sql_variables(render_context, cfg.get("variables"), literal, database)?;
+    let sql_context =
+        merge_sql_variables(render_context, cfg.variables.as_ref(), literal, database)?;
 
-    let raw_sql = if let Some(q) = cfg.get("sql_query").and_then(|v| v.as_str()) {
-        q.to_string()
-    } else if let Some(path) = cfg.get("sql_file").and_then(|v| v.as_str()) {
-        let rendered = render_jinja_string(path, render_context)
-            .map_err(|e| format!("render sql_file path {path:?}: {e}"))?;
-        load_sql_body(workspace, &rendered).await?
-    } else {
-        return Err("execute_sql: need 'sql_query' or 'sql_file'".into());
+    let raw_sql = match &cfg.sql {
+        SQL::Query { sql_query } => sql_query.clone(),
+        SQL::File { sql_file } => {
+            let rendered = render_jinja_string(sql_file, render_context)
+                .map_err(|e| format!("render sql_file path {sql_file:?}: {e}"))?;
+            load_sql_body(workspace, &rendered).await?
+        }
     };
 
     let sql = render_sql_checked(&raw_sql, &sql_context, literal)
@@ -233,18 +239,21 @@ async fn load_sql_body(workspace: &dyn WorkspaceContext, sql_ref: &str) -> Resul
 /// existing keys (matching the legacy precedence).
 fn merge_sql_variables(
     render_context: &Value,
-    variables: Option<&Value>,
+    variables: Option<&HashMap<String, Value>>,
     literal: Option<agentic_core::connector::StringLiteral>,
     database: &str,
 ) -> Result<Value, String> {
     let mut merged = render_context.clone();
-    let Some(map) = variables.and_then(|v| v.as_object()) else {
+    let Some(map) = variables else {
         return Ok(merged);
     };
     let merged_map = merged
         .as_object_mut()
         .ok_or("execute_sql: render_context must be a JSON object")?;
-    for (k, v) in map {
+    // In key order, so the first failing variable is the same on every run.
+    let mut entries: Vec<_> = map.iter().collect();
+    entries.sort_by_key(|(k, _)| *k);
+    for (k, v) in entries {
         let resolved = match v.as_str() {
             Some(s) => {
                 Value::String(render_sql_checked(s, render_context, literal).map_err(|e| {
@@ -274,9 +283,13 @@ fn describe_render_failure(context: &str, error: SqlRenderError, database: &str)
 async fn execute_semantic_query(
     workspace: &dyn WorkspaceContext,
     rollups: &dyn RollupReads,
-    cfg: &Value,
+    cfg: &SemanticQueryTask,
 ) -> Result<Value, String> {
-    let query_config: SemanticQueryConfig = serde_json::from_value(cfg.clone())
+    // The compile reads airlayer's own copy of the query shape
+    // (`oxy_airlayer_compat::query::config`, a kernel crate that cannot name this
+    // schema); the two agree on every key the task can carry.
+    let query_config: SemanticQueryConfig = serde_json::to_value(&cfg.query)
+        .and_then(serde_json::from_value)
         .map_err(|e| format!("failed to parse semantic query config: {e}"))?;
 
     // `context_root()`, not `workspace_path()` — the BACKLOG this replaces, and
@@ -419,32 +432,17 @@ fn query_result_to_json(result: &agentic_core::result::QueryResult) -> Value {
 async fn execute_omni_query(
     workspace: &dyn WorkspaceContext,
     omni: &dyn OmniTopicQueries,
-    cfg: &Value,
+    cfg: &OmniQueryTask,
 ) -> Result<Value, String> {
-    let integration = cfg
-        .get("integration")
-        .and_then(|v| v.as_str())
-        .ok_or("omni_query: missing 'integration' field")?;
-    let topic = cfg
-        .get("topic")
-        .and_then(|v| v.as_str())
-        .ok_or("omni_query: missing 'topic' field")?;
-
-    let fields: Vec<String> = cfg
-        .get("fields")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
+    let integration = cfg.integration.as_str();
+    let topic = cfg.topic.as_str();
+    let fields: Vec<String> = cfg.query.fields.clone();
 
     if fields.is_empty() {
         return Err("omni_query: at least one field is required".into());
     }
 
-    let limit = cfg.get("limit").and_then(|v| v.as_u64()).map(|l| l as u32);
+    let limit = cfg.query.limit.map(|l| l as u32);
 
     // Get integration credentials.
     let config = workspace.get_integration(integration).await?;
@@ -487,36 +485,18 @@ async fn execute_omni_query(
 async fn execute_looker_query(
     workspace: &dyn WorkspaceContext,
     looker: &dyn LookerExploreQueries,
-    cfg: &Value,
+    cfg: &LookerQueryTask,
 ) -> Result<Value, String> {
-    let integration = cfg
-        .get("integration")
-        .and_then(|v| v.as_str())
-        .ok_or("looker_query: missing 'integration' field")?;
-    let model = cfg
-        .get("model")
-        .and_then(|v| v.as_str())
-        .ok_or("looker_query: missing 'model' field")?;
-    let explore = cfg
-        .get("explore")
-        .and_then(|v| v.as_str())
-        .ok_or("looker_query: missing 'explore' field")?;
-
-    let fields: Vec<String> = cfg
-        .get("fields")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
+    let integration = cfg.integration.as_str();
+    let model = cfg.model.as_str();
+    let explore = cfg.explore.as_str();
+    let fields: Vec<String> = cfg.query.fields.clone();
 
     if fields.is_empty() {
         return Err("looker_query: at least one field is required".into());
     }
 
-    let limit = cfg.get("limit").and_then(|v| v.as_i64());
+    let limit = cfg.query.limit;
 
     // Get integration credentials.
     let config = workspace.get_integration(integration).await?;
@@ -594,7 +574,7 @@ pub fn extract_automation_steps(output: &Value) -> Vec<Value> {
 
 /// Execute an `http_request` task: make an outbound HTTP call from a workflow.
 ///
-/// Fields (read from the opaque task `cfg`):
+/// Fields (see [`HttpRequestTask`]):
 /// - `url` (templated), `method` (default POST), `headers` (templated values),
 /// - `body` (templated raw) OR `form` (templated map → urlencoded),
 /// - `secrets: [NAME]` resolved into the `{{ secrets.NAME }}` template scope,
@@ -606,35 +586,22 @@ pub fn extract_automation_steps(output: &Value) -> Vec<Value> {
 /// which writes a JSON-pointer field of the response back to a project secret.
 async fn execute_http_request(
     workspace: &dyn WorkspaceContext,
-    cfg: &Value,
+    cfg: &HttpRequestTask,
     render_context: &Value,
 ) -> Result<Value, String> {
-    let url_tmpl = cfg
-        .get("url")
-        .and_then(|v| v.as_str())
-        .ok_or("http_request: missing 'url'")?;
-    let method = cfg
-        .get("method")
-        .and_then(|v| v.as_str())
-        .unwrap_or("POST")
-        .to_ascii_uppercase();
-    let timeout_secs = cfg
-        .get("timeout_secs")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(30)
-        .clamp(1, 120);
+    let url_tmpl = cfg.url.as_str();
+    let method = cfg.method.to_ascii_uppercase();
+    let timeout_secs = cfg.timeout_secs.clamp(1, 120);
 
     // Resolve declared secrets into a `{{ secrets.NAME }}` scope layered onto the
     // render context. Missing secrets fail loudly rather than rendering empty.
     let mut secrets_map = serde_json::Map::new();
-    if let Some(names) = cfg.get("secrets").and_then(|v| v.as_array()) {
-        for name in names.iter().filter_map(|v| v.as_str()) {
-            match workspace.fetch_secret(name).await {
-                Some(val) => {
-                    secrets_map.insert(name.to_string(), Value::String(val));
-                }
-                None => return Err(format!("http_request: secret {name:?} not found")),
+    for name in &cfg.secrets {
+        match workspace.fetch_secret(name).await {
+            Some(val) => {
+                secrets_map.insert(name.clone(), Value::String(val));
             }
+            None => return Err(format!("http_request: secret {name:?} not found")),
         }
     }
     let mut ctx = render_context.clone();
@@ -646,16 +613,7 @@ async fn execute_http_request(
 
     let url = render_jinja_string(url_tmpl, &ctx).map_err(|e| format!("render url: {e}"))?;
 
-    let allow_hosts: Vec<String> = cfg
-        .get("allow_hosts")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
-    validate_egress(&url, &allow_hosts)?;
+    validate_egress(&url, &cfg.allow_hosts)?;
 
     // After the egress check, so a preview fails where production would; before
     // the request exists.
@@ -679,20 +637,23 @@ async fn execute_http_request(
         .map_err(|_| format!("http_request: invalid method {method:?}"))?;
     let mut req = client.request(method_parsed, &url);
 
-    if let Some(headers) = cfg.get("headers").and_then(|v| v.as_object()) {
-        for (k, v) in headers {
-            if let Some(val_tmpl) = v.as_str() {
-                let val = render_jinja_string(val_tmpl, &ctx)
-                    .map_err(|e| format!("render header {k}: {e}"))?;
-                req = req.header(k, val);
-            }
+    // A header whose value is not a string is skipped.
+    let mut headers: Vec<_> = cfg.headers.iter().collect();
+    headers.sort_by_key(|(k, _)| *k);
+    for (k, v) in headers {
+        if let Some(val_tmpl) = v.as_str() {
+            let val = render_jinja_string(val_tmpl, &ctx)
+                .map_err(|e| format!("render header {k}: {e}"))?;
+            req = req.header(k, val);
         }
     }
 
     // `form` (urlencoded) takes precedence over a raw `body`.
-    if let Some(form) = cfg.get("form").and_then(|v| v.as_object()) {
+    if let Some(form) = &cfg.form {
         let mut pairs: Vec<(String, String)> = Vec::with_capacity(form.len());
-        for (k, v) in form {
+        let mut entries: Vec<_> = form.iter().collect();
+        entries.sort_by_key(|(k, _)| *k);
+        for (k, v) in entries {
             if let Some(val_tmpl) = v.as_str() {
                 let val = render_jinja_string(val_tmpl, &ctx)
                     .map_err(|e| format!("render form {k}: {e}"))?;
@@ -700,7 +661,7 @@ async fn execute_http_request(
             }
         }
         req = req.form(&pairs);
-    } else if let Some(body_tmpl) = cfg.get("body").and_then(|v| v.as_str()) {
+    } else if let Some(body_tmpl) = cfg.body.as_deref() {
         let body = render_jinja_string(body_tmpl, &ctx).map_err(|e| format!("render body: {e}"))?;
         req = req.body(body);
     }
@@ -715,19 +676,10 @@ async fn execute_http_request(
         .await
         .map_err(|e| format!("http_request: failed to read response body: {e}"))?;
 
-    let expected: Vec<u16> = cfg
-        .get("expected_status")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_u64().and_then(|n| u16::try_from(n).ok()))
-                .collect()
-        })
-        .unwrap_or_default();
-    let ok = if expected.is_empty() {
+    let ok = if cfg.expected_status.is_empty() {
         (200..300).contains(&status)
     } else {
-        expected.contains(&status)
+        cfg.expected_status.contains(&status)
     };
     if !ok {
         let snippet: String = text.chars().take(500).collect();
@@ -740,15 +692,8 @@ async fn execute_http_request(
     let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
 
     // Rotating-secret write-back (e.g. the OAuth refresh_token).
-    if let Some(pts) = cfg.get("persist_to_secret").and_then(|v| v.as_object()) {
-        let from = pts
-            .get("from")
-            .and_then(|v| v.as_str())
-            .ok_or("http_request: persist_to_secret missing 'from'")?;
-        let name = pts
-            .get("name")
-            .and_then(|v| v.as_str())
-            .ok_or("http_request: persist_to_secret missing 'name'")?;
+    if let Some(pts) = &cfg.persist_to_secret {
+        let (from, name) = (pts.from.as_str(), pts.name.as_str());
         let extracted = json.pointer(from).and_then(|v| v.as_str()).ok_or_else(|| {
             format!("http_request: persist_to_secret found no string at {from:?}")
         })?;

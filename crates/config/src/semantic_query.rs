@@ -10,10 +10,28 @@ use utoipa::ToSchema;
 
 use crate::model::SemanticFilter;
 
-#[derive(Serialize, Deserialize, ToSchema, JsonSchema, Clone, Debug, Hash)]
+#[derive(Serialize, ToSchema, JsonSchema, Clone, Debug, Hash)]
 pub struct SemanticQueryOrder {
     pub field: String,
     pub direction: String,
+}
+
+impl<'de> Deserialize<'de> for SemanticQueryOrder {
+    /// `direction` defaults to `asc` when read, as the runner has always done for an
+    /// automation's `semantic_query` step. Written by hand rather than with
+    /// `#[serde(default)]` so the generated schemas keep it required.
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Wire {
+            field: String,
+            direction: Option<String>,
+        }
+        let wire = Wire::deserialize(deserializer)?;
+        Ok(SemanticQueryOrder {
+            field: wire.field,
+            direction: wire.direction.unwrap_or_else(|| "asc".to_string()),
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize, ToSchema, JsonSchema, Clone, Debug)]
@@ -124,7 +142,7 @@ pub struct SemanticQueryParams {
     pub time_dimensions: Vec<TimeDimension>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub filters: Vec<SemanticFilter>,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    #[serde(skip_serializing_if = "Vec::is_empty", default, alias = "order")]
     pub orders: Vec<SemanticQueryOrder>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u64>,

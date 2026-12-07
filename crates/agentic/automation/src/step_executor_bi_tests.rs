@@ -242,15 +242,15 @@ async fn omni_is_not_asked_when_the_step_is_refused_first() {
     let cases = [
         (
             json!({ "name": "s", "type": "omni_query", "topic": "t", "fields": ["f"] }),
-            "omni_query: missing 'integration' field".to_string(),
+            "omni_query: missing field `integration`".to_string(),
         ),
         (
             json!({ "name": "s", "type": "omni_query", "integration": "omni", "fields": ["f"] }),
-            "omni_query: missing 'topic' field".to_string(),
+            "omni_query: missing field `topic`".to_string(),
         ),
         (
             json!({ "name": "s", "type": "omni_query", "integration": "omni", "topic": "t" }),
-            "omni_query: at least one field is required".to_string(),
+            "omni_query: missing field `fields`".to_string(),
         ),
         (
             json!({ "name": "s", "type": "omni_query", "integration": "looker",
@@ -268,7 +268,9 @@ async fn omni_is_not_asked_when_the_step_is_refused_first() {
         let err = run(&omni, &unused_looker(), step)
             .await
             .expect_err("refused");
-        assert_eq!(err, expected);
+        // A body that does not decode is refused when the step is reached, naming
+        // the missing key; the typed decode words it, so match on the fragment.
+        assert!(err.starts_with(&expected) || err == expected, "{err}");
         assert!(omni.calls.lock().unwrap().is_empty(), "{expected}");
     }
 }
@@ -358,14 +360,11 @@ async fn looker_is_not_asked_when_the_step_is_refused_first() {
     let cases = [
         (
             without("integration"),
-            "looker_query: missing 'integration' field",
+            "looker_query: missing field `integration`",
         ),
-        (without("model"), "looker_query: missing 'model' field"),
-        (without("explore"), "looker_query: missing 'explore' field"),
-        (
-            without("fields"),
-            "looker_query: at least one field is required",
-        ),
+        (without("model"), "looker_query: missing field `model`"),
+        (without("explore"), "looker_query: missing field `explore`"),
+        (without("fields"), "looker_query: missing field `fields`"),
         (wrong_kind, "integration 'omni' is not a Looker integration"),
     ];
     for (step, expected) in cases {
@@ -373,7 +372,7 @@ async fn looker_is_not_asked_when_the_step_is_refused_first() {
         let err = run(&unused_omni(), &looker, step)
             .await
             .expect_err("refused");
-        assert_eq!(err, expected);
+        assert!(err.starts_with(expected) || err == expected, "{err}");
         assert!(looker.calls.lock().unwrap().is_empty(), "{expected}");
     }
 }

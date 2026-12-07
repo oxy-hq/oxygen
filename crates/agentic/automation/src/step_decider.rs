@@ -7,7 +7,6 @@
 use std::sync::Arc;
 
 use crate::airway_admission::AirwayAdmissionResolver;
-use crate::config::TaskType;
 use crate::extension::AutomationRunState;
 use crate::render::render_jinja_string;
 use crate::step_hash::{StepHashInputs, compute_step_hash};
@@ -17,6 +16,7 @@ use agentic_core::delegation::{
     TaskSpec,
 };
 use agentic_core::evaluator::ConsistencyEvaluator;
+use oxy_config::model::{LoopValues, TaskType};
 use serde_json::{Value, json};
 
 /// What the decider decided to do next.
@@ -198,7 +198,7 @@ impl AutomationDecider {
                         "subrun_step_output".to_string(),
                         json!({
                             "step": step_name,
-                            "task_type": task.task_type.name(),
+                            "task_type": task.task_type.tag(),
                             "output": output,
                         }),
                     ));
@@ -379,7 +379,7 @@ impl AutomationDecider {
                 "subrun_step_output".to_string(),
                 json!({
                     "step": step_name,
-                    "task_type": task.task_type.name(),
+                    "task_type": task.task_type.tag(),
                     "output": prior_result,
                 }),
             ));
@@ -413,7 +413,7 @@ impl AutomationDecider {
                         "subrun_step_output".to_string(),
                         json!({
                             "step": step_name,
-                            "task_type": task.task_type.name(),
+                            "task_type": task.task_type.tag(),
                             "output": output,
                         }),
                     ));
@@ -720,7 +720,7 @@ impl AutomationDecider {
                         "subrun_step_output".to_string(),
                         json!({
                             "step": step_name,
-                            "task_type": task.task_type.name(),
+                            "task_type": task.task_type.tag(),
                             "output": [],
                         }),
                     ));
@@ -837,7 +837,7 @@ impl AutomationDecider {
                         "subrun_step_output".to_string(),
                         json!({
                             "step": step_name,
-                            "task_type": task.task_type.name(),
+                            "task_type": task.task_type.tag(),
                             "output": combined_value,
                         }),
                     ));
@@ -1040,8 +1040,8 @@ fn classify_step(state: &AutomationRunState, task_type: &TaskType) -> StepKind {
                 .clone()
                 .or_else(|| state.workflow.consistency_prompt.clone()),
             output_mode: agent_task.output.as_ref().map(|o| match o.mode {
-                crate::config::AgentOutputMode::Answer => "answer",
-                crate::config::AgentOutputMode::Sql => "sql",
+                oxy_config::model::AgentOutputMode::Answer => "answer",
+                oxy_config::model::AgentOutputMode::Sql => "sql",
             }),
         },
 
@@ -1064,7 +1064,7 @@ fn classify_step(state: &AutomationRunState, task_type: &TaskType) -> StepKind {
             resources: cfg.resources.clone().unwrap_or_default(),
         },
 
-        TaskType::ExecuteSql(_)
+        TaskType::ExecuteSQL(_)
         | TaskType::SemanticQuery(_)
         | TaskType::OmniQuery(_)
         | TaskType::LookerQuery(_)
@@ -1104,17 +1104,17 @@ fn execute_formatter(render_context: &Value, template: &str) -> Result<Value, St
 
 fn execute_conditional(
     render_context: &Value,
-    cond: &crate::config::ConditionalConfig,
+    cond: &oxy_config::model::ConditionalTask,
 ) -> Result<Value, String> {
     let env = crate::render::automation_env();
     let ctx = build_minijinja_context(render_context);
 
     for branch in &cond.conditions {
-        if crate::render::condition_holds(&env, &branch.condition, &ctx)? {
+        if crate::render::condition_holds(&env, &branch.if_expr, &ctx)? {
             let task_names: Vec<String> = branch.tasks.iter().map(|t| t.name.clone()).collect();
             return Ok(json!({
                 "branch": "matched",
-                "condition": branch.condition,
+                "condition": branch.if_expr,
                 "tasks": task_names,
             }));
         }
@@ -1186,7 +1186,7 @@ fn fold_loop_step_result(
     // re-resolve against the same `render_context` the decider used at
     // delegate time. The state hasn't yet had this step's render-context
     // update applied (that happens *after* fold).
-    let Ok(items) = resolve_loop_values(&loop_cfg.values, render_context) else {
+    let Ok(items) = resolve_loop_items(&loop_cfg.values, render_context) else {
         return (answer_value, Vec::new());
     };
 
@@ -1275,9 +1275,14 @@ fn iteration_hash(value: &Value, index: usize) -> String {
     crate::hash::canonical_hash(&json!([value, index])).unwrap_or_default()
 }
 
+/// [`resolve_loop_values`] over a step's typed `values`.
+fn resolve_loop_items(v: &LoopValues, ctx: &Value) -> Result<Vec<Value>, String> {
+    resolve_loop_values(&serde_json::to_value(v).unwrap_or_default(), ctx)
+}
+
 /// Resolve a `loop_sequential` step's `values` field to a concrete JSON array.
 ///
-/// `LoopConfig.values` is `serde_json::Value` to accept either:
+/// `values` is read as a JSON value to accept either:
 /// - a JSON array literal (e.g. `[1, 2, 3]`) — used directly, or
 /// - a Jinja expression (e.g. `"{{ intervals.intervals }}"`) — compiled
 ///   against the current render context and evaluated to a sequence.
@@ -1372,7 +1377,8 @@ fn build_final_answer(state: &AutomationRunState) -> String {
 #[cfg(test)]
 mod final_answer_tests {
     use super::*;
-    use crate::config::{AutomationConfig, FormatterConfig, TaskConfig, TaskType};
+    use crate::config::AutomationConfig;
+    use oxy_config::model::{FormatterTask, Task, TaskType};
     use std::collections::HashMap;
 
     fn wf(task_names: &[&str]) -> AutomationConfig {
@@ -1381,12 +1387,7 @@ mod final_answer_tests {
             description: String::new(),
             tasks: task_names
                 .iter()
-                .map(|n| TaskConfig {
-                    name: (*n).to_string(),
-                    task_type: TaskType::Formatter(FormatterConfig {
-                        template: String::new(),
-                    }),
-                })
+                .map(|n| Task::new(*n, TaskType::Formatter(FormatterTask::new(""))))
                 .collect(),
             variables: None,
             consistency_prompt: None,
@@ -1519,20 +1520,20 @@ mod loop_values_tests {
 #[cfg(test)]
 mod iteration_cache_tests {
     use super::{FoldedIteration, fold_loop_step_result, iteration_hash};
-    use crate::config::{AutomationConfig, LoopConfig, TaskConfig, TaskType};
+    use crate::config::AutomationConfig;
+    use oxy_config::model::{FormatterTask, LoopSequentialTask, LoopValues, Task, TaskType};
     use serde_json::{Value, json};
 
     fn automation_with_loop(values: Value) -> AutomationConfig {
         AutomationConfig {
             name: "wf".into(),
-            tasks: vec![TaskConfig {
-                name: "items".into(),
-                task_type: TaskType::LoopSequential(LoopConfig {
-                    values,
-                    tasks: vec![],
-                    concurrency: 1,
-                }),
-            }],
+            tasks: vec![Task::new(
+                "items",
+                TaskType::LoopSequential(LoopSequentialTask::new(
+                    serde_json::from_value::<LoopValues>(values).expect("array or template"),
+                    vec![],
+                )),
+            )],
             description: String::new(),
             variables: None,
             consistency_prompt: None,
@@ -1659,12 +1660,10 @@ mod iteration_cache_tests {
     fn fold_returns_unchanged_for_non_loop_step() {
         let wf = AutomationConfig {
             name: "wf".into(),
-            tasks: vec![TaskConfig {
-                name: "fmt".into(),
-                task_type: TaskType::Formatter(crate::config::FormatterConfig {
-                    template: "x".into(),
-                }),
-            }],
+            tasks: vec![Task::new(
+                "fmt",
+                TaskType::Formatter(FormatterTask::new("x")),
+            )],
             description: String::new(),
             variables: None,
             consistency_prompt: None,
@@ -1681,7 +1680,8 @@ mod iteration_cache_tests {
 #[cfg(test)]
 mod cache_tests {
     use super::*;
-    use crate::config::{AutomationConfig, FormatterConfig, TaskConfig};
+    use crate::config::AutomationConfig;
+    use oxy_config::model::{FormatterTask, Task};
     use std::collections::HashMap;
 
     fn formatter_automation(name: &str, template: &str) -> AutomationConfig {
@@ -1691,12 +1691,10 @@ mod cache_tests {
             variables: None,
             consistency_prompt: None,
             consistency_model: None,
-            tasks: vec![TaskConfig {
-                name: name.into(),
-                task_type: TaskType::Formatter(FormatterConfig {
-                    template: template.into(),
-                }),
-            }],
+            tasks: vec![Task::new(
+                name,
+                TaskType::Formatter(FormatterTask::new(template)),
+            )],
         }
     }
 

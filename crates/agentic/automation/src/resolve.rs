@@ -3,7 +3,7 @@
 //! [`resolve_sub_automations`] walks a [`AutomationConfig`]'s task tree,
 //! loads each referenced child automation YAML via
 //! [`WorkspaceContext::resolve_automation_yaml`], and caches the child's
-//! tasks in [`SubAutomationConfig::resolved_tasks`]. The decider then
+//! tasks in [`SubAutomationTask::resolved_tasks`]. The decider then
 //! reads `resolved_tasks` to populate the recursive `inner_tasks`
 //! payload on `subrun_started`, so the frontend can render a single
 //! nested DAG instead of dumping child JSON.
@@ -19,8 +19,9 @@ use std::pin::Pin;
 
 use agentic_core::subrun::SubrunStep;
 
-use crate::config::{AutomationConfig, TaskConfig, TaskType};
+use crate::config::AutomationConfig;
 use crate::workspace::WorkspaceContext;
+use oxy_config::model::{Task, TaskType};
 
 /// Build a [`SubrunStep`] tree from a parent automation's task list.
 ///
@@ -29,12 +30,12 @@ use crate::workspace::WorkspaceContext;
 /// mirrors the full nested DAG that will execute. Used by the
 /// orchestrator and decider when emitting `subrun_started` so the
 /// frontend can render every level of the tree from a single event.
-pub fn build_subrun_steps(tasks: &[TaskConfig]) -> Vec<SubrunStep> {
+pub fn build_subrun_steps(tasks: &[Task]) -> Vec<SubrunStep> {
     tasks.iter().map(build_subrun_step).collect()
 }
 
-fn build_subrun_step(task: &TaskConfig) -> SubrunStep {
-    let task_type = task.task_type.name().to_string();
+fn build_subrun_step(task: &Task) -> SubrunStep {
+    let task_type = task.task_type.tag().to_string();
     let inner_tasks = match &task.task_type {
         TaskType::LoopSequential(loop_cfg) => build_subrun_steps(&loop_cfg.tasks),
         TaskType::SubAutomation(sub) => build_subrun_steps(&sub.resolved_tasks),
@@ -83,7 +84,7 @@ pub async fn resolve_sub_automations(
 }
 
 fn resolve_tasks<'a>(
-    tasks: &'a mut [TaskConfig],
+    tasks: &'a mut [Task],
     workspace: &'a dyn WorkspaceContext,
     visited: &'a mut HashSet<PathBuf>,
 ) -> Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
@@ -96,7 +97,7 @@ fn resolve_tasks<'a>(
                     }
                     let src = sub.src.to_string_lossy().to_string();
                     if let Ok(yaml) = workspace.resolve_automation_yaml(&src).await
-                        && let Ok(mut child) = serde_yaml::from_str::<AutomationConfig>(&yaml)
+                        && let Ok(mut child) = AutomationConfig::from_yaml_lenient(&yaml)
                     {
                         resolve_tasks(&mut child.tasks, workspace, visited).await;
                         sub.resolved_tasks = child.tasks;
@@ -123,11 +124,12 @@ fn resolve_tasks<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{
-        ConditionBranch, ConditionalConfig, FormatterConfig, LoopConfig, SubAutomationConfig,
-    };
     use crate::workspace::WorkspaceContext;
     use async_trait::async_trait;
+    use oxy_config::model::{
+        Condition, ConditionalTask, FormatterTask, LoopSequentialTask, LoopValues,
+        SubAutomationTask,
+    };
     use serde_json::json;
     use std::collections::HashMap;
     use std::sync::Mutex;
@@ -205,14 +207,10 @@ mod tests {
             variables: None,
             consistency_prompt: None,
             consistency_model: None,
-            tasks: vec![TaskConfig {
-                name: "call_child".into(),
-                task_type: TaskType::SubAutomation(SubAutomationConfig {
-                    src: src.into(),
-                    variables: None,
-                    resolved_tasks: vec![],
-                }),
-            }],
+            tasks: vec![Task::new(
+                "call_child",
+                TaskType::SubAutomation(SubAutomationTask::new(src)),
+            )],
         }
     }
 
@@ -237,21 +235,16 @@ mod tests {
             "child.automation.yml",
             "name: child\ntasks:\n  - name: step1\n    type: formatter\n    template: hi\n",
         )]);
-        let loop_task = TaskConfig {
-            name: "outer_loop".into(),
-            task_type: TaskType::LoopSequential(LoopConfig {
-                values: json!([1, 2]),
-                concurrency: 1,
-                tasks: vec![TaskConfig {
-                    name: "call_child".into(),
-                    task_type: TaskType::SubAutomation(SubAutomationConfig {
-                        src: "child.automation.yml".into(),
-                        variables: None,
-                        resolved_tasks: vec![],
-                    }),
-                }],
-            }),
-        };
+        let loop_task = Task::new(
+            "outer_loop",
+            TaskType::LoopSequential(LoopSequentialTask::new(
+                LoopValues::Array(vec![json!(1), json!(2)]),
+                vec![Task::new(
+                    "call_child",
+                    TaskType::SubAutomation(SubAutomationTask::new("child.automation.yml")),
+                )],
+            )),
+        );
         let mut cfg = AutomationConfig {
             name: "parent".into(),
             description: String::new(),
@@ -327,28 +320,22 @@ mod tests {
             variables: None,
             consistency_prompt: None,
             consistency_model: None,
-            tasks: vec![TaskConfig {
-                name: "cond".into(),
-                task_type: TaskType::Conditional(ConditionalConfig {
-                    conditions: vec![ConditionBranch {
-                        condition: "true".into(),
-                        tasks: vec![TaskConfig {
-                            name: "call_child".into(),
-                            task_type: TaskType::SubAutomation(SubAutomationConfig {
-                                src: "child.automation.yml".into(),
-                                variables: None,
-                                resolved_tasks: vec![],
-                            }),
-                        }],
+            tasks: vec![Task::new(
+                "cond",
+                TaskType::Conditional(ConditionalTask {
+                    conditions: vec![Condition {
+                        if_expr: "true".into(),
+                        tasks: vec![Task::new(
+                            "call_child",
+                            TaskType::SubAutomation(SubAutomationTask::new("child.automation.yml")),
+                        )],
                     }],
-                    else_tasks: Some(vec![TaskConfig {
-                        name: "fallback".into(),
-                        task_type: TaskType::Formatter(FormatterConfig {
-                            template: "x".into(),
-                        }),
-                    }]),
+                    else_tasks: Some(vec![Task::new(
+                        "fallback",
+                        TaskType::Formatter(FormatterTask::new("x")),
+                    )]),
                 }),
-            }],
+            )],
         };
         resolve_sub_automations(&mut cfg, &ws).await;
         let TaskType::Conditional(cond) = &cfg.tasks[0].task_type else {

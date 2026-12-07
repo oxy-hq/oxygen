@@ -64,14 +64,14 @@ fn two_step_automation() -> agentic_automation::AutomationConfig {
     agentic_automation::AutomationConfig {
         name: "atomic_test".to_string(),
         tasks: vec![
-            agentic_automation::config::TaskConfig {
-                name: "step_sql".to_string(),
-                task_type: agentic_automation::config::TaskType::Unknown,
-            },
-            agentic_automation::config::TaskConfig {
-                name: "step_fmt".to_string(),
-                task_type: agentic_automation::config::TaskType::Unknown,
-            },
+            oxy_config::model::Task::new(
+                "step_sql".to_string(),
+                oxy_config::model::TaskType::Unknown,
+            ),
+            oxy_config::model::Task::new(
+                "step_fmt".to_string(),
+                oxy_config::model::TaskType::Unknown,
+            ),
         ],
         description: String::new(),
         variables: None,

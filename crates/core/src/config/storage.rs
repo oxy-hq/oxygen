@@ -746,3 +746,6 @@ impl ConfigStorage for FsStorage {
         Ok(test_files)
     }
 }
+
+#[cfg(test)]
+mod automation_loader_tests;

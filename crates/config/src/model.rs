@@ -33,7 +33,12 @@ pub use duckdb::{
 
 mod automation;
 mod duckdb;
+mod task;
+mod task_body;
 mod variables;
+
+pub use task::*;
+pub use task_body::*;
 
 /// Configuration for the background pre-aggregation refresh worker.
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema, Default)]
@@ -1715,158 +1720,6 @@ pub enum FileFormat {
     Markdown,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct AgentTask {
-    #[garde(length(min = 1))]
-    pub prompt: String,
-    #[garde(skip)]
-    pub agent_ref: String,
-    #[serde(default = "default_retry")]
-    #[garde(skip)]
-    pub retry: usize,
-
-    #[serde(default = "default_consistency_run")]
-    #[garde(skip)]
-    pub consistency_run: usize,
-
-    #[garde(skip)]
-    pub variables: Option<HashMap<String, Value>>,
-
-    /// Custom consistency evaluation prompt for this specific task
-    /// Overrides automation-level consistency_prompt if specified
-    #[garde(custom(validate_consistency_prompt))]
-    pub consistency_prompt: Option<String>,
-
-    #[garde(dive)]
-    pub export: Option<TaskExport>,
-}
-
-impl Hash for AgentTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.agent_ref.hash(state);
-        self.prompt.hash(state);
-        if let Some(ref vars) = self.variables {
-            for (key, value) in vars.iter().sorted_by_cached_key(|(key, _)| *key) {
-                key.hash(state);
-                value.hash(state);
-            }
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, PartialEq, Clone, Debug, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub enum ExportFormat {
-    #[serde(rename = "sql")]
-    SQL,
-    #[serde(rename = "csv")]
-    CSV,
-    #[serde(rename = "json")]
-    JSON,
-    #[serde(rename = "txt")]
-    TXT,
-    #[serde(rename = "docx")]
-    DOCX,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct TaskExport {
-    #[garde(length(min = 1))]
-    pub path: String,
-    #[garde(dive)]
-    pub format: ExportFormat,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct TaskCache {
-    #[serde(default = "default_cache_enabled")]
-    #[garde(skip)]
-    pub enabled: bool,
-    #[garde(length(min = 1))]
-    pub path: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema, Hash)]
-#[garde(context(ValidationContext))]
-#[serde(untagged)]
-pub enum SQL {
-    File {
-        #[garde(length(min = 1))]
-        sql_file: String,
-    },
-    Query {
-        #[garde(length(min = 1))]
-        sql_query: String,
-    },
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct ExecuteSQLTask {
-    #[garde(custom(validate_database_exists))]
-    pub database: String,
-    #[garde(dive)]
-    #[serde(flatten)]
-    pub sql: SQL,
-    #[serde(default)]
-    #[garde(skip)]
-    pub variables: Option<HashMap<String, String>>,
-
-    #[garde(dive)]
-    pub export: Option<TaskExport>,
-
-    #[garde(range(min = 1))]
-    pub dry_run_limit: Option<u64>,
-}
-
-impl Hash for ExecuteSQLTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.database.hash(state);
-        self.sql.hash(state);
-        if let Some(ref vars) = self.variables {
-            for (key, value) in vars.iter().sorted() {
-                key.hash(state);
-                value.hash(state);
-            }
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct SemanticQueryTask {
-    // TODO: validate
-    #[garde(skip)]
-    #[serde(flatten)]
-    pub query: SemanticQueryParams,
-
-    // Optional export configuration (reuses existing task export logic)
-    #[garde(dive)]
-    pub export: Option<TaskExport>,
-
-    // Optional variables for semantic model expressions
-    #[garde(skip)]
-    #[serde(default)]
-    pub variables: Option<HashMap<String, Value>>,
-}
-
-impl Hash for SemanticQueryTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.query.hash(state);
-        // Variables affect query results, so include them in hash
-        if let Some(variables) = &self.variables {
-            for (key, value) in variables {
-                key.hash(state);
-                value.to_string().hash(state); // Hash the JSON string representation
-            }
-        }
-        // Export options don't affect semantic equivalence for caching
-    }
-}
-
 // Supporting Enums & Structs
 #[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema, Hash, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -1986,6 +1839,12 @@ pub enum SemanticFilterType {
     InDateRange(#[garde(dive)] DateRangeFilter),
     #[serde(rename = "not_in_date_range")]
     NotInDateRange(#[garde(dive)] DateRangeFilter),
+    /// Substring match. The runner has always accepted it in an automation's
+    /// `semantic_query` step (`oxy_airlayer_compat::query::config`), so it loads; it stays
+    /// out of the generated schemas, as it always was.
+    #[serde(rename = "contains")]
+    #[schemars(skip)]
+    Contains(#[garde(dive)] ScalarFilter),
 }
 
 impl Hash for SemanticFilterType {
@@ -1998,7 +1857,8 @@ impl Hash for SemanticFilterType {
             | SemanticFilterType::Gt(f)
             | SemanticFilterType::Gte(f)
             | SemanticFilterType::Lt(f)
-            | SemanticFilterType::Lte(f) => {
+            | SemanticFilterType::Lte(f)
+            | SemanticFilterType::Contains(f) => {
                 if let Ok(s) = serde_json::to_string(&f.value) {
                     s.hash(state);
                 }
@@ -2030,7 +1890,8 @@ impl PartialEq for SemanticFilterType {
             | (SemanticFilterType::Gt(a), SemanticFilterType::Gt(b))
             | (SemanticFilterType::Gte(a), SemanticFilterType::Gte(b))
             | (SemanticFilterType::Lt(a), SemanticFilterType::Lt(b))
-            | (SemanticFilterType::Lte(a), SemanticFilterType::Lte(b)) => {
+            | (SemanticFilterType::Lte(a), SemanticFilterType::Lte(b))
+            | (SemanticFilterType::Contains(a), SemanticFilterType::Contains(b)) => {
                 serde_json::to_string(&a.value).ok() == serde_json::to_string(&b.value).ok()
             }
             (SemanticFilterType::In(a), SemanticFilterType::In(b))
@@ -2061,7 +1922,8 @@ impl SemanticFilterType {
             | SemanticFilterType::Gt(f)
             | SemanticFilterType::Gte(f)
             | SemanticFilterType::Lt(f)
-            | SemanticFilterType::Lte(f) => vec![f.value.clone()],
+            | SemanticFilterType::Lte(f)
+            | SemanticFilterType::Contains(f) => vec![f.value.clone()],
             SemanticFilterType::In(f) | SemanticFilterType::NotIn(f) => f.values.clone(),
             SemanticFilterType::InDateRange(f) | SemanticFilterType::NotInDateRange(f) => {
                 vec![f.from.clone(), f.to.clone()]
@@ -2192,428 +2054,6 @@ impl Hash for SemanticOrder {
 
 fn default_order_direction() -> SemanticOrderDirection {
     SemanticOrderDirection::Asc
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct FormatterTask {
-    #[garde(length(min = 1))]
-    pub template: String,
-    #[garde(dive)]
-    pub export: Option<TaskExport>,
-}
-
-impl Hash for FormatterTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.template.hash(state);
-    }
-}
-
-fn default_http_method() -> String {
-    "POST".to_string()
-}
-
-fn default_http_timeout_secs() -> u64 {
-    30
-}
-
-/// Persist a field of an `http_request` JSON response back into a project secret.
-///
-/// This is the rotating-OAuth-token path: the QuickBooks token-refresh response
-/// returns a new `refresh_token`, which we write back to the secret store so the
-/// next run starts from the latest value (mirrors the Airway Intuit source).
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema, Hash)]
-#[garde(context(ValidationContext))]
-pub struct PersistToSecret {
-    /// JSON pointer into the parsed response body, e.g. `/refresh_token`.
-    #[garde(length(min = 1))]
-    pub from: String,
-    /// Project secret name to upsert with the extracted value.
-    #[garde(length(min = 1))]
-    pub name: String,
-}
-
-/// `type: http_request` — make an outbound HTTP request from a workflow.
-///
-/// The reusable primitive behind the QuickBooks JE-posting automation (and the
-/// stop-gap for Oxy Functions' `ctx.fetch`). Templated fields render against the
-/// prior-step render context; `{{ secrets.NAME }}` resolves declared `secrets`.
-/// Egress is constrained (private/loopback/link-local hosts are always denied;
-/// `allow_hosts`, when set, is an additional allowlist).
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct HttpRequestTask {
-    /// Request URL (Jinja-templated).
-    #[garde(length(min = 1))]
-    pub url: String,
-    /// HTTP method (GET/POST/PUT/PATCH/DELETE). Defaults to POST.
-    #[serde(default = "default_http_method")]
-    #[garde(skip)]
-    pub method: String,
-    /// Request headers; values are Jinja-templated and may reference `{{ secrets.X }}`.
-    #[serde(default)]
-    #[garde(skip)]
-    pub headers: HashMap<String, String>,
-    /// Raw request body (Jinja-templated). Mutually exclusive with `form`.
-    #[serde(default)]
-    #[garde(skip)]
-    pub body: Option<String>,
-    /// Form fields serialized as `application/x-www-form-urlencoded` (values templated).
-    #[serde(default)]
-    #[garde(skip)]
-    pub form: Option<HashMap<String, String>>,
-    /// Project secret names to resolve into the `{{ secrets.NAME }}` template scope.
-    #[serde(default)]
-    #[garde(skip)]
-    pub secrets: Vec<String>,
-    /// Request timeout in seconds (1–120). Defaults to 30.
-    #[serde(default = "default_http_timeout_secs")]
-    #[garde(range(min = 1, max = 120))]
-    pub timeout_secs: u64,
-    /// Accepted HTTP status codes. Empty → any 2xx is accepted; anything else fails the task.
-    #[serde(default)]
-    #[garde(skip)]
-    pub expected_status: Vec<u16>,
-    /// Allowed target hostnames (in addition to the always-on private-IP deny).
-    /// Empty means "any public host"; set it to lock a task to specific APIs.
-    #[serde(default)]
-    #[garde(skip)]
-    pub allow_hosts: Vec<String>,
-    /// Optionally write a field of the JSON response back into a project secret.
-    #[serde(default)]
-    #[garde(dive)]
-    pub persist_to_secret: Option<PersistToSecret>,
-}
-
-impl Hash for HttpRequestTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.url.hash(state);
-        self.method.hash(state);
-        for (k, v) in self.headers.iter().sorted_by_cached_key(|(k, _)| *k) {
-            k.hash(state);
-            v.hash(state);
-        }
-        self.body.hash(state);
-        if let Some(ref form) = self.form {
-            for (k, v) in form.iter().sorted_by_cached_key(|(k, _)| *k) {
-                k.hash(state);
-                v.hash(state);
-            }
-        }
-        self.secrets.hash(state);
-        self.timeout_secs.hash(state);
-        self.expected_status.hash(state);
-        self.allow_hosts.hash(state);
-        self.persist_to_secret.hash(state);
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct SubAutomationTask {
-    #[garde(skip)]
-    pub src: PathBuf,
-    #[garde(skip)]
-    pub variables: Option<HashMap<String, Value>>,
-    #[garde(dive)]
-    pub export: Option<TaskExport>,
-}
-
-/// Back-compat alias: the sub-automation task was historically named `WorkflowTask`.
-pub type WorkflowTask = SubAutomationTask;
-
-impl Hash for SubAutomationTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.src.hash(state);
-        if let Some(ref vars) = self.variables {
-            for (key, value) in vars.iter().sorted_by_cached_key(|(key, _)| *key) {
-                key.hash(state);
-                value.hash(state);
-            }
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct OmniQueryTask {
-    #[garde(custom(validate_omni_integration_exists))]
-    pub integration: String,
-    #[garde(length(min = 1))]
-    pub topic: String,
-    #[serde(flatten)]
-    #[garde(skip)]
-    pub query: crate::tool_params::OmniQueryParams,
-    #[garde(dive)]
-    pub export: Option<TaskExport>,
-}
-
-impl Hash for OmniQueryTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.integration.hash(state);
-        self.topic.hash(state);
-        self.query.hash(state);
-    }
-}
-
-/// Task configuration for executing a Looker query within an automation.
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct LookerQueryTask {
-    /// Name of the Looker integration to use
-    #[garde(custom(validate_looker_integration_exists))]
-    pub integration: String,
-    /// The LookML model name
-    #[garde(length(min = 1))]
-    pub model: String,
-    /// The explore name within the model
-    #[garde(length(min = 1))]
-    pub explore: String,
-    /// Query parameters
-    #[serde(flatten)]
-    #[garde(skip)]
-    pub query: LookerQueryParams,
-    /// Optional export configuration for query results
-    #[garde(dive)]
-    pub export: Option<TaskExport>,
-}
-
-impl Hash for LookerQueryTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.integration.hash(state);
-        self.model.hash(state);
-        self.explore.hash(state);
-        self.query.hash(state);
-    }
-}
-
-fn default_sort_direction() -> String {
-    "asc".to_string()
-}
-
-/// A sort field for a Looker query with explicit field name and direction.
-#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema, PartialEq, Eq, Hash)]
-pub struct LookerSortField {
-    pub field: String,
-    #[serde(default = "default_sort_direction")]
-    pub direction: String,
-}
-
-impl LookerSortField {
-    pub fn to_looker_string(&self) -> String {
-        if self.direction.eq_ignore_ascii_case("desc") {
-            format!("{} desc", self.field)
-        } else {
-            format!("{} asc", self.field)
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema, PartialEq, Eq)]
-pub struct LookerQueryParams {
-    /// List of field names to include in the results (e.g., "orders.id", "orders.total")
-    #[schemars(
-        description = "Fields to select. Field name must be full name format {view}.{field_name}."
-    )]
-    pub fields: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(
-        description = "Filter conditions as field name to Looker filter expression mappings."
-    )]
-    pub filters: Option<HashMap<String, String>>,
-    /// Looker filter expression for complex OR conditions
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(description = "Looker filter expression for complex conditions.")]
-    pub filter_expression: Option<String>,
-    /// List of fields to sort by as `field asc` or `field desc`.
-    /// Input accepts objects with `field` and `direction` ("asc"/"desc").
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(
-        description = "Fields to sort by using Looker syntax: 'view.field asc' or 'view.field desc'."
-    )]
-    pub sorts: Option<Vec<LookerSortField>>,
-    /// Maximum number of rows to return (-1 for unlimited)
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(description = "Maximum number of rows to return.")]
-    pub limit: Option<i64>,
-}
-
-impl Hash for LookerQueryParams {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.fields.hash(state);
-        // Sort the hashmap keys to ensure consistent hashing
-        if let Some(filters) = &self.filters {
-            let mut sorted: Vec<_> = filters.iter().collect();
-            sorted.sort_by_key(|(k, _)| *k);
-            for (k, v) in sorted {
-                k.hash(state);
-                v.hash(state);
-            }
-        }
-        self.filter_expression.hash(state);
-        self.sorts.hash(state);
-        self.limit.hash(state);
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema, Hash)]
-#[serde(untagged)]
-pub enum LoopValues {
-    Template(String),
-    Array(Vec<serde_json::Value>),
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct LoopSequentialTask {
-    #[garde(skip)]
-    pub values: LoopValues,
-    #[garde(dive)]
-    pub tasks: Vec<Task>,
-    #[garde(skip)]
-    #[serde(default = "default_loop_concurrency")]
-    pub concurrency: usize,
-}
-
-impl Hash for LoopSequentialTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.values.hash(state);
-        for task in &self.tasks {
-            task.hash(state);
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema, Hash)]
-#[garde(context(ValidationContext))]
-pub struct Condition {
-    #[garde(length(min = 1))]
-    #[serde(rename = "if")]
-    pub if_expr: String,
-    #[garde(dive)]
-    pub tasks: Vec<Task>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct ConditionalTask {
-    #[garde(length(min = 1))]
-    pub conditions: Vec<Condition>,
-    #[garde(skip)]
-    #[serde(default, rename = "else")]
-    pub else_tasks: Option<Vec<Task>>,
-}
-
-impl Hash for ConditionalTask {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        for condition in &self.conditions {
-            condition.if_expr.hash(state);
-            for task in &condition.tasks {
-                task.hash(state);
-            }
-        }
-        if let Some(ref else_tasks) = self.else_tasks {
-            for task in else_tasks {
-                task.hash(state);
-            }
-        }
-    }
-}
-
-/// Run an airway ELT pipeline as an automation step.
-///
-/// Unlike the other I/O task types this is **not** executed by
-/// `step_executor` — it is delegated as a `TaskSpec::Airway`, reusing the
-/// existing airway run path (secret resolution, Airhouse credential minting,
-/// backfill windowing, run-scoped state). See `StepKind::Airway`.
-///
-/// A step completes only once the pipeline's end-of-load fold has committed,
-/// so a following `execute_sql` step reads a queryable table rather than a
-/// half-folded one.
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema, Hash)]
-#[garde(context(ValidationContext))]
-pub struct AirwayTask {
-    /// Workspace-relative path to the `.airway.yml` pipeline spec.
-    #[garde(length(min = 1))]
-    pub pipeline: String,
-
-    /// Explicit subset of the spec's resources (tables) to run. Omitted or
-    /// empty runs the whole pipeline.
-    #[serde(default)]
-    #[garde(skip)]
-    pub resources: Option<Vec<String>>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema, Hash)]
-#[garde(context(ValidationContext))]
-#[serde(tag = "type")]
-pub enum TaskType {
-    #[serde(rename = "agent")]
-    Agent(#[garde(dive)] AgentTask),
-    #[serde(rename = "execute_sql")]
-    ExecuteSQL(#[garde(dive)] ExecuteSQLTask),
-    #[serde(rename = "semantic_query")]
-    SemanticQuery(#[garde(dive)] SemanticQueryTask),
-    #[serde(rename = "omni_query")]
-    OmniQuery(#[garde(dive)] OmniQueryTask),
-    #[serde(rename = "looker_query")]
-    LookerQuery(#[garde(dive)] LookerQueryTask),
-    #[serde(rename = "loop_sequential")]
-    LoopSequential(#[garde(dive)] LoopSequentialTask),
-    #[serde(rename = "formatter")]
-    Formatter(#[garde(dive)] FormatterTask),
-    // Wire tag stays `workflow` (sub-automation step); variant renamed to Automation term.
-    #[serde(rename = "workflow")]
-    SubAutomation(#[garde(dive)] SubAutomationTask),
-    #[serde(rename = "conditional")]
-    Conditional(#[garde(dive)] ConditionalTask),
-    #[serde(rename = "http_request")]
-    HttpRequest(#[garde(dive)] HttpRequestTask),
-    #[serde(rename = "airway")]
-    Airway(#[garde(dive)] AirwayTask),
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Validate, JsonSchema)]
-#[garde(context(ValidationContext))]
-pub struct Task {
-    #[schemars(
-        description = "Unique name for the task within the workflow. Format: alphanumeric and underscores only, starting with a letter."
-    )]
-    #[garde(length(min = 1))]
-    pub name: String,
-    #[serde(flatten)]
-    #[garde(dive)]
-    #[garde(custom(validate_task))]
-    pub task_type: TaskType,
-    #[garde(dive)]
-    pub cache: Option<TaskCache>,
-}
-
-impl Task {
-    pub fn kind(&self) -> &str {
-        match &self.task_type {
-            TaskType::Agent(_) => "agent",
-            TaskType::ExecuteSQL(_) => "execute_sql",
-            TaskType::SemanticQuery(_) => "semantic_query",
-            TaskType::OmniQuery(_) => "omni_query",
-            TaskType::LookerQuery(_) => "looker_query",
-            TaskType::LoopSequential(_) => "loop",
-            TaskType::Formatter(_) => "formatter",
-            TaskType::SubAutomation(_) => "sub_workflow",
-            TaskType::Conditional(_) => "conditional",
-            TaskType::HttpRequest(_) => "http_request",
-            TaskType::Airway(_) => "airway",
-            TaskType::Unknown => "unknown",
-        }
-    }
-}
-
-impl Hash for Task {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.task_type.hash(state);
-    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Validate, JsonSchema, Clone)]
@@ -2750,6 +2190,7 @@ pub struct Automation {
     #[schemars(skip)]
     #[garde(skip)]
     pub name: String,
+    #[serde(deserialize_with = "task::strict_tasks")]
     #[garde(length(min = 1))]
     #[garde(dive)]
     pub tasks: Vec<Task>,

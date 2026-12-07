@@ -10,6 +10,7 @@ pub struct AutomationWithRawVariables {
     /// by the filename.
     #[serde(default)]
     pub name: String,
+    #[serde(deserialize_with = "super::task::strict_tasks")]
     pub tasks: Vec<Task>,
     pub variables: Option<HashMap<String, serde_json::Value>>,
     #[serde(default)]

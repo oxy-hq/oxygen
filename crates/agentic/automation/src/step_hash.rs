@@ -10,7 +10,7 @@
 //!
 //! Every step hashes:
 //!
-//! - **`step_config`** — the parsed [`TaskConfig`]. Canonicalized via JCS so
+//! - **`step_config`** — the parsed [`Task`]. Canonicalized via JCS so
 //!   YAML reformatting and key reordering don't invalidate the cache, while
 //!   any semantic edit does.
 //! - **`render_context`** — the full accumulated jinja context at the moment
@@ -36,8 +36,8 @@
 
 use serde_json::Value;
 
-use crate::config::TaskConfig;
 use crate::hash::{HashError, canonical_hash_pairs};
+use oxy_config::model::Task;
 
 // ── Per-step-type code versions ─────────────────────────────────────────────
 
@@ -57,7 +57,7 @@ pub const UNKNOWN_CODE_VERSION: u32 = 1;
 /// Inputs that fully determine a step's effective identity.
 #[derive(Debug)]
 pub struct StepHashInputs<'a> {
-    pub step_config: &'a TaskConfig,
+    pub step_config: &'a Task,
     pub render_context: &'a Value,
     pub variables: Option<&'a Value>,
     pub loop_idx: Option<usize>,
@@ -93,15 +93,15 @@ pub fn compute_step_hash(inputs: &StepHashInputs<'_>) -> Result<String, HashErro
     ])
 }
 
-fn code_version_for(t: &crate::config::TaskType) -> u32 {
-    use crate::config::TaskType::*;
+fn code_version_for(t: &oxy_config::model::TaskType) -> u32 {
+    use oxy_config::model::TaskType::*;
     match t {
         Agent(_) => AGENT_CODE_VERSION,
         Formatter(_) => FORMATTER_CODE_VERSION,
         Conditional(_) => CONDITIONAL_CODE_VERSION,
         LoopSequential(_) => LOOP_SEQUENTIAL_CODE_VERSION,
         SubAutomation(_) => SUB_WORKFLOW_CODE_VERSION,
-        ExecuteSql(_) => SQL_CODE_VERSION,
+        ExecuteSQL(_) => SQL_CODE_VERSION,
         SemanticQuery(_) => SEMANTIC_QUERY_CODE_VERSION,
         OmniQuery(_) => OMNI_QUERY_CODE_VERSION,
         LookerQuery(_) => LOOKER_QUERY_CODE_VERSION,
@@ -114,16 +114,11 @@ fn code_version_for(t: &crate::config::TaskType) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{FormatterConfig, TaskConfig, TaskType};
+    use oxy_config::model::{FormatterTask, SubAutomationTask, Task, TaskType};
     use serde_json::json;
 
-    fn formatter_step(name: &str, template: &str) -> TaskConfig {
-        TaskConfig {
-            name: name.into(),
-            task_type: TaskType::Formatter(FormatterConfig {
-                template: template.into(),
-            }),
-        }
+    fn formatter_step(name: &str, template: &str) -> Task {
+        Task::new(name, TaskType::Formatter(FormatterTask::new(template)))
     }
 
     #[test]
@@ -216,14 +211,10 @@ mod tests {
     #[test]
     fn sub_automation_hash_propagates() {
         // Same parent step config; child automation hash differs → step hash differs.
-        let step = TaskConfig {
-            name: "child".into(),
-            task_type: TaskType::SubAutomation(crate::config::SubAutomationConfig {
-                src: "child.automation.yml".into(),
-                variables: None,
-                resolved_tasks: vec![],
-            }),
-        };
+        let step = Task::new(
+            "child",
+            TaskType::SubAutomation(SubAutomationTask::new("child.automation.yml")),
+        );
         let ctx = json!({});
         let h_v1 = compute_step_hash(&StepHashInputs {
             step_config: &step,

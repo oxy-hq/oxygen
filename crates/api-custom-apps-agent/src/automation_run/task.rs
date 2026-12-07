@@ -95,7 +95,7 @@ impl ProcedureRunTask {
     }
 
     pub fn automation_config(&self) -> Result<AutomationConfig, String> {
-        serde_json::from_value(self.automation.clone())
+        AutomationConfig::from_stored(self.automation.clone())
             .map_err(|e| format!("queued automation did not deserialise: {e}"))
     }
 
@@ -247,7 +247,7 @@ mod tests {
                 continue;
             }
             let yaml = std::fs::read_to_string(&path).expect("read example");
-            let Ok(original) = serde_yaml::from_str::<AutomationConfig>(&yaml) else {
+            let Ok(original) = AutomationConfig::from_yaml_lenient(&yaml) else {
                 continue;
             };
 

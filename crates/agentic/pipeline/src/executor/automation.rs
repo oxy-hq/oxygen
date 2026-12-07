@@ -85,18 +85,18 @@ impl PipelineTaskExecutor {
         // dispatched as a synthetic sub-automation with `body: Some(_)` and
         // no on-disk file. Skip `resolve_automation_yaml` in that case and
         // deserialize the body directly.
-        let mut workflow_config: agentic_automation::AutomationConfig = if let Some(body) =
-            body.as_ref()
-        {
-            serde_json::from_value(body.clone())
-                .map_err(|e| format!("failed to parse inline automation body: {e}"))?
-        } else {
-            let yaml = workspace
-                .resolve_automation_yaml(workflow_ref)
-                .await
-                .map_err(|e| format!("failed to load automation: {e}"))?;
-            serde_yaml::from_str(&yaml).map_err(|e| format!("failed to parse automation: {e}"))?
-        };
+        let mut workflow_config: agentic_automation::AutomationConfig =
+            if let Some(body) = body.as_ref() {
+                agentic_automation::AutomationConfig::from_stored(body.clone())
+                    .map_err(|e| format!("failed to parse inline automation body: {e}"))?
+            } else {
+                let yaml = workspace
+                    .resolve_automation_yaml(workflow_ref)
+                    .await
+                    .map_err(|e| format!("failed to load automation: {e}"))?;
+                agentic_automation::AutomationConfig::from_yaml_lenient(&yaml)
+                    .map_err(|e| format!("failed to parse automation: {e}"))?
+            };
 
         // Pre-resolve every nested sub-automation's tasks so the decider can
         // emit the full recursive DAG in `subrun_started` (the FE relies on

@@ -770,7 +770,7 @@ async fn run_delegated_step(
                             "load sub-automation '{workflow_ref}': {e}"
                         ))
                     })?;
-                serde_yaml::from_str(&yaml).map_err(|e| {
+                agentic_automation::AutomationConfig::from_yaml_lenient(&yaml).map_err(|e| {
                     AutomationRunError::Inline(format!(
                         "parse sub-automation '{workflow_ref}': {e}"
                     ))

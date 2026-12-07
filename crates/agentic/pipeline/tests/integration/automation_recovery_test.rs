@@ -277,10 +277,10 @@ async fn test_decision_version_advances_after_decide() {
     // Automation with 1 task — the decider will return DelegateStep (not Complete).
     let automation = agentic_automation::AutomationConfig {
         name: "version_test".to_string(),
-        tasks: vec![agentic_automation::config::TaskConfig {
-            name: "step0".to_string(),
-            task_type: agentic_automation::config::TaskType::Unknown,
-        }],
+        tasks: vec![oxy_config::model::Task::new(
+            "step0".to_string(),
+            oxy_config::model::TaskType::Unknown,
+        )],
         description: String::new(),
         variables: None,
         consistency_prompt: None,
@@ -451,10 +451,10 @@ async fn seed_crashed_automation(db: &DatabaseConnection) -> (String, String) {
     // Insert minimal automation state for the Temporal decider to load.
     let automation = agentic_automation::AutomationConfig {
         name: "crash_test_wf".to_string(),
-        tasks: vec![agentic_automation::config::TaskConfig {
-            name: "step0".to_string(),
-            task_type: agentic_automation::config::TaskType::Unknown,
-        }],
+        tasks: vec![oxy_config::model::Task::new(
+            "step0".to_string(),
+            oxy_config::model::TaskType::Unknown,
+        )],
         description: String::new(),
         variables: None,
         consistency_prompt: None,
@@ -911,10 +911,10 @@ async fn seed_agent_delegates_to_automation(db: &DatabaseConnection) -> (String,
     // Automation child: was running, has durable automation state
     let automation = agentic_automation::AutomationConfig {
         name: "test_wf".to_string(),
-        tasks: vec![agentic_automation::config::TaskConfig {
-            name: "step0".to_string(),
-            task_type: agentic_automation::config::TaskType::Unknown,
-        }],
+        tasks: vec![oxy_config::model::Task::new(
+            "step0".to_string(),
+            oxy_config::model::TaskType::Unknown,
+        )],
         description: String::new(),
         variables: None,
         consistency_prompt: None,
@@ -1233,10 +1233,10 @@ impl TaskExecutor for HappyPathExecutor {
                 let db = self.db.clone();
                 let automation = agentic_automation::AutomationConfig {
                     name: "happy_wf".to_string(),
-                    tasks: vec![agentic_automation::config::TaskConfig {
-                        name: "step0".to_string(),
-                        task_type: agentic_automation::config::TaskType::Unknown,
-                    }],
+                    tasks: vec![oxy_config::model::Task::new(
+                        "step0".to_string(),
+                        oxy_config::model::TaskType::Unknown,
+                    )],
                     description: String::new(),
                     variables: None,
                     consistency_prompt: None,

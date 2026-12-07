@@ -377,10 +377,10 @@ async fn children_done_with_no_readable_checkpoint_closes_the_run() {
 fn one_step_automation() -> agentic_automation::AutomationConfig {
     agentic_automation::AutomationConfig {
         name: "weekly".into(),
-        tasks: vec![agentic_automation::config::TaskConfig {
-            name: "step0".into(),
-            task_type: agentic_automation::config::TaskType::Unknown,
-        }],
+        tasks: vec![oxy_config::model::Task::new(
+            "step0",
+            oxy_config::model::TaskType::Unknown,
+        )],
         description: String::new(),
         variables: None,
         consistency_prompt: None,

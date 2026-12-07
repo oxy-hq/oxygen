@@ -102,8 +102,8 @@ impl TryFrom<entity::Model> for AutomationRunState {
     type Error = DbErr;
 
     fn try_from(m: entity::Model) -> Result<Self, DbErr> {
-        let workflow: AutomationConfig =
-            serde_json::from_value(m.workflow_config).map_err(|e| DbErr::Custom(e.to_string()))?;
+        let workflow: AutomationConfig = AutomationConfig::from_stored(m.workflow_config)
+            .map_err(|e| DbErr::Custom(e.to_string()))?;
         let results: HashMap<String, Value> =
             serde_json::from_value(m.results).map_err(|e| DbErr::Custom(e.to_string()))?;
         let pending_children: HashMap<String, Vec<String>> =

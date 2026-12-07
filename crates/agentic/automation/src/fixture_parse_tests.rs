@@ -18,8 +18,9 @@
 
 use serde_json::{Value, json};
 
-use crate::config::{AutomationConfig, TaskType};
+use crate::config::AutomationConfig;
 use crate::variables::effective_variables;
+use oxy_config::model::TaskType;
 
 const SEMANTIC_VARIABLES: &str = include_str!(
     "../../../../tests/fixtures/oxy_example/procedures/semantic_variables.automation.yml"
@@ -46,11 +47,15 @@ fn semantic_variables_fixture_parses() {
     let TaskType::SemanticQuery(body) = &task.task_type else {
         panic!(
             "sales_data is a semantic_query, got {}",
-            task.task_type.name()
+            task.task_type.tag()
         );
     };
-    assert_eq!(body["topic"], "fruit_business");
-    assert_eq!(body["variables"]["orders_table"], "{{orders_table}}");
+    assert_eq!(body.query.topic.as_deref(), Some("fruit_business"));
+    let variables = body
+        .variables
+        .as_ref()
+        .expect("the task declares variables");
+    assert_eq!(variables["orders_table"], "{{orders_table}}");
 }
 
 /// The declared default applies when the run names no value.
@@ -82,7 +87,7 @@ fn table_values_fixture_parses() {
     let tasks: Vec<(&str, &str)> = config
         .tasks
         .iter()
-        .map(|t| (t.name.as_str(), t.task_type.name()))
+        .map(|t| (t.name.as_str(), t.task_type.tag()))
         .collect();
     assert_eq!(
         tasks,

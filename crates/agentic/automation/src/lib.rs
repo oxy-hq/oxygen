@@ -26,6 +26,8 @@ pub mod workspace;
 #[cfg(test)]
 mod fixture_parse_tests;
 #[cfg(test)]
+mod task_schema_tests;
+#[cfg(test)]
 mod workspace_forwarding_tests;
 
 // Re-export the shared semantic helpers so existing call sites
@@ -42,7 +44,7 @@ pub use oxy_airlayer_compat::query::refresh_key_cache;
 pub use agentic_core::workspace_host::{ContextRoot, WorkspaceReadError};
 pub use airway_admission::AirwayAdmissionResolver;
 pub use completion_policy::{AutomationCompletionPolicy, AutomationDelegationResolver};
-pub use config::{AutomationConfig, TaskType};
+pub use config::AutomationConfig;
 pub use error::AutomationError;
 pub use extension::AutomationMigrator;
 pub use ports::StepPorts;

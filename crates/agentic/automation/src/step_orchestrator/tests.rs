@@ -1,5 +1,6 @@
 use super::*;
-use crate::config::*;
+use crate::config::AutomationConfig;
+use oxy_config::model::*;
 
 fn make_orchestrator(results: HashMap<String, Value>) -> AutomationStepOrchestrator {
     AutomationStepOrchestrator {
@@ -48,21 +49,15 @@ fn test_conditional_matches_first_truthy_branch() {
     results.insert("count".into(), json!(10));
     let orch = make_orchestrator(results);
 
-    let cond = ConditionalConfig {
+    let cond = ConditionalTask {
         conditions: vec![
-            ConditionBranch {
-                condition: "count > 5".into(),
-                tasks: vec![TaskConfig {
-                    name: "big_task".into(),
-                    task_type: TaskType::Unknown,
-                }],
+            Condition {
+                if_expr: "count > 5".into(),
+                tasks: vec![Task::new("big_task", TaskType::Unknown)],
             },
-            ConditionBranch {
-                condition: "count > 0".into(),
-                tasks: vec![TaskConfig {
-                    name: "small_task".into(),
-                    task_type: TaskType::Unknown,
-                }],
+            Condition {
+                if_expr: "count > 0".into(),
+                tasks: vec![Task::new("small_task", TaskType::Unknown)],
             },
         ],
         else_tasks: None,
@@ -77,15 +72,12 @@ fn test_conditional_matches_first_truthy_branch() {
 fn test_conditional_falls_through_to_else() {
     let orch = make_orchestrator(HashMap::new());
 
-    let cond = ConditionalConfig {
-        conditions: vec![ConditionBranch {
-            condition: "false".into(),
+    let cond = ConditionalTask {
+        conditions: vec![Condition {
+            if_expr: "false".into(),
             tasks: vec![],
         }],
-        else_tasks: Some(vec![TaskConfig {
-            name: "fallback".into(),
-            task_type: TaskType::Unknown,
-        }]),
+        else_tasks: Some(vec![Task::new("fallback", TaskType::Unknown)]),
     };
 
     let result = orch.execute_conditional(&cond).unwrap();
@@ -96,9 +88,9 @@ fn test_conditional_falls_through_to_else() {
 fn test_conditional_no_match_no_else() {
     let orch = make_orchestrator(HashMap::new());
 
-    let cond = ConditionalConfig {
-        conditions: vec![ConditionBranch {
-            condition: "false".into(),
+    let cond = ConditionalTask {
+        conditions: vec![Condition {
+            if_expr: "false".into(),
             tasks: vec![],
         }],
         else_tasks: None,
@@ -128,7 +120,7 @@ fn test_majority_vote_all_same() {
 fn test_classify_step_agent_with_consistency_prompt() {
     let orch = make_orchestrator(HashMap::new());
 
-    let agent_task = AgentTaskConfig {
+    let agent_task = AgentTask {
         agent_ref: "my-agent".into(),
         prompt: "hello".into(),
         consistency_run: 3,
@@ -137,6 +129,7 @@ fn test_classify_step_agent_with_consistency_prompt() {
         consistency_prompt: Some("custom prompt".into()),
         consistency_model: None,
         output: None,
+        export: None,
     };
     let kind = orch.classify_step(&TaskType::Agent(agent_task));
     match kind {
@@ -154,7 +147,7 @@ fn test_classify_step_agent_inherits_automation_prompt() {
     let mut orch = make_orchestrator(HashMap::new());
     orch.workflow.consistency_prompt = Some("workflow prompt".into());
 
-    let agent_task = AgentTaskConfig {
+    let agent_task = AgentTask {
         agent_ref: "my-agent".into(),
         prompt: "hello".into(),
         consistency_run: 3,
@@ -163,6 +156,7 @@ fn test_classify_step_agent_inherits_automation_prompt() {
         consistency_prompt: None, // no task-level override
         consistency_model: None,
         output: None,
+        export: None,
     };
     let kind = orch.classify_step(&TaskType::Agent(agent_task));
     match kind {
@@ -180,7 +174,7 @@ fn test_classify_step_agent_task_prompt_overrides_automation() {
     let mut orch = make_orchestrator(HashMap::new());
     orch.workflow.consistency_prompt = Some("workflow prompt".into());
 
-    let agent_task = AgentTaskConfig {
+    let agent_task = AgentTask {
         agent_ref: "my-agent".into(),
         prompt: "hello".into(),
         consistency_run: 3,
@@ -189,6 +183,7 @@ fn test_classify_step_agent_task_prompt_overrides_automation() {
         consistency_prompt: Some("task prompt".into()),
         consistency_model: None,
         output: None,
+        export: None,
     };
     let kind = orch.classify_step(&TaskType::Agent(agent_task));
     match kind {
@@ -224,10 +219,8 @@ async fn test_bug_repro_answer_channel_closed_when_senders_dropped() {
     // Build a minimal 1-step workflow whose step delegates (triggers suspend).
     let workflow = AutomationConfig {
         name: "repro_wf".into(),
-        tasks: vec![TaskConfig {
-            name: "s0".into(),
-            task_type: TaskType::Unknown, // classify -> StepKind::Delegated
-        }],
+        // Unknown classifies as StepKind::Delegated.
+        tasks: vec![Task::new("s0", TaskType::Unknown)],
         description: String::new(),
         variables: None,
         consistency_prompt: None,
