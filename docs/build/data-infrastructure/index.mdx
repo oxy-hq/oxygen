@@ -1,12 +1,12 @@
 ---
 title: "Data Infrastructure"
 sidebarTitle: "Overview"
-description: "The engines that get your data in, shape it, and keep it running: Airhouse, Airway, Airform, and Airconductor"
+description: "The engines that get your data in, shape it, and keep it running: Airhouse, Airway, and Airconductor"
 ---
 
 **Pylon** is Oxygen's data infrastructure and the foundation of Oxygen Nexus, getting your data in and
-shaping it into clean tables that your [World Model](/guide/build/world-model)
-and agents can query. Four engines do the work:
+keeping it running, so your [World Model](/guide/build/world-model)
+and agents can query it. Three engines do the work:
 
 - **Airway** *loads*: it extracts data from the systems a business already
   runs and loads it into the warehouse, moving only what changed.
@@ -14,8 +14,6 @@ and agents can query. Four engines do the work:
   where that data lands, along with the facts
   [custom apps](/guide/build/custom-apps) record, with isolated databases and
   no long-lived keys.
-- **Airform** *shapes*: it turns raw tables into clean, tested ones with
-  version-controlled SQL models.
 - **Airconductor** *runs*: it queues each step and runs it in order, so a
   load, the SQL that shapes what it loaded, and the refresh of the model built
   on top happen in sequence and finish even if a server restarts partway
@@ -44,9 +42,6 @@ reports traces back to definitions you can read.
   </Card>
   <Card title="Airhouse" icon="warehouse" href="/guide/build/data-infrastructure/airhouse">
     The managed warehouse where your data lands.
-  </Card>
-  <Card title="Airform" icon="diagram-project" href="/guide/build/data-infrastructure/airform">
-    Version-controlled SQL models that land clean, tested tables.
   </Card>
   <Card title="Airconductor" icon="list-check" href="/guide/build/data-infrastructure/airconductor">
     The task engine that runs every load, step, and schedule to completion.

@@ -18,6 +18,10 @@
       "destination": "/build/world-model"
     },
     {
+      "source": "/build/data-infrastructure/airform",
+      "destination": "/build/data-infrastructure"
+    },
+    {
       "source": "/build/data-apps/:slug*",
       "destination": "/build/sdk"
     },
@@ -83,7 +87,6 @@
                   "build/data-infrastructure/airway/pipelines"
                 ]
               },
-              "build/data-infrastructure/airform",
               "build/data-infrastructure/airconductor"
             ]
           },

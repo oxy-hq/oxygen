@@ -1246,9 +1246,8 @@ impl PipelineTaskExecutor {
 
 /// Exchange a Google service-account key for a one-hour access token.
 ///
-/// The RS256 JWT-bearer flow, same as `crates/airform/src/adapter.rs` runs for
-/// BigQuery. Duplicated rather than shared: the two differ only in scope, and
-/// airform is a sibling this crate must not take a dependency on.
+/// The RS256 JWT-bearer flow Google's service-account keys use (the same flow
+/// BigQuery takes), scoped to what this executor reads.
 async fn mint_google_access_token(sa_json: &str, scope: &str) -> Result<String, String> {
     let key: serde_json::Value = serde_json::from_str(sa_json)
         .map_err(|e| format!("google service-account key is not valid JSON: {e}"))?;

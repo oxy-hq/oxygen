@@ -382,9 +382,6 @@ crates/simulation/                                 @haitrr @NTtanh
 crates/workspace-health/                           @haitrr @luong-komorebi
 crates/api-workspace-health/                       @haitrr @luong-komorebi
 
-# Airform (dbt-style modeling)
-crates/airform/                                    @haitrr @luong-komorebi
-
 # Experiments (new 2026-10, #3662) — pre-registered experiments from design to
 # report. All Hai's. Luong backs up on the semantic-model reasoning above; his one
 # commit here is a dead-code sweep, so this is a generalist backup.

@@ -152,10 +152,6 @@ t1 = [
 # callers name the driver ports in agentic-runtime (T1) instead (domain R5:
 # agentic-ports dissolved).
 t2 = [
-  # oxy-airform (Airform, dbt-style modeling) sits here since depth G2e, and
-  # nothing depends on it. Kept, not deleted (user, 2026-11-30). Since domain
-  # S7-4 it reads the workspace through the `oxy-config` ports
-  # (`WorkspaceConfig`, `SecretResolver`) and no longer names `oxy`.
   # oxy-compile-runtime sits here since domain S6 (2026-12-01): it is the
   # compile domain's adapter and saga (the worker over git, the task queue,
   # OLTP and telemetry; promote and reconcile), behind `oxy-compile`'s
@@ -186,7 +182,7 @@ t2 = [
   # tiers no longer refuse it a domain core (T1); rule
   # `config-adapter-names-no-domain` does.
   "oxy-config-loader",
-  "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
+  "agentic-http", "agentic-pipeline", "oxy-compile-runtime",
   "oxy-api-admin", "oxy-api-airway", "oxy-api-automations", "oxy-commands",
   # oxy-api-custom-apps-agent sits here since domain CA3 (2026-12-02): the
   # first piece cut out of oxy-api-custom-apps (the data plane, the agent ask,
@@ -286,7 +282,6 @@ allowed = []
 # and `backlog` are tables, not domains.
 access        = ["oxy-access", "oxy-api-admin"]
 airway        = ["agentic-airway", "oxy-api-airway"]
-airform       = ["oxy-airform"]
 analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
