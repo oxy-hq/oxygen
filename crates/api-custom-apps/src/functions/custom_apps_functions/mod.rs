@@ -648,7 +648,7 @@ async fn acquire_invocation(
 // ── Handler ──────────────────────────────────────────────────────────────
 
 /// A route call the serve route has authenticated and placed on this pod
-/// (`oxy_api_custom_apps::serve::function_request`, custom-apps split B5):
+/// (`oxy_api_custom_apps_serve::function_request`, custom-apps split B5):
 /// what the rest of the call reads. `oxy-server`'s `HostFunctionInvoker`
 /// builds it from the serve route's `FunctionCall`, with the data plane and the
 /// usage sink it holds.

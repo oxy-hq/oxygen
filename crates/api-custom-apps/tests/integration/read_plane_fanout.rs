@@ -23,15 +23,15 @@ use axum::routing::any;
 use chrono::{DateTime, Utc};
 use futures::StreamExt;
 use oxy_api_custom_apps::custom_apps_functions::read_plane::lake_sweep;
-use oxy_api_custom_apps::serve as custom_apps_serve;
-use oxy_api_custom_apps::serve::fn_events::listener::{self, Signal};
-use oxy_api_custom_apps::serve::fn_events::stream::{FnEvents, Out, Target};
 use oxy_custom_apps::planes::read_plane_notify::{PgNotifyInvalidator, notify, read_only_projects};
 use oxy_custom_apps_data::events::table::{ChangePage, Changed};
 use oxy_custom_apps_data::events::table_reader::{Columns, ReadError, SnapshotRange, TableReader};
 use oxy_custom_apps_data::read_plane_tag::{dep_tag, tag_key};
 use oxy_platform::db::{SslMode, listener_factory_from_env, listener_ssl_mode_from_env};
 use oxy_server::custom_apps_data_door::app_events::table_watch::reader;
+use oxy_server::custom_apps_serve_door::serve as custom_apps_serve;
+use oxy_server::custom_apps_serve_door::serve::fn_events::listener::{self, Signal};
+use oxy_server::custom_apps_serve_door::serve::fn_events::stream::{FnEvents, Out, Target};
 use oxy_shared::feature_flags::{FN_READ_PLANE, FeatureFlags, FlagScope};
 use oxy_shared::read_plane::{
     INVALIDATION_VERSION, Invalidation, Plane, RelationInvalidator, RelationKey, Scope,

@@ -76,7 +76,7 @@ pub enum Disposition {
 const CUSTOM_APP_TARGET_PREFIXES: [&str; 2] = ["oxy::app_function", "custom_app_function"];
 
 /// Every `custom_apps_*` module's default target contains this, whatever crate
-/// it lives in (`oxy_api_custom_apps::serve`,
+/// it lives in (`oxy_api_custom_apps_serve`,
 /// `oxy_host_dispatch::custom_apps_host_dispatch`).
 ///
 /// **This deliberately costs us Sentry visibility into Oxy's own custom-app
@@ -583,7 +583,7 @@ mod tests {
             "oxy_host_dispatch::custom_apps_host_dispatch",
             // The serving lift: the crate name carries the marker, so the modules
             // that left `oxy-app` stay behind the barrier.
-            "oxy_api_custom_apps::serve",
+            "oxy_api_custom_apps_serve",
             "oxy_api_custom_apps::admin::logs",
             // The data plane's query routes, out of `oxy-app` on 2026-11-13: an
             // `error!` on a warehouse failure sends nothing to Sentry from here.
@@ -657,7 +657,7 @@ mod tests {
         for module in [
             "oxy_api_custom_apps::functions::webhooks::app_function_env",
             "oxy_api_custom_apps::functions::webhooks",
-            "oxy_api_custom_apps::serve",
+            "oxy_api_custom_apps_serve",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -690,7 +690,7 @@ mod tests {
         for module in [
             "oxy_api_custom_apps::admin::app_publish_tokens_extra",
             "oxy_api_custom_apps::admin",
-            "oxy_api_custom_apps::serve",
+            "oxy_api_custom_apps_serve",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -1024,7 +1024,7 @@ mod tests {
             tracing::subscriber::with_default(subscriber, || {
                 tracing::error!(target: "custom_app_function", "a tenant's ctx.log error");
                 tracing::error!(target: "oxy::app_function", "the function pager");
-                tracing::error!(target: "oxy_api_custom_apps::serve", "bundle");
+                tracing::error!(target: "oxy_api_custom_apps_serve", "bundle");
                 tracing::error!(target: "oxy_api_threads::thread", "oxy's own error");
             });
         });
@@ -1063,7 +1063,7 @@ mod tests {
     fn a_log_from_a_custom_app_module_is_dropped() {
         for module in [
             "oxy_host_dispatch::custom_apps_host_dispatch",
-            "oxy_api_custom_apps::serve",
+            "oxy_api_custom_apps_serve",
             // The data plane's query routes, since they moved out of `oxy-app`'s
             // `projects` (2026-11-13). Their lines were shaped while they were
             // there; leaving Sentry Logs entirely here was chosen with the move.

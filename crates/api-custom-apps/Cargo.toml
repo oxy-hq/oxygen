@@ -5,7 +5,7 @@ authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
 # tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
-description = "Custom Apps HTTP surface: the /customer-apps bundle route, health, logs and the browser beacon, the Oxy Functions host and V8 runtime, publish and promote, sandboxes, secrets, migrations and the staff console — a sibling crate mounted by oxy-server"
+description = "Custom Apps HTTP surface: logs, the Oxy Functions host and V8 runtime, publish and promote, sandboxes, secrets, migrations and the staff console — a sibling crate mounted by oxy-server"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -158,7 +158,6 @@ oxy-cameras = { workspace = true }
 # builds them. Dev-only since depth agentic-4 B4b: an Oxy Function's
 # `ctx.airway` seeds through `AirwayRuns::start`.
 agentic-pipeline = { workspace = true }
-brotli = { workspace = true }
 # The sandbox teardown tests configure Airhouse, so the process-wide broker is
 # live; they install the platform port it forwards to (`oxy_platform::
 # ProcessPlatformDb`), as oxy-server does at boot.

@@ -91,6 +91,11 @@ oxy-api-custom-apps-data = { path = "../api-custom-apps-data" }
 # (`custom_apps_seams::custom_apps_publish_routes`), its OIDC exchange on the
 # public seam, its `Lifecycle` and seed moves behind the console ports.
 oxy-api-custom-apps-publish = { path = "../api-custom-apps-publish" }
+# The serve surface, cut out of oxy-api-custom-apps in custom-apps split C7: the
+# outer `/customer-apps/{*path}` route (`custom_apps_seams::outer`), its public
+# tree beside oxy-api-custom-apps' (`custom_apps_public_routes`), its console
+# routes handed into that crate's nest, its listeners and the bundle cache.
+oxy-api-custom-apps-serve = { path = "../api-custom-apps-serve" }
 oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
 # The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).

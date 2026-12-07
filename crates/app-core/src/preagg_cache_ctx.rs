@@ -1,7 +1,7 @@
 //! The Layer-1 preagg cache a request carries, for handlers that compile a
 //! semantic query through the same preagg-aware path the background worker uses.
 //! The workspace middleware attaches it; the custom-app serve route takes it
-//! as required router state (`oxy_api_custom_apps::serve::ServeState`) from
+//! as required router state (`oxy_api_custom_apps_serve::ServeState`) from
 //! the composition root.
 
 use std::future::Future;

@@ -29,10 +29,10 @@ use entity::prelude::Organizations;
 use entity::{org_members, org_members::OrgRole, organizations};
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
 use oxy_api_custom_apps::custom_apps_usage_queue as usage_queue;
-use oxy_api_custom_apps::serve as custom_apps_serve;
 use oxy_authn::user::UserService;
 use oxy_authz::Identity;
 use oxy_custom_apps::asset_manifest::{AssetManifest, SCHEMA_VERSION};
+use oxy_server::custom_apps_serve_door::serve as custom_apps_serve;
 use oxy_server::dev::seed::fixture as seed;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,

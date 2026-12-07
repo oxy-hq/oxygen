@@ -618,7 +618,7 @@ mod tests {
             .expect("init_sentry must install a before_send_log callback; it is barrier 2");
 
         assert!(
-            before_send_log(tracing_log(Some("oxy_api_custom_apps::serve"))).is_none(),
+            before_send_log(tracing_log(Some("oxy_api_custom_apps_serve"))).is_none(),
             "the installed callback must drop a custom-app module's log"
         );
         assert!(

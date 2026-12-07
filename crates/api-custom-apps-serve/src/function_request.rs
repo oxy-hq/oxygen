@@ -32,7 +32,7 @@ use tracing::error;
 use super::function_relay::FunctionRelay;
 use super::invocation_placement;
 use super::{ServeParts, ServeState};
-use crate::custom_apps_auth::authenticate_and_authorize;
+use crate::custom_apps_gate_auth::authenticate_and_authorize;
 use oxy_custom_apps::usage_probe::{UsageCounter, UsageProbe};
 
 /// The route template a sandbox agent token's `/fn` call is counted under.

@@ -1,4 +1,6 @@
-//! Subpath bundle serving for custom apps.
+//! The custom-app serve surface (custom-apps split C7, out of
+//! `oxy-api-custom-apps`' `serve` group): subpath bundle serving for custom
+//! apps, and what rides beside it.
 //!
 //! Serves custom-app frontends at `GET /customer-apps/{uuid}` and
 //! `GET /customer-apps/{uuid}/{*rest}`, gating each request with cookie or
@@ -44,6 +46,10 @@
 //! queries per page load on its own — that is exactly how the previous three
 //! lookups came to cost 300.
 
+// The serve route's chained cache, store and function futures exceed the
+// default type-layout query depth of 128, as they did in `oxy-api-custom-apps`.
+#![recursion_limit = "256"]
+
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
@@ -68,7 +74,12 @@ use oxy_custom_apps::resolve;
 pub(crate) mod rewrite;
 mod sources;
 
-// The rest of the `serve` group (domain phase CA3), re-exported at the crate root.
+// The rest of what serves an app: the routes and state oxy-server mounts
+// ([`routes`]), and the gate-auth construction (a private copy).
+mod custom_apps_gate_auth;
+pub(crate) use custom_apps_gate_auth::{auth_platform, gate_auth, master_key};
+mod routes;
+pub use routes::{ServePublicState, console_routes, public_route_roles, public_routes};
 pub mod beacon;
 pub mod bundle_cache;
 pub mod client;
@@ -79,9 +90,9 @@ pub mod function_relay;
 pub mod function_request;
 pub mod health;
 pub mod html_cache;
+pub(crate) mod invocation_placement;
 // The served request's and the beacon's wide events (custom-apps split C7-prep,
 // out of `usage::telemetry`).
-pub(crate) mod invocation_placement;
 pub mod serve_telemetry;
 
 use headers::*;

@@ -365,7 +365,7 @@ const ALLOWED: &[(&str, &str)] = &[
          feeds and sends read-plane invalidations; it is not on a request path",
     ),
     (
-        "@ca/serve/fn_events/listener.rs",
+        "@ca/fn_events/listener.rs",
         "process-wide read-plane LISTEN/NOTIFY listener, started once per process by \
          the `custom_app_fn_events_listener` background seam, plus the tokio_postgres \
          connection driver its notifications arrive through. Per-process by nature (it \
@@ -468,7 +468,7 @@ const ALLOWED: &[(&str, &str)] = &[
          the renewals belong to that request and stop with it",
     ),
     (
-        "@ca/serve/custom_apps_tail/listener.rs",
+        "@ca/custom_apps_tail/listener.rs",
         "process-wide LISTEN connection for the function log tail, started once, plus \
          its connection driver. Per-process by nature: it feeds this pod's streams",
     ),

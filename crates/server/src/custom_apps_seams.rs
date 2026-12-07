@@ -29,7 +29,6 @@ use axum::routing::any;
 use oxy_api_custom_apps::catalog_installs::sweep as catalog_installs_sweep;
 use oxy_api_custom_apps::custom_apps_usage_backfill::{self, USAGE_BACKFILL_KIND};
 use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
-use oxy_api_custom_apps::serve as custom_apps_serve;
 use oxy_api_custom_apps_data::app_events::relay as app_events_relay;
 use oxy_api_custom_apps_data::app_events::retention as app_events_retention;
 use oxy_api_custom_apps_data::app_events::table_watch as app_table_watch;
@@ -42,6 +41,12 @@ use oxy_api_custom_apps_environments::custom_apps_nonproduction::{
 use oxy_api_custom_apps_environments::custom_apps_sandboxes::{
     maintenance, migrations_task, oltp_task, teardown,
 };
+use oxy_api_custom_apps_serve as custom_apps_serve;
+// The serve surface's doors and public state, in their own modules
+// (custom-apps split C7).
+pub use crate::custom_apps_domain_routes::custom_apps_domain_routes;
+pub use crate::custom_apps_domain_routes::custom_apps_serve_public_state;
+pub use crate::custom_apps_usage_counter::custom_apps_usage_counter;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::storage::{retention, sweeper};
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
@@ -302,22 +307,6 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
     }
 }
 
-/// The custom-domain routing port (`oxy_custom_apps::custom_domains::
-/// DomainRoutes`) over the host dispatch: the one implementation, which the
-/// console's domain writes and the serve surface's sign-in handoff each take
-/// from this door (custom-apps split C7-prep).
-pub fn custom_apps_domain_routes() -> Arc<dyn oxy_custom_apps::custom_domains::DomainRoutes> {
-    Arc::new(crate::custom_apps_domain_routes::HostDispatchDomainRoutes)
-}
-
-/// The API-token usage count on the routes that authenticate inline
-/// (`oxy_custom_apps::usage_probe::UsageCounter`) over `oxy-authn`'s usage
-/// accumulator: the one implementation, which the function route and the log
-/// reads each take from this door (custom-apps split C7-prep).
-pub fn custom_apps_usage_counter() -> Arc<dyn oxy_custom_apps::usage_probe::UsageCounter> {
-    Arc::new(crate::custom_apps_usage_counter::AuthnUsageCounter)
-}
-
 /// App events, as the function host, the queued job and the decision loaders
 /// reach them (`oxy_custom_apps_data::ports::AppEventsHost`, custom-apps split
 /// C5-prep): the one implementation, which each of them takes from this door.
@@ -422,7 +411,9 @@ impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceCo
 /// app's kinds through a port the notifications surface implements (a surface
 /// may not depend on another). The promote checks' routes are a sibling's
 /// (domain CA3), and so are the publish saga's (custom-apps split C10b), both
-/// mounted inside the console's nest.
+/// mounted inside the console's nest, and the serve surface's live tail and
+/// outbox (custom-apps split C7), merged inside the console's guard stack
+/// where they always were.
 pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
     let environments = custom_apps_environment_routes(state);
     let state = custom_apps_state(state);
@@ -433,6 +424,7 @@ pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
         custom_apps_build_check_routes(),
         environments,
         publish,
+        oxy_api_custom_apps_serve::console_routes(),
     )
     .layer(axum::Extension(semantic_pinner()))
     .layer(axum::Extension(oxy_api_notifications::live_kinds()))
@@ -449,20 +441,36 @@ pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
         .with_state(())
 }
 
-/// The custom-app public tree: health, logs, webhooks, the shell and the
-/// bundle SDK's event ingest, and the staff event routes and an event's chain
+/// The custom-app public tree: logs, webhooks, the shell and the bundle SDK's
+/// event ingest; the staff event routes and an event's chain
 /// (`oxy-api-custom-apps-data`, custom-apps split C5), merged here so the
 /// `/customer-apps/{project_id}/events` route the two share holds both its
-/// methods, and the publish saga's OIDC exchange (`oxy-api-custom-apps-publish`,
-/// custom-apps split C10b). Its data plane and one-shot ask
-/// (`oxy-api-custom-apps-agent`, domain CA3) need the driver ports:
-/// `driver_seams`. Public so the surfaces' tests drive the merged tree the seam
-/// mounts.
+/// methods; the publish saga's OIDC exchange (`oxy-api-custom-apps-publish`,
+/// custom-apps split C10b); and the serve surface's health and custom-domain
+/// handoff (`oxy-api-custom-apps-serve`, custom-apps split C7). Its data plane
+/// and one-shot ask (`oxy-api-custom-apps-agent`, domain CA3) need the driver
+/// ports: `driver_seams`. Public so the surfaces' tests drive the merged tree
+/// the seam mounts.
 pub fn custom_apps_public_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::public_routes(custom_apps_state(state))
         .with_state(())
         .merge(oxy_api_custom_apps_data::public_routes())
         .merge(crate::custom_apps_console_ports::custom_apps_publish_public_routes())
+        .merge(
+            oxy_api_custom_apps_serve::public_routes(custom_apps_serve_public_state(state))
+                .with_state(()),
+        )
+}
+
+/// What the custom-app public tree ([`custom_apps_public_routes`]) declares:
+/// each piece's routes, in the order the tree merges them.
+pub(crate) fn public_route_roles()
+-> impl Iterator<Item = &'static oxy_shared::fleet_role::RouteRoleDecl> {
+    oxy_api_custom_apps::public_route_roles()
+        .iter()
+        .chain(oxy_api_custom_apps_data::public_route_roles())
+        .chain(crate::custom_apps_console_ports::custom_apps_publish_public_route_roles())
+        .chain(oxy_api_custom_apps_serve::public_route_roles())
 }
 
 /// The staff console's CI publish tokens, behind `PlatformApps`.
@@ -477,7 +485,7 @@ pub(crate) fn custom_apps_admin_sections(
 /// over the process's driver ports (`router::entry`, depth agentic-4 B4b),
 /// and layered onto the API tree as an `Extension` there.
 pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRuntime> {
-    Arc::new(oxy_api_custom_apps::serve::function_request::Runtime::new(
+    Arc::new(oxy_api_custom_apps_serve::function_request::Runtime::new(
         crate::runtime_host::compile_host(),
         oxy_compile_runtime::compiled_revisions(),
         custom_apps_function_relay(),
@@ -487,11 +495,11 @@ pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRunt
 }
 
 /// What runs a function call the serve route placed on this pod: the host
-/// (`oxy_api_custom_apps::serve::function_request::FunctionInvoker`,
+/// (`oxy_api_custom_apps_serve::function_request::FunctionInvoker`,
 /// custom-apps split B5), over `query_exec` and this binary's usage sink.
 pub fn custom_apps_function_invoker(
     query_exec: Arc<dyn FunctionQueryExecutor>,
-) -> Arc<dyn oxy_api_custom_apps::serve::function_request::FunctionInvoker> {
+) -> Arc<dyn oxy_api_custom_apps_serve::function_request::FunctionInvoker> {
     Arc::new(crate::function_invoker::HostFunctionInvoker::new(
         query_exec,
         custom_apps_usage_sink(),
@@ -501,10 +509,10 @@ pub fn custom_apps_function_invoker(
 }
 
 /// The relay a function invocation this pod cannot run takes to the Factory
-/// (`oxy_api_custom_apps::serve::function_relay`, domain S2-j), over this
+/// (`oxy_api_custom_apps_serve::function_relay`, domain S2-j), over this
 /// binary's `ide_proxy`.
 pub fn custom_apps_function_relay()
--> Arc<dyn oxy_api_custom_apps::serve::function_relay::FunctionRelay> {
+-> Arc<dyn oxy_api_custom_apps_serve::function_relay::FunctionRelay> {
     Arc::new(crate::function_relay::IdeProxyFunctionRelay)
 }
 
@@ -610,7 +618,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                     listener_tls_verification_from_env(),
                 ) {
                     (Ok(factory), Ok(tls)) => {
-                        oxy_api_custom_apps::custom_apps_tail::listener::install(
+                        oxy_api_custom_apps_serve::custom_apps_tail::listener::install(
                             factory,
                             tls,
                             deps.shutdown.clone(),

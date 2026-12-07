@@ -193,8 +193,7 @@ impl ListenHost for ServeListen {
     fn resolve_runtime_limits(&self) {
         // A `let` binding, not a field expression: `tracing` evaluates a field
         // only when the callsite is enabled, and this call publishes the gauge.
-        let bundle_cache_budget_bytes =
-            oxy_api_custom_apps::custom_apps_bundle_cache::resolve_budget();
+        let bundle_cache_budget_bytes = oxy_api_custom_apps_serve::bundle_cache::resolve_budget();
         tracing::info!(
             target: "oxy.custom_app.bundle_cache",
             budget_bytes = bundle_cache_budget_bytes,

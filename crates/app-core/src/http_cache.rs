@@ -1,6 +1,6 @@
 //! Validator helpers for the two surfaces that serve an HTML shell with
 //! `Cache-Control: no-cache` — the admin SPA (`oxy-server`'s `commands::serve`) and
-//! custom-app bundles (`oxy_api_custom_apps::serve`).
+//! custom-app bundles (`oxy_api_custom_apps_serve`).
 //!
 //! Both must revalidate on every load, so both need a validator, and a
 //! validator format that drifts between them is a bug that only shows up as

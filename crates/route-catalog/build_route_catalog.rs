@@ -390,6 +390,22 @@ const SEEDS: &[Seed] = &[
         "oxy_api_custom_apps_publish",
         "public_routes",
     ),
+    // The serve surface's health and custom-domain handoff, out of
+    // `oxy_api_custom_apps::public_routes` in custom-apps split C7, merged on
+    // the same public seam by `oxy-server`; and its live tail and outbox,
+    // handed into the `/customer-apps` nest below.
+    seed(
+        "public",
+        "/api",
+        "oxy_api_custom_apps_serve::routes",
+        "public_routes",
+    ),
+    seed(
+        "org",
+        "/api/customer-apps",
+        "oxy_api_custom_apps_serve::routes",
+        "console_routes",
+    ),
     seed("org", "/api", "oxy_api_custom_apps", "routes"),
     // The publish saga (custom-apps split C10b): handed into that
     // `/customer-apps` nest, its console routes inside the guard stack and the

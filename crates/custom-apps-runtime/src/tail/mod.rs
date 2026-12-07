@@ -5,7 +5,7 @@
 //! `app_environment_tails` leases it reads ([`watchers`]).
 //!
 //! Here, below both, because the function host produces and the serve surface's
-//! route (`oxy_api_custom_apps::custom_apps_tail`: the listener, the bus, the
+//! route (`oxy_api_custom_apps_serve::custom_apps_tail`: the listener, the bus, the
 //! stream, the resume and who may tail what) consumes. The fan-out design and
 //! its bounds are written up there.
 

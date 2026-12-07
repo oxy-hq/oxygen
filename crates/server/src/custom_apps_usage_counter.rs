@@ -30,3 +30,11 @@ impl UsageCounter for AuthnUsageCounter {
         });
     }
 }
+
+/// The API-token usage count on the routes that authenticate inline
+/// (`oxy_custom_apps::usage_probe::UsageCounter`) over `oxy-authn`'s usage
+/// accumulator: the one implementation, which the function route and the log
+/// reads each take from this door (custom-apps split C7-prep).
+pub fn custom_apps_usage_counter() -> std::sync::Arc<dyn UsageCounter> {
+    std::sync::Arc::new(AuthnUsageCounter)
+}

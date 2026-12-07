@@ -309,11 +309,13 @@ skill** rather than reasoning it out again — its `SKILL.md` carries the full c
 
 PRs that violate the right-hand column should be challenged through the matching skill.
 
-¹ **Scoped to `crates/api-custom-apps/`** (`crates/api-custom-apps/.claude/skills/`): Claude
-Code loads a nested skill the first time it reads or edits a file under that directory, not at
-startup, so read a `crates/api-custom-apps` file (the `/customer-apps` serving routes live
-there) before reaching for it; it is invoked as `/crates/api-custom-apps:<name>`. It was
-`crates/app`'s until decompose DEL deleted that crate (2026-11-25).
+¹ **Scoped to `crates/api-custom-apps-serve/`** (`crates/api-custom-apps-serve/.claude/skills/`,
+symlinked into `crates/api-custom-apps-agent/`): Claude Code loads a nested skill the first time
+it reads or edits a file under that directory, not at startup, so read a
+`crates/api-custom-apps-serve` file (the `/customer-apps` serving routes live there) before
+reaching for it; it is invoked as `/crates/api-custom-apps-serve:<name>`. It was
+`crates/api-custom-apps`' until custom-apps split C7 cut the serve surface out, and `crates/app`'s
+until decompose DEL deleted that crate (2026-11-25).
 Area-only skills live next to their area this way (`web-app/.claude/skills/` too) so they cost
 no context elsewhere. The platform skills in `sdk/cli/skills/` are symlinked the same way into
 the crates that implement them — see `internal-docs/platform-skills.md`.

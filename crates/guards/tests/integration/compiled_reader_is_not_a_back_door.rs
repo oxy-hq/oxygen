@@ -100,19 +100,19 @@ const ALLOWED: &[(&str, &str)] = &[
          before) carries the port. It carries the port and resolves nothing.",
     ),
     (
-        "@ca/serve/mod.rs",
+        "../api-custom-apps-serve/src/lib.rs",
         "`ServeState` carries the `oxy_compile::CompiledRevisions` port the \
          function placement asks through (`servability`, domain S2-f). It \
          carries the port and resolves nothing.",
     ),
     (
-        "@ca/serve/function_request.rs",
+        "@ca/function_request.rs",
         "The function `Runtime` carries the port into the `ServeState` it \
          builds (domain S2-f; out of `functions/function_runtime.rs` with \
          custom-apps split B5). It resolves nothing.",
     ),
     (
-        "@ca/serve/invocation_placement.rs",
+        "@ca/invocation_placement.rs",
         "Hands the port to `servability`, the placement decision listed below \
          (domain S2-f). It resolves nothing itself.",
     ),

@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 
 use agentic_core::run_observers::{LakeWrite, LakeWriteObserver, LakeWritten};
 use oxy_api_custom_apps::custom_apps_functions::read_plane::{self, lake_sweep};
-use oxy_api_custom_apps::serve::fn_events;
+use oxy_api_custom_apps_serve::fn_events;
 use oxy_custom_apps::planes::read_plane_notify::PgNotifyInvalidator;
 use oxy_shared::read_plane::{
     INVALIDATION_VERSION, Invalidation, Plane, RelationInvalidator, RelationKey, Scope,

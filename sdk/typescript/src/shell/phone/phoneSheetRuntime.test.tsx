@@ -17,7 +17,7 @@ import { $, $$, click, render as mount } from "./phone.harness";
 import { replacePageFrom } from "./sheetHistory";
 
 const PAGE = "http://localhost:3000/page";
-const RUNTIME = resolve(process.cwd(), "../../crates/api-custom-apps/src/serve/client/runtime.js");
+const RUNTIME = resolve(process.cwd(), "../../crates/api-custom-apps-serve/src/client/runtime.js");
 
 /** The rewrite as shipped: from its state to the listeners after the patch. */
 function installRuntime() {

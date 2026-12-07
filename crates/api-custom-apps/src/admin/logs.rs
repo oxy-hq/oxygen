@@ -38,7 +38,7 @@
 //!
 //! ## Why resolution happens here rather than in the browser
 //!
-//! Because the maps are not shipped. `crate::serve::sources::is_source_map`
+//! Because the maps are not shipped. `oxy_api_custom_apps_serve::sources::is_source_map`
 //! now 404s every `.map`, so the only place a map and a stack meet is on the
 //! server, for a caller who has already passed the app-admin gate. See
 //! `custom_apps_sourcemap`.

@@ -58,6 +58,12 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "api-custom-apps-publish",
         surface: true,
     },
+    // The serve surface (`/customer-apps/{*path}`, health, the custom-domain
+    // handoff, the live tail), cut out of `api-custom-apps` in custom-apps split C7.
+    CustomAppsCrate {
+        dir: "api-custom-apps-serve",
+        surface: true,
+    },
     CustomAppsCrate {
         dir: "custom-apps",
         surface: false,

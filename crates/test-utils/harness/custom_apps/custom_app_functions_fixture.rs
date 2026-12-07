@@ -466,6 +466,7 @@ pub(crate) fn flat_api_router() -> Router {
             oxy_server::custom_apps_build_check_routes(),
             oxy_server::custom_apps_environment_routes(&app_state),
             oxy_server::custom_apps_publish_routes(state.publisher.clone()),
+            custom_apps_serve::console_routes(),
         )
         .with_state(()),
         // The agent piece's data plane, ask and automation run, built by
@@ -474,6 +475,14 @@ pub(crate) fn flat_api_router() -> Router {
         oxy_api_custom_apps::public_routes(state.clone())
             .with_state(())
             .merge(oxy_server::custom_apps_publish_public_routes().with_state(()))
+            // The serve surface's health and custom-domain handoff (custom-apps
+            // split C7), as `custom_apps_seams::custom_apps_public_routes` merges them.
+            .merge(
+                custom_apps_serve::public_routes(oxy_server::custom_apps_serve_public_state(
+                    &oxy_server::router::bare_app_state(),
+                ))
+                .with_state(()),
+            )
             .merge(
                 oxy_server::driver_seams::custom_apps_agent_routes(
                     &agentic_pipeline::drivers::PipelineDrivers::detached(),

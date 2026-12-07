@@ -88,7 +88,7 @@ use oxy_platform::db::establish_connection;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
-use crate::custom_apps_auth::authenticate_and_authorize;
+use crate::custom_apps_gate_auth::authenticate_and_authorize;
 use oxy_custom_apps::env_resolve::{ResolvedEnvironment, may_open_non_production};
 use oxy_custom_apps::source::AppSource;
 use oxy_surface_core::custom_app_environment::AppEnvironment;

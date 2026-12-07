@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request};
 use axum::response::Response;
-use oxy_api_custom_apps::serve::function_relay::FunctionRelay;
+use oxy_api_custom_apps_serve::function_relay::FunctionRelay;
 use oxy_surface_core::pods::role_manifest::current_process_role;
 
 use crate::ide_proxy::{self, ForwardReason};

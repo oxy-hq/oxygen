@@ -3,22 +3,23 @@
 //! this crate and the one binary that composes it, not into `oxy-app` and every
 //! one of its test binaries.
 //!
-//! - [`serve`], [`client`], [`beacon`], [`html_cache`]: the
-//!   `/customer-apps/{*path}` route that serves a published bundle (and
-//!   dispatches `POST …/fn/<name>` to the function runtime), the service worker
-//!   and client runtime it injects, and the browser beacon it answers for.
-//! - [`health`], [`logs`]: `/customer-apps/{org}/{app}/health`, `/logs`, `/errors`
+//! - The `/customer-apps/{*path}` route that serves a published bundle, the
+//!   client it injects, its beacon, health, the custom-domain handoff and the
+//!   live tail are `oxy-api-custom-apps-serve`'s since custom-apps split C7, a
+//!   sibling `oxy-server` mounts; the tail's console routes arrive in
+//!   [`routes`] as `serve_console`.
+//! - [`logs`]: `/customer-apps/{org}/{app}/logs`, `/errors`
 //!   ([`sourcemap`] resolves an error's stack for `/errors`).
 //! - [`custom_apps_functions`]: the Oxy Functions host, the V8 runtime, the host
 //!   ops and their policy; [`webhooks`] and [`app_function_executor`] run them
 //!   from a provider's call or the task queue.
-//! - [`custom_apps_tail`]: the lifecycle. Publish, promote and rollback are
-//!   `oxy-api-custom-apps-publish`'s (custom-apps split C10b), a sibling this
-//!   crate does not name: its routes arrive in [`routes`] as [`PublishRoutes`].
-//!   The environments (sandboxes, secrets, migrations, non-production,
-//!   schedules, the staging held list) are `oxy-api-custom-apps-environments`'
-//!   since custom-apps split C6, another sibling `oxy-server` mounts: their
-//!   console routes arrive in [`routes`] as [`EnvironmentRoutes`].
+//! - Publish, promote and rollback are `oxy-api-custom-apps-publish`'s
+//!   (custom-apps split C10b), a sibling this crate does not name: its routes
+//!   arrive in [`routes`] as [`PublishRoutes`]. The environments (sandboxes,
+//!   secrets, migrations, non-production, schedules, the staging held list) are
+//!   `oxy-api-custom-apps-environments`' since custom-apps split C6, another
+//!   sibling `oxy-server` mounts: their console routes arrive in [`routes`] as
+//!   [`EnvironmentRoutes`].
 //! - [`admin`]: the staff console, `/api/customer-apps`, behind
 //!   [`admin::apps::guarded`], and the CI publish tokens,
 //!   `/api/admin/app-publish-tokens`, on the admin seam ([`admin_sections`]).
@@ -52,9 +53,6 @@
 //!   `build_public_routes` with **no** auth layer. Each handler authenticates
 //!   inline (a session cookie, a bearer token, or an HMAC), and does so before it
 //!   looks the app up, so an anonymous caller cannot tell whether an app exists;
-//! - [`serve::serve_dispatch`] on the top-level `/customer-apps/{*path}` route
-//!   `oxy-server`'s `serve` builds over its driver ports (its layers and its
-//!   required [`serve::ServeState`] are built by the composition root), with [`serve::serve_dispatch_roles`] as `SurfaceSeams::outer_decls`;
 //! - [`admin_sections`] on `SurfaceSeams::admin`, inside `/api/admin`;
 //! - the task executors, background jobs, [`function_runtime`], the `oxy migrate`
 //!   report and the demo seed's half, which `oxy-server`'s `custom_apps_seams`
@@ -66,7 +64,6 @@
 
 pub mod admin;
 mod functions;
-pub mod serve;
 mod state;
 pub mod usage;
 
@@ -96,7 +93,6 @@ pub use functions::{
     app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
     webhooks, write_record_audit,
 };
-pub use serve::{beacon, client, custom_apps_tail, custom_domains, health, html_cache};
 
 // ── the names the moved modules reach their neighbours by ─────────────────────
 //
@@ -126,7 +122,6 @@ pub use oxy_custom_apps::tracking as custom_apps_tracking;
 pub use oxy_custom_apps::updates as custom_apps_updates;
 pub use oxy_custom_apps::usage_airhouse as custom_apps_usage_airhouse;
 pub use oxy_surface_core::agent_body as custom_apps_agent_body;
-pub use serve::bundle_cache as custom_apps_bundle_cache;
 /// The usage rows' bounded queue (`oxy_custom_apps::usage_queue`), with its
 /// test flush hook over this process's platform database.
 pub mod custom_apps_usage_queue {
@@ -258,11 +253,15 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// [`BuildCheckRoutes`]. `environments` are the environments' console routes
 /// (custom-apps split C6, see [`EnvironmentRoutes`]); `publish` are the publish
 /// saga's (custom-apps split C10b), mounted the same way: see [`PublishRoutes`].
+/// `serve_console` is the live tail and the outbox
+/// (`oxy_api_custom_apps_serve::console_routes`, custom-apps split C7), built by
+/// `oxy-server` and merged under the same guard stack, in the same place.
 pub fn routes(
     state: CustomAppsState,
     checks: BuildCheckRoutes,
     environments: EnvironmentRoutes,
     publish: PublishRoutes,
+    serve_console: Router<CustomAppsState>,
 ) -> Router {
     let platform = &state.platform.clone();
     Router::new()
@@ -309,26 +308,11 @@ pub fn routes(
                     // access, flattened with its org + grant metadata. See
                     // `admin::oxy_access`.
                     .route("/oxy-access", get(admin::oxy_access::list_grants))
-                    // Live tail of one environment's function invocations (SSE) —
-                    // see `custom_apps_tail`. FleetOk with the nest: producers
-                    // `NOTIFY` and every replica `LISTEN`s, so any replica holds
-                    // the stream whichever process runs the function. Under the
-                    // four layers, like the routes above; the handler then asks
-                    // production for an app admin and every other environment for
-                    // `Action::AppNonProduction`.
-                    .route(
-                        "/{id}/environments/{name}/tail",
-                        get(custom_apps_tail::handler::tail),
-                    )
-                    // The email and notifications an environment captured
-                    // instead of sending (its messages plane's `capture`),
-                    // newest first: objects of its own storage silo, read
-                    // from the object store. FleetOk with the nest, and the
-                    // tail's door: `custom_apps_tail::outbox`.
-                    .route(
-                        "/{id}/environments/{name}/outbox",
-                        get(custom_apps_tail::outbox::list),
-                    )
+                    // The live tail and the outbox of one environment
+                    // (`oxy-api-custom-apps-serve`'s, custom-apps split C7),
+                    // handed in by `oxy-server` and kept under the four layers
+                    // where they always were.
+                    .merge(serve_console)
                     // The publish saga's console routes, promote and rollback
                     // (environments design §5.5a) and the trusted-publishing
                     // config (`oxy_api_custom_apps_publish::console_routes`),
@@ -490,15 +474,9 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 /// The routes that authenticate inline (or by an HMAC) and so sit outside the
 /// auth stack.
 ///
-/// External liveness for ONE published custom app is in the public router
-/// because it authenticates inline (session cookie or bearer token) like its
-/// neighbours — and the token is mandatory: auth runs before the app lookup so
-/// an unauthenticated caller gets 401 whether or not the app exists, which is
-/// what keeps this from becoming an app-enumeration oracle. Two forms:
-/// slug-explicit (pollable from the admin host, one monitor for every app) and
-/// Host-resolved (`/customer-apps/health` on an `<org>--<slug>.customer-apps.<zone>`
-/// subdomain, where `/api/*` is the only prefix the subdomain rewrite passes
-/// through). NOT a k8s probe — see the [`health`] module docs.
+/// External liveness for one published app (`/health`) and the custom-domain
+/// handoff sit beside this tree on the same public seam since custom-apps
+/// split C7: they are `oxy-api-custom-apps-serve`'s `public_routes`.
 ///
 /// Per-app debuggability — persisted Oxy Function output, and browser errors
 /// with source maps applied server-side — has the same inline AUTHENTICATION as
@@ -521,11 +499,6 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 pub fn public_routes(state: CustomAppsState) -> Router {
     Router::new()
         .route(
-            "/customer-apps/{org_slug}/{app_slug}/health",
-            get(health::get_health),
-        )
-        .route("/customer-apps/health", get(health::get_health_for_host))
-        .route(
             "/customer-apps/{org_slug}/{app_slug}/logs",
             get(logs::get_logs),
         )
@@ -543,23 +516,6 @@ pub fn public_routes(state: CustomAppsState) -> Router {
         // The trusted-publishing OIDC exchange is `oxy-api-custom-apps-publish`'s
         // since custom-apps split C10b, merged beside this tree on the same
         // public seam by `oxy-server`.
-        // Custom domains: the sign-in handoff (authorize on the product host,
-        // session on the custom domain — each checks which host it is on) and
-        // the TLS edge's "may I issue for this name?". Each is a browser
-        // navigation or an edge probe that authenticates inline or not at all;
-        // all Postgres reads behind the resolver cache, so FleetOk.
-        .route(
-            "/custom-domains/authorize",
-            get(custom_domains::handoff::authorize),
-        )
-        .route(
-            "/custom-domains/session",
-            get(custom_domains::handoff::session),
-        )
-        .route(
-            "/custom-domains/tls-ask",
-            get(custom_domains::handoff::tls_ask),
-        )
         .route(
             "/webhooks/apps/{org_slug}/{app_slug}/{function_name}",
             post(webhooks::app_function::app_function_webhook),
@@ -651,21 +607,16 @@ pub fn admin_routes(state: CustomAppsState) -> Router {
 }
 
 /// Every route [`public_routes`] mounts, and which pod may serve it. All FleetOk:
-/// health reads the build store and Postgres, logs are ClickHouse reads plus
+/// logs are ClickHouse reads plus
 /// build-store maps, and the rest are Postgres and the secret store, which every
 /// replica has — declared explicitly because the type gate
 /// `RoleRouter::route_fleet` used to provide does not reach across the crate
 /// line. Paths are absolute: the public seam merges this crate at the `/api` root.
 pub fn public_route_roles() -> &'static [RouteRoleDecl] {
     const ROLES: &[RouteRoleDecl] = &[
-        fleet("/customer-apps/{org_slug}/{app_slug}/health"),
-        fleet("/customer-apps/health"),
         fleet("/customer-apps/{org_slug}/{app_slug}/logs"),
         fleet("/customer-apps/{org_slug}/{app_slug}/errors"),
         fleet("/customer-apps/{org_slug}/{app_slug}/invocations"),
-        fleet("/custom-domains/authorize"),
-        fleet("/custom-domains/session"),
-        fleet("/custom-domains/tls-ask"),
         fleet("/webhooks/apps/{org_slug}/{app_slug}/{function_name}"),
         fleet("/webhooks/apps-env/{environment}/{org_slug}/{app_slug}/{function_name}"),
         fleet("/apps/{org_slug}/{app_slug}/build-config"),

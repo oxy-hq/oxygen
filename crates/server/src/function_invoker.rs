@@ -9,7 +9,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use axum::response::Response;
 use oxy_api_custom_apps::custom_apps_functions::{RouteInvocation, invoke_admitted};
-use oxy_api_custom_apps::serve::function_request::{FunctionCall, FunctionInvoker};
+use oxy_api_custom_apps_serve::function_request::{FunctionCall, FunctionInvoker};
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps_data::ports::AppEventsHost;
 use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;

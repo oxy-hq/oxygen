@@ -11,7 +11,7 @@
 //! for an internal tool is a wider audience than the author assumed.
 //!
 //! So maps stay in the build store, are **not served** (see
-//! `crate::serve::sources::is_source_map`), and are applied here, at read
+//! `oxy_api_custom_apps_serve::sources::is_source_map`), and are applied here, at read
 //! time, for an app-admin looking at an error. The bytes never reach a browser.
 //!
 //! ## Failure is always partial, never fatal

@@ -89,11 +89,12 @@ pub mod custom_apps_environments_door {
 /// The serve surface (`/customer-apps/{*path}`: the bundle route, the function
 /// request it dispatches, the live tail and the read plane's stream), as the
 /// integration tests and the shared harness fixtures of the custom-apps
-/// surfaces reach it (custom-apps split C7-prep). The publish door's shape: the
-/// cut that moves `serve` into its own crate changes this module, not them. A
-/// T4 re-export, which the re-export rule allows.
+/// surfaces reach it (custom-apps split C7-prep), `oxy-api-custom-apps-serve`
+/// since the C7 cut. The publish door's shape: a sibling's tests take
+/// `oxy-server` as a dev-dependency, never the serve piece itself. A T4
+/// re-export, which the re-export rule allows.
 pub mod custom_apps_serve_door {
-    pub use oxy_api_custom_apps::serve;
+    pub use oxy_api_custom_apps_serve as serve;
 }
 mod threads_seams;
 pub use custom_apps_environment_seams::{
@@ -103,7 +104,8 @@ pub use custom_apps_environment_seams::{
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
     custom_apps_domain_routes, custom_apps_function_invoker, custom_apps_function_relay,
-    custom_apps_public_routes, custom_apps_publisher, custom_apps_state, custom_apps_usage_counter,
+    custom_apps_public_routes, custom_apps_publisher, custom_apps_serve_public_state,
+    custom_apps_state, custom_apps_usage_counter,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
@@ -512,9 +514,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .iter()
                 .chain(oxy_api_frontline::public_route_roles())
                 .chain(oxy_api_identity::public_route_roles())
-                .chain(oxy_api_custom_apps::public_route_roles())
-                .chain(oxy_api_custom_apps_data::public_route_roles())
-                .chain(custom_apps_console_ports::custom_apps_publish_public_route_roles())
+                .chain(custom_apps_seams::public_route_roles())
                 .chain(oxy_api_custom_apps_agent::route_roles())
                 .chain(oxy_api_decision::public_route_roles())
                 .chain(oxy_api_slack::public_route_roles())
@@ -615,7 +615,7 @@ pub fn surface_seams() -> SurfaceSeams {
             // driver (`TickPass::EveryLoop`), where `oxy-app` called it inline.
             .chain(custom_apps_seams::usage_report_ticks())
             .collect(),
-        outer_decls: oxy_api_custom_apps::serve::serve_dispatch_roles().to_vec(),
+        outer_decls: oxy_api_custom_apps_serve::serve_dispatch_roles().to_vec(),
         // Opens a decision run's module on its own V8 isolate.
         // What `ctx.math` starts and reads decision runs through.
         decision_runs: Some(oxy_api_decision::decision_runs(

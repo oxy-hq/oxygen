@@ -194,7 +194,7 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
             "letpublish=crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());",
         )
         && api_routes.contains(
-            "oxy_api_custom_apps::routes(state,custom_apps_build_check_routes(),environments,publish)",
+            "oxy_api_custom_apps::routes(state,custom_apps_build_check_routes(),environments,publish,oxy_api_custom_apps_serve::console_routes())",
         );
     let state_seams = code("crates/server/src/state_seams.rs");
     let mounted = between(&state_seams, "api:&[", "]")

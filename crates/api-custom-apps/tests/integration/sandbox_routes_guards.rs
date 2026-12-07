@@ -286,7 +286,9 @@ fn the_routes_are_mounted_inside_the_console_guards() {
         // The sandboxes' routes arrive as the environments piece's console
         // router (custom-apps split C6), merged here inside the stack.
         position(".merge(environments.console)"),
-        position("\"/{id}/environments/{name}/outbox\","),
+        // The outbox and the live tail are the serve surface's since
+        // custom-apps split C7, handed in as `serve_console` and merged here.
+        position(".merge(serve_console)"),
     ] {
         assert!(
             open < route && route < close,

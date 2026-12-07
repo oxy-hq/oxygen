@@ -61,6 +61,14 @@ fn custom_apps_public_routes() -> Router<oxy_server::app_state::AppState> {
     oxy_api_custom_apps::public_routes(custom_apps_state())
         .with_state(())
         .merge(oxy_api_custom_apps_publish::public_routes().with_state(()))
+        // The serve surface's health and custom-domain handoff (custom-apps
+        // split C7), as `custom_apps_seams::custom_apps_public_routes` merges them.
+        .merge(
+            oxy_server::custom_apps_serve_door::serve::public_routes(
+                oxy_server::custom_apps_serve_public_state(&oxy_server::router::bare_app_state()),
+            )
+            .with_state(()),
+        )
         .merge(
             oxy_server::driver_seams::custom_apps_agent_routes(
                 &oxy_server::agentic_surface::detached_drivers(),
@@ -152,6 +160,7 @@ pub(crate) fn flat_api() -> Router {
                 oxy_server::custom_apps_build_check_routes(),
                 oxy_server::custom_apps_environment_routes(&oxy_server::router::bare_app_state()),
                 oxy_server::custom_apps_publish_routes(custom_apps_state().publisher),
+                oxy_server::custom_apps_serve_door::serve::console_routes(),
             )
             .layer(axum::Extension(oxy_api_notifications::live_kinds()))
             .with_state(()),

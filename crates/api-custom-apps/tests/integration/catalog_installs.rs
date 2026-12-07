@@ -306,7 +306,7 @@ async fn an_install_serves_its_catalog_apps_build_under_its_own_identity() {
 #[tokio::test]
 async fn an_installs_health_is_its_catalog_apps_build() {
     let s = served().await;
-    let health = oxy_api_custom_apps::health::get_health(
+    let health = oxy_server::custom_apps_serve_door::serve::health::get_health(
         Path((s.org.slug.clone(), "starter".to_string())),
         axum::http::HeaderMap::new(),
     )

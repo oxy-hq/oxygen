@@ -45,6 +45,7 @@ crates/api-custom-apps-environments/               @luong-komorebi @NTtanh
 crates/api-custom-apps-data/                       @luong-komorebi @NTtanh
 # The publish saga, cut out of it in custom-apps split C10b; owners unchanged.
 crates/api-custom-apps-publish/                    @luong-komorebi @NTtanh
+crates/api-custom-apps-serve/                      @luong-komorebi @NTtanh
 # (`crates/app/src/server/api/custom_apps_*` is gone: its last file,
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)
@@ -73,7 +74,7 @@ internal-docs/customer-apps*.md                    @luong-komorebi @NTtanh
 # `custom-app*` and `customer-apps*` are both in use as doc prefixes; the
 # vibe-coding doc that used to sit here went away with v0 sources (#3244).
 internal-docs/custom-app*.md                       @luong-komorebi @NTtanh
-crates/api-custom-apps/.claude/skills/oxy-customer-apps-perf/ @luong-komorebi @NTtanh
+crates/api-custom-apps-serve/.claude/skills/oxy-customer-apps-perf/ @luong-komorebi @NTtanh
 
 # Admin & staff surfaces (workspace-health carve-out is re-owned by Hai below)
 crates/server/src/admin/                           @luong-komorebi @haitrr

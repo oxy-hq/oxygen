@@ -352,6 +352,6 @@ pub struct ServeBundleSeed;
 
 impl BundleSeed for ServeBundleSeed {
     fn seed(&self, app_id: Uuid, build_id: &str, rel_path: &str, bytes: axum::body::Bytes) {
-        oxy_api_custom_apps::custom_apps_bundle_cache::seed(app_id, build_id, rel_path, bytes);
+        oxy_api_custom_apps_serve::bundle_cache::seed(app_id, build_id, rel_path, bytes);
     }
 }

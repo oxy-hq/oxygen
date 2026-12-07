@@ -142,7 +142,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_BUNDLE_CACHE_MAX_MB",
-        "@ca/serve/bundle_cache.rs",
+        "@ca/bundle_cache.rs",
         "the custom-app serve path's cache budget (in the surface since domain CA11); migrate into its config when next touched",
     ),
     (
@@ -407,7 +407,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOM_DOMAIN_SCHEME",
-        "@ca/serve/custom_domains/handoff.rs",
+        "@ca/custom_domains/handoff.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

@@ -18,7 +18,7 @@
 //! look right.
 
 use oxy_api_custom_apps::public_route_roles;
-use oxy_api_custom_apps::serve::serve_dispatch_roles;
+use oxy_server::custom_apps_serve_door::serve::serve_dispatch_roles;
 use oxy_server::role_manifest::install_route_declarations_for_tests_with;
 use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
 

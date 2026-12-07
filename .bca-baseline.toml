@@ -3007,61 +3007,61 @@ metric = "abc"
 value = 50.49752469181039
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client.rs"
+path = "crates/api-custom-apps-serve/src/client.rs"
 qualified = "strip_comments"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/runtime.js"
+path = "crates/api-custom-apps-serve/src/client/runtime.js"
 qualified = "<anon@L53>"
 metric = "abc"
 value = 101.07423014794622
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/runtime.js"
+path = "crates/api-custom-apps-serve/src/client/runtime.js"
 qualified = "<anon@L53>"
 metric = "cognitive"
 value = 39.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/runtime.js"
+path = "crates/api-custom-apps-serve/src/client/runtime.js"
 qualified = "<anon@L53>"
 metric = "cyclomatic"
 value = 34.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/runtime.js"
+path = "crates/api-custom-apps-serve/src/client/runtime.js"
 qualified = "<anon@L53>::flush"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/runtime.js"
+path = "crates/api-custom-apps-serve/src/client/runtime.js"
 qualified = "<anon@L53>::reloadTo"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/runtime.js"
+path = "crates/api-custom-apps-serve/src/client/runtime.js"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 708.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/runtime.js"
+path = "crates/api-custom-apps-serve/src/client/runtime.js"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1207.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/sw.js"
+path = "crates/api-custom-apps-serve/src/client/sw.js"
 qualified = "<anon@L302>"
 metric = "cognitive"
 value = 25.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/client/sw.js"
+path = "crates/api-custom-apps-serve/src/client/sw.js"
 qualified = "<anon@L302>"
 metric = "cyclomatic"
 value = 16.0
@@ -3571,7 +3571,7 @@ metric = "abc"
 value = 47.3392015141785
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/custom_apps_tail/handler.rs"
+path = "crates/api-custom-apps-serve/src/custom_apps_tail/handler.rs"
 qualified = "open"
 metric = "nargs"
 value = 6.0
@@ -3625,7 +3625,7 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/html_cache.rs"
+path = "crates/api-custom-apps-serve/src/html_cache.rs"
 qualified = "k"
 metric = "nargs"
 value = 6.0
@@ -3673,43 +3673,43 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/headers.rs"
+path = "crates/api-custom-apps-serve/src/headers.rs"
 qualified = "guess_content_type"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/mod.rs"
+path = "crates/api-custom-apps-serve/src/lib.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 874.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/mod.rs"
+path = "crates/api-custom-apps-serve/src/lib.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1413.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/sources.rs"
+path = "crates/api-custom-apps-serve/src/sources.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 777.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/sources.rs"
+path = "crates/api-custom-apps-serve/src/sources.rs"
 qualified = "finish_html"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/sources.rs"
+path = "crates/api-custom-apps-serve/src/sources.rs"
 qualified = "html_response"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/sources.rs"
+path = "crates/api-custom-apps-serve/src/sources.rs"
 qualified = "serve_from_s3_build"
 metric = "nargs"
 value = 7.0
@@ -6937,7 +6937,7 @@ metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/bundle_cache.rs"
+path = "crates/api-custom-apps-serve/src/bundle_cache.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 675.0
@@ -7015,7 +7015,7 @@ metric = "loc.ploc"
 value = 709.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/serve/serve_telemetry.rs"
+path = "crates/api-custom-apps-serve/src/serve_telemetry.rs"
 qualified = "record_client_errors"
 metric = "nargs"
 value = 7.0

@@ -29,7 +29,7 @@
 //!    author's 60-events-per-minute allowance, and a chatty app must not be
 //!    able to starve the platform's four-batches-per-session.
 //! 3. **It rides the app's own origin and auth gate.** The route is dispatched
-//!    from inside `crate::serve::serve_pretty`, *after* the same
+//!    from inside `crate::serve_pretty`, *after* the same
 //!    authentication and access check every asset passes — so it works
 //!    identically on the subpath and subdomain surfaces, needs no CORS, and
 //!    cannot be reached by anyone who could not already open the app.
@@ -344,7 +344,7 @@ fn record_error_details(
     events: &[(String, serde_json::Value)],
 ) {
     for (_, payload) in events.iter().filter(|(name, _)| name == "oxy-error") {
-        crate::serve::serve_telemetry::record_client_errors(
+        crate::serve_telemetry::record_client_errors(
             origin.org_id,
             origin.app_id,
             origin.user_id,
@@ -380,20 +380,18 @@ fn mirror_health_events(
             .get("path")
             .and_then(|v| v.as_str())
             .unwrap_or_default();
-        crate::serve::serve_telemetry::record_client_event(
-            crate::serve::serve_telemetry::ClientEvent {
-                org_id: origin.org_id,
-                app_id: origin.app_id,
-                user_id: origin.user_id,
-                session_id: &session_id,
-                event_name: name,
-                path,
-                outcome,
-                environment: &origin.environment,
-                build_id: client_build(payload),
-                detail: update_detail(name, payload),
-            },
-        );
+        crate::serve_telemetry::record_client_event(crate::serve_telemetry::ClientEvent {
+            org_id: origin.org_id,
+            app_id: origin.app_id,
+            user_id: origin.user_id,
+            session_id: &session_id,
+            event_name: name,
+            path,
+            outcome,
+            environment: &origin.environment,
+            build_id: client_build(payload),
+            detail: update_detail(name, payload),
+        });
     }
 }
 

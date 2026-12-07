@@ -1,6 +1,6 @@
 //! The read plane's fan-out, sending half: an [`Invalidation`] as one
 //! `pg_notify` on [`NOTIFY_CHANNEL`], which every process's listener
-//! (`oxy_api_custom_apps::serve::fn_events::listener`) hears and applies to its
+//! (`oxy_api_custom_apps_serve::fn_events::listener`) hears and applies to its
 //! result cache (`internal-docs/custom-app-function-read-plane.md`, "Fan-out").
 //!
 //! - **One `NOTIFY` per call.** A run hands every relation it wrote to one
