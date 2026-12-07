@@ -10,7 +10,10 @@
 [profile.default]
 # Reduce progress bar noise
 status-level = "fail"
-final-status-level = "fail"
+# "flaky" also lists, by name, every test that failed and then passed on a
+# retry (the overrides below allow 2). A flaky test is a bug, so the summary
+# must name it, not just count it.
+final-status-level = "flaky"
 
 # Show output only for failing tests
 success-output = "never"
