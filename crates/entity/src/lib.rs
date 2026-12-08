@@ -204,7 +204,6 @@ pub mod partner_role_bindings;
 pub mod quickbooks_oauth_states;
 pub mod rate_limit_windows;
 pub mod reconcile_configs;
-pub mod run_sequences;
 pub mod secrets;
 pub mod server_keys;
 pub mod service_accounts;
@@ -237,10 +236,6 @@ pub mod workspaces;
 // ── compile boundary (Phase 1.6a) ────────────────────────────────────
 pub mod agent_definitions;
 pub mod airway_pipelines;
-// `app_definitions` (compiled `.app.yml`) has no entity: Data Apps are retired
-// and nothing writes or reads the table. It is dropped by a later migration
-// (internal-docs/legacy-removal.md); `crates/workspace-runtime/tests/integration/data_placement.rs` still
-// places it until then.
 pub mod automation_definitions;
 pub mod backfill_checkpoints;
 pub mod backfill_ranges;

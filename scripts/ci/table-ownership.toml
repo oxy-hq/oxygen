@@ -287,7 +287,6 @@ chat_messages = "threads"
 logs = "threads"
 # judgment: chat rows; with `threads`, the chat domain, as one owner. Could be split from `threads` if a messages core appears
 messages = "threads"
-run_sequences = "threads"
 # judgment: the chat thread row; five outside crates read it, two write it
 threads = "threads"
 # --- workspace-config

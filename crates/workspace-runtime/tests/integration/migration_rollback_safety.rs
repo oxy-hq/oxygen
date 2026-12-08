@@ -138,6 +138,16 @@ const DECLARED: &[(&str, &str, Why)] = &[
     ),
     (
         "central",
+        "m20261207_000002_drop_run_sequences_and_app_definitions",
+        Why::Phase2 {
+            after: "`runs` was dropped (m20260909_000001) and nothing names run_sequences \
+                    but a comment; the compile stopped writing app_definitions with #3835 \
+                    (2026-10-28) and its entity and last reader went with #3991, in 0.5.160, \
+                    so the previous deploy (0.5.163) never touches either table",
+        },
+    ),
+    (
+        "central",
         "m20260928_000001_drop_app_preflight_tables",
         Why::Phase2 {
             after: "#3362: the preflight went report-only and stopped using both tables; \

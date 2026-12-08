@@ -277,8 +277,7 @@ async fn collect_compiled_entities(
     collect!(entity::agent_definitions, "agent");
     collect!(entity::semantic_views, "view");
     collect!(entity::semantic_topics, "topic");
-    // No `app` kind: Data Apps are retired and nothing writes `app_definitions`
-    // (the table stays until a revert-safe drop; internal-docs/legacy-removal.md).
+    // No `app` kind: Data Apps are retired and `app_definitions` is dropped.
     collect!(entity::automation_definitions, "automation");
     collect!(entity::airway_pipelines, "pipeline");
 

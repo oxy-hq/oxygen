@@ -167,7 +167,6 @@ const TABLES: &[(&str, Placement)] = &[
         "app_custom_domains",
         Control("which app a customer-owned hostname routes to, and its DNS proof; no content"),
     ),
-    ("app_definitions", Control("compiled .app.yml")),
     (
         "app_email_sends",
         Control("ctx.email.send idempotency claims: the key's hash and SES message id"),
@@ -782,7 +781,6 @@ const TABLES: &[(&str, Placement)] = &[
         Control("the compiled files of a revision, by path and content hash"),
     ),
     ("revisions", Control("compile revisions")),
-    ("run_sequences", Control("run index counters")),
     (
         "schema_migration_definitions",
         Control("compiled schemas/*.sql"),
