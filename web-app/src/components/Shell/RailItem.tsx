@@ -21,6 +21,9 @@ export type RailItem = {
   imageUrl?: string;
   href?: string;
   onSelect?: () => void;
+  /** The pointer or focus reached the entry: a click is likely, so a caller can start
+   *  loading the page behind it (its code and its first read) before the click lands. */
+  onIntent?: () => void;
   /** Unread notifications, drawn as a dock badge on the mark. */
   badge?: number;
   /** Things that need a person, toned by the worst of them: a square count after

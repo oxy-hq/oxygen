@@ -21,13 +21,30 @@ export interface FleetCellData {
 
 const Dash = () => <span className='text-subtle-foreground'>—</span>;
 
-const StatusCell = ({ app, verdict }: FleetCellData) => (
-  <LifecycleVerdictPill
-    verdict={verdict}
-    compact
-    data-testid={`admin-apps-fleet-verdict-${app.org_slug}-${app.slug}`}
-  />
-);
+/**
+ * A healthy app says so with its dot alone; only a verdict that wants a person spends
+ * words. When ninety rows all read "Operational" the one that reads "Down" has to be
+ * found, and a column of the same word is what made the table feel like a wall. The word
+ * is still there for assistive tech and on hover.
+ */
+const StatusCell = ({ app, verdict }: FleetCellData) =>
+  verdict.tone === "ok" ? (
+    <span
+      className='flex items-center'
+      title={verdict.label}
+      data-testid={`admin-apps-fleet-verdict-${app.org_slug}-${app.slug}`}
+      data-verdict={verdict.status ?? "unknown"}
+    >
+      <span className={cn("size-1.5 shrink-0 rounded-full", ADMIN_TONE.ok.dot)} aria-hidden />
+      <span className='sr-only'>{verdict.label}</span>
+    </span>
+  ) : (
+    <LifecycleVerdictPill
+      verdict={verdict}
+      compact
+      data-testid={`admin-apps-fleet-verdict-${app.org_slug}-${app.slug}`}
+    />
+  );
 
 const PublishedCell = ({ app }: FleetCellData) =>
   app.published_at ? (
@@ -80,7 +97,7 @@ const StorageCell = ({ storage }: FleetCellData) =>
 
 const CELLS: Record<FleetColumn["id"], (data: FleetCellData) => ReactNode> = {
   status: StatusCell,
-  app: ({ app }) => <AppIdentity app={app} />,
+  app: ({ app }) => <AppIdentity app={app} size='row' />,
   published: PublishedCell,
   lastActive: LastActiveCell,
   requests: RequestsCell,

@@ -25,6 +25,11 @@ vi.mock("@/hooks/api/workspaceHealth/useWorkspaceHealth", () => ({
   }
 }));
 vi.mock("./components/Footer", () => ({ Footer: () => null }));
+const prefetched = vi.hoisted(() => ({ routes: [] as string[] }));
+vi.mock("@/hooks/api/customApps/usePrefetchAdminRoute", () => ({
+  usePrefetchAdminRoute: () => (to: string) =>
+    to === "/admin/apps" ? () => prefetched.routes.push(to) : undefined
+}));
 
 /** Where the router is, so a test can tell an SPA hop from a page load. */
 function Where() {
@@ -149,6 +154,16 @@ describe("AdminSidebar's entries", () => {
     expect(screen.getByRole("link", { name: "Feature flags" }).getAttribute("aria-current")).toBe(
       "page"
     );
+  });
+
+  it("start loading their page when the pointer or focus reaches them", () => {
+    prefetched.routes = [];
+    renderAs(true, []);
+    fireEvent.pointerEnter(screen.getByRole("link", { name: "Custom apps" }));
+    fireEvent.focus(screen.getByRole("link", { name: "Custom apps" }));
+    // An entry with nothing to warm does nothing.
+    fireEvent.pointerEnter(screen.getByRole("link", { name: "Feature flags" }));
+    expect(prefetched.routes).toEqual(["/admin/apps", "/admin/apps"]);
   });
 });
 

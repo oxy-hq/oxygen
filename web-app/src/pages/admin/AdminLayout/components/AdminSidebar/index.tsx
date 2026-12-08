@@ -4,6 +4,7 @@ import type { RailItem } from "@/components/Shell/RailItem";
 import { ShellNavSheet } from "@/components/Shell/ShellNavSheet";
 import { ToggleRail } from "@/components/Shell/ToggleRail";
 import { iconControl } from "@/components/ui/reference/tokens";
+import { usePrefetchAdminRoute } from "@/hooks/api/customApps/usePrefetchAdminRoute";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
 import { useWorkspaceHealth } from "@/hooks/api/workspaceHealth/useWorkspaceHealth";
 import { cn } from "@/libs/shadcn/utils";
@@ -77,6 +78,7 @@ function useAdminRail(): { groups: RailItem[][]; groupTitles: string[] } {
   // Per item, deliberately — `canReachAdminRoute` answers a different question (see its
   // doc): on `/admin/tenants` any one of three capabilities admits you to the page, but
   // each rail link still shows only to whoever holds its own.
+  const prefetchFor = usePrefetchAdminRoute();
   const visibleItems = ADMIN_NAV.filter((item) => itemReachable(item, { isOwner, capabilities }));
 
   const toRailItem = (item: (typeof ADMIN_NAV)[number]): RailItem => {
@@ -93,6 +95,9 @@ function useAdminRail(): { groups: RailItem[][]; groupTitles: string[] } {
       onSelect: () => {
         void navigate(item.to);
       },
+      // Hovering or focusing an entry starts its page loading (code and first read),
+      // so the click lands on a page already on its way.
+      onIntent: prefetchFor(item.to),
       attention: isHealth
         ? {
             count: attentionCount,

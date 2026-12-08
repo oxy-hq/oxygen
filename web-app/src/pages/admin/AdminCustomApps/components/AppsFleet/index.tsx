@@ -1,8 +1,5 @@
-import { AppWindowIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
-import { timeAgo } from "@/libs/utils/date";
-import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import type {
   AppHealthRow,
   AppStorageUsageRow,
@@ -19,11 +16,13 @@ import {
 } from "../../appStatus";
 import { fleetColumns } from "../../fleetColumns";
 import { appliedStatus, discriminatingFilters } from "../../fleetFilters";
+import { fleetSections } from "../../fleetSections";
 import type { FleetCounts } from "../AppBrowser/DetailPane";
 import { LIFECYCLE_COPY, LifecycleConfirm } from "../AppLifecycle";
-import { type FleetPaging, FleetPartial } from "./FleetPartial";
-import { FleetRow, gridTemplate } from "./FleetRow";
-import { FleetSummary } from "./FleetSummary";
+import { emptyTitle, FleetFoot } from "./FleetFoot";
+import type { FleetPaging } from "./FleetPartial";
+import { gridTemplate } from "./FleetRow";
+import { FleetSections } from "./FleetSections";
 import { FleetToolbar } from "./FleetToolbar";
 import { usePromoteLatest } from "./usePromoteLatest";
 
@@ -126,6 +125,8 @@ export const AppsFleet = ({
     );
   }, [inScope, health, query, active]);
 
+  const sections = useMemo(() => fleetSections(rows, health), [rows, health]);
+
   // The fleet's one verb, with its mutation and its partial-failure handling in a hook
   // of its own. The batch endpoint existed with no consumer; this is the consumer.
   const promote = usePromoteLatest(rows);
@@ -186,77 +187,24 @@ export const AppsFleet = ({
             ))}
           </div>
 
-          {rows.map((app) => (
-            <FleetRow
-              key={app.id}
-              app={app}
-              columns={shown}
-              health={healthRows?.get(app.id)}
-              storage={storage?.get(app.id)}
-            />
-          ))}
+          <FleetSections
+            sections={sections}
+            columns={shown}
+            healthRows={healthRows}
+            storage={storage}
+          />
         </div>
 
-        {rows.length === 0 ? (
-          <AdminEmptyState
-            className='m-6'
-            icon={AppWindowIcon}
-            title={emptyTitle(Boolean(query || active), scopeOrg)}
-            description={
-              query || status
-                ? "Clear the filter to see the whole fleet."
-                : "An app appears here once it is registered; builds arrive with oxyc publish."
-            }
-          />
-        ) : null}
-
-        {paging && <FleetPartial loaded={apps.length} {...paging} />}
-
-        {/* A column that vanished says why, once. Silence would leave an operator unable
-            to tell "this deployment cannot measure that" from "someone removed it". */}
-        {hidden.length > 0 && (
-          <p
-            className='border-t px-4 py-1.5 text-xs text-muted-foreground'
-            data-testid='admin-apps-fleet-hidden-columns'
-          >
-            Not shown:{" "}
-            {hidden.map((h, i) => (
-              <span key={h.label}>
-                {i > 0 && ", "}
-                <span className='text-foreground/70'>{h.label}</span> — {h.why}
-              </span>
-            ))}
-          </p>
-        )}
-
-        {/* How old the health column is, beside it. The endpoint returns
-            `evaluated_at` so the page can say its own age (`useFleetHealth`), and
-            nothing did: "nothing changed" and "nothing re-checked" looked the same. */}
-        {fleet && (
-          <p
-            className='border-t px-4 py-1.5 text-xs text-muted-foreground'
-            data-testid='admin-apps-fleet-evaluated'
-            title={new Date(fleet.evaluated_at).toLocaleString()}
-          >
-            Health {timeAgo(fleet.evaluated_at)} · every minute
-          </p>
-        )}
-
-        {/* Deployment-wide facts, so only on the deployment-wide view — see `scopeOrg`. */}
-        {!scopeOrg && <FleetSummary counts={counts} storage={storageResponse} />}
+        <FleetFoot
+          empty={rows.length === 0 ? emptyTitle(Boolean(query || active), scopeOrg) : null}
+          filtered={Boolean(query || status)}
+          loaded={apps.length}
+          paging={paging}
+          hidden={hidden}
+          fleet={fleet}
+          summary={scopeOrg ? null : { counts, storage: storageResponse }}
+        />
       </div>
     </div>
   );
 };
-
-/**
- * What an empty list says, which is three different facts and not one with modifiers: a
- * filter that matched nothing, an org with no apps, and a deployment with none. The last
- * two must not borrow each other's sentence — "no custom apps on this deployment" under
- * one org would be a claim about the whole fleet from a view that cannot see it.
- */
-function emptyTitle(filtered: boolean, scopeOrg: string | null): string {
-  if (filtered) return "Nothing matches.";
-  if (scopeOrg) return `No custom apps under ${scopeOrg}.`;
-  return "No custom apps on this deployment yet.";
-}

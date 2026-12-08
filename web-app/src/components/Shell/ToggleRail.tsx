@@ -145,6 +145,8 @@ function Entry({ item, open }: { item: RailItem; open: boolean }) {
   const common = {
     "data-testid": item.testId,
     "aria-current": item.active ? ("page" as const) : undefined,
+    onPointerEnter: item.onIntent,
+    onFocus: item.onIntent,
     className
   };
   const onSelect = item.onSelect;

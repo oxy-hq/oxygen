@@ -1,4 +1,11 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CustomAppsService } from "@/services/api/customApps";
 import type { AppAvailabilityReading } from "@/types/apps";
@@ -108,21 +115,26 @@ export const ADMIN_APP_BROWSER_PAGE = 200;
  * table read this and ask for the next page as the column scrolls; nothing walks every
  * page before the first paints, which is what `useAdminAppRegistry` used to do.
  */
-export const useAdminAppPages = (
-  query: { org?: string; q?: string },
-  options: { enabled?: boolean } = {}
-) =>
-  useInfiniteQuery({
+export const adminAppPagesOptions = (query: { org?: string; q?: string }) =>
+  infiniteQueryOptions({
     queryKey: queryKeys.customApps.pages(query),
     queryFn: ({ pageParam }) =>
       CustomAppsService.list({
         ...query,
         order: "name",
         limit: ADMIN_APP_BROWSER_PAGE,
-        offset: pageParam as number
+        offset: pageParam
       }),
     initialPageParam: 0,
-    getNextPageParam: (last) => last.next_offset,
+    getNextPageParam: (last) => last.next_offset
+  });
+
+export const useAdminAppPages = (
+  query: { org?: string; q?: string },
+  options: { enabled?: boolean } = {}
+) =>
+  useInfiniteQuery({
+    ...adminAppPagesOptions(query),
     enabled: options.enabled ?? true,
     placeholderData: (previous) => previous
   });
@@ -141,11 +153,13 @@ export const useAdminAppByPath = (orgSlug: string | undefined, appSlug: string |
   });
 
 /** Every org in scope that has an app, with how many: the browser's first tier. */
-export const useAdminAppOrgs = () =>
-  useQuery({
+export const adminAppOrgsOptions = () =>
+  queryOptions({
     queryKey: queryKeys.customApps.orgs(),
     queryFn: () => CustomAppsService.listOrgs()
   });
+
+export const useAdminAppOrgs = () => useQuery(adminAppOrgsOptions());
 
 /**
  * One app's admin detail. The registry list omits `staging_url` (a query per row),

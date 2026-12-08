@@ -127,7 +127,7 @@ pages of one app's console, not tabs over object types, so the rule below still 
 ## A column is built for a hundred times today
 
 Every column-browser page (Tenants, Custom apps, Compiles, Internal jobs, OLTP, Airhouse,
-Catalog, Observability) is a `ColumnPane` per tier, so how a column behaves at scale is
+Observability) is a `ColumnPane` per tier, so how a column behaves at scale is
 decided once, there:
 
 - **Past `VIRTUALIZE_AT` (100) rows it draws only what is in view**
@@ -160,6 +160,11 @@ decided once, there:
 - **A read that still returns a whole list has a cap and says when it cut**
   (`/admin/airhouse`, `/admin/oltp`, `/admin/observability/fleet`, the catalog's install
   lists: 500 rows, ordered, with a total or a `truncated` flag the page states).
+
+**A browser is for a tier that is long.** Catalog was one: two columns of one row each
+for a handful of apps, with every action a selection or two deep. It is a single page now
+(what needs a fix, then a card per app); `?app=` and `?install=` still open one on its own.
+Reach for `ColumnPane` when a tier will hold dozens of rows, not to match the pages beside it.
 
 ## A shared template string is not a shared column
 

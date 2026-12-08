@@ -46,7 +46,7 @@ export const FleetRow = ({
     <Link
       to={`/admin/apps/${app.org_slug}/${app.slug}`}
       data-testid={`admin-apps-fleet-row-${app.org_slug}-${app.slug}`}
-      className='col-span-full grid grid-cols-subgrid items-center border-b px-4 py-2 text-xs transition-colors last:border-b-0 hover:bg-muted/40'
+      className='col-span-full grid grid-cols-subgrid items-center border-b px-4 py-1.5 text-xs transition-colors last:border-b-0 hover:bg-muted/40'
     >
       {columns.map((c) => (
         <span key={c.id} className={cn("min-w-0", c.numeric && "text-right")}>

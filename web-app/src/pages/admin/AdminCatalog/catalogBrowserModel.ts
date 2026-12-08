@@ -1,11 +1,10 @@
 import ROUTES from "@/libs/utils/routes";
 import type { CatalogEntry, CatalogInstallRow, CatalogOrgRef } from "@/services/api/catalog";
-import type { AdminProblem } from "../components/AdminToneTag";
 
 /**
- * The Catalog browser's derived state, kept pure so the rules are tested rather than
- * screenshotted. Three tiers: built-in apps, then the selected app's orgs (installed,
- * then the ones a default app has not reached), then whatever is selected.
+ * The Catalog page's derived state, kept pure so the rules are tested rather than
+ * screenshotted: an app's orgs (installed, then the ones a default app has not reached),
+ * what a `?install=` link names, the summary line and the breadcrumb.
  */
 
 /** Why a default app is not in an org yet, in the words a column row has room for. */
@@ -14,35 +13,6 @@ export const NOT_INSTALLED_REASON: Record<CatalogOrgRef["reason"], string> = {
   no_workspace: "no workspace",
   slug_taken: "slug taken"
 };
-
-/**
- * The single thing wrong with an install, or `null`. A failed migration outranks a
- * missing store: a failed install is pinned to an old build, a missing store is waiting
- * on one Provision. `unknown` (an install older than the record) is not a problem to
- * chase, so it is not toned.
- */
-export function installProblem(install: CatalogInstallRow): AdminProblem | null {
-  if (install.store === "failed") return { label: "failed", tone: "danger" };
-  if (install.store === "needs_store") return { label: "needs store", tone: "warn" };
-  return null;
-}
-
-/**
- * The worst problem across an app's installs, with how many share it once there is more
- * than one: "3 failed" says whether to open one install or to suspect the app's own
- * migration.
- */
-export function appProblem(entry: CatalogEntry): AdminProblem | null {
-  const failed = entry.installs.filter((i) => i.store === "failed").length;
-  const needsStore = entry.installs.filter((i) => i.store === "needs_store").length;
-  if (failed > 0) return { label: failed === 1 ? "failed" : `${failed} failed`, tone: "danger" };
-  if (needsStore > 0)
-    return {
-      label: needsStore === 1 ? "needs store" : `${needsStore} need store`,
-      tone: "warn"
-    };
-  return null;
-}
 
 /** Does the filter box's text match this app: its name, slug, publisher, or an org it touches. */
 export function matchesQuery(entry: CatalogEntry, query: string): boolean {
@@ -57,27 +27,7 @@ export function matchesQuery(entry: CatalogEntry, query: string): boolean {
   );
 }
 
-export const DEFAULT_GROUP = "Default";
-export const LISTED_GROUP = "Listed";
-
 const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
-
-/**
- * The Apps tier: default apps first (Oxy installs them into every org), then the ones an
- * operator installs by hand, each group alphabetical — the order type-ahead expects.
- */
-export function appsInOrder(
-  entries: readonly CatalogEntry[],
-  query: string
-): { entry: CatalogEntry; group: string }[] {
-  const matched = entries
-    .filter((e) => matchesQuery(e, query))
-    .sort((a, b) => byText(a.name, b.name));
-  return [
-    ...matched.filter((e) => e.is_default).map((entry) => ({ entry, group: DEFAULT_GROUP })),
-    ...matched.filter((e) => !e.is_default).map((entry) => ({ entry, group: LISTED_GROUP }))
-  ];
-}
 
 /** The row that stands for the whole app in the Installs tier. */
 export const APP_ROW = "__app__";

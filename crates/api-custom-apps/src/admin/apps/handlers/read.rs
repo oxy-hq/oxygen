@@ -63,16 +63,18 @@ pub async fn list_apps_scoped(
     // paging walks the caller's own registry rather than paging a global list and
     // discarding most of it.
     let query = crate::admin::apps::registry::registry_query(&q, scope)?;
-    let total = crate::admin::apps::registry::registry_total(&db, &query, &q).await?;
-    let rows = query
-        .limit(Some(limit))
-        .offset(q.offset)
-        .all(&db)
-        .await
-        .map_err(|e| {
-            tracing::error!("Failed to list apps: {e}");
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+    // The count and the page are independent reads: ask for both at once rather than
+    // paying two round trips back to back on every registry request.
+    let page_query = query.clone().limit(Some(limit)).offset(q.offset);
+    let (total, rows) = tokio::join!(
+        crate::admin::apps::registry::registry_total(&db, &query, &q),
+        page_query.all(&db)
+    );
+    let total = total?;
+    let rows = rows.map_err(|e| {
+        tracing::error!("Failed to list apps: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let returned = rows.len() as u64;
     let items = page_items(&db, rows, sink).await?;
     // `next_offset` only exists when the page came back full — short
@@ -121,20 +123,30 @@ async fn page_items(
     rows: Vec<apps::Model>,
     sink: &dyn oxy_custom_apps::usage_airhouse::UsageSink,
 ) -> Result<Vec<AppResponse>, StatusCode> {
-    let org_slugs = org_slugs_for(db, &rows).await.map_err(|e| {
+    // Two waves of batched reads, each wave concurrent. They used to run one after
+    // another — eight round trips, one of them to Airhouse — and the registry page paid
+    // for every one of them in sequence. The first wave needs only the rows; the second
+    // needs the environments (and icon/art the org slugs) the first one loaded.
+    //
+    // The builds each app's environments serve come in ONE query. Fail-soft like the
+    // other batched extras: the page loses badges and pictures, not rows.
+    let (org_slugs, last_active, (promoter_by_app, promoter_emails), environments) = tokio::join!(
+        org_slugs_for(db, &rows),
+        last_active_for_page(db, &rows, sink),
+        promoters_for_page(db, &rows),
+        environment_builds_for_page(db, &rows),
+    );
+    let org_slugs = org_slugs.map_err(|e| {
         tracing::error!("Failed to load org slugs for apps list: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let last_active = last_active_for_page(db, &rows, sink).await;
-    let (promoter_by_app, promoter_emails) = promoters_for_page(db, &rows).await;
-    // The builds each app's environments serve, for the page in ONE query. Fail-soft
-    // like the other batched extras: the page loses badges and pictures, not rows.
-    let environments = environment_builds_for_page(db, &rows).await;
-    let unsourced = unsourced_for_page(db, &rows, &environments).await;
-    let live_publishers = live_publishers_for_page(db, &rows, &environments).await;
     // Manifest-derived icon/art for the whole page in ONE batched query — same
     // N+1-avoidance as the promoter/last-active lookups.
-    let icon_art = icon_art_by_app(db, &rows, &org_slugs, &environments).await;
+    let (unsourced, live_publishers, icon_art) = tokio::join!(
+        unsourced_for_page(db, &rows, &environments),
+        live_publishers_for_page(db, &rows, &environments),
+        icon_art_by_app(db, &rows, &org_slugs, &environments),
+    );
     let mut extras = PageExtras {
         last_active,
         promoter_by_app,

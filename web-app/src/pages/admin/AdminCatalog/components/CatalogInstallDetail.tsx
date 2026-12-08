@@ -5,7 +5,7 @@ import ROUTES from "@/libs/utils/routes";
 import { AdminStatusPill } from "@/pages/admin/components/AdminStatusPill";
 import { CopyableId } from "@/pages/admin/components/CopyableId";
 import type { CatalogEntry, CatalogInstallRow } from "@/services/api/catalog";
-import { InstallAction, STORE } from "../../InstallTable";
+import { InstallAction, STORE } from "./InstallTable";
 
 const Fact = ({ id, label, children }: { id: string; label: string; children: ReactNode }) => (
   <div className='flex min-w-0 flex-col gap-0.5' data-testid={`admin-catalog-install-fact-${id}`}>

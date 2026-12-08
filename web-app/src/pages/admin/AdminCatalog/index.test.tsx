@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CatalogEntry } from "@/services/api/catalog";
@@ -116,18 +117,48 @@ describe("AdminCatalog", () => {
   it("asks before retiring, naming the install count", async () => {
     api.retire.mockResolvedValue(undefined);
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Retire" }));
-    expect(await screen.findByText(/3 orgs/)).toBeTruthy();
+    // Retire is behind the app's menu, not beside Install.
+    expect(screen.queryByRole("button", { name: "Retire" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "More actions for People" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Retire…" }));
+    expect(within(await screen.findByRole("alertdialog")).getByText(/3 orgs/)).toBeTruthy();
     expect(api.retire).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Retire everywhere" }));
     await waitFor(() => expect(api.retire).toHaveBeenCalledWith("app-people"));
   });
 
-  it("sends the default flag", async () => {
+  it("asks before installing everywhere, then sends the default flag", async () => {
     api.setDefault.mockResolvedValue({ ...people, is_default: true });
     renderPage();
-    fireEvent.click(await screen.findByRole("switch", { name: "Default" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on…" }));
+    expect(await screen.findByText(/every org that does not have it yet/)).toBeTruthy();
+    expect(api.setDefault).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() => expect(api.setDefault).toHaveBeenCalledWith("app-people", true));
+  });
+
+  it("leads with what needs a fix, each with its own button", async () => {
+    renderPage();
+    const attention = await screen.findByTestId("admin-catalog-attention");
+    expect(within(attention).getByTestId("admin-catalog-attention-people-poke")).toBeTruthy();
+    expect(within(attention).getByTestId("admin-catalog-attention-people-broken")).toBeTruthy();
+    // A ready install is not on the list.
+    expect(within(attention).queryByTestId("admin-catalog-attention-people-acme")).toBeNull();
+    expect(within(attention).getByRole("button", { name: "Provision" })).toBeTruthy();
+    expect(within(attention).getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
+  it("lists an app's installs worst first", async () => {
+    renderPage();
+    const list = await screen.findByTestId("catalog-installs-people");
+    const orgs = within(list)
+      .getAllByTestId(/^catalog-install-[a-z]+$/)
+      .map((el) => el.dataset.testid);
+    expect(orgs).toEqual([
+      "catalog-install-broken",
+      "catalog-install-poke",
+      "catalog-install-acme"
+    ]);
   });
 
   it("opens the install a pasted link names, with its whole error", async () => {

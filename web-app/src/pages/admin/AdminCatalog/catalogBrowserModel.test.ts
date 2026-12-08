@@ -2,16 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { CatalogEntry, CatalogInstallRow } from "@/services/api/catalog";
 import {
   APP_ROW,
-  appProblem,
-  appsInOrder,
   catalogHref,
   catalogPath,
   catalogSummary,
-  DEFAULT_GROUP,
   INSTALLED_GROUP,
-  installProblem,
   installsInOrder,
-  LISTED_GROUP,
   matchesQuery,
   NOT_INSTALLED_GROUP,
   pendingId,
@@ -38,60 +33,6 @@ const entry = (over: Partial<CatalogEntry>): CatalogEntry => ({
   installs: [],
   not_installed: [],
   ...over
-});
-
-describe("installProblem", () => {
-  it("tones a failed migration above a missing store, and says nothing otherwise", () => {
-    expect(installProblem(install("a", "failed"))).toEqual({ label: "failed", tone: "danger" });
-    expect(installProblem(install("a", "needs_store"))).toEqual({
-      label: "needs store",
-      tone: "warn"
-    });
-    expect(installProblem(install("a", "ready"))).toBeNull();
-    // An install older than the record is not something to chase.
-    expect(installProblem(install("a", "unknown"))).toBeNull();
-  });
-});
-
-describe("appProblem", () => {
-  it("names the worst problem, with a count once it is shared", () => {
-    expect(appProblem(entry({ installs: [install("a", "ready")] }))).toBeNull();
-    expect(
-      appProblem(entry({ installs: [install("a", "needs_store"), install("b", "failed")] }))
-    ).toEqual({ label: "failed", tone: "danger" });
-    expect(
-      appProblem(entry({ installs: [install("a", "needs_store"), install("b", "needs_store")] }))
-    ).toEqual({ label: "2 need store", tone: "warn" });
-    expect(
-      appProblem(entry({ installs: [install("a", "failed"), install("b", "failed")] }))?.label
-    ).toBe("2 failed");
-  });
-});
-
-describe("appsInOrder", () => {
-  it("lists default apps first, each group alphabetical regardless of case", () => {
-    const order = appsInOrder(
-      [
-        entry({ app_id: "z", name: "zines" }),
-        entry({ app_id: "p", name: "People", is_default: true }),
-        entry({ app_id: "a", name: "Atlas" }),
-        entry({ app_id: "d", name: "docs", is_default: true })
-      ],
-      ""
-    );
-    expect(order.map((o) => [o.entry.name, o.group])).toEqual([
-      ["docs", DEFAULT_GROUP],
-      ["People", DEFAULT_GROUP],
-      ["Atlas", LISTED_GROUP],
-      ["zines", LISTED_GROUP]
-    ]);
-  });
-
-  it("keeps an app when an org it is installed in matches the filter", () => {
-    const people = entry({ installs: [install("acme", "ready")] });
-    const docs = entry({ app_id: "d", name: "Docs", slug: "docs" });
-    expect(appsInOrder([people, docs], "ACME").map((o) => o.entry.name)).toEqual(["People"]);
-  });
 });
 
 describe("matchesQuery", () => {
