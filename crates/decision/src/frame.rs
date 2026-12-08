@@ -21,10 +21,19 @@ impl BatchShape {
 
     /// Inverse of [`BatchShape::row`]: `(candidate, scenario, entity)`.
     pub fn parts(&self, row: usize) -> (usize, usize, usize) {
+        #[cfg(test)]
+        PARTS_CALLS.with(|n| n.set(n.get() + 1));
         let entity = row % self.entities;
         let rest = row / self.entities;
         (rest / self.scenarios, rest % self.scenarios, entity)
     }
+}
+
+// Test-only: how many times this thread called [`BatchShape::parts`], so a test can pin
+// the work a row layout costs without timing it (DE-05).
+#[cfg(test)]
+thread_local! {
+    pub(crate) static PARTS_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// A column was inserted with the wrong number of rows.

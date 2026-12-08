@@ -10,6 +10,7 @@ use crate::spec::{self, RangeSpec, SearchMethod};
 
 mod detail;
 mod floor;
+mod held;
 mod holdout;
 mod hooks;
 mod measures;

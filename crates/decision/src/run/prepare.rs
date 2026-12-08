@@ -1,6 +1,6 @@
 //! Compile everything once and refuse what cannot run, before the module is called.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::{CODED_BUSINESS_LOGIC, RunInput};
 use crate::DecisionError;
@@ -19,6 +19,36 @@ pub(super) struct Held {
     pub entity: usize,
     pub parameter: String,
     pub value: f64,
+}
+
+/// Held rows resolved once (DE-05): per parameter, per entity index, the value of the
+/// last row that holds it, so a lookup is constant time however many rows are held.
+pub(super) struct HeldValues(BTreeMap<String, Vec<Option<f64>>>);
+
+impl HeldValues {
+    /// One pass over `rows`: a later row of an (entity, parameter) wins, and a row for an
+    /// entity at or past `entities` holds nothing.
+    pub fn resolve(rows: &[Held], entities: usize) -> Self {
+        let mut out: BTreeMap<String, Vec<Option<f64>>> = BTreeMap::new();
+        for h in rows {
+            if !out.contains_key(&h.parameter) {
+                out.insert(h.parameter.clone(), vec![None; entities]);
+            }
+            if let Some(v) = out.get_mut(&h.parameter).and_then(|c| c.get_mut(h.entity)) {
+                *v = Some(h.value);
+            }
+        }
+        Self(out)
+    }
+
+    /// Per entity index, `parameter`'s held value; `None` when no row holds it.
+    pub fn column(&self, parameter: &str) -> Option<&[Option<f64>]> {
+        self.0.get(parameter).map(Vec::as_slice)
+    }
+
+    pub fn get(&self, entity: usize, parameter: &str) -> Option<f64> {
+        self.column(parameter)?.get(entity).copied().flatten()
+    }
 }
 
 /// Everything compiled for one run.
@@ -131,12 +161,18 @@ fn compile_logic(
 /// The hand overrides and the per-entity live values of the run's entities, resolved to
 /// rows; a live value for an entity outside the run (a backtest's subset) is not this run's.
 fn held_rows(input: &RunInput) -> Result<(Vec<Held>, Vec<Held>), DecisionError> {
-    let held = resolve_rows(input, &input.overrides, "override")?;
+    // Each entity's index, built once: a scan per row was quadratic in entities (DE-05).
+    // The first of a repeated name, as `position` found it (`wiring` refuses repeats).
+    let mut index = HashMap::with_capacity(input.entities.len());
+    for (i, e) in input.entities.iter().enumerate() {
+        index.entry(e.as_str()).or_insert(i);
+    }
+    let held = resolve_rows(input.spec, &index, &input.overrides, "override")?;
     let in_run: Vec<super::Override> = (input.entity_live.iter())
-        .filter(|o| input.entities.contains(&o.entity))
+        .filter(|o| index.contains_key(o.entity.as_str()))
         .cloned()
         .collect();
-    let entity_live = resolve_rows(input, &in_run, "per-entity live value")?;
+    let entity_live = resolve_rows(input.spec, &index, &in_run, "per-entity live value")?;
     refuse(entity_live_problems(input.spec, &entity_live))?;
     Ok((held, entity_live))
 }
@@ -354,14 +390,14 @@ fn metric_action_reads(spec: &DecisionSpec) -> BTreeSet<String> {
 
 /// Each row resolved to its entity's index; an unknown entity or parameter refused.
 fn resolve_rows(
-    input: &RunInput,
+    spec: &DecisionSpec,
+    index: &HashMap<&str, usize>,
     rows: &[super::Override],
     what: &str,
 ) -> Result<Vec<Held>, DecisionError> {
-    let spec = input.spec;
-    let mut held = vec![];
+    let mut held = Vec::with_capacity(rows.len());
     for o in rows {
-        let entity = input.entities.iter().position(|e| *e == o.entity);
+        let entity = index.get(o.entity.as_str()).copied();
         let (Some(entity), Some(p)) = (entity, spec.parameters.get(&o.parameter)) else {
             return Err(DecisionError::UnknownOverride {
                 entity: o.entity.clone(),

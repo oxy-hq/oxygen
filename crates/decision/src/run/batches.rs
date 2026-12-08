@@ -19,7 +19,7 @@
 
 use std::collections::BTreeMap;
 
-use super::prepare::Held;
+use super::prepare::{Held, HeldValues};
 use super::{Partial, RunInput};
 use crate::DecisionError;
 use crate::causal::FloorHits;
@@ -315,23 +315,27 @@ fn renumber(mut e: DecisionError, ids: &[usize]) -> DecisionError {
     e
 }
 
-/// Every parameter on every row: the candidate's value, then each override on its
-/// entity's rows (a later override of the same pair wins).
-fn parameters(
+/// Every parameter on every row: the candidate's value, unless a held row sets the row's
+/// entity (a later held row of the same pair wins). The held rows are resolved once, then
+/// each column is one pass in row order (candidate, scenario, entity), so the cost is
+/// linear in rows plus held rows, not their product (DE-05).
+pub(super) fn parameters(
     spec: &DecisionSpec,
     shape: BatchShape,
     candidates: &[&Candidate],
     held: &[Held],
 ) -> Frame {
+    let values = HeldValues::resolve(held, shape.entities);
     let mut f = Frame::new(shape.rows());
     for name in spec.parameters.keys() {
-        let mut col: Vec<f64> = (0..shape.rows())
-            .map(|r| candidates[shape.parts(r).0][name])
-            .collect();
-        for h in held.iter().filter(|h| h.parameter == *name) {
-            for (r, v) in col.iter_mut().enumerate() {
-                if shape.parts(r).2 == h.entity {
-                    *v = h.value;
+        let by_entity = values.column(name);
+        let mut col = Vec::with_capacity(shape.rows());
+        for c in &candidates[..shape.candidates] {
+            let own = c[name];
+            for _ in 0..shape.scenarios {
+                match by_entity {
+                    Some(e) => col.extend(e.iter().map(|v| v.unwrap_or(own))),
+                    None => col.extend(std::iter::repeat_n(own, shape.entities)),
                 }
             }
         }

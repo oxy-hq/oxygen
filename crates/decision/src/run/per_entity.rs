@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use super::batches::{self, Progress, Work};
-use super::prepare::{Held, Prepared};
+use super::prepare::{Held, HeldValues, Prepared};
 use super::{RunInput, results};
 use crate::DecisionError;
 use crate::compare::{MetricDiff, adjust_holm, compare};
@@ -73,11 +73,17 @@ pub(super) fn levels(input: &RunInput, prep: &Prepared) -> Result<Option<Levels>
     let mut per_entity = Vec::with_capacity(input.entities.len());
     let mut live = Vec::with_capacity(input.entities.len());
     let mut problems = vec![];
+    // Resolved once: a reverse scan per entity and parameter was quadratic (DE-05).
+    let held = Resolved {
+        overrides: HeldValues::resolve(&prep.held, input.entities.len()),
+        live: HeldValues::resolve(&prep.entity_live, input.entities.len()),
+        baseline: &prep.baseline,
+    };
     for (e, name) in input.entities.iter().enumerate() {
         let mut at = vec![];
         let mut options_per_param = Vec::with_capacity(params.len());
         for p in &params {
-            let (value, fixed) = entity_value(prep, e, p);
+            let (value, fixed) = held.entity_value(e, p);
             options_per_param.push(match fixed {
                 true => vec![value],
                 false => one_parameter_levels(spec, p, value),
@@ -115,17 +121,21 @@ pub(super) fn levels(input: &RunInput, prep: &Prepared) -> Result<Option<Levels>
     }))
 }
 
-/// Entity `e`'s live value of `p` (its per-entity live value, else the run's), and
-/// whether a hand override fixes it.
-fn entity_value(prep: &Prepared, e: usize, p: &str) -> (f64, bool) {
-    let last = |rows: &[Held]| {
-        (rows.iter().rev())
-            .find(|h| h.entity == e && h.parameter == p)
-            .map(|h| h.value)
-    };
-    match last(&prep.held) {
-        Some(v) => (v, true),
-        None => (last(&prep.entity_live).unwrap_or(prep.baseline[p]), false),
+/// The run's held rows, resolved per entity.
+struct Resolved<'p> {
+    overrides: HeldValues,
+    live: HeldValues,
+    baseline: &'p Candidate,
+}
+
+impl Resolved<'_> {
+    /// Entity `e`'s live value of `p` (its per-entity live value, else the run's), and
+    /// whether a hand override fixes it.
+    fn entity_value(&self, e: usize, p: &str) -> (f64, bool) {
+        match self.overrides.get(e, p) {
+            Some(v) => (v, true),
+            None => (self.live.get(e, p).unwrap_or(self.baseline[p]), false),
+        }
     }
 }
 
