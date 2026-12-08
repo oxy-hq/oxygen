@@ -17,7 +17,7 @@ import {
   isSignificant
 } from "../../format";
 import { useDecisionRoutes } from "../../useDecisionRoutes";
-import { comparedMetrics, diffFor, parameterNames, roleLabel } from "../candidates";
+import { comparedMetrics, diffFor, holdoutBreaks, parameterNames, roleLabel } from "../candidates";
 
 /** Every stored candidate: its parameters, its goal score and Δ vs live per metric. */
 export default function CandidatesTable({
@@ -86,15 +86,8 @@ export default function CandidatesTable({
                 ))}
                 <TableCell className='text-right'>
                   {c.score ? formatNumber(c.score.value) : "—"}
-                  {c.score && !c.score.feasible && (
-                    <div
-                      className='text-destructive text-xs'
-                      title={c.score.violations.map((v) => v.constraint).join(", ")}
-                    >
-                      breaks {c.score.violations.length} constraint
-                      {c.score.violations.length === 1 ? "" : "s"}
-                    </div>
-                  )}
+                  {c.score && !c.score.feasible && <BreaksNote violations={c.score.violations} />}
+                  <BreaksNote violations={holdoutBreaks(c.score)} where=' on the holdout' />
                 </TableCell>
                 <TableCell className='text-right'>{c.scenarios_scored ?? "—"}</TableCell>
                 {metrics.map((m) => {
@@ -120,5 +113,26 @@ export default function CandidatesTable({
         </Table>
       </div>
     </section>
+  );
+}
+
+/** "breaks N constraint(s)", the constraints' names on hover; nothing for none. */
+function BreaksNote({
+  violations,
+  where = ""
+}: {
+  violations: { constraint: string }[];
+  where?: string;
+}) {
+  if (violations.length === 0) return null;
+  return (
+    <div
+      className='text-destructive text-xs'
+      title={violations.map((v) => v.constraint).join(", ")}
+      data-testid={where ? "decision-candidate-holdout-breaks" : undefined}
+    >
+      breaks {violations.length} constraint{violations.length === 1 ? "" : "s"}
+      {where}
+    </div>
   );
 }

@@ -7,7 +7,7 @@ use super::prepare::Prepared;
 use super::{CandidateResult, OptimizeResult, RunInput};
 use crate::DecisionError;
 use crate::causal::CausalGraph;
-use crate::compare::{EdgeEnds, EdgeSensitivity, compare, parameter_sensitivity};
+use crate::compare::{EdgeEnds, EdgeSensitivity, adjust_holm, compare, parameter_sensitivity};
 use crate::detail::{DetailRow, summarize_detail};
 use crate::goal::Score;
 use crate::metrics::summarize;
@@ -41,30 +41,94 @@ pub(super) fn candidate(
     })
 }
 
-/// The baseline and the top candidates as results. With `fresh` (the baseline's and each
+/// The baseline and the search's top as results, the top split by the holdout.
+struct Scored {
+    baseline: CandidateResult,
+    /// The top that stayed, best first: feasible on the holdout too, or not re-scored.
+    top: Vec<CandidateResult>,
+    /// The top that broke a constraint only on the holdout, best ranked first.
+    demoted: Vec<CandidateResult>,
+    /// Per candidate of the search's top, in its order: whether it stayed.
+    stayed: Vec<bool>,
+}
+
+/// The baseline and the search's top as results. With `fresh` (the baseline's and each
 /// top's re-score on the holdout), each carries its score there, and each top its paired
-/// test against the baseline there.
+/// test against the baseline there; a top that breaks there a constraint it met on the
+/// search's scenarios is demoted (DE-04). The top's tests there are one family, Holm
+/// adjusted (DE-28).
 fn scored(
     baseline: &Evaluated,
     top: &[&Evaluated],
     fresh: Option<&(Evaluated, Vec<Evaluated>)>,
     result_of: &dyn Fn(&Evaluated) -> Result<CandidateResult, DecisionError>,
-) -> Result<(CandidateResult, Vec<CandidateResult>), DecisionError> {
+) -> Result<Scored, DecisionError> {
     let mut base = result_of(baseline)?;
     base.holdout = fresh.map(|(b, _)| b.score.clone());
-    let top = (top.iter().enumerate())
-        .map(|(i, e)| {
-            let mut r = result_of(e)?;
-            r.vs_baseline = vec![];
-            if let Some((b, picked)) = fresh {
-                r.vs_baseline = compare(&picked[i], b)?;
-                r.holdout_infeasible = breaks_only_on_holdout(&r.score, &picked[i].score);
-                r.holdout = Some(picked[i].score.clone());
-            }
-            Ok(r)
-        })
-        .collect::<Result<_, DecisionError>>()?;
-    Ok((base, top))
+    let mut out = Scored {
+        baseline: base,
+        top: vec![],
+        demoted: vec![],
+        stayed: vec![],
+    };
+    for (i, e) in top.iter().enumerate() {
+        let mut r = result_of(e)?;
+        r.vs_baseline = vec![];
+        if let Some((b, picked)) = fresh {
+            r.vs_baseline = compare(&picked[i], b)?;
+            r.holdout_infeasible = breaks_only_on_holdout(&r.score, &picked[i].score);
+            r.holdout = Some(picked[i].score.clone());
+        }
+        out.stayed.push(!r.holdout_infeasible);
+        match r.holdout_infeasible {
+            true => out.demoted.push(r),
+            false => out.top.push(r),
+        }
+    }
+    // One family, the whole top × metrics, demoted included: the search tested them all.
+    adjust_holm(
+        (out.top.iter_mut().chain(&mut out.demoted)).flat_map(|r| r.vs_baseline.iter_mut()),
+    );
+    Ok(out)
+}
+
+impl Scored {
+    /// The candidates of the search's `top` that stayed, in its order.
+    fn kept<'e>(&self, top: &[&'e Evaluated]) -> Vec<&'e Evaluated> {
+        (top.iter().zip(&self.stayed))
+            .filter_map(|(e, &stayed)| stayed.then_some(*e))
+            .collect()
+    }
+}
+
+/// The candidate sensitivity is around: the best of the top that stayed, else the best
+/// demoted one (they lead `infeasible`), else the best-ranked one the search scored on
+/// every scenario (`evaluated` lists those first, best ranked first).
+fn best_of<'e>(
+    kept: &[&'e Evaluated],
+    top: &[&'e Evaluated],
+    evaluated: &'e [Evaluated],
+    full: usize,
+) -> Option<&'e Evaluated> {
+    (kept.first().or(top.first()).copied())
+        .or_else(|| evaluated.iter().find(|e| e.scenarios_scored == full))
+}
+
+/// The infeasible results: the `demoted` top first, then every candidate the search
+/// evaluated infeasible, in its order.
+fn infeasible(
+    demoted: Vec<CandidateResult>,
+    evaluated: &[Evaluated],
+    result_of: &dyn Fn(&Evaluated) -> Result<CandidateResult, DecisionError>,
+) -> Result<Vec<CandidateResult>, DecisionError> {
+    (demoted.into_iter().map(Ok))
+        .chain(
+            evaluated
+                .iter()
+                .filter(|e| !e.score.feasible)
+                .map(result_of),
+        )
+        .collect()
 }
 
 /// Whether `holdout` violates a constraint `in_sample` met.
@@ -107,27 +171,21 @@ pub(super) fn optimized(
     let baseline = (evaluated.iter())
         .find(|e| e.id == result.baseline)
         .unwrap_or(&unscored);
-    let on_all = |e: &&Evaluated| e.scenarios_scored == full;
-    // `evaluated` lists the full-scenario candidates first, best ranked first.
-    let best = (result.top_k.first().map(|&id| find(id)))
-        .or_else(|| evaluated.iter().find(on_all))
-        .unwrap_or(baseline);
     let top: Vec<&Evaluated> = result.top_k.iter().map(|&id| find(id)).collect();
     let fresh = holdout(input, prep, baseline, &top, progress)?;
-    let edges = edge_sensitivity(input, prep, best, baseline, progress)?;
     let result_of = |e: &Evaluated| candidate(spec, e, baseline);
+    let scored = scored(baseline, &top, fresh.as_ref(), &result_of)?;
+    let kept = scored.kept(&top);
+    let best = best_of(&kept, &top, evaluated, full).unwrap_or(baseline);
+    let edges = edge_sensitivity(input, prep, best, baseline, progress)?;
     let detail = match keep_detail {
-        true => detail_rows(input, prep, baseline, &top, progress)?,
+        true => detail_rows(input, prep, baseline, &kept, progress)?,
         false => None,
     };
-    let (baseline_result, top_results) = scored(baseline, &top, fresh.as_ref(), &result_of)?;
     Ok(OptimizeResult {
-        baseline: baseline_result,
-        top: top_results,
-        infeasible: (evaluated.iter())
-            .filter(|e| !e.score.feasible)
-            .map(result_of)
-            .collect::<Result<_, _>>()?,
+        baseline: scored.baseline,
+        top: scored.top,
+        infeasible: infeasible(scored.demoted, evaluated, &result_of)?,
         parameters: parameter_sensitivity(best, evaluated, full),
         edges,
         edges_used: (prep.causal.edges().iter())

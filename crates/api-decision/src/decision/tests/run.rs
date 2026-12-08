@@ -369,6 +369,48 @@ fn decision_a_top_candidates_holdout_score_is_stored() {
     assert_eq!(none.score["holdout_infeasible"], json!(false));
 }
 
+/// DE-28: a tested diff stores its Holm-adjusted p-value beside the raw one; a withheld
+/// test stores neither.
+#[test]
+fn decision_a_tested_diffs_adjusted_p_value_is_stored() {
+    use super::super::results::candidate;
+    use oxy_decision::MetricDiff;
+    use oxy_simulation::race::{Inference, NoInference, paired_test};
+    let spec = spec();
+    let Inference::Tested(t) = paired_test(&[1.0, 2.0, 4.0], 0.95) else {
+        panic!("three differing pairs are tested")
+    };
+    let mut top = result(3);
+    top.vs_baseline = vec![
+        MetricDiff {
+            metric: "lost".into(),
+            n_pairs: 3,
+            mean_diff: Some(7.0 / 3.0),
+            inference: Inference::Tested(t.clone()),
+            p_adjusted: Some(0.5),
+        },
+        MetricDiff {
+            metric: "profit".into(),
+            n_pairs: 3,
+            mean_diff: Some(0.0),
+            inference: Inference::Withheld(NoInference::IdenticalArms),
+            p_adjusted: None,
+        },
+    ];
+    let row = candidate(&spec, &top, 1, "top").unwrap().unwrap();
+    let diffs = row.vs_baseline.unwrap();
+    assert_eq!(
+        diffs[0]["inference"]["p_value"],
+        json!(t.p_value),
+        "the raw one stays"
+    );
+    assert_eq!(diffs[0]["inference"]["p_adjusted"], json!(0.5));
+    assert_eq!(
+        diffs[1]["inference"],
+        json!({ "withheld": "IdenticalArms" })
+    );
+}
+
 /// A done run reports every batch it ran: a run that keeps detail never touches the
 /// hooks (ruling R9), so the hooks' count is 0 and the plan is the count (review Important 1).
 #[test]

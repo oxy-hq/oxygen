@@ -1,4 +1,9 @@
-import type { DecisionCandidate, MetricDiff } from "@/types/decision";
+import type {
+  ConstraintViolation,
+  DecisionCandidate,
+  DecisionScore,
+  MetricDiff
+} from "@/types/decision";
 
 export const baselineOf = (cs: DecisionCandidate[]) =>
   cs.find((c) => c.role === "baseline") ?? null;
@@ -32,3 +37,11 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export const roleLabel = (role: string | null) => (role ? (ROLE_LABELS[role] ?? role) : "—");
+
+/**
+ * The constraints a candidate broke only on the holdout, the reason it was demoted to
+ * `infeasible` while its in-sample score stayed feasible. Empty otherwise, and on an old
+ * run's score, which records no holdout.
+ */
+export const holdoutBreaks = (score: DecisionScore | null): ConstraintViolation[] =>
+  (score?.holdout_infeasible && score.holdout?.violations) || [];

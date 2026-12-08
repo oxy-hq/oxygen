@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   baseline and top candidates carry their goal re-scored on the fresh holdout scenarios
   (`DecisionScore`: value and constraint violations) beside the in-sample `score`, and a top
   candidate that breaks a constraint only on the holdout is flagged. Withheld with `score`.
+
+- **`vs_baseline[].inference.p_adjusted` on a decision run.** An `optimize` run's top
+  candidates are tested against the baseline once per metric, so the raw `p_value`s overstate
+  how surprising the best one is. Each tested entry now also carries its Holm-adjusted p-value
+  over the whole top × metrics family (a per-entity run: over its metrics); `p_value` is
+  unchanged.
+
 - **`useFunctionQuery(name, input?, { enabled? })`: declarative, cached reads of a `readOnly`
   function.** Returns `{ data, error, isLoading, isFetching, isStale, refetch }`. Results are shared
   by function name and the input's canonical JSON, deduplicated while in flight, and
@@ -42,6 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rows) in `localStorage["oxy-boot:<project>:<pathname>"]` for the next load, and
   `performance.mark("oxy-data-ready")` fires when they have settled. Exported
   `semanticQueryKey(projectId, body)` names a semantic query.
+
+### Changed
+
+- **A decision run's top candidate that breaks a constraint only on the holdout is demoted.**
+  It is listed with role `infeasible` (its `score.feasible` stays `true`; `score.holdout` says
+  why), so `top` and the suggestion are the holdout-feasible candidates only.
 
 ## [2.36.0] - 2026-12-03
 

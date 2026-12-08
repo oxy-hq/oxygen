@@ -123,10 +123,13 @@ pub struct EvaluateResult {
 #[derive(PartialEq, Debug)]
 pub struct OptimizeResult {
     pub baseline: CandidateResult,
-    /// Up to `search.top_k` feasible candidates on every scenario, best first.
+    /// Up to `search.top_k` feasible candidates on every scenario, best first: the search's
+    /// top, less any that breaks a constraint on the holdout
+    /// ([`CandidateResult::holdout_infeasible`]), which lead `infeasible` instead.
     pub top: Vec<CandidateResult>,
-    /// Every infeasible candidate the search evaluated, the baseline among them when it is
-    /// infeasible: first those scored on every scenario, best ranked first, then those halving
+    /// Every infeasible candidate: first the search's top that broke a constraint only on
+    /// the holdout, best ranked first; then every one the search evaluated infeasible, the
+    /// baseline among them when it is: first those scored on every scenario, best ranked first, then those halving
     /// cut early, most scenarios first. A cut candidate's metrics and score summarize only the
     /// scenarios it was scored on, and each `vs_baseline` entry's `n_pairs` says how many.
     pub infeasible: Vec<CandidateResult>,
@@ -171,10 +174,14 @@ pub struct CandidateResult {
     /// The goal over every scenario (negated when minimizing: higher is better).
     pub score: Score,
     pub metrics: BTreeMap<String, MetricSummary>,
-    /// Candidate minus baseline, per metric. For `optimize`'s top candidates it is tested
-    /// on fresh scenarios the search never scored (empty when wall time ran out first),
+    /// Candidate minus baseline, per metric. For `optimize`'s top candidates (and those
+    /// demoted from it, [`Self::holdout_infeasible`]) it is tested on fresh scenarios the
+    /// search never scored (empty when wall time ran out first),
     /// since the scenarios they were picked on would count the luck the search selected
-    /// for; `metrics` and `score` stay those of the search's scenarios.
+    /// for; `metrics` and `score` stay those of the search's scenarios. Those tests, over
+    /// every top candidate (demoted included) and metric, are one family: each carries its
+    /// Holm-adjusted p-value in `p_adjusted` beside the raw one (DE-28). Elsewhere
+    /// `p_adjusted` is `None`.
     pub vs_baseline: Vec<MetricDiff>,
     /// How many scenarios scored this candidate: all of them unless halving cut it early.
     pub scenarios_scored: usize,
@@ -183,8 +190,9 @@ pub struct CandidateResult {
     /// scenarios the candidate was picked on, so it reads high; this does not. `None`
     /// elsewhere, and when wall time ran out before the re-score.
     pub holdout: Option<Score>,
-    /// A top candidate whose `holdout` breaks a constraint its `score` met: feasible only on
-    /// the scenarios it was picked on. `false` without a `holdout`.
+    /// A candidate the search ranked top whose `holdout` breaks a constraint its `score`
+    /// met: feasible only on the scenarios it was picked on, so `optimize` lists it among
+    /// the `infeasible`, not the `top`. `false` without a `holdout`.
     pub holdout_infeasible: bool,
 }
 

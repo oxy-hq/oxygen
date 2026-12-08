@@ -48,7 +48,9 @@ export interface DecisionCandidate {
   metrics: Record<string, { mean: number; quantiles: Record<string, number | null> }> | null;
   /**
    * Paired differences against the baseline; `null` on the baseline itself,
-   * and when the poll route withheld it.
+   * and when the poll route withheld it. A tested entry's `inference` has the
+   * raw `p_value` and `p_adjusted`, Holm-adjusted over the top's tests across
+   * every top candidate and metric.
    */
   vs_baseline: unknown[] | null;
 }
@@ -70,9 +72,10 @@ export interface DecisionCandidateScore extends DecisionScore {
    */
   holdout?: DecisionScore | null;
   /**
-   * A top candidate whose `holdout` breaks a constraint its own score met:
-   * feasible only on the scenarios it was picked on. `false` without a
-   * `holdout`; absent on runs stored before it was reported.
+   * A candidate the search ranked top whose `holdout` breaks a constraint its
+   * own score met: feasible only on the scenarios it was picked on, so it is
+   * listed with role `infeasible` though `feasible` is `true`. `false`
+   * without a `holdout`; absent on runs stored before it was reported.
    */
   holdout_infeasible?: boolean;
 }

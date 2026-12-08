@@ -12,6 +12,9 @@ pub struct MetricDiff {
     pub n_pairs: usize,
     pub mean_diff: Option<f64>,
     pub inference: Inference,
+    /// The test's p-value Holm-adjusted over its family, beside the raw one in
+    /// `inference`: set by [`adjust_holm`], `None` when untested or in no family.
+    pub p_adjusted: Option<f64>,
 }
 
 /// Candidate minus baseline, per metric the candidate has, over the scenarios both scored.
@@ -51,9 +54,47 @@ pub fn compare(
                 n_pairs: diffs.len(),
                 mean_diff: (!diffs.is_empty()).then(|| sum / diffs.len() as f64),
                 inference: paired_test(&diffs, DEFAULT_CONFIDENCE),
+                p_adjusted: None,
             })
         })
         .collect()
+}
+
+/// Holm's step-down adjustment of `p`, in `p`'s order: the `i`-th smallest (from 0) times
+/// `m − i`, raised to the running maximum so the adjusted values keep the raw ones' order,
+/// and capped at 1. It holds the family-wise error rate at any level without assuming the
+/// tests independent, which a run's tests are not: they share the baseline and the
+/// scenarios.
+pub fn holm(p: &[f64]) -> Vec<f64> {
+    let m = p.len();
+    let mut order: Vec<usize> = (0..m).collect();
+    order.sort_by(|&a, &b| p[a].total_cmp(&p[b]));
+    let mut out = vec![0.0; m];
+    let mut running = 0.0_f64;
+    for (rank, &i) in order.iter().enumerate() {
+        running = running.max(((m - rank) as f64 * p[i]).min(1.0));
+        out[i] = running;
+    }
+    out
+}
+
+/// Sets each of `diffs`' [`MetricDiff::p_adjusted`] to its p-value Holm-adjusted over the
+/// tested ones among them (one family); a withheld test gets `None`.
+pub fn adjust_holm<'d>(diffs: impl IntoIterator<Item = &'d mut MetricDiff>) {
+    let mut tested: Vec<(&mut MetricDiff, f64)> = vec![];
+    for d in diffs {
+        match &d.inference {
+            Inference::Tested(t) => {
+                let p = t.p_value;
+                tested.push((d, p));
+            }
+            Inference::Withheld(_) => d.p_adjusted = None,
+        }
+    }
+    let p: Vec<f64> = tested.iter().map(|t| t.1).collect();
+    for ((d, _), adjusted) in tested.into_iter().zip(holm(&p)) {
+        d.p_adjusted = Some(adjusted);
+    }
 }
 
 /// The goal value as one parameter varies, the others held at the best's levels.

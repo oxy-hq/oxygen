@@ -124,3 +124,60 @@ fn a_single_point_has_no_spread() {
     assert_eq!(s[0].points, vec![(2.0, 50.0)]);
     assert_eq!(s[0].spread, None);
 }
+
+fn close(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-12)
+}
+
+/// Sorted 0.005, 0.01, 0.03, 0.04 times 4, 3, 2, 1 is 0.02, 0.03, 0.06, 0.04; the last
+/// is raised to 0.06 so the adjusted values keep the raw ones' order.
+#[test]
+fn holm_steps_down_and_keeps_the_raw_order() {
+    let got = holm(&[0.01, 0.04, 0.03, 0.005]);
+    assert!(close(&got, &[0.03, 0.06, 0.06, 0.02]), "{got:?}");
+}
+
+#[test]
+fn holm_caps_at_one() {
+    assert!(close(&holm(&[0.6, 0.7]), &[1.0, 1.0]));
+}
+
+#[test]
+fn holm_of_one_test_is_its_p_value() {
+    assert!(close(&holm(&[0.2]), &[0.2]));
+    assert!(holm(&[]).is_empty());
+}
+
+#[test]
+fn holm_never_lowers_a_p_value_and_ties_stay_tied() {
+    let p = [0.2, 0.01, 0.2, 0.5, 0.049];
+    let adj = holm(&p);
+    assert!(p.iter().zip(&adj).all(|(raw, a)| a >= raw && *a <= 1.0));
+    assert_eq!(adj[0], adj[2]);
+}
+
+/// Only tested diffs count, and a withheld one keeps no adjusted p-value.
+#[test]
+fn adjust_holm_skips_withheld_tests() {
+    let base = ev(0, &[("k", 1.0)], 4, |_| 1.0, 1.0);
+    let same = ev(1, &[("k", 1.0)], 4, |_| 1.0, 1.0);
+    let noisy = ev(
+        2,
+        &[("k", 2.0)],
+        4,
+        |s| 1.0 + s as f64 * 0.5 + (s % 2) as f64,
+        1.0,
+    );
+    let mut diffs = compare(&same, &base).unwrap();
+    diffs.extend(compare(&noisy, &base).unwrap());
+    adjust_holm(diffs.iter_mut());
+    assert!(matches!(
+        diffs[0].inference,
+        Inference::Withheld(NoInference::IdenticalArms)
+    ));
+    assert_eq!(diffs[0].p_adjusted, None);
+    let Inference::Tested(t) = &diffs[1].inference else {
+        panic!("{:?}", diffs[1].inference)
+    };
+    assert_eq!(diffs[1].p_adjusted, Some(t.p_value), "a family of one");
+}

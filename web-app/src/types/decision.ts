@@ -35,16 +35,35 @@ export interface MetricDiff {
         t: number;
         dof: number;
         p_value: number;
+        /** Holm-adjusted over the run's top × metrics tests; null outside a family. */
+        p_adjusted?: number | null;
         confidence: number;
         interval: [number, number];
       }
     | { withheld: string };
 }
 
+export interface ConstraintViolation {
+  constraint: string;
+  lhs: number;
+  rhs: number;
+  margin: number;
+}
+
 export interface DecisionScore {
   value: number | null;
   feasible: boolean;
-  violations: { constraint: string; lhs: number; rhs: number; margin: number }[];
+  violations: ConstraintViolation[];
+  /**
+   * An `optimize` candidate's goal re-scored on the unseen holdout scenarios; `null`
+   * without one. Absent on runs stored before it was recorded.
+   */
+  holdout?: DecisionScore | null;
+  /**
+   * The candidate breaks a constraint on the holdout that `violations` shows it met: a top
+   * candidate demoted to `infeasible` while `feasible` stays `true`. Absent on older runs.
+   */
+  holdout_infeasible?: boolean;
 }
 
 /** An `optimize`'s best candidate against the baseline, on the runs list. */

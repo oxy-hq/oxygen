@@ -46,10 +46,16 @@ fn inference_json(i: &Inference) -> Value {
     }
 }
 
+/// A tested diff's inference carries `p_adjusted` beside `p_value`: Holm over the run's
+/// family of tests, `null` for a test in no family (DE-28).
 fn diff_json(d: &MetricDiff) -> Value {
+    let mut inference = inference_json(&d.inference);
+    if matches!(d.inference, Inference::Tested(_)) {
+        inference["p_adjusted"] = json!(d.p_adjusted);
+    }
     json!({
         "metric": d.metric, "n_pairs": d.n_pairs, "mean_diff": d.mean_diff,
-        "inference": inference_json(&d.inference),
+        "inference": inference,
     })
 }
 

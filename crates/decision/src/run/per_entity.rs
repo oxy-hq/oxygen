@@ -14,7 +14,7 @@ use super::batches::{self, Progress, Work};
 use super::prepare::{Held, Prepared};
 use super::{RunInput, results};
 use crate::DecisionError;
-use crate::compare::{MetricDiff, compare};
+use crate::compare::{MetricDiff, adjust_holm, compare};
 use crate::goal::Score;
 use crate::metrics::{MetricSummary, summarize};
 use crate::search::per_entity::{Contributions, Totals, ascend};
@@ -31,7 +31,8 @@ pub struct PerEntityResult {
     pub score: Score,
     pub metrics: BTreeMap<String, MetricSummary>,
     /// The chosen vector minus live, paired on the holdout scenarios the ascent never saw;
-    /// empty when wall time ran out first.
+    /// empty when wall time ran out first. Its tests, one per metric, are one family, so
+    /// each carries its Holm-adjusted p-value in `p_adjusted` (DE-28).
     pub vs_baseline: Vec<MetricDiff>,
     /// Coordinate-ascent passes, and whether the last changed nothing. A quantile goal or
     /// a constraint over totals makes the result a local optimum, never worse than live.
@@ -247,7 +248,9 @@ fn holdout(
         score: prep.goal.score(&s.totals),
         per_scenario: s.totals,
     };
-    compare(&evaluated(1, picked), &evaluated(0, base))
+    let mut diffs = compare(&evaluated(1, picked), &evaluated(0, base))?;
+    adjust_holm(diffs.iter_mut());
+    Ok(diffs)
 }
 
 fn choices(input: &RunInput, levels: &Levels, choice: &[usize]) -> Vec<PerEntityChoice> {
