@@ -2856,7 +2856,7 @@ jobs:
           scripts/ci/platform-canary-checkpoint.test.mjs
           scripts/ci/platform-canary-sandbox-loop.test.mjs
 
-      # `--sandbox-loop`: after the second green run, the nine-step sandbox
+      # `--sandbox-loop`: after the second green run, the twelve-step sandbox
       # loop through `oxyc` against this server
       # (scripts/ci/platform-canary-sandbox-loop.mjs;
       # internal-docs/custom-app-sandboxes.md). `--sandbox-loop-omit` drops

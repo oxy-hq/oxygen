@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 /**
- * The sandbox-environments integration loop (plan §5.1): nine steps, driven
+ * The sandbox-environments integration loop (plan §5.1): twelve steps, driven
  * entirely through `oxyc`, that create two `dev-<handle>` sandboxes of the
  * platform canary, publish a different build to each, configure each one's
  * `CANARY_STEPS` independently, run checks in both, call a function in one,
  * confirm production is untouched, then delete both and confirm what should
- * and should not survive the teardown.
+ * and should not survive the teardown. Steps 10–12 then run a third sandbox
+ * created with `--preset full` — its own OLTP branch and empty secrets — and
+ * prove `ctx.oltp`, a transaction and `ctx.secrets` are real and isolated
+ * there (`internal-docs/2026-12-08-custom-app-e2e-testability-design.md`
+ * §5.1); they live in `platform-canary-sandbox-full.mjs`, with
+ * `SANDBOX_UNCOVERED`, every host op no sandbox step exercises.
  *
  * Called from `platform-canary-checkpoint.mjs` behind `--sandbox-loop`, after
  * its second green `checks run`, reusing the checkpoint's staged canary (as
@@ -30,13 +35,12 @@
  * on, and stderr is free-text progress, not a contract. Each step prints one
  * line, `ok <n> <what>`; a failure prints the step, the command, its exit
  * code and the stdout/stderr it got, then this still attempts to delete both
- * sandboxes before exiting non-zero — so a failed run never leaves `dev-loop-a`
- * / `dev-loop-b` behind to block the next one. The same cleanup runs BEFORE
+ * sandboxes before exiting non-zero — so a failed run never leaves a `dev-loop-*`
+ * sandbox behind to block the next one. The same cleanup runs BEFORE
  * step 1, unconditionally, which is what makes a re-run after an aborted one
  * safe.
  */
 
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -46,6 +50,18 @@ import {
   omissions,
   parseAllSteps
 } from "./platform-canary-checkpoint.mjs";
+import { SANDBOX_C, step10, step11, step12 } from "./platform-canary-sandbox-full.mjs";
+import {
+  arraysEqual,
+  assertJson,
+  assertStatus,
+  deleteSandbox,
+  oxyc,
+  parseJsonOrThrow,
+  publishSandbox,
+  StepFailure,
+  staff
+} from "./platform-canary-sandbox-oxyc.mjs";
 import {
   mintAgentToken,
   productionRefusesTheToken,
@@ -57,6 +73,7 @@ const OXYC = join(REPO, "sdk", "cli", "dist", "main.mjs");
 
 export const SANDBOX_A = "dev-loop-a";
 export const SANDBOX_B = "dev-loop-b";
+export const SANDBOXES = [SANDBOX_A, SANDBOX_B, SANDBOX_C];
 
 /**
  * The CANARY_STEPS each sandbox gets (plan §5.1 step 4), checked against
@@ -91,6 +108,7 @@ export const SANDBOX_B = "dev-loop-b";
  */
 export const STEPS_A = ["sql_read", "org_read", "storage_roundtrip"];
 export const STEPS_B = ["warehouse_insert"];
+
 /** The canary step sandbox B runs, and the op of it that is held: its first. */
 export const HELD_STEP_B = "warehouse_insert";
 export const HELD_OP_B = "warehouse.exec";
@@ -125,61 +143,6 @@ export function parseOmit(csv) {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-}
-
-// ── oxyc, captured ──────────────────────────────────────────────────────────
-
-/** Shell `node <oxyc> <args>` with `bearer` as `OXY_TOKEN`; stdout and stderr captured, never inherited. */
-function run(ctx, bearer, args, { cwd } = {}) {
-  const cmd = ["node", ctx.oxyc, ...args];
-  const r = spawnSync(cmd[0], cmd.slice(1), {
-    cwd: cwd ?? ctx.appDir,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, OXY_TOKEN: bearer, OXY_CREDENTIALS_PATH: ctx.credentialsPath }
-  });
-  return { cmd, status: r.status ?? -1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
-}
-
-/** `oxyc` as the sandbox agent token: every step of the loop. */
-function oxyc(ctx, args, opts) {
-  return run(ctx, ctx.agentToken, args, opts);
-}
-
-/** `oxyc` as the staff bearer: only what `STAFF_ONLY` lists. */
-function staff(ctx, args, opts) {
-  return run(ctx, ctx.token, args, opts);
-}
-
-class StepFailure extends Error {
-  constructor(detail, call) {
-    super(detail);
-    this.call = call;
-  }
-}
-
-function assertStatus(call, expected, label) {
-  if (call.status !== expected) {
-    throw new StepFailure(`${label}: expected exit ${expected}, got ${call.status}`, call);
-  }
-}
-
-function assertJson(call, cond, label) {
-  if (!cond) throw new StepFailure(label, call);
-}
-
-function parseJsonOrThrow(call, label) {
-  try {
-    return JSON.parse(call.stdout);
-  } catch {
-    throw new StepFailure(`${label}: stdout is not JSON`, call);
-  }
-}
-
-function arraysEqual(a, b) {
-  return (
-    Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i])
-  );
 }
 
 /**
@@ -219,21 +182,6 @@ export function expectedOrder(csv, allSteps) {
 
 // ── cleanup: pre-flight (re-run safety) and on-failure ──────────────────────
 
-/** `oxyc env delete … --wait`, by `as`: the token (`oxyc`) in step 9, `staff` for cleanup. */
-function deleteSandbox(ctx, name, as = oxyc) {
-  return as(ctx, [
-    "env",
-    "delete",
-    ctx.app,
-    name,
-    "--yes",
-    "--wait",
-    "--target",
-    ctx.target,
-    "--json"
-  ]);
-}
-
 /**
  * Cleanup is the staff bearer's: it deletes whatever holds the name, whoever
  * created it. Exit 0 (deleted) or 5 (never existed) are both fine; anything
@@ -248,13 +196,12 @@ async function cleanupSandbox(ctx, name) {
   );
 }
 
-async function cleanupBoth(ctx, label) {
+async function cleanupAll(ctx, label) {
   process.stdout.write(`-- cleanup (${label}) --\n`);
-  await cleanupSandbox(ctx, SANDBOX_A);
-  await cleanupSandbox(ctx, SANDBOX_B);
+  for (const name of SANDBOXES) await cleanupSandbox(ctx, name);
 }
 
-// ── the nine steps ───────────────────────────────────────────────────────────
+// ── the steps ───────────────────────────────────────────────────────────
 
 async function step1(ctx, state) {
   const call = oxyc(ctx, ["env", "list", ctx.app, "--target", ctx.target, "--json"]);
@@ -282,50 +229,6 @@ async function step2(ctx) {
   }
   const dup = oxyc(ctx, ["env", "create", ctx.app, SANDBOX_A, "--target", ctx.target, "--json"]);
   assertStatus(dup, 6, "duplicate create of dev-loop-a");
-}
-
-async function publishSandbox(ctx, state, name, buildId) {
-  const call = oxyc(
-    ctx,
-    [
-      "publish",
-      "--app-env",
-      name,
-      "--build-id",
-      buildId,
-      "--target",
-      ctx.target,
-      "--org",
-      ctx.org,
-      "--project",
-      ctx.project,
-      "--json"
-    ],
-    { cwd: ctx.appDir }
-  );
-  assertStatus(call, 0, `publish to ${name}`);
-  const result = parseJsonOrThrow(call, `publish to ${name}`);
-  assertJson(
-    call,
-    result.channel === "sandbox",
-    `publish to ${name}: channel was ${result.channel}`
-  );
-  assertJson(
-    call,
-    result.environment === name,
-    `publish to ${name}: environment was ${result.environment}`
-  );
-  assertJson(
-    call,
-    result.build_id === buildId,
-    `publish to ${name}: build_id was ${result.build_id}`
-  );
-  state.buildIds[name] = buildId;
-
-  const show = oxyc(ctx, ["env", "show", ctx.app, name, "--target", ctx.target, "--json"]);
-  assertStatus(show, 0, `env show ${name}`);
-  const shown = parseJsonOrThrow(show, `env show ${name}`);
-  assertJson(show, shown.build_id === buildId, `env show ${name}: build_id was ${shown.build_id}`);
 }
 
 async function step3(ctx, state) {
@@ -656,7 +559,7 @@ function revokeAgentToken(ctx) {
   assertStatus(after, 4, "env list with the revoked token");
 }
 
-/** The nine steps, as a table — one runner below drives all of them. */
+/** The twelve steps, as a table — one runner below drives all of them. */
 export const STEPS = [
   { n: 1, what: "env list — baseline production/staging build ids", run: step1 },
   { n: 2, what: "create dev-loop-a, dev-loop-b; duplicate create refused (exit 6)", run: step2 },
@@ -678,7 +581,18 @@ export const STEPS = [
     n: 9,
     what: "delete both sandboxes; history kept; the name frees up, and shows the token none of it",
     run: step9
-  }
+  },
+  {
+    n: 10,
+    what: "create dev-loop-c --preset full; publish; its own OLTP branch is ready",
+    run: step10
+  },
+  {
+    n: 11,
+    what: "checks run on dev-loop-c: OLTP on its own branch; secrets isolated, then round-trip; nothing held",
+    run: step11
+  },
+  { n: 12, what: "delete dev-loop-c", run: step12 }
 ];
 
 // ── driver ───────────────────────────────────────────────────────────────────
@@ -716,7 +630,7 @@ function revokeAfterFailure(ctx) {
 }
 
 /**
- * Run the nine steps against an already-published, already-checked canary.
+ * Run the twelve steps against an already-published, already-checked canary.
  * `ctx`: { target, app ("<org-slug>/platform-canary"), appId, appDir (cwd for
  * `oxyc publish`), oxyc (path to dist/main.mjs), org, project (workspace id),
  * token (a staff **session** bearer, e.g. a dev-login JWT — the mint of the
@@ -741,7 +655,7 @@ export async function runSandboxLoop(ctx) {
     process.stdout.write(`   sandbox A omits: ${ctx.omitSteps.join(", ")}\n`);
   }
 
-  await cleanupBoth(ctx, "pre-flight — safe to re-run after an aborted run");
+  await cleanupAll(ctx, "pre-flight — safe to re-run after an aborted run");
 
   // A copy: the caller's `ctx` keeps holding the staff bearer alone.
   ctx = { ...ctx };
@@ -749,7 +663,7 @@ export async function runSandboxLoop(ctx) {
   /** Report `e`, delete both sandboxes, end the token, and exit non-zero. */
   const abort = async (n, what, e) => {
     reportFailure(n, what, e, secrets());
-    await cleanupBoth(ctx, "after failure");
+    await cleanupAll(ctx, "after failure");
     revokeAfterFailure(ctx);
     process.exit(1);
   };

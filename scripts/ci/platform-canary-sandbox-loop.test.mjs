@@ -18,6 +18,12 @@ import { fileURLToPath } from "node:url";
 
 import { ALL_STEPS_SOURCE, OMITTED_IN_CI, parseAllSteps } from "./platform-canary-checkpoint.mjs";
 import {
+  FIRST_RUN_FAILS_C,
+  SANDBOX_C,
+  SANDBOX_UNCOVERED,
+  STEPS_C
+} from "./platform-canary-sandbox-full.mjs";
+import {
   expectedOrder,
   HELD_OP_B,
   HELD_STEP_B,
@@ -26,6 +32,7 @@ import {
   parseOmit,
   SANDBOX_A,
   SANDBOX_B,
+  SANDBOXES,
   STEPS,
   STEPS_A,
   STEPS_B,
@@ -50,11 +57,67 @@ function stepOps(step) {
   return [...m[1].matchAll(/"([a-zA-Z_.]+)"/g)].map((x) => x[1]);
 }
 
-test("dev-loop-a and dev-loop-b are valid dev-<handle> names", () => {
-  for (const name of [SANDBOX_A, SANDBOX_B]) {
+test("dev-loop-a, -b and -c are distinct, valid dev-<handle> names, all cleaned up", () => {
+  assert.deepEqual(SANDBOXES, [SANDBOX_A, SANDBOX_B, SANDBOX_C]);
+  for (const name of SANDBOXES) {
     assert.match(name, /^dev-[a-z0-9]([a-z0-9-]{0,10}[a-z0-9])?$/, `${name} is not a valid handle`);
   }
-  assert.notEqual(SANDBOX_A, SANDBOX_B);
+  assert.equal(new Set(SANDBOXES).size, SANDBOXES.length);
+});
+
+// ── sandbox C: --preset full ────────────────────────────────────────────────
+
+test("sandbox C's steps are real canary steps, in canary order, none of them held", () => {
+  assert.deepEqual(expectedOrder(STEPS_C.join(","), allSteps), STEPS_C);
+  // Every op of C is real in a sandbox (golden_decisions.txt: Allow or
+  // Isolate), so step 11's "nothing held" holds only if none is a warehouse
+  // write or a fetch, which a sandbox holds.
+  for (const step of STEPS_C) {
+    for (const op of stepOps(step)) {
+      assert.ok(
+        !/^warehouse\.|^fetch$|^tx\.begin$/.test(op),
+        `${step} calls ${op}, which a sandbox holds`
+      );
+    }
+  }
+});
+
+test("the step C's first run fails on is its last, so every other step ran first", () => {
+  assert.equal(STEPS_C.at(-1), FIRST_RUN_FAILS_C);
+  assert.deepEqual(stepOps(FIRST_RUN_FAILS_C), ["secrets.set"]);
+  // The message step 11 matches is the one the canary throws.
+  assert.match(stepsSource, /no earlier ctx\.secrets\.set reached it/);
+});
+
+test("--preset full still sets oltp=branch and secrets=empty, which step 10 asserts", () => {
+  const spec = readFileSync(join(REPO, "crates/shared/src/custom_apps_planes/spec.rs"), "utf8");
+  const m = /PRESET_FULL[^=]*=\s*&\[([\s\S]*?)\];/.exec(spec);
+  assert.ok(m, "no PRESET_FULL in custom_apps_planes/spec.rs");
+  assert.match(m[1], /Plane::Oltp, "branch"/, "PRESET_FULL no longer sets oltp=branch");
+  assert.match(m[1], /Plane::Secrets, "empty"/, "PRESET_FULL no longer sets secrets=empty");
+});
+
+// ── the coverage ratchet ────────────────────────────────────────────────────
+
+test("every canary host op is run in a CI sandbox, held by B, or listed uncovered with a reason", () => {
+  const allOps = new Set(allSteps.flatMap(stepOps));
+  const ciA = STEPS_A.filter((step) => !(step in OMITTED_IN_CI));
+  const covered = new Set([...ciA, ...STEPS_C].flatMap(stepOps));
+  covered.add(HELD_OP_B);
+  for (const op of allOps) {
+    const listed = op in SANDBOX_UNCOVERED;
+    assert.notEqual(
+      covered.has(op),
+      listed,
+      covered.has(op)
+        ? `${op} is now run in a CI sandbox: delete it from SANDBOX_UNCOVERED`
+        : `${op} is run by no CI sandbox step: cover it, or list it in SANDBOX_UNCOVERED with why`
+    );
+    if (listed) assert.ok(SANDBOX_UNCOVERED[op].length > 0, `${op} gives no reason`);
+  }
+  for (const op of Object.keys(SANDBOX_UNCOVERED)) {
+    assert.ok(allOps.has(op), `${op} is listed uncovered but no canary step calls it`);
+  }
 });
 
 test("sandbox A's and B's CANARY_STEPS are real canary steps, and disjoint", () => {
@@ -167,11 +230,11 @@ test("expectedOrder reproduces the canary's own run order, not CANARY_STEPS' CSV
   assert.deepEqual(expectedOrder("not_a_real_step", allSteps), []);
 });
 
-test("the step table is exactly nine steps, numbered 1..9 with no gaps", () => {
-  assert.equal(STEPS.length, 9);
+test("the step table is exactly twelve steps, numbered 1..12 with no gaps", () => {
+  assert.equal(STEPS.length, 12);
   assert.deepEqual(
     STEPS.map((s) => s.n),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
   );
   for (const s of STEPS) {
     assert.equal(typeof s.what, "string");
@@ -182,14 +245,20 @@ test("the step table is exactly nine steps, numbered 1..9 with no gaps", () => {
 
 // ── the loop runs as a sandbox agent token ──────────────────────────────────
 
-const loopSource = readFileSync(
-  join(REPO, "scripts", "ci", "platform-canary-sandbox-loop.mjs"),
-  "utf8"
-);
+/** The loop's three modules, read as one: the steps, sandbox C's, and the oxyc helpers. */
+const loopSource = [
+  "platform-canary-sandbox-loop.mjs",
+  "platform-canary-sandbox-full.mjs",
+  "platform-canary-sandbox-oxyc.mjs"
+]
+  .map((file) => readFileSync(join(REPO, "scripts", "ci", file), "utf8"))
+  .join("\n");
 
 /** The source of `async function step<n>`, up to the brace that closes it. */
 function stepSource(n) {
-  const m = new RegExp(`\\nasync function step${n}\\(ctx[\\s\\S]*?\\n}\\n`).exec(loopSource);
+  const m = new RegExp(`\\n(?:export )?async function step${n}\\(ctx[\\s\\S]*?\\n}\\n`).exec(
+    loopSource
+  );
   assert.ok(m, `no step${n} in the loop`);
   return m[0];
 }
@@ -261,7 +330,9 @@ test("only the steps STAFF_ONLY lists use the staff bearer; every other call is 
     );
     if (usesStaff) assert.match(source, /STAFF_ONLY/, `step ${n} does not say why`);
     // Every step is part of the loop, so every step also runs as the token.
-    if (n !== 4) assert.match(source, /\boxyc\(ctx\b|publishSandbox\(ctx|deleteSandbox\(ctx/);
+    if (n !== 4) {
+      assert.match(source, /\boxyc\(ctx\b|publishSandbox\(ctx|deleteSandbox\(ctx|runCheck\(ctx/);
+    }
   }
   // Cleanup deletes whatever holds the name, so it is the staff bearer's.
   assert.match(

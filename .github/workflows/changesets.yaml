@@ -402,6 +402,8 @@ jobs:
               - "scripts/ci/platform-canary-checkpoint.test.mjs"
               - "scripts/ci/platform-canary-sandbox-loop.mjs"
               - "scripts/ci/platform-canary-sandbox-loop.test.mjs"
+              - "scripts/ci/platform-canary-sandbox-full.mjs"
+              - "scripts/ci/platform-canary-sandbox-oxyc.mjs"
               - "docker-compose.airhouse.yml"
               - ".github/workflows/ci.yaml"
               - ".github/workflows/changesets.yaml"

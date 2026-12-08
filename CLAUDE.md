@@ -305,6 +305,7 @@ skill** rather than reasoning it out again — its `SKILL.md` carries the full c
 | `oxy-customer-apps-perf` ¹ | add/move a `/customer-apps/**` route or custom-app data endpoint; any per-request read on that hot path | serving routes need Cache-Control + SSE-safe compression; result caches keyed `project_id`-first, read after auth gates, honor `?refresh` |
 | `oxy-run-and-verify` | verify a change in the running app, seed data, sign in as a persona, screenshot a feature or reproduce a UI bug; sign a browser in to dev / staging / prod | never `--local`; `just up`, not hand-started servers (the one exception is a remote Crabbox box, where `crabbox-remote-build` starts the app with `scripts/crabbox/run-app.sh`); sign in by persona (`/dev-login?as=`), never by editing env; on a deployment, `oxyc login-link`, never the provider's page |
 | `oxy-data-placement` | a new table or migration, a webhook/ingest that stores org data, a custom-app data surface, a failing `data_placement` test | org data never in Oxy's Postgres; the shape picks the store (facts → Airhouse, records → org OLTP, files → storage); customer warehouses read-only; OLTP store provisioning stays manual (an app environment's branch of it is lifecycle-managed) |
+| `oxy-custom-app-testing` ³ | any change to a custom app (`customer-apps/`, an app repo), or to a `ctx.*` host op in `crates/api-custom-apps/` | every feature touched gets a verdict (runs / held / captured / refused / not testable here) proved in a sandbox of its own; each check seen to fail; the table goes in the report |
 | `oxy-roadmap` | a PR that adds or changes product behaviour, a failing `roadmap` status, editing `internal-docs/platform-roadmap.md`, picking a line id, `Roadmap:` trailer | the trailer is the link, so the doc never cites a PR; a PR edits a line only to start, land, add or reword it; the summary is regenerated, never hand-edited; ids are pinned, never renamed |
 
 PRs that violate the right-hand column should be challenged through the matching skill.
@@ -325,6 +326,13 @@ the crates that implement them — see `internal-docs/platform-skills.md`.
 `oxy-route-classification` moved there with the router assembly (decompose LIFT, 2026-11-23),
 and `oxy-task-spec-default` from `crates/app` when decompose DEL deleted that crate
 (2026-11-25).
+
+³ **A platform skill, symlinked, not at the root** (`sdk/cli/skills/oxy-custom-app-testing/`):
+it loads from `customer-apps/`, `sdk/cli/`, `sdk/typescript/` and
+`crates/api-custom-apps/src/functions/custom_apps_functions/`, each the same way, after a file
+there is read, and is invoked as `/<that directory>:oxy-custom-app-testing` (for example
+`/customer-apps:oxy-custom-app-testing`). Outside those, read its `SKILL.md` directly. App
+repos get it through the `oxy` plugin; `oxy-custom-apps` sends every change through it.
 
 **Team plugins** are the `enabledPlugins` in `.claude/settings.json`: `superpowers` and
 `frontend-design`. Listing one does not install it; `just claude-setup` does, and a

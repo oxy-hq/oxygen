@@ -26,6 +26,13 @@ bundle is opaque above the data plane — no per-app server config.
 This file is the contract. The detail lives in `references/` — see
 [Read next](#read-next) for which file answers what.
 
+**Before you say a change works, follow the `oxy-custom-app-testing`
+skill.** It is not optional: every feature the change touches gets a verdict
+(runs, held, captured, refused, or not testable here) proved end to end in a
+sandbox of its own, each check is seen to fail when broken, and the report
+carries the table. A build, an `oxyc fn dev` run or one `fn call` is not that
+proof.
+
 ## The Oxy App Kit (use it)
 
 Two small packages remove the footguns — default to them rather than wiring a
