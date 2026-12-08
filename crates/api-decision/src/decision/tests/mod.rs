@@ -25,6 +25,7 @@ mod detail_reach;
 mod loaders;
 mod pin_spec;
 mod poll_reach;
+mod prepare_bound;
 mod run;
 mod run_errors;
 mod search_trace;

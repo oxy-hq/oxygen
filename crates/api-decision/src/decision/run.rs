@@ -25,6 +25,7 @@ use super::store;
 use errors::internal;
 use oxy_decision::spec::MetricSpec;
 
+pub(super) mod bound;
 mod close;
 pub(crate) mod errors;
 
@@ -45,7 +46,6 @@ struct Prepared {
     caps: Caps,
     entities: Vec<String>,
     candidates: Vec<Candidate>,
-    started_at: chrono::DateTime<chrono::Utc>,
     row: entity::decision_runs::Model,
     /// The platform inputs' sources, notes and as-of times (a backtest's: its actuals).
     inputs: Built,
@@ -57,7 +57,16 @@ struct Prepared {
     coefficients: std::collections::BTreeMap<String, oxy_decision::causal::CoefficientRange>,
 }
 
-async fn prepare(deps: &Deps, p: &DecisionRunPayload) -> Result<Prepared, Closing> {
+/// What the run's deadline needs, read from Postgres: its row, its definition and its caps.
+struct Planned {
+    row: entity::decision_runs::Model,
+    started_at: chrono::DateTime<chrono::Utc>,
+    def: Definition,
+    caps: Caps,
+    measures: Option<MeasureRows>,
+}
+
+async fn plan(deps: &Deps, p: &DecisionRunPayload) -> Result<Planned, Closing> {
     let failed = |e: String| Closing::Failed(e);
     let row = store::get_run(&deps.db, p.run_id)
         .await
@@ -71,6 +80,49 @@ async fn prepare(deps: &Deps, p: &DecisionRunPayload) -> Result<Prepared, Closin
     // The request's held levers join the control schema's (`search:` leaving one out).
     def.spec.held.extend(p.hold.iter().cloned());
     let (caps, measures) = sized(deps, p, &def, measures);
+    Ok(Planned {
+        row,
+        started_at,
+        def,
+        caps,
+        measures,
+    })
+}
+
+/// Everything before the module opens, under the run's stop (DE-06): the cancel throughout,
+/// and once the caps say when the deadline is, the cut-off too ([`bound::prepare_cut`]).
+/// The listing and the reads are where a warehouse can hang. Answers the deadline.
+async fn prepare_or_stop(
+    deps: &Deps,
+    p: &DecisionRunPayload,
+    cancel: &CancellationToken,
+) -> Result<(Prepared, Instant), Closing> {
+    let claimed = Instant::now();
+    let planned = bound::until_stop(plan(deps, p), cancel, None)
+        .await
+        .map_err(|s| s.closing(0))??;
+    let deadline = deadline(planned.started_at, planned.caps.wall_secs);
+    let prior = planned.row.batches_done;
+    let cut = bound::prepare_cut(deadline, claimed, prior);
+    let prep = bound::until_stop(prepare(deps, p, planned), cancel, Some(cut))
+        .await
+        .map_err(|s| s.closing(prior))??;
+    Ok((prep, deadline))
+}
+
+async fn prepare(
+    deps: &Deps,
+    p: &DecisionRunPayload,
+    planned: Planned,
+) -> Result<Prepared, Closing> {
+    let failed = |e: String| Closing::Failed(e);
+    let Planned {
+        row,
+        started_at,
+        mut def,
+        caps,
+        measures,
+    } = planned;
     let pinned = store::pinned_entities(&row).map_err(failed)?;
     let entities = entities_of(deps, p, &def.spec, pinned.as_ref())
         .await
@@ -92,7 +144,6 @@ async fn prepare(deps: &Deps, p: &DecisionRunPayload) -> Result<Prepared, Closin
         caps,
         entities,
         candidates,
-        started_at,
         row,
         inputs,
         backtest,
@@ -299,6 +350,12 @@ pub(super) fn stopped_or(
     if Instant::now() < deadline {
         return Closing::Failed(e);
     }
+    wall_time(prior_batches)
+}
+
+/// Out of wall time before the engine ran: `partial`, with the batches earlier attempts
+/// finished.
+pub(super) fn wall_time(prior_batches: i32) -> Closing {
     // An earlier attempt's batches stand: say so rather than "no batch finished".
     let reason = match prior_batches {
         0 => WALL_TIME_NOTHING,
@@ -373,8 +430,7 @@ async fn attempt(
     p: &DecisionRunPayload,
     cancel: &CancellationToken,
 ) -> Result<Closing, Closing> {
-    let prep = prepare(deps, p).await?;
-    let deadline = deadline(prep.started_at, prep.caps.wall_secs);
+    let (prep, deadline) = prepare_or_stop(deps, p, cancel).await?;
     if cancel.is_cancelled() {
         return Ok(Closing::Cancelled);
     }

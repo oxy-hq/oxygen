@@ -63,7 +63,7 @@ fn readers() -> SeriesReaders {
 }
 
 /// The seeded decision with `demand` read from the semantic layer instead of `sampler`.
-async fn empirical_demand(db: &DatabaseConnection, w: &World) {
+pub(super) async fn empirical_demand(db: &DatabaseConnection, w: &World) {
     let mut def = seed::definition();
     def["inputs"]["demand"] = serde_json::json!({
         "source": "empirical",

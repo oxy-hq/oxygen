@@ -13,6 +13,7 @@ pub(crate) mod harness;
 mod inputs;
 mod isolation;
 mod lost_claim;
+mod prepare_stop;
 mod resume;
 pub(crate) mod seed;
 

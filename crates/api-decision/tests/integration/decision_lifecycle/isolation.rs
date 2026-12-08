@@ -43,6 +43,16 @@ async fn child_entry() {
     let Ok(mode) = std::env::var(MODE) else {
         return;
     };
+    // A platform input whose read never returns: the run stops while it prepares.
+    if mode == "hung_input" {
+        let db = oxy_platform::db::establish_connection()
+            .await
+            .expect("the parent's database");
+        let x = executor(&db, &Arc::new(Script::default()))
+            .with_series_readers(super::prepare_stop::hung_readers(None));
+        isolation::child::run(x).await.expect("the child runs");
+        std::process::exit(0);
+    }
     let script = match mode.as_str() {
         "run" => Script::default(),
         // A loader slow enough to be stopped while it reads.
