@@ -1,0 +1,9 @@
+# cargo-mutants configuration (scripts/ci/mutants-diff.py, `just mutants`).
+# See internal-docs/testing.md, "Mutation testing".
+
+# Mutants no test should be expected to catch. Each pattern is matched against
+# the names `cargo mutants --list` prints; add one only with a reason.
+exclude_re = [
+  # Debug output is for people reading logs, not a contract.
+  "<impl Debug for ",
+]

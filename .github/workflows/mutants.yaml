@@ -1,0 +1,182 @@
+name: Mutation report
+
+# Would any test fail if this PR's code were wrong? cargo-mutants changes the
+# lines the PR touched, one small change at a time, and reports each change no
+# test noticed. Report-only: it never blocks a merge, and it is not a required
+# check. Scope, cost and how to read it: internal-docs/testing.md, "Mutation
+# testing". Locally: `just mutants`.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    # Keep in step with scripts/ci/mutants-scope.txt. A path here that the
+    # scope file lacks starts the job for nothing; the reverse never runs it.
+    paths:
+      - "crates/airhouse/src/**"
+      - "crates/oltp/src/**"
+      - "crates/sql-rules/src/**"
+      - "crates/agentic/connector/src/**"
+      - "crates/workspace-runtime/src/**"
+      - "crates/custom-apps*/src/**"
+      - "crates/api-custom-apps*/src/**"
+      - "scripts/ci/mutants-diff.py"
+      - "scripts/ci/mutants-scope.txt"
+      - ".github/workflows/mutants.yaml"
+  # No workflow_dispatch: the diff is HEAD^1..HEAD of GitHub's merge commit,
+  # which only a pull_request checkout has. On a branch tip it would measure
+  # the last commit alone and say nothing about it.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutants-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  NEXTEST_VERSION: "0.9.148"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The mutants job runs the PR's code, so it must not hold the App key that
+  # fetches the private git deps (setup-rust-ci, `private-git-deps`). This job
+  # fetches them and hands them over, the weekly-code-health `deps` pattern.
+  deps:
+    name: Fetch the private cargo deps
+    if: github.event.pull_request.draft != true
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
+    timeout-minutes: 20
+    outputs:
+      tar_sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust-ci
+        with:
+          app-client-id: ${{ vars.ARGO_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.ARGO_APP_PRIVATE_KEY }}
+          cache-key: test
+          save-cache: "false"
+      - name: Fetch every dependency Cargo.lock pins
+        run: cargo fetch --locked
+      - name: Pack the cargo directories
+        id: pack
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cargo/registry" "$HOME/.cargo/git"
+          shopt -s nullglob
+          dbs=("$HOME"/.cargo/git/db/*)
+          if [ ${#dbs[@]} -eq 0 ]; then
+            echo "::error::no git dependency was fetched; the private-dep auth did not work"
+            exit 1
+          fi
+          tar -cf cargo-deps.tar -C "$HOME" .cargo/registry .cargo/git
+          echo "sha256=$(sha256sum cargo-deps.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      # A cache entry, not an artifact: the tar holds private repositories'
+      # source (see weekly-code-health.yaml for the reasoning).
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: cargo-deps.tar
+          key: mutants-cargo-deps-${{ github.run_id }}-${{ github.run_attempt }}
+
+  mutants:
+    name: Mutation report (changed lines)
+    needs: deps
+    # 8x for the same reason as the test archive: a test compile outgrows a
+    # 4x's memory.
+    runs-on:
+      ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
+      (vars.CI_RUST_RUNNER_8X != '' && vars.CI_RUST_RUNNER_8X_SPOT) ||
+      vars.CI_RUST_RUNNER_8X || 'warp-ubuntu-latest-arm64-8x' }}
+    timeout-minutes: 60
+    env:
+      # The test archive job's profile, so its cache (`test`) fingerprints match.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_STRIP: "symbols"
+      CARGO_NET_OFFLINE: "true"
+    # The two Postgres clusters of ci.yaml's test job, same images, ports and
+    # credentials. Without them a DB-backed unit test skips and nextest counts
+    # the skip as a pass, so every mutant only that test would catch is
+    # reported as missed, blaming a test that exists and runs in CI.
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:18-alpine
+        env:
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: default
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=1g
+          --health-cmd "pg_isready -U admin -d default" --health-interval 2s
+          --health-timeout 5s --health-retries 25
+      oltp-postgres:
+        image: public.ecr.aws/docker/library/postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 15433:5432
+        options: >-
+          --shm-size=1g
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 5s --health-retries 25
+    steps:
+      # Depth 2: the checkout is GitHub's merge commit, and its first parent
+      # is the base branch, so HEAD^1..HEAD is exactly what this PR merges.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust-ci
+        with:
+          private-git-deps: "false"
+          cache-key: test
+          save-cache: "false"
+          tools: nextest@${{ env.NEXTEST_VERSION }},cargo-mutants@27.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: cargo-deps.tar
+          key: mutants-cargo-deps-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+      - name: Unpack the private cargo deps
+        env:
+          TAR_SHA256: ${{ needs.deps.outputs.tar_sha256 }}
+        run: scripts/ci/codehealth-unpack-deps.sh
+      # In place: the checkout is disposable, and a copy would rebuild the
+      # world in a fresh target dir.
+      #
+      # Incremental on for this step: a mutant then costs a rebuild of what it
+      # touched, not of its whole crate. rust-cache exports CARGO_INCREMENTAL=0
+      # through GITHUB_ENV, and a step's own env wins over that.
+      #
+      # A 45-minute budget inside the job's 60: the script stops cargo-mutants
+      # and reports what finished, rather than the job timing out with no
+      # report and no artifact.
+      - name: Mutate the changed lines
+        env:
+          CARGO_INCREMENTAL: "1"
+          OXY_DATABASE_URL: "postgresql://admin:password@localhost:5432/default"
+          # A backend these tests cannot reach fails them instead of skipping,
+          # which would otherwise read as caught-by-nothing (see ci.yaml).
+          OXY_OLTP_REQUIRE_DB: "1"
+          OXY_TEST_REQUIRE_POSTGRES: "1"
+        run: python3 scripts/ci/mutants-diff.py --base HEAD^1 --in-place --budget-minutes 45
+      - name: Keep mutants.out
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mutants-out
+          path: |
+            target/mutants/report.md
+            target/mutants/mutants.out/*.txt
+            target/mutants/mutants.out/outcomes.json
+          if-no-files-found: ignore
+          retention-days: 14

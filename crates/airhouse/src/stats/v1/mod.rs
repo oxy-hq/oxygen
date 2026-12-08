@@ -29,10 +29,12 @@ pub const AIRHOUSE_MONITORING_TOKEN_VAR: &str = "AIRHOUSE_MONITORING_TOKEN";
 
 /// The bearer for `/api/v1`, when the deployment has one. Empty counts as unset.
 pub(super) fn monitoring_token_from_env() -> Option<String> {
-    std::env::var(AIRHOUSE_MONITORING_TOKEN_VAR)
-        .ok()
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty())
+    monitoring_token(std::env::var(AIRHOUSE_MONITORING_TOKEN_VAR).ok())
+}
+
+/// The token a raw variable value stands for: trimmed, and none when blank.
+fn monitoring_token(raw: Option<String>) -> Option<String> {
+    raw.map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
 }
 
 /// The fields every v1 success body starts with.

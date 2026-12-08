@@ -113,6 +113,46 @@ async fn query_filters_go_in_the_query_string() {
     assert_eq!(got.body.queries[0].rows, None);
 }
 
+/// Airhouse spells each order its own way; a wrong word is a 400 or, worse, a
+/// silently different default order.
+#[tokio::test]
+async fn each_statement_order_goes_in_the_query_string_as_airhouse_spells_it() {
+    for (order, spelled) in [
+        (StatementOrder::TotalTime, "total_time"),
+        (StatementOrder::Calls, "calls"),
+        (StatementOrder::MaxTime, "max_time"),
+        (StatementOrder::Errors, "errors"),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/statements"))
+            .and(query_param("order", spelled))
+            .and(query_param("tenant", "poke house"))
+            .and(query_param("limit", "50"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "api": "v1", "tracked": 3, "statements": []
+            })))
+            .mount(&server)
+            .await;
+        let got = StatsEndpoint::new(server.uri())
+            .v1_statements(Some("poke house"), order, 50)
+            .await
+            .unwrap_or_else(|e| panic!("{order:?} as `{spelled}`: {e}"));
+        assert_eq!(got.body.tracked, Some(3), "{order:?}");
+    }
+}
+
+#[test]
+fn a_blank_monitoring_token_counts_as_unset_and_a_set_one_is_trimmed() {
+    assert_eq!(monitoring_token(None), None);
+    assert_eq!(monitoring_token(Some(String::new())), None);
+    assert_eq!(monitoring_token(Some("  \n".into())), None);
+    assert_eq!(
+        monitoring_token(Some(" tok-1 \n".into())),
+        Some("tok-1".into())
+    );
+}
+
 /// The v1 error body names a code, which tells "history is off" from a failure.
 #[tokio::test]
 async fn a_v1_error_carries_its_code_and_message() {

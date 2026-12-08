@@ -206,6 +206,17 @@ gen-schemas:
 gen-host-contract:
     BLESS_HOST_CONTRACT=1 {{lease}} cargo nextest run -p oxy-api-custom-apps --lib -E 'test(host_contract_gen)'
 
+# Mutation-test the Rust your branch changed: would any test fail if this code
+# were wrong? Changed lines only, in the crates of scripts/ci/mutants-scope.txt;
+# report in target/mutants/report.md. Mutates the tree in place and restores it,
+# so don't edit those crates while it runs. Flags pass through:
+#   just mutants                 # unit tests, data/Airhouse/custom-app crates
+#   just mutants --all           # every crate
+#   just mutants --all-tests     # integration tests too (one link per mutant)
+#   just mutants --list          # what would be mutated, without running
+mutants *args:
+    {{lease}} python3 scripts/ci/mutants-diff.py --in-place {{args}}
+
 # Compile every test target without running any — catches breakage cheaply.
 test-build:
     {{lease}} cargo nextest list --workspace >/dev/null

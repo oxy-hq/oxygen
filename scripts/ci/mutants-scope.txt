@@ -1,0 +1,16 @@
+# Crates whose changed code the PR mutation report covers (scripts/ci/mutants-diff.py).
+#
+# Started with the data path: Airhouse, the org OLTP store, the warehouse
+# connectors and the custom-app runtime and surfaces, where a test that passes
+# for the wrong reason ships a data bug. Add a crate here to put it in the
+# report; `just mutants --all` ignores this list.
+#
+# One directory per line, relative to the repository root. A line ending in `*`
+# matches every directory with that prefix.
+crates/airhouse
+crates/oltp
+crates/sql-rules
+crates/agentic/connector
+crates/workspace-runtime
+crates/custom-apps*
+crates/api-custom-apps*
