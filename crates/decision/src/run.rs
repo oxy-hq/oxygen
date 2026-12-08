@@ -178,6 +178,14 @@ pub struct CandidateResult {
     pub vs_baseline: Vec<MetricDiff>,
     /// How many scenarios scored this candidate: all of them unless halving cut it early.
     pub scenarios_scored: usize,
+    /// For `optimize`'s baseline and top candidates: the goal re-scored on the fresh
+    /// scenarios `vs_baseline` is tested on, which the search never saw. `score` is over the
+    /// scenarios the candidate was picked on, so it reads high; this does not. `None`
+    /// elsewhere, and when wall time ran out before the re-score.
+    pub holdout: Option<Score>,
+    /// A top candidate whose `holdout` breaks a constraint its `score` met: feasible only on
+    /// the scenarios it was picked on. `false` without a `holdout`.
+    pub holdout_infeasible: bool,
 }
 
 /// How many scenarios a run draws inputs for: `optimize` also re-scores its top on as

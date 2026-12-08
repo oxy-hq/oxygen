@@ -26,6 +26,16 @@ pub(crate) fn score_json(s: &Score) -> Value {
     json!({ "value": s.value, "feasible": s.feasible, "violations": violations })
 }
 
+/// A candidate's `score`, with its re-score on the holdout (`holdout`, `null` without one)
+/// and whether that breaks a constraint the score met (`holdout_infeasible`). Both stay in
+/// the `score` column, so the poll route withholds them with it (R35).
+fn candidate_score(c: &CandidateResult) -> Value {
+    let mut score = score_json(&c.score);
+    score["holdout"] = c.holdout.as_ref().map_or(Value::Null, score_json);
+    score["holdout_infeasible"] = Value::Bool(c.holdout_infeasible);
+    score
+}
+
 fn inference_json(i: &Inference) -> Value {
     match i {
         Inference::Tested(t) => json!({
@@ -68,7 +78,7 @@ pub fn candidate(
         role: role.to_string(),
         parameters: Value::Object(decode_candidate(spec, &c.candidate)?),
         scenarios_scored: c.scenarios_scored as i32,
-        score: score_json(&c.score),
+        score: candidate_score(c),
         metrics: Value::Object(metrics),
         vs_baseline,
     }))

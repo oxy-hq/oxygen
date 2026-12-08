@@ -310,6 +310,8 @@ fn result(scenarios_scored: usize) -> oxy_decision::CandidateResult {
         metrics: BTreeMap::new(),
         vs_baseline: vec![],
         scenarios_scored,
+        holdout: None,
+        holdout_infeasible: false,
     }
 }
 
@@ -331,6 +333,40 @@ fn decision_unscored_candidates_are_not_stored() {
         baseline.vs_baseline, None,
         "the baseline is not compared with itself"
     );
+}
+
+/// DE-04: a top candidate's holdout re-score is stored in its `score`, beside the search's
+/// own, with the flag for a constraint broken only on the holdout; without one, `null`.
+#[test]
+fn decision_a_top_candidates_holdout_score_is_stored() {
+    use super::super::results::candidate;
+    let spec = spec();
+    let mut top = result(2);
+    top.holdout = Some(oxy_decision::Score {
+        value: Some(-9.0),
+        feasible: false,
+        violations: vec![oxy_decision::goal::Violation {
+            constraint: "p95(lost) <= 5".into(),
+            lhs: Some(7.0),
+            rhs: Some(5.0),
+            margin: Some(2.0),
+        }],
+    });
+    top.holdout_infeasible = true;
+    let row = candidate(&spec, &top, 1, "top").unwrap().unwrap();
+    assert_eq!(row.score["value"], json!(-3.0), "the search's score stays");
+    assert_eq!(row.score["feasible"], json!(true));
+    assert_eq!(
+        row.score["holdout"],
+        json!({
+            "value": -9.0, "feasible": false,
+            "violations": [{ "constraint": "p95(lost) <= 5", "lhs": 7.0, "rhs": 5.0, "margin": 2.0 }],
+        })
+    );
+    assert_eq!(row.score["holdout_infeasible"], json!(true));
+    let none = candidate(&spec, &result(2), 2, "top").unwrap().unwrap();
+    assert_eq!(none.score["holdout"], serde_json::Value::Null);
+    assert_eq!(none.score["holdout_infeasible"], json!(false));
 }
 
 /// A done run reports every batch it ran: a run that keeps detail never touches the

@@ -9,6 +9,7 @@ use crate::DecisionError;
 use crate::causal::CausalGraph;
 use crate::compare::{EdgeEnds, EdgeSensitivity, compare, parameter_sensitivity};
 use crate::detail::{DetailRow, summarize_detail};
+use crate::goal::Score;
 use crate::metrics::summarize;
 use crate::search::Candidate;
 use crate::search::{Evaluated, SearchResult};
@@ -35,26 +36,41 @@ pub(super) fn candidate(
         metrics,
         vs_baseline: compare(e, baseline)?,
         scenarios_scored: e.scenarios_scored,
+        holdout: None,
+        holdout_infeasible: false,
     })
 }
 
-/// The top candidates as results, each with its paired test against the baseline on the
-/// fresh scenarios (`fresh`: the baseline's and each top's re-score), when there are any.
-fn scored_top(
+/// The baseline and the top candidates as results. With `fresh` (the baseline's and each
+/// top's re-score on the holdout), each carries its score there, and each top its paired
+/// test against the baseline there.
+fn scored(
+    baseline: &Evaluated,
     top: &[&Evaluated],
     fresh: Option<&(Evaluated, Vec<Evaluated>)>,
     result_of: &dyn Fn(&Evaluated) -> Result<CandidateResult, DecisionError>,
-) -> Result<Vec<CandidateResult>, DecisionError> {
-    (top.iter().enumerate())
+) -> Result<(CandidateResult, Vec<CandidateResult>), DecisionError> {
+    let mut base = result_of(baseline)?;
+    base.holdout = fresh.map(|(b, _)| b.score.clone());
+    let top = (top.iter().enumerate())
         .map(|(i, e)| {
             let mut r = result_of(e)?;
-            r.vs_baseline = match fresh {
-                Some((b, picked)) => compare(&picked[i], b)?,
-                None => vec![],
-            };
+            r.vs_baseline = vec![];
+            if let Some((b, picked)) = fresh {
+                r.vs_baseline = compare(&picked[i], b)?;
+                r.holdout_infeasible = breaks_only_on_holdout(&r.score, &picked[i].score);
+                r.holdout = Some(picked[i].score.clone());
+            }
             Ok(r)
         })
-        .collect()
+        .collect::<Result<_, DecisionError>>()?;
+    Ok((base, top))
+}
+
+/// Whether `holdout` violates a constraint `in_sample` met.
+fn breaks_only_on_holdout(in_sample: &Score, holdout: &Score) -> bool {
+    (holdout.violations.iter())
+        .any(|v| (in_sample.violations.iter()).all(|met| met.constraint != v.constraint))
 }
 
 /// The baseline as a candidate never scored: what stands in for it when the run stopped
@@ -104,9 +120,9 @@ pub(super) fn optimized(
         true => detail_rows(input, prep, baseline, &top, progress)?,
         false => None,
     };
-    let top_results = scored_top(&top, fresh.as_ref(), &result_of)?;
+    let (baseline_result, top_results) = scored(baseline, &top, fresh.as_ref(), &result_of)?;
     Ok(OptimizeResult {
-        baseline: result_of(baseline)?,
+        baseline: baseline_result,
         top: top_results,
         infeasible: (evaluated.iter())
             .filter(|e| !e.score.feasible)

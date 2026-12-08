@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`DecisionCandidate.score.holdout` and `score.holdout_infeasible`.** An `optimize` run's
+  baseline and top candidates carry their goal re-scored on the fresh holdout scenarios
+  (`DecisionScore`: value and constraint violations) beside the in-sample `score`, and a top
+  candidate that breaks a constraint only on the holdout is flagged. Withheld with `score`.
 - **`useFunctionQuery(name, input?, { enabled? })`: declarative, cached reads of a `readOnly`
   function.** Returns `{ data, error, isLoading, isFetching, isStale, refetch }`. Results are shared
   by function name and the input's canonical JSON, deduplicated while in flight, and

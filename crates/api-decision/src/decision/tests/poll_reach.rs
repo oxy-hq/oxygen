@@ -150,6 +150,32 @@ fn decision_poll_reach_a_caller_covering_every_entity_sees_the_aggregates_unchan
     }
 }
 
+/// DE-04: a top candidate's holdout score (and its flag) sits in its `score`, so a caller
+/// covering every entity sees it, and a narrowed one sees neither.
+#[test]
+fn decision_poll_reach_the_holdout_score_is_withheld_with_the_score() {
+    let stored = |v: &mut RunView| {
+        v.candidates[1].score = json!({
+            "value": 1.5, "feasible": true, "violations": [],
+            "holdout": { "value": 0.5, "feasible": false, "violations": [
+                { "constraint": "p95(lost) <= 1", "lhs": 2.0, "rhs": 1.0, "margin": 1.0 },
+            ] },
+            "holdout_infeasible": true,
+        });
+    };
+    let mut all = view();
+    stored(&mut all);
+    scope_aggregates(&mut all, &EntityScope::All, &entities(&["A", "B"]));
+    let shown = json_of(&all);
+    assert_eq!(shown["candidates"][1]["score"]["holdout"]["value"], 0.5);
+    assert_eq!(shown["candidates"][1]["score"]["holdout_infeasible"], true);
+    let mut narrowed = view();
+    stored(&mut narrowed);
+    scope_aggregates(&mut narrowed, &within(&["A"]), &entities(&["A", "B"]));
+    let text = json_of(&narrowed).to_string();
+    assert!(!text.contains("holdout"), "{text}");
+}
+
 fn backtested() -> RunView {
     let mut v = view();
     v.run.mode = "backtest".into();

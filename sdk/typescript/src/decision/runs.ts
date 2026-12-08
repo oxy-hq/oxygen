@@ -38,12 +38,12 @@ export interface DecisionCandidate {
    * a halving search cuts candidates by rank, so fewer scenarios means ranked lower.
    */
   scenarios_scored: number | null;
-  /** `null` only when the poll route withheld it (`DecisionRun.reach`). */
-  score: {
-    value: number;
-    feasible: boolean;
-    violations: { constraint: string; lhs: number; rhs: number; margin: number }[];
-  } | null;
+  /**
+   * The goal over the scenarios the search scored: for `optimize`'s top
+   * candidates, the ones they were picked on, so `value` reads high.
+   * `null` only when the poll route withheld it (`DecisionRun.reach`).
+   */
+  score: DecisionCandidateScore | null;
   /** `null` only when the poll route withheld it (`DecisionRun.reach`). */
   metrics: Record<string, { mean: number; quantiles: Record<string, number | null> }> | null;
   /**
@@ -51,6 +51,30 @@ export interface DecisionCandidate {
    * and when the poll route withheld it.
    */
   vs_baseline: unknown[] | null;
+}
+
+/** A goal score: `value` is higher-is-better (negated when minimizing). */
+export interface DecisionScore {
+  value: number;
+  feasible: boolean;
+  violations: { constraint: string; lhs: number; rhs: number; margin: number }[];
+}
+
+/** A candidate's `score`, with its holdout re-score when it has one. */
+export interface DecisionCandidateScore extends DecisionScore {
+  /**
+   * `optimize`'s baseline and top only: the goal re-scored on the fresh
+   * scenarios `vs_baseline` is tested on, which the search never saw.
+   * `null` elsewhere and when wall time ran out first; absent on runs stored
+   * before it was reported.
+   */
+  holdout?: DecisionScore | null;
+  /**
+   * A top candidate whose `holdout` breaks a constraint its own score met:
+   * feasible only on the scenarios it was picked on. `false` without a
+   * `holdout`; absent on runs stored before it was reported.
+   */
+  holdout_infeasible?: boolean;
 }
 
 /** What a run says about one platform input (`DecisionRun.run.input_notes`). */
