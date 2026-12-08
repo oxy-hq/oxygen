@@ -23,6 +23,7 @@
 
 use std::path::PathBuf;
 
+mod airhouse_ddl_declares_no_keys;
 mod app_scope_boundary;
 mod authz_boundaries;
 mod caller_has_pinned_constructors;
@@ -40,9 +41,11 @@ mod project_context_impls;
 mod sentry_hub_scan;
 mod shared_db_registry;
 mod sink_filters_keep_the_sentry_report_out;
+mod source;
 mod surface_contract;
 mod undeclared_mounts_stay_diskless;
 mod users_attach_with_their_principal;
+mod warehouse_statements_reach_the_engine_undecorated;
 mod workspace_path_backdoor;
 mod workspace_path_escape_hatch;
 mod workspace_path_needs_is_dir;

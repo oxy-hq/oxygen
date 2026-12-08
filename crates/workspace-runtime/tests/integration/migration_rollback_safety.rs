@@ -13,9 +13,15 @@
 //!
 //! The rule: **a deploy's migrations are additive.** A contraction — dropping a
 //! table or column, renaming one, tightening a nullable column to `NOT NULL`,
-//! narrowing a type, or *adding* a `UNIQUE` / `CHECK` / key constraint to a table
-//! something is already writing — ships in a *later* deploy than the code that
-//! stopped needing it. Expand, then contract, one promotion apart.
+//! narrowing a type, *adding* a `UNIQUE` / `CHECK` / key constraint to a table
+//! something is already writing, or adding a `NOT NULL` column with no default
+//! to one — ships in a *later* deploy than the code that stopped needing it.
+//! Expand, then contract, one promotion apart.
+//!
+//! A new `NOT NULL` column with no default removes nothing either, but the
+//! previous deploy's INSERTs never name it, so after a revert every one of them
+//! fails with a not-null violation. Give it a default (or make it nullable), and
+//! tighten it in a later deploy once the code writing it is the one running.
 //!
 //! An added constraint belongs on that list even though it removes nothing: it
 //! rejects rows the previous deploy is still writing, so the rollback lands on a
@@ -93,6 +99,12 @@ enum Why {
     /// that nothing the previous deploy runs names the old key (an
     /// `ON CONFLICT` on it would stop resolving).
     Widens { because: &'static str },
+    /// A `NOT NULL` column with no default that something other than the
+    /// insert fills: a `BEFORE INSERT` trigger setting it when the row leaves
+    /// it NULL, which covers the previous deploy's INSERTs too. The schema diff
+    /// cannot see a trigger's body, which is why this needs saying. `by` names
+    /// the trigger and the migration that creates it.
+    FilledOnInsert { by: &'static str },
 }
 
 /// Every migration at or after the cutoff that removes something, and why it
@@ -100,6 +112,15 @@ enum Why {
 /// removal that no longer happens fails too, so this cannot drift into
 /// describing a schema nobody has.
 const DECLARED: &[(&str, &str, Why)] = &[
+    (
+        "runtime",
+        "m20261105_000001_add_task_queue_root_task_id",
+        Why::FilledOnInsert {
+            by: "agentic_task_queue_set_root_trigger, created by this migration: BEFORE \
+                 INSERT, it sets root_task_id whenever the row leaves it NULL, so the \
+                 previous deploy's inserts (which never name the column) still land",
+        },
+    ),
     // ("central", "m20260930_000001_drop_orders_total",
     //  Why::Phase2 { after: "m20260922_000001_stop_writing_orders_total" }),
     (
@@ -249,6 +270,9 @@ struct Column {
     /// `bigint`. One text column is easier to compare than four nullable
     /// `information_schema` fields, and it is what the old binary's driver sees.
     sql_type: String,
+    /// Postgres fills it when an INSERT leaves it out: a `DEFAULT`, an identity
+    /// or a generated column.
+    has_default: bool,
 }
 
 /// `pg_catalog` rather than `information_schema`: `format_type` gives the whole
@@ -258,7 +282,8 @@ const SNAPSHOT_SQL: &str = r#"
 SELECT c.relname                            AS table_name,
        a.attname                            AS column_name,
        NOT a.attnotnull                     AS nullable,
-       format_type(a.atttypid, a.atttypmod) AS sql_type
+       format_type(a.atttypid, a.atttypmod) AS sql_type,
+       (a.atthasdef OR a.attidentity <> '' OR a.attgenerated <> '') AS has_default
 FROM pg_attribute a
 JOIN pg_class c     ON c.oid = a.attrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -322,7 +347,15 @@ async fn snapshot(db: &DatabaseConnection) -> Snapshot {
             let column: String = row.try_get("", "column_name").expect("column_name");
             let nullable: bool = row.try_get("", "nullable").expect("nullable");
             let sql_type: String = row.try_get("", "sql_type").expect("sql_type");
-            ((table, column), Column { nullable, sql_type })
+            let has_default: bool = row.try_get("", "has_default").expect("has_default");
+            (
+                (table, column),
+                Column {
+                    nullable,
+                    sql_type,
+                    has_default,
+                },
+            )
         })
         .collect();
 
@@ -351,17 +384,22 @@ fn tables(snap: &Snapshot) -> BTreeSet<&str> {
 
 /// What `before` had that `after` cannot serve.
 fn losses(before: &Snapshot, after: &Snapshot) -> Vec<String> {
-    let (gone_tables, still_there) = (
-        &tables(before) - &tables(after),
-        tables(after).into_iter().collect::<BTreeSet<_>>(),
-    );
-    let mut out: Vec<String> = gone_tables
+    let mut out: Vec<String> = (&tables(before) - &tables(after))
         .iter()
         .map(|t| format!("dropped table `{t}`"))
         .collect();
+    out.extend(changed_columns(before, after));
+    out.extend(required_columns_added(before, after));
+    out.extend(constraints_added(before, after));
+    out
+}
 
+/// Columns of a table that survived that were dropped, tightened or narrowed.
+/// A dropped table is already reported, so its columns are not listed again.
+fn changed_columns(before: &Snapshot, after: &Snapshot) -> Vec<String> {
+    let still_there = tables(after);
+    let mut out = Vec::new();
     for ((table, column), was) in &before.cols {
-        // A dropped table is already reported; don't also list its columns.
         if !still_there.contains(table.as_str()) {
             continue;
         }
@@ -379,24 +417,44 @@ fn losses(before: &Snapshot, after: &Snapshot) -> Vec<String> {
             ));
         }
     }
-
-    // A rule the previous deploy's writes have never had to satisfy. Only on a
-    // table that already existed: a new table arrives with all of its constraints
-    // at once, and nothing was writing to it.
-    let existed = tables(before);
-    for ((table, name), def) in &after.constraints {
-        if !existed.contains(table.as_str()) {
-            continue;
-        }
-        match before.constraints.get(&(table.clone(), name.clone())) {
-            None => out.push(format!("added `{table}` constraint `{name}` — {def}")),
-            Some(was) if was != def => out.push(format!(
-                "redefined `{table}` constraint `{name}` — was {was}, now {def}"
-            )),
-            Some(_) => {}
-        }
-    }
     out
+}
+
+/// A column the previous deploy's INSERTs never name and Postgres cannot
+/// fill. Only on a table that already existed, for the same reason as in
+/// [`constraints_added`].
+fn required_columns_added(before: &Snapshot, after: &Snapshot) -> Vec<String> {
+    let existed = tables(before);
+    after
+        .cols
+        .iter()
+        .filter(|((table, _), now)| {
+            existed.contains(table.as_str()) && !now.nullable && !now.has_default
+        })
+        .filter(|(key, _)| !before.cols.contains_key(*key))
+        .map(|((table, column), _)| format!("added `{table}.{column}` NOT NULL with no default"))
+        .collect()
+}
+
+/// A rule the previous deploy's writes have never had to satisfy. Only on a
+/// table that already existed: a new table arrives with all of its constraints
+/// at once, and nothing was writing to it.
+fn constraints_added(before: &Snapshot, after: &Snapshot) -> Vec<String> {
+    let existed = tables(before);
+    after
+        .constraints
+        .iter()
+        .filter(|((table, _), _)| existed.contains(table.as_str()))
+        .filter_map(
+            |(key @ (table, name), def)| match before.constraints.get(key) {
+                None => Some(format!("added `{table}` constraint `{name}` — {def}")),
+                Some(was) if was != def => Some(format!(
+                    "redefined `{table}` constraint `{name}` — was {was}, now {def}"
+                )),
+                Some(_) => None,
+            },
+        )
+        .collect()
 }
 
 /// Whether `to` can hold everything `from` could. Deliberately a short,
@@ -544,7 +602,7 @@ async fn migrations_are_rollback_safe() {
 
     assert!(
         undeclared.is_empty(),
-        "{} schema removal(s) are not declared.\n\n{}\n\n\
+        "{} schema loss(es) are not declared.\n\n{}\n\n\
          A deploy has to be revertible one step back: the schema it leaves must still be \
          readable and writable by the deploy before it (internal-docs/deploy-pipeline.md). \
          Adding is always safe; removing is not.\n\n\
@@ -554,7 +612,11 @@ async fn migrations_are_rollback_safe() {
          answer nearly every time.\n\n\
          2. If an earlier deploy already stopped using it, declare this as phase 2 in \
          crates/workspace-runtime/tests/integration/migration_rollback_safety.rs:\n\n\
-         \x20    (\"{}\", \"{}\", Phase2 {{ after: \"<what stopped using it>\" }}),\n",
+         \x20    (\"{}\", \"{}\", Phase2 {{ after: \"<what stopped using it>\" }}),\n\n\
+         An added NOT NULL column with no default is the one loss that removes nothing: \
+         the previous deploy's INSERTs never name it, so after a revert they all fail. \
+         Give it a DEFAULT (or make it nullable and tighten it a deploy later). If a \
+         BEFORE INSERT trigger fills it, declare `FilledOnInsert {{ by: \"<the trigger>\" }}`.\n",
         undeclared.len(),
         undeclared
             .iter()
@@ -609,6 +671,7 @@ fn snap(cols: &[(&str, &str, bool, &str)]) -> Snapshot {
                     Column {
                         nullable: *nullable,
                         sql_type: (*ty).to_string(),
+                        has_default: false,
                     },
                 )
             })
@@ -636,6 +699,36 @@ fn additions_are_not_losses() {
         ("orders", "total_cents", true, "bigint"),
         ("refunds", "id", false, "uuid"),
     ]);
+    assert!(losses(&before, &after).is_empty());
+}
+
+#[test]
+fn a_not_null_column_with_no_default_on_an_existing_table_is_a_loss() {
+    let before = snap(&[("orders", "id", false, "uuid")]);
+    let after = snap(&[
+        ("orders", "id", false, "uuid"),
+        ("orders", "region", false, "text"),
+    ]);
+    assert_eq!(
+        losses(&before, &after),
+        vec!["added `orders.region` NOT NULL with no default"]
+    );
+}
+
+#[test]
+fn a_not_null_column_with_a_default_or_on_a_new_table_is_not() {
+    let before = snap(&[("orders", "id", false, "uuid")]);
+    let mut after = snap(&[
+        ("orders", "id", false, "uuid"),
+        ("orders", "environment", false, "text"),
+        ("refunds", "id", false, "uuid"),
+        ("refunds", "order_id", false, "uuid"),
+    ]);
+    after
+        .cols
+        .get_mut(&("orders".to_string(), "environment".to_string()))
+        .expect("the column")
+        .has_default = true;
     assert!(losses(&before, &after).is_empty());
 }
 
