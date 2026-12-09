@@ -31,7 +31,6 @@ const app = (
 let apps: CustomAppSummary[] = [];
 let role = "member";
 let desk = true;
-let factoryUser = false;
 
 vi.mock("@/stores/useCurrentOrg", () => ({
   default: <T,>(selector: (s: unknown) => T) =>
@@ -43,7 +42,6 @@ vi.mock("@/stores/useAskDock", () => ({
 vi.mock("@/hooks/useCurrentProjectBranch", () => ({
   default: () => ({ project: { id: "ws-1" } })
 }));
-vi.mock("@/hooks/useFactoryAccess", () => ({ default: () => factoryUser }));
 vi.mock("@/hooks/api/customApps/useOrgCustomApps", () => ({
   default: () => ({ apps, isPending: false })
 }));
@@ -54,12 +52,6 @@ vi.mock("@/hooks/api/agents/useWorkspaceTimezone", () => ({ default: () => "UTC"
 vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: () => desk }));
 vi.mock("@/hooks/api/notifications", () => ({
   useUnreadNotificationCount: () => ({ data: 2 })
-}));
-vi.mock("../useWorkspaceReadiness", () => ({
-  default: () => ({ status: "ready", gaps: [], shouldDisableChat: false })
-}));
-vi.mock("../components/ProjectSetupToast", () => ({
-  ProjectSetupToast: () => <div data-testid='setup-toast' />
 }));
 vi.mock("../components/CriticalAlertBanner", () => ({
   CriticalAlertBanner: () => <div data-testid='critical-banner' />
@@ -98,7 +90,6 @@ afterEach(() => {
   cleanup();
   role = "member";
   desk = true;
-  factoryUser = false;
 });
 
 describe("the home", () => {
@@ -176,14 +167,5 @@ describe("the home", () => {
     expect(screen.queryByTestId("launcher-app-grid")).toBeNull();
     fireEvent.click(screen.getByTestId("home-phone-bell"));
     expect(screen.getByTestId("launcher-app-grid")).toBeTruthy();
-  });
-
-  it("shows the setup toast to a Factory user only", () => {
-    renderHome();
-    expect(screen.queryByTestId("setup-toast")).toBeNull();
-    cleanup();
-    factoryUser = true;
-    renderHome();
-    expect(screen.getByTestId("setup-toast")).toBeTruthy();
   });
 });

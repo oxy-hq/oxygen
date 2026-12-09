@@ -9,15 +9,12 @@ import useWorkspaceTimezone from "@/hooks/api/agents/useWorkspaceTimezone";
 import useOrgCustomApps from "@/hooks/api/customApps/useOrgCustomApps";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
 import useCurrentProjectBranch from "@/hooks/useCurrentProjectBranch";
-import useFactoryAccess from "@/hooks/useFactoryAccess";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/libs/shadcn/utils";
 import useAskDock from "@/stores/useAskDock";
 import useCurrentOrg from "@/stores/useCurrentOrg";
 import type { CustomAppSummary } from "@/types/apps";
 import { CriticalAlertBanner } from "../components/CriticalAlertBanner";
-import { ProjectSetupToast } from "../components/ProjectSetupToast";
-import useWorkspaceReadiness from "../useWorkspaceReadiness";
 import { AppLaunchScreen, useAppLaunch } from "./components/AppLaunch";
 import { HomeAppsSection } from "./components/HomeAppsSection";
 import { PhoneBell } from "./components/PhoneBell";
@@ -41,27 +38,24 @@ const RECENT_KEEP = 100;
  * "Notifications", and the bell an X that closes them.
  *
  * Kept from the homes before it, none of which the design draws: an app that is
- * down still raises its banner, a Factory user still gets the setup toast, a
- * pressed card still grows into the app's launch screen, and
+ * down still raises its banner, a pressed card still grows into the app's launch screen, and
  * `navigate(HOME, { state: { prefillQuestion } })` still opens Ask prefilled.
  *
  * Transcribed from oxy-hq/reference-app `src/views/Home.tsx` (`Home` and
  * `PhoneHome`, branch design/home-match-oxygen).
  */
 export default function CustomerHome() {
-  const readiness = useWorkspaceReadiness();
   const { project } = useCurrentProjectBranch();
   const { apps, isPending: appsPending } = useOrgCustomApps(project?.id ?? "");
-  const factoryUser = useFactoryAccess();
   const org = useCurrentOrg((s) => s.org);
   const { recent, opened } = useRecentApps(org?.slug, apps, RECENT_KEEP);
   const launch = useAppLaunch(apps, opened);
   const phone = !useMediaQuery(NOTIFICATIONS_DOCK_QUERY);
   const [phoneNotices, setPhoneNotices] = useState(false);
   const access = useManageAccess();
-  usePrefilledAsk(readiness.status === "ready");
+  usePrefilledAsk(!appsPending);
 
-  if (readiness.status === "loading" || appsPending) {
+  if (appsPending) {
     return (
       <div className='flex h-full items-center justify-center'>
         <Spinner className='size-6' />
@@ -78,7 +72,6 @@ export default function CustomerHome() {
       // Any link in here that opens an app opens it with its launch screen.
       onClick={launch.onClick}
     >
-      {factoryUser && <ProjectSetupToast gaps={readiness.gaps} />}
       {/* Real alerts only: an app that is down. Hidden in the calm default state. */}
       <CriticalAlertBanner phone={phone} />
       <div
