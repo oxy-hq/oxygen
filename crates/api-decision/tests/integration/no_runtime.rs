@@ -21,7 +21,22 @@ pub(crate) fn ports() -> oxy_surface_core::decision_ports::DecisionPorts {
             metric_usage: crate::workspace_ports::metric_usage(),
         }),
         crate::workspace_ports::tenancy_membership(),
+        std::sync::Arc::new(NoFrozenRuns),
     )
+}
+
+/// No experiment names any run: the experiments surface is not in this test crate.
+pub(crate) struct NoFrozenRuns;
+
+#[async_trait::async_trait]
+impl oxy_surface_core::decision_ports::DecisionExperiments for NoFrozenRuns {
+    async fn frozen_runs(
+        &self,
+        _: &sea_orm::DatabaseConnection,
+        _: uuid::Uuid,
+    ) -> Result<std::collections::HashSet<uuid::Uuid>, String> {
+        Ok(Default::default())
+    }
 }
 
 /// The custom-app port of [`ports`], for tests that need it by `'static` reference.

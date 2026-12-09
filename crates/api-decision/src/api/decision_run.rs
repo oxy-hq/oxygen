@@ -307,6 +307,7 @@ pub async fn trace_decision_search(
         Err(e @ TraceError::NotReady) => conflict(e, "decision_search_not_ready"),
         Err(e @ TraceError::SpecChanged) => conflict(e, "decision_search_spec_changed"),
         Err(e @ TraceError::PerEntity) => conflict(e, "decision_search_per_entity"),
+        Err(e @ TraceError::Pruned) => conflict(e, "decision_search_pruned"),
         Err(TraceError::Internal(why)) => {
             error!(run_id = %run.run_id, error = %why, "decision search trace failed");
             err(StatusCode::INTERNAL_SERVER_ERROR, "trace failed")

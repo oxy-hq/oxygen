@@ -1,6 +1,8 @@
-//! The decision surface's two ports (`oxy_surface_core::decision_ports`), implemented over the
+//! The decision surface's ports (`oxy_surface_core::decision_ports`), implemented over the
 //! domains that answer them: the workspace runtime for the semantic model, the custom-app
-//! domain for access, listings and the build store. The one production implementation of
+//! domain for access, listings and the build store. The experiments port is
+//! `crate::decision_experiments`'s, passed in, so test crates that include this file need
+//! not depend on the experiments surface. The one production implementation of
 //! each; built here, the composition root, and handed to `oxy-api-decision`'s routes,
 //! executor, `ctx.math` door and isolated child as required values.
 //!
@@ -17,20 +19,22 @@ use oxy_airlayer_compat::MetricTreeRunner;
 use oxy_authz::Caller;
 use oxy_decision_wire::listing::Listing;
 use oxy_surface_core::decision_ports::{
-    AppCaller, DecisionApps, DecisionPorts, ViewerStanding, WorkspaceSemantics,
+    AppCaller, DecisionApps, DecisionExperiments, DecisionPorts, ViewerStanding, WorkspaceSemantics,
 };
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
-/// Both ports over `runtime`, the host ports the semantic model is opened with.
+/// The ports over `runtime`, the host ports the semantic model is opened with.
 pub fn decision_ports(
     runtime: RuntimeHost,
     tenancy: Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
+    experiments: Arc<dyn DecisionExperiments>,
 ) -> DecisionPorts {
     DecisionPorts {
         semantics: Arc::new(OxyWorkspaceSemantics { runtime }),
         apps: Arc::new(OxyDecisionApps { tenancy }),
+        experiments,
     }
 }
 
@@ -132,6 +136,12 @@ impl DecisionApps for OxyDecisionApps {
         files: Vec<(String, Vec<u8>)>,
     ) -> Result<String, String> {
         oxy_custom_apps::build_store::put_build(app_id, build_id, files)
+            .await
+            .map_err(|e| e.to_string())
+    }
+
+    async fn delete_build(&self, app_id: Uuid, build_id: &str) -> Result<(), String> {
+        oxy_custom_apps::build_store::delete_build(app_id, build_id)
             .await
             .map_err(|e| e.to_string())
     }

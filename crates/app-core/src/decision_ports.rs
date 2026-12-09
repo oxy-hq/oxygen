@@ -1,18 +1,20 @@
-//! The decision surface's driver ports into two other domains, so `oxy-api-decision`
-//! depends on neither's core (review F14, `internal-docs/crate-tiers.md`):
+//! The decision surface's driver ports into three other domains, so `oxy-api-decision`
+//! depends on none of their cores (review F14, `internal-docs/crate-tiers.md`):
 //!
 //! - [`WorkspaceSemantics`]: a workspace's semantic model, read through the workspace
 //!   runtime (`oxy-workspace-runtime`'s context).
 //! - [`DecisionApps`]: the custom-app domain's answers a decision needs: the gate a
 //!   bundle's request passes, who may open or publish an app, which builds list a
 //!   decision, the build store.
+//! - [`DecisionExperiments`]: the experiments domain's answer decision retention needs:
+//!   which runs an experiment froze a suggestion from (DE-12).
 //!
 //! They live here rather than in a `contracts-*` crate because their signatures name T1
 //! types (`oxy_authz::Caller`, the request's `HeaderMap`) a kernel-typed contracts
-//! crate cannot. `oxy-server` implements both and hands them to the decision routes, the
+//! crate cannot. `oxy-server` implements each and hands them to the decision routes, the
 //! decision executor, `ctx.math` and the isolated child as required values.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -85,6 +87,10 @@ pub trait DecisionApps: Send + Sync {
         files: Vec<(String, Vec<u8>)>,
     ) -> Result<String, String>;
 
+    /// Delete `app_id`'s build `build_id` from the build store (a decision build past
+    /// retention). Deleting one that is not there is not an error.
+    async fn delete_build(&self, app_id: Uuid, build_id: &str) -> Result<(), String>;
+
     /// Per decision, the apps whose build in `environment` lists it.
     async fn listings(
         &self,
@@ -104,9 +110,23 @@ pub trait DecisionApps: Send + Sync {
     ) -> ViewerStanding;
 }
 
-/// Both ports, as the decision surface carries them.
+/// What the experiments domain answers for a decision.
+#[async_trait]
+pub trait DecisionExperiments: Send + Sync {
+    /// The ids of `workspace_id`'s decision runs that an experiment's design names as the
+    /// run its suggestion came from (`outcome.decision.run_id`, frozen by *Test it live*).
+    /// Retention keeps their detail: the experiment's report links back to the run.
+    async fn frozen_runs(
+        &self,
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+    ) -> Result<HashSet<Uuid>, String>;
+}
+
+/// The ports, as the decision surface carries them.
 #[derive(Clone)]
 pub struct DecisionPorts {
     pub semantics: Arc<dyn WorkspaceSemantics>,
     pub apps: Arc<dyn DecisionApps>,
+    pub experiments: Arc<dyn DecisionExperiments>,
 }

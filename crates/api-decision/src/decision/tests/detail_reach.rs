@@ -257,3 +257,31 @@ fn decision_detail_reach_per_entity_rows_are_scoped() {
     scope_sensitivity(&mut s, &EntityScope::Unbound);
     assert!(!has_entity_rows(&s));
 }
+
+/// DE-12: a run whose detail retention removed answers without asking the sink, with the
+/// status that says why, so the read neither costs an Airhouse query nor looks empty.
+#[tokio::test]
+async fn decision_detail_of_a_pruned_run_is_not_read() {
+    let sink = Unfiltered::default();
+    let mut pruned = run();
+    pruned.detail_pruned_at = Some("2026-12-01T00:00:00+00:00".parse().unwrap());
+    pruned.detail_status = Some("unavailable: pruned after 90 days".into());
+    let view = read_detail(
+        &sink,
+        &pruned,
+        DetailQuery::default(),
+        &EntityScope::All,
+        Coverage::Shown,
+    )
+    .await
+    .unwrap();
+    assert!(view.rows.is_empty());
+    assert_eq!(
+        view.detail_status.as_deref(),
+        Some("unavailable: pruned after 90 days")
+    );
+    assert!(
+        sink.asked.lock().unwrap().is_empty(),
+        "the sink was not asked"
+    );
+}

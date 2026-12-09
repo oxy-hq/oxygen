@@ -29,6 +29,7 @@ pub mod assignment;
 pub mod batch;
 pub mod candidate;
 pub mod check;
+pub mod decision_links;
 pub mod design_store;
 pub mod dispatch;
 pub mod enqueue;

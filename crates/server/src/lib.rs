@@ -128,6 +128,8 @@ pub mod ide_proxy;
 pub(crate) mod listener;
 mod logging;
 // Core's managed-connection port, installed by `cli::prepare` (decompose CLI).
+/// The decision surface's experiments port and its retention fleet job (DE-12).
+pub mod decision_experiments;
 /// The workspace ports the composition root wires: the opener and the local
 /// DuckDB pool (depth G5b).
 pub mod decision_ports;
@@ -607,7 +609,11 @@ pub fn surface_seams() -> SurfaceSeams {
         // The jobs whose answer is global rather than per replica: started by
         // every process that runs singleton work (each `oxy worker`, an
         // `all`/`ide` serve), each claiming its interval in `fleet_job_claims`.
-        fleet_jobs: custom_apps_seams::fleet_jobs(),
+        fleet_jobs: custom_apps_seams::fleet_jobs()
+            .into_iter()
+            // Decision retention (DE-12): old runs' totals and Airhouse detail.
+            .chain(decision_experiments::fleet_jobs())
+            .collect(),
         global_ticks: oxy_api_experiment::global_ticks()
             .into_iter()
             .chain(oxy_api_identity::global_ticks())

@@ -242,3 +242,49 @@ async fn adopting_refuses_a_proposal_not_done_or_priced_before_an_edit() {
         Err(AdoptError::NoSuchProposal { .. })
     ));
 }
+
+/// DE-12: decision retention keeps the detail of every run a design names in
+/// `outcome.decision`; the answer is the workspace's, and a value that is not a run id
+/// names nothing.
+#[tokio::test]
+async fn the_decision_runs_a_design_names_are_its_workspaces() {
+    use oxy_api_experiment::experiment::decision_links::frozen_decision_runs;
+    let fx = Fx::seed(DESIGN).await;
+    assert!(
+        frozen_decision_runs(&fx.db, fx.ws)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let run = Uuid::new_v4();
+    fx.exec(
+        "UPDATE experiment_designs SET config = jsonb_set(config::jsonb, '{outcome,decision}', \
+             jsonb_build_object('name', 'pricing', 'run_id', $1::text, 'candidate', 1, \
+                                'metric', 'profit', 'predicted', 1.0))",
+        [run.to_string().into()],
+    )
+    .await;
+    assert_eq!(
+        frozen_decision_runs(&fx.db, fx.ws).await.unwrap(),
+        std::collections::HashSet::from([run])
+    );
+    assert!(
+        frozen_decision_runs(&fx.db, Uuid::new_v4())
+            .await
+            .unwrap()
+            .is_empty(),
+        "another workspace's"
+    );
+    fx.exec(
+        "UPDATE experiment_designs SET config = jsonb_set(config::jsonb, \
+             '{outcome,decision,run_id}', '\"not-a-run\"')",
+        [] as [sea_orm::Value; 0],
+    )
+    .await;
+    assert!(
+        frozen_decision_runs(&fx.db, fx.ws)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}

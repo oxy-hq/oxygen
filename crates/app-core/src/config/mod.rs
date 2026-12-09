@@ -26,6 +26,7 @@
 
 pub mod airhouse_pool;
 pub mod app_checks;
+pub mod decision_retention;
 pub mod decision_runs;
 pub mod duckdb;
 pub mod metering;
@@ -37,6 +38,7 @@ use std::sync::{Arc, OnceLock};
 
 pub use airhouse_pool::AirhousePoolConfig;
 pub use app_checks::AppChecksConfig;
+pub use decision_retention::DecisionRetentionConfig;
 pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
 pub use metering::MeteringConfig;
@@ -80,6 +82,9 @@ pub struct BootConfig {
     pub metering: MeteringConfig,
     /// How a worker runs decision runs: each in its own memory-limited process.
     pub decision_runs: DecisionRunsConfig,
+    /// What a finished decision run keeps, and for how long (DE-12). Lenient: a value
+    /// it cannot read keeps everything of that kind, with a warning.
+    pub decision_retention: DecisionRetentionConfig,
     /// What the Airhouse connection pool may hold open. Permissive: an
     /// unconfigured deployment gets a conservative ceiling rather than none.
     pub airhouse_pool: AirhousePoolConfig,
@@ -111,6 +116,7 @@ impl BootConfig {
             run_retention: RunRetentionSetting::parse(var("OXY_RUN_RETENTION_DAYS")),
             metering: MeteringConfig::parse(var),
             decision_runs: DecisionRunsConfig::parse(var),
+            decision_retention: DecisionRetentionConfig::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),

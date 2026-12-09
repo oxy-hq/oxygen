@@ -293,6 +293,7 @@ mod m20261201_000002_catalog_defaults;
 mod m20261202_000001_audit_events_people_indexes;
 mod m20261207_000001_drop_orphaned_test_run_tables;
 mod m20261207_000002_drop_run_sequences_and_app_definitions;
+mod m20261208_000001_decision_runs_pruned_at;
 
 pub use m20260922_000001_app_environments::BACKFILL_SQL as APP_ENVIRONMENTS_BACKFILL_SQL;
 pub use m20261001_000001_api_tokens::BACKFILL_SQL as API_TOKENS_BACKFILL_SQL;
@@ -608,6 +609,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261202_000001_audit_events_people_indexes::Migration),
             Box::new(m20261207_000001_drop_orphaned_test_run_tables::Migration),
             Box::new(m20261207_000002_drop_run_sequences_and_app_definitions::Migration),
+            Box::new(m20261208_000001_decision_runs_pruned_at::Migration),
         ]
     }
 

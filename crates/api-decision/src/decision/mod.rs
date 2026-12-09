@@ -39,6 +39,7 @@ pub mod reach;
 pub mod read;
 pub mod reconcile;
 pub mod results;
+pub mod retention;
 mod run;
 pub mod search_trace;
 pub mod span;

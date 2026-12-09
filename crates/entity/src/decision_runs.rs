@@ -63,6 +63,11 @@ pub struct Model {
     pub queued_at: DateTimeWithTimeZone,
     pub started_at: Option<DateTimeWithTimeZone>,
     pub finished_at: Option<DateTimeWithTimeZone>,
+    /// When decision retention removed the run's per-scenario totals
+    /// (`decision_run_scenario_metrics`); `null` while they are kept.
+    pub metrics_pruned_at: Option<DateTimeWithTimeZone>,
+    /// When decision retention removed the run's Airhouse detail; `null` while it is kept.
+    pub detail_pruned_at: Option<DateTimeWithTimeZone>,
     #[sea_orm(has_many)]
     #[serde(skip)]
     pub decision_run_candidates: HasMany<super::decision_run_candidates::Entity>,

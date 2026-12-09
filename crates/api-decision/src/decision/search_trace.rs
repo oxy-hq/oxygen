@@ -41,6 +41,11 @@ pub enum TraceError {
          rounds to show"
     )]
     PerEntity,
+    #[error(
+        "this run's per-scenario totals were removed by retention, so its search can no longer \
+         be replayed; its results and candidates are kept"
+    )]
+    Pruned,
     #[error("{0}")]
     Internal(String),
 }
@@ -127,6 +132,9 @@ pub async fn trace(
 ) -> Result<TraceBody, TraceError> {
     if run.mode != "optimize" {
         return Err(TraceError::NotOptimize);
+    }
+    if run.metrics_pruned_at.is_some() {
+        return Err(TraceError::Pruned);
     }
     let internal =
         |what: &'static str| move |e: sea_orm::DbErr| TraceError::Internal(format!("{what}: {e}"));

@@ -11,8 +11,8 @@ use uuid::Uuid;
 
 use super::super::detail::{DetailFilter, DetailSink, DetailStatus};
 use super::super::detail_airhouse::{
-    AirhouseDetailSink, DetailStore, MAX_READ_ROWS, StoreError, insert_statements,
-    is_missing_table, is_no_tenant, select_sql,
+    AirhouseDetailSink, DetailStore, MAX_READ_ROWS, NO_AIRHOUSE, StoreError, insert_statements,
+    is_missing_table, is_no_tenant, select_sql, store_error,
 };
 
 fn row(candidate: usize, entity: &str, t: usize, quantiles: &[(&str, Option<f64>)]) -> DetailRow {
@@ -241,4 +241,53 @@ fn doubles_are_written_compactly() {
         sql.contains("1e300") && sql.contains("1e-300") && sql.contains("1.5e0"),
         "{sql}"
     );
+}
+
+/// A store in a process with Airhouse turned off (`AirhouseError::Disabled`).
+struct Disabled;
+
+#[async_trait]
+impl DetailStore for Disabled {
+    async fn ensure(&self, _: Uuid) -> Result<(), StoreError> {
+        Err(StoreError::Disabled)
+    }
+    async fn exec(&self, _: Uuid, _: &str) -> Result<(), StoreError> {
+        Err(StoreError::Disabled)
+    }
+    async fn query(&self, _: Uuid, _: &str) -> Result<Vec<Vec<Option<String>>>, StoreError> {
+        Err(StoreError::Disabled)
+    }
+}
+
+#[test]
+fn airhouse_off_in_this_process_is_not_a_workspace_without_one() {
+    use airhouse::tenant::AirhouseError;
+    let missing = "airhouse tenant for workspace 0000 not found";
+    assert!(matches!(
+        store_error(AirhouseError::Disabled),
+        StoreError::Disabled
+    ));
+    assert!(matches!(
+        store_error(AirhouseError::Mint(missing.into())),
+        StoreError::NoAirhouse
+    ));
+}
+
+/// Review F2: with Airhouse off here a write and a read still say "no Airhouse", but a
+/// delete fails, so retention marks nothing it did not delete; a process with Airhouse
+/// configured prunes it later.
+#[tokio::test]
+async fn airhouse_off_in_this_process_fails_a_delete() {
+    let sink = AirhouseDetailSink::new(Arc::new(Disabled));
+    let rows = vec![row(0, "a", 0, &[("p50", Some(1.0))])];
+
+    let status = sink.write(Uuid::nil(), Uuid::nil(), &rows).await.unwrap();
+    assert_eq!(status, DetailStatus::Unavailable(NO_AIRHOUSE.into()));
+    let read = sink
+        .read(Uuid::nil(), Uuid::nil(), DetailFilter::default())
+        .await;
+    assert_eq!(read.unwrap_err(), NO_AIRHOUSE);
+
+    let deleted = sink.delete(Uuid::nil(), &[Uuid::new_v4()]).await;
+    assert_ne!(deleted.unwrap_err(), NO_AIRHOUSE);
 }

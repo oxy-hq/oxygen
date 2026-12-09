@@ -67,6 +67,13 @@ pub trait DetailSink: Send + Sync {
         run_id: Uuid,
         filter: DetailFilter,
     ) -> Result<Vec<DetailRow>, String>;
+
+    /// Remove `run_ids`' detail (decision retention, DE-12). Idempotent: a run with no rows
+    /// left is not an error. A sink that cannot delete refuses, so retention keeps the runs
+    /// unmarked rather than record a delete that never happened.
+    async fn delete(&self, _workspace_id: Uuid, _run_ids: &[Uuid]) -> Result<(), String> {
+        Err("this detail sink cannot delete".to_string())
+    }
 }
 
 /// No sink on this node: every run's detail is unavailable, and says so.

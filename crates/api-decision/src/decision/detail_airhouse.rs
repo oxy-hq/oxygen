@@ -30,6 +30,9 @@ pub const CHUNK_ROWS: usize = 1000;
 pub const MAX_READ_ROWS: u32 = 10_000;
 /// Why a run has no detail when its workspace has no Airhouse.
 pub const NO_AIRHOUSE: &str = "no Airhouse";
+/// Why a delete failed in a process with Airhouse turned off: the workspace may still have
+/// rows there, which a process with Airhouse configured can delete (DE-12 review F2).
+pub const AIRHOUSE_OFF_HERE: &str = "Airhouse is not configured in this process";
 
 const TABLE: &str = "oxy_decision.run_detail";
 const CREATE_SCHEMA: &str = "CREATE SCHEMA IF NOT EXISTS oxy_decision";
@@ -40,8 +43,11 @@ const CREATE_TABLE: &str = "CREATE TABLE IF NOT EXISTS oxy_decision.run_detail (
 /// Why a store call did not return.
 #[derive(Debug)]
 pub enum StoreError {
-    /// The workspace has no Airhouse (not configured here, or no tenant).
+    /// The workspace has no Airhouse tenant.
     NoAirhouse,
+    /// Airhouse is not configured in this process (`AirhouseError::Disabled`): a fact about
+    /// the process, not the workspace.
+    Disabled,
     Failed(String),
 }
 
@@ -180,7 +186,9 @@ fn rows_from(cells: Vec<Vec<Option<String>>>) -> Result<Vec<DetailRow>, String> 
 
 fn failed(e: StoreError) -> Result<DetailStatus, String> {
     match e {
-        StoreError::NoAirhouse => Ok(DetailStatus::Unavailable(NO_AIRHOUSE.to_string())),
+        StoreError::NoAirhouse | StoreError::Disabled => {
+            Ok(DetailStatus::Unavailable(NO_AIRHOUSE.to_string()))
+        }
         StoreError::Failed(why) => Err(why),
     }
 }
@@ -232,10 +240,34 @@ impl DetailSink for AirhouseDetailSink {
         let sql = select_sql(run_id, &filter);
         match self.store.query(workspace_id, &sql).await {
             Ok(cells) => rows_from(cells),
-            Err(StoreError::NoAirhouse) => Err(NO_AIRHOUSE.to_string()),
+            Err(StoreError::NoAirhouse | StoreError::Disabled) => Err(NO_AIRHOUSE.to_string()),
             Err(StoreError::Failed(why)) => Err(why),
         }
     }
+
+    async fn delete(&self, workspace_id: Uuid, run_ids: &[Uuid]) -> Result<(), String> {
+        if run_ids.is_empty() {
+            return Ok(());
+        }
+        let result = match self.store.ensure(workspace_id).await {
+            Ok(()) => self.store.exec(workspace_id, &delete_sql(run_ids)).await,
+            Err(e) => Err(e),
+        };
+        match result {
+            Ok(()) => Ok(()),
+            Err(StoreError::NoAirhouse) => Err(NO_AIRHOUSE.to_string()),
+            Err(StoreError::Disabled) => Err(AIRHOUSE_OFF_HERE.to_string()),
+            Err(StoreError::Failed(why)) => Err(why),
+        }
+    }
+}
+
+/// The DELETE behind [`DetailSink::delete`]: every append of each run, duplicates included.
+pub fn delete_sql(run_ids: &[Uuid]) -> String {
+    let ids: Vec<String> = (run_ids.iter())
+        .map(|id| sql_str(&id.to_string()))
+        .collect();
+    format!("DELETE FROM {TABLE} WHERE run_id IN ({})", ids.join(", "))
 }
 
 /// The process's Airhouse, through the cameras crate's pooled tenant clients.
@@ -256,10 +288,11 @@ pub fn is_no_tenant(e: &AirhouseError) -> bool {
     }
 }
 
-fn store_error(e: AirhouseError) -> StoreError {
-    match is_no_tenant(&e) {
-        true => StoreError::NoAirhouse,
-        false => StoreError::Failed(e.to_string()),
+pub(crate) fn store_error(e: AirhouseError) -> StoreError {
+    match e {
+        AirhouseError::Disabled => StoreError::Disabled,
+        e if is_no_tenant(&e) => StoreError::NoAirhouse,
+        e => StoreError::Failed(e.to_string()),
     }
 }
 

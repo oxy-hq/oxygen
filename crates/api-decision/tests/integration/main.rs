@@ -28,5 +28,6 @@ mod no_runtime;
 mod workspace_ports;
 
 mod decision_lifecycle;
+mod decision_retention;
 mod decision_routes;
 mod decision_store;

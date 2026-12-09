@@ -360,6 +360,10 @@ pub async fn read_detail(
             None => run.detail_status.clone(),
         },
     };
+    if run.detail_pruned_at.is_some() {
+        // Retention removed it (DE-12): `detail_status` says so, and there is nothing to ask.
+        return Ok(shown.view(vec![], false));
+    }
     if within.as_ref().is_some_and(Vec::is_empty) {
         // Nothing to show at all: the reach note alone says why.
         return Ok(DetailView {

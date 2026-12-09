@@ -310,6 +310,13 @@ pub async fn publish(
     point(db, &who, name, "staging", row.id)
         .await
         .map_err(internal("pointing staging at the build"))?;
+    if let Some(keep) = oxy_surface_core::config::BootConfig::current()
+        .decision_retention
+        .builds_kept
+    {
+        super::retention::builds::prune_with_bytes(db, who.apps, who.workspace_id, name, keep)
+            .await;
+    }
     let matches_compiled = compiled.as_deref() == Some(row.file_sha256.as_str());
     tracing::info!(workspace_id = %who.workspace_id, decision = %name, build = %row.build_id, "decision build published to staging");
     Ok(Published {

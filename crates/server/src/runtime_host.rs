@@ -109,5 +109,6 @@ pub fn decision_ports() -> oxy_surface_core::decision_ports::DecisionPorts {
     crate::decision_ports::decision_ports(
         runtime_host(),
         crate::workspace_ports::tenancy_membership(),
+        crate::decision_experiments::port(),
     )
 }

@@ -526,6 +526,12 @@ const ALLOWED: &[(&str, &str)] = &[
         "the run's deadline watchdog, spawned by the queue executor's own task and \
          aborted when that run ends",
     ),
+    (
+        "api-decision/src/decision/retention.rs",
+        "`spawn` is a fleet job (started on every worker, run by the one that claims \
+         the interval in `fleet_job_claims`): the hourly decision retention pass; it is \
+         not on a request path",
+    ),
 ];
 
 /// The `crates/` root. `CARGO_MANIFEST_DIR` is `crates/guards`.
