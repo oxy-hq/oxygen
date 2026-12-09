@@ -114,31 +114,35 @@ pub async fn start(
 
 /// The series' runs in this workspace, window by window: by the indexed `series_id`, and
 /// on a window an earlier deploy queued (no `series_id`) by its request, read only on those
-/// rows (`idx_decision_runs_series_unstamped`; review F17).
+/// rows (`idx_decision_runs_series_unstamped`; review F17). A lost window is closed first
+/// ([`super::reconcile::closing_lost`]).
 pub async fn load(
     db: &DatabaseConnection,
     workspace_id: Uuid,
     id: Uuid,
 ) -> Result<Vec<decision_runs::Model>, DbErr> {
-    let unstamped = Condition::all()
-        .add(decision_runs::Column::SeriesId.is_null())
-        .add(Expr::cust("jsonb_typeof(request -> 'series') = 'object'"))
-        .add(Expr::cust_with_values(
-            "(request -> 'series' ->> 'id') = $1",
-            [id.to_string()],
-        ));
-    let mut runs = decision_runs::Entity::find()
-        .filter(decision_runs::Column::WorkspaceId.eq(workspace_id))
-        .filter(
-            Condition::any()
-                .add(decision_runs::Column::SeriesId.eq(id))
-                .add(unstamped),
-        )
-        .order_by_asc(decision_runs::Column::QueuedAt)
-        .all(db)
-        .await?;
-    runs.sort_by_key(index_of);
-    Ok(runs)
+    let find = || async move {
+        let unstamped = Condition::all()
+            .add(decision_runs::Column::SeriesId.is_null())
+            .add(Expr::cust("jsonb_typeof(request -> 'series') = 'object'"))
+            .add(Expr::cust_with_values(
+                "(request -> 'series' ->> 'id') = $1",
+                [id.to_string()],
+            ));
+        let mut runs = decision_runs::Entity::find()
+            .filter(decision_runs::Column::WorkspaceId.eq(workspace_id))
+            .filter(
+                Condition::any()
+                    .add(decision_runs::Column::SeriesId.eq(id))
+                    .add(unstamped),
+            )
+            .order_by_asc(decision_runs::Column::QueuedAt)
+            .all(db)
+            .await?;
+        runs.sort_by_key(index_of);
+        Ok(runs)
+    };
+    super::reconcile::closing_lost(db, workspace_id, find().await?, find).await
 }
 
 fn index_of(run: &decision_runs::Model) -> u64 {

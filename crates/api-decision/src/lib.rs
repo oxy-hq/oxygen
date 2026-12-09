@@ -45,7 +45,7 @@ use oxy_surface_core::function_seam::{
     DecisionDetailQuery, DecisionLatestRun, DecisionLiveTarget, DecisionRunError, DecisionRunStart,
     DecisionRuns,
 };
-use oxy_surface_core::seams::TaskSeam;
+use oxy_surface_core::seams::{GlobalTickSeam, TaskSeam, TickPass};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -216,6 +216,16 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
             role: FLEET,
         },
     ]
+}
+
+/// The singleton work the global driver runs for this context each pass, for
+/// `SurfaceSeams::global_ticks`: the lost-run sweep.
+pub fn global_ticks() -> Vec<GlobalTickSeam> {
+    vec![GlobalTickSeam {
+        name: "decision_lost_run_sweep",
+        pass: TickPass::AfterSchedules,
+        tick: |db, _now| Box::pin(decision::reconcile::sweep_tick(db)),
+    }]
 }
 
 /// The `decision_run` kind. `oxy-app`'s registry builds it only where the node has a

@@ -19,8 +19,8 @@ use super::span::RunSpan;
 use super::start::{may_open_any, may_publish};
 use super::{reconcile, store};
 
-/// The run row, when it belongs to `workspace_id`. A claimable run whose task has ended is
-/// closed `failed` first ([`reconcile`]), so no reader sees a lost run as live.
+/// The run row, when it belongs to `workspace_id`. A lost run is closed `failed` first
+/// ([`reconcile::closing_lost`]), so no reader sees a lost run as live.
 pub async fn load_run(
     db: &DatabaseConnection,
     workspace_id: Uuid,
@@ -34,12 +34,9 @@ pub async fn load_run(
     let Some(run) = find().await? else {
         return Ok(None);
     };
-    if !store::CLAIMABLE.contains(&run.status.as_str())
-        || reconcile::close_lost(db, workspace_id, Some(run_id)).await? == 0
-    {
-        return Ok(Some(run));
-    }
-    find().await
+    let reload = || async { Ok(find().await?.into_iter().collect()) };
+    let run = reconcile::closing_lost(db, workspace_id, vec![run], reload).await?;
+    Ok(run.into_iter().next())
 }
 
 /// The apps a run is open to: the app that started it, then the apps that listed the

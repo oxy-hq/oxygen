@@ -90,21 +90,24 @@ pub async fn start(
     Ok((id, names.zip(ids).collect()))
 }
 
-/// The comparison's runs in this workspace, in the order they were queued.
+/// The comparison's runs in this workspace, in the order they were queued, a lost side
+/// closed first ([`super::reconcile::closing_lost`]).
 pub async fn load(
     db: &DatabaseConnection,
     workspace_id: Uuid,
     id: Uuid,
 ) -> Result<Vec<decision_runs::Model>, DbErr> {
-    decision_runs::Entity::find()
-        .filter(decision_runs::Column::WorkspaceId.eq(workspace_id))
-        .filter(Expr::cust_with_values(
-            "(request -> 'comparison' ->> 'id') = $1",
-            [id.to_string()],
-        ))
-        .order_by_asc(decision_runs::Column::QueuedAt)
-        .all(db)
-        .await
+    let find = || {
+        decision_runs::Entity::find()
+            .filter(decision_runs::Column::WorkspaceId.eq(workspace_id))
+            .filter(Expr::cust_with_values(
+                "(request -> 'comparison' ->> 'id') = $1",
+                [id.to_string()],
+            ))
+            .order_by_asc(decision_runs::Column::QueuedAt)
+            .all(db)
+    };
+    super::reconcile::closing_lost(db, workspace_id, find().await?, find).await
 }
 
 /// A run's side name, from its request.

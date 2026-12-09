@@ -614,13 +614,7 @@ pub fn surface_seams() -> SurfaceSeams {
             // Decision retention (DE-12): old runs' totals and Airhouse detail.
             .chain(decision_experiments::fleet_jobs())
             .collect(),
-        global_ticks: oxy_api_experiment::global_ticks()
-            .into_iter()
-            .chain(oxy_api_identity::global_ticks())
-            // The weekly custom-app usage report, once per loop of the
-            // driver (`TickPass::EveryLoop`), where `oxy-app` called it inline.
-            .chain(custom_apps_seams::usage_report_ticks())
-            .collect(),
+        global_ticks: global_ticks(),
         outer_decls: oxy_api_custom_apps_serve::serve_dispatch_roles().to_vec(),
         // Opens a decision run's module on its own V8 isolate.
         // What `ctx.math` starts and reads decision runs through.
@@ -633,6 +627,20 @@ pub fn surface_seams() -> SurfaceSeams {
         >()),
         notifications: Some(oxy_api_notifications::seam()),
     }
+}
+
+/// The ticks the global singleton driver runs each pass, in order. Its own list, so
+/// [`surface_seams`] stays a table of one line per seam.
+fn global_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSeam> {
+    oxy_api_experiment::global_ticks()
+        .into_iter()
+        .chain(oxy_api_identity::global_ticks())
+        // Closes decision runs whose worker lost them, read or not (DE-11).
+        .chain(oxy_api_decision::global_ticks())
+        // The weekly custom-app usage report, once per loop of the
+        // driver (`TickPass::EveryLoop`), where `oxy-app` called it inline.
+        .chain(custom_apps_seams::usage_report_ticks())
+        .collect()
 }
 
 /// Who owns which `oxy` subcommand. The parser is `oxy-cli-shim`'s and knows
