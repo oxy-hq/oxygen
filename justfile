@@ -1126,3 +1126,46 @@ coupling *args:
 # The brief the loop's agent is handed for one item, rules included.
 brief pick="1":
     @python3 scripts/codehealth/worklist.py --top 25 --pick {{ pick }} --format brief
+
+# ── Load testing ───────────────────────────────────────────────────────────────
+# k6 against this checkout's stack (`just up`), or any BASE_URL. Guide: internal-docs/load-testing.md.
+#
+# One run: `just load` (smoke), `just load load` (the baseline profile at 25 journeys/s).
+# Compares with this machine's saved baseline for the same profile + rate, when there is one.
+# A local target reports the p95 budgets without failing on them (a debug build is not held
+# to them); set BUDGETS=on to hold it anyway.
+load profile="smoke" rate="25":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v k6 >/dev/null || { echo "k6 is not installed: brew install k6"; exit 2; }
+    if [ -z "${BASE_URL:-}" ]; then
+        BASE_URL=$(python3 -c 'import json;print(json.load(open(".oxy-dev/state.json"))["backend_url"])' 2>/dev/null) \
+            || { echo "no BASE_URL and no .oxy-dev/state.json: run just up first"; exit 2; }
+    fi
+    case "$BASE_URL" in
+        http://127.0.0.1*|http://localhost*|http://\[::1\]*) : "${BUDGETS:=off}" ;;
+    esac
+    [ "${BUDGETS:-}" = "on" ] && BUDGETS=""
+    export BUDGETS="${BUDGETS:-}"
+    stamp=$(date +%Y%m%d-%H%M%S)
+    mkdir -p target/load
+    out="target/load/{{ profile }}-{{ rate }}-$stamp.json"
+    BASE_URL="$BASE_URL" PROFILE={{ profile }} RATE={{ rate }} LOAD_OUT="$out" \
+        LOAD_COMMIT="$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo '+dirty')" \
+        k6 run -q scripts/load/oxy.js || status=$?
+    cp "$out" target/load/latest.json
+    base="target/load/baseline-{{ profile }}-{{ rate }}.json"
+    if [ -f "$base" ]; then python3 scripts/load/compare.py "$out" "$base" || status=${status:-$?}; \
+    else echo "no baseline for {{ profile }} @ {{ rate }}/s yet: just load-baseline {{ profile }} {{ rate }}"; fi
+    exit ${status:-0}
+
+# Make the last run of a profile + rate this machine's baseline: run it before a change, then
+# `just load` after it to see what moved.
+load-baseline profile="load" rate="25":
+    python3 scripts/load/compare.py target/load/latest.json target/load/baseline-{{ profile }}-{{ rate }}.json --write
+
+# The harness's own tests: the regression rules, the production refusal, every name budgeted.
+load-test:
+    python3 scripts/load/compare.test.py
+    k6 run -q scripts/load/lib/target.test.js
+    k6 run -q scripts/load/lib/budgets.test.js

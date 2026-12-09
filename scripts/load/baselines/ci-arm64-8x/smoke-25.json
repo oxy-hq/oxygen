@@ -1,0 +1,281 @@
+{
+  "schema": 1,
+  "at": "2026-12-09T10:48:56.826Z",
+  "target": "http://127.0.0.1:3080",
+  "commit": "main-2d4b008",
+  "build": "ci-arm64-8x",
+  "profile": "smoke",
+  "rate": 25,
+  "journeys": [
+    "homeLoad",
+    "appVisit",
+    "appQuery",
+    "staffConsole"
+  ],
+  "iterations": 123,
+  "dropped_iterations": 0,
+  "failed": 0,
+  "shed": 0,
+  "endpoints": {
+    "app:html": {
+      "count": 31,
+      "p50": 0.5,
+      "p95": 0.9,
+      "p99": 1.2,
+      "max": 1.3,
+      "failed": 0,
+      "shed": 0,
+      "budget": 100
+    },
+    "app:asset": {
+      "count": 62,
+      "p50": 0.3,
+      "p95": 3.5,
+      "p99": 4.7,
+      "max": 5,
+      "failed": 0,
+      "shed": 0,
+      "budget": 100
+    },
+    "app:health": {
+      "count": 31,
+      "p50": 0.4,
+      "p95": 1.4,
+      "p99": 3.4,
+      "max": 4,
+      "failed": 0,
+      "shed": 0,
+      "budget": 100
+    },
+    "app:shell-context": {
+      "count": 31,
+      "p50": 5.4,
+      "p95": 11.6,
+      "p99": 16.9,
+      "max": 17.5,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "query:kpi": {
+      "count": 31,
+      "p50": 2.2,
+      "p95": 19.2,
+      "p99": 62,
+      "max": 74.1,
+      "failed": 0,
+      "shed": 0,
+      "budget": 1000
+    },
+    "query:top-stores": {
+      "count": 31,
+      "p50": 1.9,
+      "p95": 8.1,
+      "p99": 24.7,
+      "max": 30.7,
+      "failed": 0,
+      "shed": 0,
+      "budget": 1000
+    },
+    "query:store": {
+      "count": 31,
+      "p50": 16.6,
+      "p95": 33.9,
+      "p99": 41.6,
+      "max": 44.3,
+      "failed": 0,
+      "shed": 0,
+      "budget": 1000
+    },
+    "home:shell": {
+      "count": 31,
+      "p50": 0.5,
+      "p95": 0.7,
+      "p99": 0.9,
+      "max": 0.9,
+      "failed": 0,
+      "shed": 0,
+      "budget": 100
+    },
+    "home:asset": {
+      "count": 1023,
+      "p50": 0.5,
+      "p95": 1.6,
+      "p99": 3.3,
+      "max": 46.4,
+      "failed": 0,
+      "shed": 0,
+      "budget": 100
+    },
+    "home:auth-config": {
+      "count": 31,
+      "p50": 0.3,
+      "p95": 0.6,
+      "p99": 1,
+      "max": 1.3,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:appearance": {
+      "count": 62,
+      "p50": 1.2,
+      "p95": 2.1,
+      "p99": 3.8,
+      "max": 4.7,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:user": {
+      "count": 31,
+      "p50": 1.7,
+      "p95": 3.4,
+      "p99": 4.1,
+      "max": 4.3,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:assume": {
+      "count": 62,
+      "p50": 1.7,
+      "p95": 4,
+      "p99": 5.5,
+      "max": 5.7,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:orgs": {
+      "count": 124,
+      "p50": 3.5,
+      "p95": 10.4,
+      "p99": 15.1,
+      "max": 17.9,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:workspaces": {
+      "count": 93,
+      "p50": 1.7,
+      "p95": 3.5,
+      "p99": 6.3,
+      "max": 13.4,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:meta": {
+      "count": 31,
+      "p50": 2.1,
+      "p95": 4.1,
+      "p99": 6,
+      "max": 6.7,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:notifications": {
+      "count": 31,
+      "p50": 1.6,
+      "p95": 3.1,
+      "p99": 3.4,
+      "max": 3.4,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:vapid": {
+      "count": 31,
+      "p50": 0.6,
+      "p95": 1.6,
+      "p99": 1.8,
+      "max": 1.8,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "home:apps": {
+      "count": 31,
+      "p50": 2.8,
+      "p95": 6,
+      "p99": 7,
+      "max": 7.2,
+      "failed": 0,
+      "shed": 0,
+      "budget": 500
+    },
+    "home:apps-verdict": {
+      "count": 31,
+      "p50": 2.9,
+      "p95": 6.7,
+      "p99": 8.3,
+      "max": 8.9,
+      "failed": 0,
+      "shed": 0,
+      "budget": 500
+    },
+    "home:agents": {
+      "count": 62,
+      "p50": 1.9,
+      "p95": 3.3,
+      "p99": 4.1,
+      "max": 4.3,
+      "failed": 0,
+      "shed": 0,
+      "budget": 500
+    },
+    "home:databases": {
+      "count": 31,
+      "p50": 1.6,
+      "p95": 3.1,
+      "p99": 4.7,
+      "max": 5.3,
+      "failed": 0,
+      "shed": 0,
+      "budget": 500
+    },
+    "home:app-art": {
+      "count": 62,
+      "p50": 0.3,
+      "p95": 2,
+      "p99": 2.2,
+      "max": 2.2,
+      "failed": 0,
+      "shed": 0,
+      "budget": 100
+    },
+    "api:user": {
+      "count": 30,
+      "p50": 2.3,
+      "p95": 5.4,
+      "p99": 5.6,
+      "max": 5.6,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    },
+    "api:apps-list": {
+      "count": 30,
+      "p50": 4.5,
+      "p95": 9,
+      "p99": 15.4,
+      "max": 17.7,
+      "failed": 0,
+      "shed": 0,
+      "budget": 500
+    },
+    "api:fleet-health": {
+      "count": 30,
+      "p50": 2.8,
+      "p95": 8.5,
+      "p99": 11,
+      "max": 12.1,
+      "failed": 0,
+      "shed": 0,
+      "budget": 250
+    }
+  }
+}

@@ -1,0 +1,254 @@
+# Load tests against the load environment: production's shape (the release image, serve x2
+# behind a load balancer, ide, worker, Postgres, Airhouse, MinIO), booted on the runner
+# itself by scripts/load/stack/up.sh and seeded. Never a deployment: nothing here can reach
+# one, and it needs no secret.
+# Guide: internal-docs/load-testing.md, "The load environment".
+#
+#   smoke   on every main image, when the mirror says it is published (image-published,
+#           the dispatch promote.yaml also listens for): the merged commit's own image,
+#           not main-latest, so a regression names the merge that made it
+#   load    nightly, on main-latest: the profile the committed baselines are for; and by
+#           hand (workflow_dispatch), on any branch, which is how a pull request records a
+#           new baseline: `gh workflow run load.yaml --ref <branch> -f profile=load`
+#   smoke   on a pull request that changes the harness or this environment, compared but
+#           not gating: about 3.5 minutes, 2.3 of them booting and seeding the stack.
+#           Never `load` on a pull request: 9 minutes is too long to hold one for.
+#
+# Each run compares with scripts/load/baselines/ci-arm64-8x/<profile>-<rate>.json. A
+# regression on main opens (or comments on) one issue per profile and rate, labelled
+# load-regression, with the comparison and the run.
+#
+# Runner: the 8 vCPU / 32 GiB on-demand ARC node (one job per node, so no neighbour shares
+# its CPU), arm64 because the -devtools seed image is arm64 only. The fleet's CPU limits
+# are prod's (compose.yml), which is what makes one run comparable with the next; the
+# runner's spare cores are k6's.
+name: Load
+
+on:
+  repository_dispatch:
+    types: [image-published]
+  schedule:
+    - cron: "17 19 * * *" # 02:17 in Vietnam, after the day's merges
+  pull_request:
+    paths:
+      - "scripts/load/**"
+      - "docker-compose.airhouse.yml"
+      - ".github/workflows/load.yaml"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: smoke | load | stress | soak
+        type: choice
+        options: [smoke, load, stress, soak]
+        default: load
+      rate:
+        description: Journey iterations per second at full weight
+        default: "25"
+      image:
+        description: Image to load, e.g. ghcr.io/oxy-hq/oxygen:main-1a2b3c4
+        default: ghcr.io/oxy-hq/oxygen:main-latest
+
+permissions:
+  contents: read
+
+concurrency:
+  # A pull request's newer push replaces its older run. Every other run has a group of its
+  # own: GitHub keeps only one PENDING run per group and cancels the rest, so a shared
+  # group would drop a queued nightly `load` or the smoke of a merge in a burst, and a
+  # regression would no longer name its merge. Runs on main never share a node (one job
+  # per ARC node), so they cannot measure each other.
+  group: >-
+    load-${{ github.event_name == 'pull_request' && github.ref ||
+    format('{0}-{1}', github.event_name, github.event.client_payload.sha || github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  LOAD_ENV: ci-arm64-8x
+  K6_VERSION: v2.3.0
+  K6_SHA256: 5ca3433e8201da72a284aaa241a1bb5fb47f4abb4e384d39410ddd8062f49b90
+
+jobs:
+  plan:
+    name: Plan
+    if: github.repository == 'oxy-hq/oxygen-internal'
+    runs-on: ${{ vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.plan.outputs.runs }}
+      image: ${{ steps.plan.outputs.image }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          DISPATCH_SHA: ${{ github.event.client_payload.sha }}
+          IN_PROFILE: ${{ inputs.profile }}
+          IN_RATE: ${{ inputs.rate }}
+          IN_IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/oxy-hq/oxygen:main-latest
+          case "$EVENT" in
+            repository_dispatch)
+              [[ "$DISPATCH_SHA" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::bad sha '$DISPATCH_SHA'"; exit 1; }
+              image="ghcr.io/oxy-hq/oxygen:main-${DISPATCH_SHA}"
+              runs='[{"profile":"smoke","rate":"25"}]' ;;
+            schedule) runs='[{"profile":"load","rate":"25"}]' ;;
+            pull_request) runs='[{"profile":"smoke","rate":"25"}]' ;;
+            workflow_dispatch)
+              [[ "$IN_RATE" =~ ^[0-9]+$ ]] || { echo "::error::rate must be a number"; exit 1; }
+              [[ "$IN_IMAGE" =~ ^ghcr\.io/oxy-hq/oxygen:[A-Za-z0-9._-]+$ ]] || { echo "::error::image must be ghcr.io/oxy-hq/oxygen:<tag>"; exit 1; }
+              image="$IN_IMAGE"
+              runs="[{\"profile\":\"$IN_PROFILE\",\"rate\":\"$IN_RATE\"}]" ;;
+          esac
+          echo "image=$image" >>"$GITHUB_OUTPUT"
+          echo "runs=$runs" >>"$GITHUB_OUTPUT"
+          echo "$image: $runs"
+
+  load:
+    name: ${{ matrix.profile }} @ ${{ matrix.rate }}/s
+    needs: plan
+    runs-on: ${{ vars.CI_RUST_RUNNER_8X || 'warp-ubuntu-latest-arm64-8x' }}
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      # One at a time: they would share nothing on separate nodes, but two runs of the
+      # same image at once are the same answer twice for twice the price.
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.runs) }}
+    env:
+      PROFILE: ${{ matrix.profile }}
+      RATE: ${{ matrix.rate }}
+      IMAGE: ${{ needs.plan.outputs.image }}
+      OUT: ${{ github.workspace }}/load-out
+      LOAD_LOG_DIR: ${{ github.workspace }}/load-out/logs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install k6
+        run: |
+          set -euo pipefail
+          f="k6-${K6_VERSION}-linux-arm64"
+          curl -fsSL -o "$RUNNER_TEMP/$f.tar.gz" "https://github.com/grafana/k6/releases/download/${K6_VERSION}/$f.tar.gz"
+          echo "${K6_SHA256}  $RUNNER_TEMP/$f.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f.tar.gz" -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/$f/k6" /usr/local/bin/k6
+          k6 version
+
+      - name: The harness's own tests
+        run: |
+          python3 scripts/load/compare.test.py
+          k6 run -q scripts/load/lib/target.test.js
+          k6 run -q scripts/load/lib/budgets.test.js
+
+      - name: Boot and seed the load environment
+        id: boot
+        run: scripts/load/stack/up.sh "$IMAGE"
+
+      - name: Run k6
+        id: k6
+        run: |
+          mkdir -p "$OUT"
+          status=0
+          PROFILE="$PROFILE" RATE="$RATE" BASE_URL="$BASE_URL" LOAD_OUT="$OUT/run.json" \
+            LOAD_COMMIT="$LOAD_IMAGE_TAG" LOAD_BUILD="$LOAD_ENV" \
+            k6 run -q scripts/load/oxy.js || status=$?
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+          [[ -f "$OUT/run.json" ]] || { echo "::error::k6 wrote no summary (exit $status)"; exit 1; }
+
+      - name: Compare with the committed baseline
+        id: compare
+        run: |
+          base="scripts/load/baselines/$LOAD_ENV/$PROFILE-$RATE.json"
+          status=0
+          if [[ -f "$base" ]]; then
+            python3 scripts/load/compare.py "$OUT/run.json" "$base" >"$OUT/compare.txt" 2>&1 || status=$?
+          fi
+          {
+            echo "### $PROFILE @ $RATE/s on $LOAD_ENV, image $LOAD_IMAGE_TAG"
+            echo
+            if [[ -f "$base" ]]; then
+              echo '```'; cat "$OUT/compare.txt"; echo '```'
+            else
+              echo "No baseline at \`$base\` yet. To make this run the baseline, commit the"
+              echo "\`load-$PROFILE-$RATE\` artifact's \`run.json\` there."
+            fi
+          } >"$OUT/compare.md"
+          cat "$OUT/compare.md" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+
+      - name: Stop the environment
+        if: always()
+        run: scripts/load/stack/up.sh down
+
+      - name: Upload the run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: load-${{ matrix.profile }}-${{ matrix.rate }}
+          path: ${{ env.OUT }}/
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Main's own runs only (a merge's image, the nightly). A pull request's run is
+      # compared, never reported; a hand run may load any image or the stress profile,
+      # which is built to abort, so it is never reported either.
+      - name: Open or update the regression issue
+        if: >-
+          always() &&
+          (github.event_name == 'repository_dispatch' || github.event_name == 'schedule') &&
+          (steps.boot.outcome == 'failure' || steps.compare.outputs.status == '1' ||
+           (steps.k6.outputs.status != '' && steps.k6.outputs.status != '0'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          K6_STATUS: ${{ steps.k6.outputs.status }}
+          BOOT: ${{ steps.boot.outcome }}
+        run: |
+          set -euo pipefail
+          title="Load regression: $LOAD_ENV $PROFILE @ $RATE/s"
+          body="$RUNNER_TEMP/issue.md"
+          {
+            if [[ "$BOOT" == failure ]]; then
+              echo "The load environment did not come up on \`$IMAGE\`: it failed to boot, migrate or seed,"
+              echo "so nothing was measured. Run $RUN_URL; every container's log is in its"
+              echo "\`load-$PROFILE-$RATE\` artifact, under \`logs/\`."
+            else
+              echo "Image \`$LOAD_IMAGE_TAG\`, run $RUN_URL (k6 exit $K6_STATUS)."
+            fi
+            echo
+            cat "$OUT/compare.md" 2>/dev/null || echo "No comparison: see the run."
+            echo
+            echo "How to read this and find the cause: internal-docs/load-testing.md, \"Reading a comparison\"."
+          } >"$body"
+          gh label create load-regression --color B60205 --description "A load run got slower than its committed baseline" 2>/dev/null || true
+          n=$(gh issue list --label load-regression --state open --search "\"$title\" in:title" --json number,title \
+                -q "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [[ -n "$n" ]]; then gh issue comment "$n" --body-file "$body"; echo "commented on #$n"
+          else gh issue create --title "$title" --label load-regression --body-file "$body"; fi
+
+      - name: Verdict
+        if: always()
+        env:
+          K6_STATUS: ${{ steps.k6.outputs.status }}
+          CMP_STATUS: ${{ steps.compare.outputs.status }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # k6's own thresholds (failed requests over 1%) fail every run, a pull request's
+          # too. A slower-than-baseline comparison fails main's own runs only (a merge's image,
+          # the nightly): on a pull request that changes the harness or the environment,
+          # moving the numbers is the point, and a hand run may load any image.
+          [[ "${K6_STATUS:-1}" == 0 ]] || { echo "::error::k6 exited $K6_STATUS"; exit 1; }
+          if [[ "${CMP_STATUS:-0}" != 0 ]]; then
+            case "$EVENT" in
+              repository_dispatch|schedule) echo "::error::regressed against the committed baseline"; exit 1 ;;
+              *) echo "::warning::slower than the committed baseline (gates main's own runs only)" ;;
+            esac
+          fi

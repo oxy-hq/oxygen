@@ -1,0 +1,162 @@
+# The load target: production's shape on one machine, for scripts/load/oxy.js.
+# Booted by scripts/load/stack/up.sh (never by hand: it migrates and seeds in order).
+# Why it exists and what it is not: internal-docs/load-testing.md, "The load environment".
+#
+# Production (infrastructure repo, oxy-prod values/oxy.yaml) runs the release image as
+# `oxy serve --no-workers` replicas (OXY_ROLE=serve, 2 CPU / 2 GiB limits) behind an ALB,
+# `oxy worker` replicas, one RDS Postgres, S3 and an Airhouse. Here, the same image:
+#
+#   lb          nginx on $LOAD_PORT, round-robin over the serve replicas (the ALB)
+#   serve-1/2   OXY_ROLE=serve, the prod limits; self-proxy IdeOnly routes to `ide`
+#   ide         OXY_ROLE=ide, the one node with the workspace on disk. Prod has scaled its
+#               ide to 0; dev and staging still run one, and the seed needs a node that
+#               holds the files, so one runs here.
+#   worker      `oxy worker`, the queue and the singleton jobs
+#   postgres    its own, on 15532 so it never meets a dev stack's 15432 or a CI service's 5432
+#   Airhouse    docker-compose.airhouse.yml (included), whose MinIO also holds the two
+#               buckets oxy needs (custom-app builds, compile blobs)
+#
+# Host networking throughout, as scripts/ci/showcase-boot.sh does: the seed records the
+# workspace's absolute path and Airhouse hands out localhost addresses, and both resolve
+# the same in every container that way.
+#
+# CPU limits are the point, not decoration: a runner's spare cores would otherwise make
+# the serve fleet as wide as the machine, and a baseline taken on one runner size would
+# mean nothing on another. With the prod limits, what the numbers measure is two prod
+# replicas, whatever the runner has left over for k6.
+
+name: oxy-load
+
+include:
+  - path: ../../../docker-compose.airhouse.yml
+
+x-oxy: &oxy
+  image: ${OXY_IMAGE:?set OXY_IMAGE, e.g. ghcr.io/oxy-hq/oxygen:main-1a2b3c4}
+  network_mode: host
+  restart: "no"
+  environment: &oxy-env
+    OXY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:15532/oxy
+    # up.sh ran `oxy migrate` first, as the chart's pre-upgrade hook does.
+    OXY_SKIP_MIGRATIONS: "true"
+    MAGIC_LINK_LOCAL_TEST: "true"
+    OXY_APP_EMAIL_LOCAL_TEST: "1"
+    OXY_GLOBAL_ADMINS: ${LOAD_STAFF:-load-staff@oxy.test}
+    # A release build serves dev-login only to the emails listed here, and only to
+    # loopback callers unless listed: k6 runs on this machine and is loopback.
+    OXY_DEV_LOGIN_EMAILS: ${LOAD_STAFF:-load-staff@oxy.test}
+    OXY_OLTP_PROVIDER: local
+    OXY_OLTP_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:15532/oxy
+    # One key for the fleet: each node would otherwise mint its own (docker-compose.fleet.yml).
+    # Disposable fixture, not a secret.
+    OXY_ENCRYPTION_KEY: bG9hZC1lbnYtZml4dHVyZS1rZXktbm90LXNlY3JldCE=
+    AIRHOUSE_BASE_URL: http://localhost:8080
+    AIRHOUSE_ADMIN_TOKEN: airhouse-local-token
+    AIRHOUSE_WIRE_HOST: localhost
+    AIRHOUSE_WIRE_PORT: "5445"
+    OXY_AIRHOUSE_OBS_INSECURE: "true"
+    OXY_CUSTOMER_APPS_S3_BUCKET: oxy-customer-apps
+    OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET: oxy-customer-apps
+    OXY_COMPILE_BLOB_S3_BUCKET: oxy-compile-blobs
+    AWS_ENDPOINT_URL: http://localhost:9000
+    AWS_ACCESS_KEY_ID: minioadmin
+    AWS_SECRET_ACCESS_KEY: minioadmin
+    AWS_REGION: us-east-1
+    OXY_IDE_UPSTREAM: http://127.0.0.1:3300
+    RUST_LOG: ${RUST_LOG:-info}
+
+services:
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:18-alpine
+    network_mode: host
+    command: ["postgres", "-p", "15532", "-c", "max_connections=400"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: oxy
+      PGDATA: /var/lib/postgresql/18/docker
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "oxy", "-p", "15532"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  buckets:
+    image: ghcr.io/oxy-hq/minio:RELEASE.2026-09-22T19-25-18Z@sha256:4692462f35d97d7e82c30371d82f057703c5d9489bcae726010594c812f2d285
+    network_mode: host
+    depends_on:
+      airhouse-minio:
+        condition: service_healthy
+    entrypoint:
+      - sh
+      - -c
+      - |
+        mc alias set load http://localhost:9000 minioadmin minioadmin
+        mc mb load/oxy-customer-apps --ignore-existing
+        mc mb load/oxy-compile-blobs --ignore-existing
+
+  ide:
+    <<: *oxy
+    environment:
+      <<: *oxy-env
+      OXY_ROLE: ide
+      OXY_STATE_DIR: ${LOAD_STATE_DIR:?set LOAD_STATE_DIR}
+    # The same absolute path as the host and the seed container: the seed records it.
+    volumes:
+      - ${LOAD_STATE_DIR}:${LOAD_STATE_DIR}
+      - ${LOAD_EXAMPLES}:${LOAD_EXAMPLES}
+    command: ["oxy", "serve", "--enterprise", "--host", "127.0.0.1", "--port", "3300", "--internal-host", "127.0.0.1", "--internal-port", "3301"]
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 4g }
+
+  serve-1: &serve
+    <<: *oxy
+    environment:
+      <<: *oxy-env
+      OXY_ROLE: serve
+    command: ["oxy", "serve", "--enterprise", "--no-workers", "--host", "127.0.0.1", "--port", "3100", "--internal-host", "127.0.0.1", "--internal-port", "3101"]
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2g }
+
+  serve-2:
+    <<: *serve
+    command: ["oxy", "serve", "--enterprise", "--no-workers", "--host", "127.0.0.1", "--port", "3200", "--internal-host", "127.0.0.1", "--internal-port", "3201"]
+
+  worker:
+    <<: *oxy
+    command: ["oxy", "worker", "--enterprise", "--skip-migrations", "--health-port", "3400"]
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 2g }
+
+  lb:
+    image: public.ecr.aws/nginx/nginx:stable-alpine
+    network_mode: host
+    configs:
+      - source: lb
+        target: /etc/nginx/conf.d/default.conf
+
+configs:
+  lb:
+    content: |
+      upstream serve {
+        server 127.0.0.1:3100;
+        server 127.0.0.1:3200;
+        keepalive 64;
+      }
+      server {
+        listen ${LOAD_PORT:-3080};
+        client_max_body_size 50m;
+        location / {
+          proxy_pass http://serve;
+          proxy_http_version 1.1;
+          proxy_set_header Connection "";
+          proxy_set_header Host $$host;
+          proxy_set_header X-Forwarded-For $$remote_addr;
+          proxy_set_header X-Forwarded-Proto http;
+          # SSE streams through, as the ALB passes them.
+          proxy_buffering off;
+          proxy_read_timeout 300s;
+        }
+      }
