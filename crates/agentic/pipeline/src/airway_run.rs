@@ -92,7 +92,7 @@ pub async fn start_airway_run(
             }
         })?;
     let spec = AirwayPipelineSpec::from_yaml_with_vars(&yaml, request.variables.as_ref())
-        .map_err(airway_error)?;
+        .map_err(|e| airway_error(e.into()))?;
 
     let run_id = Uuid::new_v4().to_string();
 

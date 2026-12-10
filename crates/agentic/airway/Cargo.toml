@@ -9,6 +9,8 @@ authors.workspace = true
 
 [dependencies]
 agentic-core = { workspace = true }
+# `airway_spec`: the `.airway.yml` spec, kernel vocabulary re-exported at `config`.
+oxy-config = { workspace = true }
 
 # Airway engine itself. Pinned by rev in the workspace Cargo.toml so
 # updates are explicit — matches how airform-* and airlayer are pinned.
@@ -27,8 +29,6 @@ chrono = { workspace = true, features = ["serde"] }
 async-trait = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-serde_yaml = { workspace = true }
-minijinja = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
 # Not dev-only: `report_validation` writes the bytes it is handed to a temp file

@@ -16,6 +16,8 @@
 //! platform's stores implement. `model` imports it as `Secrets`, which keeps
 //! the signatures as short as the `&SecretsManager` they replaced.
 
+/// The `.airway.yml` pipeline spec (`agentic_airway::config`'s until the domain backlog).
+pub mod airway_spec;
 pub mod artifacts;
 pub mod auth;
 mod config_impl;

@@ -68,9 +68,6 @@ uuid = { workspace = true }
 airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
-# `AirwayPipelineSpec`: the admin data-flow view reads each compiled pipeline
-# the way the worker does.
-agentic-airway = { workspace = true }
 agentic-runtime = { workspace = true }
 oxy-tenancy = { workspace = true }
 migration = { workspace = true }

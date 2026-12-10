@@ -210,14 +210,13 @@ dependencies = [
  "airway",
  "async-trait",
  "chrono",
- "minijinja",
+ "oxy-config",
  "oxy-migration-tolerance",
  "oxy-test-utils",
  "sea-orm",
  "sea-orm-migration",
  "serde",
  "serde_json",
- "serde_yaml",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -7610,7 +7609,6 @@ dependencies = [
 name = "oxy-api-custom-apps"
 version = "0.5.164"
 dependencies = [
- "agentic-airway",
  "agentic-automation",
  "agentic-connector",
  "agentic-core",

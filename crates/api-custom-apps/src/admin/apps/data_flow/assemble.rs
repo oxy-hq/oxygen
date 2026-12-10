@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use agentic_airway::{AirwayPipelineSpec, DestinationSpec};
+use oxy_config::airway_spec::{AirwayPipelineSpec, DestinationRef, DestinationSpec};
 use oxy_custom_apps::manifest::oltp_changes_from_manifest;
 use oxy_custom_apps::platform_access::function_specs;
 use oxy_custom_apps_data::events::table::function_table_watches;
@@ -385,7 +385,7 @@ impl<'a> Builder<'a> {
         workspace: Uuid,
         id: &str,
         spec: &AirwayPipelineSpec,
-        r: &agentic_airway::DestinationRef,
+        r: &DestinationRef,
     ) {
         let landings: Vec<(&str, Option<&str>)> = if spec.resources.is_empty() {
             vec![(r.dataset_name.as_str(), None)]

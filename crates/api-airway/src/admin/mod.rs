@@ -73,7 +73,7 @@ pub(crate) mod preview_scan;
 
 /// Every source kind the admin surface shows a card for, even with no
 /// config row yet — matches `AirwayPipelineSpec::source.kind` spellings
-/// (`crates/agentic/airway/src/config.rs`). Task 3's preview and Task 5's
+/// (`crates/config/src/airway_spec.rs`). Task 3's preview and Task 5's
 /// frontend cards must read this same list so the surface can't drift
 /// kind-by-kind. The write handlers also reuse this to reject a typo'd
 /// `source_kind`: a row under an unknown kind would silently never appear
