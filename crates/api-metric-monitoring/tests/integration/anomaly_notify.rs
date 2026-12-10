@@ -34,6 +34,57 @@ mod due_rules;
 mod people;
 mod task;
 
+/// The `PlatformNotices` port over the real service, as `oxy-server` builds
+/// it, but over the delivery queue alone: a platform notice writes only Oxy's
+/// own database and the queue, so the app send's driven ports refuse.
+fn platform_notices()
+-> std::sync::Arc<dyn oxy_notifications_contracts::platform::PlatformNotices<DatabaseConnection>> {
+    use oxy_notifications::ports::{
+        AppHosts, InboxContent, InboxWriteError, InboxWriter, RoleAssignments, RoleHolder,
+    };
+    use oxy_notifications::service::{NotificationService, ServicePorts};
+    use oxy_shared::custom_app_environment::AppEnvironment;
+    struct AppSendOnly;
+    #[async_trait]
+    impl InboxWriter for AppSendOnly {
+        async fn write(
+            &self,
+            _: &DatabaseConnection,
+            _: Uuid,
+            _: &InboxContent,
+        ) -> Result<(), InboxWriteError> {
+            Err(InboxWriteError::Store(
+                "a platform notice keeps no inbox content".into(),
+            ))
+        }
+    }
+    impl AppHosts for AppSendOnly {
+        fn admin_base_url(&self) -> Option<String> {
+            None
+        }
+        fn environment_url(&self, _: &AppEnvironment, _: &str, _: &str) -> Option<String> {
+            None
+        }
+    }
+    #[async_trait]
+    impl RoleAssignments for AppSendOnly {
+        async fn holders(
+            &self,
+            _: &DatabaseConnection,
+            _: Uuid,
+            _: Option<Uuid>,
+        ) -> Result<Vec<RoleHolder>, String> {
+            Err("a platform notice names no role".into())
+        }
+    }
+    std::sync::Arc::new(NotificationService::new(ServicePorts {
+        inbox: std::sync::Arc::new(AppSendOnly),
+        hosts: std::sync::Arc::new(AppSendOnly),
+        roles: std::sync::Arc::new(AppSendOnly),
+        queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+    }))
+}
+
 const CHANNEL: &str = "C0123ABCDEF";
 const HEADING: Heading<'static> = Heading {
     workspace_name: "Acme",

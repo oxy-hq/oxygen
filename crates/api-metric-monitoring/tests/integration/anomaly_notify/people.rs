@@ -130,7 +130,7 @@ async fn people_are_told_each_event_once_on_their_own_channel() {
 
     let to = PeopleInbox::resolve(
         &db,
-        Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        super::platform_notices(),
         w.org,
         w.workspace,
         &people_block(admins()),
@@ -180,7 +180,7 @@ async fn a_people_list_that_names_nobody_refuses_and_keeps_the_event_due() {
     }];
     let to = PeopleInbox::resolve(
         &db,
-        Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        super::platform_notices(),
         w.org,
         w.workspace,
         &people_block(nobody),

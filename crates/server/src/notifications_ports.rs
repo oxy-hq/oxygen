@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use oxy_notifications::service::{NotificationService, ServicePorts};
 use oxy_notifications_contracts::app::AppNotifications;
+use oxy_notifications_contracts::platform::PlatformNotices;
 
 /// The service over this binary's adapters. Cheap: every adapter holds
 /// nothing of its own.
@@ -24,5 +25,13 @@ fn service() -> NotificationService {
 /// [`AppNotifications`]: what a custom app's function host sends `ctx.notify`
 /// and reads an app's audience through.
 pub fn app_notifications() -> Arc<dyn AppNotifications<sea_orm::DatabaseConnection>> {
+    Arc::new(service())
+}
+
+/// [`PlatformNotices`]: what another context raises a platform notice through
+/// (identity's CLI approval and tenancy's workspace-ready, through their router
+/// states; insights delivery and a failed production check, through
+/// `TaskDeps::platform_notices`). Notifications contracts PR2.
+pub fn platform_notices() -> Arc<dyn PlatformNotices<sea_orm::DatabaseConnection>> {
     Arc::new(service())
 }

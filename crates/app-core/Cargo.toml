@@ -16,6 +16,7 @@ oxy-decision-wire = { workspace = true }   # the backtest window `ctx.math` take
 # `NotificationsSeam::install` takes the kernel `RunQueue` (domain R2); `seams`' tests
 # build a `TaskExecutor` (`agentic_core::delegation::TaskAssignment`).
 agentic-core = { workspace = true }
+oxy-notifications-contracts = { workspace = true }  # `TaskDeps::platform_notices`, the PlatformNotices port
 # The config model and the workspace ports (depth G4c: no `oxy`).
 oxy-config = { workspace = true }
 oxy-shared = { workspace = true }

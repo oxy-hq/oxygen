@@ -248,12 +248,14 @@ pub(super) fn build_custom_task_registry(
     // `oxy-server`'s own test holds the experiment ones to the composition.
     let decision_ports = crate::runtime_host::decision_ports();
     let run_queue = crate::runtime_host::run_queue();
+    let platform_notices = crate::notifications_ports::platform_notices();
     let deps = oxy_surface_core::seams::TaskDeps {
         db,
         preagg,
         decision_host: tasks.decision_host.as_ref(),
         decision_ports: &decision_ports,
         run_queue: &run_queue,
+        platform_notices: &platform_notices,
     };
     // A decision run's module runs on the isolate the composition root's host opens.
     // No host, no kind: a queued run fails as unknown here and is retried where there

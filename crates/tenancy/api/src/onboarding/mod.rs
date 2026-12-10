@@ -103,13 +103,15 @@ pub fn routes(state: OnboardingState) -> Router {
 /// The router state of [`routes`] and [`workspace_routes`]: the compile ports
 /// a GitHub import queues its first compile through, the platform database
 /// the `OrgWorkspaceProvisioner` and `WorkspaceAdmin` guards read their facts
-/// through, and the run queue the workspace-ready notice's delivery is queued
-/// through.
+/// through, and the notifications domain's `PlatformNotices` port the
+/// workspace-ready notice goes through.
 #[derive(Clone)]
 pub struct OnboardingState {
     pub compile_host: oxy_compile::CompileHost,
     pub platform: oxy_access::PlatformDatabase,
-    pub run_queue: std::sync::Arc<oxy_notifications::ports::DeliveryQueue>,
+    pub notices: std::sync::Arc<
+        dyn oxy_notifications_contracts::platform::PlatformNotices<sea_orm::DatabaseConnection>,
+    >,
 }
 
 impl FromRef<OnboardingState> for oxy_access::PlatformDatabase {
@@ -161,7 +163,7 @@ mod tests {
         OnboardingState {
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             platform: crate::workspace_ports::platform_db(),
-            run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+            notices: std::sync::Arc::new(oxy_notifications_contracts::platform::NoPlatformNotices),
         }
     }
 

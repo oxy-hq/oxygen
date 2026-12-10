@@ -13,7 +13,6 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use entity::org_members::OrgRole;
 use entity::{org_team_members, org_teams, users};
 use oxy_metric_monitoring::NotifyConfig;
 use oxy_metric_monitoring::notify::ledger::CHANNEL_INBOX;
@@ -21,15 +20,15 @@ use oxy_metric_monitoring::notify::{Bucket, Destination, Heading, OrgRoleTarget,
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
-use oxy_notifications::platform::people::org_members_from;
-use oxy_notifications::platform::{PlatformNotice, notify};
-use oxy_notifications::ports::DeliveryQueue;
+use oxy_notifications_contracts::platform::kinds::PlatformNotice;
+use oxy_notifications_contracts::platform::{OrgStanding, PlatformNotices};
 
 /// The org members one workspace's `notify.people` names.
 pub struct PeopleInbox {
     db: DatabaseConnection,
-    /// Where each notice's delivery is queued (`TaskDeps::run_queue`).
-    queue: Arc<DeliveryQueue>,
+    /// Where each notice is raised: the notifications domain's
+    /// `PlatformNotices` port (`TaskDeps::platform_notices`).
+    notices: Arc<dyn PlatformNotices<DatabaseConnection>>,
     org_id: Uuid,
     workspace_id: Uuid,
     people: Vec<Uuid>,
@@ -41,13 +40,13 @@ impl PeopleInbox {
     /// and refuses, so the run says why.
     pub async fn resolve(
         db: &DatabaseConnection,
-        queue: Arc<DeliveryQueue>,
+        notices: Arc<dyn PlatformNotices<DatabaseConnection>>,
         org_id: Uuid,
         workspace_id: Uuid,
         notify: &NotifyConfig,
     ) -> Result<Self, String> {
         let targets = notify.people()?;
-        let (people, nobody) = named_in_monitor(db, org_id, &targets)
+        let (people, nobody) = named_in_monitor(db, notices.as_ref(), org_id, &targets)
             .await
             .map_err(|e| format!("resolve `notify.people`: {e}"))?;
         for entry in nobody {
@@ -60,7 +59,7 @@ impl PeopleInbox {
         }
         Ok(Self {
             db: db.clone(),
-            queue,
+            notices,
             org_id,
             workspace_id,
             people,
@@ -105,7 +104,8 @@ impl Destination for PeopleInbox {
                 workspace_id: self.workspace_id,
                 event_id: *event_id,
             };
-            notify(&self.db, self.queue.as_ref(), &notice, &self.people)
+            self.notices
+                .notify(&self.db, &notice, &self.people)
                 .await
                 .map_err(|e| format!("write the inbox notices: {e}"))?;
         }
@@ -114,27 +114,35 @@ impl Destination for PeopleInbox {
 }
 
 // Who a `.monitor.yml` names. Moved here from the platform notices' `people`
-// (now `oxy_notifications::platform::people`): `notify.people` is
-// the anomaly destination's vocabulary, and its only caller is this file.
+// (`oxy_notifications::platform::people`, which a role still reads through the
+// `PlatformNotices` port): `notify.people` is the anomaly destination's
+// vocabulary, and its only caller is this file.
 
 /// The org members a `.monitor.yml` `notify.people` list names, and the
 /// entries that named nobody (for the log).
 async fn named_in_monitor(
     db: &DatabaseConnection,
+    notices: &dyn PlatformNotices<DatabaseConnection>,
     org_id: Uuid,
     people: &[Person],
-) -> Result<(Vec<Uuid>, Vec<String>), DbErr> {
-    let members: HashSet<Uuid> = org_members_from(db, org_id, OrgRole::Member)
-        .await?
+) -> Result<(Vec<Uuid>, Vec<String>), String> {
+    let read = |e: DbErr| e.to_string();
+    let members: HashSet<Uuid> = notices
+        .org_members(db, org_id, OrgStanding::Member)
+        .await
+        .map_err(|e| e.to_string())?
         .into_iter()
         .collect();
     let mut found = Vec::new();
     let mut nobody = Vec::new();
     for person in people {
         let ids = match person {
-            Person::Email(email) => by_email(db, email).await?,
-            Person::Role(role) => org_members_from(db, org_id, org_role(*role)).await?,
-            Person::Team(name) => team(db, org_id, name).await?,
+            Person::Email(email) => by_email(db, email).await.map_err(read)?,
+            Person::Role(role) => notices
+                .org_members(db, org_id, standing(*role))
+                .await
+                .map_err(|e| e.to_string())?,
+            Person::Team(name) => team(db, org_id, name).await.map_err(read)?,
         };
         let ids: Vec<Uuid> = ids.into_iter().filter(|u| members.contains(u)).collect();
         if ids.is_empty() {
@@ -149,11 +157,11 @@ async fn named_in_monitor(
     Ok((found, nobody))
 }
 
-fn org_role(role: OrgRoleTarget) -> OrgRole {
+fn standing(role: OrgRoleTarget) -> OrgStanding {
     match role {
-        OrgRoleTarget::Owner => OrgRole::Owner,
-        OrgRoleTarget::Admin => OrgRole::Admin,
-        OrgRoleTarget::Member => OrgRole::Member,
+        OrgRoleTarget::Owner => OrgStanding::Owner,
+        OrgRoleTarget::Admin => OrgStanding::Admin,
+        OrgRoleTarget::Member => OrgStanding::Member,
     }
 }
 

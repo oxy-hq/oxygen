@@ -198,7 +198,7 @@ fn app(who: &Who) -> Router {
     let onboarding = oxy_api_tenancy::onboarding::OnboardingState {
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         platform: crate::workspace_ports::platform_db(),
-        run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        notices: std::sync::Arc::new(oxy_notifications_contracts::platform::NoPlatformNotices),
     };
     let workspace = workspace_routes(onboarding)
         .route("/members", get(role_probe))

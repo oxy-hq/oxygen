@@ -28,16 +28,9 @@ use super::kinds::PlatformNotice;
 use crate::ports::DeliveryQueue;
 use crate::{inline, task};
 
-/// What one platform send did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlatformSent {
-    /// The send's id; `None` when every recipient had already been told.
-    pub id: Option<Uuid>,
-    /// People told now.
-    pub recipients: usize,
-    /// People who already held this notice.
-    pub already_told: usize,
-}
+// What one platform send did: the contracts' type (the PlatformNotices port
+// returns it), kept at its old path.
+pub use oxy_notifications_contracts::platform::PlatformSent;
 
 /// Tell `recipients` about `notice`, skipping anyone already told.
 ///

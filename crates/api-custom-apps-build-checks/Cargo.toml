@@ -27,7 +27,7 @@ oxy-host-dispatch = { workspace = true }  # the host cluster and the request lin
 oxy-authn = { workspace = true }              # the request's user, the publish token marker, the checker's token
 oxy-authz = { workspace = true }  # AuthenticatedUser, CredentialContext (Q1 P5)
 oxy-access = { workspace = true }      # Caller, as the runner's admission asks oxy-authz
-oxy-notifications = { workspace = true }     # the failed production check's notice
+oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the failed production check's notice goes through
 oxy-feature-flags = { workspace = true }     # the promote checks gate, per org
 oxy-platform = { workspace = true }
 oxy-shared = { workspace = true }

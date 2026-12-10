@@ -22,11 +22,10 @@ use std::sync::Arc;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use chrono::Utc;
-use entity::org_members::OrgRole;
 use entity::{app_build_checks, app_builds, apps};
 use futures::FutureExt;
 use oxy_custom_apps::promotion::UnattendedRollback;
-use oxy_notifications::platform::{PlatformNotice, people};
+use oxy_notifications_contracts::platform::{FailedProductionCheck, PlatformNotices};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -47,6 +46,9 @@ pub struct ProductionFailedExecutor {
     /// (`custom_apps_promote::act::rollback_unattended`), handed in by
     /// `oxy-server` (domain CA3).
     pub rollback: Arc<dyn UnattendedRollback>,
+    /// Where the notice is raised: the notifications domain's
+    /// `PlatformNotices` port, which also decides who it is for.
+    pub notices: Arc<dyn PlatformNotices<DatabaseConnection>>,
 }
 
 #[async_trait]
@@ -57,8 +59,9 @@ impl TaskExecutor for ProductionFailedExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let db = self.db.clone();
         let undo = self.rollback.clone();
+        let notices = self.notices.clone();
         tokio::spawn(async move {
-            let ran = run_guarded((&db, undo.as_ref()), &task).await;
+            let ran = run_guarded((&db, undo.as_ref(), notices.as_ref()), &task).await;
             let _ = outcome_tx.send(ran).await;
             drop(event_tx);
         });
@@ -73,10 +76,14 @@ impl TaskExecutor for ProductionFailedExecutor {
 
 /// The task's outcome; a panic ends in `Failed` like any other failure.
 pub async fn run_guarded(
-    (db, undo): (&DatabaseConnection, &dyn UnattendedRollback),
+    (db, undo, notices): (
+        &DatabaseConnection,
+        &dyn UnattendedRollback,
+        &dyn PlatformNotices<DatabaseConnection>,
+    ),
     task: &ProductionFailedTask,
 ) -> TaskOutcome {
-    let ran = std::panic::AssertUnwindSafe(run((db, undo), task))
+    let ran = std::panic::AssertUnwindSafe(run((db, undo, notices), task))
         .catch_unwind()
         .await;
     let metadata = json!({ "app_id": task.app_id, "build_pk": task.build_pk,
@@ -152,7 +159,11 @@ async fn rolled_back(
 
 /// Do what follows `task`'s failed check. `Ok` is the run's answer.
 pub async fn run(
-    (db, undo): (&DatabaseConnection, &dyn UnattendedRollback),
+    (db, undo, notices): (
+        &DatabaseConnection,
+        &dyn UnattendedRollback,
+        &dyn PlatformNotices<DatabaseConnection>,
+    ),
     task: &ProductionFailedTask,
 ) -> Result<String, String> {
     let db_err = |e: sea_orm::DbErr| format!("the database could not be read ({e})");
@@ -177,20 +188,31 @@ pub async fn run(
     let Some(checked) = moved::move_in(&history, build.id) else {
         return Ok("production's history names no move to this build; nothing done".to_string());
     };
-    follow((db, undo), (&app, &build), &check, (&history, &checked))
+    let rolled = follow((db, undo), (&app, &build), &check, (&history, &checked))
         .await
-        .map_err(db_err)
+        .map_err(db_err)?;
+    let told = notify(db, notices, &app, &check, checked.by)
+        .await
+        .map_err(|e| format!("the notice could not be sent ({e})"))?;
+    Ok(format!(
+        "{told} told; production {}",
+        if rolled {
+            "rolled back"
+        } else {
+            "left as it is"
+        }
+    ))
 }
 
-/// What follows `check`, the failed check of the move `checked`: whether
-/// the attempt had a baseline, the rollback, the row's record of both, and
-/// the notice. The run's answer.
+/// What follows `check`, the failed check of the move `checked`, before the
+/// notice: whether the attempt had a baseline, the rollback and the row's
+/// record of both. Whether production was rolled back.
 async fn follow(
     (db, undo): (&DatabaseConnection, &dyn UnattendedRollback),
     (app, build): (&apps::Model, &app_builds::Model),
     check: &app_build_checks::Model,
     (history, checked): (&[moved::Event], &Move),
-) -> Result<String, sea_orm::DbErr> {
+) -> Result<bool, sea_orm::DbErr> {
     let baselined = baseline::tells_apart_for(db, build).await?;
     let rollback = rolled_back(
         (db, undo),
@@ -205,55 +227,30 @@ async fn follow(
         patch["rollback"] = rollback.clone();
     }
     store::merge_detail(db, check.id, patch).await?;
-    let told = notify(db, app, check, checked.by).await?;
-    let rolled = rollback
+    Ok(rollback
         .as_ref()
-        .is_some_and(|r| r.get("rolled_back") == Some(&Value::Bool(true)));
-    Ok(format!(
-        "{told} told; production {}",
-        if rolled {
-            "rolled back"
-        } else {
-            "left as it is"
-        }
-    ))
+        .is_some_and(|r| r.get("rolled_back") == Some(&Value::Bool(true))))
 }
 
-/// Who a failed production check is for: whoever moved production, and the
-/// org's owners and admins; active accounts only, each once.
-pub async fn recipients(
-    db: &DatabaseConnection,
-    org_id: Uuid,
-    moved_by: Option<Uuid>,
-) -> Result<Vec<Uuid>, sea_orm::DbErr> {
-    let mut who = people::active(db, moved_by.into_iter().collect()).await?;
-    for officer in people::org_members_from(db, org_id, OrgRole::Admin).await? {
-        if !who.contains(&officer) {
-            who.push(officer);
-        }
-    }
-    Ok(who)
-}
-
-/// Raise the notice for `check`. The number of people told now.
+/// Raise the notice for `check`; who it is for is the notifications
+/// domain's rule. The number of people told now.
 pub async fn notify(
     db: &DatabaseConnection,
+    notices: &dyn PlatformNotices<DatabaseConnection>,
     app: &apps::Model,
     check: &app_build_checks::Model,
     moved_by: Option<Uuid>,
-) -> Result<usize, sea_orm::DbErr> {
-    let notice = PlatformNotice::ProductionCheckFailed {
-        org_id: app.org_id,
-        workspace_id: app.project_id,
-        check_id: check.id,
-    };
-    let who = recipients(db, app.org_id, moved_by).await?;
-    let sent = oxy_notifications::platform::notify(
-        db,
-        &agentic_runtime::run_queue::DurableRunQueue,
-        &notice,
-        &who,
-    )
-    .await?;
+) -> Result<usize, oxy_notifications_contracts::platform::NoticeError> {
+    let sent = notices
+        .production_check_failed(
+            db,
+            FailedProductionCheck {
+                org_id: app.org_id,
+                workspace_id: app.project_id,
+                check_id: check.id,
+                moved_by,
+            },
+        )
+        .await?;
     Ok(sent.recipients)
 }

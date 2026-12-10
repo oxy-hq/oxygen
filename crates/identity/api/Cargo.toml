@@ -16,7 +16,7 @@ edition.workspace = true
 # fence and the seam types come from oxy-surface-core and oxy-access. The
 # lifecycle audit is oxy-identity's. oxy-app never depends back on this crate.
 oxy-surface-core = { workspace = true }  # AppState, the audit writer, the emails
-oxy-notifications = { workspace = true }  # the CLI approval notice (domain S2)
+oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the CLI approval notice goes through
 oxy-identity = { workspace = true }  # the token lifecycle audit
 oxy-custom-apps = { workspace = true }  # app platform-access approvals, the access cache
 oxy-authn = { workspace = true }      # the token, key and OIDC primitives
@@ -58,9 +58,7 @@ workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # `no_compiles` (test-utils harness, `#[path]`-included by the tests) and the
-# shared harness: the refusing `CompileDispatcher`. The shipped code queues the
-# CLI approval notice through the run queue its router state carries (domain
-# S1), so this is a dev-dependency only.
+# shared harness: the refusing `CompileDispatcher`.
 agentic-runtime = { workspace = true }
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

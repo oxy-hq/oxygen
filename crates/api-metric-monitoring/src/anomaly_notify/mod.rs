@@ -35,7 +35,7 @@ pub fn tasks() -> Vec<TaskSeam> {
         build: |deps| {
             Arc::new(executor::AnomalyNotifyExecutor {
                 db: deps.db.clone(),
-                queue: deps.run_queue.clone(),
+                notices: deps.platform_notices.clone(),
             })
         },
     }]

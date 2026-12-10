@@ -1,6 +1,7 @@
 //! [`NotificationService`], this domain's one implementation of its driver
 //! ports (`oxy_notifications_contracts`), over the driven ports in
-//! [`crate::ports`]. `oxy-server` builds it once and hands it to each caller as
+//! [`crate::ports`]: `AppNotifications` here, `PlatformNotices` beside the
+//! platform notice writes (`crate::platform::port`). `oxy-server` builds it once and hands it to each caller as
 //! a required value (`crates/server/src/notifications_ports.rs`).
 //!
 //! The database is the caller's: the ports are generic over it, and this
@@ -57,6 +58,12 @@ impl NotificationService {
             roles,
             queue,
         }
+    }
+
+    /// The durable task queue a delivery is queued on; the platform notices'
+    /// writes (`platform::port`) queue through it too.
+    pub(crate) fn queue(&self) -> &DeliveryQueue {
+        self.queue.as_ref()
     }
 
     /// Send `input` to `users` from `sender`: the title (and an app's own

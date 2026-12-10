@@ -67,8 +67,7 @@ use super::cli_login::{self, Collected, ExchangeAnswer};
 use super::error::TokenError;
 use super::handlers::parse;
 use crate::public_rate_limit::{self, PublicRoute};
-use oxy_notifications::platform::cli_approval::notify_cli_approval;
-use oxy_notifications::ports::DeliveryQueue;
+use oxy_notifications_contracts::platform::PlatformNotices;
 use std::sync::Arc;
 
 /// What a person's own refusal records, for the CLI to print.
@@ -146,7 +145,7 @@ fn rate_limited(route: PublicRoute, headers: &HeaderMap) -> Result<(), TokenErro
 
 /// `POST /auth/cli/device` — open a request. Ten minutes to decide.
 pub async fn start(
-    State(queue): State<Arc<DeliveryQueue>>,
+    State(notices): State<Arc<dyn PlatformNotices<DatabaseConnection>>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Json<StartResponse>, TokenError> {
@@ -175,7 +174,7 @@ pub async fn start(
     if let Some(user_id) = approver_id.filter(|id| *id != device_login::UNRESOLVED_APPROVER) {
         tell_approver(
             db,
-            queue,
+            notices,
             user_id,
             started.user_code.clone(),
             started.created_at,
@@ -212,11 +211,11 @@ const MAX_NOTICES_PER_APPROVER: u64 = 3;
 /// whether or not the address named anyone, so nothing here may add to its
 /// time. A short write that then queues delivery, never a reason to fail the
 /// start — the CLI still prints the code and the person can be handed the page.
-/// The notice's delivery is queued through `queue`, the run queue port
-/// `oxy-server` hands the router (domain S1).
+/// The notice goes through `notices`, the notifications domain's
+/// `PlatformNotices` port `oxy-server` hands the router.
 fn tell_approver(
     db: DatabaseConnection,
-    queue: Arc<DeliveryQueue>,
+    notices: Arc<dyn PlatformNotices<DatabaseConnection>>,
     user_id: Uuid,
     user_code: String,
     as_of: DateTime<Utc>,
@@ -233,7 +232,7 @@ fn tell_approver(
             tracing::info!(approver = %user_id, bound, "cli approval notice withheld: over the pending cap");
             return;
         }
-        if let Err(e) = notify_cli_approval(&db, queue.as_ref(), user_id, &user_code).await {
+        if let Err(e) = notices.cli_approval(&db, user_id, &user_code).await {
             tracing::warn!(error = %e, "could not notify the named approver of a cli device request");
         }
     });

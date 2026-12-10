@@ -11,7 +11,8 @@ edition.workspace = true
 # no internal crate and takes only `[kernel] base` libraries (no exceptions).
 # The domain core, `oxy-notifications`, re-exports it at the old paths.
 [dependencies]
-# `app::AppNotifications`, the driver port, is an async trait behind `Arc<dyn _>`.
+# The driver ports (`app::AppNotifications`, `platform::PlatformNotices`) are
+# async traits behind `Arc<dyn _>`.
 async-trait = { workspace = true }
 # `platform::kinds`: a test notice's moment.
 chrono = { workspace = true }

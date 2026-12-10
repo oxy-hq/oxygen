@@ -6,9 +6,10 @@ use entity::org_members::{self, OrgRole};
 use entity::{notifications, users};
 use oxy_api_custom_apps_build_checks::PRODUCTION_FAILED_KIND;
 use oxy_api_custom_apps_build_checks::production::failed::{ProductionFailedTask, enqueue};
-use oxy_api_custom_apps_build_checks::production::followup::{recipients, run_guarded};
+use oxy_api_custom_apps_build_checks::production::followup::run_guarded;
 use oxy_api_custom_apps_build_checks::production::rollback::NO_BASELINE;
 use oxy_api_custom_apps_publish::custom_apps_promote::act::PlatformRollback;
+use oxy_notifications::platform::production_check::recipients;
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, Statement};
 
 use super::*;
@@ -20,6 +21,13 @@ fn platform_rollback() -> PlatformRollback {
     PlatformRollback {
         publisher: crate::publisher(),
     }
+}
+
+/// The `PlatformNotices` port as the worker builds it.
+fn notices() -> std::sync::Arc<
+    dyn oxy_notifications_contracts::platform::PlatformNotices<sea_orm::DatabaseConnection>,
+> {
+    oxy_server::notifications_ports::platform_notices()
 }
 
 const NOTICE: &str = "oxy.production_check_failed";
@@ -177,7 +185,11 @@ async fn a_failed_production_check_tells_the_mover_and_the_orgs_owners_and_admin
     let queued = follow_ups(&agent).await;
     assert_eq!(queued.len(), 1, "one follow-up per failed attempt");
     assert_eq!((queued[0].build_pk, queued[0].attempt), (stg, 1));
-    let outcome = run_guarded((&agent.t.db, &platform_rollback()), &queued[0]).await;
+    let outcome = run_guarded(
+        (&agent.t.db, &platform_rollback(), notices().as_ref()),
+        &queued[0],
+    )
+    .await;
     let TaskOutcome::Done { answer, .. } = outcome else {
         panic!("the follow-up failed: {outcome:?}");
     };
@@ -212,7 +224,11 @@ async fn a_failed_production_check_tells_the_mover_and_the_orgs_owners_and_admin
     assert!(audit_rows(&agent, AUTO_ROLLED_BACK).await.is_empty());
 
     // The task again tells nobody twice.
-    let outcome = run_guarded((&agent.t.db, &platform_rollback()), &queued[0]).await;
+    let outcome = run_guarded(
+        (&agent.t.db, &platform_rollback(), notices().as_ref()),
+        &queued[0],
+    )
+    .await;
     assert!(matches!(outcome, TaskOutcome::Done { .. }), "{outcome:?}");
     assert_eq!(told(&agent, check.id).await, expected);
 
@@ -238,7 +254,11 @@ async fn with_auto_rollback_production_is_rolled_back_once_and_never_in_a_loop()
     report_production(&agent, stg, "failed").await;
     let task = follow_ups(&agent).await.remove(0);
 
-    let outcome = run_guarded((&agent.t.db, &platform_rollback()), &task).await;
+    let outcome = run_guarded(
+        (&agent.t.db, &platform_rollback(), notices().as_ref()),
+        &task,
+    )
+    .await;
     let TaskOutcome::Done { answer, .. } = outcome else {
         panic!("the follow-up failed: {outcome:?}");
     };
@@ -277,7 +297,11 @@ async fn with_auto_rollback_production_is_rolled_back_once_and_never_in_a_loop()
     assert_eq!(told(&agent, check.id).await, [agent.t.guest_id]);
 
     // The same task again, and the same attempt queued again: no second move.
-    let outcome = run_guarded((&agent.t.db, &platform_rollback()), &task).await;
+    let outcome = run_guarded(
+        (&agent.t.db, &platform_rollback(), notices().as_ref()),
+        &task,
+    )
+    .await;
     let TaskOutcome::Done { answer, .. } = outcome else {
         panic!("the follow-up failed: {outcome:?}");
     };
@@ -306,7 +330,11 @@ async fn with_auto_rollback_production_is_rolled_back_once_and_never_in_a_loop()
     report_production(&agent, prod, "failed").await;
     let second = follow_ups(&agent).await.remove(1);
     assert_eq!((second.build_pk, second.attempt), (prod, 1));
-    let outcome = run_guarded((&agent.t.db, &platform_rollback()), &second).await;
+    let outcome = run_guarded(
+        (&agent.t.db, &platform_rollback(), notices().as_ref()),
+        &second,
+    )
+    .await;
     let TaskOutcome::Done { answer, .. } = outcome else {
         panic!("the follow-up failed: {outcome:?}");
     };
@@ -338,7 +366,11 @@ async fn with_no_baseline_a_failed_check_is_told_and_never_rolls_production_back
     report_production(&agent, stg, "failed").await;
     let task = follow_ups(&agent).await.remove(0);
 
-    let outcome = run_guarded((&agent.t.db, &platform_rollback()), &task).await;
+    let outcome = run_guarded(
+        (&agent.t.db, &platform_rollback(), notices().as_ref()),
+        &task,
+    )
+    .await;
     let TaskOutcome::Done { answer, .. } = outcome else {
         panic!("the follow-up failed: {outcome:?}");
     };
@@ -372,7 +404,11 @@ async fn production_that_moved_since_is_left_alone_and_an_error_follows_nothing(
     // Before the follow-up runs, a person rolls production back by hand.
     let (status, plan) = rollback(&agent, "production", json!({})).await;
     assert_eq!(status, StatusCode::OK, "{plan}");
-    let outcome = run_guarded((&agent.t.db, &platform_rollback()), &task).await;
+    let outcome = run_guarded(
+        (&agent.t.db, &platform_rollback(), notices().as_ref()),
+        &task,
+    )
+    .await;
     assert!(matches!(outcome, TaskOutcome::Done { .. }), "{outcome:?}");
     assert_eq!(
         pointers(&agent).await.0,

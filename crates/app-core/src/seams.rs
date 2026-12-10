@@ -170,6 +170,11 @@ pub struct TaskDeps<'a> {
     /// through, e.g. insights delivery's inbox notices; oxy-server's one
     /// adapter (`runtime_host::run_queue`).
     pub run_queue: &'a Arc<dyn RunQueue<DatabaseTransaction>>,
+    /// The notifications domain's `PlatformNotices` driver port, which an
+    /// executor raises a platform notice through (insights delivery's people,
+    /// a failed production check); oxy-server's one implementation.
+    pub platform_notices:
+        &'a Arc<dyn oxy_notifications_contracts::platform::PlatformNotices<DatabaseConnection>>,
 }
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor

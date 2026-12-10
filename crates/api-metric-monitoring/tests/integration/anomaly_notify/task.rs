@@ -211,9 +211,10 @@ fn assignment(kind: &str, payload: Value) -> TaskAssignment {
 
 #[tokio::test]
 async fn the_executor_refuses_what_is_not_its_task() {
+    let db = central_db().await;
     let executor = AnomalyNotifyExecutor {
-        db: central_db().await,
-        queue: Arc::new(DurableRunQueue),
+        notices: super::platform_notices(),
+        db,
     };
     let payload = json!({ "workspace_id": Uuid::new_v4(), "notify": notify_block() });
 
@@ -239,9 +240,10 @@ async fn the_executor_refuses_what_is_not_its_task() {
 /// way to make it go wrong.
 #[tokio::test]
 async fn a_task_for_a_vanished_workspace_ends_failed_rather_than_hanging() {
+    let db = central_db().await;
     let executor = AnomalyNotifyExecutor {
-        db: central_db().await,
-        queue: Arc::new(DurableRunQueue),
+        notices: super::platform_notices(),
+        db,
     };
     let payload = json!({ "workspace_id": Uuid::new_v4(), "notify": notify_block() });
 

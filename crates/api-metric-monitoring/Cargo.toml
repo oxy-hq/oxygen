@@ -19,7 +19,7 @@ oxy-workspace-request = { workspace = true }
 # No oxy-app dependency (decompose R1, 2026-11-23): the platform runtime comes
 # from the crates that hold it, and oxy-app never depends on this crate.
 oxy-surface-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam
-oxy-notifications = { workspace = true }  # the anomaly platform notice (domain S2)
+oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the anomaly notice goes through
 oxy-access = { workspace = true }
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half
 oxy-airlayer-compat = { workspace = true }
@@ -52,6 +52,9 @@ oxy-config = { workspace = true } # ScanDir
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests' `PlatformNotices`: the real service over the test database, so the
+# people destination's notices land as they do in production.
+oxy-notifications = { workspace = true }
 # `crates/server/src/workspace_metric_executors.rs`, `#[path]`-included by the
 # tests: the real metric-executor port's adapter over the workspace runtime
 # (domain S3-2).

@@ -121,7 +121,7 @@ fn state_built_api_surfaces() -> Router {
     oxy_api_tenancy::onboarding::routes(oxy_api_tenancy::onboarding::OnboardingState {
         compile_host: oxy_compile::CompileHost::from_ref(&state),
         platform: state.platform_db.clone(),
-        run_queue: oxy_server::runtime_host::run_queue(),
+        notices: oxy_server::notifications_ports::platform_notices(),
     })
     .merge(oxy_api_notifications::routes(
         oxy_api_notifications::NotificationsState {
@@ -137,7 +137,7 @@ fn identity_public_routes() -> Router {
     oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
         profile: oxy_surface_core::sub_states::ServeProfile::from_ref(&state),
         observability: oxy_observability::ObservabilityHandle::new(state.observability.clone()),
-        run_queue: oxy_server::runtime_host::run_queue(),
+        notices: oxy_server::notifications_ports::platform_notices(),
     })
 }
 

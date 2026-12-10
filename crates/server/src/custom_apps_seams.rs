@@ -143,6 +143,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                                 publisher: custom_apps_publisher(),
                             },
                         ),
+                        notices: deps.platform_notices.clone(),
                     },
                 )
             },
