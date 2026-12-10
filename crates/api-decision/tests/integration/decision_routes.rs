@@ -195,8 +195,10 @@ async fn decision_routes_poll_shows_progress_and_candidates() {
     assert_eq!(status, StatusCode::OK, "{json}");
     assert_eq!(json["run"]["status"], "queued");
 
-    store::mark_running(&db, run_id).await.unwrap();
-    store::record_progress(&db, run_id, 1, Some(2))
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
+    store::record_progress(&db, store::Claimant::no_claim(run_id), 1, Some(2))
         .await
         .unwrap();
     let (_, json) = poll(&w, run_id).await;
@@ -227,7 +229,11 @@ async fn decision_routes_poll_shows_progress_and_candidates() {
         input_notes: Some(json!({ "demand": { "source": "projection", "negative_draws": 3 } })),
         backtest: None,
     };
-    assert!(store::finish_run(&db, run_id, outcome).await.unwrap());
+    assert!(
+        store::finish_run(&db, store::Claimant::no_claim(run_id), outcome)
+            .await
+            .unwrap()
+    );
     let (_, json) = poll(&w, run_id).await;
     let run = &json["run"];
     assert_eq!(run["status"], "done");
@@ -253,7 +259,9 @@ async fn decision_routes_poll_shows_progress_and_candidates() {
 async fn decision_routes_cancel_running_run() {
     let (db, w) = setup().await;
     let run_id = started(&w, json!({ "mode": "optimize" })).await;
-    store::mark_running(&db, run_id).await.unwrap();
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     let (status, json) = cancel(&w, run_id).await;
     assert_eq!(status, StatusCode::OK, "{json}");
     assert_eq!(json["status"], "cancelled");
@@ -269,9 +277,11 @@ async fn decision_routes_cancel_running_run() {
 async fn decision_routes_cancel_finished_run_is_409() {
     let (db, w) = setup().await;
     let run_id = started(&w, json!({ "mode": "optimize" })).await;
-    store::mark_running(&db, run_id).await.unwrap();
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     assert!(
-        store::finish_run(&db, run_id, Outcome::default())
+        store::finish_run(&db, store::Claimant::no_claim(run_id), Outcome::default())
             .await
             .unwrap()
     );

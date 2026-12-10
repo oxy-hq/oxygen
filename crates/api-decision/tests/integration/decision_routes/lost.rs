@@ -33,7 +33,9 @@ async fn end_task(db: &DatabaseConnection, run_id: Uuid, status: &str) {
 async fn decision_routes_a_dead_lettered_run_reads_failed() {
     let (db, w) = setup().await;
     let run_id = started(&w, json!({ "mode": "optimize" })).await;
-    store::mark_running(&db, run_id).await.unwrap();
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     let (_, json) = poll(&w, run_id).await;
     assert_eq!(
         json["run"]["status"], "running",
@@ -79,7 +81,9 @@ async fn decision_routes_a_lost_run_stops_counting_in_flight() {
 async fn decision_routes_a_lost_run_carries_the_queues_reason() {
     let (db, w) = setup().await;
     let run_id = started(&w, json!({ "mode": "optimize" })).await;
-    store::mark_running(&db, run_id).await.unwrap();
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     db.execute_raw(Statement::from_string(
         db.get_database_backend(),
         format!(
@@ -139,7 +143,9 @@ async fn status_of(db: &DatabaseConnection, run_id: Uuid) -> String {
 async fn decision_routes_a_lost_run_whose_task_was_purged_reads_failed() {
     let (db, w) = setup().await;
     let run_id = started(&w, json!({ "mode": "optimize" })).await;
-    store::mark_running(&db, run_id).await.unwrap();
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     end_task(&db, run_id, "dead").await;
     purge_task(&db, run_id).await;
     queued_ago(&db, run_id, 7).await;
@@ -155,7 +161,9 @@ async fn decision_routes_a_lost_run_whose_task_was_purged_reads_failed() {
 async fn decision_routes_a_run_without_a_task_is_left_alone_inside_the_grace() {
     let (db, w) = setup().await;
     let run_id = started(&w, json!({ "mode": "optimize" })).await;
-    store::mark_running(&db, run_id).await.unwrap();
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     purge_task(&db, run_id).await;
     queued_ago(&db, run_id, 5).await;
     let (_, json) = poll(&w, run_id).await;
@@ -169,7 +177,9 @@ async fn decision_routes_a_run_without_a_task_is_left_alone_inside_the_grace() {
 async fn decision_routes_a_reclaimable_run_is_left_alone_however_old() {
     let (db, w) = setup().await;
     let run_id = started(&w, json!({ "mode": "optimize" })).await;
-    store::mark_running(&db, run_id).await.unwrap();
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     queued_ago(&db, run_id, 30).await;
     for live in ["queued", "claimed"] {
         end_task(&db, run_id, live).await;

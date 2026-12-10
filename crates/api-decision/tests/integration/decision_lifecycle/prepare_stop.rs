@@ -135,7 +135,9 @@ async fn decision_lifecycle_a_lost_claim_during_a_hung_input_read_writes_nothing
     assert_eq!(r.status, "running", "no one asked it to stop");
     assert!(r.finished_at.is_none() && r.partial_reason.is_none());
     assert_eq!(
-        store::mark_running(&db, run_id).await.unwrap(),
+        store::mark_running(&db, store::Claimant::no_claim(run_id))
+            .await
+            .unwrap(),
         store::Claim::Claimed,
         "the re-claim takes it"
     );

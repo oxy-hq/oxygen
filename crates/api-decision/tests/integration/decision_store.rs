@@ -80,7 +80,9 @@ async fn save_then_load_batch_roundtrips() {
         &[1, 2],
         &[("profit", 0.1 + 0.2), ("units", 1e-300)],
     );
-    store::save_batch(&db, id, &t).await.unwrap();
+    store::save_batch(&db, store::Claimant::no_claim(id), &t)
+        .await
+        .unwrap();
     let loaded = store::load_batch(&db, id, &key(&[0, 3], &[1, 2]))
         .await
         .unwrap();
@@ -93,9 +95,13 @@ async fn load_batch_is_none_when_one_pair_missing() {
     let run = new_run();
     let id = run.run_id;
     store::queue_run(&db, run).await.unwrap();
-    store::save_batch(&db, id, &totals(&[0], &[1, 2], &[("profit", 1.0)]))
-        .await
-        .unwrap();
+    store::save_batch(
+        &db,
+        store::Claimant::no_claim(id),
+        &totals(&[0], &[1, 2], &[("profit", 1.0)]),
+    )
+    .await
+    .unwrap();
     // (0, 3) was never saved.
     assert_eq!(
         store::load_batch(&db, id, &key(&[0], &[1, 2, 3]))
@@ -119,8 +125,12 @@ async fn save_batch_twice_is_idempotent() {
     let id = run.run_id;
     store::queue_run(&db, run).await.unwrap();
     let t = totals(&[0], &[1], &[("profit", 2.5)]);
-    store::save_batch(&db, id, &t).await.unwrap();
-    store::save_batch(&db, id, &t).await.unwrap();
+    store::save_batch(&db, store::Claimant::no_claim(id), &t)
+        .await
+        .unwrap();
+    store::save_batch(&db, store::Claimant::no_claim(id), &t)
+        .await
+        .unwrap();
     assert_eq!(
         store::load_batch(&db, id, &key(&[0], &[1])).await.unwrap(),
         Some(t)
@@ -133,18 +143,29 @@ async fn terminal_write_is_first_wins() {
     let run = new_run();
     let id = run.run_id;
     store::queue_run(&db, run).await.unwrap();
-    assert_eq!(store::mark_running(&db, id).await.unwrap(), Claim::Claimed);
+    assert_eq!(
+        store::mark_running(&db, store::Claimant::no_claim(id))
+            .await
+            .unwrap(),
+        Claim::Claimed
+    );
     let out = Outcome {
         candidates: vec![candidate()],
         batches_done: 1,
         ..Default::default()
     };
-    assert!(store::finish_run(&db, id, out).await.unwrap());
+    assert!(
+        store::finish_run(&db, store::Claimant::no_claim(id), out)
+            .await
+            .unwrap()
+    );
     // Later writes lose and change nothing.
     assert!(!store::fail_run(&db, id, "late".into()).await.unwrap());
     assert!(!store::cancel_run(&db, id).await.unwrap());
     assert_eq!(
-        store::mark_running(&db, id).await.unwrap(),
+        store::mark_running(&db, store::Claimant::no_claim(id))
+            .await
+            .unwrap(),
         Claim::AlreadyClosed
     );
     let row = store::get_run(&db, id).await.unwrap().unwrap();
@@ -161,16 +182,119 @@ async fn reclaim_keeps_the_first_started_at() {
     let run = new_run();
     let id = run.run_id;
     store::queue_run(&db, run).await.unwrap();
-    assert_eq!(store::mark_running(&db, id).await.unwrap(), Claim::Claimed);
+    assert_eq!(
+        store::mark_running(&db, store::Claimant::no_claim(id))
+            .await
+            .unwrap(),
+        Claim::Claimed
+    );
     let first = store::get_run(&db, id).await.unwrap().unwrap().started_at;
     assert!(first.is_some());
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     assert_eq!(
-        store::mark_running(&db, id).await.unwrap(),
+        store::mark_running(&db, store::Claimant::no_claim(id))
+            .await
+            .unwrap(),
         Claim::Claimed,
         "a running run is claimable again (a crashed attempt's)"
     );
     let again = store::get_run(&db, id).await.unwrap().unwrap();
     assert_eq!(again.status, "running");
     assert_eq!(again.started_at, first, "the first start stands");
+}
+
+/// DE-07: once a later claim holds the run, the attempt it took over writes nothing: not
+/// its claim, pins, progress, checkpoints or terminal write. The holder's writes land.
+#[tokio::test]
+async fn a_superseded_claim_writes_nothing() {
+    use store::{Claimant, PinnedInputs};
+    let (db, _) = fresh_db(Schema::Central).await;
+    let run = new_run();
+    let id = run.run_id;
+    store::queue_run(&db, run).await.unwrap();
+    let (old, new) = (
+        Claimant {
+            run_id: id,
+            claim: 1,
+        },
+        Claimant {
+            run_id: id,
+            claim: 2,
+        },
+    );
+    assert_eq!(store::mark_running(&db, old).await.unwrap(), Claim::Claimed);
+    assert_eq!(store::mark_running(&db, new).await.unwrap(), Claim::Claimed);
+    assert_eq!(
+        store::mark_running(&db, old).await.unwrap(),
+        Claim::Superseded,
+        "an older claim cannot take the run back"
+    );
+    let pinned = |hash: &str| PinnedInputs {
+        seed: 1,
+        spec_hash: "s".into(),
+        control_schema_revision: None,
+        module_hash: "m".into(),
+        initial_state_hash: hash.into(),
+        current_parameters_hash: "c".into(),
+        inputs_as_of: json!({}),
+        parameter_space: json!({}),
+    };
+    assert!(!store::pin_inputs(&db, old, pinned("old")).await.unwrap());
+    assert!(store::pin_inputs(&db, new, pinned("new")).await.unwrap());
+    assert!(!store::pin_entities(&db, old, &["A".into()]).await.unwrap());
+    assert!(store::pin_entities(&db, new, &["B".into()]).await.unwrap());
+    assert!(
+        store::pin_entities(&db, new, &["C".into()]).await.unwrap(),
+        "the holder's second pin is not refused; it keeps the first keys"
+    );
+    assert!(!store::record_progress(&db, old, 9, Some(9)).await.unwrap());
+    assert!(store::record_progress(&db, new, 1, Some(2)).await.unwrap());
+    let batch = totals(&[0], &[1], &[("profit", 1.0)]);
+    assert!(!store::save_batch(&db, old, &batch).await.unwrap());
+    assert!(
+        store::load_batch(&db, id, &key(&[0], &[1]))
+            .await
+            .unwrap()
+            .is_none(),
+        "a refused save stores nothing"
+    );
+    assert!(store::save_batch(&db, new, &batch).await.unwrap());
+    let out = || Outcome {
+        candidates: vec![candidate()],
+        batches_done: 1,
+        ..Default::default()
+    };
+    assert!(!store::finish_run(&db, old, out()).await.unwrap());
+    assert!(!store::fail_held(&db, old, "stale".into()).await.unwrap());
+    assert!(!store::cancel_held(&db, old).await.unwrap());
+    let row = store::get_run(&db, id).await.unwrap().unwrap();
+    assert_eq!((row.status.as_str(), row.claim_epoch), ("running", Some(2)));
+    assert_eq!(row.initial_state_hash, "new");
+    assert_eq!(row.entities, Some(json!(["B"])));
+    assert_eq!((row.batches_done, row.batches_planned), (1, Some(2)));
+    assert!(store::list_candidates(&db, id).await.unwrap().is_empty());
+    assert!(store::finish_run(&db, new, out()).await.unwrap());
+    assert_eq!(
+        store::get_run(&db, id).await.unwrap().unwrap().status,
+        "done"
+    );
+}
+
+/// The cancel route and `reconcile` close a run whoever holds it.
+#[tokio::test]
+async fn a_stop_closes_a_run_whoever_holds_it() {
+    let (db, _) = fresh_db(Schema::Central).await;
+    let run = new_run();
+    let id = run.run_id;
+    store::queue_run(&db, run).await.unwrap();
+    let who = store::Claimant {
+        run_id: id,
+        claim: 7,
+    };
+    assert_eq!(store::mark_running(&db, who).await.unwrap(), Claim::Claimed);
+    assert!(store::cancel_run(&db, id).await.unwrap());
+    assert_eq!(
+        store::mark_running(&db, who).await.unwrap(),
+        Claim::AlreadyClosed
+    );
 }

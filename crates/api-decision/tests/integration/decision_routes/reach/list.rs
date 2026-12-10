@@ -24,7 +24,11 @@ async fn finished_optimize(db: &DatabaseConnection, w: &World) -> decision_runs:
         detail_status: Some("written: 48 rows".into()),
         ..Default::default()
     };
-    assert!(finish_run(db, run.run_id, outcome).await.unwrap());
+    assert!(
+        finish_run(db, Claimant::no_claim(run.run_id), outcome)
+            .await
+            .unwrap()
+    );
     get_run(db, run.run_id).await.unwrap().unwrap()
 }
 

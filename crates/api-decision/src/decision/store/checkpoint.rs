@@ -1,24 +1,29 @@
 //! A run's resume checkpoint (ruling R-a4): each finished batch's scenario totals, saved
 //! atomically and read back per `(candidate, scenario)` pair.
 
-use entity::decision_run_scenario_metrics;
+use entity::{decision_run_scenario_metrics, decision_runs};
 use oxy_decision::hooks::{BatchKey, BatchTotals};
-use sea_orm::sea_query::OnConflict;
+use sea_orm::sea_query::{Expr, OnConflict};
 use sea_orm::{
     ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter,
     TransactionTrait,
 };
 use uuid::Uuid;
 
-use super::TOTALS_CHUNK;
+use super::{Claimant, TOTALS_CHUNK, held};
 
 /// Save one finished batch's totals atomically, in one transaction. Idempotent: pairs
 /// already stored are kept (a retry of the same batch writes the same numbers).
+///
+/// Fenced on `who`'s claim (DE-07): the transaction first locks the run row under the
+/// fence, so a re-claim's [`super::mark_running`] waits for it, and once a re-claim holds
+/// the run nothing more of this attempt's is saved. `false` when refused; nothing saved.
 pub async fn save_batch(
     db: &DatabaseConnection,
-    run_id: Uuid,
+    who: Claimant,
     totals: &BatchTotals,
-) -> Result<(), DbErr> {
+) -> Result<bool, DbErr> {
+    let run_id = who.run_id;
     let rows: Vec<decision_run_scenario_metrics::ActiveModel> = totals
         .iter()
         .flat_map(|(candidate, scenarios)| {
@@ -35,10 +40,19 @@ pub async fn save_batch(
             })
         })
         .collect();
-    if rows.is_empty() {
-        return Ok(());
-    }
     let txn = db.begin().await?;
+    // A no-op write that takes the row lock, only while `who` holds the run.
+    let holds = held(who)
+        .col_expr(
+            decision_runs::Column::ClaimEpoch,
+            Expr::col(decision_runs::Column::ClaimEpoch).into(),
+        )
+        .exec(&txn)
+        .await?;
+    if holds.rows_affected == 0 {
+        txn.rollback().await?;
+        return Ok(false);
+    }
     for chunk in rows.chunks(TOTALS_CHUNK) {
         decision_run_scenario_metrics::Entity::insert_many(chunk.to_vec())
             .on_conflict(
@@ -54,7 +68,8 @@ pub async fn save_batch(
             .exec_without_returning(&txn)
             .await?;
     }
-    txn.commit().await
+    txn.commit().await?;
+    Ok(true)
 }
 
 /// The stored totals for `key`, only when EVERY `(candidate, scenario)` pair in it has rows.

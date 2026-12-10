@@ -24,7 +24,11 @@ async fn finished_run(db: &DatabaseConnection, w: &World) -> decision_runs::Mode
         batches_done: 2,
         ..Default::default()
     };
-    assert!(finish_run(db, run.run_id, outcome).await.unwrap());
+    assert!(
+        finish_run(db, Claimant::no_claim(run.run_id), outcome)
+            .await
+            .unwrap()
+    );
     get_run(db, run.run_id).await.unwrap().unwrap()
 }
 
@@ -159,7 +163,11 @@ async fn decision_poll_scopes_a_backtests_rows_and_totals() {
         })),
         ..Default::default()
     };
-    assert!(finish_run(&db, run.run_id, outcome).await.unwrap());
+    assert!(
+        finish_run(&db, Claimant::no_claim(run.run_id), outcome)
+            .await
+            .unwrap()
+    );
     let run = get_run(&db, run.run_id).await.unwrap().unwrap();
     let bound = Bound(Some(SYSTEM), &["SKU-1", "SKU-2"]);
 

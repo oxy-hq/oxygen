@@ -4,7 +4,9 @@
 //! The engine runs on a blocking thread and the store is async, so every load and save goes
 //! through `Handle::block_on`. A failed load is a miss (the batch is recomputed); a failed
 //! save fails the run (`DecisionError::Hook`), since a run that cannot checkpoint cannot keep
-//! its promise that a finished batch is never recomputed.
+//! its promise that a finished batch is never recomputed. A save or progress write the
+//! claim fence refuses (DE-07) ends the attempt instead: [`DbHooks::superseded`] is set and
+//! the engine is cancelled, and the attempt writes nothing more.
 //!
 //! Only scoring batches reach `load` / `save`; a run that keeps detail recomputes its batches
 //! on resume (ruling R9, `oxy_decision::hooks`).
@@ -18,7 +20,6 @@ use sea_orm::DatabaseConnection;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
 use super::store;
 
@@ -47,7 +48,10 @@ impl Fault {
 
 pub struct DbHooks {
     pub db: DatabaseConnection,
-    pub run_id: Uuid,
+    /// The run, and this attempt's claim on it that every write is fenced on.
+    pub who: store::Claimant,
+    /// Set when the fence refused a write: a later claim holds the run, or it closed.
+    pub superseded: Arc<AtomicBool>,
     pub handle: Handle,
     pub cancel: CancellationToken,
     pub deadline: Instant,
@@ -65,15 +69,22 @@ pub struct DbHooks {
 impl DbHooks {
     fn progress(&mut self) {
         self.batches_done += 1;
-        let progress = store::record_progress(
-            &self.db,
-            self.run_id,
-            self.batches_done,
-            self.batches_planned,
-        );
-        if let Err(e) = self.handle.block_on(progress) {
-            tracing::warn!(run_id = %self.run_id, error = %e, "decision run: progress not recorded");
+        let progress =
+            store::record_progress(&self.db, self.who, self.batches_done, self.batches_planned);
+        match self.handle.block_on(progress) {
+            Ok(true) => {}
+            Ok(false) => self.refused(),
+            Err(e) => {
+                let run_id = self.who.run_id;
+                tracing::warn!(%run_id, error = %e, "decision run: progress not recorded");
+            }
         }
+    }
+
+    /// The fence refused a write: stop the engine, and end the attempt with no more writes.
+    fn refused(&self) {
+        self.superseded.store(true, Ordering::SeqCst);
+        self.cancel.cancel();
     }
 }
 
@@ -98,9 +109,10 @@ impl RunHooks for DbHooks {
     }
 
     fn load(&mut self, key: &BatchKey) -> Option<BatchTotals> {
+        let run_id = self.who.run_id;
         let found = self
             .handle
-            .block_on(store::load_batch(&self.db, self.run_id, key));
+            .block_on(store::load_batch(&self.db, run_id, key));
         match found {
             Ok(Some(totals)) => {
                 self.loaded += 1;
@@ -109,18 +121,26 @@ impl RunHooks for DbHooks {
             }
             Ok(None) => None,
             Err(e) => {
-                tracing::warn!(run_id = %self.run_id, error = %e, "decision run: batch lookup failed; recomputing it");
+                tracing::warn!(%run_id, error = %e, "decision run: batch lookup failed; recomputing it");
                 None
             }
         }
     }
 
     fn save(&mut self, _key: &BatchKey, totals: &BatchTotals) -> Result<(), String> {
-        let saved = store::save_batch(&self.db, self.run_id, totals);
-        if let Err(e) = self.handle.block_on(saved) {
-            // Logged here, under the run's id: the run stores only that the save failed.
-            tracing::error!(run_id = %self.run_id, error = %e, "decision run: saving a finished batch failed");
-            return Err(e.to_string());
+        let saved = store::save_batch(&self.db, self.who, totals);
+        match self.handle.block_on(saved) {
+            Ok(true) => {}
+            Ok(false) => {
+                self.refused();
+                return Err("a later claim holds the run; this attempt saves nothing more".into());
+            }
+            Err(e) => {
+                // Logged here, under the run's id: the run stores only that the save failed.
+                let run_id = self.who.run_id;
+                tracing::error!(%run_id, error = %e, "decision run: saving a finished batch failed");
+                return Err(e.to_string());
+            }
         }
         self.saves += 1;
         self.progress();

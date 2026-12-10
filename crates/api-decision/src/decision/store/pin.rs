@@ -1,12 +1,11 @@
 //! The inputs a run pins on its first start (ruling R-a4), on the run row.
 
 use entity::decision_runs;
-use sea_orm::sea_query::Expr;
-use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, QueryFilter};
+use sea_orm::sea_query::{Expr, Func};
+use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
-use uuid::Uuid;
 
-use super::guarded;
+use super::{Claimant, held};
 
 /// What a run read before its first batch, pinned so a resume can prove it reads the same
 /// (ruling R-a4) and anyone can see what the answer was computed from.
@@ -23,15 +22,16 @@ pub struct PinnedInputs {
     pub parameter_space: Value,
 }
 
-/// Write the pinned inputs on a run's first start. Guarded like progress: a closed run's
-/// evidence is not rewritten.
+/// Write the pinned inputs on a run's first start. Fenced like progress: a closed run's
+/// evidence is not rewritten, and an attempt whose claim was taken over cannot replace the
+/// holder's pin with what it read (DE-07). `false` when refused.
 pub async fn pin_inputs(
     db: &DatabaseConnection,
-    run_id: Uuid,
+    who: Claimant,
     pinned: PinnedInputs,
-) -> Result<(), DbErr> {
+) -> Result<bool, DbErr> {
     use decision_runs::Column as C;
-    guarded()
+    let moved = held(who)
         .col_expr(C::Seed, Expr::value(pinned.seed))
         .col_expr(C::SpecHash, Expr::value(pinned.spec_hash))
         .col_expr(
@@ -46,10 +46,9 @@ pub async fn pin_inputs(
         )
         .col_expr(C::InputsAsOf, Expr::value(pinned.inputs_as_of))
         .col_expr(C::ParameterSpace, Expr::value(pinned.parameter_space))
-        .filter(C::RunId.eq(run_id))
         .exec(db)
-        .await
-        .map(|_| ())
+        .await?;
+    Ok(moved.rows_affected > 0)
 }
 
 /// The entity keys `run` pinned on its first start (`decision_runs.entities`): `None`
@@ -63,18 +62,21 @@ pub fn pinned_entities(run: &decision_runs::Model) -> Result<Option<Vec<String>>
 }
 
 /// Pin the entity keys a run simulates, once: a row that already holds them keeps them, and
-/// a closed run's evidence is not rewritten.
+/// a closed run's evidence is not rewritten. Fenced on `who`'s claim (DE-07): `false` when
+/// refused, which a row already pinned is not.
 pub async fn pin_entities(
     db: &DatabaseConnection,
-    run_id: Uuid,
+    who: Claimant,
     entities: &[String],
-) -> Result<(), DbErr> {
+) -> Result<bool, DbErr> {
     use decision_runs::Column as C;
-    guarded()
-        .col_expr(C::Entities, Expr::value(Value::from(entities.to_vec())))
-        .filter(C::RunId.eq(run_id))
-        .filter(C::Entities.is_null())
+    let keys = Expr::value(Value::from(entities.to_vec()));
+    let moved = held(who)
+        .col_expr(
+            C::Entities,
+            Func::coalesce([Expr::col(C::Entities), keys]).into(),
+        )
         .exec(db)
-        .await
-        .map(|_| ())
+        .await?;
+    Ok(moved.rows_affected > 0)
 }

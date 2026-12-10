@@ -10,7 +10,7 @@ use entity::{decision_run_candidates, decision_run_scenario_metrics, decision_ru
 use oxy_api_decision::decision::detail::{DetailFilter, DetailSink, DetailStatus};
 use oxy_api_decision::decision::retention::{self, Limits};
 use oxy_api_decision::decision::search_trace::{self, TraceError};
-use oxy_api_decision::decision::store::{self, NewCandidate, NewRun, Outcome};
+use oxy_api_decision::decision::store::{self, Claimant, NewCandidate, NewRun, Outcome};
 use oxy_decision::DetailRow;
 use oxy_decision::hooks::BatchTotals;
 use oxy_surface_core::decision_ports::DecisionExperiments;
@@ -80,12 +80,18 @@ async fn seed(db: &DatabaseConnection, s: Seed<'_>) -> Uuid {
     )
     .await
     .unwrap();
-    store::save_batch(db, run_id, &totals(4, 5)).await.unwrap();
+    store::save_batch(db, Claimant::no_claim(run_id), &totals(4, 5))
+        .await
+        .unwrap();
     if s.status == "running" {
-        store::mark_running(db, run_id).await.unwrap();
+        store::mark_running(db, Claimant::no_claim(run_id))
+            .await
+            .unwrap();
         return run_id;
     }
-    store::mark_running(db, run_id).await.unwrap();
+    store::mark_running(db, Claimant::no_claim(run_id))
+        .await
+        .unwrap();
     let detail = match s.detail_written {
         true => DetailStatus::Written { rows: 12 },
         false => DetailStatus::Unavailable("no Airhouse".into()),
@@ -96,7 +102,11 @@ async fn seed(db: &DatabaseConnection, s: Seed<'_>) -> Uuid {
         detail_status: Some(detail.as_column()),
         ..Default::default()
     };
-    assert!(store::finish_run(db, run_id, out).await.unwrap());
+    assert!(
+        store::finish_run(db, Claimant::no_claim(run_id), out)
+            .await
+            .unwrap()
+    );
     exec(
         db,
         "UPDATE decision_runs SET status = $2, \

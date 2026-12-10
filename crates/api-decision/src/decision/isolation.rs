@@ -49,6 +49,10 @@ pub struct ChildInput {
     pub budget_bytes: u64,
     /// The run (`DecisionRunPayload`).
     pub payload: serde_json::Value,
+    /// The supervisor's queue claim on the run, which the child's writes are fenced on
+    /// (DE-07).
+    #[serde(default)]
+    pub claim_epoch: agentic_core::delegation::ClaimEpoch,
 }
 
 impl ChildInput {
@@ -135,10 +139,11 @@ impl Isolation {
         }))
     }
 
-    /// Run the child with `payload` (in a [`ChildInput`]) on its stdin until it ends.
+    /// Run the child with `payload` (in a [`ChildInput`]) on its stdin until it ends, its
+    /// writes fenced on `claim_epoch`.
     pub async fn supervise(
         &self,
-        payload: serde_json::Value,
+        (payload, claim_epoch): (serde_json::Value, agentic_core::delegation::ClaimEpoch),
         cancel: CancellationToken,
     ) -> std::io::Result<ChildEnd> {
         let _held = tokio::select! {
@@ -154,6 +159,7 @@ impl Isolation {
             outcome_file: outcome_file.0.clone(),
             budget_bytes: budget,
             payload,
+            claim_epoch,
         })
         .map_err(std::io::Error::other)?;
         let mut child = tokio::process::Command::new(&self.exe)

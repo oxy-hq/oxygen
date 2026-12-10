@@ -140,9 +140,12 @@ fn span() -> String {
 }
 
 async fn end(iso: &Isolation, cancel: CancellationToken) -> ChildEnd {
-    iso.supervise(serde_json::json!("payload-42"), cancel)
-        .await
-        .expect("the child spawns")
+    iso.supervise(
+        (serde_json::json!("payload-42"), agentic_core::NO_CLAIM),
+        cancel,
+    )
+    .await
+    .expect("the child spawns")
 }
 
 #[tokio::test]

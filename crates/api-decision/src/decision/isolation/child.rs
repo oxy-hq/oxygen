@@ -22,7 +22,7 @@ pub async fn run(executor: DecisionRunExecutor) -> Result<(), String> {
     let input = ChildInput::from_stdin().await?;
     let payload: DecisionRunPayload = serde_json::from_value(input.payload)
         .map_err(|e| format!("bad decision run payload: {e}"))?;
-    let mut deps = executor.deps();
+    let mut deps = executor.deps(input.claim_epoch);
     deps.memory_budget = Some(input.budget_bytes);
     let cancel = CancellationToken::new();
     let run = execute_run(deps, payload, cancel.clone());

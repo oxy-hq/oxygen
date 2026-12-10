@@ -55,6 +55,10 @@ pub struct Model {
     /// The backtest series the run is a window of (`request.series.id`), indexed with the
     /// workspace. `null` for every other run, and on a window an earlier deploy queued.
     pub series_id: Option<Uuid>,
+    /// The queue claim of the attempt that holds the run (DE-07): set by each claim, only
+    /// ever upward, and required by every write an attempt makes. `null` until a claim by a
+    /// deploy that fences.
+    pub claim_epoch: Option<i64>,
     pub batches_done: i32,
     pub batches_planned: Option<i32>,
     pub partial_reason: Option<String>,

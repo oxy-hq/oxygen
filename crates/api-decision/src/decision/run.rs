@@ -1,6 +1,7 @@
 //! One attempt at a claimed run, from its definition to the terminal write it asks for.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use oxy_decision::{Candidate, DecisionError, DecisionSpec};
@@ -38,6 +39,9 @@ pub enum Closing {
     Failed(String),
     /// The test-only fault hook fired: write nothing.
     Crashed,
+    /// A fenced write was refused: a later claim holds the run, or it closed (DE-07). The
+    /// attempt writes nothing more, as on a lost claim (DE-01).
+    Superseded,
 }
 
 /// Everything before the module opens: `Err` is the closing it ends with.
@@ -164,9 +168,11 @@ async fn pin_once(
     if pinned {
         return Ok(());
     }
-    store::pin_entities(&deps.db, run_id, entities)
-        .await
-        .map_err(|e| internal(run_id, "pinning the run's entities", e))
+    match store::pin_entities(&deps.db, deps.claimant(run_id), entities).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Closing::Superseded),
+        Err(e) => Err(internal(run_id, "pinning the run's entities", e)),
+    }
 }
 
 /// What a run reads before the engine runs: its inputs, a backtest's plan, the entities it
@@ -380,6 +386,9 @@ struct Attempt<'a> {
     prior_batches: i32,
     /// Told at the engine's stop checks; arms the watchdog's deadline arm.
     engine_started: Arc<Notify>,
+    /// Set by the hooks when a fenced write was refused (DE-07): the engine is cancelled,
+    /// and the attempt ends [`Closing::Superseded`] however the engine ended.
+    superseded: Arc<AtomicBool>,
 }
 
 impl Attempt<'_> {
@@ -391,7 +400,8 @@ impl Attempt<'_> {
     fn hooks(&self, batches_planned: Option<i32>) -> DbHooks {
         DbHooks {
             db: self.deps.db.clone(),
-            run_id: self.p.run_id,
+            who: self.deps.claimant(self.p.run_id),
+            superseded: self.superseded.clone(),
             handle: tokio::runtime::Handle::current(),
             cancel: self.cancel.clone(),
             deadline: self.deadline,
@@ -456,6 +466,7 @@ async fn attempt(
         deadline,
         prior_batches: prep.row.batches_done,
         engine_started,
+        superseded: Arc::default(),
     };
     let closing = with_session(&a, prep, opened.session, &opened.module_hash).await;
     watchdog.abort();
@@ -504,9 +515,11 @@ async fn with_session(
         b.merge_as_of(&mut now.inputs_as_of);
     }
     match pin::compare(&prep.row, &now) {
-        PinStep::Store => store::pin_inputs(&deps.db, p.run_id, now)
-            .await
-            .map_err(|e| internal(p.run_id, "pinning the run's inputs", e))?,
+        PinStep::Store => match store::pin_inputs(&deps.db, deps.claimant(p.run_id), now).await {
+            Ok(true) => {}
+            Ok(false) => return Err(Closing::Superseded),
+            Err(e) => return Err(internal(p.run_id, "pinning the run's inputs", e)),
+        },
         PinStep::Same => {}
         PinStep::Changed(why) => return Err(Closing::Failed(why.to_string())),
     }
@@ -549,9 +562,13 @@ async fn run_engine_phase(
     let mut hooks = a.hooks(planned);
     // A resume keeps showing what earlier attempts finished (review M7); its engine counts
     // up again as it reloads them.
-    let progress = store::record_progress(&deps.db, p.run_id, a.prior_batches, planned);
-    if let Err(e) = progress.await {
-        tracing::warn!(run_id = %p.run_id, error = %e, "decision run: progress not recorded");
+    let who = deps.claimant(p.run_id);
+    match store::record_progress(&deps.db, who, a.prior_batches, planned).await {
+        Ok(true) => {}
+        Ok(false) => return Err(Closing::Superseded),
+        Err(e) => {
+            tracing::warn!(run_id = %p.run_id, error = %e, "decision run: progress not recorded")
+        }
     }
     let spec = prep.def.spec.clone();
     let (sources, notes, _, forecast) = prep.inputs;

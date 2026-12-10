@@ -94,6 +94,15 @@ pub(crate) fn payload(w: &World, run_id: Uuid, mode: Mode) -> DecisionRunPayload
 }
 
 pub(super) async fn start(x: &DecisionRunExecutor, p: &DecisionRunPayload) -> ExecutingTask {
+    start_claimed(x, p, agentic_core::NO_CLAIM).await
+}
+
+/// [`start`] as the queue's claim `claim_epoch` of the run's task.
+pub(super) async fn start_claimed(
+    x: &DecisionRunExecutor,
+    p: &DecisionRunPayload,
+    claim_epoch: agentic_core::delegation::ClaimEpoch,
+) -> ExecutingTask {
     x.execute(TaskAssignment {
         task_id: p.run_id.to_string(),
         parent_task_id: None,
@@ -103,7 +112,7 @@ pub(super) async fn start(x: &DecisionRunExecutor, p: &DecisionRunPayload) -> Ex
             payload: serde_json::to_value(p).unwrap(),
         },
         policy: None,
-        claim_epoch: agentic_core::NO_CLAIM,
+        claim_epoch,
     })
     .await
     .expect("the executor accepts the assignment")

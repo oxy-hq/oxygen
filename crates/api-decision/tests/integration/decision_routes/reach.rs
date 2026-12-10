@@ -18,7 +18,7 @@ use oxy_api_decision::decision::reach::{
     entity_scope, scope_view,
 };
 use oxy_api_decision::decision::read::{self, DetailQuery};
-use oxy_api_decision::decision::store::{NewCandidate, Outcome, finish_run, get_run};
+use oxy_api_decision::decision::store::{Claimant, NewCandidate, Outcome, finish_run, get_run};
 use oxy_authz::AuthenticatedUser;
 use oxy_decision::DetailRow;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};

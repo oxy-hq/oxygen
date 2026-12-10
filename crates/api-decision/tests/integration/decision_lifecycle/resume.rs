@@ -83,8 +83,10 @@ async fn decision_lifecycle_resume_keeps_the_recorded_progress() {
     });
     let run_id = seed::queue(&db, &w, "evaluate").await;
     // An earlier attempt claimed the run and finished one of its two batches.
-    store::mark_running(&db, run_id).await.unwrap();
-    store::record_progress(&db, run_id, 1, Some(2))
+    store::mark_running(&db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
+    store::record_progress(&db, store::Claimant::no_claim(run_id), 1, Some(2))
         .await
         .unwrap();
     let mut p = payload(&w, run_id, Mode::Evaluate);

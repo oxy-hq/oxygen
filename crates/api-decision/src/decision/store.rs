@@ -2,16 +2,19 @@
 //!
 //! Same shape as `simulation::store`: the row is written `queued` by the handler, a worker
 //! claims it with a guarded update, and every terminal write is guarded so the first one
-//! wins. The scenario-metrics table is the resume checkpoint: a batch is saved atomically,
+//! wins. Every write an attempt makes is also fenced on its queue claim ([`Claimant`],
+//! DE-07): a re-claim moves `claim_epoch` up, and from then on the attempt it took over
+//! writes nothing. The scenario-metrics table is the resume checkpoint: a batch is saved atomically,
 //! and looked up per `(candidate, scenario)` pair, never by a batch hash, so a re-planned
 //! run reuses whatever pairs it already scored.
 
+use agentic_core::delegation::ClaimEpoch;
 use chrono::Utc;
 use entity::{decision_run_candidates, decision_runs};
 use sea_orm::sea_query::{Expr, Func, OnConflict};
 use sea_orm::{
-    ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
-    QueryFilter, QueryOrder, TransactionTrait, UpdateMany,
+    ActiveValue::Set, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DbErr,
+    EntityTrait, QueryFilter, QueryOrder, TransactionTrait, UpdateMany,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -84,6 +87,30 @@ pub enum Claim {
     Claimed,
     /// The run is already terminal (or gone). The attempt must not write.
     AlreadyClosed,
+    /// A later claim holds the run (DE-07): this attempt's claim was taken over before it
+    /// got here. It must not write; the holder runs on.
+    Superseded,
+}
+
+/// One attempt at a run: the run, and the queue claim it holds
+/// (`agentic_task_queue.claim_epoch`, from `TaskAssignment::claim_epoch`). Every write the
+/// attempt makes is fenced on it (DE-07). [`agentic_core::NO_CLAIM`] (0, a transport with
+/// no claims) is fenced against itself only: a run claimed with it accepts its writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Claimant {
+    pub run_id: Uuid,
+    pub claim: ClaimEpoch,
+}
+
+impl Claimant {
+    /// `run_id` claimed with [`agentic_core::NO_CLAIM`]: a transport with no claims, or a
+    /// test.
+    pub fn no_claim(run_id: Uuid) -> Self {
+        Self {
+            run_id,
+            claim: agentic_core::NO_CLAIM,
+        }
+    }
 }
 
 /// Statuses a run may be claimed, or terminally written, out of. Naming what is allowed
@@ -150,14 +177,32 @@ fn guarded() -> UpdateMany<decision_runs::Entity> {
     decision_runs::Entity::update_many().filter(decision_runs::Column::Status.is_in(CLAIMABLE))
 }
 
-/// Flip a claimable row to `running`. One guarded statement, so a late second attempt at a
-/// payload cannot resurrect a run another attempt already closed.
+/// [`guarded`], for `who`'s run, and only while `who` still holds it: the row's
+/// `claim_epoch` is `who`'s claim (null counts as [`agentic_core::NO_CLAIM`]).
+fn held(who: Claimant) -> UpdateMany<decision_runs::Entity> {
+    use decision_runs::Column as C;
+    let mut holds = Condition::any().add(C::ClaimEpoch.eq(who.claim));
+    if who.claim == agentic_core::NO_CLAIM {
+        holds = holds.add(C::ClaimEpoch.is_null());
+    }
+    guarded().filter(C::RunId.eq(who.run_id)).filter(holds)
+}
+
+/// Flip a claimable row to `running`, held by `who`. One guarded statement, so a late
+/// second attempt at a payload cannot resurrect a run another attempt already closed, nor
+/// take back a run a later claim holds (DE-07): `claim_epoch` only moves up.
 ///
 /// `started_at` is set once, by the first claim: a re-claim keeps it, so wall time is
 /// measured from the run's original start and a crash-looping run cannot outlive its wall
 /// budget (ruling R16).
-pub async fn mark_running(db: &DatabaseConnection, run_id: Uuid) -> Result<Claim, DbErr> {
+pub async fn mark_running(db: &DatabaseConnection, who: Claimant) -> Result<Claim, DbErr> {
+    use decision_runs::Column as C;
+    let not_later = Condition::any()
+        .add(C::ClaimEpoch.is_null())
+        .add(C::ClaimEpoch.lte(who.claim));
     let moved = guarded()
+        .filter(not_later)
+        .col_expr(C::ClaimEpoch, Expr::value(who.claim))
         .col_expr(decision_runs::Column::Status, Expr::value("running"))
         .col_expr(
             decision_runs::Column::StartedAt,
@@ -167,24 +212,29 @@ pub async fn mark_running(db: &DatabaseConnection, run_id: Uuid) -> Result<Claim
             ])
             .into(),
         )
-        .filter(decision_runs::Column::RunId.eq(run_id))
+        .filter(C::RunId.eq(who.run_id))
         .exec(db)
         .await?;
-    Ok(if moved.rows_affected == 0 {
-        Claim::AlreadyClosed
-    } else {
-        Claim::Claimed
+    if moved.rows_affected > 0 {
+        return Ok(Claim::Claimed);
+    }
+    // Refused: closed, gone, or held by a later claim. Read which, for the outcome only.
+    let row = get_run(db, who.run_id).await?;
+    Ok(match row {
+        Some(r) if CLAIMABLE.contains(&r.status.as_str()) => Claim::Superseded,
+        _ => Claim::AlreadyClosed,
     })
 }
 
-/// Record progress. Guarded like the terminal writes: a closed run's counters are evidence.
+/// Record progress. Fenced like the terminal writes: a closed run's counters are evidence,
+/// and a run a later claim holds is its holder's to count. `false` when refused.
 pub async fn record_progress(
     db: &DatabaseConnection,
-    run_id: Uuid,
+    who: Claimant,
     batches_done: i32,
     batches_planned: Option<i32>,
-) -> Result<(), DbErr> {
-    guarded()
+) -> Result<bool, DbErr> {
+    let moved = held(who)
         .col_expr(
             decision_runs::Column::BatchesDone,
             Expr::value(batches_done),
@@ -193,21 +243,21 @@ pub async fn record_progress(
             decision_runs::Column::BatchesPlanned,
             Expr::value(batches_planned),
         )
-        .filter(decision_runs::Column::RunId.eq(run_id))
         .exec(db)
-        .await
-        .map(|_| ())
+        .await?;
+    Ok(moved.rows_affected > 0)
 }
 
 async fn close(
     db: &DatabaseConnection,
-    run_id: Uuid,
+    who: Claimant,
     status: &str,
     partial_reason: Option<String>,
     outcome: Outcome,
 ) -> Result<bool, DbErr> {
+    let run_id = who.run_id;
     let txn = db.begin().await?;
-    let moved = guarded()
+    let moved = held(who)
         .col_expr(decision_runs::Column::Status, Expr::value(status))
         .col_expr(
             decision_runs::Column::FinishedAt,
@@ -237,7 +287,6 @@ async fn close(
             decision_runs::Column::Backtest,
             Expr::value(outcome.backtest),
         )
-        .filter(decision_runs::Column::RunId.eq(run_id))
         .exec(&txn)
         .await?;
     if moved.rows_affected == 0 {
@@ -284,58 +333,75 @@ async fn insert_candidates(
     Ok(())
 }
 
-/// Close a run `done`, with its candidates. `false` when it was already closed (first
-/// terminal write wins; nothing was written).
+/// Close `who`'s run `done`, with its candidates. `false` when it was already closed (first
+/// terminal write wins) or a later claim holds it; nothing was written.
 pub async fn finish_run(
     db: &DatabaseConnection,
-    run_id: Uuid,
+    who: Claimant,
     outcome: Outcome,
 ) -> Result<bool, DbErr> {
-    close(db, run_id, "done", None, outcome).await
+    close(db, who, "done", None, outcome).await
 }
 
-/// Close a run `partial` (budget or stop reached), keeping what it produced.
+/// Close `who`'s run `partial` (budget or stop reached), keeping what it produced.
 pub async fn finish_partial(
     db: &DatabaseConnection,
-    run_id: Uuid,
+    who: Claimant,
     reason: String,
     outcome: Outcome,
 ) -> Result<bool, DbErr> {
-    close(db, run_id, "partial", Some(reason), outcome).await
+    close(db, who, "partial", Some(reason), outcome).await
 }
 
 async fn close_bare(
     db: &impl ConnectionTrait,
-    run_id: Uuid,
+    update: UpdateMany<decision_runs::Entity>,
     status: &str,
     error: Option<String>,
 ) -> Result<bool, DbErr> {
-    let moved = guarded()
+    let moved = update
         .col_expr(decision_runs::Column::Status, Expr::value(status))
         .col_expr(decision_runs::Column::Error, Expr::value(error))
         .col_expr(
             decision_runs::Column::FinishedAt,
             Expr::value(Utc::now().fixed_offset()),
         )
-        .filter(decision_runs::Column::RunId.eq(run_id))
         .exec(db)
         .await?;
     Ok(moved.rows_affected > 0)
 }
 
-/// Close a run `failed`. Its stored batches stay, as evidence: `failed` is not claimable, so
-/// nothing resumes from them.
+fn any_claim(run_id: Uuid) -> UpdateMany<decision_runs::Entity> {
+    guarded().filter(decision_runs::Column::RunId.eq(run_id))
+}
+
+/// Close a run `failed`, whoever holds it: for a run whose task is gone (`reconcile`). Its
+/// stored batches stay, as evidence: `failed` is not claimable, so nothing resumes from them.
 pub async fn fail_run(
     db: &impl ConnectionTrait,
     run_id: Uuid,
     error: String,
 ) -> Result<bool, DbErr> {
-    close_bare(db, run_id, "failed", Some(error)).await
+    close_bare(db, any_claim(run_id), "failed", Some(error)).await
 }
 
-/// Close a run `cancelled`.
+/// Close a run `cancelled`, whoever holds it: a person's Stop.
 pub async fn cancel_run(db: &DatabaseConnection, run_id: Uuid) -> Result<bool, DbErr> {
-    close_bare(db, run_id, "cancelled", None).await
+    close_bare(db, any_claim(run_id), "cancelled", None).await
+}
+
+/// Close `who`'s run `failed`, only while `who` holds it.
+pub async fn fail_held(
+    db: &DatabaseConnection,
+    who: Claimant,
+    error: String,
+) -> Result<bool, DbErr> {
+    close_bare(db, held(who), "failed", Some(error)).await
+}
+
+/// Close `who`'s run `cancelled`, only while `who` holds it.
+pub async fn cancel_held(db: &DatabaseConnection, who: Claimant) -> Result<bool, DbErr> {
+    close_bare(db, held(who), "cancelled", None).await
 }
 
 pub async fn get_run(

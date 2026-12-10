@@ -29,6 +29,11 @@ pub struct Script {
     pub throw_at: Option<(usize, usize)>,
     /// On this batched call (1-based): tell the test, then wait for it to say go.
     pub pause_on: Option<(usize, Mutex<Sender<()>>, Mutex<Receiver<()>>)>,
+    /// On the first `initialState` call, after reading the stock: tell the test, then wait
+    /// for it to say go. Later calls do not pause.
+    pub initial_pause: Option<(Mutex<Sender<()>>, Mutex<Receiver<()>>)>,
+    /// `initialState` calls answered so far.
+    pub initial_calls: AtomicUsize,
     /// On this batched call (1-based): sleep this long.
     pub sleep_on: Option<(usize, Duration)>,
     /// `currentParameters` takes this long, as a loader reading a store does; stopped
@@ -166,6 +171,13 @@ impl DecisionModuleSession for FakeSession {
                 // A backtest adds its `{ asOf }` (recorded above).
                 assert_eq!(args[0], json!(["A", "B"]));
                 let s = *self.script.initial_stock.lock().unwrap();
+                let first = self.script.initial_calls.fetch_add(1, Ordering::SeqCst) == 0;
+                if let Some((reached, go)) = &self.script.initial_pause
+                    && first
+                {
+                    reached.lock().unwrap().send(()).unwrap();
+                    go.lock().unwrap().recv().unwrap();
+                }
                 json!({ "state": { "stock": [s, s] } })
             }
             "sampler" => {

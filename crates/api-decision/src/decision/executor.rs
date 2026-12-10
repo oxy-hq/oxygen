@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use agentic_core::airconductor::ExecutingTask;
-use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::delegation::{ClaimEpoch, TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use oxy_surface_core::decision_seam::DecisionModuleHost;
@@ -74,9 +74,10 @@ impl DecisionRunExecutor {
         self
     }
 
-    /// What one run's task holds of the executor.
-    pub(super) fn deps(&self) -> Deps {
+    /// What one run's task holds of the executor, for the attempt holding `claim`.
+    pub(super) fn deps(&self, claim: ClaimEpoch) -> Deps {
         Deps {
+            claim,
             db: self.db.clone(),
             host: self.host.clone(),
             sink: self.airhouse.clone(),
@@ -112,6 +113,9 @@ impl DecisionRunExecutor {
 /// What one run's task holds of the executor.
 #[derive(Clone)]
 pub(super) struct Deps {
+    /// This attempt's queue claim on its run (`TaskAssignment::claim_epoch`): every write it
+    /// makes is fenced on it (DE-07).
+    pub claim: ClaimEpoch,
     pub db: DatabaseConnection,
     pub host: Arc<dyn DecisionModuleHost>,
     pub sink: Arc<dyn DetailSink>,
@@ -122,6 +126,16 @@ pub(super) struct Deps {
     /// The bytes this run may size its batches and DuckDB to: set in a run's own process
     /// (`isolation`), `None` in the worker's.
     pub memory_budget: Option<u64>,
+}
+
+impl Deps {
+    /// This attempt at `run_id`, as the store fences its writes.
+    pub fn claimant(&self, run_id: uuid::Uuid) -> store::Claimant {
+        store::Claimant {
+            run_id,
+            claim: self.claim,
+        }
+    }
 }
 
 #[async_trait]
@@ -141,7 +155,7 @@ impl TaskExecutor for DecisionRunExecutor {
         let (_event_tx, event_rx) = mpsc::channel(1);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
-        let deps = self.deps();
+        let deps = self.deps(assignment.claim_epoch);
         let run_cancel = cancel.clone();
         match self.isolation.clone() {
             None => {
@@ -152,7 +166,7 @@ impl TaskExecutor for DecisionRunExecutor {
             }
             Some(isolation) => {
                 tokio::spawn(async move {
-                    let outcome = execute_in_child(&deps.db, &isolation, payload, run_cancel).await;
+                    let outcome = execute_in_child(&deps, &isolation, payload, run_cancel).await;
                     let _ = outcome_tx.send(outcome).await;
                 });
             }
@@ -170,20 +184,21 @@ impl TaskExecutor for DecisionRunExecutor {
 /// closes the run, saying why the child ended. The child's claim and checkpoints are its
 /// own writes, so a run killed mid-way keeps its saved batches.
 async fn execute_in_child(
-    db: &DatabaseConnection,
+    deps: &Deps,
     isolation: &Isolation,
     payload: DecisionRunPayload,
     cancel: CancellationToken,
 ) -> TaskOutcome {
-    let run_id = payload.run_id;
+    let (db, run_id) = (&deps.db, payload.run_id);
+    let who = deps.claimant(run_id);
     let input = match serde_json::to_value(&payload) {
         Ok(input) => input,
         Err(e) => {
-            return close(db, run_id, internal(run_id, "encoding the run", e)).await;
+            return close(db, who, internal(run_id, "encoding the run", e)).await;
         }
     };
     let stop_asked = cancel.clone();
-    let end = isolation.supervise(input, cancel).await;
+    let end = isolation.supervise((input, deps.claim), cancel).await;
     let closing = match end {
         Ok(ChildEnd::Outcome(outcome)) => return outcome,
         Ok(ChildEnd::OverMemory { limit, peak }) => {
@@ -216,7 +231,7 @@ async fn execute_in_child(
         )),
         Err(e) => internal(run_id, "starting the run's process", e),
     };
-    close(db, run_id, closing).await
+    close(db, who, closing).await
 }
 
 const MB: u64 = 1024 * 1024;
@@ -227,7 +242,8 @@ pub(super) async fn execute_run(
     cancel: CancellationToken,
 ) -> TaskOutcome {
     let run_id = payload.run_id;
-    match store::mark_running(&deps.db, run_id).await {
+    let who = deps.claimant(run_id);
+    match store::mark_running(&deps.db, who).await {
         Ok(store::Claim::Claimed) => {}
         Ok(store::Claim::AlreadyClosed) => {
             tracing::info!(%run_id, "decision run is already closed; not re-running it");
@@ -236,8 +252,9 @@ pub(super) async fn execute_run(
                 metadata: None,
             };
         }
+        Ok(store::Claim::Superseded) => return close(&deps.db, who, Closing::Superseded).await,
         Err(e) => {
-            return close(&deps.db, run_id, internal(run_id, "claiming the run", e)).await;
+            return close(&deps.db, who, internal(run_id, "claiming the run", e)).await;
         }
     }
     let span = tracing::info_span!(
@@ -248,13 +265,15 @@ pub(super) async fn execute_run(
         mode = payload.mode.as_str(),
     );
     let closing = run(&deps, &payload, &cancel).instrument(span).await;
-    close(&deps.db, run_id, closing).await
+    close(&deps.db, who, closing).await
 }
 
-/// The terminal write, best-effort like simulation's. If it fails, the task ends `failed`
-/// (not retried) and the row stays `running` until a read or the in-flight count finds its
-/// task ended and closes it `failed` (`reconcile`); nothing re-claims it.
-async fn close(db: &DatabaseConnection, run_id: uuid::Uuid, closing: Closing) -> TaskOutcome {
+/// The terminal write, best-effort like simulation's, fenced on `who`'s claim (DE-07). If it
+/// fails, the task ends `failed` (not retried) and the row stays `running` until a read or
+/// the in-flight count finds its task ended and closes it `failed` (`reconcile`); nothing
+/// re-claims it.
+async fn close(db: &DatabaseConnection, who: store::Claimant, closing: Closing) -> TaskOutcome {
+    let run_id = who.run_id;
     if matches!(closing, Closing::Cancelled) && !stop_was_asked(db, run_id).await {
         tracing::warn!(
             %run_id,
@@ -266,7 +285,7 @@ async fn close(db: &DatabaseConnection, run_id: uuid::Uuid, closing: Closing) ->
     let written = match closing {
         Closing::Done(outcome) => {
             let n = outcome.candidates.len();
-            store::finish_run(db, run_id, outcome)
+            store::finish_run(db, who, outcome)
                 .await
                 .map(|_| TaskOutcome::Done {
                     answer: format!("decision run finished with {n} candidates"),
@@ -275,23 +294,32 @@ async fn close(db: &DatabaseConnection, run_id: uuid::Uuid, closing: Closing) ->
         }
         Closing::Partial(reason, outcome) => {
             let answer = format!("decision run ended partial: {reason}");
-            store::finish_partial(db, run_id, reason, outcome)
+            store::finish_partial(db, who, reason, outcome)
                 .await
                 .map(|_| TaskOutcome::Done {
                     answer,
                     metadata: None,
                 })
         }
-        Closing::Cancelled => store::cancel_run(db, run_id)
+        Closing::Cancelled => store::cancel_held(db, who)
             .await
             .map(|_| TaskOutcome::Cancelled),
-        Closing::Failed(e) => store::fail_run(db, run_id, e.clone())
+        Closing::Failed(e) => store::fail_held(db, who, e.clone())
             .await
             .map(|_| TaskOutcome::Failed(e)),
         Closing::Crashed => {
             return TaskOutcome::Failed(
                 "simulated crash: the run stopped with no terminal write".into(),
             );
+        }
+        Closing::Superseded => {
+            tracing::warn!(
+                %run_id,
+                claim = who.claim,
+                "decision run: a later claim holds the run; this attempt writes nothing more \
+                 and the holder runs on"
+            );
+            return TaskOutcome::Cancelled;
         }
     };
     written.unwrap_or_else(|e| TaskOutcome::Failed(format!("closing decision run: {e}")))

@@ -60,8 +60,14 @@ async fn finish_optimize(db: &DatabaseConnection, run_id: Uuid) {
         batches_done: 3,
         ..Default::default()
     };
-    store::mark_running(db, run_id).await.unwrap();
-    assert!(store::finish_run(db, run_id, outcome).await.unwrap());
+    store::mark_running(db, store::Claimant::no_claim(run_id))
+        .await
+        .unwrap();
+    assert!(
+        store::finish_run(db, store::Claimant::no_claim(run_id), outcome)
+            .await
+            .unwrap()
+    );
 }
 
 fn ids(json: &Value) -> Vec<String> {

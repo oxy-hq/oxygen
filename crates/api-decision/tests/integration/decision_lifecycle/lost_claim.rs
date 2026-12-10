@@ -43,7 +43,9 @@ async fn decision_lifecycle_a_lost_claim_leaves_the_run_to_its_re_claim() {
         "its finished batches stand for the re-claim"
     );
     assert_eq!(
-        store::mark_running(&db, run_id).await.unwrap(),
+        store::mark_running(&db, store::Claimant::no_claim(run_id))
+            .await
+            .unwrap(),
         store::Claim::Claimed,
         "the re-claim takes it"
     );
@@ -66,7 +68,9 @@ async fn decision_lifecycle_an_isolated_run_whose_claim_is_lost_stays_claimable(
     let r = row(&db, run_id).await;
     assert_eq!(r.status, "running", "no one asked it to stop");
     assert_eq!(
-        store::mark_running(&db, run_id).await.unwrap(),
+        store::mark_running(&db, store::Claimant::no_claim(run_id))
+            .await
+            .unwrap(),
         store::Claim::Claimed
     );
 }

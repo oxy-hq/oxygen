@@ -25,6 +25,9 @@ pub(super) async fn finish(
     (result, batches_done, loaded): (Result<EngineEnd, EngineError>, i32, usize),
     (notes, backtest): (InputNotes, Option<Plan>),
 ) -> Result<Closing, Closing> {
+    if a.superseded.load(std::sync::atomic::Ordering::SeqCst) {
+        return Ok(Closing::Superseded);
+    }
     let now = Circumstances {
         cancelled: a.cancel.is_cancelled(),
         past_deadline: Instant::now() >= a.deadline,
