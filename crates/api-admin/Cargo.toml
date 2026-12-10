@@ -17,7 +17,6 @@ edition.workspace = true
 # (`assume::may_act_as`) are oxy-surface-core's; the capability it names (`Action`)
 # is oxy-access's.
 oxy-surface-core = { workspace = true }     # AppState, admin_db (connect, db_err, error_body), audit, pagination, seams, pods::role_manifest, assume
-oxy-custom-apps = { workspace = true }  # storage::s3, the client the audit anchor is read with
 entity = { workspace = true }           # the audit_events row, the app_admins and app_admin_scope_orgs rows
 tracing = { workspace = true }
 oxy-authn = { workspace = true }         # the authenticated-user extractor
@@ -33,7 +32,7 @@ sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
-oxy-platform = { workspace = true } # establish_connection (the audit log's and the grant table's connect)
+oxy-platform = { workspace = true } # establish_connection (the audit log's and the grant table's connect); s3::client, the audit anchor's reader
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

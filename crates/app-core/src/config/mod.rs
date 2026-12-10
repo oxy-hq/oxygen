@@ -98,6 +98,12 @@ pub struct BootConfig {
     /// `OXY_PREAGG_LEFTOVER_SWEEP`: whether the pre-aggregation cycle sweeps
     /// leftover rollup tables (`preagg`). Off unless set to `1`/`true`.
     pub preagg_leftover_sweep: bool,
+    /// `OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET`, as the document library reads it:
+    /// the custom-app asset bucket, which documents sign into under their own
+    /// `org-documents/` prefix (`oxy_api_documents::storage`). `None` when
+    /// unset or blank. The custom-apps core reads the same variable for
+    /// `ctx.storage` itself (`planes/storage`).
+    pub documents_bucket: Option<String>,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -121,6 +127,8 @@ impl BootConfig {
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),
             preagg_leftover_sweep: preagg::parse_leftover_sweep(var),
+            documents_bucket: var("OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET")
+                .filter(|b| !b.trim().is_empty()),
         }
     }
 
@@ -190,7 +198,20 @@ mod tests {
         assert_eq!(cfg.service_tokens, None);
         assert_eq!(cfg.run_retention.days(), Some(90));
         assert!(!cfg.preagg_leftover_sweep);
+        assert_eq!(cfg.documents_bucket, None);
         assert_eq!(cfg.validate(), Ok(()));
+    }
+
+    /// The document library's bucket is the custom-app asset bucket, by the
+    /// kernel's name for it; a blank value is unset, as the core reads it.
+    #[test]
+    fn the_documents_bucket_is_the_asset_bucket_and_blank_is_unset() {
+        let var = oxy_shared::custom_apps_planes::storage::BUCKET_VAR;
+        assert_eq!(
+            parse(&[(var, "oxy-assets")]).documents_bucket.as_deref(),
+            Some("oxy-assets")
+        );
+        assert_eq!(parse(&[(var, "  ")]).documents_bucket, None);
     }
 
     #[test]

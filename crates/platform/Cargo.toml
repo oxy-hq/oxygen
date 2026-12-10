@@ -43,6 +43,9 @@ url = { workspace = true }
 # The master key, sealed by KMS and stored in `server_keys`
 # (`secrets::master_key`).
 aws-sdk-kms = { workspace = true }
+# The object-store client, presigner and HeadObject (`s3`) that the document
+# library and the audit anchor share.
+aws-sdk-s3 = { workspace = true }
 
 # Async + utilities
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }

@@ -17,8 +17,7 @@ edition.workspace = true
 # implements over the workspace runtime (domain S3-3), so this crate does not
 # name oxy-workspace-runtime. Its route-role test moved up to oxy-server
 # (decompose TR), so not even a dev-dependency remains.
-oxy-surface-core = { workspace = true }       # pagination
-oxy-custom-apps = { workspace = true }    # the custom-app S3 silo (bucket, presigner)
+oxy-surface-core = { workspace = true }       # pagination; BootConfig::documents_bucket
 oxy-authn = { workspace = true }           # AuthenticatedUserExtractor
 oxy-access = { workspace = true }   # Caller + the OrgAdmin guard
 oxy-config = { workspace = true }         # WorkingCopySource, the ask agent's config face (`ports`)
@@ -36,7 +35,7 @@ serde_with = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 oxy-authz = { workspace = true } # RoleCeiling
-oxy-platform = { workspace = true } # establish_connection
+oxy-platform = { workspace = true } # establish_connection; s3 (the presigner, HeadObject)
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
@@ -48,7 +47,9 @@ oxy-platform = { workspace = true }
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 agentic-pipeline = { workspace = true }      # the harness runs the domains' migrators
 migration = { workspace = true }
-airhouse = { workspace = true }
+# `credentials` for the harness's `airhouse::migration::up`; oxy-custom-apps
+# switched it on until this crate stopped depending on it.
+airhouse = { workspace = true, features = ["credentials"] }
 oxy-cameras = { workspace = true }
 oxy-oltp = { workspace = true }
 reqwest = { workspace = true }             # document_storage: PUT/GET the presigned URLs

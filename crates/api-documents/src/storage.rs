@@ -1,9 +1,9 @@
 //! Where a document's bytes live.
 //!
-//! The same object store and the same signing code the custom-app asset store
-//! uses, under a different prefix: `org-documents/{org_id}/{document_id}/{n}`.
-//! Reused rather than copied — two presigners drift, and the one that drifts is
-//! always the one without the tests.
+//! The same object store the custom-app asset store uses, under a different
+//! prefix: `org-documents/{org_id}/{document_id}/{n}`. The presigner and
+//! `HeadObject` are `oxy_platform::s3`'s, the shared client for callers outside
+//! the custom-app domain; the bucket's name is `BootConfig::documents_bucket`.
 //!
 //! # Why not a per-app silo
 //!
@@ -25,7 +25,7 @@ use std::time::Duration;
 
 use uuid::Uuid;
 
-use oxy_custom_apps::storage::{bucket, s3};
+use oxy_platform::s3;
 use oxy_shared::custom_apps_planes::storage::StorageError;
 
 /// Long enough for a browser to finish an upload it has already started, short
@@ -48,12 +48,15 @@ pub fn object_key(org_id: Uuid, document_id: Uuid, version_no: i32) -> String {
 }
 
 fn require_bucket() -> Result<String, StorageError> {
-    bucket().ok_or_else(|| {
-        StorageError::NotConfigured(
+    oxy_surface_core::config::BootConfig::current()
+        .documents_bucket
+        .clone()
+        .ok_or_else(|| {
+            StorageError::NotConfigured(
             "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET is unset, so document uploads cannot be signed"
                 .to_string(),
         )
-    })
+        })
 }
 
 /// Mint the PUT the browser uploads to.
@@ -83,15 +86,7 @@ pub async fn upload_url(
     // No retention tag, unlike an app asset. A document is kept until somebody
     // deletes it; a sweeper that expired SOPs on a TTL would be a data-loss bug
     // wearing a lifecycle rule's clothes.
-    let url = s3::presign_put(
-        &bucket,
-        &key,
-        content_type,
-        content_length,
-        UPLOAD_TTL,
-        None,
-    )
-    .await?;
+    let url = s3::presign_put(&bucket, &key, content_type, content_length, UPLOAD_TTL).await?;
     Ok((url, key))
 }
 

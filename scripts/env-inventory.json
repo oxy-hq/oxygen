@@ -72,7 +72,7 @@
   "OXY_CUSTOMER_APPS_STORAGE_ENVIRONMENT_MAX_BYTES": {"kind": "deployment", "default": "1073741824 (1 GiB)", "gates": "Soft cap on one app's non-production storage silo (staging, a dev slot)."},
   "OXY_CUSTOMER_APPS_STORAGE_HARD_LIMIT_BYTES": {"kind": "deployment", "default": "unset (no hard limit)", "gates": "Bytes past which an org's `ctx.storage` writes are refused."},
   "OXY_CUSTOMER_APPS_STORAGE_MAX_UPLOAD_BYTES": {"kind": "deployment", "default": "104857600 (100 MiB)", "gates": "Ceiling on one presigned `ctx.storage` upload."},
-  "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET": {"kind": "deployment", "default": "unset → local filesystem under `OXY_STATE_DIR`", "gates": "The `ctx.storage` object store; the local fallback cannot mint presigned URLs."},
+  "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET": {"kind": "deployment", "default": "unset → local filesystem under `OXY_STATE_DIR`", "gates": "The `ctx.storage` object store; the local fallback cannot mint presigned URLs. The document library signs into the same bucket (`BootConfig::documents_bucket`)."},
   "OXY_CUSTOMER_APPS_STORAGE_SOFT_LIMIT_BYTES": {"kind": "deployment", "default": "53687091200 (50 GiB)", "gates": "Bytes past which an org's storage is reported over quota (writes continue)."},
   "OXY_CUSTOMER_APPS_STORAGE_SWEEP_BATCH": {"kind": "deployment", "default": "24", "gates": "Orgs measured per storage-quota sweep."},
   "OXY_CUSTOMER_APPS_STORAGE_SWEEP_INTERVAL_SECS": {"kind": "deployment", "default": "900", "gates": "How often the storage-quota sweep runs."},

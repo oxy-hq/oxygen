@@ -48,8 +48,9 @@
 //! helpers it shares come from the crates below `oxy-app`: the org middlewares
 //! and the assume-role check from `oxy-surface-core`, `OrgAdmin` from
 //! `oxy-access`, the project-context builder from
-//! `oxy-workspace-runtime`, the custom-app storage bucket and presigner from
-//! `oxy-custom-apps`. `oxy-app` never depends back on it.
+//! `oxy-workspace-runtime`, the presigner from `oxy-platform`
+//! (`oxy_platform::s3`) and the custom-app storage bucket's name from
+//! `oxy-surface-core`'s boot config. `oxy-app` never depends back on it.
 
 // Laying out `ask`'s future takes 110 of rustc's default query depth of 128 at
 // opt-level 3 (measured in #3476), and the `--release` build that produces the

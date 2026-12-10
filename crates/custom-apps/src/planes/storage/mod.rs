@@ -101,14 +101,29 @@ use oxy_shared::custom_apps_planes::storage::{Silo, StorageError, normalize_in, 
 
 // ── Config ──────────────────────────────────────────────────────────────────
 
-/// The env var naming the asset bucket.
-pub const BUCKET_VAR: &str = "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET";
+/// The env var naming the asset bucket. Spelled here, in the file that reads
+/// it, so the env-read guard sees the read; the kernel's
+/// `oxy_shared::custom_apps_planes::storage::BUCKET_VAR` is the public name
+/// (pinned equal in `tests`).
+const BUCKET_VAR: &str = "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET";
+
+/// The bucket variable this file reads is the one the kernel names (and
+/// `oxy-server`'s boot check and the document library's boot config read).
+#[cfg(test)]
+#[test]
+fn the_bucket_variable_is_the_kernels() {
+    assert_eq!(
+        BUCKET_VAR,
+        oxy_shared::custom_apps_planes::storage::BUCKET_VAR
+    );
+}
 
 /// Dedicated asset bucket, separate from the build-store and compile-blob buckets
 /// so asset retention/lifecycle is governed independently.
 ///
-/// `pub` because the document model signs into the SAME bucket under its
-/// own `org-documents/` prefix — from the `oxy-api-documents` sibling crate. That is deliberate reuse: a second bucket would
+/// The document library signs into the SAME bucket under its own
+/// `org-documents/` prefix, reading the same variable through
+/// `oxy_surface_core::config::BootConfig::documents_bucket`. That is deliberate reuse: a second bucket would
 /// mean a second ops task before documents worked in any environment, and the
 /// prefix already separates the two owners — everything under
 /// `customer-app-storage/{app_id}/` is one app's silo, everything under

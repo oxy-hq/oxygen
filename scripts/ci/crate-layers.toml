@@ -356,7 +356,6 @@ crates = [
 # fix beside it. Only ever shrinks: an unlisted one fails, and a listed one that
 # is gone fails until its line is deleted. Never add one to turn a build green.
 allowed = [
-  "oxy-api-admin -> oxy-custom-apps",  # fix: cluster B: planes/storage leaves the custom-apps core
   "oxy-api-billing -> oxy-custom-apps",  # fix: usage_reads and UsageSink move into oxy-usage-report
   "oxy-api-custom-apps -> agentic-airway",  # fix: airway spec types are vocabulary: move to the kernel (oxy-config)
   "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
@@ -364,7 +363,6 @@ allowed = [
   "oxy-api-custom-apps-agent -> agentic-automation",  # fix: AutomationConfig from oxy-config; canonical_hash to the kernel
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move
-  "oxy-api-documents -> oxy-custom-apps",  # fix: cluster B: planes/storage leaves the custom-apps core
   "oxy-api-experiment -> oxy-metric-monitoring",  # fix: as the metric tree above; scan_one needs a port
   "oxy-api-frontline -> oxy-custom-apps",  # fix: cluster A: invalidation port in the kernel
   "oxy-api-identity -> oxy-custom-apps",  # fix: cluster A (invalidation port), then platform_access and the legacy-admins warning to oxy-access

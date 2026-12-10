@@ -53,7 +53,7 @@ fn requirements() -> [Requirement; 3] {
             why: "S3 bucket for custom-app bundles and function artifacts",
         },
         Requirement {
-            var: oxy_custom_apps::storage::BUCKET_VAR,
+            var: oxy_shared::custom_apps_planes::storage::BUCKET_VAR,
             why: "S3 bucket for custom-app `ctx.storage` files and org documents",
         },
     ]

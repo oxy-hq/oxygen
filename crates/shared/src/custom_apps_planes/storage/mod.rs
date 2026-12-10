@@ -10,6 +10,11 @@ use uuid::Uuid;
 
 pub use silo::Silo;
 
+/// The env var naming the custom-app asset bucket. A name, not a read: the
+/// custom-apps core (`planes/storage`) and `oxy_surface_core::config::BootConfig`
+/// (`documents_bucket`) each read it, and `oxy-server`'s boot check names it.
+pub const BUCKET_VAR: &str = "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET";
+
 #[derive(Debug, thiserror::Error)]
 pub enum StorageError {
     #[error("s3 error: {0}")]

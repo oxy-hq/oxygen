@@ -1,10 +1,10 @@
 //! The hourly audit chain anchor loop: once per interval across the fleet.
 //!
 //! Everything it runs (the configuration, the anchor write, the verifier) is
-//! `oxy_surface_core::audit::anchor` since the admin split's PR 3. The loop stays
-//! here because it builds the custom-app store's S3 client
-//! (`custom_apps_storage::s3::client`, one builder for the MinIO path-style
-//! flag), which `oxy-surface-core` sits below.
+//! `oxy_surface_core::audit::anchor` since the admin split's PR 3. The loop is
+//! a background driver, so it stays with the others in the composition root.
+//! Its S3 client is `oxy_platform::s3::client`, the one builder (with the MinIO
+//! path-style flag) that callers outside the custom-app domain share.
 
 use aws_sdk_s3::Client as S3Client;
 use sea_orm::DatabaseConnection;
@@ -30,7 +30,7 @@ pub fn spawn_audit_anchor_loop(
         return;
     };
     tokio::spawn(async move {
-        let s3 = oxy_custom_apps::storage::s3::client().await;
+        let s3 = oxy_platform::s3::client().await;
         let interval = cfg.interval;
         let (pass_db, cfg, s3) = (
             db.clone(),

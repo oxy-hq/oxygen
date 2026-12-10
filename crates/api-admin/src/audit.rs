@@ -70,7 +70,7 @@ pub async fn verify_audit_anchor(
     // read of that tenant's audit trail.
     scope.require(org_id)?;
     let cfg = oxy_surface_core::audit::anchor::AnchorConfig::from_env();
-    let s3 = oxy_custom_apps::storage::s3::client().await;
+    let s3 = oxy_platform::s3::client().await;
     // A verification that cannot complete — an unlocked or lapsed object, a
     // rewritten pointer, S3 unreachable — is itself what the operator came to
     // learn, so it is a 200 with `present`/`matches` false and the reason in

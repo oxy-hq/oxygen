@@ -17,10 +17,10 @@ use super::{ListPage, PutOptions, StorageError, StoredObject};
 /// Build an S3 client, honoring `AWS_ENDPOINT_URL` (LocalStack/MinIO) with
 /// path-style addressing — identical to the build store's client.
 ///
-/// `pub(crate)` so `retention` (bucket-lifecycle calls) and
-/// `drivers::audit_anchor` (the Object Lock anchors) share the same endpoint
-/// configuration; a second client builder would be one more place for the
-/// MinIO path-style flag to be forgotten.
+/// `retention` (bucket-lifecycle calls) shares it, so the store and its
+/// lifecycle rules use the same endpoint configuration. Callers outside this
+/// domain (the document library, the audit anchor) build theirs with
+/// `oxy_platform::s3::client`, the same builder, which this crate cannot name.
 pub async fn client() -> S3Client {
     let shared = aws_config::load_defaults(BehaviorVersion::latest()).await;
     let mut builder = aws_sdk_s3::config::Builder::from(&shared);
