@@ -12,7 +12,8 @@ edition.workspace = true
 # The domain core, `oxy-custom-apps`, implements the ports and re-exports the
 # vocabulary at its old paths.
 [dependencies]
-# `usage_report`: the `AppUsageReports` port, and its error.
+# `project_secrets` and `usage_report`: the `ProjectSecretHooks` and
+# `AppUsageReports` ports, and their errors.
 async-trait = { workspace = true }
 # `storage_metering`: the sample series' instants; `usage_report`: the weeks.
 chrono = { workspace = true }

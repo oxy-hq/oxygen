@@ -8906,6 +8906,7 @@ dependencies = [
  "oxy-config",
  "oxy-config-loader",
  "oxy-custom-apps",
+ "oxy-custom-apps-contracts",
  "oxy-feature-flags",
  "oxy-http",
  "oxy-looker",

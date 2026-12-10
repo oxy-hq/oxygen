@@ -2,6 +2,9 @@
 //! when they talk to custom apps, with no database, no I/O and no internal
 //! crate under it.
 //!
+//! - [`project_secrets`]: what a workspace's project-secrets routes owe custom
+//!   apps when they write a secret (`ProjectSecretHooks`): the audit of a
+//!   production app secret, and its grants revoked on delete.
 //! - [`storage_metering`]: what a GB-month of `ctx.storage` is: the
 //!   time-weighted average over a sample series, and how far back the opening
 //!   reading is looked for.
@@ -16,5 +19,6 @@
 //! ("Crate tiers and depth", the ports table) and `internal-docs/crate-tiers.md`
 //! ("Kernel purity").
 
+pub mod project_secrets;
 pub mod storage_metering;
 pub mod usage_report;

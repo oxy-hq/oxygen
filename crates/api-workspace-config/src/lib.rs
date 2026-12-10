@@ -11,7 +11,7 @@
 //! - [`secrets`]: the workspace's project secrets (`secrets`, a child of the
 //!   Workspace aggregate), CRUD, bulk create and reveal. A custom app's
 //!   non-production secret is staff's and never listed or reached here; a
-//!   production app secret's write is audited (`oxy_custom_apps::secret_audit`).
+//!   production app secret's write is audited (custom apps' `ProjectSecretHooks`).
 //! - [`integration`] (2026-11-16): the Looker integrations `config.yml`
 //!   declares, with the explores each names, read from the served revision's
 //!   compiled config (`/integrations/looker`), and (2026-11-21) the credentials
@@ -84,12 +84,31 @@ pub fn workspace_routes(state: WorkspaceConfigState) -> Router {
 }
 
 /// The router state of [`workspace_routes`]: the platform database the
-/// `WorkspaceAdmin` guards read their facts through, and the workspace SQL
-/// port the database schema route connects through (domain S3-1).
+/// `WorkspaceAdmin` guards read their facts through, the workspace SQL
+/// port the database schema route connects through (domain S3-1), and what
+/// the secrets routes owe custom apps on a write ([`SecretHooks`]).
 #[derive(Clone)]
 pub struct WorkspaceConfigState {
     pub platform: oxy_access::PlatformDatabase,
     pub sql: Arc<dyn WorkspaceSql>,
+    pub secret_hooks: SecretHooks,
+}
+
+/// Custom apps' reactions to a project-secret write: a production app
+/// secret's audit and, on delete, its grants (custom-apps contracts PR 5).
+/// The audit row is written through the request's own sink, which borrows
+/// the request, hence the sink's lifetime is any (`for<'s>`).
+pub type SecretHooks = Arc<
+    dyn for<'s> oxy_custom_apps_contracts::project_secrets::ProjectSecretHooks<
+            sea_orm::DatabaseConnection,
+            dyn entity::audit_sink::AuditSink + 's,
+        >,
+>;
+
+impl FromRef<WorkspaceConfigState> for SecretHooks {
+    fn from_ref(state: &WorkspaceConfigState) -> Self {
+        state.secret_hooks.clone()
+    }
 }
 
 impl FromRef<WorkspaceConfigState> for oxy_access::PlatformDatabase {
@@ -372,13 +391,15 @@ mod tests {
     }
 
     /// The workspace routes' state, as `oxy-server` builds it: the platform
-    /// database port and the workspace SQL port over the local DuckDB pool.
+    /// database port, the workspace SQL port over the local DuckDB pool, and
+    /// the custom-app secret hooks.
     fn test_state() -> WorkspaceConfigState {
         WorkspaceConfigState {
             platform: crate::workspace_ports::platform_db(),
             sql: crate::workspace_sql::WorkspaceSqlAdapter::port(
                 crate::workspace_ports::local_duckdb(),
             ),
+            secret_hooks: Arc::new(oxy_custom_apps::secret_audit::CustomAppProjectSecretHooks),
         }
     }
 

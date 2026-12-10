@@ -397,6 +397,7 @@ fn workspace_config_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_workspace_config::workspace_routes(oxy_api_workspace_config::WorkspaceConfigState {
         platform: PlatformDatabase::from_ref(state),
         sql: crate::workspace_sql::WorkspaceSqlAdapter::port(state.local_duckdb),
+        secret_hooks: crate::custom_apps_contract_ports::project_secret_hooks(),
     })
     .with_state(())
 }

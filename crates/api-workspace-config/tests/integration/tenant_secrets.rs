@@ -18,12 +18,12 @@
 //! seeded org. That the staff surface's routes reach that writer stays
 //! `oxy-api-custom-apps`' to prove.
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use entity::audit_events;
 use oxy_access::role_guards::WorkspaceAdmin;
-use oxy_api_workspace_config::secrets;
+use oxy_api_workspace_config::{SecretHooks, secrets};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::WorkspaceRole;
@@ -54,6 +54,14 @@ fn use_a_fixed_encryption_key() {
             "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         );
     }
+}
+
+/// The custom-app hooks the secrets routes call on a write, as `oxy-server`
+/// hands them in: the core's one implementation.
+fn hooks() -> State<SecretHooks> {
+    State(std::sync::Arc::new(
+        oxy_custom_apps::secret_audit::CustomAppProjectSecretHooks,
+    ))
 }
 
 /// The demo seed's rows (the Local org and the demo workspace), the guest
@@ -212,6 +220,26 @@ fn edit(body: serde_json::Value) -> axum::Json<secrets::UpdateSecretRequest> {
     axum::Json(serde_json::from_value(body).expect("request"))
 }
 
+/// What a rotate of the secret at `path`, then its delete, answer.
+async fn rotate_then_delete(path: Path<(Uuid, String)>) -> (StatusCode, StatusCode) {
+    let updated = secrets::update_secret(
+        admin(),
+        tenant(),
+        hooks(),
+        Path(path.0.clone()),
+        edit(json!({ "value": "rotated" })),
+    )
+    .await
+    .unwrap();
+    let deleted = secrets::delete_secret(admin(), tenant(), hooks(), path)
+        .await
+        .unwrap();
+    (
+        updated.into_response().status(),
+        deleted.into_response().status(),
+    )
+}
+
 /// The tenant project-secrets routes address rows by id: a workspace admin
 /// must neither list staging's row nor read, rotate or delete it by its id.
 #[tokio::test]
@@ -257,26 +285,10 @@ async fn tenant_project_secret_routes_never_reach_a_staging_row() {
         StatusCode::NOT_FOUND,
         "reveal"
     );
-    let updated = secrets::update_secret(
-        admin(),
-        tenant(),
-        by_id(),
-        edit(json!({ "value": "rotated" })),
-    )
-    .await
-    .unwrap();
     assert_eq!(
-        updated.into_response().status(),
-        StatusCode::NOT_FOUND,
-        "update"
-    );
-    let deleted = secrets::delete_secret(admin(), tenant(), by_id())
-        .await
-        .unwrap();
-    assert_eq!(
-        deleted.into_response().status(),
-        StatusCode::NOT_FOUND,
-        "delete"
+        rotate_then_delete(by_id()).await,
+        (StatusCode::NOT_FOUND, StatusCode::NOT_FOUND),
+        "update, delete"
     );
     assert_eq!(
         stored(format!("apps/{app}/staging/QB_TOKEN"))
@@ -330,13 +342,19 @@ async fn tenant_rotate_and_delete_by_id_are_audited() {
         (&production, json!({ "value": "rotated" })),
         (&plain, json!({ "value": "rotated" })),
     ] {
-        let answer = secrets::update_secret(admin(), tenant(), Path((ws, id.clone())), edit(body))
-            .await
-            .expect("update");
+        let answer = secrets::update_secret(
+            admin(),
+            tenant(),
+            hooks(),
+            Path((ws, id.clone())),
+            edit(body),
+        )
+        .await
+        .expect("update");
         assert_eq!(answer.into_response().status(), StatusCode::OK);
     }
     for id in [&production, &plain] {
-        let answer = secrets::delete_secret(admin(), tenant(), Path((ws, id.clone())))
+        let answer = secrets::delete_secret(admin(), tenant(), hooks(), Path((ws, id.clone())))
             .await
             .expect("delete");
         assert_eq!(answer.into_response().status(), StatusCode::NO_CONTENT);

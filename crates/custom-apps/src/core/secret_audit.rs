@@ -15,8 +15,10 @@
 
 use entity::apps;
 use entity::audit_sink::{AuditRow, AuditSink};
+use oxy_custom_apps_contracts::project_secrets::{ProjectSecretHooks, SecretHookError};
 use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
+use uuid::Uuid;
 
 use oxy_shared::custom_apps_planes::secret_scope as scope;
 
@@ -59,21 +61,45 @@ impl WriteAudit<'_> {
     }
 }
 
-/// What a tenant project-secrets route did to a row.
-#[derive(Clone, Copy, Debug)]
-pub enum ProjectSecretWrite {
-    /// `PUT` with a new value. A description-only edit changes no value a run
-    /// reads, and is not one.
-    Rotated,
-    Deleted,
+pub use oxy_custom_apps_contracts::project_secrets::ProjectSecretWrite;
+
+/// The audit action a project-secret write records.
+fn action(write: ProjectSecretWrite) -> &'static str {
+    match write {
+        ProjectSecretWrite::Rotated => "custom_app.secret.set",
+        ProjectSecretWrite::Deleted => "custom_app.secret.deleted",
+    }
 }
 
-impl ProjectSecretWrite {
-    fn action(self) -> &'static str {
-        match self {
-            Self::Rotated => "custom_app.secret.set",
-            Self::Deleted => "custom_app.secret.deleted",
-        }
+/// [`ProjectSecretHooks`]: the audit above and the grants' revoke
+/// ([`crate::secret_grants::revoke_all`]), behind the port
+/// `oxy-api-workspace-config`'s secrets routes call (custom-apps contracts
+/// PR 5). The one implementation; `oxy-server` builds it.
+pub struct CustomAppProjectSecretHooks;
+
+/// For a sink of any lifetime: a route's sink borrows its request.
+#[async_trait::async_trait]
+impl<'s> ProjectSecretHooks<DatabaseConnection, dyn AuditSink + 's>
+    for CustomAppProjectSecretHooks
+{
+    async fn written(
+        &self,
+        db: &DatabaseConnection,
+        name: &str,
+        write: ProjectSecretWrite,
+        sink: &(dyn AuditSink + 's),
+    ) {
+        audit_if_app_secret(db, name, write, sink).await;
+    }
+
+    async fn deleted(
+        &self,
+        db: &DatabaseConnection,
+        secret_id: Uuid,
+    ) -> Result<Vec<Uuid>, SecretHookError> {
+        crate::secret_grants::revoke_all(db, secret_id)
+            .await
+            .map_err(|e| SecretHookError(e.to_string()))
     }
 }
 
@@ -109,5 +135,5 @@ pub async fn audit_if_app_secret(
         key,
         sink,
     };
-    audit.record(write.action(), None).await;
+    audit.record(action(write), None).await;
 }

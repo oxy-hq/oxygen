@@ -17,3 +17,11 @@ pub fn app_usage_reports() -> std::sync::Arc<
         crate::custom_apps_seams::custom_apps_usage_sink(),
     ))
 }
+
+/// [`ProjectSecretHooks`](oxy_custom_apps_contracts::project_secrets::ProjectSecretHooks):
+/// what the workspace's project-secrets routes (`oxy-api-workspace-config`)
+/// owe custom apps on a write, an app secret's audit and its grants.
+/// Custom-apps contracts PR 5.
+pub fn project_secret_hooks() -> oxy_api_workspace_config::SecretHooks {
+    std::sync::Arc::new(oxy_custom_apps::secret_audit::CustomAppProjectSecretHooks)
+}

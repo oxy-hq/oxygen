@@ -27,7 +27,10 @@ oxy-config = { workspace = true }        # the config model, and the inspector's
 agentic-core = { workspace = true }
 oxy-platform = { workspace = true }      # SecretManagerService, the secret stores
 oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
-oxy-custom-apps = { workspace = true }   # an app secret's audit and its grants
+# `ProjectSecretHooks`, the port an app secret's audit and its grants are
+# behind (custom-apps contracts PR 5). oxy-server hands it in; the core
+# (`oxy-custom-apps`) is a dev-dependency, for the tests' hooks.
+oxy-custom-apps-contracts = { workspace = true }
 oxy-tenancy = { workspace = true }       # the created-by email lookup (`user_labels`)
 oxy-looker = { workspace = true }        # the Looker client the credentials check signs in with
 # The OAuth connects (`integrations`, out of oxy-app 2026-11-21): the state
@@ -58,6 +61,7 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+oxy-custom-apps = { workspace = true }  # the hooks `tenant_secrets` hands the secrets routes
 # Tests only: `#[path]`-included oxy-server `workspace_ports.rs` names oxy's opener.
 oxy-config-loader = { workspace = true }
 # The sync render test (`tests/integration/sync_render.rs`) renders BigQuery

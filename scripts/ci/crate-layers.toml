@@ -369,7 +369,6 @@ allowed = [
   "oxy-api-notifications -> oxy-slack",  # fix: treat Slack as a channel inside the notifications domain, or an ACL port
   "oxy-api-previews -> agentic-airway",  # fix: extend the AirwayRuns driver port with mirrored types (check_change, plan_sample, compare_sample, live_columns)
   "oxy-api-tenancy -> oxy-custom-apps",  # fix: access-cache and app-resolution invalidation port in the kernel (cluster A)
-  "oxy-api-workspace-config -> oxy-custom-apps",  # fix: secret grants/audit move to oxy-platform (org secret store) or oxy-access
   "oxy-api-workspaces -> oxy-custom-apps",  # fix: cluster A: invalidation port in the kernel
 ]
 

@@ -1,12 +1,12 @@
 use axum::{
-    extract::{self, Path},
+    extract::{self, Path, State},
     http::StatusCode,
     response::IntoResponse,
 };
 use garde::Validate;
 use oxy_access::role_guards::WorkspaceAdmin;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
-use oxy_custom_apps::secret_audit::{ProjectSecretWrite, audit_if_app_secret};
+use oxy_custom_apps_contracts::project_secrets::ProjectSecretWrite;
 use oxy_platform::db::establish_connection;
 use oxy_platform::secrets::secret_manager::{
     CreateSecretParams, SecretInfo, SecretManagerService, UpdateSecretParams,
@@ -16,6 +16,8 @@ use oxy_surface_core::audit::{PoolAuditSink, RequestActor};
 // shares it, and S3 keeps that surface out of this one.
 use oxy_shared::errors::OxyError;
 use oxy_tenancy::user_labels::resolve_user_emails;
+
+use crate::SecretHooks;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -339,6 +341,7 @@ pub async fn get_secret(
 pub async fn update_secret(
     _: WorkspaceAdmin,
     actor: RequestActor,
+    State(hooks): State<SecretHooks>,
     Path((workspace_id, id)): Path<(Uuid, String)>,
     extract::Json(request): extract::Json<UpdateSecretRequest>,
 ) -> Result<impl IntoResponse, StatusCode> {
@@ -407,13 +410,14 @@ pub async fn update_secret(
     {
         Ok(updated_secret) => {
             if rotated {
-                audit_if_app_secret(
-                    &db,
-                    &secret.name,
-                    ProjectSecretWrite::Rotated,
-                    &PoolAuditSink::request(&db, &actor),
-                )
-                .await;
+                hooks
+                    .written(
+                        &db,
+                        &secret.name,
+                        ProjectSecretWrite::Rotated,
+                        &PoolAuditSink::request(&db, &actor),
+                    )
+                    .await;
             }
             Ok((
                 StatusCode::OK,
@@ -457,6 +461,7 @@ fn is_auth_env_var(name: &str) -> bool {
 pub async fn delete_secret(
     _: WorkspaceAdmin,
     actor: RequestActor,
+    State(hooks): State<SecretHooks>,
     Path((workspace_id, id)): Path<(Uuid, String)>,
 ) -> Result<impl IntoResponse, StatusCode> {
     let secret_id = match Uuid::parse_str(&id) {
@@ -491,17 +496,18 @@ pub async fn delete_secret(
 
     match secret_manager.delete_secret(&db, &secret.name).await {
         Ok(()) => {
-            audit_if_app_secret(
-                &db,
-                &secret.name,
-                ProjectSecretWrite::Deleted,
-                &PoolAuditSink::request(&db, &actor),
-            )
-            .await;
+            hooks
+                .written(
+                    &db,
+                    &secret.name,
+                    ProjectSecretWrite::Deleted,
+                    &PoolAuditSink::request(&db, &actor),
+                )
+                .await;
             // A deleted secret is shared with nobody: its grants go with it, so
             // a secret recreated under the name later is not shared silently.
             // `ctx.env` already stops reading it (the row is inactive).
-            if let Err(e) = oxy_custom_apps::secret_grants::revoke_all(&db, secret.id).await {
+            if let Err(e) = hooks.deleted(&db, secret.id).await {
                 tracing::warn!(%secret_id, "revoking a deleted secret's grants failed: {e}");
             }
             Ok((StatusCode::NO_CONTENT, axum::Json(json!({}))).into_response())
