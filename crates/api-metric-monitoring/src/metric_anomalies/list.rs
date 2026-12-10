@@ -488,7 +488,7 @@ async fn rank_event_keys(
            MAX(detected_at) DESC, \
            event_key \
          LIMIT ${limit_param} OFFSET ${offset_param}",
-        rank = monitoring::detect::severity_rank_case_sql(),
+        rank = oxy_shared::anomaly_severity::severity_rank_case_sql(),
     );
     let rows = db
         .query_all_raw(Statement::from_sql_and_values(

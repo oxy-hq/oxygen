@@ -19,7 +19,6 @@ oxy-notifications = { workspace = true }  # the notifications domain this surfac
 oxy-custom-apps = { workspace = true }     # an app's environments and live build
 oxy-oltp = { workspace = true }            # the org's inbox store
 oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's adapter (domain S2)
-oxy-metric-monitoring = { workspace = true } # an anomaly notice's severity order
 oxy-slack-client = { workspace = true }
 oxy-slack = { workspace = true }         # installation, links, link-by-email
 oxy-platform = { workspace = true }          # database client

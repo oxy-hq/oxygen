@@ -273,7 +273,8 @@ impl oxy_airlayer_compat::anomaly_store::AnomalyStore for OxyAnomalyStore {
         // frontend, which picks its event peak by `Math.abs(z_score)`. There is
         // no LIMIT here, so per-row severity ordering is safe (contrast the
         // inbox, which ranks per event to keep an event's rows on one page).
-        let severity_rank = sea_orm::sea_query::Expr::cust(crate::detect::severity_rank_case_sql());
+        let severity_rank =
+            sea_orm::sea_query::Expr::cust(oxy_shared::anomaly_severity::severity_rank_case_sql());
         let mut q = AnomaliesEntity::find()
             .filter(metric_anomalies::Column::WorkspaceId.eq(workspace_id))
             .order_by(severity_rank, sea_orm::Order::Desc)

@@ -8511,7 +8511,6 @@ dependencies = [
  "oxy-custom-apps",
  "oxy-host-dispatch",
  "oxy-http",
- "oxy-metric-monitoring",
  "oxy-notifications",
  "oxy-oltp",
  "oxy-platform",

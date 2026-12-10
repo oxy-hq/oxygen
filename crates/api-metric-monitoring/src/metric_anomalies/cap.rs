@@ -30,7 +30,7 @@
 //! present are reserved before anything is ranked.
 
 use entity::metric_anomalies;
-use oxy_metric_monitoring::detect::severity_rank;
+use oxy_shared::anomaly_severity::severity_rank;
 use uuid::Uuid;
 
 use super::list::event_key_of;

@@ -365,7 +365,6 @@ allowed = [
   "oxy-api-identity -> oxy-custom-apps",  # fix: cluster A (invalidation port), then platform_access and the legacy-admins warning to oxy-access
   "oxy-api-metric-monitoring -> oxy-slack",  # fix: OrgSecretStore to a kernel secrets port; delivery goes through the notifications ACL port
   "oxy-api-notifications -> oxy-custom-apps",  # fix: env_resolve to oxy-host-dispatch; agent_built goes with the custom-apps split
-  "oxy-api-notifications -> oxy-metric-monitoring",  # fix: severity_rank is one pure function: move to the kernel or oxy-notifications
   "oxy-api-notifications -> oxy-slack",  # fix: treat Slack as a channel inside the notifications domain, or an ACL port
   "oxy-api-observability -> oxy-custom-apps",  # fix: cluster B: storage::metering leaves the custom-apps core
   "oxy-api-previews -> agentic-airway",  # fix: schema_compat and preview move to the kernel or oxy-previews, or an ACL port

@@ -32,8 +32,9 @@ use sea_orm::{ConnectionTrait, DbBackend, DbErr, FromQueryResult, Statement, Val
 use uuid::Uuid;
 
 use super::message::Bucket;
-use crate::detect::{Severity, severity_rank, severity_rank_case_sql};
+use crate::detect::Severity;
 use crate::persist::severity_to_str;
+use oxy_shared::anomaly_severity::{severity_rank, severity_rank_case_sql};
 
 /// A Slack channel (`notify.slack_channel`). The channel is in the key so
 /// that each one claims on its own: a refused Slack post leaves the inbox

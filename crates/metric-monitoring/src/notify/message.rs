@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use crate::detect::severity_rank;
+use oxy_shared::anomaly_severity::severity_rank;
 
 #[cfg(test)]
 mod tests;

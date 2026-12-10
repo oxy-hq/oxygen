@@ -118,7 +118,8 @@ pub struct DetectedAnomaly {
 }
 
 /// Ordered `Low < Medium < High`, matching the declaration order. The Insights
-/// Inbox ranks on severity via the SQL `CASE` in [`severity_rank_case_sql`]
+/// Inbox ranks on severity via the SQL `CASE` in
+/// [`oxy_shared::anomaly_severity::severity_rank_case_sql`]
 /// (not on this `Ord`, whose only consumer is a unit test) — the two must stay
 /// in sync, so keep the declaration order and the `CASE` mapping aligned.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -127,31 +128,6 @@ pub enum Severity {
     Low,
     Medium,
     High,
-}
-
-/// SQL `CASE` mapping the stringified `severity` column to an orderable rank
-/// (`high` > `medium` > `low`). Shared by every query that ranks anomalies, so
-/// the inbox and the agent tool can't drift; must stay in sync with
-/// [`Severity`]'s declaration order and with [`severity_rank`] beside it, which
-/// is the same mapping for code that ranks in Rust after the rows are back.
-///
-/// One copy still lives outside this crate — `SEVERITY_RANK` in the web app's
-/// `AnomaliesInbox/components/events.ts`, which ranks buckets inside an already
-/// served event. It cannot import this, so a change here is a change there.
-pub fn severity_rank_case_sql() -> &'static str {
-    "CASE severity WHEN 'high' THEN 2 WHEN 'medium' THEN 1 ELSE 0 END"
-}
-
-/// [`severity_rank_case_sql`]'s mapping, in Rust, for ranking rows the database
-/// has already returned. Kept adjacent so the two are read and changed
-/// together: if they drift, a page's ordering and the per-event trim inside it
-/// disagree about which bucket matters.
-pub fn severity_rank(severity: &str) -> u8 {
-    match severity {
-        "high" => 2,
-        "medium" => 1,
-        _ => 0,
-    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -454,7 +430,7 @@ mod tests {
     fn severity_rank_sql_agrees_with_the_enum_order() {
         // The SQL `CASE` and the enum's `Ord` are two encodings of one ranking;
         // if they drift, the inbox sorts differently from the type. Pin both.
-        let sql = severity_rank_case_sql();
+        let sql = oxy_shared::anomaly_severity::severity_rank_case_sql();
         assert!(
             sql.contains("'high' THEN 2"),
             "high must be the top rank: {sql}"

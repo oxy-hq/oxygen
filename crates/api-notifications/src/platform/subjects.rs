@@ -321,7 +321,7 @@ async fn anomalies_by_event(
 /// Most severe first, then the latest period.
 fn rank(a: &metric_anomalies::Model) -> (u8, DateTime<Utc>) {
     (
-        oxy_metric_monitoring::detect::severity_rank(&a.severity),
+        oxy_shared::anomaly_severity::severity_rank(&a.severity),
         a.period_start.with_timezone(&Utc),
     )
 }
