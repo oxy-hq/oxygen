@@ -103,6 +103,11 @@ t0 = [
   # the platform notice kinds, the home widgets), so another domain names it
   # without the notifications core. Base libraries only, no exceptions.
   "oxy-notifications-contracts",
+  # oxy-custom-apps-contracts (custom-apps contracts PR1): the custom-apps
+  # domain's vocabulary (the storage meter's arithmetic, the weekly usage
+  # report's rows; the driver ports in later PRs), so another domain names it
+  # without the custom-apps core. Base libraries only, no exceptions.
+  "oxy-custom-apps-contracts",
   # oxy-sql-rules came in with domain A1 (user decision 2026-12-02): the SQL
   # rules contract (`sql_parse`, `sql_rules`, `sql_retarget`, `preview_sql`
   # but its registry, and `app_schema`), down from `airhouse` and
@@ -355,7 +360,7 @@ allowed = [
   "oxy-api-billing -> oxy-custom-apps",  # fix: usage_reads and UsageSink move into oxy-usage-report
   "oxy-api-custom-apps -> agentic-airway",  # fix: airway spec types are vocabulary: move to the kernel (oxy-config)
   "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
-  "oxy-api-custom-apps-functions -> oxy-usage-report",  # fix: pure llm_usage (price, RUN_TOKENS) to the kernel; the rest are pure helpers
+  "oxy-api-custom-apps-functions -> oxy-usage-report",  # fix: only period::Period (the report's week) is left: move it to the kernel
   "oxy-api-custom-apps-agent -> agentic-automation",  # fix: AutomationConfig from oxy-config; canonical_hash to the kernel
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move
@@ -366,7 +371,6 @@ allowed = [
   "oxy-api-metric-monitoring -> oxy-slack",  # fix: OrgSecretStore to a kernel secrets port; delivery goes through the notifications ACL port
   "oxy-api-notifications -> oxy-custom-apps",  # fix: env_resolve to oxy-host-dispatch; agent_built goes with the custom-apps split
   "oxy-api-notifications -> oxy-slack",  # fix: treat Slack as a channel inside the notifications domain, or an ACL port
-  "oxy-api-observability -> oxy-custom-apps",  # fix: cluster B: storage::metering leaves the custom-apps core
   "oxy-api-previews -> agentic-airway",  # fix: schema_compat and preview move to the kernel or oxy-previews, or an ACL port
   "oxy-api-previews -> agentic-automation",  # fix: pure variables and preview_names to the kernel or oxy-previews
   "oxy-api-tenancy -> oxy-custom-apps",  # fix: access-cache and app-resolution invalidation port in the kernel (cluster A)

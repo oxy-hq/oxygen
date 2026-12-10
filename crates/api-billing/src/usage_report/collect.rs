@@ -157,7 +157,7 @@ pub async fn collect(
     let usage = usage_reads::report_usage(
         Reads { db, sink },
         &apps,
-        usage_reads::Window {
+        usage_reads::ReportWindow {
             previous_start: period.previous().start,
             start: period.start,
             end: period.end,

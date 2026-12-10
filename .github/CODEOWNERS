@@ -54,6 +54,8 @@ crates/api-custom-apps-functions/                  @luong-komorebi @NTtanh
 # which has the same owners.)
 # The domain crate the custom_apps_* modules are moving into (domain-boundaries Pending 7).
 crates/custom-apps/                                @luong-komorebi @NTtanh
+# Its kernel vocabulary and driver ports (custom-apps contracts PR1); owners unchanged.
+crates/custom-apps-contracts/                      @luong-komorebi @NTtanh
 # App events and the OLTP change stream's vocabulary, cut out of it in
 # custom-apps split C2; owners unchanged.
 crates/custom-apps-data/                           @luong-komorebi @NTtanh

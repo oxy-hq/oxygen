@@ -24,12 +24,13 @@ oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
 oxy-authn = { workspace = true }                # AuthenticatedUserExtractor, for the admin section
 oxy-access = { workspace = true }        # staff::scope (the admin section's fence)
 oxy-authz = { workspace = true }                # Action
-# The storage meter's decided algorithm — `storage::metering::time_weighted_average_bytes`,
-# the one definition of what a GB-month is. The I/O is batched here (one
+# The storage meter's decided algorithm — `storage_metering::time_weighted_average_bytes`
+# and its look-back bound, the one definition of what a GB-month is (in the kernel,
+# so this surface names no custom-apps core). The I/O is batched here (one
 # statement over the fleet rather than two per org); the arithmetic is not
 # re-implemented, because two copies would eventually disagree about an app
 # created mid-period.
-oxy-custom-apps = { workspace = true }
+oxy-custom-apps-contracts = { workspace = true }
 # The admin section's cost rollup reads Postgres directly (`agentic_runs` ×
 # `agentic_run_events`), priced by `oxy_shared::llm_usage`.
 sea-orm = { workspace = true }

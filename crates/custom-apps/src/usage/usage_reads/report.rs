@@ -13,67 +13,80 @@ use crate::usage_airhouse::{SinkError, TABLE, micros, ts_literal};
 
 // ── The weekly report ───────────────────────────────────────────────────────
 
-/// An app the report asks about, with the workspace whose store holds its usage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ReportApp {
-    pub app_id: Uuid,
-    pub workspace_id: Uuid,
+pub use oxy_custom_apps_contracts::usage_report::{
+    ErrorRow, PersonRow, ReportApp, ReportUsage, ReportWindow, ViewRow,
+};
+
+/// `w` with each edge cut to the microsecond the stores keep.
+fn micros_window(w: ReportWindow) -> ReportWindow {
+    ReportWindow {
+        previous_start: micros(w.previous_start),
+        start: micros(w.start),
+        end: micros(w.end),
+    }
 }
 
-/// The two weeks the report compares: `[previous_start, start)` and
-/// `[start, end)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Window {
-    pub previous_start: DateTime<Utc>,
-    pub start: DateTime<Utc>,
-    pub end: DateTime<Utc>,
+// The Postgres rows, decoded by sea-orm and handed back as the plain kernel rows.
+
+#[derive(FromQueryResult)]
+struct PgViewRow {
+    app_id: Uuid,
+    views: i64,
+    people: i64,
+    sessions: i64,
+    prev_views: i64,
+    prev_people: i64,
+    prev_sessions: i64,
 }
 
-impl Window {
-    fn micros(self) -> Self {
+impl From<PgViewRow> for ViewRow {
+    fn from(r: PgViewRow) -> Self {
         Self {
-            previous_start: micros(self.previous_start),
-            start: micros(self.start),
-            end: micros(self.end),
+            app_id: r.app_id,
+            views: r.views,
+            people: r.people,
+            sessions: r.sessions,
+            prev_views: r.prev_views,
+            prev_people: r.prev_people,
+            prev_sessions: r.prev_sessions,
         }
     }
 }
 
-#[derive(Clone, Debug, Default, FromQueryResult)]
-pub struct ViewRow {
-    pub app_id: Uuid,
-    pub views: i64,
-    pub people: i64,
-    pub sessions: i64,
-    pub prev_views: i64,
-    pub prev_people: i64,
-    pub prev_sessions: i64,
+#[derive(FromQueryResult)]
+struct PgErrorRow {
+    app_id: Uuid,
+    errored: i64,
+    prev_errored: i64,
 }
 
-#[derive(Clone, Debug, Default, FromQueryResult)]
-pub struct ErrorRow {
-    pub app_id: Uuid,
-    pub errored: i64,
-    pub prev_errored: i64,
+impl From<PgErrorRow> for ErrorRow {
+    fn from(r: PgErrorRow) -> Self {
+        Self {
+            app_id: r.app_id,
+            errored: r.errored,
+            prev_errored: r.prev_errored,
+        }
+    }
 }
 
-/// One person's page views of one app in each of the two weeks. The report
-/// counts people per org across apps, which no per-app row can: a person who
-/// opened two apps is one person.
-#[derive(Clone, Debug, Default, FromQueryResult)]
-pub struct PersonRow {
-    pub app_id: Uuid,
-    pub user_id: Uuid,
-    pub views: i64,
-    pub prev_views: i64,
+#[derive(FromQueryResult)]
+struct PgPersonRow {
+    app_id: Uuid,
+    user_id: Uuid,
+    views: i64,
+    prev_views: i64,
 }
 
-/// What the report reads from the usage tables for a set of apps.
-#[derive(Debug, Default)]
-pub struct ReportUsage {
-    pub views: Vec<ViewRow>,
-    pub errors: Vec<ErrorRow>,
-    pub people: Vec<PersonRow>,
+impl From<PgPersonRow> for PersonRow {
+    fn from(r: PgPersonRow) -> Self {
+        Self {
+            app_id: r.app_id,
+            user_id: r.user_id,
+            views: r.views,
+            prev_views: r.prev_views,
+        }
+    }
 }
 
 /// The report's page views, error sessions and per-person views for `apps` over
@@ -82,10 +95,10 @@ pub struct ReportUsage {
 pub async fn report_usage(
     reads: Reads<'_>,
     apps: &[ReportApp],
-    window: Window,
+    window: ReportWindow,
 ) -> Result<ReportUsage, DbErr> {
     let db = reads.db;
-    let window = window.micros();
+    let window = micros_window(window);
     let Split {
         airhouse,
         mut postgres,
@@ -190,7 +203,7 @@ async fn airhouse_report(
     reads: Reads<'_>,
     workspace_id: Uuid,
     apps: &[Uuid],
-    w: Window,
+    w: ReportWindow,
 ) -> Result<ReportUsage, SinkError> {
     let start = ts_literal(w.start);
     let facts = facts(apps, Some(w.previous_start), Some(w.end));
@@ -322,7 +335,7 @@ GROUP BY app_id";
 async fn postgres_report(
     db: &DatabaseConnection,
     apps: Vec<Uuid>,
-    w: Window,
+    w: ReportWindow,
 ) -> Result<ReportUsage, DbErr> {
     let window = || -> Vec<Value> {
         vec![
@@ -332,23 +345,24 @@ async fn postgres_report(
             apps.clone().into(),
         ]
     };
-    async fn rows<T: FromQueryResult>(
+    async fn rows<R: FromQueryResult + Into<T>, T>(
         db: &DatabaseConnection,
         sql: &str,
         values: Vec<Value>,
     ) -> Result<Vec<T>, DbErr> {
-        T::find_by_statement(Statement::from_sql_and_values(
+        let rows = R::find_by_statement(Statement::from_sql_and_values(
             db.get_database_backend(),
             sql,
             values,
         ))
         .all(db)
-        .await
+        .await?;
+        Ok(rows.into_iter().map(Into::into).collect())
     }
     Ok(ReportUsage {
-        views: rows(db, VIEWS_SQL, window()).await?,
-        errors: rows(db, ERRORS_SQL, window()).await?,
-        people: rows(db, PEOPLE_SQL, window()).await?,
+        views: rows::<PgViewRow, _>(db, VIEWS_SQL, window()).await?,
+        errors: rows::<PgErrorRow, _>(db, ERRORS_SQL, window()).await?,
+        people: rows::<PgPersonRow, _>(db, PEOPLE_SQL, window()).await?,
     })
 }
 
@@ -360,12 +374,11 @@ mod tests {
     #[test]
     fn a_window_edge_is_cut_to_microseconds() {
         let edge = Utc.timestamp_opt(1_790_000_000, 999_999_999).unwrap();
-        let w = Window {
+        let w = micros_window(ReportWindow {
             previous_start: edge,
             start: edge,
             end: edge,
-        }
-        .micros();
+        });
         assert_eq!(w.start.timestamp_subsec_nanos(), 999_999_000);
     }
 }

@@ -1,0 +1,21 @@
+[package]
+name = "oxy-custom-apps-contracts"
+version.workspace = true
+authors.workspace = true
+description = "The custom-apps domain's vocabulary, in the kernel: what other domains name when they talk to custom apps (the storage meter's arithmetic, the weekly usage report's rows). Pure: no database, no I/O, no internal crate"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# A kernel crate (T0, scripts/ci/crate-layers.toml): vocabulary only, so it names
+# no internal crate and takes only `[kernel] base` libraries (no exceptions).
+# The domain core, `oxy-custom-apps`, implements the ports and re-exports the
+# vocabulary at its old paths.
+[dependencies]
+# `storage_metering`: the sample series' instants; `usage_report`: the weeks.
+chrono = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[lints]
+workspace = true

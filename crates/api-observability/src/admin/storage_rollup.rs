@@ -1,6 +1,6 @@
 //! Custom-app storage held per org over a window, in GB-months.
 //!
-//! The arithmetic is **not** here: `oxy_custom_apps::storage::metering::`
+//! The arithmetic is **not** here: `oxy_custom_apps_contracts::storage_metering::`
 //! `time_weighted_average_bytes` owns what a GB-month is, and this module only
 //! feeds it. That split is deliberate — the algorithm carries decisions
 //! (integrate, don't peak; time-weight, don't average the samples; fetch the
@@ -52,7 +52,7 @@
 //! is fetched separately and prepended.
 //!
 //! **Both reads are bounded at [`SAMPLE_LOOKBACK_DAYS`].** `meter_org` bounds
-//! its own at 45 days on purpose: samples are retained for 400, so an
+//! its read at the same shared bound on purpose: samples are retained for 400, so an
 //! unbounded opening read walks an app's whole history, and — worse — an app
 //! last sampled 300 days ago would be metered for the window off that stale
 //! reading. Dropping the bound while reusing the pure function is exactly the
@@ -61,22 +61,15 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, FixedOffset};
-use oxy_custom_apps::storage::metering::time_weighted_average_bytes;
+use oxy_custom_apps_contracts::storage_metering::{
+    SAMPLE_LOOKBACK_DAYS, time_weighted_average_bytes,
+};
 use sea_orm::{DatabaseBackend, DbErr, FromQueryResult, Statement};
 use uuid::Uuid;
 
 /// Bytes per GiB, the unit `metering` reports in and the one the admin storage
 /// surface already shows.
 const BYTES_PER_GIB: f64 = 1024.0 * 1024.0 * 1024.0;
-
-/// How far before the window to look for an opening reading.
-///
-/// Mirrors `metering::SAMPLE_LOOKBACK_DAYS`, which is private. The number is
-/// the same 45 for the same two reasons: samples are kept 400 days, so an
-/// unbounded look-back scans an app's whole history; and an app with no sample
-/// in 45 days is pathological, so metering it off that reading would bill
-/// stale data rather than report missing data.
-const SAMPLE_LOOKBACK_DAYS: i64 = 45;
 
 #[derive(Debug, FromQueryResult)]
 struct AppOrgRow {
@@ -297,7 +290,7 @@ mod tests {
             sql.contains("measured_at >= $2"),
             "unbounded opening read: {sql}"
         );
-        assert_eq!(SAMPLE_LOOKBACK_DAYS, 45, "must match metering's own bound");
+        assert_eq!(SAMPLE_LOOKBACK_DAYS, 45, "the bound meter_org shares");
     }
 
     /// Samples are collapsed to one row per app per day in SQL. The sweeper

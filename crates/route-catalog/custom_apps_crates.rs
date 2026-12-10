@@ -74,6 +74,12 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "custom-apps",
         surface: false,
     },
+    // The domain's kernel vocabulary and driver ports (T0), custom-apps
+    // contracts PR1.
+    CustomAppsCrate {
+        dir: "custom-apps-contracts",
+        surface: false,
+    },
     // App events and the OLTP change stream's vocabulary, cut out of the core
     // in custom-apps split C2.
     CustomAppsCrate {

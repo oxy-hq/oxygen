@@ -1,0 +1,19 @@
+//! The custom-apps domain's vocabulary, in the kernel: what other domains name
+//! when they talk to custom apps, with no database, no I/O and no internal
+//! crate under it.
+//!
+//! - [`storage_metering`]: what a GB-month of `ctx.storage` is: the
+//!   time-weighted average over a sample series, and how far back the opening
+//!   reading is looked for.
+//! - [`usage_report`]: the rows the weekly usage report reads from an app's
+//!   usage store, and the apps and weeks it asks about.
+//!
+//! One module per port or topic, so PRs adding the next ones only meet on this
+//! file's `pub mod` lines. The reads, the sweeper and the ports'
+//! implementations stay in `oxy-custom-apps` (the domain core), which re-exports
+//! these at their old paths. Rules: `internal-docs/backend-architecture.md`
+//! ("Crate tiers and depth", the ports table) and `internal-docs/crate-tiers.md`
+//! ("Kernel purity").
+
+pub mod storage_metering;
+pub mod usage_report;

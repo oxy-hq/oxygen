@@ -43,6 +43,7 @@ mod commands;
 pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_console_ports;
+mod custom_apps_contract_ports;
 mod custom_apps_domain_routes;
 mod custom_apps_environment_seams;
 mod custom_apps_publisher_adapters;

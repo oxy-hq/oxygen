@@ -23,6 +23,9 @@ agentic-core = { workspace = true }
 # (`app_migrations::airhouse_rules`). The environment policy's SQL fences are
 # `oxy-custom-apps-runtime`'s since custom-apps split C3.
 oxy-sql-rules = { workspace = true }
+# The kernel vocabulary other domains name: the storage meter's arithmetic and
+# the weekly usage report's rows, re-exported at their old paths.
+oxy-custom-apps-contracts = { workspace = true }
 entity = { workspace = true }
 oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing vocabulary
 # The model and its enforcement port: every authorization read this crate makes

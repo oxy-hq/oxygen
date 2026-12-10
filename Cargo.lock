@@ -8556,7 +8556,7 @@ dependencies = [
  "oxy-cameras",
  "oxy-compile-runtime",
  "oxy-config-loader",
- "oxy-custom-apps",
+ "oxy-custom-apps-contracts",
  "oxy-feature-flags",
  "oxy-observability",
  "oxy-oltp",
@@ -9436,6 +9436,7 @@ dependencies = [
  "oxy-authn",
  "oxy-authz",
  "oxy-config",
+ "oxy-custom-apps-contracts",
  "oxy-decision-wire",
  "oxy-http",
  "oxy-platform",
@@ -9459,6 +9460,15 @@ dependencies = [
  "tracing",
  "url",
  "urlencoding",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "oxy-custom-apps-contracts"
+version = "0.5.164"
+dependencies = [
+ "chrono",
  "uuid",
  "workspace-hack",
 ]
