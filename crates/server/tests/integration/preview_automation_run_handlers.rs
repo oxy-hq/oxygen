@@ -180,7 +180,7 @@ async fn start_with(
         );
     }
     let resp = Box::pin(start_automation_run(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         State(oxy_server::driver_seams::custom_apps_agent_state(&state(t))),
         Path((demo_workspace_id(), AUTOMATION_ID.to_string())),
         headers,

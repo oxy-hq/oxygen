@@ -7,7 +7,7 @@
 //! `cargo nextest run -p oxy-api-custom-apps --test integration -E 'test(decision_loader)'`
 
 use oxy_api_custom_apps::custom_apps_build_store::put_build;
-use oxy_api_custom_apps::custom_apps_functions::decision::DecisionHost;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::decision::DecisionHost;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_surface_core::decision_seam::{
     DECISION_MODULE_PATH, DecisionModuleHost, OpenDecisionModule,

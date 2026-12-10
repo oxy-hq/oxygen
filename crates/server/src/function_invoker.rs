@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::response::Response;
-use oxy_api_custom_apps::custom_apps_functions::host::HostPorts;
-use oxy_api_custom_apps::custom_apps_functions::{RouteInvocation, invoke_admitted};
+use oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts;
+use oxy_api_custom_apps_functions::custom_apps_functions::{RouteInvocation, invoke_admitted};
 use oxy_api_custom_apps_serve::function_request::{FunctionCall, FunctionInvoker};
 use oxy_surface_core::function_seam::FunctionQueryExecutor;
 

@@ -201,7 +201,9 @@ async fn sql(db: &DatabaseConnection, statement: &str, values: Vec<sea_orm::Valu
 pub(crate) fn checks_state()
 -> axum::extract::State<oxy_api_custom_apps_build_checks::BuildChecksState> {
     axum::extract::State(oxy_api_custom_apps_build_checks::BuildChecksState {
-        runs: std::sync::Arc::new(oxy_api_custom_apps::custom_apps_functions::StagingCheckRuns),
+        runs: std::sync::Arc::new(
+            oxy_api_custom_apps_functions::custom_apps_functions::StagingCheckRuns,
+        ),
         queue: oxy_server::runtime_host::run_queue(),
     })
 }

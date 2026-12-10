@@ -83,7 +83,7 @@ pub fn custom_apps_agent_routes(drivers: &AgenticDrivers, state: &AppState) -> a
 /// `oxy-api-custom-apps-agent`'s state (domain S1), copied out of `state`: the
 /// host ports, the semantic caches, the agentic state and the tenancy
 /// membership port its handlers read, and the `app.staging.held` writer
-/// (`oxy_api_custom_apps::staging_held`), the port by which a held ask or
+/// (`oxy_api_custom_apps_functions::staging_held`), the port by which a held ask or
 /// automation run is recorded without the piece naming its sibling. The one
 /// place it is built; public so the integration tests that drive the handlers
 /// directly build it the same way.
@@ -101,7 +101,7 @@ pub fn custom_apps_agent_state(
         caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(state),
         agentic: state.agentic_state.clone(),
         tenancy: state.tenancy.clone(),
-        held: oxy_api_custom_apps::staging_held::held_log(),
+        held: oxy_api_custom_apps_functions::staging_held::held_log(),
         run_queue: crate::runtime_host::run_queue(),
     }
 }

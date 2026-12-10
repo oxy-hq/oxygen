@@ -62,7 +62,7 @@ fn replica(t: &Tenant) -> (Router, Arc<AgenticState>) {
         .route(
             CANCEL_ROUTE,
             post(agent_ask::cancel_ask_with(
-                oxy_api_custom_apps::staging_held::held_log(),
+                oxy_api_custom_apps_functions::staging_held::held_log(),
             )),
         )
         .with_state(oxy_server::driver_seams::custom_apps_agent_state(&state));

@@ -224,6 +224,14 @@ t2 = [
   # through ports oxy-server wires (FunctionInvoker, ReadPlaneCache,
   # DomainRoutes, UsageCounter; C7-prep).
   "oxy-api-custom-apps-serve",
+  # oxy-api-custom-apps-functions sits here since custom-apps split C8: the
+  # function host, its V8 runtime, the queued function job and the provider
+  # webhooks, cut out of oxy-api-custom-apps. A sibling surface: the console
+  # reaches it through the ports it owns (AppDataStores, InboxWriter; C8-prep),
+  # the others through FunctionInvoker, CheckRuns, HeldLog and FunctionRuns,
+  # all wired by oxy-server; it reaches notifications through their
+  # AppNotifications driver port (oxy-notifications-contracts).
+  "oxy-api-custom-apps-functions",
   "oxy-api-data-plane", "oxy-api-decision",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
@@ -291,7 +299,7 @@ analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
 cameras       = ["oxy-cameras", "oxy-api-cameras"]
-custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve"]
+custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve", "oxy-api-custom-apps-functions"]
 data-plane    = ["oxy-api-data-plane"]
 decision      = ["oxy-decision", "oxy-api-decision"]
 documents     = ["oxy-api-documents"]
@@ -347,8 +355,8 @@ allowed = [
   "oxy-api-billing -> oxy-custom-apps",  # fix: usage_reads and UsageSink move into oxy-usage-report
   "oxy-api-custom-apps -> agentic-airway",  # fix: airway spec types are vocabulary: move to the kernel (oxy-config)
   "oxy-api-custom-apps -> oxy-notifications",  # fix: widgets and send paths move to api-notifications; a kernel Notify port for send (largest edge)
-  "oxy-api-custom-apps -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
-  "oxy-api-custom-apps -> oxy-usage-report",  # fix: pure llm_usage (price, RUN_TOKENS) to the kernel; the rest are pure helpers
+  "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
+  "oxy-api-custom-apps-functions -> oxy-usage-report",  # fix: pure llm_usage (price, RUN_TOKENS) to the kernel; the rest are pure helpers
   "oxy-api-custom-apps-agent -> agentic-automation",  # fix: AutomationConfig from oxy-config; canonical_hash to the kernel
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move

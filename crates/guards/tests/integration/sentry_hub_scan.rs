@@ -690,8 +690,8 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
     server_sources()
         .into_iter()
         .filter(|(relative, text)| {
-            let always_scanned = relative.starts_with("@ca/functions/custom_apps_functions/")
-                || relative == "@ca/functions/app_function_executor.rs"
+            let always_scanned = relative.starts_with("@ca/custom_apps_functions/")
+                || relative == "@ca/app_function_executor.rs"
                 || relative == PROCEDURE_RUN_EXECUTOR
                 || relative == CUSTOM_APPS_PUBLISH
                 || relative == SEMANTIC_BOUNDARY;
@@ -757,7 +757,7 @@ fn every_custom_app_data_plane_spawn_carries_a_hub() {
                   in the platform logs. A `custom_app_hub()` would change nothing.",
         },
         Unhubbed {
-            file: "@ca/functions/custom_apps_functions/runtime/warm_pool.rs",
+            file: "@ca/custom_apps_functions/runtime/warm_pool.rs",
             site: "oxy-function-refill",
             why: "the warm pool's refill thread, started once on the first take, not \
                   request work: it only builds idle isolates ahead of demand, so there is \
@@ -959,10 +959,7 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
         );
         // The other by-name entries of `data_plane_scope`: each matches a file, or it
         // is a pin that keeps nothing in scope (a custom-apps pin that moved).
-        for named in [
-            PROCEDURE_RUN_EXECUTOR,
-            "@ca/functions/app_function_executor.rs",
-        ] {
+        for named in [PROCEDURE_RUN_EXECUTOR, "@ca/app_function_executor.rs"] {
             assert!(
                 paths.iter().any(|path| path == named),
                 "{named} is kept in the scope by name but names no file in it"
@@ -971,7 +968,7 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
         assert!(
             paths
                 .iter()
-                .any(|path| path.starts_with("@ca/functions/custom_apps_functions/")),
+                .any(|path| path.starts_with("@ca/custom_apps_functions/")),
             "the function runtime directory is kept in the scope by name but names no file"
         );
         // So is the semantic boundary, whose gate moved up into the surfaces:

@@ -68,7 +68,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         .route(
             START_ROUTE,
             post(start_automation_run_with(
-                oxy_api_custom_apps::staging_held::held_log(),
+                oxy_api_custom_apps_functions::staging_held::held_log(),
             )),
         )
         .route(POLL_ROUTE, get(poll_automation_run))

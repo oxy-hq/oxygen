@@ -329,7 +329,7 @@ and `oxy-task-spec-default` from `crates/app` when decompose DEL deleted that cr
 
 ³ **A platform skill, symlinked, not at the root** (`sdk/cli/skills/oxy-custom-app-testing/`):
 it loads from `customer-apps/`, `sdk/cli/`, `sdk/typescript/` and
-`crates/api-custom-apps/src/functions/custom_apps_functions/`, each the same way, after a file
+`crates/api-custom-apps-functions/src/custom_apps_functions/`, each the same way, after a file
 there is read, and is invoked as `/<that directory>:oxy-custom-app-testing` (for example
 `/customer-apps:oxy-custom-app-testing`). Outside those, read its `SKILL.md` directly. App
 repos get it through the `oxy` plugin; `oxy-custom-apps` sends every change through it.

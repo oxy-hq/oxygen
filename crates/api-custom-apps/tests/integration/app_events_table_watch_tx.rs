@@ -6,8 +6,10 @@
 
 use std::sync::Arc;
 
-use oxy_api_custom_apps::custom_apps_functions::host::into_arc;
-use oxy_api_custom_apps::custom_apps_functions::runtime::{EventCause, FunctionHost};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::into_arc;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::{
+    EventCause, FunctionHost,
+};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::json;
 use uuid::Uuid;

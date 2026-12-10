@@ -1,5 +1,5 @@
 //! A captured `ctx.log` / `console.*` line from a function run (custom-apps
-//! split B5: down from `oxy_api_custom_apps::custom_apps_functions`, so the
+//! split B5: down from `oxy_api_custom_apps_functions::custom_apps_functions`, so the
 //! live tail's producer, [`crate::tail::producer`], reads the run's buffer
 //! without naming the function host).
 

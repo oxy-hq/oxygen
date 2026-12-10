@@ -20,10 +20,12 @@ use axum::response::IntoResponse;
 use oxy_api_custom_apps::admin::apps::environment_scope::EnvironmentQuery;
 use oxy_api_custom_apps::admin::apps::run_as_schedule::RunJobQuery;
 use oxy_api_custom_apps::admin::apps::{functions as admin_functions, handlers};
-use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authz::AuthenticatedUser;
+use oxy_server::custom_apps_functions_door::app_function_executor::{
+    APP_FUNCTION_KIND, AppFunctionTaskExecutor,
+};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

@@ -22,12 +22,6 @@ use std::sync::Arc;
 use crate::publishing::publish;
 use chrono::Utc;
 use futures::FutureExt as _;
-use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
-use oxy_api_custom_apps::custom_apps_functions::host::{
-    FunctionCapabilities, ProjectFunctionHost, WriterCapability, into_arc,
-};
-use oxy_api_custom_apps::custom_apps_functions::runtime::{EventCause, FunctionHost};
-use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps_data::event_store::schema::live_revision;
 use oxy_custom_apps_data::events::catalog::EventCatalog;
@@ -38,6 +32,14 @@ use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
 use oxy_oltp::events::{self as outbox, OutboxRow};
 use oxy_oltp::resolver::resolve_writer_connection_for_org;
 use oxy_server::custom_apps_data_door::app_events::relay::{RELAY_KIND, RelayStats, relay_once};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::InvocationIdentity;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::{
+    FunctionCapabilities, ProjectFunctionHost, WriterCapability, into_arc,
+};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::{
+    EventCause, FunctionHost,
+};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_shared::oltp_writer::OutboxTarget;
 use sea_orm::{

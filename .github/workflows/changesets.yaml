@@ -379,6 +379,9 @@ jobs:
               # function dispatch, health, the tail), cut out of it in
               # custom-apps split C7.
               - "crates/api-custom-apps-serve/**"
+              # The functions surface (the host, its V8 runtime, the queued
+              # function job, the webhooks), cut out of it in custom-apps split C8.
+              - "crates/api-custom-apps-functions/**"
               - "crates/custom-apps/**"
               # App events and the OLTP change stream's vocabulary, cut out of it in
               # custom-apps split C2.

@@ -64,6 +64,12 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "api-custom-apps-serve",
         surface: true,
     },
+    // The functions surface (the host, its V8 runtime, the job executor, the
+    // webhooks), cut out of `api-custom-apps` in custom-apps split C8.
+    CustomAppsCrate {
+        dir: "api-custom-apps-functions",
+        surface: true,
+    },
     CustomAppsCrate {
         dir: "custom-apps",
         surface: false,

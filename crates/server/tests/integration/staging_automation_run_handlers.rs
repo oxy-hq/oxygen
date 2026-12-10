@@ -137,7 +137,7 @@ async fn json_of(resp: Response) -> (StatusCode, serde_json::Value) {
 async fn start(t: &Tenant, host: &str, automation_id: &str) -> (StatusCode, serde_json::Value) {
     // Boxed: the handler's future is larger than a test thread's stack.
     let resp = Box::pin(start_automation_run(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         State(oxy_server::driver_seams::custom_apps_agent_state(&state(t))),
         Path((demo_workspace_id(), automation_id.to_string())),
         on_host(host),

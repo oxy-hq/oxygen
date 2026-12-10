@@ -188,6 +188,15 @@ filter = "kind(test) & package(=oxy-api-custom-apps-publish) & binary(=integrati
 test-group = "db-per-test"
 retries = 2
 
+# `oxy-api-custom-apps-functions`' integration group (custom-apps split C8):
+# the functions-only modules that left `oxy-api-custom-apps`' group with the
+# host, run as they ran there. Each DB-backed module owns a database cloned
+# from the per-run template, so the whole binary is `db-per-test`.
+[[profile.default.overrides]]
+filter = "kind(test) & package(=oxy-api-custom-apps-functions) & binary(=integration)"
+test-group = "db-per-test"
+retries = 2
+
 # `oxy-api-documents`' integration group moved out of oxy-app's `platform`
 # binary with the code it tests, and includes the same `crates/test-utils/harness/mod.rs`
 # harness by `#[path]` — every DB-backed module owns a database cloned from the

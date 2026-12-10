@@ -19,7 +19,9 @@ use std::sync::Arc;
 
 use agentic_core::task_executor::CustomTaskRegistry;
 use agentic_runtime::drivers::AgenticDrivers;
-use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
+use oxy_api_custom_apps_functions::app_function_executor::{
+    APP_FUNCTION_KIND, AppFunctionTaskExecutor,
+};
 use oxy_surface_core::seams::{SurfaceSeams, TaskDeps, TaskSeam};
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
@@ -258,7 +260,7 @@ mod tests {
                 oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND,
                 oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND,
                 agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE,
-                oxy_api_custom_apps::app_function_executor::APP_FUNCTION_KIND,
+                oxy_api_custom_apps_functions::app_function_executor::APP_FUNCTION_KIND,
                 oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND,
                 oxy_previews::queue::compare::PREVIEW_COMPARE_KIND,
             ]

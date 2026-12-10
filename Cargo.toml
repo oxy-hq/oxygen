@@ -18,6 +18,7 @@ members = [
   "crates/api-custom-apps-data",
   "crates/api-custom-apps-publish",
   "crates/api-custom-apps-serve",
+  "crates/api-custom-apps-functions",
   "crates/route-catalog",
   "crates/tenancy/core",
   "crates/identity/core",

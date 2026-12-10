@@ -15,7 +15,6 @@
 //! | `custom_apps_publish_machine` | a trusted (OIDC) publish records its build with no user, attributed to its workflow |
 //! | `publish_attempts` | every publish that reaches the pipeline leaves one attempt row with its stage timings — a refusal at `admit` or `inflate` names that stage and keeps its error, a new app's failed first publish leaves none; the console reads them newest first; each outcome is kept to its newest `KEEP_ATTEMPTS` |
 //! | `function_failure_alerts` | the pager's SQL over invocation rows inserted by hand |
-//! | `platform_facts` | `build_platform_facts` (the data behind `ctx.platform.facts()`): staff count in the totals and in no `*People` count; `lastActivityAt` moves only on a customer's own activity (never staff, an unattended run or a thread nobody owns) and is null past its 180-day horizon; staging views, invocations and promotes count nowhere; `weekly` lines up with `weeks` (clamped to 1..=26), `last7d` is the rolling seven days; only an internal org (`OXY_INTERNAL_ORGS`) is `internal`; the host op's gate (capability, then the internal orgs) passes the staff org and refuses a customer's, in staging too, the reply is cached, and a database error reaches the function as `PlatformFactsUnavailable` with no Postgres text |
 //! | `app_events_outbox` | the org store's `oxy_events.outbox`: a writer publishes only through the definer function, which records its role; it cannot read, write or create in `oxy_events` itself, the analyst and `PUBLIC` cannot publish; a writer's repeated id keeps one row, while another writer's row under the same id does not block the publish (the key is `(writer_role, id)`) and a claim marks relayed only its own rows; a rolled-back publish leaves nothing; a second claim skips the rows the first holds, a relayed row stays as the body's log and is never claimed again, and a discarded one is deleted; `ensure_publishable` brings a version-4 store current, and remembers a grant but never a refusal, and `forget_publishable` makes it grant again; the grant audit passes a writer holding exactly that door (so it re-provisions and rotates) and reports the door in the analyst's or `PUBLIC`'s hands, or a writer reaching past it; the definer refuses data over 64 KiB as `jsonb` text, the relay's own limit; the host's measure of a payload (`jsonb_text_len`) is Postgres's own `octet_length(($1::jsonb)::text)` for every number shape (`1e300`, `5e-324`, `-0.0`, …), string escape and nesting, and a claim reads the length the host measured; a claim whose marking fails frees its rows at once (an explicit `ROLLBACK`); only rows another claim holds count as left waiting, read in the claim's own snapshot, never a row committed after it; the definer stores the host's 32-byte provenance MAC and refuses any other, and a version-5 store loses the unsigned signature on its first grant (platform step 6) |
 //! | `app_events_publish` | `ctx.events.publish` writes one outbox row as the app's writer role, under the id the relay derives, rooted at its invocation (or chained to the event it handles, which the host is handed), whose body `read_body` reads back and whose size the host measured as the store does, and queues the relay; every publish marks the org's outbox in the platform, a handle's even when its transaction is thrown away, and again at its commit, so a pass that drained the mark in between leaves it due; a schema mismatch names the field's path and the keyword, never its value; `tx.events.publish` writes it on the handle's own connection, visible and nudged only once the app's transaction commits, and gone with it when the handler throws; a repeated key keeps one row and commits the transaction repeating it; the org flag, an undeclared or unpublishable name, a bad key or delay, a payload over 64 KiB in bytes (as the store writes it: `1e300` ×250 included, a handle staying usable), depth 9 and an org with no store are refused before anything is written; the definer's own size refusal reaches the app as `EventTooLarge`; a payload holding U+0000 in a string or a key (`EventPayloadInvalid`), or a key holding it, is refused before anything is sent, a handle staying usable; options cannot change a handle's id or the type; a stale grant is granted again and the publish retried once; `ctx.oltp` SQL naming `oxy_events` is refused; a staging publish is held without a branch and lands in the branch's outbox with one, granted on the branch (never production's store), marked and queuing staging's relay; every host publish (outside a transaction, on a handle, chained from an event) carries the host's provenance MAC and relays without a relay error |
 //! | `app_events_gate` | a promoting publish or promote that removes an event type, or changes its schema incompatibly, is refused while a production function listens to it (naming the listener); `break_listeners` ships it and writes an `app.event_listeners_broken` audit row naming each; a staging-only listener only warns; a rollback is never refused; an additive schema change passes; with `app_events` off for the org the gate refuses and warns nothing, so a promote over a would-be-broken listener goes ahead |
@@ -43,7 +42,6 @@
 //! | `staging_functions` | a staging host runs the staging build as `ctx.channel = "staging"` for staff; the held row is written on throw and timeout; a GET carrying a body is held |
 //! | `staging_write_probe` | every write `HostOp`, from a table checked against the policy, is held (Airway refused) and listed in one `app.staging.held` row, unless the policy gives it a home — an unmapped warehouse write stays held; storage, secrets and email land in their isolated staging homes |
 //! | `staging_homes_differential` | the same warehouse write from staging and production lands on disjoint databases, through the real host: the mapped destination (and `ctx.tx`) vs production's; an unmapped database is held; the mapped name passes production's gate; a statement naming production's database or another is held on the mapped connection |
-//! | `staging_airhouse_sibling` | staging's `ctx.airhouse` appends and execs land in the sibling `app_<writer>__staging` on a connection scoped to it, never in the app's schema; its queries read production's |
 //! | `staging_airhouse_migrations` | staging's Airhouse migrations run in the sibling under their own ledger target, so promote still applies production's |
 //! | `staging_preview_cookie_retired` | the `oxy_preview_draft` cookie is retired: its routes are gone, the production host serves the published build to staff carrying it, and the draft is served on the staging host only (`serial-db`: drives `api_router`) |
 //! | `staging_publish_never_blocks` | a staging-only publish queues its sibling migration once and answers; the task's failure is its run's, never the publish's; a promote whose mapping cannot be checked still publishes with a warning; production's and the sibling's apply locks do not contend |
@@ -84,7 +82,6 @@
 //! | `custom_app_gate_revocation` | the data-plane gate re-checks membership on every call: a revoked member is refused by the next data call on the same replica, no invalidation hook in between |
 //! | `shape_zoo` | `fixtures/data-shapes/zoo.json` is well formed, and the SQL built from it matches the shared vector the canary also tests |
 //! | `shape_zoo_coverage` | source scans: every native type `ch_type_to_typed`, `strip_type_wrappers`, `pg_typname_to_typed`, `is_decodable` and `describe_type_to_typed` name has a zoo case, or a reasoned exemption |
-//! | `canary_coverage` | source scans: every host op in `HOST_OPS` is declared by a platform-canary step (`STEP_OPS` in the canary's `steps.ts`), or exempted with a reason; a declared op the host lacks is refused |
 //! | `sandbox_agent_token` | a sandbox agent token (`oxy_sbx_`), minted through the real route and sent to the real routers: the whole loop in a sandbox it created — introspect, create, publish, functions, a secret, a call as the app's admin, a queued check the executor admits it for again, invocations, held writes, logs, delete — with the sandbox's creator, the invocation's credential, the held row's token and one stamped audit row per write; every refusal outside that sandbox (production, staging, a sibling app of the workspace, a colleague's sandbox, another token's, a channel publish as `403 sandbox_token_refused`, a secret's value, `/admin`, the public reads, a subdomain host, `?api_key=`, a credential stored as a secret); a channel publish, a production call and a production run still refused with the route allow-list gone; the token stopping on its next request when its minter loses the grant with the grant cache still warm, is deactivated or revokes it, and a queued check cancelled; its per-token limit counting sandboxes still being torn down, and a delete decided on the row it locks; and the staging option: a token minted with `staging` publishes a draft that moves staging's pointer and leaves the app row as it was, each of the draft's guards refusing with its code (`sandbox_token_refused`, `environment_not_found`, `app_not_live`, `project_mismatch`, `publish_field_refused`), calls, checks and reads staging from its grant on, is still refused production, secrets, creating or deleting staging, promote and another app, and a token minted without it gets today's answer on every staging route; every build a token publishes, to a sandbox or as a draft, is marked (`app_builds.published_token_id`) — neither promote latest nor a rollback ships its sandbox build, a person's sandbox build ships on both once staging has served it (`staging_never_served` before), and the sandbox still serves its own marked build — no promote path ships its draft (`409 draft_published_by_agent` on promote, the admin promote, a publish token's promote, batch promote, promote latest and rollback) while a person's draft promotes as before, production never falls back to it after an unpublish, and the draft's guards are asked again under the app's row lock |
 //! | `promote_rollback` | `oxyc promote` / `oxyc rollback` through the real routers: staging → production and a sandbox → staging, each pair else refused; the plan and its blockers (an unset required key, an unconfirmed schedule removal); `already_serving`, `target_moved`, `build_not_served`; rollback by default and by `to`, never a sandbox; invariant 1 on Make Live, the console rollback and promote latest, asked again under the app row lock; production migrations applied before the pointer (Make Live too) and the pointer kept on a failure; a promoting publish recording staging first, with its deprecation warning; a token-published build refused on every new path |
 //! | `read_plane_fanout` | the read plane's fan-out on the test database: one `NOTIFY` reaches two listeners once each; only a project whose production build declares a `readOnly` function sends one; one past the payload limit arrives as its project; a dropped connection detaches and attaches again, moving this process's epoch so an open stream says `reset`; `__oxy/fn-events` opens, tells the app its own dep tags (`all` for its whole project) and nothing of another project's, behind the app's gate; the lake sweep sends one `Scope::Lake` naming an app's tables and nothing when only the usage drain or the event log wrote |
@@ -160,11 +157,9 @@ mod app_events_subscriptions;
 mod app_events_table_watch;
 mod app_events_table_watch_tx;
 mod app_events_tables;
-mod app_preflight;
 mod app_role_memo;
 mod app_scoped_secrets;
 mod appearance;
-mod canary_coverage;
 mod catalog_console;
 mod catalog_default_installs;
 mod catalog_install_functions;
@@ -178,6 +173,9 @@ mod custom_app_functions_client_gone;
 mod custom_app_functions_diskless;
 mod custom_app_functions_e2e;
 #[path = "../../../test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]
+// `usage_sink` is `oxy-server`'s group's since the functions-only modules
+// that used it here left with the functions surface (custom-apps split C8).
+#[allow(dead_code)]
 mod custom_app_functions_fixture;
 mod custom_app_functions_forwarded;
 mod custom_app_functions_host_failures;
@@ -213,7 +211,6 @@ mod env_schedules;
 mod env_webhooks;
 mod environment_scoped_keys;
 mod example_app_serving;
-mod frontline_app_grant;
 mod function_env_rotation;
 mod function_failure_alerts;
 mod function_read_plane_host;
@@ -230,8 +227,6 @@ mod oltp_changes_marks;
 mod oltp_changes_relay;
 mod oltp_changes_staff;
 mod oltp_changes_sweeps;
-mod oxygen_access;
-mod platform_facts;
 mod preview_read_only_session;
 // The promote checks' own cases (`app_checker`, `build_checks`,
 // `promote_checks_production`) went to `oxy-server`'s group in domain CA3:
@@ -296,7 +291,6 @@ mod shape_zoo_coverage;
 #[allow(dead_code)]
 mod staging_agent_ask_fixture;
 mod staging_airhouse_migrations;
-mod staging_airhouse_sibling;
 mod staging_branch_migrations;
 mod staging_branch_migrations_races;
 mod staging_destination_guards;
@@ -364,5 +358,4 @@ pub(crate) fn seed_moves() -> std::sync::Arc<dyn oxy_api_custom_apps::seed::Seed
 /// own, so `oxy-server`'s group can include it (depth E6, 5/5).
 pub(crate) use custom_app_functions_fixture::{
     function_invoker, function_relay, host_ports, query_executor, serve_state, token_audit,
-    usage_sink,
 };

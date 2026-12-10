@@ -60,19 +60,19 @@ const DECORATES: &[(&str, &str)] = &[
         "its Postgres branch only (`is_postgres()`)",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/data_audit.rs",
+        "api-custom-apps-functions/src/custom_apps_functions/data_audit.rs",
         "`commented`, the helper the three below call",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/host/tx_ops.rs",
+        "api-custom-apps-functions/src/custom_apps_functions/host/tx_ops.rs",
         "`ctx.tx`: the org OLTP store, Postgres",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/host/oltp_ops.rs",
+        "api-custom-apps-functions/src/custom_apps_functions/host/oltp_ops.rs",
         "`ctx.oltp`: Postgres",
     ),
     (
-        "api-custom-apps/src/functions/custom_apps_functions/host/events_op.rs",
+        "api-custom-apps-functions/src/custom_apps_functions/host/events_op.rs",
         "the event store in org OLTP: Postgres",
     ),
 ];

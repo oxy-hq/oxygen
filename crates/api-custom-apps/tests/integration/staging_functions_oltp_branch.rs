@@ -30,8 +30,8 @@
 use std::collections::BTreeSet;
 
 use agentic_connector::PostgresConnector;
-use oxy_api_custom_apps::custom_apps_functions::host::writer_connection;
 use oxy_custom_apps_runtime::env_policy::{Decision, EnvPolicy, HostOp, OltpHome, Target};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::writer_connection;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 

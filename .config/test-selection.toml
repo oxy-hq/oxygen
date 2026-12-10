@@ -52,10 +52,11 @@ post-rule = "skip-rules"
 # `onboarding_write_guards` `#[path]`-includes `platform_publisher.rs`, the
 # workspace middleware's publisher (depth E6, 5/5), as wr's and
 # oxy-api-previews' groups do. oxy-api-custom-apps-agent's unit tests
-# `#[path]`-include `workspace_ports.rs` (domain CA3), as api-custom-apps' did.
+# `#[path]`-include `workspace_ports.rs` (domain CA3), as api-custom-apps' did,
+# and so does oxy-api-custom-apps-functions' integration group (split C8).
 [[determinator.path-rule]]
 globs = ["crates/server/src/**"]
-mark-changed = ["oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-route-catalog", "oxy-guards", "oxy-workspace-runtime", "oxy-api-previews", "oxy-api-tenancy"]
+mark-changed = ["oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-functions", "oxy-route-catalog", "oxy-guards", "oxy-workspace-runtime", "oxy-api-previews", "oxy-api-tenancy"]
 post-rule = "skip-rules"
 
 # oxy-api-custom-apps' demo seed tests include_str! the serve surface's client
@@ -92,6 +93,7 @@ mark-changed = [
   "oxy-api-billing",
   "oxy-api-custom-apps",
   "oxy-api-custom-apps-agent",
+  "oxy-api-custom-apps-functions",
   "oxy-api-custom-apps-publish",
   "oxy-api-documents",
   "oxy-api-experiment",
@@ -122,12 +124,13 @@ post-rule = "skip-rules"
 
 # ── Files outside any package ────────────────────────────────────────────────
 
-# api-custom-apps include_str!s the create-oxy-app templates and the TS SDK
-# contracts it checks for drift; oxy-custom-apps embeds the templates
-# (`app_templates`, domain CA3).
+# api-custom-apps include_str!s the create-oxy-app templates; the functions
+# surface the TS SDK contracts it checks for drift (`sdk_testing_drift`,
+# `cli_capabilities_drift`, `host_contract_gen`; custom-apps split C8);
+# oxy-custom-apps embeds the templates (`app_templates`, domain CA3).
 [[determinator.path-rule]]
 globs = ["sdk/**"]
-mark-changed = ["oxy-api-custom-apps", "oxy-custom-apps"]
+mark-changed = ["oxy-api-custom-apps", "oxy-api-custom-apps-functions", "oxy-custom-apps"]
 
 # web-app is the `oxy-web` package (changelog only), but its built dist/ is
 # embedded into oxy-server by include_dir! (`static_assets`), so a frontend

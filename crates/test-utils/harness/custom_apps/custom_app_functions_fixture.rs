@@ -40,7 +40,7 @@ use axum::routing::any;
 use chrono::Utc;
 use entity::prelude::{AppFunctionInvocations, Organizations};
 use entity::{app_function_invocations, org_members, org_members::OrgRole, organizations};
-use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     OrgRef, PublishInput, PublishResult,
 };
@@ -445,6 +445,7 @@ pub(crate) fn surface_seams() -> oxy_surface_core::seams::SurfaceSeams {
             decls: oxy_api_custom_apps::public_route_roles()
                 .iter()
                 .chain(oxy_server::custom_apps_publish_public_route_roles())
+                .chain(oxy_server::custom_apps_functions_door::public_route_roles())
                 .copied()
                 .collect(),
         },
@@ -475,6 +476,14 @@ pub(crate) fn flat_api_router() -> Router {
         oxy_api_custom_apps::public_routes(state.clone())
             .with_state(())
             .merge(oxy_server::custom_apps_publish_public_routes().with_state(()))
+            // The provider webhooks (`oxy-api-custom-apps-functions`, custom-apps
+            // split C8), as `custom_apps_seams::custom_apps_public_routes` merges them.
+            .merge(
+                oxy_server::custom_apps_functions_door::public_routes(
+                    oxy_server::custom_apps_function_runs(),
+                )
+                .with_state(()),
+            )
             // The serve surface's health and custom-domain handoff (custom-apps
             // split C7), as `custom_apps_seams::custom_apps_public_routes` merges them.
             .merge(
@@ -547,7 +556,8 @@ pub(crate) fn function_invoker(
 /// The ports every function host carries, as production builds them
 /// (`oxy-server`'s `custom_apps_host_ports()`): the usage sink, app events,
 /// the sandbox branch homes and notifications.
-pub(crate) fn host_ports() -> oxy_api_custom_apps::custom_apps_functions::host::HostPorts {
+pub(crate) fn host_ports()
+-> oxy_server::custom_apps_functions_door::custom_apps_functions::host::HostPorts {
     oxy_server::custom_apps_host_ports()
 }
 

@@ -12,7 +12,7 @@
 
 use chrono::{Duration, Utc};
 use entity::app_function_invocations;
-use oxy_api_custom_apps::custom_apps_functions::failure_alert::{
+use oxy_server::custom_apps_functions_door::custom_apps_functions::failure_alert::{
     FailureKey, THRESHOLD, Verdict, claim,
 };
 use sea_orm::{

@@ -358,7 +358,7 @@ const ALLOWED: &[(&str, &str)] = &[
          own task (`TrackExecutor`)",
     ),
     (
-        "@ca/functions/custom_apps_functions/read_plane/lake_sweep.rs",
+        "@ca/custom_apps_functions/read_plane/lake_sweep.rs",
         "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
          claims the interval in `fleet_job_claims`): it reads the apps' lake change \
          feeds and sends read-plane invalidations; it is not on a request path",
@@ -377,7 +377,7 @@ const ALLOWED: &[(&str, &str)] = &[
          that claims the interval in `fleet_job_claims`); it is not on a request path",
     ),
     (
-        "@ca/functions/app_function_executor.rs",
+        "@ca/app_function_executor.rs",
         "a queue executor's own task: the function job runs under a spawn bound to \
          the custom-app Sentry hub",
     ),
@@ -392,7 +392,7 @@ const ALLOWED: &[(&str, &str)] = &[
         "a queue executor's own task: `EnvBranchExecutor::execute`",
     ),
     (
-        "@ca/functions/custom_apps_functions/failure_page.rs",
+        "@ca/custom_apps_functions/failure_page.rs",
         "a deliberate, documented departure at the site: one capped post whose \
          delivery the claim row already tracks; a replica that dies here leaves the \
          claim unsent, it goes stale and the next failure sends it",
@@ -411,22 +411,22 @@ const ALLOWED: &[(&str, &str)] = &[
          custom-app Sentry hub",
     ),
     (
-        "@ca/functions/custom_apps_functions/host/held_log.rs",
+        "@ca/custom_apps_functions/host/held_log.rs",
         "detached write of a staging invocation's held side effects, so the record \
          lands even when the caller's future is dropped mid-await. Sub-second, one row",
     ),
     (
-        "@ca/functions/custom_apps_functions/mod.rs",
+        "@ca/custom_apps_functions/mod.rs",
         "the invocation's cancellation watchdog: polls `cancel_requested_at` for the \
          life of one function invocation and ends with it",
     ),
     (
-        "@ca/functions/custom_apps_functions/runtime/decision_bridge.rs",
+        "@ca/custom_apps_functions/runtime/decision_bridge.rs",
         "the broker for one decision module's host calls: runs while its isolate holds a \
          sender and ends the invocation when the isolate thread ends",
     ),
     (
-        "@ca/functions/custom_apps_functions/runtime/host_call_task.rs",
+        "@ca/custom_apps_functions/runtime/host_call_task.rs",
         "one host call dispatched off the isolate thread, for the invocation that made \
          it; ends when the call answers",
     ),
@@ -651,8 +651,8 @@ fn spawn_sites(path: &Path) -> Vec<(usize, String)> {
 /// by a looser pattern, so a production file that merely mentions testing in its
 /// name (`test_notification.rs`, `self_test.rs`) stays in scope.
 const TEST_ONLY_FILES: &[&str] = &[
-    "@ca/functions/custom_apps_functions/runtime/test_calls.rs",
-    "@ca/functions/custom_apps_functions/sdk_testing_drift.rs",
+    "@ca/custom_apps_functions/runtime/test_calls.rs",
+    "@ca/custom_apps_functions/sdk_testing_drift.rs",
 ];
 
 /// A file that only ever compiles under `cfg(test)`: anything under a `tests/`
@@ -864,7 +864,7 @@ mod scanner_tests {
             "app/src/server/api/foo/tests.rs",
             "app/src/server/api/foo/bar_tests.rs",
             "app/src/server/api/foo/tests/cases.rs",
-            "@ca/functions/custom_apps_functions/runtime/test_calls.rs",
+            "@ca/custom_apps_functions/runtime/test_calls.rs",
         ] {
             assert!(is_test_file(test), "{test} is test code");
         }

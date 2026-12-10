@@ -201,7 +201,10 @@ pub struct FunctionsEnvCache;
 
 impl EnvCache for FunctionsEnvCache {
     fn invalidate(&self, app_id: Uuid, environment: &AppEnvironment) {
-        oxy_api_custom_apps::custom_apps_functions::env_cache::invalidate(app_id, environment);
+        oxy_api_custom_apps_functions::custom_apps_functions::env_cache::invalidate(
+            app_id,
+            environment,
+        );
     }
 }
 

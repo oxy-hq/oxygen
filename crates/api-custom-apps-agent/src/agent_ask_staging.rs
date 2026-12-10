@@ -28,7 +28,7 @@
 //!   error is a refusal.
 //!
 //! Every statement the hold refuses is recorded through the one
-//! `app.staging.held` writer (`oxy_api_custom_apps::staging_held::record_held`,
+//! `app.staging.held` writer (`oxy_api_custom_apps_functions::staging_held::record_held`,
 //! reached through the [`HeldLog`] port `oxy-server` hands the routes) as
 //! `function = "agent"`, under the environment's own name. Cancelling makes the
 //! same decision and reaches only a run this app's ask in this environment

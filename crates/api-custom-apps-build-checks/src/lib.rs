@@ -147,7 +147,7 @@ use sea_orm::DatabaseTransaction;
 pub struct BuildChecksState {
     /// The port the runner's claim starts the `functions` check through: the
     /// function runtime's adapter
-    /// (`oxy_api_custom_apps::custom_apps_functions::StagingCheckRuns`).
+    /// (`oxy_api_custom_apps_functions::custom_apps_functions::StagingCheckRuns`).
     pub runs: Arc<dyn CheckRuns>,
     /// The durable run queue a rerun queues the next attempt through
     /// (`runtime_host::run_queue()`).

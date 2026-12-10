@@ -65,7 +65,7 @@ async fn a_staging_ask_holds_every_write_and_the_console_lists_it() {
     make_guest_staff();
 
     let hold = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&staging_host(&t, slug)),
         &gate_guest(&t),
@@ -147,7 +147,7 @@ async fn a_production_ask_is_unchanged_no_hold_no_stamp() {
     make_guest_staff();
 
     let hold = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&production_host(&t, slug)),
         &gate_guest(&t),
@@ -158,7 +158,7 @@ async fn a_production_ask_is_unchanged_no_hold_no_stamp() {
     .expect("production asks pass");
     assert!(hold.is_none(), "production holds nothing");
     let none_from_admin_host = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host("app.oxygen-hq.com"),
         &gate_guest(&t),
@@ -191,7 +191,7 @@ async fn a_staging_ask_from_someone_who_may_not_open_staging_is_404() {
     // The guest owns the org but is not Oxy staff: no `AppNonProduction`.
 
     let refused = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&staging_host(&t, slug)),
         &gate_guest(&t),
@@ -207,7 +207,7 @@ async fn a_staging_ask_from_someone_who_may_not_open_staging_is_404() {
     // Staff, but the app was not published from this workspace.
     make_guest_staff();
     let other_workspace = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&staging_host(&t, slug)),
         &gate_guest(&t),
@@ -235,7 +235,7 @@ async fn the_staging_host_names_the_ask_app_over_the_header() {
         HeaderValue::from_str(&other_app.to_string()).unwrap(),
     );
     let hold = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &headers,
         &gate_guest(&t),
@@ -251,7 +251,7 @@ async fn the_staging_host_names_the_ask_app_over_the_header() {
 /// The ask hold of sandbox `dev-a1` on `slug`.
 async fn sandbox_hold(t: &Tenant, slug: &str) -> HoldScope {
     ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&sandbox_host(t, slug, "a1")),
         &gate_guest(t),
@@ -273,7 +273,7 @@ async fn a_sandbox_ask_is_held_in_its_own_scope() {
     let hold = sandbox_hold(&t, slug).await;
     assert_eq!(hold.app_id(), Some(app_id));
     let staging = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&staging_host(&t, slug)),
         &gate_guest(&t),
@@ -351,7 +351,7 @@ async fn a_sandbox_set_to_refused_keeps_the_refusal() {
     make_guest_staff();
 
     let refused = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&sandbox_host(&t, slug, "a1")),
         &gate_guest(&t),
@@ -381,7 +381,7 @@ async fn a_sandbox_with_unreadable_planes_refuses_the_ask() {
     make_guest_staff();
 
     let refused = ask_scope(
-        oxy_api_custom_apps::staging_held::held_log(),
+        oxy_api_custom_apps_functions::staging_held::held_log(),
         &t.db,
         &on_host(&sandbox_host(&t, slug, "a1")),
         &gate_guest(&t),

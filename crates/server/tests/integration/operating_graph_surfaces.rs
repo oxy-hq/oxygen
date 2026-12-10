@@ -8,7 +8,9 @@
 //! root's. The fixture is that group's, included by path (`main.rs`).
 
 use entity::app_members;
-use oxy_api_custom_apps::org_directory::{org_assignments_directory, org_places_directory};
+use oxy_api_custom_apps_functions::org_directory::{
+    org_assignments_directory, org_places_directory,
+};
 use oxy_api_operating_graph::locations as places;
 use oxy_surface_core::operating_graph::assignments;
 use oxy_surface_core::operating_graph::dto::{AssignmentSpec, UpdateLocation};
@@ -36,7 +38,7 @@ async fn assignments_of(db: &DatabaseConnection, org: Uuid, app: Uuid) -> serde_
 
 /// `ctx.org.people()` for `app` of `org`.
 async fn people_of(db: &DatabaseConnection, org: Uuid, app: Uuid) -> serde_json::Value {
-    oxy_api_custom_apps::org_directory::org_directory((db, &*audience()), org, app)
+    oxy_api_custom_apps_functions::org_directory::org_directory((db, &*audience()), org, app)
         .await
         .expect("people")
 }

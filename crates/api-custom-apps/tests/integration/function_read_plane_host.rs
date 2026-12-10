@@ -13,24 +13,26 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use agentic_connector::DatabaseConnector;
-use oxy_api_custom_apps::custom_apps_functions::InvocationIdentity;
-use oxy_api_custom_apps::custom_apps_functions::host::read_invalidate::{
+use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::InvocationIdentity;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::read_invalidate::{
     FUNCTION_SOURCE, WriteSite, project_wide, written_by,
 };
-use oxy_api_custom_apps::custom_apps_functions::host::read_record::{
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::read_record::{
     CLOCK_TTL_SECS, CatalogFor, LAKE_HOME, MAX_RELATIONS, ROLLUP_TTL_SECS, ReadRecorder, ReadSite,
     rollup_read, sql_read, vet,
 };
-use oxy_api_custom_apps::custom_apps_functions::host::relation_catalog::{
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::relation_catalog::{
     OLTP_CATALOG_SQL, RelationCatalog, RelationFacts, app_lake_scope,
 };
-use oxy_api_custom_apps::custom_apps_functions::host::{
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::{
     FunctionCapabilities, ProjectFunctionHost, into_arc,
 };
-use oxy_api_custom_apps::custom_apps_functions::read_plane::{fetch_read_class, read_class};
-use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
-use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
-use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::read_plane::{
+    fetch_read_class, read_class,
+};
+use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_shared::read_plane::{
     INVALIDATION_VERSION, Invalidation, Plane, ReadSet, RelationInvalidator, RelationKey, Scope,
     Uncacheable,

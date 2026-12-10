@@ -1,7 +1,9 @@
-//! Custom Apps HTTP surface: everything the custom-app vertical serves, runs and
-//! administers. It is one crate so that V8, `sourcemap` and `brotli` link into
-//! this crate and the one binary that composes it, not into `oxy-app` and every
-//! one of its test binaries.
+//! Custom Apps HTTP surface: the staff console, the launcher's reads, logs and
+//! the demo seed — what is left of the custom-app vertical's one surface crate
+//! after its pieces were cut out as siblings `oxy-server` mounts. `sourcemap`
+//! links into this crate and the one binary that composes it, not into
+//! `oxy-app` and every one of its test binaries; V8 went with the functions
+//! surface (custom-apps split C8).
 //!
 //! - The `/customer-apps/{*path}` route that serves a published bundle, the
 //!   client it injects, its beacon, health, the custom-domain handoff and the
@@ -10,9 +12,11 @@
 //!   [`routes`] as `serve_console`.
 //! - [`logs`]: `/customer-apps/{org}/{app}/logs`, `/errors`
 //!   ([`sourcemap`] resolves an error's stack for `/errors`).
-//! - [`custom_apps_functions`]: the Oxy Functions host, the V8 runtime, the host
-//!   ops and their policy; [`webhooks`] and [`app_function_executor`] run them
-//!   from a provider's call or the task queue.
+//! - The Oxy Functions host, its V8 runtime, the queued function job and the
+//!   provider webhooks are `oxy-api-custom-apps-functions`' since custom-apps
+//!   split C8, a sibling `oxy-server` mounts; the console reaches the host
+//!   through the ports it owns (`admin::apps::data::AppDataStores` and the
+//!   state's `InboxWriter`).
 //! - Publish, promote and rollback are `oxy-api-custom-apps-publish`'s
 //!   (custom-apps split C10b), a sibling this crate does not name: its routes
 //!   arrive in [`routes`] as [`PublishRoutes`]. The environments (sandboxes,
@@ -54,16 +58,16 @@
 //!   inline (a session cookie, a bearer token, or an HMAC), and does so before it
 //!   looks the app up, so an anonymous caller cannot tell whether an app exists;
 //! - [`admin_sections`] on `SurfaceSeams::admin`, inside `/api/admin`;
-//! - the task executors, background jobs, [`function_runtime`], the `oxy migrate`
-//!   report and the demo seed's half, which `oxy-server`'s `custom_apps_seams`
-//!   builds from the items below.
+//! - the task executors, background jobs and the demo seed's half, which
+//!   `oxy-server`'s `custom_apps_seams` builds from the items below (the
+//!   function runtime and the `oxy migrate` report are
+//!   `oxy-api-custom-apps-functions`', custom-apps split C8).
 
 // The serve route's chained cache, store and function futures exceed the default
 // type-layout query depth of 128, as the same code did in `oxy-app`.
 #![recursion_limit = "256"]
 
 pub mod admin;
-mod functions;
 mod state;
 pub mod usage;
 
@@ -87,11 +91,6 @@ pub use admin::custom_apps_agent_refusal;
 // `oxy-api-custom-apps-build-checks`' since domain CA3 (2026-12-02): their
 // producer sank into `oxy-custom-apps` (`build_checks::queue`), and their
 // routes arrive in [`routes`] as [`BuildCheckRoutes`].
-pub(crate) use functions::app_function_agent;
-pub use functions::{
-    app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
-    webhooks, write_record_audit,
-};
 
 // ── the names the moved modules reach their neighbours by ─────────────────────
 //
@@ -483,13 +482,9 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 /// because function log output is what the author printed while debugging, not
 /// the app's own data that every org member may already see.
 ///
-/// The webhooks are unauthenticated by design — the sender is proven by an HMAC
-/// the PLATFORM verifies against a secret the app's manifest declares, before
-/// any app code runs. A function that declares no `webhook:` block is a 404, so
-/// this cannot be walked to enumerate an app's functions. FleetOk: a provider
-/// retrying against whichever instance it reaches has no idea which one owns a
-/// workspace, and a webhook that only works on the singleton silently drops
-/// events.
+/// The provider webhooks that queue a function run are
+/// `oxy-api-custom-apps-functions`' since custom-apps split C8 (`public_routes`
+/// there), merged beside this tree on the same public seam by `oxy-server`.
 ///
 /// The one-shot ask, which needs the driver ports, left with the rest of the
 /// data plane for `oxy-api-custom-apps-agent` (domain CA3, 2026-12-02), so this
@@ -515,19 +510,8 @@ pub fn public_routes(state: CustomAppsState) -> Router {
         // The trusted-publishing OIDC exchange is `oxy-api-custom-apps-publish`'s
         // since custom-apps split C10b, merged beside this tree on the same
         // public seam by `oxy-server`.
-        .route(
-            "/webhooks/apps/{org_slug}/{app_slug}/{function_name}",
-            post(webhooks::app_function::app_function_webhook),
-        )
-        // The same, for a non-production environment (`staging`, `dev-<handle>`),
-        // named in the path so a provider that drops a query string cannot land
-        // on production — which this route never reaches. Verified with that
-        // environment's own secret and no fallback; every unknown, deleting,
-        // expired or build-less environment is the same 404.
-        .route(
-            "/webhooks/apps-env/{environment}/{org_slug}/{app_slug}/{function_name}",
-            post(webhooks::app_function_env::app_function_env_webhook),
-        )
+        // The provider webhooks are `oxy-api-custom-apps-functions`' since
+        // custom-apps split C8, merged beside this tree by `oxy-server`.
         // Public build-config endpoint — no auth required. CI reads this at
         // build time so no per-app env vars need to live in customer-apps repo.
         .route(
@@ -616,8 +600,6 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
         fleet("/customer-apps/{org_slug}/{app_slug}/logs"),
         fleet("/customer-apps/{org_slug}/{app_slug}/errors"),
         fleet("/customer-apps/{org_slug}/{app_slug}/invocations"),
-        fleet("/webhooks/apps/{org_slug}/{app_slug}/{function_name}"),
-        fleet("/webhooks/apps-env/{environment}/{org_slug}/{app_slug}/{function_name}"),
         fleet("/apps/{org_slug}/{app_slug}/build-config"),
         fleet("/org-for-project/{project_id}"),
         fleet("/customer-apps/{org_slug}/{app_slug}/debug"),

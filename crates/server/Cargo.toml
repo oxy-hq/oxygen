@@ -90,6 +90,11 @@ oxy-api-custom-apps-publish = { path = "../api-custom-apps-publish" }
 # tree beside oxy-api-custom-apps' (`custom_apps_public_routes`), its console
 # routes handed into that crate's nest, its listeners and the bundle cache.
 oxy-api-custom-apps-serve = { path = "../api-custom-apps-serve" }
+# The functions surface, cut out of oxy-api-custom-apps in custom-apps split C8:
+# its webhooks on the public seam (`custom_apps_public_routes`), the host behind
+# the serve route's `FunctionInvoker`, the queued function job, the decision
+# host, `oxy migrate`'s preflight and the console's ports' adapters.
+oxy-api-custom-apps-functions = { path = "../api-custom-apps-functions" }
 oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
 # The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).

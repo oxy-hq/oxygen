@@ -148,7 +148,7 @@ allowed = [
   # oxy-api-custom-apps -> agentic-runtime (1): the surface over a lower crate: old
   # paths kept when the code moved down to agentic-runtime. Remove: callers import
   # from agentic-runtime.
-  "oxy-api-custom-apps::functions::app_function_executor <- agentic_runtime::app_function_task::APP_FUNCTION_KIND",
+  "oxy-api-custom-apps-functions::app_function_executor <- agentic_runtime::app_function_task::APP_FUNCTION_KIND",
   # oxy-api-custom-apps -> airhouse (3): the surface over a lower crate: old paths
   # kept when the code moved down to airhouse. Remove: callers import from airhouse.
   "oxy-api-custom-apps-environments::custom_apps_migrations <- airhouse::airhouse_lock_key",
@@ -158,7 +158,7 @@ allowed = [
   # kept when the code moved down to oxy-surface-core. Remove: callers import from
   # oxy-surface-core.
   "oxy-api-custom-apps <- oxy_surface_core::agent_body as custom_apps_agent_body",
-  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_surface_core::function_seam as seam",
+  "oxy-api-custom-apps-functions::custom_apps_functions <- oxy_surface_core::function_seam as seam",
   # oxy-api-custom-apps -> oxy-authn (6): the OIDC verifier's old publish-module paths,
   # kept when it moved to oxy-authn. Remove: import from oxy-authn.
   "oxy-api-custom-apps-publish::custom_apps_publish_oidc <- oxy_authn::github_oidc::GithubOidcClaims",
@@ -212,10 +212,10 @@ allowed = [
   "oxy-api-custom-apps::custom_apps_staging_pin <- oxy_custom_apps::staging_pin::request::staging_pin_for_data_request",
   "oxy-api-custom-apps::custom_apps_usage_queue <- oxy_custom_apps::usage_queue::*",
   "oxy-api-custom-apps-environments::custom_apps_nonproduction::staging_task <- oxy_custom_apps::staging_build::StagingBuild",
-  "oxy-api-custom-apps::functions::staging_held <- oxy_custom_apps::staging_held::HeldActor",
-  "oxy-api-custom-apps::functions::staging_held <- oxy_custom_apps::staging_held::HeldLog",
-  "oxy-api-custom-apps::functions::staging_held <- oxy_custom_apps::staging_held::HeldRow",
-  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_custom_apps::write_record",
+  "oxy-api-custom-apps-functions::staging_held <- oxy_custom_apps::staging_held::HeldActor",
+  "oxy-api-custom-apps-functions::staging_held <- oxy_custom_apps::staging_held::HeldLog",
+  "oxy-api-custom-apps-functions::staging_held <- oxy_custom_apps::staging_held::HeldRow",
+  "oxy-api-custom-apps-functions::custom_apps_functions <- oxy_custom_apps::write_record",
   "oxy-api-custom-apps-data::oltp::oltp_changes::install <- oxy_custom_apps::app_migrations::oltp_install::InstallError",
   "oxy-api-custom-apps-data::oltp::oltp_changes::install <- oxy_custom_apps::app_migrations::oltp_install::InstallSummary",
   "oxy-api-custom-apps::admin::custom_app_template <- oxy_custom_apps::app_templates as registry",

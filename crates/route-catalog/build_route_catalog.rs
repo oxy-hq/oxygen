@@ -382,6 +382,15 @@ const SEEDS: &[Seed] = &[
         "oxy_api_custom_apps_data",
         "public_routes",
     ),
+    // The provider webhooks that queue a function run: the functions piece,
+    // out of `oxy_api_custom_apps::public_routes` in custom-apps split C8,
+    // merged on the same public seam by `oxy-server`.
+    seed(
+        "public",
+        "/api",
+        "oxy_api_custom_apps_functions",
+        "public_routes",
+    ),
     // The publish saga's OIDC exchange, out of `oxy_api_custom_apps::public_routes`
     // in custom-apps split C10b, merged on the same public seam by `oxy-server`.
     seed(

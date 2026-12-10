@@ -11,7 +11,7 @@
 //!
 //! "No auth gate" here means no *user session*, not "no caller check". The
 //! webhook receivers authenticate the SENDER instead, by HMAC over the raw
-//! body — see `oxy_api_custom_apps::webhooks::app_function`, which fails closed
+//! body — see `oxy_api_custom_apps_functions::webhooks::app_function`, which fails closed
 //! twice (undeclared webhook → 404, unresolvable secret → 401) precisely
 //! because it is anonymous.
 //!

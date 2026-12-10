@@ -182,7 +182,7 @@ const ALLOWED: &[(&str, &str)] = &[
          through `oxy_workspace_health::ports`, depth D5 prep, 2026-11-28.)",
     ),
     (
-        "@ca/functions/custom_apps_functions/preflight.rs",
+        "@ca/custom_apps_functions/preflight.rs",
         "Runs inside `oxy migrate`, before any server or manager exists, and takes \
          the `databases` key from the compiled config of every workspace that has \
          a live custom app — the promoted revision the serve fleet reads. Building \

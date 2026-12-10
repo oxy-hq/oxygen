@@ -96,6 +96,18 @@ pub mod custom_apps_environments_door {
 pub mod custom_apps_serve_door {
     pub use oxy_api_custom_apps_serve as serve;
 }
+/// The functions surface (the host, its V8 runtime, the queued function job,
+/// the decision isolate, the read plane's cache and the webhooks), as
+/// `oxy-api-custom-apps`' integration tests and the shared harness fixtures
+/// reach it (custom-apps split C8): a sibling surface's tests take
+/// `oxy-server` as a dev-dependency, never the functions piece itself. A T4
+/// re-export, which the re-export rule allows.
+pub mod custom_apps_functions_door {
+    pub use oxy_api_custom_apps_functions::{
+        app_function_executor, custom_apps_functions, function_runtime, org_directory,
+        public_route_roles, public_routes, staging_held, webhooks, write_record_audit,
+    };
+}
 mod threads_seams;
 pub use custom_apps_environment_seams::{
     custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
@@ -104,8 +116,9 @@ pub use custom_apps_environment_seams::{
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
     custom_apps_domain_routes, custom_apps_function_invoker, custom_apps_function_relay,
-    custom_apps_host_ports, custom_apps_public_routes, custom_apps_publisher,
-    custom_apps_serve_public_state, custom_apps_state, custom_apps_usage_counter,
+    custom_apps_function_runs, custom_apps_host_ports, custom_apps_public_routes,
+    custom_apps_publisher, custom_apps_serve_public_state, custom_apps_state,
+    custom_apps_usage_counter, custom_apps_usage_sink,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.

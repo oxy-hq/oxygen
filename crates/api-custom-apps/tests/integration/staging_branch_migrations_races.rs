@@ -12,11 +12,11 @@
 //!   re-runs it on the new copy rather than skipping it forever.
 
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_functions::host::writer_connection;
 use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps_runtime::env_policy::OltpHome;
 use oxy_server::custom_apps_environments_door::custom_apps_migrations::apply_to_resolved_branch;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::writer_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

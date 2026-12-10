@@ -18,11 +18,11 @@ use crate::publishing::publish;
 use agentic_connector::{DatabaseConnector as _, PostgresConnector};
 use agentic_core::result::CellValue;
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_functions::host::writer_connection;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps_runtime::env_policy::OltpHome;
+use oxy_server::custom_apps_functions_door::custom_apps_functions::host::writer_connection;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     OrgRef, PROMOTING_PUBLISH_DEPRECATED, PublishInput, PublishResult,
 };

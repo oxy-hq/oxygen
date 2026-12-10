@@ -115,9 +115,11 @@ pub(crate) const CUSTOM_APPS_MODULE_MARKER: &str = "custom_apps";
 ///   crate's `core` group; the old path is kept so its pins hold, and
 ///   `automation_run`'s own `sentry_class_pin` test feeds its real
 ///   `module_path!()` here, so a further move cannot drop it silently.
-/// - `oxy_api_custom_apps::functions::webhooks::app_function` — the receiver that
+/// - `oxy_api_custom_apps_functions::webhooks::app_function` — the receiver that
 ///   delivers a customer's webhook into a custom-app function, out of
-///   `oxy_app::server::api::webhooks::app_function` (where Sentry kept it).
+///   `oxy_app::server::api::webhooks::app_function` (where Sentry kept it), at
+///   `oxy_api_custom_apps::functions::webhooks::app_function` until custom-apps
+///   split C8 cut the functions surface out.
 ///   Moving it under this crate put it under the marker by accident (PR #5089
 ///   re-pointed its pin and the drop went unnoticed). Its lines are payload-free
 ///   by construction: `db connection failed: {e}` (a connect error), `rejecting
@@ -131,7 +133,7 @@ pub(crate) const CUSTOM_APPS_MODULE_MARKER: &str = "custom_apps";
 ///   different segment and stays dropped.
 pub(crate) const CUSTOM_APPS_MARKER_EXEMPT: [&str; 4] = [
     "oxy_api_custom_apps::admin::app_publish_tokens",
-    "oxy_api_custom_apps::functions::webhooks::app_function",
+    "oxy_api_custom_apps_functions::webhooks::app_function",
     "oxy_custom_apps::automation_run",
     "oxy_custom_apps::core::automation_run",
 ];
@@ -644,8 +646,8 @@ mod tests {
     #[test]
     fn the_app_function_webhook_keeps_its_sentry_lines() {
         for module in [
-            "oxy_api_custom_apps::functions::webhooks::app_function",
-            "oxy_api_custom_apps::functions::webhooks::app_function::receive",
+            "oxy_api_custom_apps_functions::webhooks::app_function",
+            "oxy_api_custom_apps_functions::webhooks::app_function::receive",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -655,8 +657,8 @@ mod tests {
             assert!(!drop_log(Some(module)), "{module}");
         }
         for module in [
-            "oxy_api_custom_apps::functions::webhooks::app_function_env",
-            "oxy_api_custom_apps::functions::webhooks",
+            "oxy_api_custom_apps_functions::webhooks::app_function_env",
+            "oxy_api_custom_apps_functions::webhooks",
             "oxy_api_custom_apps_serve",
         ] {
             assert_eq!(

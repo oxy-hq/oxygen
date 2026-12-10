@@ -537,7 +537,7 @@ async fn ctx_airway_run_is_refused_under_a_staging_pin() {
     )
     .unwrap();
     let run = |host: std::sync::Arc<
-        dyn oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost,
+        dyn oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost,
     >| async move {
         let err = host
             .airway_run("airway/orders.airway.yml".into(), serde_json::Value::Null)

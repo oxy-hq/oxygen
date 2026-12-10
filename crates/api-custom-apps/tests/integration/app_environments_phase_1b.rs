@@ -31,9 +31,11 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_api_custom_apps::custom_apps_environments::{self, EnvAction};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
+use oxy_server::custom_apps_functions_door::app_function_executor::{
+    APP_FUNCTION_KIND, AppFunctionTaskExecutor,
+};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::ConnectionTrait;
 use serde_json::json;

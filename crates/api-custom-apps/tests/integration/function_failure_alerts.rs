@@ -7,7 +7,7 @@
 
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_builds, app_function_invocations, apps, organizations, workspaces};
-use oxy_api_custom_apps::custom_apps_functions::failure_alert::{
+use oxy_server::custom_apps_functions_door::custom_apps_functions::failure_alert::{
     DELIVERY_GRACE_MINUTES, FUNCTION_PAGE_WINDOW_HOURS, FailureKey, LOOKBACK_DAYS, PAGES_PER_HOUR,
     PERSISTENT_AFTER_HOURS, RETENTION_DAYS, THRESHOLD, Verdict, claim, mark_delivered,
 };

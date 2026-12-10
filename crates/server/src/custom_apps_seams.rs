@@ -252,7 +252,7 @@ pub fn custom_apps_build_check_routes() -> oxy_api_custom_apps::BuildCheckRoutes
 /// dev-dependency, never the build-checks piece itself.
 pub fn custom_apps_build_check_routers() -> (axum::Router, axum::Router) {
     let state = oxy_api_custom_apps_build_checks::BuildChecksState {
-        runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::StagingCheckRuns),
+        runs: Arc::new(oxy_api_custom_apps_functions::custom_apps_functions::StagingCheckRuns),
         queue: crate::runtime_host::run_queue(),
     };
     (
@@ -273,7 +273,7 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
     }
 
     fn function_runs() -> Arc<dyn oxy_custom_apps_runtime::function_runs::FunctionRuns> {
-        Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns)
+        Arc::new(oxy_api_custom_apps_functions::custom_apps_functions::QueuedFunctionRuns)
     }
 
     fn moves() -> Arc<dyn oxy_api_custom_apps::seed::SeedMoves> {
@@ -299,7 +299,7 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         },
         publisher: custom_apps_publisher(),
         usage_sink: custom_apps_usage_sink(),
-        function_runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::QueuedFunctionRuns),
+        function_runs: custom_apps_function_runs(),
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
         domain_routes: custom_apps_domain_routes(),
         usage_counter: custom_apps_usage_counter(),
@@ -449,7 +449,9 @@ pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
 /// `/customer-apps/{project_id}/events` route the two share holds both its
 /// methods; the publish saga's OIDC exchange (`oxy-api-custom-apps-publish`,
 /// custom-apps split C10b); and the serve surface's health and custom-domain
-/// handoff (`oxy-api-custom-apps-serve`, custom-apps split C7). Its data plane
+/// handoff (`oxy-api-custom-apps-serve`, custom-apps split C7); and the
+/// provider webhooks that queue a function run (`oxy-api-custom-apps-functions`,
+/// custom-apps split C8), over [`custom_apps_function_runs`]. Its data plane
 /// and one-shot ask (`oxy-api-custom-apps-agent`, domain CA3) need the driver
 /// ports: `driver_seams`. Public so the surfaces' tests drive the merged tree
 /// the seam mounts.
@@ -462,6 +464,18 @@ pub fn custom_apps_public_routes(state: &AppState) -> Router {
             oxy_api_custom_apps_serve::public_routes(custom_apps_serve_public_state(state))
                 .with_state(()),
         )
+        .merge(oxy_api_custom_apps_functions::public_routes(
+            custom_apps_function_runs(),
+        ))
+}
+
+/// What a webhook delivery, the console's Run now and every other caller
+/// queue a function run through (`oxy_custom_apps_runtime::function_runs::
+/// FunctionRuns`, custom-apps split B4): the one adapter, the functions
+/// surface's `QueuedFunctionRuns`.
+pub fn custom_apps_function_runs() -> Arc<dyn oxy_custom_apps_runtime::function_runs::FunctionRuns>
+{
+    Arc::new(oxy_api_custom_apps_functions::custom_apps_functions::QueuedFunctionRuns)
 }
 
 /// What the custom-app public tree ([`custom_apps_public_routes`]) declares:
@@ -473,6 +487,7 @@ pub(crate) fn public_route_roles()
         .chain(oxy_api_custom_apps_data::public_route_roles())
         .chain(crate::custom_apps_console_ports::custom_apps_publish_public_route_roles())
         .chain(oxy_api_custom_apps_serve::public_route_roles())
+        .chain(oxy_api_custom_apps_functions::public_route_roles())
 }
 
 /// The staff console's CI publish tokens, behind `PlatformApps`.
@@ -510,9 +525,10 @@ pub fn custom_apps_function_invoker(
 
 /// The ports every function host carries, each this binary's one adapter:
 /// the usage sink, app events, the sandbox branch homes and notifications
-/// (`oxy_api_custom_apps::custom_apps_functions::host::HostPorts`).
-pub fn custom_apps_host_ports() -> oxy_api_custom_apps::custom_apps_functions::host::HostPorts {
-    oxy_api_custom_apps::custom_apps_functions::host::HostPorts {
+/// (`oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts`).
+pub fn custom_apps_host_ports()
+-> oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts {
+    oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts {
         usage_sink: custom_apps_usage_sink(),
         app_events: custom_apps_app_events_host(),
         env_homes: custom_apps_env_branch_homes(),
@@ -543,7 +559,7 @@ pub(crate) fn query_executor(drivers: &AgenticDrivers) -> Arc<dyn FunctionQueryE
 pub(crate) fn decision_host(
     drivers: &AgenticDrivers,
 ) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
-    oxy_api_custom_apps::function_runtime::decision_host(
+    oxy_api_custom_apps_functions::function_runtime::decision_host(
         query_executor(drivers),
         custom_apps_host_ports(),
     )
@@ -561,10 +577,12 @@ pub(crate) fn semantic_pinner() -> Arc<dyn SemanticPinner> {
 /// What `oxy migrate` prints after the migrations: the functions preflight.
 pub(crate) fn post_migrate() -> crate::router::MigrateReport {
     |build| {
-        Box::pin(oxy_api_custom_apps::custom_apps_functions::preflight::run(
-            build,
-            oxy_compile_runtime::compiled_revisions(),
-        ))
+        Box::pin(
+            oxy_api_custom_apps_functions::custom_apps_functions::preflight::run(
+                build,
+                oxy_compile_runtime::compiled_revisions(),
+            ),
+        )
     }
 }
 
@@ -661,7 +679,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
         BackgroundSeam {
             name: "custom_app_function_limits",
             start: |_| {
-                oxy_api_custom_apps::function_runtime::resolve_limits_at_boot();
+                oxy_api_custom_apps_functions::function_runtime::resolve_limits_at_boot();
                 None
             },
         },
