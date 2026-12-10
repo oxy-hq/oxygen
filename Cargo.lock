@@ -10068,6 +10068,7 @@ dependencies = [
  "oxy-workspace-health",
  "oxy-workspace-request",
  "oxy-workspace-runtime",
+ "oxy-world-model",
  "rand 0.10.4",
  "reqwest 0.13.5",
  "rustls 0.23.46",

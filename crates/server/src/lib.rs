@@ -128,6 +128,8 @@ pub use custom_apps_seams::{
     custom_apps_publisher, custom_apps_serve_public_state, custom_apps_state,
     custom_apps_usage_counter, custom_apps_usage_sink,
 };
+/// The cameras sink's adapter onto the world-model live feed.
+mod camera_live_feed;
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
 #[cfg(feature = "dev-tools")]
@@ -630,6 +632,9 @@ pub fn surface_seams() -> SurfaceSeams {
         background: threads_seams::background()
             .into_iter()
             .chain(custom_apps_seams::background())
+            // The camera bridge registers its sink before the feed's tailer
+            // starts (it was one seam with it until the domain backlog cut).
+            .chain(camera_live_feed::background())
             .chain(oxy_api_world_model::background())
             .chain(oxy_api_previews::background())
             .collect(),

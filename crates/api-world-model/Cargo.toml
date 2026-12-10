@@ -26,7 +26,6 @@ oxy-world-model = { workspace = true }  # the live feed's write half; the graph 
 oxy-custom-apps = { workspace = true }  # the customer-app twins: the viewer's reach (`reach::reach_for_viewer`)
 oxy-airlayer-compat = { workspace = true }
 oxy-authn = { workspace = true }
-oxy-cameras = { workspace = true }      # the camera-domain event sink
 # No `oxy` (domain S7-3b(iii)): the extractors and the reads are
 # oxy-workspace-request's and oxy-config's ports; `oxy` is a dev-dependency.
 oxy-platform = { workspace = true }
@@ -86,6 +85,7 @@ agentic-pipeline = { workspace = true }
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 migration = { workspace = true }
+oxy-cameras = { workspace = true }  # the harness runs the cameras migrator; the shipped crate names no cameras crate
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 url = { workspace = true }

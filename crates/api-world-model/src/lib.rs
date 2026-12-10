@@ -30,7 +30,8 @@
 //! because the camera-domain bridge publishes from `oxy-cameras`' sink. The read
 //! half is here: the per-pod buses, the tailer that fills them from
 //! `world_model_events`, the reaper, and the SSE route. [`background`] starts the
-//! tailer and the reaper, and registers the camera-domain bridge.
+//! tailer and the reaper. The camera-domain bridge is `oxy-server`'s
+//! (`camera_live_feed`), which joins the two domains.
 //!
 //! The Toast POS webhook ([`toast_webhook`], `POST /webhooks/toast/orders`), the
 //! feed's order publisher, is here too since 2026-11-15 (out of `oxy-app`'s
@@ -50,7 +51,6 @@
 #![recursion_limit = "256"]
 
 mod apps_helpers;
-mod camera_bridge;
 pub mod cohort;
 mod competitors;
 pub mod customer_app;
@@ -578,20 +578,14 @@ mod tests {
 /// The live feed's process-lifetime jobs, started by `serve`'s boot on every
 /// serve process (not singleton-gated: each pod fills its own buses).
 ///
-/// One seam rather than three because they are one feature: without the tailer
-/// a webhook that lands on another replica reaches nobody here, and without the
-/// bridge no camera event is published at all.
+/// One seam rather than two because they are one feature: without the tailer
+/// a webhook that lands on another replica reaches nobody here. The camera
+/// bridge that publishes camera events is `oxy-server`'s (`camera_live_feed`),
+/// started just before this seam.
 pub fn background() -> Vec<BackgroundSeam> {
     vec![BackgroundSeam {
         name: "world_model_live_feed",
-        start: |deps| {
-            // Bridge camera domain events (compliance ingest, health
-            // transitions) onto the feed, appending through the boot's
-            // platform database.
-            let db = deps.db.clone();
-            oxy_cameras::service::events::set_sink(Box::new(move |workspace_id, event| {
-                camera_bridge::publish_camera_domain_event(&db, workspace_id, event)
-            }));
+        start: |_deps| {
             // Publishers append to `world_model_events`; the tailer turns those
             // rows back into SSE frames on THIS pod, so it runs everywhere, the
             // publishing pod included. The reaper trims the retained window.

@@ -1,9 +1,9 @@
 //! Process-wide sink for camera domain events.
 //!
-//! The cameras crate can't depend on the app crate, so live fan-out (the
-//! world-model SSE bus) is bridged through a registered callback: the app
-//! crate calls [`set_sink`] once at startup; producers here call [`emit`].
-//! No sink registered → no-op.
+//! The cameras crate can't depend on the live feed, so live fan-out (the
+//! world-model SSE bus) is bridged through a registered callback: `oxy-server`
+//! (`camera_live_feed`) calls [`set_sink`] once at startup; producers here
+//! call [`emit`]. No sink registered → no-op.
 
 use std::sync::OnceLock;
 use uuid::Uuid;

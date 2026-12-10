@@ -115,6 +115,9 @@ oxy-workspace-runtime = { workspace = true }
 # `serve`'s boot jobs (`commands::serve_background`): the camera-fleet loops and
 # compile-boundary maintenance, started by `serve` since decompose BL-W.
 oxy-cameras = { workspace = true }
+# The live feed's write half, which `camera_live_feed` publishes camera events
+# onto (it left oxy-api-world-model with the domain backlog cut).
+oxy-world-model = { workspace = true }
 # The camera-fleet surface: its routes (mounted in `router::{entry, workspace}`)
 # and the alert's adapter (`camera_alerts`) the alerter loop takes.
 oxy-api-cameras = { path = "../api-cameras" }
